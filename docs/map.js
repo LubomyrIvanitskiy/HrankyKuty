@@ -1200,7 +1200,7 @@ fx.setInt(loc('ecoMap'),7)
 let runoffMap=null,runoffTask
 function requestRunoff(){
  if(runoffTask)return
- runoffTask=fetch('runoff172.bin').then(async r=>{
+ runoffTask=window.fetch('runoff172.bin').then(async r=>{
   if(!r.ok)throw Error('runoff')
   const raw=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
   if(raw.length!==2048*2048*4)throw Error('runoff size')
@@ -8122,7 +8122,35 @@ function revealFlight(){
  sceneShown=true
  document.body.classList.add('ready')
 }
+// Only offer distinct 3D periods. Recent photo dates share the present-day model.
+const periods=dates.map((year,i)=>({year,i,label:dateNames[i]})).filter(p=>p.year<2009)
+const slider=ui('scrub'),clockBtn=ui('clockBtn'),periodBox=ui('period')
+slider.max=periods.length-1
+function choosePeriod(index){
+ const {i,label,year}=periods[index]
+ slider.value=index
+ slider.setAttribute('aria-valuetext',label)
+ ui('stamp').textContent=label
+ ui('earlier').disabled=index===0
+ ui('later').disabled=index===periods.length-1
+ clockBtn.setAttribute('aria-label','Час · '+label)
+ clockBtn.style.color=year?'#97efdc':''
+ overlay.value=100
+ if(eraTime!==i*100)setTime(i*100)
+}
+choosePeriod(periods.length-1)
+function togglePeriod(){
+ explore()
+ periodBox.hidden=!periodBox.hidden
+ clockBtn.setAttribute('aria-expanded',String(!periodBox.hidden))
+}
+clockBtn.onclick=togglePeriod
+slider.oninput=()=>choosePeriod(+slider.value)
+ui('earlier').onclick=()=>choosePeriod(+slider.value-1)
+ui('later').onclick=()=>choosePeriod(+slider.value+1)
 window.onkeydown=e=>{
+ if(e.key==='Escape'&&!periodBox.hidden){togglePeriod();clockBtn.focus();return}
+ if(ui('timeline').contains(e.target))return
  const step=navRange*.08
  if(!['Enter',' ','ArrowUp','ArrowDown','ArrowRight','ArrowLeft','+','=','-'].includes(e.key))return
  e.preventDefault();explore()

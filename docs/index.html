@@ -15,8 +15,22 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#poster,#view,h1,small){display:none!important}
+#legacy,body>:not(#poster,#view,h1,small,#timeline){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
+
+#timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
+body:not(.ready) #timeline,#timeline [hidden]{display:none}
+#timeline button{display:grid;place-items:center;width:46px;height:46px;flex:none;border:0;background:none;color:inherit;border-radius:50%;cursor:pointer;padding:0}
+#timeline button:disabled{opacity:.35}
+#timeline button:active{background:#ffffff22}
+#timeline #clockBtn{color:#ffe3a1;width:50px;height:50px}
+#timeline #clockBtn[aria-expanded=true]{color:#97efdc}
+#timeline :focus-visible{outline:2px solid #97efdc}
+#period{width:min(420px,100vw - 84px);padding:3px 7px 5px 0}
+#period div{display:flex;align-items:center}
+#period output{text-align:center;flex:1;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
+#period input{display:block;width:calc(100% - 32px);height:34px;margin:-3px auto 0;cursor:pointer;touch-action:none;accent-color:#96efda}
+#period input::-webkit-slider-thumb{transform:scale(1.3)}
 </style>
 <script>
 const bundles={}
@@ -24,7 +38,7 @@ for(const file of ['terrain.bin','village.bin','textures.bin'])bundles[file]=fet
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer src="babylon.js"></script><script defer src="map.js"></script></head>
+<script defer src="babylon.js"></script><script defer src="map.js?v=time1"></script></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -32,6 +46,14 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 </picture>
 <canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
 <h1>Гранки-Кути</h1><small>© OpenStreetMap contributors</small>
+<div id="timeline">
+<button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
+<div id="period" hidden>
+<div><button id="earlier" aria-label="Попередній період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M13 4L7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<output id="stamp" for="scrub"></output>
+<button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+<input id="scrub" type="range" min="0" step="1" aria-label="Період на карті">
+</div></div>
 <div hidden inert id="legacy"><dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
 <main><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button><button id="cardPast">Архів знімків</button></div>
