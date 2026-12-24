@@ -3,16 +3,19 @@
 <title>Гранки-Кути</title>
 <link rel="preload" as="image" href="portrait.jpg" media="(orientation:portrait)" fetchpriority="high"><link rel="preload" as="image" href="landscape.jpg" media="(orientation:landscape)" fetchpriority="high">
 <style>
-body{margin:0;background:#37594b center/cover no-repeat;overflow:hidden;color:#fff;user-select:none}
-body{background-image:url(landscape.jpg)}@media(orientation:portrait){body{background-image:url(portrait.jpg)}}
-#view,h1,body{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
-#view{opacity:0;transition:opacity .75s;cursor:grab;outline:none}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#365347;color:white;user-select:none}
+body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
+#poster,#poster img,#view,h1{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
+#poster{pointer-events:none}
+#poster img{object-fit:cover;object-position:center}
+#view{opacity:0;cursor:grab;outline:none}
 #view:active{cursor:grabbing}
 .ready #view{opacity:1}
-h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(13vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
+.ready #poster{visibility:hidden}
+h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#view,h1,small){display:none!important}
+#legacy,body>:not(#poster,#view,h1,small){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 </style>
 <script>
@@ -22,7 +25,12 @@ function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
 <script defer src="babylon.js"></script><script defer src="map.js"></script></head>
-<body><canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
+<body>
+<picture id="poster" aria-hidden="true">
+  <source media="(orientation:portrait)" srcset="portrait.jpg">
+  <img src="landscape.jpg" alt="" fetchpriority="high" draggable="false">
+</picture>
+<canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
 <h1>Гранки-Кути</h1><small>© OpenStreetMap contributors</small>
 <div hidden inert id="legacy"><dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
