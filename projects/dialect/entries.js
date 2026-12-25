@@ -277,9 +277,10 @@ const topics = [
    {
     "id": "38-3",
     "word": "пИсок",
-    "meaning": "обличчя, лице",
-    "example": "",
-    "date": "2023-04-21"
+    "meaning": "рот",
+    "example": "Закрий писок.",
+    "date": "2023-04-21",
+    "source": "local"
    },
    {
     "id": "38-4",
@@ -357,6 +358,24 @@ const topics = [
     "meaning": "зад, сідниці",
     "example": "",
     "source": "check"
+   },
+   {
+    "id": "local-finger",
+    "word": "палец",
+    "meaning": "палець",
+    "source": "local"
+   },
+   {
+    "id": "local-thigh",
+    "word": "ляшки",
+    "meaning": "стегна",
+    "source": "local"
+   },
+   {
+    "id": "local-calf",
+    "word": "литки",
+    "meaning": "задня частина гомілок",
+    "source": "local"
    }
   ]
  },

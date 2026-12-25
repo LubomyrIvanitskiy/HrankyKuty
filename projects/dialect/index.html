@@ -54,28 +54,20 @@ header:not([hidden])+details{margin-top:-12px}
 summary{cursor:pointer;color:var(--rust);font-weight:600;font-size:15px}
 details p{margin:12px auto 0;max-width:32em}
 details a{display:inline-block;margin-top:8px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;max-width:100%}
-#anatomy{margin:0 auto 24px;padding:14px 0;background:#fffcf4;border:1px solid var(--line);border-radius:16px;text-align:center}
-#anatomy button{font:inherit;cursor:pointer;border:0;color:var(--ink);background:transparent;min-height:44px;touch-action:manipulation}
-#anatomy .switch{display:grid;grid-template-columns:repeat(6,1fr);background:#efeadd;border-radius:20px;padding:3px;margin:0 auto;max-width:420px;width:96%}
-#anatomy .switch button:nth-child(n+4){grid-column:span 3}
-#anatomy .switch button{grid-column:span 2;padding:0 2px;border-radius:20px;font-size:14px}
-#anatomy .switch [aria-pressed=true]{background:var(--ink);color:white}
+.atlas{margin:0 auto 24px;padding:14px 0;background:#fffcf4;border:1px solid var(--line);border-radius:16px;text-align:center}
+.atlas button{font:inherit;cursor:pointer;border:0;color:var(--ink);background:transparent;min-height:44px;touch-action:manipulation}
+.atlas .switch{display:inline-flex;background:#efeadd;border-radius:28px;padding:3px}
+.atlas .switch button{padding:0 20px;border-radius:24px;font-size:15px}
+.atlas .switch [aria-pressed=true]{background:var(--ink);color:white}
 .plate{position:relative;width:min(100%,430px);aspect-ratio:5/7;margin:14px auto 8px;container-type:inline-size}
 .plate .person{position:absolute;inset:0 22%;overflow:hidden;mix-blend-mode:multiply}
 .person img{width:200%;height:100%;display:block;max-width:none}
 .plate svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#anatomy .pin{position:absolute;transform:translateY(-50%);width:26%;padding:0;font:clamp(13px,4.55cqw,20px) Georgia,serif;color:var(--rust);text-decoration:underline;text-decoration-color:#cda891;text-underline-offset:4px}
-#anatomy .pin[aria-pressed=true]{font-weight:bold;color:var(--ink);text-decoration-thickness:2px}
-#anatomy output{display:block;border-top:1px solid var(--line);margin:12px 14px 0;padding:12px 0 0;font-size:16px}
-#anatomy output b{font:22px Georgia;color:var(--rust)}
-#anatomy .detail{aspect-ratio:100/62;width:min(100%,540px)}
-.detail .person{inset:0 19%}
-.detail img{height:200%}
-#anatomy .detail .pin{background:#fffcf4eb;border-radius:12px;min-height:36px;width:23%;font-size:clamp(13px,4.35cqw,21px)}
-.terms:empty{display:none}
-.terms{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:12px auto 0;padding:0 8px;max-width:490px}
-#anatomy .terms button{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:18px;font:18px Georgia,serif}
-#anatomy .terms button[aria-pressed=true]{background:var(--ink);color:white}
+.atlas .pin{position:absolute;transform:translateY(-50%);width:26%;padding:0;font:clamp(13px,4.55cqw,20px) Georgia,serif;color:var(--rust);text-decoration:underline;text-decoration-color:#cda891;text-underline-offset:4px}
+.atlas .pin.long{font-size:clamp(12px,3.85cqw,17px);width:28%}
+.atlas .pin[aria-pressed=true]{font-weight:bold;color:var(--ink);text-decoration-thickness:2px}
+.atlas output{display:block;border-top:1px solid var(--line);margin:12px 14px 0;padding:12px 0 0;font-size:16px}
+.atlas output b{font:22px Georgia;color:var(--rust)}
 </style>
 <main id="top">
 <nav><a href="../../docs/index.html">← Гранки-Кути</a><span>Говірка</span></nav>
@@ -127,57 +119,59 @@ const total=topics.reduce((n,t)=>n+t.rows.length,0)
 const bar=(a,b)=>'<div class="bar"><h2>'+a+'</h2><small>'+b+'</small></div>'
 const tile=t=>'<a class="tile" href="#'+t.key+'"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[t.key]+'"/></svg><h3>'+t.title+'</h3><p>'+t.rows.slice(0,2).map(r=>display(r.word)).join(' · ')+'</p></a>'
 // Points on each view use a 1000 × 1400 frame. Labels stay outside the silhouette.
-const views=[
- [['38-2',475,98,80],['38-3',551,125,59],['hk-464',503,146,244],['hk-523',636,263,250],
-  ['38-4',546,416,460],['133-1',481,480,524],['38-5',317,749,910]],
- [['hk-523',363,260,214],['38-6',530,458,430],['hk-146',439,647,610],['hk-581',563,660,635],['local-hair',477,82,77]]
+const bodyViews=[
+ [['local-hair',475,42,79],['38-2',526,98,80],
+  ['38-3',500,146,257],['hk-464',500,146,257],
+  ['133-1',479,481,437],['hk-518',500,648,565],
+  ['264-1',500,648,618],['local-finger',697,778,774],
+  ['38-5',317,749,827],['local-thigh',573,823,968]],
+ [['hk-523',363,260,214],['38-6',530,458,430],
+  ['hk-146',439,647,610],['hk-581',563,660,635],
+  ['hk-445',295,790,845],['local-calf',588,1060,1090]]
 ]
-// Same label layout as the full figures, in a 1000 × 620 frame.
-views.push(
- [['133-1',476,418,465],['38-4',560,313,277]],
- [['local-hair',457,77,72],['38-2',566,179,140],['38-3',419,235,277],['hk-464',510,282,339]],
- [['hk-445',327,239,309],['38-5',511,42,78]]
-)
-const related=['local-hair','264-1','hk-518']
-function drawBody(rows){
+const clothingViews=[
+ [['hk-315',450,171,129],['hk-294',539,300,220],
+  ['58-2',439,330,346],['67-1',561,472,497],
+  ['226-1',466,800,803],['50-6',529,1228,1182],
+  ['50-1',437,1332,1310]],
+ [['hk-263',453,54,90],['50-11',513,249,219],
+  ['hk-360',385,437,452],['50-13',684,747,734],
+  ['50-3',394,821,829],['hk-422',550,988,955],
+  ['hk-126',382,1215,1230]]
+]
+function drawAtlas(topic){
+ const {rows,key}=topic
+ const clothing=key==='wear'
+ const views=clothing?clothingViews:bodyViews
+ const labels=clothing?['Жінка','Чоловік']:['Спереду','Ззаду']
  const figure=document.createElement('figure')
- figure.id='anatomy'
- figure.setAttribute('aria-label','Назви частин тіла в Гранках-Кутах')
- figure.innerHTML='<div class="switch"><button>Спереду</button><button>Зі спини</button><button>Нутрощі</button><button>Обличчя</button><button>Кисть</button></div><div class="plate"></div><output aria-live="polite"></output><div class="terms"></div>'
+ figure.className='atlas'
+ figure.setAttribute('aria-label',topic.title)
+ figure.innerHTML='<div class="switch">'+labels.map(label=>'<button>'+label+'</button>').join('')+'</div><div class="plate"></div><output aria-live="polite"></output>'
  const plate=figure.querySelector('.plate'),out=figure.querySelector('output'),tabs=figure.querySelectorAll('button')
  function show(side){
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===side))
-  const terms=figure.querySelector('.terms')
-  terms.replaceChildren()
-  const quadrant=[-1,-1,1,0,2][side]
-  plate.classList.toggle('detail',side>=2)
   const selected=id=>{
    const row=rows.find(r=>r.id===id)
    figure.querySelectorAll('[data-word]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.word===id))
    plate.querySelectorAll('circle').forEach((c,j)=>{
-    const active=views[side][j][0]===id
+    const active=marks.some(([key,x,y])=>key===id&&x===marks[j][1]&&y===marks[j][2])
     c.setAttribute('r',active?18:10)
     c.setAttribute('fill',active?'#173e36':'#a65a38')
    })
-   out.innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)+ (row.variant?' · Також '+display(row.variant):'')
+   out.innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)+ (row.variant?' · Також '+display(row.variant):'')+(row.example?' «'+display(row.example)+'»':'')
   }
   function bind(btn,id){
    btn.dataset.word=id
    btn.setAttribute('aria-pressed','false')
    btn.onclick=()=>selected(id)
   }
-  if(side===0)for(const id of related){
-   const term=document.createElement('button')
-   bind(term,id)
-   term.textContent=accent(rows.find(r=>r.id===id).word)
-   terms.append(term)
-  }
-  const marks=views[side],detail=side>=2,height=detail?620:1400
-  const src=detail?'../../docs/dialect/details.webp':'../../docs/dialect/body.webp'
-  const transform=detail?'translate('+(-50*(quadrant%2))+'%,'+(-50*Math.floor(quadrant/2))+'%)':'translateX(-'+(side*50)+'%)'
+  const marks=views[side],height=1400
+  const src=clothing?'../../docs/dialect/wear.webp':'../../docs/dialect/body.webp'
+  const transform='translateX(-'+(side*50)+'%)'
   plate.innerHTML='<div class="person"><img src="'+src+'" alt="'+tabs[side].textContent+'" style="transform:'+transform+'"></div>'+
    '<svg aria-hidden="true" viewBox="0 0 1000 '+height+'">'+marks.map(([,x,y,h],i)=>{
-    const start=detail?225:252
+    const start=clothing?277:252
     return '<g stroke="#a65a38"><path fill="none" stroke-width="3" d="M'+(i%2?1000-start:start)+' '+h+' L'+(i%2?703:297)+' '+h+' L'+x+' '+y+'"/><circle cx="'+x+'" cy="'+y+'" r="10" stroke="white" stroke-width="3" fill="#a65a38"/></g>'
    }).join('')+'</svg>'
   out.textContent='Натисни на слово, щоб побачити значення.'
@@ -185,7 +179,8 @@ function drawBody(rows){
    const row=rows.find(r=>r.id===id),btn=document.createElement('button')
    btn.className='pin'
    btn.style.cssText=(i%2?'right':'left')+':0;top:'+h*100/height+'%'
-   btn.textContent=accent(row.word)
+   btn.textContent=accent(row.word.split(',')[0]).toLowerCase()
+   if(btn.textContent.length>8)btn.classList.add('long')
    bind(btn,id)
    plate.append(btn)
   })
@@ -262,8 +257,9 @@ function render(){
    '<small>'+label+(r.source==='local'?'Уточнення Любомира':r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':''))+'</small></article>')
  }
  content.innerHTML=bar(q?(hits[0]?.near?'Схожі слова':'Результати пошуку'):topic.title,hits.length)+'<p class="note">'+(found.length?'Наголос показано там, де його позначили в записі.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
+ if(!q&&['body','wear'].includes(topic.key))drawAtlas(topic)
  if(!q&&topic.key==='body'){
-  drawBody(topic.rows)
+
   content.insertAdjacentHTML('beforeend','<p><a href="#health">Здоров’я й самопочуття →</a> · <a href="#verbs">Дії та рух →</a></p>')
  }
 }
