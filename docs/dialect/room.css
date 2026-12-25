@@ -1,46 +1,23 @@
-.visitKitchen{display:flex;align-items:center;justify-content:space-between;padding:12px 18px;background:var(--ink);color:#fffdf6;border-radius:12px;margin-bottom:14px;font-weight:600}
-.visitKitchen:hover{color:#fff2ba}
-body:has(#room[open]){overflow:hidden}
-#room{padding:0;border:none;margin:0;width:100%;max-width:none;max-height:none;height:100dvh;color:var(--ink);background:#faf6eb;overscroll-behavior:contain}
-#room[open]{display:flex;flex-direction:column;justify-content:safe center}
-#room button{background:transparent;color:var(--ink);border:none;font:600 15px system-ui;cursor:pointer;padding:8px;min-height:40px;border-radius:9px}
-#room button:disabled{opacity:.3}
-#room .roomHead,#room .mission,#room .feedback,#room .roam,#room .zoomHead{display:flex;align-items:center;justify-content:space-between;gap:8px;width:min(100%,1100px);margin:0 auto;padding:6px 4%;flex:none}
-#room .roomHead{border-bottom:1px solid var(--line);font-size:14px;padding-top:max(8px,env(safe-area-inset-top))}
-#room h2{font-size:clamp(18px,5vw,26px)}
-#room .mission strong{font:clamp(19px,5vw,24px) Georgia,serif;color:var(--rust)}
-#room .score,#room .hint,#room .zoomHead button{background:#eee8d9;white-space:nowrap}
-#room .land{position:relative;flex:none;height:clamp(260px,calc(100dvh - 255px),min(68dvh,750px));background:#e5d2a7}
-#room .pan{height:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
-#room .scene{position:relative;height:100%;width:auto;min-width:100%;aspect-ratio:3;background-size:100% 100%}
-#room :is(.scene,.inside) button{position:absolute;min-height:0;padding:0;touch-action:pan-x pinch-zoom}
-#room :is(.scene,.inside) button:focus-visible,#room button.clue{outline:3px solid #fff9dc;outline-offset:-4px;box-shadow:inset 0 0 0 6px #9a421f,0 0 12px #fff7bc;background:#ffdf8326}
-@media(hover:hover){#room :is(.scene,.inside) button:hover{background:#fffbce35;box-shadow:inset 0 0 0 2px #fff9dc}}
-#room button.seen:after{content:'✓';position:absolute;right:2px;top:2px;background:#174639;color:white;font:600 12px/19px system-ui;border-radius:50%;width:19px;border:1px solid #fff9dc}
-#room .roam{padding-block:4px}
-#room .roam button{font-size:24px;line-height:1;width:48px}
-#room .track{flex:1;position:relative;height:35px;cursor:pointer}
-#room .track:before,#room .track i{content:'';position:absolute;top:15px;height:5px;border-radius:6px;background:#dad4be;width:100%}
-#room .track i{background:var(--ink)}
-#room .feedback{min-height:66px;justify-content:center;text-align:center;line-height:1.4;padding-bottom:max(10px,env(safe-area-inset-bottom))}
-#room .feedback button,#room .restart{color:white;background:var(--ink);padding:10px 14px}
-#room .zoom{position:absolute;inset:0;display:grid;place-items:center;background:#18271eb8;container-type:size}
-#room .zoomCard{width:min(93vw,calc(100cqh - 55px),480px);background:#faf6eb;border-radius:14px;overflow:hidden}
-#room .zoomHead{font-size:16px;padding:4px 8px 4px 14px;line-height:1.15}
-#room .zoomHead button{font-size:14px}
-#room .inside{position:relative;aspect-ratio:1;background-size:300% 300%}
-#room .collection{width:min(92%,470px);max-height:85dvh;color:inherit;background:#faf6eb;border:1px solid var(--line);border-radius:16px;padding:12px}
-#room .collection::backdrop{background:#102d27aa}
-#room .collection .zoomHead{position:sticky;top:-12px;background:#faf6eb}
-#room .list{padding:10px}
-#room .list p{padding:8px 0;border-top:1px solid var(--line)}
-@media(max-height:530px) and (orientation:landscape){
- #room .roomHead,#room .mission{position:absolute;top:0;width:50%;padding:2px 10px;height:46px}
- #room .roomHead{left:0;border:0}
- #room .mission{right:0}
- #room .land{height:calc(100dvh - 104px);min-height:208px;margin-top:46px}
- #room .roam{width:30%;position:absolute;bottom:0;left:0;padding:2px}
- #room .feedback{width:70%;margin-left:30%;font-size:14px;padding:4px;min-height:52px}
- #room .zoomHead{font-size:13px}
- #room h2{font-size:18px}
-}
+.kitchenArt{background:#fffcf4;border:1px solid var(--line);border-radius:14px;margin:0 0 22px;overflow:hidden}
+.kitchenArt button{cursor:pointer;background:none;color:var(--ink);border:0;font:600 15px system-ui;touch-action:manipulation}
+.kitchenArt .kNav,.kitchenArt .kBar,.kitchenArt figcaption{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;font-size:14px;text-align:center}
+.kNav span{color:var(--muted)}
+.kNav button,.kBar button{min-height:42px;min-width:42px}
+.kNav button{font-size:22px}
+.kScroll{overflow-x:auto;overscroll-behavior-x:contain;scrollbar-color:#b58265 #f3eadb;scrollbar-width:thin}
+.kScene{position:relative;width:max(100%,1280px);background:#f8ecdc;isolation:isolate}
+.kDetail .kScene{width:min(100%,390px);margin:auto;background:#fff6e8}
+.kDrawing,.kScene svg,.kHit,.kName{position:absolute}
+.kDrawing{background-size:100% 100%;mask-image:linear-gradient(transparent,#000 3%,#000 97%,transparent)}
+.kScene svg{inset:0;width:100%;height:100%;pointer-events:none;stroke:#a65a38;fill:none;stroke-width:1.25}
+.kScene path,.kScene circle{vector-effect:non-scaling-stroke}
+.kScene circle{stroke:white;fill:#a65a38}
+.kScene .marked circle{fill:var(--ink);stroke-width:2}
+.kitchenArt .kName{transform:translate(-50%,-50%);padding:0;white-space:nowrap;min-height:40px;color:var(--rust);font:17px Georgia,serif;text-decoration:underline;text-decoration-color:#cda891;text-underline-offset:4px}
+.kitchenArt .kName.marked{color:var(--ink);text-decoration-thickness:2px}
+.kitchenArt .kHit{padding:0;border-radius:9px}
+.kitchenArt .kHit.marked{background:#92601f0b;outline:1px dashed #93573890}
+.kitchenArt figcaption{justify-content:center;min-height:70px;border-top:1px solid var(--line);font-size:15px}
+.kitchenArt output b{font:21px Georgia,serif;color:var(--rust)}
+.kitchenArt figcaption button{background:var(--ink);color:white;padding:11px;border-radius:9px}
+.kBar strong::first-letter{text-transform:uppercase}

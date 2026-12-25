@@ -1,204 +1,148 @@
-// Kitchen coordinates are relative to the 2172 × 724 panorama.
-// Numbered destinations open a detail from the 3 × 3 illustration.
-;(()=>{
-const base=new URL('.',document.currentScript.src)
-const names=['Холодильник','Верхня шухляда','Середня шухляда','Нижня шухляда','Духовка','Ліва шафка','Середня шафка','Права шафка','У баняку']
-const scene=[
- [0,14,25,325,650],[1,380,430,570,70],[2,380,500,570,70],[3,380,570,570,80],
- [4,1020,440,301,190],[5,1420,440,234,192],[6,1654,440,236,192],[7,1890,440,235,192],
- ['32-1',852,320,84,84],['23-10',726,336,126,90],['23-11',486,238,152,138],
- ['23-5',1093,38,103,193],['hk-19',994,230,180,147],['23-4',1174,273,222,104],
- ['hk-201',1490,50,156,146],['23-7',1646,90,110,106],['23-2',1756,49,343,147],
- ['23-3',1493,214,358,99],['hk-361',1876,210,112,103],['hk-80',1988,244,114,167]
-]
-// Closeups are 418 × 418 each.
-const interiors=[
- [['32-7',22,90,193,157],['32-8',225,35,160,212],['hk-74',22,251,200,141],['32-3',222,251,170,141]],
- [['23-6',30,10,173,350],['23-5',211,10,182,350]],
- [['hk-37',30,24,358,328]],
- [['23-15',20,26,194,328],['32-5',214,26,180,328]],
- [['hk-478',46,90,330,189],['hk-37',46,279,330,78]],
- [['hk-20',16,120,226,230],['hk-567',242,77,153,273]],
- [['hk-638',24,182,220,190],['hk-646',244,15,136,357]],
- [['hk-600',20,30,242,335],['23-8',267,216,123,149]],
- [['23-16',22,18,374,375]]
-]
-const words=new Map(family.find(t=>t.key==='kitchen').rows.map(r=>[r.id,r]))
-const curtain=family.flatMap(t=>t.rows).find(r=>r.word==='фіранка')
-if(curtain){
- words.set(curtain.id,curtain)
- scene.push([curtain.id,352,16,170,221],[curtain.id,831,16,158,300])
-}
-const ids=[...new Set([...scene,...interiors.flat()].map(a=>a[0]).filter(id=>words.has(id)))]
-const found=new Set()
-try{
- for(const id of JSON.parse(localStorage.getItem('alyvo.kitchen')||'[]'))if(ids.includes(id))found.add(id)
-}catch{}
-const label=id=>accent(words.get(id).word.split(',')[0]).toLowerCase()
-const room=document.createElement('dialog')
-room.id='room'
-room.setAttribute('aria-label','Бабцина кухня')
-room.innerHTML=`
- <div class="roomHead"><a href="#kitchen">← Словник</a><h2>Бабцина кухня</h2><button class="score" aria-label="Знайдені слова"></button></div>
- <div class="mission"><strong></strong><button class="hint">Підказка</button></div>
- <div class="land"><div class="pan" tabindex="0" aria-label="Гортайте кухню ліворуч і праворуч"><div class="scene"></div></div>
-  <div class="zoom" hidden><div class="zoomCard"><div class="zoomHead"><b></b><button>Закрити ×</button></div><div class="inside"></div></div></div>
- </div>
- <div class="roam"><button aria-label="Ліворуч">←</button><div class="track"><i></i></div><button aria-label="Праворуч">→</button></div>
- <div class="feedback"><div role="status"></div><button hidden></button></div>
- <dialog class="collection"><div class="zoomHead"><h2>Знайдені слова</h2><button>Закрити ×</button></div><div class="list"></div><button class="restart">Почати спочатку</button></dialog>`
-document.body.append(room)
-const get=s=>room.querySelector(s)
-const pan=get('.pan'),wall=get('.scene'),zoom=get('.zoom'),inside=get('.inside'),collection=get('.collection')
-const message=get('[role=status]'),action=get('.feedback button')
-let target,opened=null,opener
-function say(text,title='',fn=null){
- message.textContent=text
- action.hidden=!fn
- action.textContent=title
- action.onclick=fn
-}
-function task(){
- try{localStorage.setItem('alyvo.kitchen',JSON.stringify([...found]))}catch{}
- target=ids.find(id=>!found.has(id))
- get('.score').textContent=found.size+' / '+ids.length
- get('.mission strong').textContent=target?'Знайди «'+label(target)+'»':'Усі слова знайдено!'
- get('.hint').hidden=!target
- room.querySelectorAll('[data-id]').forEach(b=>b.classList.toggle('seen',found.has(b.dataset.id)))
-}
-function pick(id){
- const row=words.get(id)
- const fresh=!found.has(id)
- found.add(id)
- room.querySelectorAll('.clue').forEach(b=>b.classList.remove('clue'))
- task()
- const text=(fresh?'✓ ':'')+accent(row.word)+' — '+row.meaning
- if(id==='hk-19')say(text,'Зазирнути',()=>open(8,wall.querySelector('[data-id="hk-19"]')))
- else if(!target)say(text,'Мої слова',showList)
- else say(text)
-}
-function spots(container,areas,w,h){
- container.replaceChildren()
- for(const [id,x,y,width,height] of areas){
-  const b=document.createElement('button')
-  b.style.cssText='left:'+x*100/w+'%;top:'+y*100/h+'%;width:'+width*100/w+'%;height:'+height*100/h+'%'
-  if(typeof id==='number'){
-   b.setAttribute('aria-label','Відкрити · '+names[id])
-   b.dataset.door=id
-   b.onclick=()=>open(id,b)
-  }else{
-   b.setAttribute('aria-label',label(id))
-   b.dataset.id=id
-   b.onclick=()=>pick(id)
+// The panoramic sketch and each close-up share the same callout renderer.
+const drawMeal=(()=>{
+ const base=new URL('.',document.currentScript.src)
+ let figure,savedLeft=null
+ // Word or plain object, label x (negative below), point x/y, hit box, optional close-up.
+ const kitchen=[
+  ['Холодильник',0,0,0,[40,140,246,553],0],
+  ['23-13',-255,351,586,[299,480,101,204]],
+  ['hk-730',-461,428,646,[400,556,70,135]],
+  ['23-11',462,584,346,[517,280,124,118]],
+  ['local-sill',663,704,342,[642,308,257,54]],
+  ['Шафка під мийкою',0,0,0,[480,424,213,220],5],
+  ['23-10',-654,647,447,[598,399,92,92]],
+  ['32-1',837,795,385,[746,363,101,61]],
+  ['Верхня шухляда',0,0,0,[700,426,272,60],1],
+  ['Середня шухляда',0,0,0,[700,486,272,78],2],
+  ['Нижня шухляда',0,0,0,[700,564,272,82],3],
+  ['hk-567',1052,1059,148,[1006,79,106,105]],
+  ['Філіжанка',0,0,0,[1112,105,100,78]],
+  ['hk-80',1232,1268,141,[1212,65,105,119]],
+  ['hk-19',-930,1063,350,[992,286,131,100],8],
+  ['Пательня',0,0,0,[1123,307,171,79]],
+  ['Духовка',0,0,0,[1014,453,230,163],4],
+  ['local-table',-1438,1472,497,[1388,453,216,113]],
+  ['hk-201',1407,1503,407,[1440,345,99,102]],
+  ['23-7',1556,1563,420,[1539,376,68,78]],
+  ['hk-468',1715,1670,401,[1608,352,127,92]],
+  ['hk-673',1925,1846,407,[1809,367,62,87]],
+  ['23-5',-1800,1764,426,[1735,387,74,83]],
+  ['173-1',-2028,1893,423,[1871,383,95,75]]
+ ]
+ const views={
+  0:[['Твердий сир',0,0,0,[24,99,191,154]],['32-8',289,293,184,[220,51,167,204]],['hk-74',-103,136,326,[38,260,191,128]],['32-3',-314,300,332,[229,261,161,128]]],
+  1:[['23-6',108,119,127,[24,22,180,341]],['23-5',306,294,115,[209,22,185,341]]],
+  2:[['hk-37',207,205,186,[26,29,371,325]]],
+  3:[['23-15',103,119,164,[22,32,197,316]],['32-5',313,293,154,[219,32,183,316]]],
+  4:[['hk-478',209,202,201,[53,105,312,172]],['hk-37',-209,203,298,[36,278,345,72]]],
+  5:[['hk-20',124,155,252,[24,138,216,214]],['hk-567',314,319,184,[240,94,153,258]]],
+  8:[['23-16',209,200,186,[14,12,390,389]]]
+ }
+ function create(){
+  const rows=new Map(family.flatMap(t=>t.rows.map(r=>[r.id,r])))
+  const f=document.createElement('figure')
+  f.className='kitchenArt'
+  f.innerHTML=`<div class="kNav"><button type="button" aria-label="Ліворуч">←</button><span>Гортай кухню і торкайся предметів</span><button type="button" aria-label="Праворуч">→</button></div>
+   <div class="kScroll" tabindex="0" aria-label="Панорама кухні"><div class="kScene"></div></div>
+   <div class="kDetail" hidden><div class="kBar"><strong></strong><button type="button">← До кухні</button></div><div class="kScene"></div></div>
+   <figcaption><output aria-live="polite"></output><button type="button" hidden>Заглянути</button></figcaption>`
+  const get=s=>f.querySelector(s)
+  const scroll=get('.kScroll'),nav=get('.kNav'),detail=get('.kDetail'),out=get('output'),look=get('figcaption button')
+  const back=get('.kBar button')
+  let lastTap=null,chosen=null
+  function explain(text){
+   out.textContent=text
+   look.hidden=true
+   lastTap=null
   }
-  container.append(b)
- }
-}
-function open(n,from){
- opened=n;opener=from
- wall.querySelectorAll('.clue').forEach(b=>b.classList.remove('clue'))
- get('.zoomHead b').textContent=names[n]
- inside.style.backgroundPosition=(n%3*50)+'% '+Math.floor(n/3)*50+'%'
- spots(inside,interiors[n],418,418)
- zoom.hidden=false
- pan.inert=true
- get('.roam').inert=true
- get('.zoomHead button').focus({preventScroll:true})
- task()
- say('Торкнися предмета, щоб дізнатися його назву.')
-}
-function close(){
- if(opened===null)return
- opened=null
- zoom.hidden=true
- pan.inert=false
- get('.roam').inert=false
- opener?.focus({preventScroll:true})
- say('Шукай далі. Можна гортати кухню пальцем.')
-}
-function hint(){
- if(!target)return
- let spot=opened!==null&&inside.querySelector('[data-id="'+target+'"]')
- if(!spot){
-  close()
-  spot=wall.querySelector('[data-id="'+target+'"]')
-  if(!spot){
-   const n=interiors.findIndex(items=>items.some(([id])=>id===target))
-   spot=wall.querySelector(n===8?'[data-id="hk-19"]':'[data-door="'+n+'"]')
+  function openView(n,title,trigger){
+   chosen=trigger
+   savedLeft=scroll.scrollLeft
+   nav.hidden=scroll.hidden=true
+   detail.hidden=false
+   get('.kBar strong').textContent=title
+   paint(get('.kDetail .kScene'),views[n],n)
+   explain('Торкнися предмета або слова.')
+   back.focus({preventScroll:true})
   }
-  pan.scrollLeft=spot.offsetLeft+(spot.offsetWidth-pan.clientWidth)/2
- }
- room.querySelectorAll('.clue').forEach(b=>b.classList.remove('clue'))
- if(target==='23-16'&&opened===null){
-  open(8,spot)
-  spot=inside.querySelector('[data-id="23-16"]')
- }
- spot.classList.add('clue')
- say(words.get(target).meaning+' · '+(spot.dataset.id===target?'Подивись на виділений предмет.':'Зазирни всередину.'))
-}
-function showList(){
- const list=get('.list')
- list.replaceChildren()
- if(!found.size)list.textContent='Тут з’являться слова, які ти знайдеш на кухні.'
- for(const id of found){
-  const p=document.createElement('p')
-  p.textContent=accent(words.get(id).word)+' — '+words.get(id).meaning
-  list.append(p)
- }
- get('.restart').hidden=!found.size
- collection.showModal()
-}
-get('.score').onclick=showList
-get('.collection .zoomHead button').onclick=()=>collection.close()
-get('.restart').onclick=()=>{
- collection.close();close();found.clear();task()
- room.querySelectorAll('.clue').forEach(b=>b.classList.remove('clue'))
- say('Гортай кухню й торкайся предметів.')
-}
-get('.hint').onclick=hint
-get('.zoomHead button').onclick=close
-zoom.onclick=e=>{if(e.target===zoom)close()}
-const progress=()=>{
- if(!room.open)return
- const line=get('.track i')
- line.style.width=pan.clientWidth/pan.scrollWidth*100+'%'
- line.style.left=pan.scrollLeft/pan.scrollWidth*100+'%'
- get('.roam button:first-child').disabled=pan.scrollLeft<1
- get('.roam button:last-child').disabled=pan.scrollLeft+pan.clientWidth>=pan.scrollWidth-1
-}
-pan.onscroll=progress
-new ResizeObserver(progress).observe(pan)
-room.querySelectorAll('.roam button').forEach((b,i)=>b.onclick=()=>pan.scrollBy({left:(i?1:-1)*pan.clientWidth*.74,behavior:'smooth'}))
-get('.track').onclick=e=>{const r=e.currentTarget.getBoundingClientRect();pan.scrollLeft=(e.clientX-r.left)*pan.scrollWidth/r.width-pan.clientWidth/2}
-room.oncancel=e=>{e.preventDefault();if(opened!==null)close();else location.hash='kitchen'}
-function route(){
- if(location.hash!=='#room'){
-  if(room.open){collection.close();close();room.close()}
-  return
- }
- if(room.open)return
- if(!wall.children.length){
-  wall.style.backgroundImage='url('+new URL('room.webp',base)+')'
-  inside.style.backgroundImage='url('+new URL('inside.webp',base)+')'
-  spots(wall,scene,2172,724)
-  for(const [title,x,y,w,h,text] of [
-   ['Хліб',1580,326,278,90,'А як називають окраєць хліба? Цілушка.'],
-   ['Часник',1203,29,121,232,'Часник висить у косі біля ложки.']
-  ]){
-   const b=document.createElement('button')
-   b.setAttribute('aria-label',title)
-   b.style.cssText='left:'+x/21.72+'%;top:'+y/7.24+'%;width:'+w/21.72+'%;height:'+h/7.24+'%'
-   b.onclick=()=>say(text)
-   wall.append(b)
+  back.onclick=()=>{
+   detail.hidden=true
+   nav.hidden=scroll.hidden=false
+   scroll.scrollLeft=savedLeft
+   chosen.focus({preventScroll:true})
+   explain('Торкнися іншого предмета.')
   }
+  function paint(box,items,n){
+   const wide=n===undefined
+   const w=wide?2172:418,h=wide?724:418,pad=wide?85:62,total=h+2*pad
+   box.style.aspectRatio=w+'/'+total
+   box.innerHTML='<div class="kDrawing"></div><svg aria-hidden="true" viewBox="0 0 '+w+' '+total+'"></svg>'
+   const art=box.firstChild,svg=box.lastChild
+   art.style.inset=pad/total*100+'% 0'
+   art.style.backgroundImage='url('+new URL(wide?'room.webp?v=5':'inside.webp?v=4',base)+')'
+   if(!wide){
+    art.style.backgroundSize='300% 300%'
+    art.style.backgroundPosition=(n%3*50)+'% '+Math.floor(n/3)*50+'%'
+   }
+   for(const [key,cx,x,y,[left,top,width,height],view] of items){
+    const r=rows.get(key)
+    const title=r?accent(r.word.split(',')[0]).toLowerCase():key
+    const button=document.createElement('button')
+    button.type='button'
+    button.className='kHit'
+    button.setAttribute('aria-label',title)
+    button.style.cssText='left:'+left/w*100+'%;top:'+(top+pad)/total*100+'%;width:'+width/w*100+'%;height:'+height/total*100+'%'
+    box.append(button)
+    let tag,dot
+    if(r&&cx){
+     const side=cx>0?1:-1,ax=Math.abs(cx),ay=cx>0?pad*.46:total-pad*.46
+     const start=ay+side*(wide?34:18)
+     svg.insertAdjacentHTML('beforeend','<g><path d="M'+ax+' '+start+' V'+(start+side*pad*.23)+' L'+x+' '+(y+pad)+'"/><circle cx="'+x+'" cy="'+(y+pad)+'" r="'+(wide?8:5)+'"/></g>')
+     dot=svg.lastChild
+     tag=document.createElement('button')
+     tag.type='button'
+     tag.className='kName'
+     tag.textContent=title
+     tag.style.left=ax/w*100+'%'
+     tag.style.top=ay/total*100+'%'
+     box.append(tag)
+    }
+    function select(e){
+     const now=performance.now()
+     if(view!==undefined&&lastTap?.key===key&&now-lastTap.time<440){
+      openView(view,title,e.currentTarget)
+      return
+     }
+     lastTap={key,time:now}
+     box.querySelectorAll('.marked').forEach(a=>a.classList.remove('marked'))
+     dot?.classList.add('marked')
+     tag?.classList.add('marked')
+     button.classList.add('marked')
+     out.replaceChildren()
+     const name=document.createElement('b')
+     name.textContent=r?accent(r.word):title
+     out.append(name)
+     if(r)out.append(' — '+r.meaning)
+     else if(key==='Пательня')out.append(' — сковорідка')
+     else if(key==='Філіжанка')out.append(' — горнятко для кави')
+     look.hidden=view===undefined
+     const trigger=e.currentTarget
+     look.onclick=()=>openView(view,title,trigger)
+    }
+    button.onclick=select
+    if(tag)tag.onclick=select
+   }
+  }
+  paint(get('.kScene'),kitchen)
+  nav.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>scroll.scrollBy({left:(i?1:-1)*scroll.clientWidth*.73,behavior:'smooth'}))
+  scroll.onscroll=()=>{if(!scroll.hidden)savedLeft=scroll.scrollLeft}
+  explain('Двічі торкнися холодильника, шафки, шухляди, духовки чи баняка, щоб заглянути всередину.')
+  return f
  }
- room.showModal()
- document.title='Бабцина кухня · Аливо́'
- task()
- pan.scrollLeft=pan.scrollWidth*.417-pan.clientWidth/2
- progress()
- say('Гортай кухню пальцем. Відкривай шухляди, шафки й холодильник.')
-}
-window.addEventListener('hashchange',route)
-route()
+ return ()=>{
+  if(!figure)figure=create()
+  content.querySelector('.bar').after(figure)
+  const rail=figure.querySelector('.kScroll')
+  if(!rail.hidden)rail.scrollLeft=savedLeft??(rail.scrollWidth-rail.clientWidth)/2+38
+ }
 })()

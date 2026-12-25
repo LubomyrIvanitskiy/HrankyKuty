@@ -26,11 +26,6 @@ main > label:focus-within{outline:2px solid var(--ink)}
 input{min-width:0;flex:1;font:inherit;padding:14px 0;border:0;outline:0;color:inherit;background:transparent}
 .ordering{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:14px;margin:12px 0}
 .ordering button{min-width:44px;min-height:44px;cursor:pointer}
-.meal.atlas{max-width:660px;padding-top:0;overflow:hidden}
-.meal .plate{aspect-ratio:6/5;width:100%;margin:0}
-.meal img{display:block;width:100%;height:auto;mask-image:linear-gradient(black 96%,transparent)}
-.meal .plate .pin{width:auto;min-width:21%;transform:translate(-50%,-50%);font-size:clamp(13px,4.6cqw,23px)}
-.meal .plate .pin.long{font-size:clamp(12px,4.25cqw,22px)}
 .ordering select,.ordering button{font:inherit;font-size:16px;color:var(--ink);border:1px solid var(--line);background:#fffdf6;border-radius:8px;padding:8px;max-width:100%}
 .bar{margin:30px 0 16px;overflow-wrap:anywhere}.bar small{flex-shrink:0}
 small,footer{font-size:13px;color:var(--muted)}
@@ -85,7 +80,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 .layers input{width:100%;display:block;margin:0;height:38px;padding:0;accent-color:var(--ink);cursor:pointer;touch-action:pan-y}
 .person .outer{position:absolute;left:0;top:0}
 </style>
-<link rel="stylesheet" href="../../docs/dialect/room.css">
+<link rel="stylesheet" href="../../docs/dialect/room.css?v=4">
 <link rel="stylesheet" href="../../docs/dialect/community.css?v=3">
 <main id="top">
 <nav><a href="../../docs/index.html">← Гранки-Кути</a><a href="../../docs/dialect/../udpipe/">Перекладач →</a></nav>
@@ -106,6 +101,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 <footer><span>Родинний словник · 2023–2026</span><a href="#top" id="up">До початку ↑</a></footer>
 </main>
 <script src="entries.js"></script>
+<script src="../../docs/dialect/room.js?v=4"></script>
 <script>
 const paths={
  kin:'M12 14A5 5 0 1 0 12 4A5 5 0 1 0 12 14 M36 14A5 5 0 1 0 36 4A5 5 0 1 0 36 14 M12 14V21H36V14 M24 21V29 M24 41A6 6 0 1 0 24 29A6 6 0 1 0 24 41',
@@ -135,7 +131,14 @@ const accent=s=>s.replace(/([а-яіїєґ])([АЕЄИІЇОУЮЯ])/gu,(_,a,b)=
 const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const display=s=>escapeText(accent(s)).replaceAll("'",'’')
 const family=topics.slice()
+const household=family.find(t=>t.key==='home')
+if(!household.rows.some(r=>normal(r.word)==='підвіконник')){
+ household.rows.push({id:'local-sill',word:'підвіконник',meaning:'підвіконня',source:'local',example:''})
+}
 let queue=[],editor=false,activeRows=[]
+if(!household.rows.some(r=>normal(r.word)==='стів')){
+ household.rows.push({id:'local-table',word:'стів',meaning:'стіл',source:'local',example:''})
+}
 const misc={key:'misc',title:'Різне',rows:[]}
 function catalog(records=[],extra=[],moves=new Map(),canEdit=false){
  editor=canEdit
@@ -364,40 +367,8 @@ function changeOrder(toggle){
 }
 content.addEventListener('change',e=>{if(e.target.id==='wordOrder')changeOrder(false)})
 content.addEventListener('click',e=>{if(e.target.id==='direction')changeOrder(true)})
-function drawMeal(){
- const figure=document.createElement('figure')
- figure.className='atlas meal'
- figure.innerHTML='<div class="plate"><img width="1200" height="800" src="../../docs/dialect/table.webp" alt="Накритий стіл із пирогами та хлібом"><svg aria-hidden="true" viewBox="0 0 1200 1000"></svg></div><output aria-live="polite">Натисни на слово, щоб побачити значення.</output>'
- const rows=family.find(t=>t.key==='kitchen').rows
- const plate=figure.querySelector('.plate'),svg=plate.querySelector('svg')
- // Word ID, label centre and endpoint in the illustration.
- const marks=[
-  ['hk-201',145,85,180,367],['23-7',425,85,387,395],
-  ['hk-468',705,85,549,514],['hk-673',1040,85,1016,480],
-  ['23-5',170,906,273,665],['23-3',570,906,565,636],['173-1',980,906,887,545]
- ]
- for(const [id,cx,cy,x,y] of marks){
-  const row=rows.find(r=>r.id===id)
-  if(!row)continue
-  const step=cy<y?1:-1
-  svg.insertAdjacentHTML('beforeend','<g stroke="#a65a38"><polyline fill="none" stroke-width="3.5" points="'+[cx,cy+step*49,cx,cy+step*89,x,y].join(' ')+'"/><circle cx="'+x+'" cy="'+y+'" r="11" stroke="white" stroke-width="3" fill="#a65a38"/></g>')
-  const dot=svg.lastElementChild.querySelector('circle')
-  const button=document.createElement('button')
-  button.textContent=accent(row.word.split(',')[0]).toLowerCase()
-  button.className=button.textContent.length>8?'pin long':'pin'
-  button.style.cssText='left:'+cx/12+'%;top:'+cy/10+'%'
-  button.setAttribute('aria-pressed','false')
-  button.onclick=()=>{
-   plate.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===button))
-   svg.querySelectorAll('circle').forEach(c=>{c.setAttribute('r',c===dot?17:11);c.setAttribute('fill',c===dot?'#173e36':'#a65a38')})
-   figure.querySelector('output').innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)
-  }
-  plate.append(button)
- }
- content.querySelector('.bar').after(figure)
-}
 function render(){
- if(location.hash==='#room')return
+ if(location.hash==='#room')history.replaceState(null,'','#kitchen')
  const q=normal(input.value),topic=topics.find(t=>'#'+t.key===location.hash)
  const mode=['#recent','#rejected'].includes(location.hash)?location.hash.slice(1):editor&&['#pending','#approved'].includes(location.hash)?location.hash.slice(1):''
  content.classList.toggle('declined',mode==='rejected')
@@ -453,10 +424,7 @@ function render(){
  else if(q||order.axis==='alpha')note='Наголос показано там, де його позначили в записі.'
  if(found.length&&!q&&!recent&&order.axis==='date')note+=(note?' ':'')+(undated?'Записи без дати — наприкінці за абеткою.':'За датою додавання.')
  content.innerHTML=tabs+bar(heading,hits.length)+menu+'<p class="note">'+note+'</p>'+found.join('')
- if(!q&&topic?.key==='kitchen'){
-  drawMeal()
-  content.querySelector('.bar').insertAdjacentHTML('afterend','<a class="visitKitchen" href="#room">Зазирнути в бабцину кухню <span>→</span></a>')
- }
+ if(!q&&topic?.key==='kitchen')drawMeal()
  if(!q&&['body','wear'].includes(topic?.key))drawAtlas(topic)
  if(!q&&topic?.key==='body'){
 
@@ -473,6 +441,5 @@ input.oninput=render
 window.dictionary={catalog,topics,normal,reset,selected:()=>topics.find(t=>'#'+t.key===location.hash),at:i=>activeRows[i]}
 catalog()
 </script>
-<script src="../../docs/dialect/room.js"></script>
 <script type="module" src="../../docs/dialect/community.js?v=3"></script>
 </html>
