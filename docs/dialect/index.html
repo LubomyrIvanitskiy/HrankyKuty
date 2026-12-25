@@ -49,6 +49,11 @@ article small a{text-decoration:underline;text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--rust);outline-offset:3px}
 @media(max-width:770px){.grid{grid-template-columns:repeat(2,1fr);gap:10px}.tile{padding:14px}h3{font-size:22px}.tile svg{width:38px;height:38px}.tile p{font-size:13px}header{padding:22px 0}h2{font-size:26px}}
 @media(max-width:365px){.grid{grid-template-columns:1fr}}
+details{max-width:590px;margin:14px auto 20px;text-align:center}
+header:not([hidden])+details{margin-top:-12px}
+summary{cursor:pointer;color:var(--rust);font-weight:600;font-size:15px}
+details p{margin:12px auto 0;max-width:32em}
+details a{display:inline-block;margin-top:8px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;max-width:100%}
 </style>
 <main id="top">
 <nav><a href="../">← Гранки-Кути</a><span>Говірка</span></nav>
@@ -56,6 +61,10 @@ article small a{text-decoration:underline;text-underline-offset:3px}
 <svg class="rosette" viewBox="-20 -20 40 40" aria-hidden="true"><path id="petal" d="M0-20 5-12 0-4-5-12Z"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(135)"/><use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/><circle r="3"/></svg>
 <h1>Аливо́</h1><p>Як говорила наша баба в Гранках-Кутах.<br>Родинні записи брата й сестри.</p>
 </header>
+<details>
+<summary>Про словник</summary>
+<p><strong>Іваніцький Любомир</strong> і <strong>Ольшанська Лілія</strong> уклали цей словник зі спогадів про розмови зі своєю бабцею <strong>Ганною Василівною Демчишин</strong>.</p>
+</details>
 <a id="back" href="#" hidden>← Усі теми</a>
 <label><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Пошук у всіх темах" placeholder="Слово, значення або фраза" autocomplete="off"></label>
 <div id="content" aria-live="polite"></div>
