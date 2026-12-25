@@ -1,0 +1,8 @@
+const fs=require('node:fs')
+const path=require('node:path')
+const read=name=>fs.readFileSync(path.join(__dirname,name),'utf8')
+const out=path.join(__dirname,'../../docs/dialect')
+fs.mkdirSync(out,{recursive:true})
+const html=read('index.html').replace('../../docs/index.html','../')
+ .replace('<script src="entries.js"></script>',()=>'<script>\n'+read('entries.js').replace(/<\//g,'<\\/')+'</script>')
+fs.writeFileSync(path.join(out,'index.html'),html)

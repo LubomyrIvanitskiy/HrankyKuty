@@ -7,10 +7,10 @@
 | Головна | docs/index.html | Навігація без залежностей від інших проєктів |
 | Карти | docs/maps/index.html | Незалежний 2D-переглядач, локальні скани та сучасний план у docs/maps/layers/ |
 | 3D-реконструкція | docs/map/index.html | Скрипти, моделі, ліцензії й текстури в docs/map/ |
-| Говірка | projects/dialect/index.html | Словникові статті в entries.js |
+| Говірка | docs/dialect/index.html | Джерела у projects/dialect, оновлення через `node projects/dialect/build.cjs` |
 | Топоніми | projects/toponyms/index.html | Назви та версії походження в places.js |
 | Родоводи | projects/genealogy/index.html | Родини та пов’язані архівні справи в records.js |
 
 Для локальної перевірки сайту запусти `python3 -m http.server 8000 --directory docs`. Старе посилання `/map.html` переспрямовує на `/map/` зі збереженням параметрів і фрагмента. Моделі можна відтворити командою `node projects/map/cottages.cjs`.
 
-Кожну чернетку можна відкрити окремо, наприклад `python3 -m http.server 8001 --directory projects/dialect`. Сторінка читає лише локальні дані свого проєкту. Після погодження публікації перенеси відповідну папку в `docs/` через `git mv` і додай посилання на головну. Збірка карти для цього не потрібна.
+Кожну чернетку можна відкрити окремо, наприклад `python3 -m http.server 8001 --directory projects/toponyms`. Сторінка читає лише локальні дані свого проєкту. Після погодження публікації перенеси відповідну папку в `docs/` через `git mv` і додай посилання на головну. Збірка карти для цього не потрібна.

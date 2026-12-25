@@ -2,35 +2,117 @@
 <html lang="uk">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Говірка · Гранки-Кути</title>
+<meta name="theme-color" content="#faf6eb">
+<title>Аливо́ · Говірка Гранок-Кутів</title>
 <style>
-body{margin:6vh auto;padding:0 6vw;max-width:44rem;background:#f7f3e8;color:#173e36;font:17px/1.5 system-ui}
-h1,h2{font:normal 2rem Georgia,serif}
-h1{font-size:clamp(2.5rem,8vw,5rem);margin:.35em 0}
-small{color:#805322}
-section{border-top:1px solid #173e3633;padding-bottom:1em}
-p{margin:.35em 0}
+*{box-sizing:border-box}
+:root{--ink:#173e36;--rust:#a53f28;--line:#d6d6c3;--muted:#56665c}
+body{background:#faf6eb;color:var(--ink);font:16px/1.55 system-ui,sans-serif;margin:0}
+main{max-width:1060px;margin:auto;padding:0 5% 50px}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--rust)}
+nav,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+nav,footer{padding:19px 0;font-size:14px;border-bottom:1px solid var(--line)}
+nav a{font-weight:650}
+nav span{letter-spacing:.14em;text-transform:uppercase;color:var(--rust);font-size:12px}
+header{text-align:center;padding:34px 0 26px}
+h1,h2,h3,p{margin:0}
+h1,h2,h3,.word,blockquote{font:normal 30px/1.18 Georgia,serif}
+h1{font-size:clamp(60px,9vw,94px);letter-spacing:-.05em;line-height:1.1}
+header p{margin:9px auto 0;max-width:32em;color:var(--muted)}
+.rosette{width:38px;height:38px;fill:var(--rust)}
+label{display:flex;gap:12px;align-items:center;background:#fffef8;padding:0 16px;border:1px solid #b0b8a6;border-radius:10px;max-width:590px;margin:auto}
+label:focus-within{outline:2px solid var(--ink)}
+input{min-width:0;flex:1;font:inherit;padding:14px 0;border:0;outline:0;color:inherit;background:transparent}
+.bar{margin:30px 0 16px}
+small,footer{font-size:13px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tile{position:relative;background:#fffdf6;padding:20px;min-width:0;border:1px solid var(--line);border-radius:12px}
+.tile:hover{border-color:var(--rust)}
+.tile:after{content:'→';position:absolute;right:18px;top:14px;font-size:21px}
+.tile svg{width:46px;height:46px;color:var(--rust);margin-bottom:8px}
+.tile:nth-child(3n+2) svg{color:#397265}
+.tile:nth-child(3n) svg{color:#92601f}
+h3{font-size:25px}
+.tile p{margin-top:7px;font-size:14px;color:var(--muted)}
+footer{border:0;border-top:1px solid var(--line);margin-top:34px;flex-wrap:wrap}
+#back{display:inline-block;padding:18px 0;font-weight:650;color:var(--rust)}
+[hidden]{display:none!important}
+article{padding:19px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.word{font-size:27px;color:var(--rust)}
+article p{font-size:18px;margin:4px 0}
+blockquote{margin:12px 0;border-left:2px solid #c49a5c;padding:3px 14px;font-size:20px;line-height:1.45;white-space:pre-line}
+article small a{text-decoration:underline;text-underline-offset:3px}
+#content:not(.grid){max-width:700px;margin:auto}
+#content:not(.grid) .bar{margin-top:22px}
+.note{color:var(--muted);font-size:14px;margin-bottom:15px}
+:focus-visible{outline:2px solid var(--rust);outline-offset:3px}
+@media(max-width:770px){.grid{grid-template-columns:repeat(2,1fr);gap:10px}.tile{padding:14px}h3{font-size:22px}.tile svg{width:38px;height:38px}.tile p{font-size:13px}header{padding:22px 0}h2{font-size:26px}}
+@media(max-width:365px){.grid{grid-template-columns:1fr}}
 </style>
-<main><small>Гранки-Кути · Чернетка</small><h1>Говірка</h1></main>
+<main id="top">
+<nav><a href="../../docs/index.html">← Гранки-Кути</a><span>Говірка</span></nav>
+<header>
+<svg class="rosette" viewBox="-20 -20 40 40" aria-hidden="true"><path id="petal" d="M0-20 5-12 0-4-5-12Z"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(135)"/><use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/><circle r="3"/></svg>
+<h1>Аливо́</h1><p>Як говорила наша баба в Гранках-Кутах.<br>Родинні записи брата й сестри.</p>
+</header>
+<a id="back" href="#" hidden>← Усі теми</a>
+<label><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Пошук у всіх темах" placeholder="Слово, значення або фраза" autocomplete="off"></label>
+<div id="content" aria-live="polite"></div>
+<footer><span>Родинний словник · 2023–2026</span><a href="#top" id="up">До початку ↑</a></footer>
+</main>
 <script src="entries.js"></script>
 <script>
-function section(title) {
-  const item = document.createElement('section')
-  const heading = document.createElement('h2')
-  heading.textContent = title
-  item.append(heading)
-  document.querySelector('main').append(item)
-  return item
+const paths={
+ wear:'M16 6 4 13 9 24 14 21V42H34V21L39 24 44 13 32 6 24 10Z M16 6 24 23 32 6 M21 18V33H27V18 M14 37H34 M7 19 12 16 M36 16 41 19',
+ body:'M16 43V35Q6 27 12 16Q15 5 27 6Q37 7 37 18L42 26H37V32Q37 36 29 35V43 M30 18H33 M22 23Q16 17 17 24L21 29 M13 13Q27 18 32 8',
+ home:'M3 24 24 5 45 24 M8 20V41H40V20 M20 41V26H28V41 M11 26H16V32H11Z M32 26H37V32H32Z M21 17H27 M33 13V7H38V18',
+ kitchen:'M12 10H36Q29 15 35 21Q43 30 32 41H16Q5 30 13 21Q19 15 12 10Z M34 19Q49 15 37 32 M12 23H36 M11 33H37 M13 28 18 25 24 31 30 25 35 28',
+ field:'M24 43V15 Q15 10 24 3Q33 10 24 15 M24 23Q14 23 12 12Q23 13 24 23 M24 23Q34 23 36 12Q25 13 24 23 M24 35Q13 34 11 24Q22 25 24 35 M24 35Q35 34 37 24Q26 25 24 35',
+ nature:'M24 3V9 M24 39V45 M3 24H9 M39 24H45 M9 9 14 14 M34 34 39 39 M9 39 14 34 M34 14 39 9 M24 13A11 11 0 1 0 24.1 13Z',
+ time:'M24 6A18 18 0 1 1 23.9 6 M24 12V24L32 30 M19 2H29',
+ people:'M16 10A7 7 0 1 1 15.9 10 M32 7A6 6 0 1 1 31.9 7 M4 40Q4 21 16 25Q28 21 28 40Z M27 24Q43 19 44 37H33',
+ play:'M12 12H36L42 22 24 41 6 22Z M24 5V12 M6 22H42 M12 28H36 M15 12 20 22 25 12 30 22 35 12',
+ words:'M6 8H42V34H24L13 43V34H6Z M13 17H35 M13 24H29',
+ where:'M24 3 40 40 24 32 8 40Z M24 3V32',
+ verbs:'M6 30Q18 31 24 12L30 13Q27 24 42 26V37H6Z M6 33H42 M18 23 24 26 M22 18 27 21 M5 12H14 M8 18H12',
+ count:'M6 6H42V42H6Z M6 17H42 M6 30H42 M13 13H18V21H13Z M23 13H28V21H23Z M30 26H35V34H30Z',
+ forms:'M24 13Q16 6 4 9V36Q17 33 24 40Q31 33 44 36V9Q32 6 24 13V40 M10 17 18 19 M30 19 38 17 M10 24 18 26 M30 26 38 24',
+ belief:'M24 3 28 17 42 8 33 22 46 25 33 29 40 42 27 34 24 46 20 34 7 42 15 29 2 25 15 21 6 8 20 17Z M24 19 29 25 24 30 19 25Z'}
+const el=s=>document.querySelector(s), input=el('input'), content=el('#content')
+const normal=s=>s.toLowerCase().replace(/[’'ʼ́]/g,'').replace(/\s+/g,' ').trim()
+const accent=s=>s.replace(/([а-яіїєґ])([АЕЄИІЇОУЮЯ])/gu,(_,a,b)=>a+b.toLowerCase()+'́')
+const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const display=s=>escapeText(accent(s)).replaceAll("'",'’')
+const total=topics.reduce((n,t)=>n+t.rows.length,0)
+const bar=(a,b)=>'<div class="bar"><h2>'+a+'</h2><small>'+b+'</small></div>'
+const tile=t=>'<a class="tile" href="#'+t.key+'"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[t.key]+'"/></svg><h3>'+t.title+'</h3><p>'+t.rows.slice(0,2).map(r=>display(r.word)).join(' · ')+'</p></a>'
+function render(){
+ const q=normal(input.value),topic=topics.find(t=>'#'+t.key===location.hash)
+ const home=!q&&!topic
+ el('header').hidden=!!topic
+ el('#back').hidden=!topic
+ document.title=(topic&&!q?topic.title+' · ':'')+'Аливо́ · Гранки-Кути'
+ if(home){
+  content.innerHTML=bar('Теми','Статей · '+total)+'<div class="grid">'+topics.map(tile).join('')+'</div>'
+  return
+ }
+ const found=[]
+ for(const t of topics)for(const r of t.rows){
+  if(q?!normal([r.word,r.meaning,r.example,t.title].join(' ')).includes(q):t!==topic)continue
+  const label=q?'<a href="#'+t.key+'">'+t.title+'</a> · ':''
+  found.push('<article><h3 class="word">'+display(r.word)+'</h3><p>'+display(r.meaning)+'</p>'+
+   (r.example?'<blockquote>'+display(r.example)+'</blockquote>':'')+
+   '<small>'+label+'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+'</small></article>')
+ }
+ content.innerHTML=bar(q?'Усі збіги':topic.title,found.length)+'<p class="note">'+(found.length?'Наголос показано там, де його позначили в записі.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
 }
-function line(item, text) {
-  const p = document.createElement('p')
-  p.textContent = text
-  item.append(p)
-}
-for (const {word, meaning, source} of entries) {
-  const item = section(word)
-  line(item, meaning)
-  line(item, source)
-}
+function reset(){input.value='';render();scrollTo(0,0)}
+window.addEventListener('hashchange',reset)
+el('#back').onclick=e=>{e.preventDefault();if(location.hash)location.hash='';else reset()}
+el('#up').onclick=e=>{e.preventDefault();scrollTo(0,0)}
+content.onclick=e=>{const a=e.target.closest('a');if(a&&a.hash===location.hash)reset()}
+input.oninput=render
+render()
 </script>
 </html>
