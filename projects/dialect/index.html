@@ -85,6 +85,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 .layers input{width:100%;display:block;margin:0;height:38px;padding:0;accent-color:var(--ink);cursor:pointer;touch-action:pan-y}
 .person .outer{position:absolute;left:0;top:0}
 </style>
+<link rel="stylesheet" href="../../docs/dialect/room.css">
 <link rel="stylesheet" href="../../docs/dialect/community.css?v=3">
 <main id="top">
 <nav><a href="../../docs/index.html">← Гранки-Кути</a><a href="../../docs/dialect/../udpipe/">Перекладач →</a></nav>
@@ -396,6 +397,7 @@ function drawMeal(){
  content.querySelector('.bar').after(figure)
 }
 function render(){
+ if(location.hash==='#room')return
  const q=normal(input.value),topic=topics.find(t=>'#'+t.key===location.hash)
  const mode=['#recent','#rejected'].includes(location.hash)?location.hash.slice(1):editor&&['#pending','#approved'].includes(location.hash)?location.hash.slice(1):''
  content.classList.toggle('declined',mode==='rejected')
@@ -451,7 +453,10 @@ function render(){
  else if(q||order.axis==='alpha')note='Наголос показано там, де його позначили в записі.'
  if(found.length&&!q&&!recent&&order.axis==='date')note+=(note?' ':'')+(undated?'Записи без дати — наприкінці за абеткою.':'За датою додавання.')
  content.innerHTML=tabs+bar(heading,hits.length)+menu+'<p class="note">'+note+'</p>'+found.join('')
- if(!q&&topic?.key==='kitchen')drawMeal()
+ if(!q&&topic?.key==='kitchen'){
+  drawMeal()
+  content.querySelector('.bar').insertAdjacentHTML('afterend','<a class="visitKitchen" href="#room">Зазирнути в бабцину кухню <span>→</span></a>')
+ }
  if(!q&&['body','wear'].includes(topic?.key))drawAtlas(topic)
  if(!q&&topic?.key==='body'){
 
@@ -468,5 +473,6 @@ input.oninput=render
 window.dictionary={catalog,topics,normal,reset,selected:()=>topics.find(t=>'#'+t.key===location.hash),at:i=>activeRows[i]}
 catalog()
 </script>
+<script src="../../docs/dialect/room.js"></script>
 <script type="module" src="../../docs/dialect/community.js?v=3"></script>
 </html>
