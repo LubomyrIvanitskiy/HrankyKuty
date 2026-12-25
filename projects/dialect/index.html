@@ -59,11 +59,13 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 <nav><a href="../../docs/index.html">← Гранки-Кути</a><span>Говірка</span></nav>
 <header>
 <svg class="rosette" viewBox="-20 -20 40 40" aria-hidden="true"><path id="petal" d="M0-20 5-12 0-4-5-12Z"/><use href="#petal" transform="rotate(45)"/><use href="#petal" transform="rotate(90)"/><use href="#petal" transform="rotate(135)"/><use href="#petal" transform="rotate(180)"/><use href="#petal" transform="rotate(225)"/><use href="#petal" transform="rotate(270)"/><use href="#petal" transform="rotate(315)"/><circle r="3"/></svg>
-<h1>Аливо́</h1><p>Як говорила наша баба в Гранках-Кутах.<br>Родинні записи брата й сестри.</p>
+<h1>Аливо́</h1><p>Говірка Гранок-Кутів.<br>Родинні записи й доповнення Любомира.</p>
 </header>
 <details>
 <summary>Про словник</summary>
 <p><strong>Іваніцький Любомир</strong> і <strong>Ольшанська Лілія</strong> уклали цей словник зі спогадів про розмови зі своєю бабцею <strong>Ганною Василівною Демчишин</strong>.</p>
+<p>Основу словника становлять 284 родинні статті. Любомир також позначив слова й вислови, які впізнав у говірці Гранок-Кутів, переглядаючи словник Володимира Ханаса. Так додалося 294 статті. Їх позначено «Зі звірки». Тлумачення подано за словником Дубівців із місцевими уточненнями.</p>
+<a href="https://dubivci.blogspot.com/2017/10/blog-post.html">Володимир Ханас · Діалектизми в Дубівцях ↗</a>
 </details>
 <a id="back" href="#" hidden>← Усі теми</a>
 <label><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Пошук у всіх темах" placeholder="Слово, значення або фраза" autocomplete="off"></label>
@@ -73,6 +75,11 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 <script src="entries.js"></script>
 <script>
 const paths={
+ kin:'M12 14A5 5 0 1 0 12 4A5 5 0 1 0 12 14 M36 14A5 5 0 1 0 36 4A5 5 0 1 0 36 14 M12 14V21H36V14 M24 21V29 M24 41A6 6 0 1 0 24 29A6 6 0 1 0 24 41',
+ craft:'M5 16L15 6H32L42 16L34 22L29 17H17L13 22Z M21 17V42H27V17',
+ road:'M11 40A8 8 0 1 0 11 24A8 8 0 1 0 11 40 M37 40A8 8 0 1 0 37 24A8 8 0 1 0 37 40 M11 32L17 18H32L23 32H11 M23 32L15 12H11 M37 32L30 10H37',
+ rites:'M15 42V20H33V42Z M24 20V15 M24 15Q14 12 24 2Q34 12 24 15 M7 42H41 M15 29L21 23L27 29L33 23',
+ features:'M4 38L14 16L24 38Z M33 28A11 11 0 1 0 33 6A11 11 0 1 0 33 28 M30 37H43',
  wear:'M16 6 4 13 9 24 14 21V42H34V21L39 24 44 13 32 6 24 10Z M16 6 24 23 32 6 M21 18V33H27V18 M14 37H34 M7 19 12 16 M36 16 41 19',
  body:'M16 43V35Q6 27 12 16Q15 5 27 6Q37 7 37 18L42 26H37V32Q37 36 29 35V43 M30 18H33 M22 23Q16 17 17 24L21 29 M13 13Q27 18 32 8',
  home:'M3 24 24 5 45 24 M8 20V41H40V20 M20 41V26H28V41 M11 26H16V32H11Z M32 26H37V32H32Z M21 17H27 M33 13V7H38V18',
@@ -108,11 +115,13 @@ function render(){
  }
  const found=[]
  for(const t of topics)for(const r of t.rows){
-  if(q?!normal([r.word,r.meaning,r.example,t.title].join(' ')).includes(q):t!==topic)continue
+  if(q?!normal([r.word,r.meaning,r.example,r.variant,r.note,...(r.lookup||[]),t.title].join(' ')).includes(q):t!==topic)continue
   const label=q?'<a href="#'+t.key+'">'+t.title+'</a> · ':''
   found.push('<article><h3 class="word">'+display(r.word)+'</h3><p>'+display(r.meaning)+'</p>'+
    (r.example?'<blockquote>'+display(r.example)+'</blockquote>':'')+
-   '<small>'+label+'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+'</small></article>')
+   (r.variant?'<p>Також — '+display(r.variant)+'</p>':'')+
+   (r.note?'<p>'+display(r.note)+'</p>':'')+
+   '<small>'+label+(r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':''))+'</small></article>')
  }
  content.innerHTML=bar(q?'Усі збіги':topic.title,found.length)+'<p class="note">'+(found.length?'Наголос показано там, де його позначили в записі.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
 }
