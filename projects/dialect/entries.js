@@ -257,6 +257,13 @@ const topics = [
   "title": "Тіло людини",
   "rows": [
    {
+    "id": "local-hair",
+    "word": "патла",
+    "meaning": "волосся",
+    "variant": "волося",
+    "source": "local"
+   },
+   {
     "id": "38-2",
     "word": "вОко",
     "meaning": "око",
@@ -310,62 +317,6 @@ const topics = [
     "date": "2026-11-27"
    },
    {
-    "id": "55-2",
-    "word": "здурОвлі",
-    "meaning": "здоров'я",
-    "example": "",
-    "date": "2023-04-21"
-   },
-   {
-    "id": "57-1",
-    "word": "захЄкавсі",
-    "meaning": "задихався",
-    "example": "",
-    "date": "2023-04-21"
-   },
-   {
-    "id": "42-2",
-    "word": "Всцєв сі",
-    "meaning": "впісявся",
-    "example": "",
-    "date": "2023-04-21"
-   },
-   {
-    "id": "156-1",
-    "word": "лИгнути",
-    "meaning": "ковтнути",
-    "example": "",
-    "date": "2025-06-18"
-   },
-   {
-    "id": "231-1",
-    "word": "мрУґати",
-    "meaning": "підморгувати",
-    "example": "",
-    "date": "2026-07-29"
-   },
-   {
-    "id": "170-1",
-    "word": "мурдАція",
-    "meaning": "мУка, мучення",
-    "example": "",
-    "date": "2025-08-18"
-   },
-   {
-    "id": "233-1",
-    "word": "напУдити в спОдні",
-    "meaning": "обісратися (накласти в штани)",
-    "example": "",
-    "date": "2026-08-02"
-   },
-   {
-    "id": "169-1",
-    "word": "хлопАка сі змучив",
-    "meaning": "хлопець втомився",
-    "example": "",
-    "date": "2025-08-18"
-   },
-   {
     "id": "hk-146",
     "word": "дупа",
     "meaning": "зад, сідниці",
@@ -373,23 +324,9 @@ const topics = [
     "source": "check"
    },
    {
-    "id": "hk-159",
-    "word": "жиляки",
-    "meaning": "варикозне розширення вен",
-    "example": "",
-    "source": "check"
-   },
-   {
     "id": "hk-445",
     "word": "пазурі",
     "meaning": "нігті або кігті",
-    "example": "",
-    "source": "check"
-   },
-   {
-    "id": "hk-447",
-    "word": "памнять",
-    "meaning": "пам’ять",
     "example": "",
     "source": "check"
    },
@@ -415,6 +352,75 @@ const topics = [
     "source": "check"
    },
    {
+    "id": "hk-581",
+    "word": "срака",
+    "meaning": "зад, сідниці",
+    "example": "",
+    "source": "check"
+   }
+  ]
+ },
+ {
+  "key": "health",
+  "title": "Здоров’я й самопочуття",
+  "rows": [
+   {
+    "id": "55-2",
+    "word": "здурОвлі",
+    "meaning": "здоров'я",
+    "example": "",
+    "date": "2023-04-21"
+   },
+   {
+    "id": "57-1",
+    "word": "захЄкавсі",
+    "meaning": "задихався",
+    "example": "",
+    "date": "2023-04-21"
+   },
+   {
+    "id": "42-2",
+    "word": "Всцєв сі",
+    "meaning": "впісявся",
+    "example": "",
+    "date": "2023-04-21"
+   },
+   {
+    "id": "170-1",
+    "word": "мурдАція",
+    "meaning": "мУка, мучення",
+    "example": "",
+    "date": "2025-08-18"
+   },
+   {
+    "id": "233-1",
+    "word": "напУдити в спОдні",
+    "meaning": "обісратися (накласти в штани)",
+    "example": "",
+    "date": "2026-08-02"
+   },
+   {
+    "id": "169-1",
+    "word": "хлопАка сі змучив",
+    "meaning": "хлопець втомився",
+    "example": "",
+    "date": "2025-08-18"
+   },
+   {
+    "id": "hk-159",
+    "word": "жиляки",
+    "meaning": "варикозне розширення вен",
+    "example": "",
+    "source": "check"
+   },
+   {
+    "id": "hk-447",
+    "word": "памнять",
+    "meaning": "пам’ять",
+    "example": "",
+    "source": "check"
+   },
+   {
     "id": "hk-565",
     "word": "слабий",
     "meaning": "хворий",
@@ -422,30 +428,9 @@ const topics = [
     "source": "check"
    },
    {
-    "id": "hk-581",
-    "word": "срака",
-    "meaning": "зад, сідниці",
-    "example": "",
-    "source": "check"
-   },
-   {
-    "id": "hk-682",
-    "word": "чиколоток",
-    "meaning": "суглоб пальця",
-    "example": "",
-    "source": "check"
-   },
-   {
     "id": "hk-684",
     "word": "чирак",
     "meaning": "чиряк",
-    "example": "",
-    "source": "check"
-   },
-   {
-    "id": "hk-733",
-    "word": "щикати",
-    "meaning": "гикати",
     "example": "",
     "source": "check"
    }
@@ -3611,6 +3596,27 @@ const topics = [
     "id": "hk-473",
     "word": "підоймити",
     "meaning": "підняти",
+    "example": "",
+    "source": "check"
+   },
+   {
+    "id": "156-1",
+    "word": "лИгнути",
+    "meaning": "ковтнути",
+    "example": "",
+    "date": "2025-06-18"
+   },
+   {
+    "id": "231-1",
+    "word": "мрУґати",
+    "meaning": "підморгувати",
+    "example": "",
+    "date": "2026-07-29"
+   },
+   {
+    "id": "hk-733",
+    "word": "щикати",
+    "meaning": "гикати",
     "example": "",
     "source": "check"
    }

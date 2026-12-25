@@ -56,8 +56,9 @@ details p{margin:12px auto 0;max-width:32em}
 details a{display:inline-block;margin-top:8px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;max-width:100%}
 #anatomy{margin:0 auto 24px;padding:14px 0;background:#fffcf4;border:1px solid var(--line);border-radius:16px;text-align:center}
 #anatomy button{font:inherit;cursor:pointer;border:0;color:var(--ink);background:transparent;min-height:44px;touch-action:manipulation}
-#anatomy .switch{display:grid;grid-template-columns:repeat(3,1fr);background:#efeadd;border-radius:20px;padding:3px;margin:0 auto;max-width:420px;width:96%}
-#anatomy .switch button{padding:0 2px;border-radius:20px;font-size:14px}
+#anatomy .switch{display:grid;grid-template-columns:repeat(6,1fr);background:#efeadd;border-radius:20px;padding:3px;margin:0 auto;max-width:420px;width:96%}
+#anatomy .switch button:nth-child(n+4){grid-column:span 3}
+#anatomy .switch button{grid-column:span 2;padding:0 2px;border-radius:20px;font-size:14px}
 #anatomy .switch [aria-pressed=true]{background:var(--ink);color:white}
 .plate{position:relative;width:min(100%,430px);aspect-ratio:5/7;margin:14px auto 8px;container-type:inline-size}
 .plate .person{position:absolute;inset:0 22%;overflow:hidden;mix-blend-mode:multiply}
@@ -73,6 +74,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 #anatomy .spot{position:absolute;width:44px;height:44px;padding:0;transform:translate(-50%,-50%);display:grid;place-items:center}
 .spot span,.terms i{display:inline-grid;place-items:center;font:600 13px system-ui;border-radius:50%;width:24px;height:24px;color:white;background:var(--rust)}
 .spot span{border:2px solid white;box-shadow:0 1px 5px #4226}
+.terms:empty{display:none}
 .terms{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:12px auto 0;padding:0 8px;max-width:490px}
 #anatomy .terms button{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:18px;font:18px Georgia,serif}
 #anatomy .terms button[aria-pressed=true],.spot[aria-pressed=true] span{background:var(--ink);color:white}
@@ -88,7 +90,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 <details>
 <summary>Про словник</summary>
 <p><strong>Іваніцький Любомир</strong> і <strong>Ольшанська Лілія</strong> уклали цей словник зі спогадів про розмови зі своєю бабцею <strong>Ганною Василівною Демчишин</strong>.</p>
-<p>Основу словника становлять 284 родинні статті. Любомир також позначив слова й вислови, які впізнав у говірці Гранок-Кутів, переглядаючи словник Володимира Ханаса. Так додалося 294 статті. Їх позначено «Зі звірки». Тлумачення подано за словником Дубівців із місцевими уточненнями.</p>
+<p>Основу словника становлять 284 родинні статті. Любомир також позначив слова й вислови, які впізнав у говірці Гранок-Кутів, переглядаючи словник Володимира Ханаса. З цієї звірки у словнику 293 статті. Їх позначено «Зі звірки». Тлумачення подано за словником Дубівців із місцевими уточненнями.</p>
 <a href="https://dubivci.blogspot.com/2017/10/blog-post.html">Володимир Ханас · Діалектизми в Дубівцях ↗</a>
 </details>
 <a id="back" href="#" hidden>← Усі теми</a>
@@ -105,6 +107,7 @@ const paths={
  rites:'M15 42V20H33V42Z M24 20V15 M24 15Q14 12 24 2Q34 12 24 15 M7 42H41 M15 29L21 23L27 29L33 23',
  features:'M4 38L14 16L24 38Z M33 28A11 11 0 1 0 33 6A11 11 0 1 0 33 28 M30 37H43',
  wear:'M16 6 4 13 9 24 14 21V42H34V21L39 24 44 13 32 6 24 10Z M16 6 24 23 32 6 M21 18V33H27V18 M14 37H34 M7 19 12 16 M36 16 41 19',
+ health:'M24 42L7 25C-5 10 13 -2 24 13C35 -2 53 10 41 25Z M6 23H16L20 16L26 31L30 23H42',
  body:'M16 43V35Q6 27 12 16Q15 5 27 6Q37 7 37 18L42 26H37V32Q37 36 29 35V43 M30 18H33 M22 23Q16 17 17 24L21 29 M13 13Q27 18 32 8',
  home:'M3 24 24 5 45 24 M8 20V41H40V20 M20 41V26H28V41 M11 26H16V32H11Z M32 26H37V32H32Z M21 17H27 M33 13V7H38V18',
  kitchen:'M12 10H36Q29 15 35 21Q43 30 32 41H16Q5 30 13 21Q19 15 12 10Z M34 19Q49 15 37 32 M12 23H36 M11 33H37 M13 28 18 25 24 31 30 25 35 28',
@@ -130,28 +133,27 @@ const tile=t=>'<a class="tile" href="#'+t.key+'"><svg aria-hidden="true" viewBox
 // Points on each view use a 1000 × 1400 frame. Labels stay outside the silhouette.
 const views=[
  [['38-2',475,98,80],['38-3',551,125,59],['hk-464',503,146,244],['hk-523',636,263,250],
-  ['38-4',546,416,460],['133-1',481,480,524],['38-5',317,749,910],['hk-682',703,715,865]],
- [['hk-523',363,260,214],['38-6',530,458,430],['hk-146',439,647,610],['hk-581',563,660,635]]
+  ['38-4',546,416,460],['133-1',481,480,524],['38-5',317,749,910]],
+ [['hk-523',363,260,214],['38-6',530,458,430],['hk-146',439,647,610],['hk-581',563,660,635],['local-hair',477,82,77]]
 ]
 // Positions are percentages within each quadrant of details.webp.
 const closeups=[
- [['38-2',84,20,61,28],['231-1',16,21,43,31],['38-3',14,46,34,43],['hk-464',83,48,53,46],['hk-447']],
- [['156-1',50,9],['57-1',36,27],['hk-733',64,39],['38-4',59,51],['133-1',46,67],['42-2',49,85],['233-1']],
- [['38-5',31,9,51,6],['hk-445',9,49,22,39],['hk-682',21,26,40,28]],
- [['hk-159',64,38],['169-1']]
+ [['local-hair',15,10,43,12],['38-2',84,20,61,28],['38-3',14,43,36,41],['hk-464',83,48,53,46]],
+ [['38-4',59,51],['133-1',46,67]],
+ [['38-5',31,9,51,6],['hk-445',9,49,22,39]]
 ]
-const related=[['264-1','hk-518','55-2','hk-565'],['hk-684','170-1']]
+const related=[['local-hair','264-1','hk-518'],[]]
 function drawBody(rows){
  const figure=document.createElement('figure')
  figure.id='anatomy'
  figure.setAttribute('aria-label','Назви частин тіла в Гранках-Кутах')
- figure.innerHTML='<div class="switch"><button>Спереду</button><button>Зі спини</button><button>Нутрощі</button><button>Обличчя</button><button>Кисть</button><button>Ноги</button></div><div class="plate"></div><output aria-live="polite"></output><div class="terms"></div>'
+ figure.innerHTML='<div class="switch"><button>Спереду</button><button>Зі спини</button><button>Нутрощі</button><button>Обличчя</button><button>Кисть</button></div><div class="plate"></div><output aria-live="polite"></output><div class="terms"></div>'
  const plate=figure.querySelector('.plate'),out=figure.querySelector('output'),tabs=figure.querySelectorAll('button')
  function show(side){
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===side))
   const terms=figure.querySelector('.terms')
   terms.replaceChildren()
-  const quadrant=[-1,-1,1,0,2,3][side]
+  const quadrant=[-1,-1,1,0,2][side]
   plate.classList.toggle('detail',side>=2)
   const selected=id=>{
    const row=rows.find(r=>r.id===id)
@@ -161,7 +163,7 @@ function drawBody(rows){
     c.setAttribute('r',active?18:10)
     c.setAttribute('fill',active?'#173e36':'#a65a38')
    })
-   out.innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)
+   out.innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)+ (row.variant?' · Також '+display(row.variant):'')
   }
   function bind(btn,id){
    btn.dataset.word=id
@@ -230,10 +232,13 @@ function render(){
    (r.example?'<blockquote>'+display(r.example)+'</blockquote>':'')+
    (r.variant?'<p>Також — '+display(r.variant)+'</p>':'')+
    (r.note?'<p>'+display(r.note)+'</p>':'')+
-   '<small>'+label+(r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':''))+'</small></article>')
+   '<small>'+label+(r.source==='local'?'Уточнення Любомира':r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':''))+'</small></article>')
  }
  content.innerHTML=bar(q?'Усі збіги':topic.title,found.length)+'<p class="note">'+(found.length?'Наголос показано там, де його позначили в записі.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
- if(!q&&topic.key==='body')drawBody(topic.rows)
+ if(!q&&topic.key==='body'){
+  drawBody(topic.rows)
+  content.insertAdjacentHTML('beforeend','<p><a href="#health">Здоров’я й самопочуття →</a> · <a href="#verbs">Дії та рух →</a></p>')
+ }
 }
 function reset(){input.value='';render();scrollTo(0,0)}
 window.addEventListener('hashchange',reset)
