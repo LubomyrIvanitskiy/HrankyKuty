@@ -3243,6 +3243,7 @@ function pitchedRoof(form,axis,style){
  const ridge=t=>[m[0]+t*(n[0]-m[0]),m[1]+t*(n[1]-m[1]),span*.5]
  return [4,[...a,ridge(inset),ridge(1-inset)],[0,1,5,0,5,4,2,3,4,2,4,5,3,0,4,1,2,5]]
 }
+const wayside={x:-102,z:-77}
 function buildVillage(){
  let v=[];const closeFaces=[];let roofSurface=false,smallFace=false
  const ground=([x,z])=>surface(x+hx,z+hz)
@@ -3777,6 +3778,55 @@ function buildVillage(){
   }
  }
  const roadCount=v.length/7
+ // Roadside crucifix. The location and proportions are estimates from the marked overhead view and two street photographs.
+ {
+  const {x,z}=wayside,base=ground([x,z])
+  const at=(u,w=0)=>[x+.556*u+.831*w,z+.831*u-.556*w]
+  const blue=[.34,.68,.81],rim=[.48,.78,.87],lime=[.97,.94,.875],bronze=[.405,.235,.142],ink=[.19,.125,.10]
+  const box=(half,depth,y,h,c,w=0)=>solid(at(-half,w),at(half,w),depth,base+y,base+h,c)
+  // Stepped foot, painted shaft and projecting cornice.
+  for(const tier of [
+   [.505,.49,-.34,.08,grey],[.48,.46,.08,.14,rim],[.405,.39,.14,.31,blue],
+   [.39,.38,.31,.35,rim],[.35,.34,.35,.395,blue],[.31,.30,.395,.43,rim],
+   [.275,.26,.43,1.65,blue],[.296,.28,1.65,1.69,blue],[.332,.31,1.69,1.73,rim],
+   [.37,.35,1.73,1.78,blue],[.413,.39,1.78,1.845,rim],
+   [.28,.25,1.845,1.93,lime],[.22,.20,1.93,2.06,lime],[.18,.16,2.06,2.11,lime],
+   [.085,.086,2.11,2.905,lime],[.316,.084,2.54,2.692,lime]
+  ])box(...tier)
+  const panel=[[.48,.105],[.54,.156],[.56,.205],[1.49,.205],[1.51,.153],[1.575,.108]]
+  for(let i=1;i<panel.length;i++){
+   const [y,w]=panel[i-1],[h,r]=panel[i]
+   for(const [u,v] of [[-w,y],[w,y],[r,h],[-w,y],[r,h],[-r,h]])point(at(u,.264),base+v,lime)
+  }
+  // Render only legible details, without guessing the dedication.
+  const glyphs={'1':'010110010010111','8':'111101111101111','4':'101101111001001','І':'111010010010111','Н':'101101111101101','Ц':'101101101111001'}
+  function letters(text,y,d,w){
+   for(let i=0;i<text.length;i++)for(let k=0;k<15;k++)if(glyphs[text[i]][k]==='1'){
+    const u=(4*i-2*text.length+1+k%3)*d,h=y-floor(k/3)*d
+    face(at(u,w),at(u+d,w),base+h,base+h+d,ink,.92)
+   }
+  }
+  letters('1848',.59,.013,.268)
+  letters('ІН',2.855,.013,.089);letters('ЦІ',2.777,.013,.089)
+  const rod=(a,b,r,c=bronze)=>link([...at(a[0],a[2]),base+a[1]],[...at(b[0],b[2]),base+b[1]],r,c)
+  for(const s of [-1,1]){
+   rod([0,2.96,0],[s*.387,2.598,0],.019,grey)
+   for(const [u,w] of [[0,-.15],[s*.387,-.15],[s*.387,.155],[0,-.15],[s*.387,.155],[0,.155]])point(at(u,w),base+2.96-abs(u)*.935,grey)
+   rod([0,2.96,.155],[s*.387,2.598,.155],.019,darkIron)
+   for(const [u,v] of [[0,2.96],[s*.387,2.598]])rod([u,v,-.15],[u,v,.155],.018,grey)
+   rod([s*.027,2.56,.13],[s*.147,2.59,.12],.018)
+   rod([s*.147,2.59,.12],[s*.238,2.644,.099],.012)
+   post(at(s*.238,.1),.014,base+2.633,base+2.66,bronze)
+   rod([s*.021,2.42,.13],[s*.028,2.316,.158],.021)
+   rod([s*.028,2.316,.158],[0,2.204,.116],.014)
+  }
+  rod([0,2.57,.13],[0,2.48,.13],.045)
+  rod([0,2.49,.13],[0,2.418,.13],.033)
+  box(.05,.034,2.39,2.439,[.76,.66,.52],.14)
+  post(at(-.009,.151),.029,base+2.569,base+2.634,bronze)
+  post(at(-.009,.147),.033,base+2.615,base+2.645,ink)
+  rod([0,2.204,.116],[.01,2.185,.149],.017)
+ }
  function church(center,base,top){
   const [x,z]=center,stone=[.94,.875,.745],white=[1,.97,.89],gold=[.92,.71,.30],metal=[.28,.35,.46],dark=[.14,.105,.09]
   capBase=[hx+x,top+2.51,hz+z]
@@ -8433,7 +8483,7 @@ window.addEventListener('keyup',e=>held.delete(e.code))
 function solid(x,z){
  const a=x-hx,b=z-hz
  if(abs(a)>1900||abs(b)>1600)return true
- if(streetWalls)return footBlocked(streetWalls,x,z)
+ if(streetWalls)return hypot(a-wayside.x,b-wayside.z)<.74||footBlocked(streetWalls,x,z)
  for(const [u,w,c,s,l,r] of streetScene?.blocks||[]){
   if(abs((a-u)*c-(b-w)*s)<l&&abs((a-u)*s+(b-w)*c)<r)return true
  }
@@ -8537,6 +8587,7 @@ function advanceFlight(){
  Y=264+navRange*sin(tilt)
 }
 function revealFlight(){
+ if(window.location.hash==="#wayside"&&landPending&&!localMesh)return
  if(sceneShown)return
  sceneShown=true
  document.body.classList.add('ready')
@@ -8572,6 +8623,15 @@ function choosePeriod(index){
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
+if(window.location.hash==='#wayside'){
+ explore()
+ browse=true
+ bearing=Math.atan2(-.831,.556)
+ pivotX=hx+wayside.x+2.25*.831
+ pivotZ=hz+wayside.z-2.25*.556
+ streetButton.click()
+ tilt=.03
+}
 function togglePeriod(){
  explore()
  periodBox.hidden=!periodBox.hidden
