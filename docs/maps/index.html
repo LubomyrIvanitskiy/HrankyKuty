@@ -3,13 +3,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Карти · Гранки-Кути</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=base2">
 <header><a href="../">‹ Гранки-Кути</a><h1>Карти</h1><button id="info">Джерела</button></header>
 <main>
 <canvas id="field" tabindex="0" aria-label="Карти Гранок-Кутів. Стрілки для переміщення, плюс і мінус для масштабу."></canvas>
 <div id="message" role="status" hidden></div>
 <aside><button id="plus" aria-label="Наблизити">+</button><button id="minus" aria-label="Віддалити">−</button><button id="reset" aria-label="Повернутися до села">⌂</button></aside>
-<a id="osm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+<div id="osm"><span id="satCredit" hidden>Esri Wayback · EOX Sentinel-2<br></span><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></div>
 </main>
 <section>
 <div class="pair">
@@ -17,7 +17,7 @@
 <button id="swap" aria-label="Поміняти карти місцями">⇄</button>
 <label>Верхній шар<select id="top"></select></label>
 </div>
-<label class="range">Прозорість<input type="range" min="0" max="100" value="35" id="fade"><output for="fade" id="pct"></output></label>
+<label class="range">Прозорість<input type="range" min="0" max="100" value="100" id="fade"><output for="fade" id="pct"></output></label>
 <div class="options"><label><input type="checkbox" id="lines"> Сучасні дороги й вода</label><label><input type="checkbox" id="fit" checked> Поправки</label></div>
 </section>
 <dialog>
@@ -29,9 +29,10 @@
 <li>Жевуські · рукопис XVIII ст. Розміщення умовне.</li>
 <li>Міґ, 1779–83 та знімання 1861–64 · OldMaps.com.ua, Arcanum / MAPIRE, Австрійський державний архів.</li>
 <li>1894 · NYPL.</li><li>1914 · RCIN.</li><li>1939 · 415/SO Stryj, німецьке видання.</li>
-<li>Сучасний план · © OpenStreetMap contributors і дані реконструкції.</li>
+<li>OpenStreetMap · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>.</li><li>Супутник · Esri World Imagery Wayback, архівний шар 4756. Огляд · EOX Sentinel-2. Знімки можуть бути давнішими за видиму на сучасному плані забудову.</li><li>Схема · © OpenStreetMap contributors і дані реконструкції.</li>
 </ul>
 </dialog>
 <script src="layers/data.js"></script>
-<script src="view.js"></script>
+<script src="basemaps.js"></script>
+<script src="view.js?v=base2"></script>
 </html>

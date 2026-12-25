@@ -1,15 +1,19 @@
 'use strict'
 const el=id=>document.getElementById(id),field=el('field'),g=field.getContext('2d'),upper=el('top'),base=el('base'),fade=el('fade'),fit=el('fit')
 const mig={'1779-raw':'Без поправок',1779:'10 точок',ravine:'Яр і мости',valley:'Долина',slopes:'Схили',roadfit:'Дорога 1861'}
-const years={'0':'Сьогодні',czaki:'Жевуські · XVIII ст.',1861:'1861–64',1894:'1894',1914:'1914',1939:'1939'}
+const years={'0':'Схема',osm:'OpenStreetMap',sat:'Супутник',czaki:'Жевуські · XVIII ст.',1861:'1861–64',1894:'1894',1914:'1914',1939:'1939'}
 for(const select of [base,upper]){
- for(const id of ['0','czaki','roadfit','1861','1894','1914','1939'])select.add(new Option(years[id]||'Міґ · 1779–83',id))
+ for(const id of ['osm','sat','0','czaki','roadfit','1861','1894','1914','1939'])select.add(new Option(years[id]||'Міґ · 1779–83',id))
  const group=document.createElement('optgroup')
  group.label='Міґ · інші прив’язки'
  for(const [id,name] of Object.entries(mig))if(id!=='roadfit')group.append(new Option('Міґ · '+name,id))
  select.append(group)
 }
-base.value='0';upper.value='roadfit'
+base.value='osm';upper.value='roadfit'
+try{
+ const saved=localStorage.getItem('hranky.maps.base')
+ if(['osm','sat','0'].includes(saved))base.value=saved
+}catch{}
 let cx=65,cz=-155,span=1550,W,H,K
 const cache=new Map()
 const plan=document.createElement('canvas')
@@ -41,7 +45,7 @@ function draw(){
  function layer(y,alpha){
  if(!alpha)return
  g.save();g.globalAlpha=alpha
- if(y!=="0"){const im=load(y);if(im.naturalWidth)g.drawImage(im,X(-1800),Y(1740),3600*K,3600*K)
+ if(!["0","osm","sat"].includes(y)){const im=load(y);if(im.naturalWidth)g.drawImage(im,X(-1800),Y(1740),3600*K,3600*K)
  else msg=im.complete?'Скан не завантажився · '+y:'Завантаження · '+y}
  else{
   const key=[cx,cz,span,W,H,d].join(',')
@@ -55,11 +59,14 @@ function draw(){
    for(const q of modern.houses){path(q,ctx);ctx.fill()}
    planKey=key
   }
-  g.resetTransform();g.drawImage(plan,0,0)
+  g.resetTransform()
+  if(y==='0')g.drawImage(plan,0,0)
+  else msg=basemaps.paint(y,g,plan,X,Y,d)||msg
  }
  g.restore()
  }
  layer(base.value,1);layer(upper.value,f)
+ el('satCredit').hidden=!(base.value==='sat'||(upper.value==='sat'&&f>0))
  if(el('lines').checked)roads(true,g)
  el('pct').textContent=fade.value+'%';el('message').hidden=!msg;el('message').textContent=msg
 
@@ -88,6 +95,10 @@ for(const select of [upper,base]){
 
  select.onchange=()=>{
   const other=select===base?upper:base
+  if(select===base)try{
+   if(['osm','sat','0'].includes(base.value))localStorage.setItem('hranky.maps.base',base.value)
+   else localStorage.removeItem('hranky.maps.base')
+  }catch{}
   if(other.value===select.value)other.value=select.dataset.previous
   if((select===upper&&fade.value==='100')||(select===base&&fade.value==='0'))fade.value=50
   draw()
