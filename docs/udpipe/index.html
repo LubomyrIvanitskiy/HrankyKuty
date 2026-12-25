@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Розбір речення · Аливо́</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf6eb;color:#173e36;font:16px/1.5 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:0 5% 40px}
+nav,.actions,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav,footer{padding:18px 0;border-bottom:1px solid #d6d6c3;font-size:14px}
+a,summary{color:#8f3726;text-underline-offset:4px;cursor:pointer}
+nav a{color:inherit;text-decoration:none;font-weight:650}
+nav span{color:#a53f28;letter-spacing:.15em;text-transform:uppercase;font-size:12px}
+h1,h2,p{margin:0}
+h1,h2,textarea,.word{font:normal 24px/1.25 Georgia,serif}
+h1{font-size:clamp(36px,6vw,62px);margin:26px 0 6px}
+h2{margin:22px 0 14px}
+p,footer,small,#status{color:#50635a;font-size:14px}
+form{margin-top:24px}
+textarea{display:block;color:inherit;width:100%;background:#fffdf7;resize:vertical;border:1px solid #b9bcaa;border-radius:10px;padding:16px;margin:9px 0 14px;min-height:106px}
+button{background:#173e36;color:white;font:600 16px system-ui;border:none;padding:13px 21px;border-radius:7px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+.examples{margin:18px 0 25px;display:flex;gap:7px;flex-wrap:wrap}
+.examples button{background:transparent;border:1px solid #c8caba;color:#173e36;padding:7px 11px;font:14px system-ui}
+.examples button:hover{background:#edead9}
+#status{flex:1;min-width:155px}
+section,details,footer{border-top:1px solid #d6d6c3}
+.row{display:grid;grid-template-columns:1fr 1fr 1.25fr;align-items:center;padding:11px 0;gap:10px;border-top:1px solid #e1dece;overflow-wrap:anywhere}
+.word{font-size:21px;padding-left:min(calc(var(--depth)*16px),40%)}
+.word span{color:#a53f28;font-size:16px}
+small{display:block;font-size:13px}
+.root{color:#933c29;font-weight:bold}
+details{padding:14px 0}
+pre{overflow:auto;background:#fffdf7;padding:12px}
+footer{border-bottom:0}
+footer p+p{margin-top:10px}
+@media(max-width:600px){.row{grid-template-columns:1fr 1fr;font-size:14px}.morph{grid-column:1/-1;padding-left:8px;border-left:2px solid #d6d6c3}.word{font-size:19px}.actions{align-items:flex-start;flex-direction:column}.actions button{width:100%}textarea{font-size:21px}}
+</style>
+<main>
+<nav><a href="../dialect/">← Аливо́</a><span>Лабораторія</span></nav>
+<h1>Розбір речення</h1>
+<p>Українська модель UDPipe працює на вашому пристрої. Текст залишається в браузері.</p>
+<form>
+<label for="input">Введіть текст або виберіть приклад</label>
+<textarea id="input" rows="2" required maxlength="1000">Пішов із дядьком ловити рибу.</textarea>
+<div class="actions"><button id="go">Розібрати</button><span id="status" role="status">Перше завантаження моделі з GitHub — 16,93 МБ.</span></div>
+<div class="examples" id="examples"></div>
+</form>
+<div id="results"></div>
+<footer>
+<p><strong>Ukrainian-IU · UD 2.5</strong> · <span id="size">16 929 888 байтів</span> (16,15 МіБ). Рушій WebAssembly і JavaScript разом займають ще 577 КБ без стиснення. За можливості браузер зберігає модель для повторних запусків.</p>
+<p>Модель навчена на стандартній українській мові й може помилятися, особливо в говірці. Корінь дерева — головне слово за аналізом UDPipe.</p>
+<p><a href="https://ufal.mff.cuni.cz/udpipe/1/models">Модель UDPipe · ÚFAL</a> на основі <a href="https://universaldependencies.org/treebanks/uk_iu/">UD Ukrainian-IU</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · <a href="https://github.com/exp-ouroborous/udpipe-wasm">udpipe-wasm 0.1.0</a> · <a href="LICENSE.txt">MPL 2.0</a></p>
+</footer>
+</main>
+<script src="app.js"></script>
+</html>
