@@ -12,22 +12,22 @@ const drawMeal=(()=>{
   ['Шафка під мийкою',0,0,0,[480,424,213,220],5],
   ['23-10',-654,647,447,[598,399,92,92]],
   ['32-1',837,795,385,[746,363,101,61]],
-  ['Верхня шухляда',0,0,0,[700,426,272,60],1],
-  ['Середня шухляда',0,0,0,[700,486,272,78],2],
-  ['Нижня шухляда',0,0,0,[700,564,272,82],3],
+  ['local-drawer',0,0,0,[700,426,272,60],1],
+  ['local-drawer',-814,799,526,[700,486,272,78],2],
+  ['local-drawer',0,0,0,[700,564,272,82],3],
   ['hk-567',1052,1059,148,[1006,79,106,105]],
   ['Філіжанка',0,0,0,[1112,105,100,78]],
   ['hk-80',1232,1268,141,[1212,65,105,119]],
-  ['hk-19',-930,1063,350,[992,286,131,100],8],
+  ['hk-19',-990,1063,350,[992,286,131,100],8],
   ['23-4',-1182,1179,362,[1123,307,171,79]],
   ['Духовка',0,0,0,[1014,453,230,163],4],
   ['local-table',-1438,1472,497,[1388,453,216,113]],
   ['hk-201',1407,1503,407,[1440,345,99,102]],
   ['23-7',1556,1563,420,[1539,376,68,78]],
   ['hk-468',1715,1670,401,[1608,352,127,92]],
-  ['hk-673',1863,1846,407,[1810,367,62,87]],
+  ['Хліб',0,0,0,[1810,367,62,87]],
   ['23-6',-1730,1760,426,[1735,387,75,83]],
-  ['173-1',-1920,1893,423,[1872,383,60,75]],
+  ['local-bread',-1945,1893,423,[1872,383,60,75]],
   ['23-5',2048,1988,380,[1932,326,96,77]],
   ['Сметана',0,0,0,[1932,403,96,63]]
  ]
@@ -46,13 +46,14 @@ const drawMeal=(()=>{
    ['32-3',158,169,1292,[35,1210,260,182],undefined,1170],
    ['32-1',444,437,1294,[295,1210,280,182],undefined,1170],
    ['32-4',729,709,1280,[575,1210,273,182],undefined,1170],
-   ['hk-74',158,165,1608,[35,1512,264,198],undefined,1465],
+   ['hk-74',158,165,1588,[35,1512,264,104],undefined,1465],
+   ['173-1',-228,139,1658,[51,1616,235,101]],
    ['32-5',444,431,1605,[299,1512,270,198],undefined,1465],
    ['hk-542',729,700,1606,[569,1512,279,198],undefined,1465]
   ],
-  1:[['23-6',108,119,127,[24,22,180,341]],['23-5',306,294,115,[209,22,185,341]]],
+  1:[['23-6',108,119,98,[14,18,194,268]],['23-5',306,294,101,[209,18,195,268]],['23-5',0,0,0,[17,286,384,83]]],
   2:[['hk-37',207,205,186,[26,29,371,325]]],
-  3:[['23-15',103,119,164,[22,32,197,316]],['32-5',313,293,154,[219,32,183,316]]],
+  3:[['23-15',209,206,154,[18,22,382,346]]],
   4:[['hk-478',209,202,201,[53,105,312,172]],['hk-37',-209,203,298,[36,278,345,72]]],
   5:[['hk-20',124,155,252,[24,138,216,214]],['hk-567',314,319,184,[240,94,153,258]]],
   9:[
@@ -67,7 +68,7 @@ const drawMeal=(()=>{
   const rows=new Map(family.flatMap(t=>t.rows.map(r=>[r.id,r])))
   const f=document.createElement('figure')
   f.className='kitchenArt'
-  f.innerHTML=`<div class="kNav"><button type="button" aria-label="Ліворуч">←</button><span>Гортай кухню і торкайся предметів</span><button type="button" aria-label="Праворуч">→</button></div>
+  f.innerHTML=`<div class="kNav"><button type="button" aria-label="Ліворуч">←</button><span>Торкнися предмета або підпису, щоб побачити значення.</span><button type="button" aria-label="Праворуч">→</button></div>
    <div class="kScroll" tabindex="0" aria-label="Панорама кухні"><div class="kScene"></div></div>
    <div class="kDetail" hidden><div class="kBar"><strong></strong><button type="button">← До кухні</button></div><div class="kScene"></div></div>
    <figcaption><output aria-live="polite"></output><button type="button" hidden>Заглянути</button></figcaption>`
@@ -85,7 +86,10 @@ const drawMeal=(()=>{
    peek=n
    lid.hidden=n!==9
    layer.hidden=n===null||n===9
-   for(const [id,b] of triggers)b.setAttribute('aria-expanded',String(n===id))
+   for(const [id,b] of triggers){
+    b.setAttribute('aria-expanded',String(n===id))
+    b.title=n===id?'Заглянути':'Торкнися, щоб привідкрити'
+   }
    if(n===null||n===9)return
    const [x,y,right,bottom]=regions[n]
    layer.style.clipPath='inset('+y/7.24+'% '+(2172-right)/21.72+'% '+(724-bottom)/7.24+'% '+x/21.72+'%)'
@@ -125,12 +129,15 @@ const drawMeal=(()=>{
   }
   function paint(box,items,n){
    const wide=n===undefined,fridge=n===0
-   const w=wide?2172:fridge?887:418,h=wide?724:fridge?1774:418,pad=wide?85:fridge?0:62,total=h+2*pad
+   const w=wide?2172:fridge?887:418,h=wide?724:fridge?1774:418,pad=wide?85:fridge?0:62,total=h+2*pad+(fridge?100:0)
    box.style.aspectRatio=w+'/'+total
    box.innerHTML='<div class="kDrawing"></div><svg aria-hidden="true" viewBox="0 0 '+w+' '+total+'"></svg>'
    const art=box.firstChild,svg=box.lastChild
    art.style.inset=pad/total*100+'% 0'
-   art.style.backgroundImage='url('+new URL(wide?'room.webp?v=6':fridge?'fridge.webp':n===9?'bin.webp':'inside.webp?v=4',base)+')'
+   const drawer=n===1||n===3
+   if(fridge)art.style.bottom=100/total*100+'%'
+   const image=wide?'room.webp?v=6':fridge?'fridge.webp?v=8':n===9?'bin.webp':drawer?'drawers.webp':'inside.webp?v=4'
+   art.style.backgroundImage='url('+new URL(image,base)+')'
    if(wide){
     layer=document.createElement('div')
     layer.className='kAjar'
@@ -141,29 +148,33 @@ const drawMeal=(()=>{
     lid.style.cssText='position:absolute;left:'+292/21.72+'%;top:'+432/7.24+'%;width:'+164/21.72+'%;height:'+134/7.24+'%;background:url('+new URL('lid.webp',base)+') center/100% 100%'
     art.append(layer,lid)
    }
-   if(!wide&&!fridge&&n!==9){
+   if(drawer){
+    art.style.backgroundSize='100% 200%'
+    art.style.backgroundPosition=n===1?'center top':'center bottom'
+   }else if(!wide&&!fridge&&n!==9){
     art.style.backgroundSize='300% 300%'
     art.style.backgroundPosition=(n%3*50)+'% '+Math.floor(n/3)*50+'%'
    }
    for(const [key,cx,x,y,[left,top,width,height],view,shelf] of items){
     const r=rows.get(key)
     const title=r?accent(r.word.split(',')[0]).toLowerCase():key
+    const object=key==='local-drawer'?['','Верхня','Середня','Нижня'][view]+' шуфляда':title
     const button=document.createElement('button')
     button.type='button'
     button.className='kHit'
-    button.setAttribute('aria-label',title)
+    button.setAttribute('aria-label',object)
     button.style.cssText='left:'+left/w*100+'%;top:'+(top+pad)/total*100+'%;width:'+width/w*100+'%;height:'+height/total*100+'%'
     box.append(button)
     let tag,dot
     if(r&&cx){
-     const side=cx>0?1:-1,ax=Math.abs(cx),ay=shelf??(cx>0?pad*.46:total-pad*.46)
+     const side=cx>0?1:-1,ax=Math.abs(cx),ay=shelf??(cx>0?pad*.46:total-(fridge?55:pad*.46))
      const start=ay+side*(fridge?37:wide?34:18)
      svg.insertAdjacentHTML('beforeend','<g><path d="M'+ax+' '+start+' V'+(start+side*pad*.23)+' L'+x+' '+(y+pad)+'"/><circle cx="'+x+'" cy="'+(y+pad)+'" r="'+(fridge?10:wide?8:5)+'"/></g>')
      dot=svg.lastChild
      tag=document.createElement('button')
      tag.type='button'
      tag.className='kName'
-     tag.textContent=title
+     tag.textContent=key==='173-1'?title+' вогірка':title
      tag.style.left=ax/w*100+'%'
      tag.style.top=ay/total*100+'%'
      box.append(tag)
@@ -171,7 +182,7 @@ const drawMeal=(()=>{
     function select(e){
      if(view!==undefined){
       if(peek===view){
-       openView(view,title,e.currentTarget)
+       openView(view,object,e.currentTarget)
        return
       }
       chosen=e.currentTarget
@@ -188,17 +199,24 @@ const drawMeal=(()=>{
      button.classList.add('marked')
      out.replaceChildren()
      const name=document.createElement('b')
-     name.textContent=r?accent(r.word):title
+     name.textContent=key==='local-drawer'?object:r?accent(r.word):title
      out.append(name)
-     if(r)out.append(' — '+r.meaning)
+     if(key==='173-1')out.append(' вогірка — скибочка огірка')
+     else if(r)out.append(' — '+r.meaning)
      else if(key==='Філіжанка')out.append(' — горнятко для кави')
      look.hidden=view===undefined
      const trigger=e.currentTarget
-     look.onclick=()=>openView(view,title,trigger)
+     look.onclick=()=>openView(view,object,trigger)
     }
     if(view!==undefined){
      triggers.set(view,button)
      button.setAttribute('aria-expanded','false')
+     button.dataset.openable=view
+     button.title='Торкнися, щоб привідкрити'
+     const plus=document.createElement('span')
+     plus.className='kPlus'
+     plus.setAttribute('aria-hidden','true')
+     button.append(plus)
     }
     button.onclick=select
     if(tag)tag.onclick=select
@@ -221,7 +239,7 @@ const drawMeal=(()=>{
   if(history.state?.kitchen)queueMicrotask(restore)
   nav.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>scroll.scrollBy({left:(i?1:-1)*scroll.clientWidth*.73,behavior:'smooth'}))
   scroll.onscroll=()=>{if(!scroll.hidden)savedLeft=scroll.scrollLeft}
-  explain('Торкнися холодильника, шухляди чи баняка, щоб привідкрити. Ще раз — щоб заглянути.')
+  explain('Позначка ＋ означає, що можна відкрити. Торкнися ще раз, щоб заглянути.')
   return f
  }
  return ()=>{

@@ -1103,7 +1103,7 @@ const topics = [
     "id": "173-1",
     "word": "плістЕрко",
     "meaning": "шматок, скибка, слайз",
-    "example": "",
+    "example": "Плістерко вогірка.",
     "date": "2025-08-18"
    },
    {
@@ -1143,17 +1143,17 @@ const topics = [
    },
    {
     "id": "hk-20",
-    "word": "банячок",
+    "word": "банєк",
     "meaning": "маленька каструля",
     "example": "",
-    "source": "check"
+    "source": "local"
    },
    {
     "id": "hk-37",
-    "word": "бляшка",
+    "word": "блєха",
     "meaning": "деко для випікання",
     "example": "",
-    "source": "check"
+    "source": "local"
    },
    {
     "id": "hk-47",
@@ -1385,6 +1385,20 @@ const topics = [
     "meaning": "окраєць хліба",
     "example": "",
     "source": "check"
+   },
+   {
+    "id": "local-drawer",
+    "word": "шуфляда",
+    "meaning": "шухляда",
+    "example": "",
+    "source": "local"
+   },
+   {
+    "id": "local-bread",
+    "word": "пайда хліба",
+    "meaning": "скибка хліба",
+    "example": "",
+    "source": "local"
    }
   ]
  },

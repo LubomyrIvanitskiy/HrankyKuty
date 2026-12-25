@@ -29,3 +29,11 @@
 .fridge .kDetail .kName{font-size:clamp(12px,4.55cqw,17px);color:#82321f}
 .fridge .kDetail .kDrawing{mask-image:none}
 .kAjar{position:absolute;inset:0;background-size:100% 100%;pointer-events:none}
+.kHit .kPlus{position:absolute;right:5%;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:22px;height:22px;border:1.5px solid #fff9e9;border-radius:50%;background:#19483e;color:white;box-shadow:0 1px 4px #4a301755;pointer-events:none}
+.kPlus:before{content:'+';font:500 19px/1 system-ui;margin-top:-2px}
+.kHit[aria-expanded=true] .kPlus{background:var(--rust)}
+.kHit[aria-expanded=true] .kPlus:before{content:'↗';font-size:16px}
+.kHit:is([data-openable="8"],[data-openable="9"]) .kPlus{top:10%;right:0}
+.kHit[data-openable="5"] .kPlus{right:13%}
+.kitchenArt .kHit:hover,.kitchenArt .kHit:focus-visible{background:#8d5b201a}
+.kitchenArt .kNav span{font-size:14px}
