@@ -2,7 +2,7 @@
 <html lang="uk">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Родоводи · Гранки-Кути</title>
+<title>Люди · Гранки-Кути</title>
 <style>
 body{margin:6vh auto;padding:0 6vw;max-width:44rem;background:#f7f3e8;color:#173e36;font:17px/1.5 system-ui}
 h1,h2{font:normal 2rem Georgia,serif}
@@ -11,7 +11,7 @@ small{color:#805322}
 section{border-top:1px solid #173e3633;padding-bottom:1em}
 p{margin:.35em 0}
 </style>
-<main><small>Гранки-Кути · Чернетка</small><h1>Родоводи</h1></main>
+<main><small>Гранки-Кути · Чернетка</small><h1>Люди</h1><p>Бенько, сучасні діячі й родоводи</p></main>
 <script src="records.js"></script>
 <script>
 function section(title) {
@@ -27,11 +27,13 @@ function line(item, text) {
   p.textContent = text
   item.append(p)
 }
-for (const family of families) {
-  const item = section(family.name)
-  for (const record of cases.filter(c => c.familyIds.includes(family.id))) line(item, record.title)
+function entry(title, records) {
+  const item = section(title)
+  for (const record of records) line(item, record.title + ' · ' + (record.source || 'Тема для дослідження'))
 }
-const archive = section('Архівні історії')
-for (const record of cases) line(archive, record.title + ' · ' + (record.source || 'Тема для дослідження'))
+for (const person of people) entry(person.name, cases.filter(c => c.personIds?.includes(person.id)))
+for (const family of families) entry(family.name, cases.filter(c => c.familyIds.includes(family.id)))
+const other = cases.filter(c => !c.personIds?.length && !c.familyIds.length)
+if (other.length) entry('Архівні історії', other)
 </script>
 </html>

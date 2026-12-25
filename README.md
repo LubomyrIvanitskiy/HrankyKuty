@@ -8,8 +8,8 @@
 | Карти | docs/maps/index.html | Незалежний 2D-переглядач, локальні скани та сучасний план у docs/maps/layers/ |
 | 3D-реконструкція | docs/map/index.html | Скрипти, моделі, ліцензії й текстури в docs/map/ |
 | Говірка | docs/dialect/index.html | Джерела у projects/dialect, оновлення через `node projects/dialect/build.cjs` |
-| Топоніми | projects/toponyms/index.html | Назви та версії походження в places.js |
-| Родоводи | projects/genealogy/index.html | Родини та пов’язані архівні справи в records.js |
+| Місця і назви | projects/toponyms/index.html | Назви та версії походження в places.js |
+| Люди | projects/genealogy/index.html | Біографії, родоводи та архівні справи в records.js |
 
 Для локальної перевірки сайту запусти `python3 -m http.server 8000 --directory docs`. Старе посилання `/map.html` переспрямовує на `/map/` зі збереженням параметрів і фрагмента. Моделі можна відтворити командою `node projects/map/cottages.cjs`.
 
