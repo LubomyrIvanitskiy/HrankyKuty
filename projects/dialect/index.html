@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Говірка · Гранки-Кути</title>
+<style>
+body{margin:6vh auto;padding:0 6vw;max-width:44rem;background:#f7f3e8;color:#173e36;font:17px/1.5 system-ui}
+h1,h2{font:normal 2rem Georgia,serif}
+h1{font-size:clamp(2.5rem,8vw,5rem);margin:.35em 0}
+small{color:#805322}
+section{border-top:1px solid #173e3633;padding-bottom:1em}
+p{margin:.35em 0}
+</style>
+<main><small>Гранки-Кути · Чернетка</small><h1>Говірка</h1></main>
+<script src="entries.js"></script>
+<script>
+function section(title) {
+  const item = document.createElement('section')
+  const heading = document.createElement('h2')
+  heading.textContent = title
+  item.append(heading)
+  document.querySelector('main').append(item)
+  return item
+}
+function line(item, text) {
+  const p = document.createElement('p')
+  p.textContent = text
+  item.append(p)
+}
+for (const {word, meaning, source} of entries) {
+  const item = section(word)
+  line(item, meaning)
+  line(item, source)
+}
+</script>
+</html>

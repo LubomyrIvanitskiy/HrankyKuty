@@ -114,4 +114,4 @@ const bin=Buffer.from(new Float32Array(data).buffer)
 doc.buffers=[{byteLength:bin.length}]
 let json=JSON.stringify(doc);while(json.length%4)json+=' '
 const header=(...n)=>Buffer.from(new Uint32Array(n).buffer)
-fs.writeFileSync(require('path').join(__dirname,'../docs/cottages.glb'),Buffer.concat([header(0x46546c67,2,json.length+bin.length+28,json.length,0x4e4f534a),Buffer.from(json),header(bin.length,0x004e4942),bin]))
+fs.writeFileSync(require('path').join(__dirname,'../../docs/map/cottages.glb'),Buffer.concat([header(0x46546c67,2,json.length+bin.length+28,json.length,0x4e4f534a),Buffer.from(json),header(bin.length,0x004e4942),bin]))

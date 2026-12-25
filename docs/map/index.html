@@ -1,0 +1,264 @@
+<!doctype html><html lang="uk"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>3D-карта · Гранки-Кути</title>
+<link rel="preload" as="image" href="portrait.jpg" media="(orientation:portrait)" fetchpriority="high"><link rel="preload" as="image" href="landscape.jpg" media="(orientation:landscape)" fetchpriority="high">
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#365347;color:white;user-select:none}
+body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
+#poster,#poster img,#view,h1{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none}
+#poster{pointer-events:none}
+#poster img{filter:blur(15px) brightness(.62);transform:scale(1.12);object-fit:cover;object-position:center}
+#view{opacity:0;cursor:grab;outline:none}
+#view:active{cursor:grabbing}
+.ready #view{opacity:1}
+.ready #poster{visibility:hidden}
+h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
+.explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
+small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
+#legacy,body>:not(#poster,#view,h1,#home,small,#timeline,#street,#joystick){display:none!important}
+@media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
+
+#timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
+body:not(.ready) #timeline,#timeline [hidden]{display:none}
+#timeline button{display:grid;place-items:center;width:46px;height:46px;flex:none;border:0;background:none;color:inherit;border-radius:50%;cursor:pointer;padding:0}
+#timeline button:disabled{opacity:.35}
+#timeline button:active{background:#ffffff22}
+#timeline #clockBtn{color:#ffe3a1;width:50px;height:50px}
+#timeline #clockBtn[aria-expanded=true]{color:#97efdc}
+#timeline :focus-visible{outline:2px solid #97efdc}
+#period{width:min(420px,100vw - 84px);padding:3px 7px 5px 0}
+#period div{display:flex;align-items:center}
+#period output{text-align:center;flex:1;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
+#period input{display:block;width:calc(100% - 32px);height:34px;margin:-3px auto 0;cursor:pointer;touch-action:none;accent-color:#96efda}
+#period input::-webkit-slider-thumb{transform:scale(1.3)}
+#street,#joystick{position:absolute;touch-action:none;color:#fff;background:#102935dc;box-shadow:0 3px 14px #12231445;border:1px solid #ffffff60}
+#street{right:16px;top:max(16px,env(safe-area-inset-top));border-radius:24px;padding:11px 18px;font:600 16px system-ui;cursor:pointer}
+body:not(.ready) #street,body:has(#period:not([hidden])) #joystick{display:none!important}
+#joystick{bottom:calc(105px + env(safe-area-inset-bottom));left:20px;width:104px;height:104px;border-radius:50%;background:#12243468;cursor:grab}
+#joystick i{display:block;margin:32px;width:40px;height:40px;background:#9df1dcd9;border-radius:50%;box-shadow:0 1px 6px #08262455}
+#home{position:absolute;z-index:4;left:14px;top:max(16px,env(safe-area-inset-top));padding:12px 16px;background:#102935dc;border-radius:24px;color:white;text-decoration:none;font:600 15px system-ui}
+body h1,body.explore h1{font:500 17px system-ui;opacity:1;visibility:visible;align-content:center;gap:16px;transition:none}
+h1:before{content:"";width:32px;height:32px;border-radius:50%;border:3px solid #ffffff55;border-top-color:white;animation:spin .85s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+body.ready h1,body.ready.explore h1,.failed h1:before{display:none}
+body.failed h1{display:grid!important;pointer-events:auto;background:#173e36ed;z-index:3}
+h1 a{color:white}
+</style>
+<script>
+function mapFailed(){
+ document.body.classList.add('failed')
+ document.querySelector('h1').innerHTML='Не вдалося відкрити карту. <a href="./">Спробувати ще раз</a>'
+}
+const bundles={}
+for(const file of ['terrain.bin','village.bin','textures.bin'])bundles[file]=fetch(file).then(r=>r.arrayBuffer())
+function explore(){document.body.classList.add('explore')}
+for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
+</script>
+<script defer onerror="mapFailed()" src="babylon.js"></script><script defer onerror="mapFailed()" src="map.js?v=stroll3"></script></head>
+<body>
+<picture id="poster" aria-hidden="true">
+  <source media="(orientation:portrait)" srcset="portrait.jpg">
+  <img src="landscape.jpg" alt="" fetchpriority="high" draggable="false">
+</picture>
+<canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
+<a id="home" href="../">‹ Гранки-Кути</a><h1 role="status">Завантажуємо 3D-карту…</h1><small>© OpenStreetMap contributors</small>
+<button id="street" aria-pressed="false">Пішки</button><div id="joystick" hidden><i></i></div>
+<div id="timeline">
+<button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
+<div id="period" hidden>
+<div><button id="earlier" aria-label="Попередній період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M13 4L7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<output id="stamp" for="scrub"></output>
+<button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
+<input id="scrub" type="range" min="0" step="1" aria-label="Період на карті">
+</div></div>
+<div hidden inert id="legacy"><dialog id="houseCard" aria-labelledby="cardName">
+<header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
+<main><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button><button id="cardPast">Архів знімків</button></div>
+<div id="houseHistory" style="margin:14px 0"></div><p id="cardInfo" style="margin-top:9px"></p>
+<form id="cardForm">
+<div class="actions"><select id="cardKind" aria-label="Тип запису"><option>Нотатка</option><option>Історія</option><option>Фото</option><option>Документ</option><option>Аудіо</option></select><input id="cardDate" aria-label="Дата або рік" placeholder="Рік або дата" maxlength="40"></div>
+<input type="url" id="sourceURL" aria-label="Посилання на джерело" placeholder="Посилання на джерело (за бажанням)" maxlength="1500"><textarea id="cardText" rows="3" placeholder="Що відомо про цей будинок?" maxlength="6000"></textarea>
+<label>Фото, аудіо або документи<input type="file" id="cardFiles" multiple accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.odt"></label>
+<button class="mint" id="cardSave">Зберегти у себе</button>
+</form>
+<small>Записи й правки видно тільки в цьому браузері. Очищення даних сайту видалить їх. Надсилання на розгляд — окрема дія.</small>
+<div id="modelOffer" style="margin:10px 0"></div><p id="cardStatus" role="status"></p>
+<div id="cardList"></div>
+</main></dialog>
+<section id="builder" hidden>
+<div class="edrow"><b id="edTitle">Моє подвір’я</b><button id="dismiss">Закрити</button></div>
+<p id="edHint"></p>
+<label id="kindRow">Додати <select id="addKind"><option value="tree">Дерево</option><option value="garage">Гараж</option></select></label>
+<label id="rgbRow">Колір даху <input type="color" id="roofColor" value="#9c493c"></label>
+<label id="wallRow">Колір фасаду <input type="color" id="wallColor"></label>
+<label id="roofRow">Форма даху <select id="shapeChoice"><option value="auto">Авто · знімки й контур</option><option value="flat">Плаский</option><option value="gable">Двосхилий</option><option value="cross">Двосхилий · повернути на 90°</option><option value="shortHip">Вальмовий з гребенем</option><option value="original">За контуром · попередній</option></select></label>
+<label id="floorRow">Поверхи <select id="floorChoice"><option value="0">Як на карті</option><option>1</option><option>2</option><option>3</option></select></label>
+<label id="turnRow">Напрям воріт <select id="turnChoice"><option value="0">На південь</option><option value="90">На схід</option><option value="180">На північ</option><option value="270">На захід</option></select></label>
+<label id="treeRow">Висота, м <input type="range" min="3" max="16" value="7" id="treeSize"><output id="heightValue">7</output></label>
+<div id="doorRow" hidden><div class="edrow"><b>Вхід до хати</b><button id="doorAuto">Як було на карті</button></div><canvas id="doorPlan" width="600" height="360" aria-label="Торкнися стіни, щоб поставити двері"></canvas><p id="doorHint"></p></div>
+<p id="storageMsg">Зміни зберігаються в цьому браузері на пристрої.</p>
+<div class="edrow"><button id="removeEdit">Відновити</button><button id="undoEdit">Скасувати зміну</button><button id="saveEdit">Зберегти</button></div>
+</section>
+
+<style>
+#timeOpen,#timePanel{position:fixed;z-index:4;background:#102832ed;color:#ffdf9d;border:1px solid #ffffff45;border-radius:22px;font:bold 14px system-ui;box-shadow:0 4px 16px #0003}
+#timeOpen{left:calc(10px + env(safe-area-inset-left));top:calc(150px + env(safe-area-inset-top));padding:9px 13px}
+#timePanel{bottom:calc(23px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);text-align:center}
+#timePanel #fitKuty button{padding:5px;font-size:13px}#timePanel #fitKuty button[aria-pressed=true]{background:#9cebd8;color:#133936;border-radius:16px}#timePanel div{display:flex;align-items:center;justify-content:space-between}
+#timePanel #kin{font:600 13px system-ui;border-top:1px solid #ffffff35;margin-top:5px;padding-top:4px}#timePanel #kin button{font-size:12px;color:#a9f1db}#eraMarks .hutDot{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);padding:0;border:1px solid #fffa;background:#143b3ee6;color:#fff3cd;min-width:22px;height:22px;border-radius:13px;font:600 11px system-ui;cursor:pointer}
+#eraMarks .hutDot.hot{background:#ffe2a1;color:#213636;padding:0 6px}#eraMarks .hutDot.field{color:white;background:#803d24}
+#timePanel button{padding:6px;color:white;background:none;font:bold 14px system-ui;border:0}
+#timePanel small{font:11px system-ui;color:#ffe6bc}
+#timeDial{width:96%;margin:0;height:28px;accent-color:#ffd288;touch-action:none}
+#timePanel:not([hidden])~:is(#gestureHint,#storyLink,#enterChurch){display:none}
+@media(max-height:480px){#timeOpen{top:109px}}
+#timePanel{width:min(94vw,440px);box-sizing:border-box;touch-action:pan-y;border-radius:17px;padding:6px 10px;z-index:8;background:rgba(7,31,42,.69);box-shadow:0 3px 12px #0002;text-shadow:0 1px 3px #06202a}
+#timePanel:has(#eraInfo:not([hidden])){background:rgba(7,31,42,.91)}
+#timePanel:has(input:active){background:rgba(7,31,42,.44)}
+#timePanel #eraTrack{gap:9px;padding:0 4px}
+#timePanel #eraTrack small{font-size:11px;font-variant-numeric:tabular-nums}
+#timePanel #timeDial{min-width:0;flex:1;height:32px;display:block}
+#timePanel #eraBottom{gap:9px;min-height:34px}
+#timePanel #eraMore{display:flex;align-items:center;justify-content:center;gap:4px;min-height:34px;flex:0 0 92px;box-sizing:border-box;padding:4px 6px;color:#bff9e9;background:#113b43a6;border-radius:10px;font-size:13px}
+#eraMore[aria-expanded=true] svg{transform:rotate(180deg)}
+#timePanel #eraInfo{border-bottom:1px solid #ffffff40;margin-bottom:7px;padding:0 3px 5px;overflow:auto;max-height:min(36dvh,245px);touch-action:pan-y}
+#timePanel #eraInfo *{touch-action:pan-y}
+#timePanel #eraInfo>div:last-child{font-size:13px;flex-wrap:wrap;min-height:34px;gap:4px 10px}
+#timePanel #eraInfo a{padding:5px 0}
+#timePanel #eraOptions{flex-wrap:wrap}
+#timePanel #eraFixed{padding-left:4px}
+#timePanel #eraChurch{color:#103d35;background:#9cebd8;padding:8px 13px;border-radius:18px;font:bold 14px system-ui;text-decoration:none}
+#eraChurch:not([hidden])+#eraMore{margin-left:auto}
+#eraBottom:has(#eraChurch:not([hidden])) #eraFixed{display:none}
+#enterChurch[hidden]{display:none}
+#enterChurch:not([hidden]){bottom:calc(max(150px,23%) + env(safe-area-inset-bottom))!important}
+@media(max-height:500px){#enterChurch:not([hidden]){bottom:calc(93px + env(safe-area-inset-bottom))!important}}
+#timePanel #eraCompare:not([hidden])+#eraFixed,#timePanel #compareYear{display:none}
+#timePanel #eraCompare{flex:1;min-width:0;gap:6px;padding:0 0 0 4px;height:32px;color:white}
+#timePanel #eraOpacity{min-width:4ch;text-align:right;color:#c9ffeb}
+#timePanel :focus-visible{outline:2px solid #ffdf9d;outline-offset:1px}
+#timePanel :is(#eraPrev,#eraNext,#eraClose){min-width:32px;min-height:34px;padding:3px}
+#timePanel #eraPick{flex:0 0 88px}
+#timePanel #eraPlace{flex:1 1 0}
+@media(max-width:365px){#timePanel{padding-inline:6px}#timePanel div{column-gap:3px}#timePanel #eraPick{flex-basis:78px;font-size:13px}}
+@media(prefers-reduced-motion:no-preference){#timePanel{transition:background-color .16s ease}}
+#timePanel [hidden]{display:none!important}
+#timePanel #eraMode{min-height:2.6em;display:grid;align-items:center}
+#eraCompare{display:flex;align-items:center;gap:8px;color:#f3dfb4;font:12px system-ui;padding:4px 0}
+#eraBlend{flex:1;min-width:30px;accent-color:#8ed7c9}
+#timePanel select{background:#274957c9;max-width:none;min-width:0;border-radius:8px;padding:7px 5px;flex:1;text-overflow:ellipsis}
+#timePanel div{gap:6px}#timePanel button{padding:5px 7px}#timePanel button:disabled{opacity:.3}
+#timePanel a{color:#ffdc90}#timePanel small{font:12px/1.3 system-ui}
+body:has(#timePanel:not([hidden])) :is(#navBar,#fly,#look,#drivePanel,#walkPanel,#explore,#returnFPV,#propL,#propR){display:none!important}
+#timePanel #unlockTime{font:600 12px system-ui;color:#a6e9df;border-bottom:1px dotted;padding:3px}
+#eraNote{display:block;text-align:left;color:#fff;margin:6px 0;font:13px/1.35 system-ui}
+#eraMarks{position:fixed;inset:0;pointer-events:none;z-index:2;overflow:hidden}
+#eraMarks span{position:absolute;transform:translate(-50%,-100%);padding:4px 9px;border-radius:9px;background:#112e36e6;color:#ffe4a6;font:600 12px system-ui;white-space:nowrap}
+#eraMarks span:after{content:'';position:absolute;left:50%;top:100%;border:5px solid transparent;border-top-color:#112e36}
+@media(max-height:500px){#timePanel{width:min(94vw,400px);bottom:calc(19px + env(safe-area-inset-bottom))}#timePanel #eraInfo{max-height:max(44px,min(44dvh,100dvh - 155px - env(safe-area-inset-bottom)))}}
+#quickCompare{position:fixed;z-index:6;left:50%;transform:translateX(-50%);width:min(90vw,380px);bottom:calc(83px + env(safe-area-inset-bottom));background:#102832ed;color:#fff1cf;box-sizing:border-box;border-radius:22px;padding:5px 14px;align-items:center;gap:10px;font:600 13px system-ui;white-space:nowrap;box-shadow:0 2px 12px #0003}
+#quickCompare:not([hidden]){display:flex}
+#quickDial,#eraBlend{min-width:0;flex:1;height:31px;accent-color:#8ed7c9;touch-action:none}
+#quickCompare output,#eraOpacity{font-variant-numeric:tabular-nums;color:#99efd7}
+body:has(#timePanel:not([hidden]),#photoBox:not([hidden]),#tools:not([hidden]),#walkPanel:not([hidden]),#drivePanel:not([hidden]),#houseCard[open],#helpMenu[open],#loading:not([hidden])) #quickCompare{display:none}
+@media(max-height:500px){#quickCompare{bottom:61px;width:min(46vw,370px)}}
+#timePanel #landTrack[hidden]{display:none}
+#timePanel #landTrack{display:flex;gap:7px;align-items:center;font-size:11px;color:#ffe0a5}
+#timePanel #landPlay{background:#a1edd7;color:#102832;border-radius:18px;padding:5px 9px;font:bold 12px system-ui;min-height:32px}
+#landRange{flex:1;width:0;min-width:0;touch-action:none;accent-color:#9de8d7;height:30px;margin:0}
+#landStage{font-size:12px;grid-column:2;text-align:right;color:#fff1bb}
+#timePanel #landTrack{display:grid;grid-template-columns:auto 1fr auto;gap:0 8px;align-items:center;border-block:1px solid #ffffff23;padding-top:3px}
+#landRange{grid-column:1/-1;grid-row:2;width:100%;height:33px;accent-color:#9de8d7}
+#landTrack a{color:#a3e8df;font-size:12px}
+#timePanel #landPlay{font-size:13px;min-width:83px}
+#timePanel:has(#landTrack:not([hidden])) #eraPlace{display:none}
+#ancientNav{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:13;max-width:96vw;width:max-content;display:flex;align-items:center;gap:6px;padding:6px;border:1px solid #ffffff54;border-radius:24px;background:#102832ed;font:600 13px system-ui;color:white}#ancientNav[hidden],#basin[hidden]{display:none!important}
+#ancientNav a,#ancientNav button{font:inherit;text-decoration:none;color:#ffdf9d;padding:6px 9px;border:0;background:none}
+#ancientNav #deepGo{background:#a1edd7;color:#123432;border-radius:20px}
+body:has(#ancientNav:not([hidden])) #ancientNav{top:calc(57px + env(safe-area-inset-top))}
+body:has(#ancientNav:not([hidden])) #eraPick{flex:1 1 120px}
+@media(max-width:440px){#ancientNav{font-size:12px;gap:2px}#ancientNav a,#ancientNav button{padding:6px}}@media(max-height:510px){body:has(#ancientNav:not([hidden])) #ancientNav{top:7px;left:98%;transform:translateX(-100%)}}
+#mapZoom179{display:none;position:fixed;right:calc(10px + env(safe-area-inset-right));top:52%;z-index:5;border-radius:19px;background:#0b263ac9;overflow:hidden}
+body:has(#timePanel:not([hidden])):has(#navBar:not([hidden])) #mapZoom179{display:grid}
+#mapZoom179 button{background:transparent;color:#fff;border:0;width:40px;height:42px;font:600 22px system-ui}
+#mapZoom179 button+button{border-top:1px solid #ffffff54}
+body:has(#navBar:not([hidden])):has(#timePanel:not([hidden])) #notice,body:has(#scanToggle.active):has(#navBar:not([hidden])) #notice{display:none}
+@media(max-height:500px){#mapZoom179{top:auto;bottom:13px}}
+#scanToggle{position:fixed;left:calc(10px + env(safe-area-inset-left));z-index:9;color:white;background:#102832e6;border:1px solid #ffffff52;box-shadow:0 3px 13px #0002;font:600 14px system-ui}
+#scanToggle{top:calc(197px + env(safe-area-inset-top));display:flex;align-items:center;gap:6px;padding:10px 13px;border-radius:25px;color:#bafbdf}
+#scanToggle.active{color:#113b34;background:#a4f2dc}
+#scanToggle select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#scanToggle:focus-within{outline:2px solid white}
+body:has(#timeOpen[hidden]) #scanToggle,body:has(#scanToggle.active) #eraMarks{display:none}
+#quickCompare input,#timePanel #eraCompare input{width:0;min-width:34px}
+#timePanel #eraCompare[hidden],#quickCompare[hidden]{display:none}
+.scanFade{display:none;flex:1;height:31px;accent-color:#8ed7c9;touch-action:none}
+body:has(#scanToggle.active) :is(#quickDial,#eraBlend){display:none}
+body:has(#scanToggle.active) .scanFade{display:block}
+@media(max-height:500px){#scanToggle{top:154px}}
+#scanToggle{max-width:calc(100vw - 178px);box-sizing:border-box}
+#radar{touch-action:none;z-index:7;user-select:none}
+#radar.wide{z-index:10}
+body:has(#radar.wide) :is(#scanToggle,#mapZoom179){display:none}
+#miniBar{position:fixed;z-index:11;display:flex;gap:3px;right:calc(10px + env(safe-area-inset-right));top:calc(100px + env(safe-area-inset-top) + clamp(108px,30vmin,155px));background:#102832ee;border-radius:17px;padding:2px}
+#miniBar select,#miniBar button{font:600 12px system-ui;background:transparent;color:white;border:none;height:32px;padding:0 5px;max-width:102px}
+#miniBar option{background:#163641}
+#miniBar button{width:32px;font-size:19px;color:#9bf4df}
+#radar[hidden]+#miniBar,body:has(#builder:not([hidden]),#photoBox:not([hidden])) #miniBar{display:none}
+@media(orientation:landscape){#miniBar{right:calc(60px + env(safe-area-inset-right));top:calc(19px + env(safe-area-inset-top) + clamp(78px,26vh,135px))}}
+#radar.wide+#miniBar{top:calc(50% - min(47vw,50dvh - 60px,340px) + 6px);left:50%;right:auto;transform:translateX(-50%)}
+#radar:not(.wide)+#miniBar{display:none}
+#scanToggle{top:calc(96px + env(safe-area-inset-top))}
+#explore,#returnFPV,#navBar #walkHere,#navBar #carHere{display:none!important}
+#navBar:not([hidden]),#modePair,#modeIcon,#modePair #timeOpen:not([hidden]){display:flex;align-items:center;justify-content:center}
+#modeIcon{position:relative;background:#9ff0d9;color:#143c36;border-radius:50%;width:42px;height:42px;margin:1px 4px 1px 1px}
+#modePick{min-width:0;max-width:none;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;touch-action:manipulation}
+#modeIcon:focus-within{outline:2px solid white;outline-offset:-2px}
+#modePair #timeOpen{position:static;width:46px;height:36px;min-width:0;background:transparent;padding:0;border:0;border-inline:1px solid #ffffff40;border-radius:0;box-shadow:none;color:#ffdf9d}
+#modePair #timeOpen[hidden],#modeFloat[hidden],body:has(#timePanel:not([hidden])) #modeFloat{display:none}
+#modePair #timeOpen.active{color:#97f6d9}
+#modeFloat{position:fixed;z-index:5;bottom:calc(145px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#0b2534e6;border-radius:24px;border:1px solid #ffffff47;overflow:hidden}
+#modeFloat.flying{bottom:calc(10px + env(safe-area-inset-bottom))}
+#modeFloat #timeOpen{border-right:0}
+@media(max-height:480px){#scanToggle{top:calc(66px + env(safe-area-inset-top))}#modeFloat:not(.flying){bottom:calc(10px + env(safe-area-inset-bottom));left:6px;transform:none}}
+</style><nav id="ancientNav" hidden><a id="deepRead">Джерела</a><button id="deepGo">До місця</button><button id="deepNow">Нині</button></nav><div id="quickCompare" hidden><span id="quickCompareTitle">Сьогодні</span><input class="scanFade" id="quickDialFade" type="range" min="0" max="100" value="35" aria-label="Прозорість карти"><input id="quickDial" type="range" min="0" max="100" value="100" aria-label="Прозорість історичного шару"><output id="quickDate"></output></div><div id="eraMarks"  aria-hidden="true"></div><div id="modeFloat" hidden></div>
+<style>
+#mapPicker{position:fixed;top:calc(96px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));z-index:9;display:grid;justify-items:start;gap:6px;pointer-events:none}
+#mapPicker #scanToggle{position:relative;top:auto;left:auto;pointer-events:auto;padding:10px;font-size:13px}
+#migCycle:not([hidden]){display:flex;align-items:center;justify-content:space-between;color:#fff;background:#102832e6;border:1px solid #ffffff52;border-radius:24px;pointer-events:auto;font:600 13px system-ui}
+#migCycle button{color:#a4f2dc;background:transparent;border:none;width:42px;height:42px;padding:0;font:24px system-ui;cursor:pointer;border-radius:50%}
+#migCycle button:active{background:#ffffff22}
+#migCount{min-width:38px;text-align:center}
+body:has(#timeOpen[hidden]) #mapPicker,body:has(#radar.wide) #mapPicker{display:none}
+@media(max-height:480px){#mapPicker{top:calc(66px + env(safe-area-inset-top))}}
+</style><div id="mapPicker"><label id="scanToggle"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1 6 10 1 19 6 10 11Z M1 10 10 15 19 10 M1 14 10 19 19 14"/></svg><span>Шари</span><select id="scanPick" aria-label="Шари"><option value="">Без шару</option><option value="sat">Супутник · Esri / EOX</option><option value="earth">Google Earth ↗</option><option value="kmz">Карти для Google Earth ↓</option><option value="czaki">Жевуські · XVIII ст. (умовно)</option><optgroup label="Міґ · 1779–1783"><option value="roadfit">Міґ · Дорога 1861 (основна)</option><option value="1779-raw">Міґ · Без поправок</option><option value="1779">Міґ · Попередня · 10 точок</option><option value="ravine">Міґ · Яр і мости</option><option value="valley">Міґ · Долина</option><option value="slopes">Міґ · Схили</option></optgroup><option value="1861">1861–64</option><option value="1894">1894</option><option value="1914">1914</option><option value="1939">1939</option></select></label><div id="migCycle" hidden role="group" aria-label="Прив’язки карти Міґа"><button id="migPrev" aria-label="Попередня прив’язка">‹</button><span id="migCount"></span><button id="migNext" aria-label="Наступна прив’язка">›</button></div></div>
+<div id="mapZoom179" aria-label="Масштаб карти"><button id="zoomIn179" aria-label="Наблизити">+</button><button id="zoomOut179" aria-label="Віддалити">−</button></div>
+<section id="timePanel" aria-label="Шкала часу" hidden>
+<div hidden id="stinkaNav" style="gap:4px;align-items:center;justify-content:center;font-size:12px"><button data-site="stinka">Над Стінкою</button><button data-site="distillery">Ґуральня</button><button data-site="farmstead">Фільварок</button><a style="color:#adf3d8">Карта ↗</a></div>
+<section id="eraInfo" aria-label="Подробиці реконструкції" hidden>
+<div id="eraOptions"><button id="fitMode" style="font:inherit;color:inherit;padding:2px 5px"><small id="eraMode"></small></button><button id="unlockTime" title="Закрити шкалу часу">Сховати шкалу</button></div>
+<div id="kin"><a id="layers177" style="color:#acf4dc">Дві карти ↗</a><a id="kinLink">Хати й родини</a><button id="kinSwitch" aria-pressed="true">Дахи ✓</button><button id="kinRoute" hidden>Межа</button></div><span id="eraNote"></span><div><a id="eraRef" target="_blank" rel="noopener">Джерело ↗</a><button id="eraBack" hidden></button><button id="eraPhoto" hidden>Знімок</button><a id="study" target="_blank" rel="noopener">Чому так?</a><a id="mapDates">Карти ↗</a></div>
+</section>
+<div><button id="eraPrev" aria-label="Попередній період">◀</button><select id="eraPick" aria-label="Період"></select><button id="eraNext" aria-label="Наступний період">▶</button><select id="eraPlace" aria-label="Місце"><option value="">Усе село</option></select><button id="eraClose" aria-label="Закрити шкалу й відпустити ракурс">✕</button></div>
+<div id="fitKuty" hidden style="flex-wrap:wrap;border-block:1px solid #ffffff27;padding:3px 0"><button id="kBase">Попередня</button><button id="kTrial">Яр і мости</button><button id="kValley">Долина</button><button id="kSlope">Схили</button><button id="kRoad">Дорога 1861</button><a id="fitStudy" style="color:#ffe09b;font-size:13px">Збіг ↗</a></div>
+<div id="eraTrack"><small>14 млн</small><input type="range" id="timeDial" min="0" max="2800" value="2800" aria-label="Час у селі"><small>Нині</small></div>
+<div id="landTrack" hidden><button id="landPlay" type="button">▶ Пуск</button><input id="landRange" type="range" min="0" max="2800" value="0" aria-label="Гіпотетичне формування рельєфу"><span id="landStage"></span><a>Відео ↗</a></div>
+<div id="eraBottom"><div id="eraCompare"><span id="eraCompareTitle">Сьогодні</span><input class="scanFade" id="eraBlendFade" type="range" min="0" max="100" value="35" aria-label="Прозорість карти"><input type="range" min="0" max="100" value="100" id="eraBlend" aria-label="Видимість минулого на сучасному тлі"><output id="eraOpacity">100%</output><b id="compareYear"></b></div><small id="eraFixed">Огляд карти</small><a id="eraChurch" hidden>Увійти в храм</a><button id="eraMore" type="button" aria-controls="eraInfo" aria-expanded="false"><span id="eraMoreText">Деталі</span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3 10 5-5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+</section>
+<button id="guideSwitch" role="switch" aria-checked="true">Довідка</button><a id="storyLink" hidden></a><canvas class="prop" width="420" height="180" id="propL"></canvas><canvas class="prop" width="420" height="180" id="propR"></canvas><div id="credits" hidden>© OpenStreetMap contributors</div><div class="pad" id="fly"><span data-keys="W/S газ · A/D поворот">ГАЗ · ПОВОРОТ</span><svg viewBox="0 0 100 100"><path d="M45 13l5-5 5 5M45 87l5 5 5-5M13 45l-5 5 5 5M87 45l5 5-5 5"/><circle cx="50" cy="50" r="33" stroke-opacity=".38" stroke-width=".8" stroke-dasharray="1 5.48"/></svg><i></i></div><div class="pad" id="look"><span data-keys="↑↓ тангаж · ←→ крен">ТАНГАЖ · КРЕН</span><svg viewBox="0 0 100 100"><path d="M45 13l5-5 5 5M45 87l5 5 5-5M13 45l-5 5 5 5M87 45l5 5-5 5"/><circle cx="50" cy="50" r="33" stroke-opacity=".38" stroke-width=".8" stroke-dasharray="1 5.48"/></svg><i></i></div><button id="pace" aria-label="Темп симуляції">1×</button><button id="speaker">Звук +</button><nav><select id="site" aria-label="Місця Гранок-Кутів"><option value="hranky-kuty">Гранки-Кути</option><option value="church">Церква</option><option value="bells">Дзвіниця</option><option value="school">Школа</option><option value="club">Народний дім</option><option value="memorial">Пам’ятний знак</option><option value="stadium">Стадіон</option><option value="waterTower">Водонапірна вежа</option><option value="haiova-play">Майданчик на Гайовій</option><option value="third-yard">Перехрестя на Гайовій</option><option value="bridge">Міст</option><option value="pond">Став</option><option value="dam">Дамба</option><option value="meadow-ditch">Луг і рів</option><option value="event-lake">Мочило</option><option value="haiova-gardens">Городи Гайової</option><option value="east-gardens">Східні поля</option><option value="school-fields">Поля за Шкільною</option><option value="mochylo-path">Під’їзд до Мочила</option><option value="tour-1787">Тур · Землеміри 1787</option><option value="tour-1861">Тур · Стависько 1861</option><option value="kuty-air">Кути з повітря</option><option value="kuty-yards">Двори над Лугом</option><option value="lug-pond">Ставочок на Лузі</option><option value="places">⌖ Карта подій</option></select><button id="reset" title="Повернутися до старту" aria-label="Повернутися до старту">↺</button><button id="pause" aria-label="Пауза або продовження">Ⅱ</button><span id="alt"></span></nav>
+<section id="photoBox" hidden><strong id="photoName"></strong><div id="photoGrid"></div><label>Фото <input type="range" id="blendSurvey" min="0" max="100" value="55" aria-label="Непрозорість моделі"> Модель <output id="blendVal">55%</output></label><div id="report"></div><small id="photoCredit"></small><div><button id="year10">2009</button> <button id="year239">2015</button> <button id="year4756">2016–18</button></div><div class="findings"><button id="prevRoof" aria-label="Попередня будівля">‹</button><select id="issue" aria-label="Будівлі на карті"><option value="0">Усі будівлі</option><option value="6">Гайова</option><option value="8">Шкільна</option></select><button id="nextRoof" aria-label="Наступна будівля">›</button></div><div><a id="wayLink" target="_blank" rel="noopener noreferrer">Wayback ↗</a> <button hidden id="roadLook">З дороги</button> <button id="surveyEdit">Змінити</button> <button id="photoBack">До карти</button></div></section><select id="streetPick" aria-label="Знайти вулицю" hidden></select><div id="tools" hidden><div id="past" hidden><button id="mapCard">Картка будівлі</button><span id="pastState"></span><a id="oldA" target="_blank" rel="noopener noreferrer">2009</a><a id="oldB" target="_blank" rel="noopener noreferrer">2015</a><a id="oldC" target="_blank" rel="noopener noreferrer">2016–18</a></div><button id="less">−</button><button id="more">＋</button><button id="editPlace" disabled>Змінити</button><button id="go" disabled>Летіти сюди</button><button id="closeMap">Закрити</button></div><a id="enterChurch" hidden style="position:fixed;left:12px;bottom:23%;z-index:6;background:#9cebd8;color:#103d35;padding:13px 17px;border-radius:30px;font:600 15px system-ui;text-decoration:none">Увійти в храм</a><button id="explore" aria-label="Перейти до огляду жестами">Огляд</button><button id="returnFPV" hidden>До FPV</button><div id="bonnet" hidden></div><section hidden id="drivePanel"><span id="driveInfo"></span><div><button id="leftCar" aria-label="На найближчому доступному повороті ліворуч">↰</button><button id="frontCar">Погляд ↑</button><button id="reverseCar">Розворот</button><button id="rightCar" aria-label="На найближчому доступному повороті праворуч">↱</button></div><div><button id="slowCar">−</button><span id="limitCar"></span><button id="fastCar">+</button><button id="cruise">Стоп</button><button id="carExit">Вийти</button></div></section><style>
+#tourDeck{font:14px/1.35 system-ui;color:#fff;text-align:left}
+#station{padding:7px 6px 1px;max-height:28vh;overflow:auto;touch-action:pan-y}
+#stationTitle{display:block;font:600 18px/1.2 system-ui;margin:5px 0;color:#ffe09e}
+#stationText{margin:0 0 4px}
+#stationSource{color:#adf1db;font-size:13px;float:right}
+#stationNumber{font-size:12px;color:#d8e7e3}
+#tourDeck .tourNav{display:flex;align-items:center;justify-content:space-between;margin:5px 0;font-size:13px}
+#tourDeck button{min-width:44px;font-size:18px;padding:5px 11px}
+#tourDeck button:disabled{opacity:.35}
+#walkPanel:has(#tourDeck:not([hidden])) #walkPause{background:#ffde9b;color:#18342e}
+@media(max-height:480px){#station{max-height:23vh}#walkPanel:has(#tourDeck:not([hidden])){width:min(78vw,560px)}}
+</style><section id="walkPanel" hidden><section id="tourDeck" hidden><section id="station" aria-live="polite"><a id="stationSource" target="_blank" rel="noopener">Джерело ↗</a><span id="stationNumber"></span><strong id="stationTitle"></strong><p id="stationText"></p></section><div class="tourNav"><button id="tourBack" aria-label="Попередня зупинка">‹</button><span id="tourGoal"></span><button id="tourSkip" aria-label="Наступна зупинка">›</button></div></section><div><select id="streetTour" aria-label="Маршрут вулицею"><option value="0">Озерна</option><option value="1">Шкільна</option><option value="2">Вишнева</option><option value="3">Гайова</option><option value="4">1787 · Землеміри</option><option value="5">1861 · Стависько</option></select><button id="walkPause">Стоп</button><button id="stride">1×</button><button id="walkFree">Огляд</button></div><input aria-label="Місце на маршруті" type="range" step="0.1" id="walkSeek" min="0" max="1" value="0"></section><div id="navBar" hidden><div id="modePair"><label id="modeIcon"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h16l-4-4M20 16H4l4 4"/></svg><select id="modePick" aria-label="Змінити режим"><option value="browse">Огляд</option><option value="fpv">FPV</option><option value="car">Авто</option><option value="foot" id="footMode">Пішки · WASD</option><option value="walk">Прогулянка</option></select></label><button id="timeOpen" aria-label="Час" title="Час"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></button></div><button id="carHere" hidden>Авто</button><button id="walkHere" hidden>Прогулянка</button><button id="navFar" aria-label="Віддалити">−</button><button id="overhead">Вид згори</button><button id="navNear" aria-label="Наблизити">+</button></div><button hidden id="gestureHint">Торкнись хати, щоб відкрити картку<br>Одним пальцем пересувай карту<br>Двома — масштаб і поворот<br>Двома вгору чи вниз — нахил · Зрозуміло</button><button hidden id="notice"></button><div id="hud"></div><button id="radar" hidden aria-label="Розгорнути або згорнути карту села"><canvas id="mini" width="300" height="300"></canvas></button><div id="miniBar"><select id="miniBase" aria-label="Карта мінікарти"><option value="">Схема</option><option value="sat">Супутник</option><option value="czaki">Жевуські · XVIII ст. (умовно)</option><optgroup label="Міґ · 1779–1783"><option value="roadfit">Міґ · Дорога 1861 (основна)</option><option value="1779-raw">Міґ · Без поправок</option><option value="1779">Міґ · Попередня · 10 точок</option><option value="ravine">Міґ · Яр і мости</option><option value="valley">Міґ · Долина</option><option value="slopes">Міґ · Схили</option></optgroup><option value="1861">1861–64</option><option value="1894">1894</option><option value="1914">1914</option><option value="1939">1939</option><option value="earth">Google Earth ↗</option></select><button id="miniHome" aria-label="Стежити за камерою">◎</button></div><details id="helpMenu"><summary aria-label="Меню та налаштування">ⓘ</summary><p><b>Гранки-Кути</b><br><a>Карта історичних подій</a><br><a>1787 · Слідами землемірів</a><br><a>Село на австрійських картах</a><br><a>Історія села й архівні справи</a><br><a>Карта місцевих назв</a><br><a>Зубрець і два озера · 3D у часі</a><br><a>Скільки років Гранкам і Кутам?</a><br><a>Замок Киселів · Ляшки Горішні</a><br><a>Грамота на Берездівці · 1469</a><br><a>Ходоровські · хто володів Гранками?</a><br><a>Ляшки Гранецькі · замок і громада</a><br><a>Вишня і Вишнівка · від Ілова до Кутів</a><br><a>Зубрець, Іловець і Вишнівка</a><br><a>Рукопис Жевуських</a> · <a>Мазури</a><br><a target="_blank" rel="noopener">Скринька власника</a><br><a id="classic">Резервна версія</a></p><details class="fold"><summary>Карта й ділянки</summary><p><label><input id="mapOn" type="checkbox" checked> Мінікарта Гранок-Кутів</label></p><p>Північ угорі. Блакитна стрілка показує напрямок носа дрона. Дотик до карти розгортає її й ставить політ на паузу.</p><p><label><input type="checkbox" id="bounds"> Архівні межі ділянок</label> <small id="boundsStatus"></small></p><p> Золоті лінії показують архівні контури земельних ділянок. Джерело — відкриті дані ДЗК за лютий 2022 року через <a>Кадмапу</a>. Дані неповні й приблизні. Для визначення меж на місцевості не використовувати. Фактичні огорожі можуть відрізнятися.</p></details><details class="fold" id="padOptions" hidden><summary>Тачпад і миша</summary><p><label>Керування<select id="padDevice"><option value="pad">Тачпад</option><option value="mouse">Миша</option></select></label><label id="padFlipRow"><input type="checkbox" id="padFlip"> Змінити напрям руху пальців</label><small id="padHelp"></small></p></details><details class="fold"><summary>Вигляд і звук</summary><p><label><input type="checkbox" id="summer"> Літо 2005</label><br><small>Художня версія з простішими огорожами, гравієм і старими авто. План села сучасний.</small></p><p><label><input type="checkbox" id="ambient"> Звуки села</label></p><p><label>Світло села <select id="sun"><option value="morning">Ранок</option><option value="noon">Полудень</option><option value="evening" selected>Вечір</option><option value="off">Базове</option></select></label></p><p><label><input id="enhance" type="checkbox" checked> Покращена графіка</label></p><p><small>Чіткіші поверхні, тіні біля основи об’єктів, згладжування й корекція кольору.</small></p><p><label><input type="checkbox" id="fine" checked> Детальна рослинність і двори</label></p><p><label>Дальність промальовування <select id="drawDistance"><option value="auto">Авто</option><option value="long">Далеко</option><option value="light">Економно</option></select></label><br><small id="distanceInfo"></small></p></details><details class="fold"><summary>Політ</summary><p><label><input id="protect" type="checkbox" checked> Захист від падіння</label></p><p>Біля землі дрон автоматично вирівнюється й зависає. Відпусти стіки та продовжуй політ.</p><p><label>Кут огляду FPV <select id="fpvLens"><option>85°</option><option>95°</option><option selected>110°</option><option>123°</option></select></label></p><p><label>Правий стік <select id="rate" style="max-width:100%;background:#203c4a;padding:7px;border-radius:8px"><option value="60">60°/с</option><option value="100" selected>100°/с</option><option value="180">180°/с</option><option value="480">480°/с</option></select></label></p><p><label><input type="checkbox" id="pad"> Геймпад зі стандартною розкладкою</label></p></details><details class="fold"><summary>Як керувати</summary><p>«Огляд» зупиняє дрон. Перетягуй одним пальцем, розводь або обертай два пальці. Посунь обидва вгору чи вниз для нахилу. Кнопка зі стрілками внизу перемикає режими огляду, FPV, авто й прогулянки. Годинник поруч відкриває шкалу часу.</p><p>В авто натисни ↰ або ↱ заздалегідь. Машина поверне на найближчому доступному з’їзді в обраний бік. Повторний дотик скасовує вибір.</p><p>Кнопка 1× перемикає темп симуляції між 1×, 2× і 4×. Прискорюються і політ, і падіння. Спідометр показує швидкість дрона в симуляції.</p><p>Точка дотику на правому стіку стає центром. Для нахилу посунь палець, потім відпусти.</p><p>Acro · Mode 2. Старт у зависанні. На телефоні торкнися лівого стіка й веди палець убік для розвороту. Дотик не змінює газ. Щоб додати або зменшити газ, проведи пальцем угору або вниз. Після відпускання газ зберігається. Правий стік задає швидкість тангажу й крену.</p><p>Коротко штовхни правий стік уперед. Дрон збереже нахил. Для вирівнювання дай протилежний рух. При нахилі додавай газу. Стандартний нахил камери — 12° угору.</p><p>Пішки · F для входу з огляду й виходу. WASD — рух, Shift — біг, пробіл — стрибок, P — пауза. Клацни по сцені для огляду мишею. Esc звільняє курсор. Можна також дивитися стрілками або тягнути зображення.</p><p><b>FPV · Камера</b><br>Page Up піднімає камеру, Page Down опускає. Одне натискання змінює кут на 1°. Утримуй клавішу для більшої зміни. На панелі польоту 0° означає погляд уздовж корпусу, плюс — угору, мінус — униз.</p><p><b>FPV · Клавіатура</b><br>Ліва рука · W додає газу, S зменшує. A/D повертають ніс ліворуч і праворуч.<br>Права рука · ↑ нахиляє ніс униз для польоту вперед, ↓ піднімає його. ←/→ дають крен ліворуч і праворуч. Замість стрілок можна натискати I/K та J/L.<br>Газ і нахил зберігаються. Для початку коротко натисни ↑, а для вирівнювання — ↓.<br>Пробіл — пауза, R — старт заново.</p><p>На панелі показано орієнтовну висоту польоту над рівнем моря. Супутникова мозаїка 2016 року з додатковим освітленням схилів. Під час завантаження видно умовні кольори. Для навігації не використовувати.</p></details><details class="fold"><summary>Джерела й автори</summary><p>Небо Kloofendal 48d Partly Cloudy Pure Sky та матеріали Poly Haven · CC0. <a>Babylon.js · Apache 2.0</a><br>Джерело висот — Copernicus GLO-30. Карта охоплює 47–50° пн. ш., 22–26° сх. д.</p><p lang="en">produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.</p><p lang="en">EOxCloudless <a>https://cloudless.eox.at</a> by <a>EOX IT Services GmbH</a> (Contains modified Copernicus Sentinel data 2016). <a>CC BY 4.0</a>.</p><p>Звук запускається дотиком до стіка або клавішею польоту. Дерева й каміння — візуальні орієнтири без зіткнень. Позиції окремих дерев змодельовано в межах лісового покриву.</p><p>© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. <a>CC BY 4.0</a></p><p>Гранки-Кути · <a>© OpenStreetMap contributors</a> · <a>ODbL</a>. <a>Дані місцевості</a>. Рослинність — <a>Meta та WRI, CHMv2 (2026)</a>, знімки © 2016 Vantor, CC BY 4.0, доступ 19.12.2026. Сезонна зелень за зміненими даними Copernicus Sentinel-2 (2025). Луки, кущі та придорожні канави змодельовані приблизно. Базова оцінка тіней за <a>Meta та WRI, High Resolution Canopy Height Maps (2024)</a>, <a>CC BY 4.0</a>, знімки © 2016 Maxar, доступ 18.12.2026. Низькі господарські споруди визначено приблизно за площею. Контури будівель також за Microsoft Global ML Building Footprints (<a>CDLA Permissive 2.0</a>). Реконструкція церкви спирається на контур із карти та <a>відео Назарія Лукачика</a>. Дзвіницю, огорожу й доріжки відтворено приблизно за відео та межами ділянки. Витоптані межі між городами приблизні. Брами й заїзди змодельовано приблизно за дорогами й межами дворів. Візерунки кування умовні. Мости, вежа та зупинки за OpenStreetMap, їхній вигляд приблизний. Натисни на мінікарту, наблизь потрібне місце та натисни «Змінити». Кольори дахів оцінені за сімома знімками Copernicus Sentinel-2 за березень–вересень 2025 року (змінені дані, 10 м на піксель). Дерева й ґрунт можуть впливати на відтінок. Напрямки гребенів оцінено за контрастом скатів на архівних знімках і формою будівель. Типи покрівлі, фасади, двори та висоти приблизні. На наближеній карті жовті цятки позначають імовірні входи, бірюзові — входи з OpenStreetMap. Торкнися подвір’я на наближеній карті, щоб переглянути архів Esri World Imagery Wayback (DigitalGlobe / Maxar). Роки на кнопках відповідають зйомці, дати на сайті Esri — публікації. Доріжки й входи оцінено за знімками та формою будинків, проходами, рослинністю та межами дворів. <a>Входи та доріжки</a>. <a>Додаткові дані місцевості</a>. Захист від падіння діє на всіх локаціях.</p></details></details>
+<div id="brickNote" hidden style="position:fixed;bottom:calc(105px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#102632ed;color:white;padding:8px 14px;border-radius:14px;z-index:9;font:500 13px system-ui;white-space:nowrap;text-align:center">За фото · адресу не підтверджено<br><a style="color:#9df0dc">Двір</a>　<a style="color:#9df0dc">Сходи</a>　<a style="color:#9df0dc">До села</a></div>
+<div id="loading">Завантажую рельєф… <a style="color:inherit">Резерв</a></div>
+</div></body></html>
