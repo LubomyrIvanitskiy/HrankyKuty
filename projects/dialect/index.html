@@ -25,7 +25,14 @@ label{display:flex;gap:12px;align-items:center;background:#fffef8;padding:0 16px
 main > label:focus-within{outline:2px solid var(--ink)}
 input{min-width:0;flex:1;font:inherit;padding:14px 0;border:0;outline:0;color:inherit;background:transparent}
 .ordering{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:14px;margin:12px 0}
-.ordering select{font:inherit;font-size:16px;color:var(--ink);border:1px solid var(--line);background:#fffdf6;border-radius:8px;padding:8px;max-width:100%}
+.ordering button{min-width:44px;min-height:44px;cursor:pointer}
+.meal{margin:0 auto 16px;max-width:660px;text-align:center}
+.meal div{position:relative}
+.meal img{width:100%;height:auto;display:block;border-radius:12px}
+.meal button{position:absolute;border:0;background:transparent;border-radius:40%;cursor:pointer}
+.meal button:hover,.meal button:focus-visible{background:#81522a10;outline:1px dashed var(--rust)}
+.meal figcaption{font-size:15px;padding:8px;color:var(--muted)}
+.ordering select,.ordering button{font:inherit;font-size:16px;color:var(--ink);border:1px solid var(--line);background:#fffdf6;border-radius:8px;padding:8px;max-width:100%}
 .bar{margin:30px 0 16px;overflow-wrap:anywhere}.bar small{flex-shrink:0}
 small,footer{font-size:13px;color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -315,42 +322,64 @@ function search(q){
  return direct.concat(similar.sort(byRank).slice(0,6).map(item=>({...item,near:true})))
 }
 const alphabet=new Intl.Collator('uk',{ignorePunctuation:true,numeric:true})
-const orders={alpha:'За абеткою',newest:'Спочатку нові',oldest:'Спочатку старі'}
 const preferences=new Map()
 function selectedOrder(group){
  if(!preferences.has(group)){
   let value
   try{value=localStorage.getItem('alyvo.order.'+group)}catch{}
-  preferences.set(group,Object.hasOwn(orders,value)?value:group==='topics'?'alpha':'newest')
+  const axis=['alpha','reverse'].includes(value)?'alpha':['newest','oldest'].includes(value)?'date':group==='topics'?'alpha':'date'
+  preferences.set(group,{axis,desc:axis==='alpha'?value==='reverse':value!=='oldest'})
  }
  return preferences.get(group)
 }
 function byDate({r}){
  return r.created?.toMillis()??(r.date?Date.parse(r.date):NaN)
 }
-function compareWords(order){
+function compareWords({axis,desc}){
  return (a,b)=>{
-  if(order!=='alpha'){
+  if(axis==='date'){
    const x=byDate(a),y=byDate(b)
    if(isNaN(x)!==isNaN(y))return isNaN(x)?1:-1
-   if(!isNaN(x)&&x!==y)return order==='newest'?y-x:x-y
+   if(!isNaN(x)&&x!==y)return desc?y-x:x-y
   }
-  return alphabet.compare(normal(a.r.word),normal(b.r.word))
+  return alphabet.compare(normal(a.r.word),normal(b.r.word))*(axis==='alpha'&&desc?-1:1)
  }
 }
-function orderMenu(group,order){
+function orderMenu(group,{axis,desc}){
+ const alpha=axis==='alpha'
+ const direction=alpha?(desc?'Я → А':'А → Я'):(desc?'Нові ↓':'Старі ↑')
+ const action=alpha?(desc?'Від А до Я':'Від Я до А'):(desc?'Спочатку старі':'Спочатку нові')
  return '<div class="ordering"><span id="sortTitle">Сортувати</span><select id="wordOrder" aria-labelledby="sortTitle" data-group="'+group+'">'+
-  Object.entries(orders).map(([key,title])=>'<option value="'+key+'"'+(key===order?' selected':'')+'>'+title+'</option>').join('')+'</select></div>'
+  '<option value="alpha" '+(alpha?'selected':'')+'>За абеткою</option><option value="date" '+(!alpha?'selected':'')+'>За датою</option></select>'+
+  '<button id="direction" aria-label="Змінити напрямок. '+action+'" title="'+action+'">'+direction+'</button></div>'
 }
-content.addEventListener('change',event=>{
- const select=event.target
- if(select.id!=='wordOrder')return
- const group=select.dataset.group
- preferences.set(group,select.value)
- try{localStorage.setItem('alyvo.order.'+group,select.value)}catch{}
+function changeOrder(toggle){
+ const {value:axis,dataset:{group}}=el('#wordOrder')
+ const desc=toggle?!selectedOrder(group).desc:axis==='date'
+ preferences.set(group,{axis,desc})
+ const value=axis==='alpha'?(desc?'reverse':'alpha'):(desc?'newest':'oldest')
+ try{localStorage.setItem('alyvo.order.'+group,value)}catch{}
  render()
- el('#wordOrder')?.focus({preventScroll:true})
-})
+ el(toggle?'#direction':'#wordOrder')?.focus({preventScroll:true})
+}
+content.addEventListener('change',e=>{if(e.target.id==='wordOrder')changeOrder(false)})
+content.addEventListener('click',e=>{if(e.target.id==='direction')changeOrder(true)})
+function drawMeal(){
+ const figure=document.createElement('figure')
+ figure.className='meal'
+ figure.innerHTML='<div><img width="1200" height="800" src="../../docs/dialect/table.webp" alt="Збанок і горнє, миска пирогів, хліб на дошці та дерев’яна лишка"></div><figcaption aria-live="polite">Натисніть на страву чи посуд, щоб побачити назву.</figcaption>'
+ const rows=family.find(t=>t.key==='kitchen').rows
+ for(const [id,x,y,w,h] of [['hk-201',4,29,19,44],['23-7',24,40,14,17],['hk-468',29,57,34,19],['23-3',32,76,28,9],['hk-673',77,51,15,21],['173-1',66,62,13,14],['23-5',16,80,28,15]]){
+  const r=rows.find(row=>row.id===id)
+  if(!r)continue
+  const button=document.createElement('button')
+  button.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%'
+  button.setAttribute('aria-label',accent(r.word))
+  button.onclick=()=>figure.querySelector('figcaption').textContent=accent(r.word)+' — '+r.meaning
+  figure.firstElementChild.append(button)
+ }
+ content.querySelector('.bar').after(figure)
+}
 function render(){
  const q=normal(input.value),topic=topics.find(t=>'#'+t.key===location.hash)
  const mode=['#recent','#rejected'].includes(location.hash)?location.hash.slice(1):editor&&['#pending','#approved'].includes(location.hash)?location.hash.slice(1):''
@@ -373,10 +402,10 @@ function render(){
  const recent=mode==='recent'
  const group=mode||'topics'
  const order=selectedOrder(group)
- const hits=recent?index.filter(item=>Number.isFinite(byDate(item))).sort(compareWords('newest')).slice(0,20):mode?queue.filter(r=>r.status===mode).map(r=>({r,t:topics.find(t=>t.key===r.topic)||misc})):q?search(q):index.filter(item=>item.t===topic)
+ const hits=recent?index.filter(item=>Number.isFinite(byDate(item))).sort(compareWords({axis:'date',desc:true})).slice(0,20):mode?queue.filter(r=>r.status===mode).map(r=>({r,t:topics.find(t=>t.key===r.topic)||misc})):q?search(q):index.filter(item=>item.t===topic)
  if(mode||!q)hits.sort(compareWords(order))
  const menu=(mode||!q)&&hits.length>1?orderMenu(group,order):''
- const undated=order!=='alpha'&&hits.some(item=>!Number.isFinite(byDate(item)))
+ const undated=order.axis==='date'&&hits.some(item=>!Number.isFinite(byDate(item)))
  let near=false
  for(const {t,r,near:approx} of hits){
   if(approx&&!near){
@@ -404,9 +433,10 @@ function render(){
  else if(recent)note='Останні 20 слів за датою додавання.'
  else if(mode==='rejected')note='Ці пропозиції не ввійшли до словника.'
  else if(mode)note='Натисни ••• біля слова для перевірки.'
- else if(q||order==='alpha')note='Наголос показано там, де його позначили в записі.'
- if(found.length&&!q&&!recent&&order!=='alpha')note+=(note?' ':'')+(undated?'Записи без дати — наприкінці за абеткою.':'За датою додавання.')
+ else if(q||order.axis==='alpha')note='Наголос показано там, де його позначили в записі.'
+ if(found.length&&!q&&!recent&&order.axis==='date')note+=(note?' ':'')+(undated?'Записи без дати — наприкінці за абеткою.':'За датою додавання.')
  content.innerHTML=tabs+bar(heading,hits.length)+menu+'<p class="note">'+note+'</p>'+found.join('')
+ if(!q&&topic?.key==='kitchen')drawMeal()
  if(!q&&['body','wear'].includes(topic?.key))drawAtlas(topic)
  if(!q&&topic?.key==='body'){
 
