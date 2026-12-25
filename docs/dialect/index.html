@@ -26,12 +26,11 @@ main > label:focus-within{outline:2px solid var(--ink)}
 input{min-width:0;flex:1;font:inherit;padding:14px 0;border:0;outline:0;color:inherit;background:transparent}
 .ordering{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:14px;margin:12px 0}
 .ordering button{min-width:44px;min-height:44px;cursor:pointer}
-.meal{margin:0 auto 16px;max-width:660px;text-align:center}
-.meal div{position:relative}
-.meal img{width:100%;height:auto;display:block;border-radius:12px}
-.meal button{position:absolute;border:0;background:transparent;border-radius:40%;cursor:pointer}
-.meal button:hover,.meal button:focus-visible{background:#81522a10;outline:1px dashed var(--rust)}
-.meal figcaption{font-size:15px;padding:8px;color:var(--muted)}
+.meal.atlas{max-width:660px;padding-top:0;overflow:hidden}
+.meal .plate{aspect-ratio:6/5;width:100%;margin:0}
+.meal img{display:block;width:100%;height:auto;mask-image:linear-gradient(black 96%,transparent)}
+.meal .plate .pin{width:auto;min-width:21%;transform:translate(-50%,-50%);font-size:clamp(13px,4.6cqw,23px)}
+.meal .plate .pin.long{font-size:clamp(12px,4.25cqw,22px)}
 .ordering select,.ordering button{font:inherit;font-size:16px;color:var(--ink);border:1px solid var(--line);background:#fffdf6;border-radius:8px;padding:8px;max-width:100%}
 .bar{margin:30px 0 16px;overflow-wrap:anywhere}.bar small{flex-shrink:0}
 small,footer{font-size:13px;color:var(--muted)}
@@ -4667,17 +4666,33 @@ content.addEventListener('change',e=>{if(e.target.id==='wordOrder')changeOrder(f
 content.addEventListener('click',e=>{if(e.target.id==='direction')changeOrder(true)})
 function drawMeal(){
  const figure=document.createElement('figure')
- figure.className='meal'
- figure.innerHTML='<div><img width="1200" height="800" src="table.webp" alt="Збанок і горнє, миска пирогів, хліб на дошці та дерев’яна лишка"></div><figcaption aria-live="polite">Натисніть на страву чи посуд, щоб побачити назву.</figcaption>'
+ figure.className='atlas meal'
+ figure.innerHTML='<div class="plate"><img width="1200" height="800" src="table.webp" alt="Накритий стіл із пирогами та хлібом"><svg aria-hidden="true" viewBox="0 0 1200 1000"></svg></div><output aria-live="polite">Натисни на слово, щоб побачити значення.</output>'
  const rows=family.find(t=>t.key==='kitchen').rows
- for(const [id,x,y,w,h] of [['hk-201',4,29,19,44],['23-7',24,40,14,17],['hk-468',29,57,34,19],['23-3',32,76,28,9],['hk-673',77,51,15,21],['173-1',66,62,13,14],['23-5',16,80,28,15]]){
-  const r=rows.find(row=>row.id===id)
-  if(!r)continue
+ const plate=figure.querySelector('.plate'),svg=plate.querySelector('svg')
+ // Word ID, label centre and endpoint in the illustration.
+ const marks=[
+  ['hk-201',145,85,180,367],['23-7',425,85,387,395],
+  ['hk-468',705,85,549,514],['hk-673',1040,85,1016,480],
+  ['23-5',170,906,273,665],['23-3',570,906,565,636],['173-1',980,906,887,545]
+ ]
+ for(const [id,cx,cy,x,y] of marks){
+  const row=rows.find(r=>r.id===id)
+  if(!row)continue
+  const step=cy<y?1:-1
+  svg.insertAdjacentHTML('beforeend','<g stroke="#a65a38"><polyline fill="none" stroke-width="3.5" points="'+[cx,cy+step*49,cx,cy+step*89,x,y].join(' ')+'"/><circle cx="'+x+'" cy="'+y+'" r="11" stroke="white" stroke-width="3" fill="#a65a38"/></g>')
+  const dot=svg.lastElementChild.querySelector('circle')
   const button=document.createElement('button')
-  button.style.cssText='left:'+x+'%;top:'+y+'%;width:'+w+'%;height:'+h+'%'
-  button.setAttribute('aria-label',accent(r.word))
-  button.onclick=()=>figure.querySelector('figcaption').textContent=accent(r.word)+' — '+r.meaning
-  figure.firstElementChild.append(button)
+  button.textContent=accent(row.word.split(',')[0]).toLowerCase()
+  button.className=button.textContent.length>8?'pin long':'pin'
+  button.style.cssText='left:'+cx/12+'%;top:'+cy/10+'%'
+  button.setAttribute('aria-pressed','false')
+  button.onclick=()=>{
+   plate.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===button))
+   svg.querySelectorAll('circle').forEach(c=>{c.setAttribute('r',c===dot?17:11);c.setAttribute('fill',c===dot?'#173e36':'#a65a38')})
+   figure.querySelector('output').innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)
+  }
+  plate.append(button)
  }
  content.querySelector('.bar').after(figure)
 }
