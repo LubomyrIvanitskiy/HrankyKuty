@@ -7,12 +7,27 @@
 #community dialog{width:min(92%,500px);max-height:90dvh;background:#faf6eb;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px}
 #community dialog::backdrop{background:#102d27aa}
 #community label{display:block;background:none;padding:0;border:0;margin:10px 0;font-size:14px}
-#community input,#community textarea{display:block;width:100%;padding:9px 11px;margin-top:3px;background:#fffdf6;border:1px solid #9dada4;border-radius:7px;color:inherit;font:16px system-ui;resize:vertical}
+#community input,#community select,#community textarea{display:block;width:100%;padding:9px 11px;margin-top:3px;background:#fffdf6;border:1px solid #9dada4;border-radius:7px;color:inherit;font:16px system-ui;resize:vertical}
 #community dialog p,#notice{font-size:14px;margin:6px 0}
-#community .pending,#issue{color:#974421}
-#community .approved{color:#226340}
-#community .rejected{color:#952121}
-#wordList h2{margin-top:18px}
-#wordList article{padding:14px 0;white-space:pre-line}
-#wordList small{display:block}
-#wordList h3{margin:5px 0}
+.pending,#issue{color:#974421}
+#community .toolbar{margin:0;gap:4px}
+#community .toolbar button{padding:8px 3px;border:none;background:transparent;color:var(--rust);font-size:14px}
+#community .toolbar #manage{color:var(--ink)}
+#community fieldset{border:0;margin:0;padding:0;min-width:0}
+#community select{white-space:nowrap;text-overflow:ellipsis}
+#community #accept{text-align:left;overflow-wrap:anywhere}
+#community #links a{display:block;padding:12px 0;border-bottom:1px solid var(--line)}
+#community #links{margin:10px 0 20px}
+#community #menu button{margin:4px 0}
+#notice:empty{display:none}
+.editWord{float:right;background:transparent;border:0;cursor:pointer;color:var(--ink);min-width:44px;min-height:44px;font-size:16px;letter-spacing:2px}
+.reviewTabs{display:flex;gap:14px;flex-wrap:wrap;font-size:14px}
+.reviewTabs a[aria-current]{color:var(--rust);text-decoration:underline;text-underline-offset:5px}
+.tile{overflow-wrap:anywhere}
+.tile.archive{background:#efeee9;border-color:#d4d4ce}
+.tile.archive,.tile.archive svg,.tile.archive p,.declined .word,.declined h2{color:#595e5c}
+.declined .reason{background:#edede8;border-left:3px solid #868c89;padding:10px 14px;color:#424a46;white-space:pre-line}
+.reason strong{display:block;font-size:14px}
+#community #deleteWord{color:#943823;border-color:#c9a699}
+#community #thanks p{margin:14px 0;font-size:16px}
+article{overflow-wrap:anywhere}

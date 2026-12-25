@@ -77,7 +77,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 .layers input{width:100%;display:block;margin:0;height:38px;padding:0;accent-color:var(--ink);cursor:pointer;touch-action:pan-y}
 .person .outer{position:absolute;left:0;top:0}
 </style>
-<link rel="stylesheet" href="community.css">
+<link rel="stylesheet" href="community.css?v=2">
 <main id="top">
 <nav><a href="../">← Гранки-Кути</a><a href="../udpipe/">Перекладач →</a></nav>
 <header>
@@ -4426,9 +4426,23 @@ const normal=s=>s.toLowerCase().replace(/[’'ʼ́]/g,'').replace(/\s+/g,' ').tr
 const accent=s=>s.replace(/([а-яіїєґ])([АЕЄИІЇОУЮЯ])/gu,(_,a,b)=>a+b.toLowerCase()+'́')
 const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const display=s=>escapeText(accent(s)).replaceAll("'",'’')
-const total=topics.reduce((n,t)=>n+t.rows.length,0)
+const family=topics.slice()
+let queue=[],editor=false,activeRows=[]
+const misc={key:'misc',title:'Різне',rows:[]}
+function catalog(records=[],extra=[],moves=new Map(),canEdit=false){
+ editor=canEdit
+ queue=records
+ const list=[...family,...extra,misc].map(t=>({...t,rows:[]}))
+ const byKey=new Map(list.map(t=>[t.key,t]))
+ const place=(r,k)=>(byKey.get(k)||byKey.get('misc')).rows.push(r)
+ for(const t of family)for(const r of t.rows)place(r,moves.get(r.id)||t.key)
+ for(const r of records)if(r.status!=='rejected')place(r,r.status==='approved'?r.topic:'misc')
+ topics.splice(0,topics.length,...list)
+ index=buildIndex()
+ render()
+}
 const bar=(a,b)=>'<div class="bar"><h2>'+a+'</h2><small>'+b+'</small></div>'
-const tile=t=>'<a class="tile" href="#'+t.key+'"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[t.key]+'"/></svg><h3>'+t.title+'</h3><p>'+t.rows.slice(0,2).map(r=>display(r.word)).join(' · ')+'</p></a>'
+const tile=t=>'<a class="tile" href="#'+t.key+'"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+(paths[t.key]||'M5 8h38v32H5zM12 16h24M12 24h24M12 32h12')+'"/></svg><h3>'+escapeText(t.title)+'</h3><p>'+t.rows.slice(0,2).map(r=>display(r.word)).join(' · ')+'</p></a>'
 // Points on each view use a 1000 × 1400 frame. Labels stay outside the silhouette.
 const bodyViews=[
  [['local-hair',475,42,79],['38-2',526,98,80],
@@ -4455,7 +4469,7 @@ const underViews=[
  [['50-12',414,392,396],['50-9',534,734,678],['50-6',370,1166,1163]]
 ]
 function drawAtlas(topic){
- const {rows,key}=topic
+ const {key}=topic,rows=family.find(t=>t.key===key).rows
  const clothing=key==='wear'
  const views=clothing?clothingViews:bodyViews
  const labels=clothing?['Жінка','Чоловік']:['Спереду','Ззаду']
@@ -4554,13 +4568,14 @@ for(const pair of `лапоть лапті|кораль коралі|палец 
 const tokens=text=>normal(text).split(/[^а-яіїєґa-z0-9]+/u).filter(Boolean)
 const otherNumber=words=>words.flatMap(w=>numbers.get(w)||[])
 // Keep literal matches first. Compare spellings only against words and variants.
-const index=topics.flatMap(t=>t.rows.map(r=>{
+const buildIndex=()=>topics.flatMap(t=>t.rows.map(r=>{
  const words=tokens([r.word,r.variant,...(r.lookup||[])].join(' '))
  const names=[...new Set([...words,...otherNumber(words)])]
  const meanings=otherNumber(tokens([r.meaning,r.note,r.example].join(" ")))
  const text=normal([r.word,r.meaning,r.example,r.variant,r.note,...(r.lookup||[]),t.title].join(' '))
  return {t,r,names,text,meanings}
 }))
+let index=buildIndex()
 const similarLetters=(x,y)=>['еє','іи','ії','оу'].some(pair=>pair.includes(x)&&pair.includes(y))
 function distance(a,b){
  // Insertion, deletion, substitution and swapping adjacent letters.
@@ -4599,32 +4614,47 @@ function search(q){
 }
 function render(){
  const q=normal(input.value),topic=topics.find(t=>'#'+t.key===location.hash)
- const home=!q&&!topic
- el('header').hidden=!!topic
- el('#back').hidden=!topic
+ const mode=location.hash==='#rejected'?'rejected':editor&&['#pending','#approved'].includes(location.hash)?location.hash.slice(1):''
+ content.classList.toggle('declined',mode==='rejected')
+ const home=!q&&!topic&&!mode
+ const labels={pending:'На перевірці',approved:'Підтверджені',rejected:'Відхилені'}
+ activeRows=[]
+ el('header + details').hidden=!!mode||!!topic
+ el('input[type=search]').parentElement.hidden=!!mode
+ el('header').hidden=!!topic||!!mode
+ el('#back').hidden=!topic&&!mode
  document.title=(topic&&!q?topic.title+' · ':'')+'Аливо́ · Гранки-Кути'
  if(home){
-  content.innerHTML=bar('Теми','Статей · '+total)+'<div class="grid">'+topics.map(tile).join('')+'</div>'
+  content.innerHTML=bar('Теми','Статей · '+index.length)+'<div class="grid">'+topics.map(tile).join('')+
+   '<a class="tile archive" href="#rejected"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h36v9H6z M9 16v25h30V16 M17 24h14"/></svg><h3>Відхилені</h3><p>З поясненнями редактора</p></a></div>'
   return
  }
  const found=[]
- const hits=q?search(q):index.filter(item=>item.t===topic)
+ const hits=mode?queue.filter(r=>r.status===mode).map(r=>({r,t:topics.find(t=>t.key===r.topic)||misc})):q?search(q):index.filter(item=>item.t===topic)
  let near=false
  for(const {t,r,near:approx} of hits){
   if(approx&&!near){
    near=true
    if(found.length)found.push(bar('Схожі слова',hits.length-found.length))
   }
-  const label=q?'<a href="#'+t.key+'">'+t.title+'</a> · ':''
-  found.push('<article><h3 class="word">'+display(r.word)+'</h3><p>'+display(r.meaning)+'</p>'+
+  const label=mode==='rejected'?'':q||mode?'<a href="#'+t.key+'">'+escapeText(t.title)+'</a> · ':''
+  const num=activeRows.push({r,t})-1
+  const edit=editor?'<button class="editWord" data-row="'+num+'" aria-label="'+(r.community?'Редагувати слово':'Перемістити слово')+'">•••</button>':''
+  const meta=r.community?
+    [r.status==='pending'?'<span class="pending">Непідтверджене</span>':r.status==='rejected'?'Відхилено':'Від читачів',escapeText(r.author),escapeText(r.village),
+    editor&&mode&&r.suggestion?'Пропозиція — '+escapeText(r.suggestion):''].filter(Boolean).join(' · '):
+    r.source==='local'?'Уточнення Любомира':r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':'')
+  found.push('<article>'+edit+'<h3 class="word">'+display(r.word)+'</h3><p>'+display(r.meaning)+'</p>'+
    (r.example?'<blockquote>'+display(r.example)+'</blockquote>':'')+
    (r.variant?'<p>Також — '+display(r.variant)+'</p>':'')+
    (r.note?'<p>'+display(r.note)+'</p>':'')+
-   '<small>'+label+(r.source==='local'?'Уточнення Любомира':r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':''))+'</small></article>')
+   (mode==='rejected'?'<p class="reason"><strong>Коментар редактора</strong> '+escapeText(r.reason||'Причину ще не вказано.')+'</p>':'')+
+   '<small>'+label+meta+'</small></article>')
  }
- content.innerHTML=bar(q?(hits[0]?.near?'Схожі слова':'Результати пошуку'):topic.title,hits.length)+'<p class="note">'+(found.length?'Наголос показано там, де його позначили в записі.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
- if(!q&&['body','wear'].includes(topic.key))drawAtlas(topic)
- if(!q&&topic.key==='body'){
+ const tabs=editor&&mode?'<div class="reviewTabs">'+Object.keys(labels).map(k=>'<a href="#'+k+'" '+(k===mode?'aria-current="page"':'')+'>'+labels[k]+'</a>').join('')+'</div>':''
+ content.innerHTML=tabs+bar(mode?labels[mode]:q?(hits[0]?.near?'Схожі слова':'Результати пошуку'):escapeText(topic.title),hits.length)+'<p class="note">'+(mode?(found.length?editor?'Натисни ••• біля слова для перевірки.':'Ці пропозиції не ввійшли до словника.':'Записів немає.'):found.length?'Наголос показано там, де його позначили в записі.':topic?'У цій темі ще немає слів.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
+ if(!q&&['body','wear'].includes(topic?.key))drawAtlas(topic)
+ if(!q&&topic?.key==='body'){
 
   content.insertAdjacentHTML('beforeend','<p><a href="#health">Здоров’я й самопочуття →</a> · <a href="#verbs">Дії та рух →</a></p>')
  }
@@ -4636,7 +4666,8 @@ el('#up').onclick=e=>{e.preventDefault();scrollTo(0,0)}
 content.onclick=e=>{const a=e.target.closest('a');if(a&&a.hash===location.hash)reset()}
 input.value=new URLSearchParams(location.search).get('q')||''
 input.oninput=render
-render()
+window.dictionary={catalog,topics,normal,reset,selected:()=>topics.find(t=>'#'+t.key===location.hash),at:i=>activeRows[i]}
+catalog()
 </script>
-<script type="module" src="community.js"></script>
+<script type="module" src="community.js?v=2"></script>
 </html>

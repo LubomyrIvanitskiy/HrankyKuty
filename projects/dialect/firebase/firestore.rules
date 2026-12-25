@@ -8,8 +8,28 @@ service cloud.firestore {
     function field(s, max) {
       return s is string && s.size() <= max && !s.matches('(?is).*(https?://|www[.]).*');
     }
+    function topicId(id) {
+      return id in ['misc','wear','body','health','home','kitchen','field','nature','time','people','features','play','words','where','verbs','count','forms','belief','kin','craft','road','rites']
+        || (id.matches('cat_[a-zA-Z0-9]{20}') && existsAfter(/databases/$(database)/documents/dictionaryTopics/$(id)));
+    }
+    match /dictionaryTopics/{id} {
+      allow read: if true;
+      allow create: if admin() && id.matches('cat_[a-zA-Z0-9]{20}')
+        && request.resource.data.keys().hasOnly(['title'])
+        && field(request.resource.data.title,50)
+        && request.resource.data.title.matches('.*[А-Яа-яІіЇїЄєҐґ].*');
+    }
+    match /dictionaryMoves/{id} {
+      allow read: if true;
+      allow create, update: if admin() && id.matches('[a-zA-Z0-9_-]{1,64}')
+        && request.resource.data.keys().hasOnly(['topic'])
+        && topicId(request.resource.data.topic);
+    }
     function valid(d) {
-      return d.keys().hasOnly(['word','meaning','example','author','village','status','created'])
+      return d.keys().hasOnly(['word','meaning','example','author','village','status','created','suggestion','topic','reason'])
+        && (d.status == 'rejected' ? field(d.reason,350) && d.reason.matches('(?s).*[^[:space:]].*') : d.get('reason','') == '')
+        && field(d.get('suggestion',''),50)
+        && (d.status == 'approved' ? topicId(d.get('topic','misc')) : d.get('topic','misc') == 'misc')
         && field(d.word,80) && d.word.matches('.*[А-Яа-яІіЇїЄєҐґ].*')
         && field(d.meaning,300) && d.meaning.matches('(?s).*[^[:space:]].*')
         && field(d.example,500) && field(d.author,60) && field(d.village,80)
@@ -31,7 +51,8 @@ service cloud.firestore {
         let stamp = getAfter(/databases/$(database)/documents/dictionaryLimits/$(request.auth.uid)).data;
         return stamp.at == request.time && stamp.entry == id;
       }
-      allow read: if resource.data.status in ['pending','approved'] || admin();
+      allow read: if resource.data.status in ['pending','approved','rejected'] || admin();
+      allow delete: if admin() && resource.data.status == 'rejected';
       allow create: if request.auth != null && request.resource.data.status == 'pending'
         && request.resource.data.created == request.time && valid(request.resource.data) && fresh();
       allow update: if admin() && valid(request.resource.data)
