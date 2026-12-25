@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Карти · Гранки-Кути</title>
-<link rel="stylesheet" href="style.css?v=base2">
+<link rel="stylesheet" href="style.css?v=shift1">
 <header><a href="../">‹ Гранки-Кути</a><h1>Карти</h1><button id="info">Джерела</button></header>
 <main>
 <canvas id="field" tabindex="0" aria-label="Карти Гранок-Кутів. Стрілки для переміщення, плюс і мінус для масштабу."></canvas>
@@ -18,13 +18,17 @@
 <label>Верхній шар<select id="top"></select></label>
 </div>
 <label class="range">Прозорість<input type="range" min="0" max="100" value="100" id="fade"><output for="fade" id="pct"></output></label>
-<div class="options"><label><input type="checkbox" id="lines"> Сучасні дороги й вода</label><label><input type="checkbox" id="fit" checked> Поправки</label></div>
+<div class="options"><label><input type="checkbox" id="lines"> Сучасні дороги й вода</label><button id="adjust" aria-label="Посунути верхній шар" title="Посунути верхній шар" aria-controls="adjustBar" aria-expanded="false">
+<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="7.4" stroke-width="3"/><circle cx="12" cy="12" r="3.2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4.22 4.22l2.83 2.83m9.9 9.9 2.83 2.83M4.22 19.78l2.83-2.83m9.9-9.9 2.83-2.83" stroke-width="3"/></svg>
+</button></div>
+<div id="adjustBar" hidden><span id="hint" role="status">Перетягуй верхній шар</span><button id="restore">Скинути</button><button id="done">Готово</button></div>
 </section>
 <dialog>
 <button id="close" aria-label="Закрити">×</button>
 <h2>Карти й прив’язка</h2>
 <p>Обери основу та верхній шар. За 0% прозорості видно верхню карту, за 100% — лише основу. Перетягуй карту й змінюй масштаб двома пальцями або колесом миші.</p>
-<p>Положення об’єктів приблизне. Варіанти Міґа показують різні способи суміщення того самого аркуша. Для Кутів використано прив’язку за дорогою 1861 року. «Поправки» перемикають місцеві уточнення для карт від 1861 до 1939 року. Збіг після поправок не доводить, що об’єкти тотожні.</p>
+<p>Щоб точніше сумістити карти, натисни шестерню й перетягни верхній шар одним пальцем або мишею. Зсув зберігається для кожної карти в цьому браузері. «Скинути» повертає початкове положення верхнього шару. «Готово» повертає звичайне керування.</p>
+<p>Старі карти приблизні. Навіть якщо сумістити дороги в одному місці, в іншому вони можуть розходитися.</p>
 <ul>
 <li>Жевуські · рукопис XVIII ст. Розміщення умовне.</li>
 <li>Міґ, 1779–83 та знімання 1861–64 · OldMaps.com.ua, Arcanum / MAPIRE, Австрійський державний архів.</li>
@@ -33,6 +37,6 @@
 </ul>
 </dialog>
 <script src="layers/data.js"></script>
-<script src="basemaps.js"></script>
-<script src="view.js?v=base2"></script>
+<script src="basemaps.js?v=shift1"></script>
+<script src="view.js?v=shift1"></script>
 </html>

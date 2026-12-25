@@ -35,3 +35,15 @@ dialog::backdrop{background:#122b2488}
 @media(max-width:440px) and (orientation:portrait){
  section{padding-inline:9px}.pair{gap:5px}select{padding:0;font-size:13px}
 }
+#adjust{display:grid;place-items:center;width:44px;border-radius:12px}
+#adjust[aria-expanded=true],#done{color:white;background:#174c41}
+#adjustBar:not([hidden]){display:flex;gap:6px;align-items:center;border-top:1px solid #174c4130;padding-top:6px;font-size:13px}
+#hint{flex:1}
+#adjustBar button{border-radius:10px;padding:0 10px;font-weight:600}
+#restore{border:1px solid #174c4155}
+#restore:disabled{opacity:.5}
+canvas.moving{cursor:move;outline:3px solid #c78431;outline-offset:-3px}
+#message,#osm{pointer-events:none}
+#osm a{pointer-events:auto}
+section:has(#adjustBar:not([hidden])) .options{display:none}
+#adjustBar:not([hidden]){border:0;padding:0}

@@ -12,7 +12,7 @@ const basemaps=(()=>{
   im.src=url
   return im
  }
- function paint(kind,target,plan,X,Y,d){
+ function paint(kind,target,plan,X,Y,d,cx,cz){
   const sat=kind==='sat'
   const level=Math.max(11,Math.min(sat?17:19,Math.round(Math.log2(K*360*74100/256))))
   const n=2**level
