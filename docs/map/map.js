@@ -8451,11 +8451,11 @@ streetButton.onclick=()=>{
  if(!periodBox.hidden)togglePeriod()
  explore();release();clearPad()
  const year=dates[slot()]
- streetWalls=year?null:{walls:footWalls()}
+ streetWalls=year&&+overlay.value?null:{walls:footWalls()}
  const key=({1748:1739,1820:1789,1842:1827,1868:1861})[year]||year
  streetScene=year?(epochs.get(key)||buildPast(key)):null
  let px=pivotX,pz=pivotZ,heading=bearing
- const targets=streetScene?.entries||[]
+ const targets=streetWalls?[]:(streetScene?.entries||[])
  let best=Infinity
  for(const [u,w,angle] of targets){
   const d=(px-hx-u)**2+(pz-hz-w)**2
@@ -8545,6 +8545,16 @@ function revealFlight(){
 const periods=dates.map((year,i)=>({year,i,label:dateNames[i]})).filter(p=>p.year<2009)
 const slider=ui('scrub'),clockBtn=ui('clockBtn'),periodBox=ui('period')
 slider.max=periods.length-1
+const presentMix=ui('presentMix')
+function mixPresent(){
+ const percent=+presentMix.value
+ overlay.value=100-percent
+ ui('presentShare').textContent=percent===100?'Сьогодні':percent+'%'
+ presentMix.setAttribute('aria-valuetext',percent+'% сьогодення')
+ if(strolling&&streetScene)streetWalls=percent===100?{walls:footWalls()}:null
+ syncOpacity()
+}
+presentMix.oninput=mixPresent
 function choosePeriod(index){
  const {i,label,year}=periods[index]
  slider.value=index
@@ -8554,8 +8564,11 @@ function choosePeriod(index){
  ui('later').disabled=index===periods.length-1
  clockBtn.setAttribute('aria-label','Час · '+label)
  clockBtn.style.color=year?'#97efdc':''
+ ui('compareRow').hidden=year===0
+ presentMix.value=0
  overlay.value=100
  if(eraTime!==i*100){if(strolling)leaveStreet();setTime(i*100)}
+ mixPresent()
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)

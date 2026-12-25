@@ -30,6 +30,11 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #period div{display:flex;align-items:center}
 #period output{text-align:center;flex:1;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
 #period input{display:block;width:calc(100% - 32px);height:34px;margin:-3px auto 0;cursor:pointer;touch-action:none;accent-color:#96efda}
+#compareRow{margin:5px 16px 0;border-top:1px solid #ffffff38;padding-top:9px;font:500 13px system-ui}
+#compareRow:not([hidden]){display:block}
+#compareRow span{display:flex;align-items:center;justify-content:space-between;color:#ffdf98}
+#compareRow #presentShare{flex:none}
+#compareRow input{width:100%;accent-color:#ffdf98;margin:0}
 #period input::-webkit-slider-thumb{transform:scale(1.3)}
 #street,#joystick{position:absolute;touch-action:none;color:#fff;background:#102935dc;box-shadow:0 3px 14px #12231445;border:1px solid #ffffff60}
 #street{right:16px;top:max(16px,env(safe-area-inset-top));border-radius:24px;padding:11px 18px;font:600 16px system-ui;cursor:pointer}
@@ -54,7 +59,7 @@ for(const file of ['terrain.bin','village.bin','textures.bin'])bundles[file]=fet
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer onerror="mapFailed()" src="babylon.js"></script><script defer onerror="mapFailed()" src="map.js?v=stroll3"></script></head>
+<script defer onerror="mapFailed()" src="babylon.js"></script><script defer onerror="mapFailed()" src="map.js?v=compare4"></script></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -70,6 +75,10 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <output id="stamp" for="scrub"></output>
 <button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
 <input id="scrub" type="range" min="0" step="1" aria-label="Період на карті">
+<label id="compareRow" hidden>
+<span>Прозорість минулого <output id="presentShare" for="presentMix"></output></span>
+<input id="presentMix" type="range" min="0" max="100" step="1" value="0" aria-label="Прозорість минулого">
+</label>
 </div></div>
 <div hidden inert id="legacy"><dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
