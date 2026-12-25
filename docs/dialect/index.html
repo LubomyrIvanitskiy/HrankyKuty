@@ -47,6 +47,7 @@ article small a{text-decoration:underline;text-underline-offset:3px}
 #content:not(.grid) .bar{margin-top:22px}
 .note{color:var(--muted);font-size:14px;margin-bottom:15px}
 :focus-visible:not(:where(input[type="search"])){outline:2px solid var(--rust);outline-offset:3px}
+input[type=range]:focus-visible{outline:2px solid var(--ink);outline-offset:0;border-radius:20px}
 @media(max-width:770px){.grid{grid-template-columns:repeat(2,1fr);gap:10px}.tile{padding:14px}h3{font-size:22px}.tile svg{width:38px;height:38px}.tile p{font-size:13px}header{padding:22px 0}h2{font-size:26px}}
 @media(max-width:365px){.grid{grid-template-columns:1fr}}
 details{max-width:590px;margin:14px auto 20px;text-align:center}
@@ -71,9 +72,11 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 
 .atlas.wear .switch{max-width:98%}
 .atlas.wear .switch button{padding:0 clamp(6px,2vw,16px);font-size:clamp(13px,4vw,15px)}
-.plate.linen{aspect-ratio:100/132;width:min(100%,520px)}
-.linen img{position:absolute;left:0;top:12.1212%;width:100%;mix-blend-mode:multiply}
-.atlas .linen .pin{width:32%;transform:translate(-50%,-50%);font-size:clamp(14px,5cqw,22px)}
+ .layers{width:min(90%,370px);margin:12px auto 0;font-size:14px}
+.layers div{display:flex;justify-content:space-between}
+.layers input{width:100%;display:block;margin:0;height:38px;padding:0;accent-color:var(--ink);cursor:pointer;touch-action:pan-y}
+.layers+.plate{margin-top:0}
+.person .outer{position:absolute;left:0;top:0}
 </style>
 <main id="top">
 <nav><a href="../">← Гранки-Кути</a><span>Говірка</span></nav>
@@ -4417,7 +4420,7 @@ const paths={
  count:'M6 6H42V42H6Z M6 17H42 M6 30H42 M13 13H18V21H13Z M23 13H28V21H23Z M30 26H35V34H30Z',
  forms:'M24 13Q16 6 4 9V36Q17 33 24 40Q31 33 44 36V9Q32 6 24 13V40 M10 17 18 19 M30 19 38 17 M10 24 18 26 M30 26 38 24',
  belief:'M24 3 28 17 42 8 33 22 46 25 33 29 40 42 27 34 24 46 20 34 7 42 15 29 2 25 15 21 6 8 20 17Z M24 19 29 25 24 30 19 25Z'}
-const el=s=>document.querySelector(s), input=el('input'), content=el('#content')
+const el=s=>document.querySelector(s), input=el('input[type=search]'), content=el('#content')
 const normal=s=>s.toLowerCase().replace(/[’'ʼ́]/g,'').replace(/\s+/g,' ').trim()
 const accent=s=>s.replace(/([а-яіїєґ])([АЕЄИІЇОУЮЯ])/gu,(_,a,b)=>a+b.toLowerCase()+'́')
 const escapeText=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -4446,23 +4449,29 @@ const clothingViews=[
   ['50-3',394,821,829],['hk-422',550,988,955],
   ['hk-126',382,1215,1230]]
 ]
-// Image occupies y=160..1160. Run the lower leaders down the outer leg.
-const linenMarks=[
- ['50-12',164,451,333,82,'333 157 303 300 235 375'],
- ['50-9',113,664,166,1238,'166 1163 61 1138 64 830'],
- ['50-8',539,804,500,1238,'500 1163 628 1144 625 985'],
- ['50-5',873,747,834,1238,'834 1163 965 1138 953 851']
+const underViews=[
+ [['50-12',456,407,395],['50-8',557,846,850],['50-6',446,1285,1250],['58-2',583,328,272]],
+ [['50-12',414,392,396],['50-9',534,734,678],['50-6',370,1166,1163],['hk-263',462,45,96]]
 ]
 function drawAtlas(topic){
  const {rows,key}=topic
  const clothing=key==='wear'
  const views=clothing?clothingViews:bodyViews
- const labels=clothing?['Жінка','Чоловік','Спідня одежа']:['Спереду','Ззаду']
+ const labels=clothing?['Жінка','Чоловік']:['Спереду','Ззаду']
  const figure=document.createElement('figure')
  figure.className='atlas '+key
  figure.setAttribute('aria-label',topic.title)
  figure.innerHTML='<div class="switch">'+labels.map(label=>'<button>'+label+'</button>').join('')+'</div><div class="plate"></div><output aria-live="polite"></output>'
  const plate=figure.querySelector('.plate'),out=figure.querySelector('output'),tabs=figure.querySelectorAll('button')
+ let range
+ if(clothing){
+  const panel=document.createElement('div')
+  panel.className='layers'
+  panel.innerHTML='<div><span>Верхній одяг</span><span>Спідня одежа</span></div><input type="range" min="0" max="100" value="0" aria-label="Прозорість верхнього одягу">'
+  range=panel.querySelector('input')
+  if(new URLSearchParams(location.search).get('view')==='linen')range.value=100
+  plate.before(panel)
+ }
  function show(side){
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===side))
   const selected=id=>{
@@ -4480,31 +4489,49 @@ function drawAtlas(topic){
    btn.setAttribute('aria-pressed','false')
    btn.onclick=()=>selected(id)
   }
-  const linen=clothing&&side===2
-  plate.classList.toggle('linen',linen)
-  const marks=linen?linenMarks:views[side],height=linen?1320:1400
+  let marks=views[side],height=1400
   const src=clothing?'wear.webp':'body.webp'
   const transform='translateX(-'+(side*50)+'%)'
-  const portrait=linen?'<img src="linen.webp?v=worn" alt="Чоловік у майтках, жінка в райтузах і чоловік у нагавицях. Усі троє в майках.">':
-   '<div class="person"><img src="'+src+'" alt="'+tabs[side].textContent+'" style="transform:'+transform+'"></div>'
-  plate.innerHTML=portrait+'<svg aria-hidden="true" viewBox="0 0 1000 '+height+'">'+marks.map(([,x,y,h,,route],i)=>{
+  const base=clothing?'<img src="basewear.webp" alt="" style="transform:'+transform+'">':''
+  const portrait=
+   '<div class="person">'+base+'<img class="outer" src="'+src+'" alt="'+tabs[side].textContent+'" style="transform:'+transform+'"></div>'
+  plate.innerHTML=portrait
+  function annotate(items){
+   marks=items
+   plate.querySelectorAll('svg,.pin').forEach(node=>node.remove())
+   plate.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 1000 '+height+'">'+marks.map(([,x,y,h],i)=>{
     const start=clothing?277:252
-    const line=linen?route:[i%2?1000-start:start,h,i%2?703:297,h].join(' ')
+    const line=[i%2?1000-start:start,h,i%2?703:297,h].join(' ')
     return '<g stroke="#a65a38"><polyline fill="none" stroke-width="3" points="'+line+' '+x+' '+y+'"/><circle cx="'+x+'" cy="'+y+'" r="10" stroke="white" stroke-width="3" fill="#a65a38"/></g>'
-   }).join('')+'</svg>'
+   }).join('')+'</svg>')
   out.textContent='Натисни на слово, щоб побачити значення.'
-  marks.forEach(([id,x,y,h,labelY],i)=>{
+  marks.forEach(([id,x,y,h],i)=>{
    const row=rows.find(r=>r.id===id),btn=document.createElement('button')
    btn.className='pin'
-   btn.style.cssText=linen?'left:'+h/10+'%;top:'+labelY*100/height+'%':(i%2?'right':'left')+':0;top:'+h*100/height+'%'
+   btn.style.cssText=(i%2?'right':'left')+':0;top:'+h*100/height+'%'
    btn.textContent=accent(row.word.split(',')[0]).toLowerCase()
    if(btn.textContent.length>8)btn.classList.add('long')
    bind(btn,id)
    plate.append(btn)
   })
+  }
+  if(!clothing){annotate(marks);return}
+  const outer=plate.querySelector('.outer')
+  let previous
+  range.oninput=()=>{
+   const value=range.valueAsNumber
+   outer.style.opacity=1-value/100
+   range.setAttribute('aria-valuetext',value+'% прозорості верхнього одягу')
+   const under=value>=50
+   if(under!==previous){
+    annotate(under?underViews[side]:views[side])
+    previous=under
+   }
+  }
+  range.oninput()
  }
  tabs.forEach((b,i)=>b.onclick=()=>show(i))
- show(clothing&&new URLSearchParams(location.search).get('view')==='linen'?2:0)
+ show(0)
  content.querySelector('.bar').after(figure)
 }
 // Search aliases only. Keep attested spellings and family examples unchanged.
