@@ -63,3 +63,20 @@ for(const [d,u] of [
   ['Дві ями.','Дві ями.'],['Ми не пили смо.','Ми не пили.']
 ])assert.equal(preprocess(d,0),u,d)
 assert.equal(preprocess('Він підтримав ЄС.',0),'Він підтримав ЄС.')
+const conditional='Би м був їхав. Би с був їхав. Би сте були їхали. Би смо були їхали.'
+const literary='Я б був їхав. Ти б був їхав. Ви б були їхали. Ми б були їхали.'
+assert.equal(translate(conditional),literary)
+assert.equal(translate(literary,1),conditional)
+assert.equal(preprocess('Би м був їхав, би с був їхав, би сте були їхали, би смо були їхали',0),
+  'Я б був їхав, ти б був їхав, ви б були їхали, ми б були їхали')
+assert.equal(preprocess('Би сти були їхали.',0),'Ви б були їхали.')
+assert.equal(preprocess('Би с ти були їхали.',0),'Ви б були їхали.')
+assert.equal(translate('Шо будеш робила?'),'Що будеш робити?')
+assert.equal(translate('Що будеш робити?',1),'Шо будеш робила?')
+assert.equal(preprocess('Шо будеш робив?',0),'Що будеш робити?')
+assert.equal(preprocess('Шо будете робили?',0),'Що будете робити?')
+assert.equal(preprocess('Будеш їхала?',0),'Будеш їхати?')
+assert.equal(preprocess('Будеш не спала?',0),'Будеш не спати?')
+assert.equal(preprocess('Шо будеш робити?',0),'Що будеш робити?')
+assert.equal(preprocess('Будеш мала час?',0),'Будеш мати час?')
+assert.equal(preprocess('Буду жила м.',0),'Я буду жити.')

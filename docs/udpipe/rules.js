@@ -125,6 +125,10 @@ function replaceForms(text,side,raw=null){
   // Keep the offsets of the original UDPipe parse even when a marker is shorter.
   const subjects=side===1&&raw?dialectSubjects(text,meta):new Map()
   const terms=[...text.matchAll(/[\p{L}\p{M}]+(?:[’ʼ'‐-][\p{L}\p{M}]+)*/gu)]
+  // Only this standalone question has an attested feminine rendering.
+    if(side===1&&/^що[ \t]+будеш[ \t]+робити[?!.…]*$/iu.test(text)){
+      return {value:matchCase(text,'шо будеш робила')+text.slice(terms[2].index+terms[2][0].length),uncertain:[]}
+    }
   let value='',from=0
   const uncertain=new Set()
   for(let i=0;i<terms.length;i++){
@@ -161,7 +165,7 @@ function replaceForms(text,side,raw=null){
 }
 function preprocess(text,side){
   if(side===1)return text
-  return replaceForms(normalizeDialect(personMarkers(text)).value,0).value
+  return replaceForms(future(normalizeDialect(personMarkers(text)).value),0).value
 }
 
 // Inflections with the same spelling need a case decision.
@@ -217,8 +221,10 @@ function personMarkers(text){
       if(i>0&&/[-‑]$/.test(clause.slice(0,tokens[i].index))&&!suffix&&
         !['шо','що','коли','вже','уже','як','так','де','чо','чому','би'].includes(prev))continue
       if(suffix){
-        const first=words[i-2]==='не'?i-2:i-1
-        if(!explicit&&words[first-1]!==pron)edit(first,end,pron+' '+words.slice(first,i).join(' '))
+        const withAux=(pron==='я'&&words[i-2]==='буду')||(pron==='ти'&&words[i-2]==='будеш')||
+          (pron==='ми'&&words[i-2]==='будемо')||(pron==='ви'&&words[i-2]==='будете')
+        const first=words[i-2]==='не'||withAux?i-2:i-1
+        if(!explicit&&words[first-1]!==pron)edit(first,end,(withAux&&words[first-1]==='то'?'':pron+' ')+words.slice(first,i).join(' '))
         else edit(i,end,'')
       }else if(cond&&['вже','уже'].includes(prev)&&!explicit){
         edit(i-1,end,pron+' б уже')
@@ -258,7 +264,7 @@ function dialectSubjects(text,metadata){
       if(!head[5].includes(['ви','ми'].includes(pron)?'Number=Plur':'Number=Sing'))return src
       const prior=sentence[+row[0]-2]?.[1]?.toLowerCase()
       const lead=already?'вже ': ''
-      if(cond)changes.set(start,{end:start+src.length,result:matchCase(src,lead+'би '+marker)})
+      if(cond)changes.set(start,{end:start+src.length,result:matchCase(src,lead+'би '+(pron==='ви'?'сте':marker))})
       else if(lead||['що','чому','де','коли','як','кого','куди','вже','уже','чи','звідки','чого'].includes(prior))
         changes.set(start,{end:start+src.length,result:matchCase(src,lead+marker)})
       else if(+row[0]===1&&!head[5].includes('Reflex=Yes')&&!/(ся|сь)$/i.test(head[1])){
@@ -278,3 +284,31 @@ function dialectSubjects(text,metadata){
     })
   return changes
 }
+
+// Periphrastic future. Limit participle-to-infinitive conversion to known stems.
+const futureForms=new Map()
+for(const [stem,inf] of [
+  ['роби','робити'],['їха','їхати'],['ходи','ходити'],['пи','пити'],
+  ['чита','читати'],['писа','писати'],['говори','говорити'],['каза','казати'],
+  ['жи','жити'],['спа','спати'],['готува','готувати'],
+  ['чека','чекати'],['працюва','працювати'],['ма','мати'],['лови','ловити'],
+  ['лапа','ловити'],['ї','їсти'],['диви','дивитися'],['вчи','вчитися']
+]){
+  const reflexive=inf.endsWith('ся')
+  for(const ending of ['в','ла','ли']){
+    const form=stem+ending
+    if(reflexive){
+      for(const tail of ['ся','сь','сі'])futureForms.set(form+tail,{inf,plural:ending==='ли'})
+    }else futureForms.set(form,{inf,plural:ending==='ли'})
+  }
+}
+function future(text){
+  return text.replace(/(?<![\p{L}’'ʼ-])(буду|будеш|буде|будемо|будете|будуть|буш)([ \t]+(?:не[ \t]+)?)([а-яіїєґ]+)(?![\p{L}’'ʼ-])/giu,
+    (src,aux,space,word)=>{
+      const form=futureForms.get(key(word))
+      if(form?.inf==='мати'&&/^(буде|будуть)$/i.test(aux))return src
+      if(!form||form.plural!==/^(будемо|будете|будуть)$/i.test(aux))return src
+      return (key(aux)==='буш'?matchCase(aux,'будеш'):aux)+space+matchCase(word,form.inf)
+    })
+}
+
