@@ -15,7 +15,7 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#poster,#view,h1,#home,small,#timeline,#street,#joystick){display:none!important}
+#legacy,body>:not(#poster,#view,h1,#home,#readStone,#stoneDialog,small,#timeline,#street,#joystick){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
@@ -48,6 +48,11 @@ h1:before{content:"";width:32px;height:32px;border-radius:50%;border:3px solid #
 body.ready h1,body.ready.explore h1,.failed h1:before{display:none}
 body.failed h1{display:grid!important;pointer-events:auto;background:#173e36ed;z-index:3}
 h1 a{color:white}
+#readStone{position:absolute;top:75px;right:16px;color:#173e36;background:#a1eedb;border:none;border-radius:22px;padding:12px 16px;font:600 15px system-ui}
+#stoneDialog{border:0;border-radius:18px;width:min(82vw,360px);color:#39291b;text-align:center;background:#faf2df;font:15px system-ui;touch-action:pan-y;max-height:84dvh}
+#stoneDialog::backdrop{background:#071920bb}
+#stoneText{display:block;margin:12px auto;height:clamp(155px,calc(84dvh - 250px),500px);width:auto;max-width:95%;border:9px solid #689faf;background:#f6e6d8;padding:10px}
+#closeStone{border:none;border-radius:20px;padding:11px 25px;background:#16473d;color:white;font:inherit}
 </style>
 <script>
 function mapFailed(){
@@ -59,7 +64,7 @@ for(const file of ['terrain.bin','village.bin','textures.bin'])bundles[file]=fet
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer onerror="mapFailed()" src="babylon.js"></script><script defer onerror="mapFailed()" src="map.js?v=wayside1"></script></head>
+<script defer onerror="mapFailed()" src="babylon.js"></script><script defer onerror="mapFailed()" src="map.js?v=stone2"></script></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -68,6 +73,11 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
 <a id="home" href="../">‹ Гранки-Кути</a><h1 role="status">Завантажуємо 3D-карту…</h1><small>© OpenStreetMap contributors</small>
 <button id="street" aria-pressed="false">Пішки</button><div id="joystick" hidden><i></i></div>
+<button id="readStone" hidden>Прочитати напис</button>
+<dialog id="stoneDialog" aria-label="Напис на хресті"><strong tabindex="-1" autofocus>Напис на хресті · 1848</strong>
+<canvas id="stoneText" width="112" height="312" aria-label="Обриси дванадцяти рядків напису"></canvas>
+<p>На пам’ять про скасування панщини за цісаря Фердинанда. Обриси літер відтворено з відеокадру.</p>
+<button id="closeStone">Закрити</button></dialog>
 <div id="timeline">
 <button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
 <div id="period" hidden>
