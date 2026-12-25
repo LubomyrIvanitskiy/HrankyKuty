@@ -26,7 +26,7 @@ async function start(){
  <dialog id="proposal" aria-labelledby="proposalTitle">
  <form id="wordForm">
  <h2 id="proposalTitle"></h2>
- <p id="hint">Слово з’явиться в «Різному» з позначкою «Непідтверджене». Пропозиція й можливе пояснення відхилення публічні. Не додавайте приватних даних.</p>
+ <p id="hint">До перевірки слово буде в «Різному». Усі поля й коментар редактора публічні.</p>
  <fieldset id="fields">
  <label>Слово або вислів<input name="word" required maxlength="80"></label>
  <label>Значення<textarea name="meaning" required rows="2" maxlength="300"></textarea></label>
@@ -76,12 +76,12 @@ async function start(){
    ui('reasonBox').hidden=!reject
    ui('reason').required=reject
    ui('deleteWord').hidden=!reject||editing.status!=='rejected'
-   ui('categories').hidden=reject||!canGroup||mode==='edit'&&!approve&&!editing.suggestion
+   ui('categories').hidden=reject||(!canGroup&&mode!=='add')||mode==='edit'&&!approve&&!editing.suggestion
    ui('accept').hidden=editing?.status==='approved'||!editing?.suggestion||mode!=='edit'||status.value==='rejected'
    ui('topicBox').hidden=mode==='create'||mode==='edit'&&!approve
    ui('newBox').hidden=mode!=='create'&&(topic.value!=='new'||ui('topicBox').hidden)
    name.required=!ui('newBox').hidden
-   ui('topicHint').textContent=mode==='add'?'Остаточну тему обере редактор.':approve?'Якщо не вибрати тему, слово залишиться в «Різному».':''
+   ui('topicHint').textContent=approve?'Якщо не вибрати тему, слово залишиться в «Різному».':''
    ui('submitWord').textContent=mode==='create'?'Створити':mode==='add'?'Надіслати':mode==='move'?'Перемістити':
     approve&&editing.status!=='approved'?'Підтвердити':status.value==='rejected'&&editing.status!=='rejected'?'Відхилити':'Зберегти'
  }
@@ -89,17 +89,21 @@ async function start(){
    mode=kind
    editing=row
    form.reset()
+   // Keep the category near the meaning for readers and below the status for editors.
+   if(kind==='add')form.elements.meaning.closest('label').after(ui('categories'))
+   else ui('reasonBox').after(ui('categories'))
    ui('issue').textContent=''
    ui('hint').hidden=kind!=='add'
    ui('fields').disabled=ui('fields').hidden=kind==='move'||kind==='create'
    ui('state').hidden=kind!=='edit'
    ui('proposalTitle').textContent=({create:'Нова тема',move:'Перемістити «'+(row?.word||'')+'»',edit:'Редагувати слово',add:'Запропонувати слово'})[kind]
    for(const k of fields)form.elements[k].value=row?.[k]||''
+   if(kind==='add')form.elements.village.value='Гранки-Кути'
    const query=document.querySelector('input[type=search]').value.trim()
    if(kind==='add'&&query.length<=80)form.elements.word.value=query
    ui('reason').value=row?.reason||''
    status.value=row?.status||'pending'
-   ui('topicLabel').textContent=kind==='add'?'Запропонувати тему · необов’язково':'Тема'
+   ui('topicLabel').textContent=kind==='add'?'Запропонована категорія':'Тема'
    topic.replaceChildren(...dict.topics.map(t=>new Option(t.title,t.key)))
    topic.add(new Option(kind==='add'?'Інша назва…':'＋ Створити тему…','new'))
    topic.value=current?.key||'misc'
@@ -147,7 +151,7 @@ async function start(){
    event.preventDefault()
    const issue=ui('issue')
    const values=Object.fromEntries(fields.map(k=>[k,form.elements[k].value.trim()]))
-   const title=name.value.trim(),create=!ui('newBox').hidden&&canGroup
+   const title=name.value.trim(),create=!ui('newBox').hidden
    if(!ui('fields').disabled&&(!/[А-Яа-яІіЇїЄєҐґ]/.test(values.word)||!values.meaning)){issue.textContent='Вкажіть слово українською та його значення.';return}
    if(create&&!/[А-Яа-яІіЇїЄєҐґ]/.test(title)){issue.textContent='Вкажіть назву українською.';return}
    if([...Object.values(values),title,ui('reason').value].some(s=>/https?:\/\/|www\./i.test(s))){issue.textContent='Приберіть посилання.';return}
@@ -167,7 +171,7 @@ async function start(){
        const user=auth.currentUser||(await A.signInAnonymously(auth)).user
        const ref=D.doc(words)
        batch.set(D.doc(db,'dictionaryLimits',user.uid),{at:D.serverTimestamp(),entry:ref.id})
-       if(canGroup&&target!=='misc')values.suggestion=create?title:topic.selectedOptions[0].text
+       if(target!=='misc')values.suggestion=create?title:topic.selectedOptions[0].text
        batch.set(ref,{...values,status:'pending',created:D.serverTimestamp()})
      }else{
        if(!admin)throw Error('role')
@@ -192,6 +196,10 @@ async function start(){
        message('Тему створено.')
      }else message('Зміни збережено.')
    }catch(e){
+     if(e.code==='permission-denied'&&mode==='add'&&values.suggestion&&!canGroup){
+       issue.textContent='Не вдалося зберегти категорію. Оберіть «Різне», щоб надіслати слово без неї, або спробуйте пізніше.'
+       return
+     }
      issue.textContent=e.code==='permission-denied'&&mode==='add'?'Запис не прийнято. Між пропозиціями має минути хвилина.':'Не вдалося зберегти. Перевірте права й з’єднання.'
    }finally{ui('submitWord').disabled=ui('deleteWord').disabled=ui('cancelWord').disabled=false}
  }

@@ -31,3 +31,5 @@
 #community #deleteWord{color:#943823;border-color:#c9a699}
 #community #thanks p{margin:14px 0;font-size:16px}
 article{overflow-wrap:anywhere}
+#community :is(input,textarea,select):focus{outline:none;border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#community #topicHint:empty{display:none}
