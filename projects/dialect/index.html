@@ -71,12 +71,9 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 
 .atlas.wear .switch{max-width:98%}
 .atlas.wear .switch button{padding:0 clamp(6px,2vw,16px);font-size:clamp(13px,4vw,15px)}
-.plate.linen{aspect-ratio:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px 0}
-.atlas .garment{display:grid;justify-items:center;gap:5px;font:clamp(17px,5cqw,22px) Georgia,serif;color:var(--rust);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#cda891;border-radius:12px;padding:5px}
-.garment span{width:100%;aspect-ratio:1.22;background:url('../../docs/dialect/linen.webp') left top/200% auto no-repeat;mix-blend-mode:multiply}
-.garment:nth-child(even) span{background-position-x:right}
-.garment:nth-child(n+3) span{aspect-ratio:.88;background-position-y:bottom}
-.atlas .garment[aria-pressed=true]{background:#ede9db;color:var(--ink)}
+.plate.linen{aspect-ratio:100/132;width:min(100%,520px)}
+.linen img{position:absolute;left:0;top:12.1212%;width:100%;mix-blend-mode:multiply}
+.atlas .linen .pin{width:32%;transform:translate(-50%,-50%);font-size:clamp(14px,5cqw,22px)}
 </style>
 <main id="top">
 <nav><a href="../../docs/index.html">← Гранки-Кути</a><span>Говірка</span></nav>
@@ -148,6 +145,13 @@ const clothingViews=[
   ['50-3',394,821,829],['hk-422',550,988,955],
   ['hk-126',382,1215,1230]]
 ]
+// Image occupies y=160..1160. Run the lower leaders down the outer leg.
+const linenMarks=[
+ ['50-12',164,451,333,82,'333 157 303 300 235 375'],
+ ['50-9',113,664,166,1238,'166 1163 61 1138 64 830'],
+ ['50-8',539,804,500,1238,'500 1163 628 1144 625 985'],
+ ['50-5',873,747,834,1238,'834 1163 965 1138 953 851']
+]
 function drawAtlas(topic){
  const {rows,key}=topic
  const clothing=key==='wear'
@@ -177,31 +181,21 @@ function drawAtlas(topic){
   }
   const linen=clothing&&side===2
   plate.classList.toggle('linen',linen)
-  if(linen){
-   plate.replaceChildren()
-   out.textContent='Натисни на річ або її назву.'
-   for(const id of ['50-12','50-9','50-8','50-5']){
-    const btn=document.createElement('button')
-    btn.className='garment'
-    btn.append(document.createElement('span'),accent(rows.find(r=>r.id===id).word))
-    bind(btn,id)
-    plate.append(btn)
-   }
-   return
-  }
-  const marks=views[side],height=1400
+  const marks=linen?linenMarks:views[side],height=linen?1320:1400
   const src=clothing?'../../docs/dialect/wear.webp':'../../docs/dialect/body.webp'
   const transform='translateX(-'+(side*50)+'%)'
-  plate.innerHTML='<div class="person"><img src="'+src+'" alt="'+tabs[side].textContent+'" style="transform:'+transform+'"></div>'+
-   '<svg aria-hidden="true" viewBox="0 0 1000 '+height+'">'+marks.map(([,x,y,h],i)=>{
+  const portrait=linen?'<img src="../../docs/dialect/linen.webp?v=worn" alt="Чоловік у майтках, жінка в райтузах і чоловік у нагавицях. Усі троє в майках.">':
+   '<div class="person"><img src="'+src+'" alt="'+tabs[side].textContent+'" style="transform:'+transform+'"></div>'
+  plate.innerHTML=portrait+'<svg aria-hidden="true" viewBox="0 0 1000 '+height+'">'+marks.map(([,x,y,h,,route],i)=>{
     const start=clothing?277:252
-    return '<g stroke="#a65a38"><path fill="none" stroke-width="3" d="M'+(i%2?1000-start:start)+' '+h+' L'+(i%2?703:297)+' '+h+' L'+x+' '+y+'"/><circle cx="'+x+'" cy="'+y+'" r="10" stroke="white" stroke-width="3" fill="#a65a38"/></g>'
+    const line=linen?route:[i%2?1000-start:start,h,i%2?703:297,h].join(' ')
+    return '<g stroke="#a65a38"><polyline fill="none" stroke-width="3" points="'+line+' '+x+' '+y+'"/><circle cx="'+x+'" cy="'+y+'" r="10" stroke="white" stroke-width="3" fill="#a65a38"/></g>'
    }).join('')+'</svg>'
   out.textContent='Натисни на слово, щоб побачити значення.'
-  marks.forEach(([id,x,y,h],i)=>{
+  marks.forEach(([id,x,y,h,labelY],i)=>{
    const row=rows.find(r=>r.id===id),btn=document.createElement('button')
    btn.className='pin'
-   btn.style.cssText=(i%2?'right':'left')+':0;top:'+h*100/height+'%'
+   btn.style.cssText=linen?'left:'+h/10+'%;top:'+labelY*100/height+'%':(i%2?'right':'left')+':0;top:'+h*100/height+'%'
    btn.textContent=accent(row.word.split(',')[0]).toLowerCase()
    if(btn.textContent.length>8)btn.classList.add('long')
    bind(btn,id)
