@@ -5,7 +5,8 @@
 | Проєкт | Точка входу | Дані |
 | --- | --- | --- |
 | Головна | docs/index.html | Навігація без залежностей від інших проєктів |
-| 3D-карта | docs/map/index.html | Скрипти, моделі, ліцензії й текстури в docs/map/ |
+| Карти | docs/maps/index.html | Незалежний 2D-переглядач, локальні скани та сучасний план у docs/maps/layers/ |
+| 3D-реконструкція | docs/map/index.html | Скрипти, моделі, ліцензії й текстури в docs/map/ |
 | Говірка | projects/dialect/index.html | Словникові статті в entries.js |
 | Топоніми | projects/toponyms/index.html | Назви та версії походження в places.js |
 | Родоводи | projects/genealogy/index.html | Родини та пов’язані архівні справи в records.js |

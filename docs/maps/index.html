@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Карти · Гранки-Кути</title>
+<link rel="stylesheet" href="style.css">
+<header><a href="../">‹ Гранки-Кути</a><h1>Карти</h1><button id="info">Джерела</button></header>
+<main>
+<canvas id="field" tabindex="0" aria-label="Карти Гранок-Кутів. Стрілки для переміщення, плюс і мінус для масштабу."></canvas>
+<div id="message" role="status" hidden></div>
+<aside><button id="plus" aria-label="Наблизити">+</button><button id="minus" aria-label="Віддалити">−</button><button id="reset" aria-label="Повернутися до села">⌂</button></aside>
+<a id="osm" href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+</main>
+<section>
+<div class="pair">
+<label>Основа<select id="base"></select></label>
+<button id="swap" aria-label="Поміняти карти місцями">⇄</button>
+<label>Верхній шар<select id="top"></select></label>
+</div>
+<label class="range">Прозорість<input type="range" min="0" max="100" value="35" id="fade"><output for="fade" id="pct"></output></label>
+<div class="options"><label><input type="checkbox" id="lines"> Сучасні дороги й вода</label><label><input type="checkbox" id="fit" checked> Поправки</label></div>
+</section>
+<dialog>
+<button id="close" aria-label="Закрити">×</button>
+<h2>Карти й прив’язка</h2>
+<p>Обери основу та верхній шар. За 0% прозорості видно верхню карту, за 100% — лише основу. Перетягуй карту й змінюй масштаб двома пальцями або колесом миші.</p>
+<p>Положення об’єктів приблизне. Варіанти Міґа показують різні способи суміщення того самого аркуша. Для Кутів використано прив’язку за дорогою 1861 року. «Поправки» перемикають місцеві уточнення для карт від 1861 до 1939 року. Збіг після поправок не доводить, що об’єкти тотожні.</p>
+<ul>
+<li>Жевуські · рукопис XVIII ст. Розміщення умовне.</li>
+<li>Міґ, 1779–83 та знімання 1861–64 · OldMaps.com.ua, Arcanum / MAPIRE, Австрійський державний архів.</li>
+<li>1894 · NYPL.</li><li>1914 · RCIN.</li><li>1939 · 415/SO Stryj, німецьке видання.</li>
+<li>Сучасний план · © OpenStreetMap contributors і дані реконструкції.</li>
+</ul>
+</dialog>
+<script src="layers/data.js"></script>
+<script src="view.js"></script>
+</html>
