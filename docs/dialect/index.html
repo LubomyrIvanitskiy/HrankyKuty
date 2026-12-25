@@ -68,6 +68,15 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 .atlas .pin[aria-pressed=true]{font-weight:bold;color:var(--ink);text-decoration-thickness:2px}
 .atlas output{display:block;border-top:1px solid var(--line);margin:12px 14px 0;padding:12px 0 0;font-size:16px}
 .atlas output b{font:22px Georgia;color:var(--rust)}
+
+.atlas.wear .switch{max-width:98%}
+.atlas.wear .switch button{padding:0 clamp(6px,2vw,16px);font-size:clamp(13px,4vw,15px)}
+.plate.linen{aspect-ratio:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px 0}
+.atlas .garment{display:grid;justify-items:center;gap:5px;font:clamp(17px,5cqw,22px) Georgia,serif;color:var(--rust);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#cda891;border-radius:12px;padding:5px}
+.garment span{width:100%;aspect-ratio:1.22;background:url('linen.webp') left top/200% auto no-repeat;mix-blend-mode:multiply}
+.garment:nth-child(even) span{background-position-x:right}
+.garment:nth-child(n+3) span{aspect-ratio:.88;background-position-y:bottom}
+.atlas .garment[aria-pressed=true]{background:#ede9db;color:var(--ink)}
 </style>
 <main id="top">
 <nav><a href="../">← Гранки-Кути</a><span>Говірка</span></nav>
@@ -4444,9 +4453,9 @@ function drawAtlas(topic){
  const {rows,key}=topic
  const clothing=key==='wear'
  const views=clothing?clothingViews:bodyViews
- const labels=clothing?['Жінка','Чоловік']:['Спереду','Ззаду']
+ const labels=clothing?['Жінка','Чоловік','Спідня одежа']:['Спереду','Ззаду']
  const figure=document.createElement('figure')
- figure.className='atlas'
+ figure.className='atlas '+key
  figure.setAttribute('aria-label',topic.title)
  figure.innerHTML='<div class="switch">'+labels.map(label=>'<button>'+label+'</button>').join('')+'</div><div class="plate"></div><output aria-live="polite"></output>'
  const plate=figure.querySelector('.plate'),out=figure.querySelector('output'),tabs=figure.querySelectorAll('button')
@@ -4466,6 +4475,20 @@ function drawAtlas(topic){
    btn.dataset.word=id
    btn.setAttribute('aria-pressed','false')
    btn.onclick=()=>selected(id)
+  }
+  const linen=clothing&&side===2
+  plate.classList.toggle('linen',linen)
+  if(linen){
+   plate.replaceChildren()
+   out.textContent='Натисни на річ або її назву.'
+   for(const id of ['50-12','50-9','50-8','50-5']){
+    const btn=document.createElement('button')
+    btn.className='garment'
+    btn.append(document.createElement('span'),accent(rows.find(r=>r.id===id).word))
+    bind(btn,id)
+    plate.append(btn)
+   }
+   return
   }
   const marks=views[side],height=1400
   const src=clothing?'wear.webp':'body.webp'
@@ -4487,7 +4510,7 @@ function drawAtlas(topic){
   })
  }
  tabs.forEach((b,i)=>b.onclick=()=>show(i))
- show(0)
+ show(clothing&&new URLSearchParams(location.search).get('view')==='linen'?2:0)
  content.querySelector('.bar').after(figure)
 }
 // Search aliases only. Keep attested spellings and family examples unchanged.
