@@ -38,6 +38,7 @@ function entry(side,src,dst,tag='',test=null){
 function both(d,u){entry(0,d,u);entry(1,u,d)}
 // Phrase matches win over individual words and preserve the family's word order.
 for(const [d,u] of [
+  ['шо','що'],['чо','чому'],['голусували','голосували'],['худив','ходив'],
   ['вже сти сі змучили','ви вже змучилися'],['сти сі змучили','ви змучилися'],
   ['з вуйком рибу лапати','із дядьком ловити рибу'],
   ['рибу лапати','ловити рибу'],['дрисі','бийся'],
@@ -121,11 +122,20 @@ function tags(text,raw){
 }
 function replaceForms(text,side,raw=null){
   const map=directions[side],meta=raw?tags(text,raw):null
+  // Keep the offsets of the original UDPipe parse even when a marker is shorter.
+  const subjects=side===1&&raw?dialectSubjects(text,meta):new Map()
   const terms=[...text.matchAll(/[\p{L}\p{M}]+(?:[’ʼ'‐-][\p{L}\p{M}]+)*/gu)]
   let value='',from=0
   const uncertain=new Set()
   for(let i=0;i<terms.length;i++){
     const start=terms[i].index
+    const change=subjects.get(start)
+    if(change){
+      value+=text.slice(from,start)+change.result
+      from=change.end
+      while(terms[i+1]?.index<from)i++
+      continue
+    }
     for(let j=Math.min(terms.length-1,i+4);j>=i;j--){
       const end=terms[j].index+terms[j][0].length
       const src=text.slice(start,end)
@@ -151,7 +161,7 @@ function replaceForms(text,side,raw=null){
 }
 function preprocess(text,side){
   if(side===1)return text
-  return replaceForms(normalizeDialect(text).value,0).value
+  return replaceForms(normalizeDialect(personMarkers(text)).value,0).value
 }
 
 // Inflections with the same spelling need a case decision.
@@ -166,3 +176,87 @@ entry(0,'ту','тут','DET',({row,sentence})=>sentence.some(r=>r[3]==='VERB')&
 directions[1].delete('суп')
 entry(1,'суп','зупу','NOUN',({row})=>row[5].includes('Case=Acc'))
 entry(1,'суп','зупа','NOUN',({row})=>row[5].includes('Case=Nom'))
+// Past-tense person markers. Match entire words and stop at clause boundaries.
+const personOf={м:'я',с:'ти',смо:'ми',сьмо:'ми',сти:'ви',сте:'ви',сьте:'ви'}
+const markerOf={я:'м',ти:'с',ми:'смо',ви:'сти'}
+const wordsRE=/[\p{L}\p{M}]+(?:[’ʼ'][\p{L}\p{M}]+)*/gu
+function personMarkers(text){
+  return text.replace(/[\p{L}\p{M}ʼ’' \t\u00a0‑-]+/gu,(clause,offset)=>{
+    const tokens=[...clause.matchAll(wordsRE)]
+    const words=tokens.map(t=>key(t[0]))
+    const edits=[]
+    function edit(i,j,result){
+      const a=tokens[i].index,b=tokens[j].index+tokens[j][0].length
+      edits.push({a,b,result:result&&matchCase(tokens[i][0],result)})
+    }
+    for(let i=0;i<words.length;i++){
+      const joined=words[i].match(/^би(м|с|смо|сьмо|сти|сте|сьте)$/u)
+      const cond=!!joined||words[i]==='би'
+      const k=i+Number(cond&&!joined)
+      let mark=joined?.[1]||words[k]
+      let end=k
+      if(mark==='с'&&words[k+1]==='ти'&&words.slice(k+2,k+7).some(w=>/ли(ся|сь)?$/.test(w))){
+        mark='сти'
+        end++
+      }
+      const pron=personOf[mark]
+      if(!pron)continue
+      const plural=pron==='ми'||pron==='ви'
+      const past=w=>w&&w.length>=3&&(plural?/ли(ся|сь)?$/:/(?:ла|[аеиіоуяюєї]в|йшов|ніс|міг|біг)(?:ся|сь)?$/).test(w)
+      let v=end+1
+      while(v<=end+4&&['не','сі','ся','вже','уже','ще','там','так','дуже','го','му','то',pron].includes(words[v]))v++
+      const suffix=!cond&&past(words[i-1])&&!past(words[v])
+      if(!suffix&&!past(words[v]))continue
+      if(!cond&&['с','м'].includes(mark)&&/\d\s*$/u.test(text.slice(0,offset+tokens[i].index)))continue
+      const prev=words[i-1]
+      const explicit=prev===pron||words[end+1]===pron||words[i-2]===pron&&['вже','уже','ще','не'].includes(prev)
+      if(i>0&&/[-‑]$/.test(clause.slice(0,tokens[i].index))&&!suffix&&
+        !['шо','що','коли','вже','уже','як','так','де','чо','чому','би'].includes(prev))continue
+      if(suffix){
+        if(!explicit&&words[i-2]!==pron)edit(i-1,i,pron+' '+words[i-1])
+        else edit(i,i,'')
+      }else if(cond&&['вже','уже'].includes(prev)&&!explicit){
+        edit(i-1,end,pron+' б уже')
+      }else if(cond&&i===0&&pron==='ви'&&words[v]==='знали'){
+        edit(i,end,'щоб ви')
+      }else if(explicit){
+        edit(i,end,cond?'б':'')
+      }else{
+        edit(i,end,cond?(i===0?pron+' б':'би '+pron):pron)
+      }
+      i=end
+    }
+    for(const {a,b,result} of edits.reverse()){
+      let left=clause.slice(0,a),right=clause.slice(b)
+      if(/[-‑]$/.test(left))left=left.slice(0,-1)+(result?' ':'')
+      if(!result){
+        if(right.match(/^\s/))right=right.trimStart()
+        else left=left.trimEnd()
+      }
+      clause=left+result+right
+    }
+    return clause
+  })
+}
+
+// Only use a personal marker when the pronoun is the past verb's subject.
+function dialectSubjects(text,metadata){
+  const changes=new Map()
+  text.replace(/(?<![\p{L}’'ʼ-])(я|ти|ми|ви)(?![\p{L}’'ʼ-])(?:[ \t]+(би|б)(?!\p{L}))?(?:[ \t]+(вже|уже)(?!\p{L}))?/giu,
+    (src,subject,cond,already,start)=>{
+      const info=metadata.get(start)
+      if(!info||info.row[7]!=='nsubj')return src
+      const {row,sentence}=info
+      const head=sentence.find(r=>r[0]===row[6])
+      if(!head||!['VERB','AUX'].includes(head[3])||!head[5].includes('Tense=Past')||+head[0]<=+row[0])return src
+      const pron=key(subject), marker=markerOf[pron]
+      if(!head[5].includes(['ви','ми'].includes(pron)?'Number=Plur':'Number=Sing'))return src
+      const prior=sentence[+row[0]-2]?.[1]?.toLowerCase()
+      const lead=already?'вже ': ''
+      if(cond)changes.set(start,{end:start+src.length,result:matchCase(src,lead+'би '+marker)})
+      else if(lead||['що','чому','де','коли','як','кого','куди','вже','уже','чи','звідки','чого'].includes(prior))
+        changes.set(start,{end:start+src.length,result:matchCase(src,lead+marker)})
+      return src
+    })
+  return changes
+}

@@ -1,6 +1,14 @@
 // UDPipe Ukrainian-IU UD 2.5
-const examples = [["Нігди під ноги сі не диве.","Вже сти сі змучили?","Вони сі друт.","Нім я сі подивила.","Пішов з вуйком рибу лапати.","Нині зимно."],["Пішов із дядьком ловити рибу.","Ви вже змучилися?","Вони б’ються.","Ніколи під ноги не дивиться.","Сьогодні холодно.","Він живе тут.","Живе дерево."]]
+const examples = [["Шо с ти робили їсти, Ганно?","Вже би м була їхала.","Нігди під ноги сі не диве.","Вже сти сі змучили?","Вони сі друт.","Нім я сі подивила.","Пішов з вуйком рибу лапати.","Нині зимно."],["Що ви робили їсти, Ганно?","Я б уже була їхала.","Пішов із дядьком ловити рибу.","Ви вже змучилися?","Вони б’ються.","Ніколи під ноги не дивиться.","Сьогодні холодно.","Він живе тут.","Живе дерево."]]
 const samples = [
+  [
+    "Що ви робили їсти, Ганно?",
+    "# newdoc\n# newpar\n# sent_id = 1\n# text = Що ви робили їсти, Ганно?\n1\tЩо\tщо\tSCONJ\tCss\t_\t3\tmark\t_\t_\n2\tви\tви\tPRON\tPp-2-ypnn\tAnimacy=Anim|Case=Nom|Number=Plur|Person=2|PronType=Prs\t3\tnsubj\t_\t_\n3\tробили\tробити\tVERB\tVmpis-p\tAspect=Imp|Mood=Ind|Number=Plur|Tense=Past|VerbForm=Fin\t0\troot\t_\t_\n4\tїсти\tїсти\tVERB\tVmpn\tAspect=Imp|VerbForm=Inf\t3\txcomp\t_\tSpaceAfter=No\n5\t,\t,\tPUNCT\tU\t_\t6\tpunct\t_\t_\n6\tГанно\tГанно\tADV\tRp\tDegree=Pos\t3\tconj\t_\tSpaceAfter=No\n7\t?\t?\tPUNCT\tU\t_\t3\tpunct\t_\tSpacesAfter=\\n\n\n"
+  ],
+  [
+    "Я б уже була їхала.",
+    "# newdoc\n# newpar\n# sent_id = 1\n# text = Я б уже була їхала.\n1\tЯ\tя\tPRON\tPp-1-ysnn\tAnimacy=Anim|Case=Nom|Number=Sing|Person=1|PronType=Prs\t5\tnsubj\t_\t_\n2\tб\tб\tAUX\tQ\tMood=Cnd\t5\taux\t_\t_\n3\tуже\tуже\tADV\tR\t_\t5\tadvmod\t_\t_\n4\tбула\tбути\tAUX\tVapis-sf\tAspect=Imp|Gender=Fem|Mood=Ind|Number=Sing|Tense=Past|VerbForm=Fin\t5\tcop\t_\t_\n5\tїхала\tїхати\tVERB\tVmpis-sf\tAspect=Imp|Gender=Fem|Mood=Ind|Number=Sing|Tense=Past|VerbForm=Fin\t0\troot\t_\tSpaceAfter=No\n6\t.\t.\tPUNCT\tU\t_\t5\tpunct\t_\tSpacesAfter=\\n\n\n"
+  ],
   [
     "Ніколи під ноги не дивиться.",
     "# newdoc\n# newpar\n# sent_id = 1\n# text = Ніколи під ноги не дивиться.\n1\tНіколи\tніколи\tADV\tPz------r\tPronType=Neg\t5\tadvmod\t_\t_\n2\tпід\tпід\tADP\tSpsa\tCase=Acc\t3\tcase\t_\t_\n3\tноги\tнога\tNOUN\tNcfpan\tAnimacy=Inan|Case=Acc|Gender=Fem|Number=Plur\t5\tobl\t_\t_\n4\tне\tне\tPART\tQ\tPolarity=Neg\t5\tadvmod\t_\t_\n5\tдивиться\tдивитися\tVERB\tVmpip3s\tAspect=Imp|Mood=Ind|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin\t0\troot\t_\tSpaceAfter=No\n6\t.\t.\tPUNCT\tU\t_\t5\tpunct\t_\tSpacesAfter=\\n\n\n"
