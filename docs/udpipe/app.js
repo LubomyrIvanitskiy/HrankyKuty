@@ -18,11 +18,10 @@ function add(parent,tag,text='',cls=''){
   parent.append(el)
   return el
 }
-function render(raw){
-  results.replaceChildren()
+function render(raw,container){
   for(const block of raw.trim().split(/\n\s*\n/)){
     const rows=block.split('\n').filter(l=>/^\d+\t/.test(l)).map(l=>l.split('\t'))
-    const section=add(results,'section')
+    const section=add(container,'section')
     add(section,'h2',block.match(/^# text = (.*)$/m)?.[1]||rows.map(r=>r[1]).join(' '))
     const seen=new Set()
     function draw(r,depth){
@@ -45,13 +44,13 @@ function render(raw){
     rows.filter(t=>t[6]==='0').forEach(t=>draw(t,0))
     rows.forEach(t=>draw(t,0))
   }
-  const details=add(results,'details')
+  const details=add(container,'details')
   add(details,'summary','Дані моделі у форматі CoNLL-U')
   add(details,'pre',raw)
 }
 let worker,started,ready=false
 function done(){
-  go.disabled=input.readOnly=false
+  $('assist').disabled=go.disabled=input.readOnly=false
   go.textContent='Розібрати'
   for(const b of $('examples').children)b.disabled=false
 }
@@ -67,13 +66,14 @@ function run(){
   if(!text||go.disabled)return
   started=performance.now()
   results.replaceChildren()
-  go.disabled=input.readOnly=true
+  $('assist').disabled=go.disabled=input.readOnly=true
   for(const b of $('examples').children)b.disabled=true
   go.textContent='Обробка…'
   info.textContent=ready?'Розбираємо текст…':'Відкриваємо модель (16,93 МБ)…'
   try{
-    worker??=new Worker('parser.js')
+    worker??=new Worker('parser.js?v=2')
     worker.onerror=()=>fail('Помилка запуску UDPipe.')
+    const adjusted=$('assist').checked?normalizeDialect(text):{value:text,changes:[]}
     worker.onmessage=({data})=>{
       if(data.error)return fail(data.error)
       if(data.size){
@@ -82,16 +82,28 @@ function run(){
         ready=true
         return
       }
-      render(data.raw)
-      info.textContent=(info.textContent.startsWith('Розбираємо')?'':info.textContent)+'Розбір за '+data.ms.toFixed(1)+' мс.'
+      if(adjusted.changes.length){
+        add(results,'strong','Після застосування правил')
+        add(results,'p',adjusted.changes.join(' · '))
+        render(data.raw,results)
+        const before=add(results,'details')
+        before.open=true
+        add(before,'summary','Без правил · початковий текст')
+        render(data.original,before)
+      }else{
+        if($('assist').checked)add(results,'p','Правила не змінили текст.')
+        render(data.raw,results)
+      }
+      info.textContent=(info.textContent.startsWith('Розбираємо')?'':info.textContent)+(data.original?'Два розбори за ':'Розбір за ')+data.ms.toFixed(1)+' мс.'
       done()
     }
-    worker.postMessage(text)
+    worker.postMessage({text,value:adjusted.value})
   }catch(e){fail(e.message)}
 }
 input.form.onsubmit=e=>{e.preventDefault();run()}
 input.oninput=()=>{results.replaceChildren();info.textContent=ready?'Модель готова.':'Модель — 16,93 МБ.'}
-for(const s of [input.value,'Дочку любить мати.','Ви вже змучилися?','Вже сти сі змучили?','Вони сі друт.']){
+$('assist').onchange=()=>{if(results.childElementCount)run()}
+for(const s of [input.value,'Дочку любить мати.','Ви вже змучилися?','Вже сти сі змучили?','Вони сі друт.','Нігди під ноги сі не диве.','Нім я сі подивила.']){
   const b=add($('examples'),'button',s)
   b.type='button'
   b.onclick=()=>{input.value=s;run()}

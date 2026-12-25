@@ -2,6 +2,7 @@
 <html lang="uk">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<script>if(location.protocol==='http:'&&location.hostname==='hranky-kuty.com.ua')location.replace('https://hranky-kuty.com.ua'+location.pathname+location.search+location.hash)</script>
 <title>Розбір речення · Аливо́</title>
 <style>
 *{box-sizing:border-box}
@@ -44,6 +45,8 @@ footer p+p{margin-top:10px}
 <form>
 <label for="input">Введіть текст або виберіть приклад</label>
 <textarea id="input" rows="2" required maxlength="1000">Пішов із дядьком ловити рибу.</textarea>
+<label style="display:block;margin-bottom:15px"><input type="checkbox" id="assist" checked> Допомогти моделі з говіркою</label>
+<p style="margin:-9px 0 15px">Порівняйте розбір до й після перенесення «сі» до знайомих дієслів. У фразах на зразок «сти сі змучили» також замінюємо «сти» на «ви».</p>
 <div class="actions"><button id="go">Розібрати</button><span id="status" role="status">Перше завантаження моделі з GitHub — 16,93 МБ.</span></div>
 <div class="examples" id="examples"></div>
 </form>
@@ -54,5 +57,6 @@ footer p+p{margin-top:10px}
 <p><a href="https://ufal.mff.cuni.cz/udpipe/1/models">Модель UDPipe · ÚFAL</a> на основі <a href="https://universaldependencies.org/treebanks/uk_iu/">UD Ukrainian-IU</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · <a href="https://github.com/exp-ouroborous/udpipe-wasm">udpipe-wasm 0.1.0</a> · <a href="LICENSE.txt">MPL 2.0</a></p>
 </footer>
 </main>
-<script src="app.js"></script>
+<script src="rules.js"></script>
+<script src="app.js?v=2"></script>
 </html>
