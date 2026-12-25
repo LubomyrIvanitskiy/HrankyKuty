@@ -1,0 +1,18 @@
+#community:not(:empty){max-width:700px;margin:16px auto;overflow-wrap:anywhere}
+#community .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:12px 0}
+#community button,#wordLogin{cursor:pointer;font:600 15px system-ui;padding:11px 15px;border:1px solid var(--ink);border-radius:9px;color:#fffdf6;background:var(--ink)}
+#community button.plain,#wordLogin{background:transparent;color:var(--ink);border-color:var(--line)}
+#wordLogin{font-size:13px;padding:6px}
+#community button:disabled{opacity:.55}
+#community dialog{width:min(92%,500px);max-height:90dvh;background:#faf6eb;color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:22px}
+#community dialog::backdrop{background:#102d27aa}
+#community label{display:block;background:none;padding:0;border:0;margin:10px 0;font-size:14px}
+#community input,#community textarea{display:block;width:100%;padding:9px 11px;margin-top:3px;background:#fffdf6;border:1px solid #9dada4;border-radius:7px;color:inherit;font:16px system-ui;resize:vertical}
+#community dialog p,#notice{font-size:14px;margin:6px 0}
+#community .pending,#issue{color:#974421}
+#community .approved{color:#226340}
+#community .rejected{color:#952121}
+#wordList h2{margin-top:18px}
+#wordList article{padding:14px 0;white-space:pre-line}
+#wordList small{display:block}
+#wordList h3{margin:5px 0}

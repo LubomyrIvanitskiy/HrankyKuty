@@ -1,0 +1,41 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && exists(/databases/$(database)/documents/dictionaryAdmins/$(request.auth.uid));
+    }
+    function field(s, max) {
+      return s is string && s.size() <= max && !s.matches('(?is).*(https?://|www[.]).*');
+    }
+    function valid(d) {
+      return d.keys().hasOnly(['word','meaning','example','author','village','status','created'])
+        && field(d.word,80) && d.word.matches('.*[А-Яа-яІіЇїЄєҐґ].*')
+        && field(d.meaning,300) && d.meaning.matches('(?s).*[^[:space:]].*')
+        && field(d.example,500) && field(d.author,60) && field(d.village,80)
+        && d.status in ['pending','approved','rejected'];
+    }
+    match /dictionaryAdmins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+    // A single atomic batch ties the rate limit to exactly one new proposal.
+    match /dictionaryLimits/{uid} {
+      allow create, update: if request.auth != null && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at','entry'])
+        && request.resource.data.at == request.time
+        && request.resource.data.entry.matches('[a-zA-Z0-9]{20}')
+        && (resource == null || request.time >= resource.data.at + duration.value(60,'s'));
+    }
+    match /dictionaryWords/{id} {
+      function fresh() {
+        let stamp = getAfter(/databases/$(database)/documents/dictionaryLimits/$(request.auth.uid)).data;
+        return stamp.at == request.time && stamp.entry == id;
+      }
+      allow read: if resource.data.status in ['pending','approved'] || admin();
+      allow create: if request.auth != null && request.resource.data.status == 'pending'
+        && request.resource.data.created == request.time && valid(request.resource.data) && fresh();
+      allow update: if admin() && valid(request.resource.data)
+        && request.resource.data.created == resource.data.created;
+    }
+  }
+}

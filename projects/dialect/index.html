@@ -77,6 +77,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 .layers input{width:100%;display:block;margin:0;height:38px;padding:0;accent-color:var(--ink);cursor:pointer;touch-action:pan-y}
 .person .outer{position:absolute;left:0;top:0}
 </style>
+<link rel="stylesheet" href="../../docs/dialect/community.css">
 <main id="top">
 <nav><a href="../../docs/index.html">← Гранки-Кути</a><a href="../../docs/dialect/../udpipe/">Перекладач →</a></nav>
 <header>
@@ -91,6 +92,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 </details>
 <a id="back" href="#" hidden>← Усі теми</a>
 <label><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Пошук у всіх темах" placeholder="Слово, значення або фраза" autocomplete="off"></label>
+<div id="community"></div>
 <div id="content" aria-live="polite"></div>
 <footer><span>Родинний словник · 2023–2026</span><a href="#top" id="up">До початку ↑</a></footer>
 </main>
@@ -335,4 +337,5 @@ input.value=new URLSearchParams(location.search).get('q')||''
 input.oninput=render
 render()
 </script>
+<script type="module" src="../../docs/dialect/community.js"></script>
 </html>
