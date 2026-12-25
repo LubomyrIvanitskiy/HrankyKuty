@@ -45,8 +45,7 @@ footer p+p{margin-top:10px}
 <form>
 <label for="input">Введіть текст або виберіть приклад</label>
 <textarea id="input" rows="2" required maxlength="1000">Пішов із дядьком ловити рибу.</textarea>
-<label style="display:block;margin-bottom:15px"><input type="checkbox" id="assist" checked> Допомогти моделі з говіркою</label>
-<p style="margin:-9px 0 15px">Порівняйте розбір до й після перенесення «сі» до знайомих дієслів. У фразах на зразок «сти сі змучили» також замінюємо «сти» на «ви».</p>
+<p style="margin-bottom:15px">Для знайомих дієслів «сі» автоматично стає «-ся». Зміни видно над розбором.</p>
 <div class="actions"><button id="go">Розібрати</button><span id="status" role="status">Перше завантаження моделі з GitHub — 16,93 МБ.</span></div>
 <div class="examples" id="examples"></div>
 </form>
@@ -58,5 +57,5 @@ footer p+p{margin-top:10px}
 </footer>
 </main>
 <script src="rules.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </html>

@@ -31,9 +31,8 @@ onmessage=async({data})=>{
       postMessage({size:bytes.length,cached})
     }
     const start=performance.now()
-    const raw=engine.parseToConllu(data.value)
-    const original=data.text===data.value?null:engine.parseToConllu(data.text)
+    const raw=engine.parseToConllu(data)
     if(!raw.trim()||raw.startsWith('ERROR:')) throw Error('Не вдалося розібрати текст')
-    postMessage({raw,original,ms:performance.now()-start})
+    postMessage({raw,ms:performance.now()-start})
   } catch(e){postMessage({error:e.message||'Помилка UDPipe'})}
 }
