@@ -56,8 +56,8 @@ details p{margin:12px auto 0;max-width:32em}
 details a{display:inline-block;margin-top:8px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;max-width:100%}
 #anatomy{margin:0 auto 24px;padding:14px 0;background:#fffcf4;border:1px solid var(--line);border-radius:16px;text-align:center}
 #anatomy button{font:inherit;cursor:pointer;border:0;color:var(--ink);background:transparent;min-height:44px;touch-action:manipulation}
-#anatomy .switch{display:inline-flex;background:#efeadd;border-radius:28px;padding:3px}
-#anatomy .switch button{padding:0 20px;border-radius:24px;font-size:15px}
+#anatomy .switch{display:grid;grid-template-columns:repeat(3,1fr);background:#efeadd;border-radius:20px;padding:3px;margin:0 auto;max-width:420px;width:96%}
+#anatomy .switch button{padding:0 2px;border-radius:20px;font-size:14px}
 #anatomy .switch [aria-pressed=true]{background:var(--ink);color:white}
 .plate{position:relative;width:min(100%,430px);aspect-ratio:5/7;margin:14px auto 8px;container-type:inline-size}
 .plate .person{position:absolute;inset:0 22%;overflow:hidden;mix-blend-mode:multiply}
@@ -67,6 +67,17 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 #anatomy .pin[aria-pressed=true]{font-weight:bold;color:var(--ink);text-decoration-thickness:2px}
 #anatomy output{display:block;border-top:1px solid var(--line);margin:12px 14px 0;padding:12px 0 0;font-size:16px}
 #anatomy output b{font:22px Georgia;color:var(--rust)}
+#anatomy .detail{aspect-ratio:1;width:min(92%,340px)}
+.detail .person{inset:0}
+.detail img{height:200%}
+#anatomy .spot{position:absolute;width:44px;height:44px;padding:0;transform:translate(-50%,-50%);display:grid;place-items:center}
+.spot span,.terms i{display:inline-grid;place-items:center;font:600 13px system-ui;border-radius:50%;width:24px;height:24px;color:white;background:var(--rust)}
+.spot span{border:2px solid white;box-shadow:0 1px 5px #4226}
+.terms{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:12px auto 0;padding:0 8px;max-width:490px}
+#anatomy .terms button{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:18px;font:18px Georgia,serif}
+#anatomy .terms button[aria-pressed=true],.spot[aria-pressed=true] span{background:var(--ink);color:white}
+.terms [aria-pressed=true] i{background:white;color:var(--ink)}
+.spot[aria-pressed=true] span{transform:scale(1.22)}
 </style>
 <main id="top">
 <nav><a href="../../docs/index.html">← Гранки-Кути</a><span>Говірка</span></nav>
@@ -122,14 +133,67 @@ const views=[
   ['38-4',546,416,460],['133-1',481,480,524],['38-5',317,749,910],['hk-682',703,715,865]],
  [['hk-523',363,260,214],['38-6',530,458,430],['hk-146',439,647,610],['hk-581',563,660,635]]
 ]
+// Positions are percentages within each quadrant of details.webp.
+const closeups=[
+ [['38-2',84,20,61,28],['231-1',16,21,43,31],['38-3',14,46,34,43],['hk-464',83,48,53,46],['hk-447']],
+ [['156-1',50,9],['57-1',36,27],['hk-733',64,39],['38-4',59,51],['133-1',46,67],['42-2',49,85],['233-1']],
+ [['38-5',31,9,51,6],['hk-445',9,49,22,39],['hk-682',21,26,40,28]],
+ [['hk-159',64,38],['169-1']]
+]
+const related=[['264-1','hk-518','55-2','hk-565'],['hk-684','170-1']]
 function drawBody(rows){
  const figure=document.createElement('figure')
  figure.id='anatomy'
  figure.setAttribute('aria-label','Назви частин тіла в Гранках-Кутах')
- figure.innerHTML='<div class="switch"><button>Спереду</button><button>Зі спини</button></div><div class="plate"></div><output aria-live="polite"></output>'
+ figure.innerHTML='<div class="switch"><button>Спереду</button><button>Зі спини</button><button>Нутрощі</button><button>Обличчя</button><button>Кисть</button><button>Ноги</button></div><div class="plate"></div><output aria-live="polite"></output><div class="terms"></div>'
  const plate=figure.querySelector('.plate'),out=figure.querySelector('output'),tabs=figure.querySelectorAll('button')
  function show(side){
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===side))
+  const terms=figure.querySelector('.terms')
+  terms.replaceChildren()
+  const quadrant=[-1,-1,1,0,2,3][side]
+  plate.classList.toggle('detail',side>=2)
+  const selected=id=>{
+   const row=rows.find(r=>r.id===id)
+   figure.querySelectorAll('[data-word]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.word===id))
+   plate.querySelectorAll('circle').forEach((c,j)=>{
+    const active=views[side][j][0]===id
+    c.setAttribute('r',active?18:10)
+    c.setAttribute('fill',active?'#173e36':'#a65a38')
+   })
+   out.innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)
+  }
+  function bind(btn,id){
+   btn.dataset.word=id
+   btn.setAttribute('aria-pressed','false')
+   btn.onclick=()=>selected(id)
+  }
+  out.textContent=side>=2?'Натисни на цифру або слово.':'Натисни на слово, щоб побачити значення.'
+  if(side>=2){
+   plate.innerHTML='<div class="person"><img src="../../docs/dialect/details.webp" alt="'+tabs[side].textContent+'" style="transform:translate('+(-50*(quadrant%2))+'%,'+(-50*Math.floor(quadrant/2))+'%)"></div>'
+  }
+  const list=side>=2?closeups[quadrant]:related[side].map(id=>[id])
+  if(list.some(item=>item.length===5)){
+   plate.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 100 100">'+list.map(([,x,y,u,v])=>'<path stroke="#903928" stroke-width=".6" d="M'+x+' '+y+'L'+u+' '+v+'"/>').join('')+'</svg>')
+  }
+  list.forEach(([id,x,y],i)=>{
+   const row=rows.find(r=>r.id===id),term=document.createElement('button')
+   bind(term,id)
+   if(x!=null){
+    const spot=document.createElement('button')
+    bind(spot,id)
+    spot.setAttribute('aria-label',accent(row.word))
+    spot.className='spot'
+    spot.style.left=x+'%'
+    spot.style.top=y+'%'
+    spot.innerHTML='<span>'+(i+1)+'</span>'
+    plate.append(spot)
+    term.innerHTML='<i aria-hidden="true">'+(i+1)+'</i>'
+   }
+   term.append(accent(row.word))
+   terms.append(term)
+  })
+  if(side>=2)return
   const marks=views[side]
   plate.innerHTML='<div class="person"><img src="../../docs/dialect/body.webp" alt="Постать людини '+(side?'зі спини':'спереду')+'" style="transform:translateX(-'+(side*50)+'%)"></div>'+
    '<svg aria-hidden="true" viewBox="0 0 1000 1400">'+marks.map(([,x,y,h],i)=>
@@ -140,12 +204,7 @@ function drawBody(rows){
    btn.className='pin'
    btn.style.cssText=(i%2?'right':'left')+':0;top:'+h/14+'%'
    btn.textContent=accent(row.word)
-   btn.setAttribute('aria-pressed','false')
-   btn.onclick=()=>{
-    plate.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===btn))
-    plate.querySelectorAll('circle').forEach((c,j)=>{c.setAttribute('r',i===j?18:10);c.setAttribute('fill',i===j?'#173e36':'#a65a38')})
-    out.innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)
-   }
+   bind(btn,id)
    plate.append(btn)
   })
  }
