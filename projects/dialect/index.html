@@ -200,6 +200,7 @@ const index=topics.flatMap(t=>t.rows.map(r=>{
  const text=normal([r.word,r.meaning,r.example,r.variant,r.note,...(r.lookup||[]),t.title].join(' '))
  return {t,r,names,text}
 }))
+const similarLetters=(x,y)=>['еє','іи','ії'].some(pair=>pair.includes(x)&&pair.includes(y))
 function distance(a,b){
  // Insertion, deletion, substitution and swapping adjacent letters.
  let prev=Array.from({length:b.length+1},(_,i)=>i),older
@@ -207,7 +208,7 @@ function distance(a,b){
   const row=[i]
   for(let j=1;j<=b.length;j++){
    const x=a[i-1],y=b[j-1]
-   const cost=x===y?0:['яє','еє','іи','ао','гґ','ії'].some(pair=>pair.includes(x)&&pair.includes(y))?0.5:1
+   const cost=x===y?0:['яєї','ао','гґ'].some(group=>group.includes(x)&&group.includes(y))?0.25:similarLetters(x,y)?0.5:1
    row[j]=Math.min(prev[j]+1,row[j-1]+1,prev[j-1]+cost)
    if(i>1&&j>1&&x===b[j-2]&&y===a[i-2])row[j]=Math.min(row[j],older[j-2]+1)
   }
