@@ -21,3 +21,10 @@
 .kitchenArt output b{font:21px Georgia,serif;color:var(--rust)}
 .kitchenArt figcaption button{background:var(--ink);color:white;padding:11px;border-radius:9px}
 .kBar strong::first-letter{text-transform:uppercase}
+.kitchenArt.fridge{overflow:clip}
+.fridge .kBar,.fridge figcaption{position:sticky;z-index:1;background:#fffcf4}
+.fridge .kBar{top:0}
+.fridge figcaption{bottom:0}
+.fridge .kDetail .kScene{container-type:inline-size}
+.fridge .kDetail .kName{font-size:clamp(12px,4.55cqw,17px);color:#82321f}
+.fridge .kDetail .kDrawing{mask-image:none}

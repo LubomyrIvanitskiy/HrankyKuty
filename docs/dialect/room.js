@@ -19,18 +19,37 @@ const drawMeal=(()=>{
   ['Філіжанка',0,0,0,[1112,105,100,78]],
   ['hk-80',1232,1268,141,[1212,65,105,119]],
   ['hk-19',-930,1063,350,[992,286,131,100],8],
-  ['Пательня',0,0,0,[1123,307,171,79]],
+  ['23-4',-1182,1179,362,[1123,307,171,79]],
   ['Духовка',0,0,0,[1014,453,230,163],4],
   ['local-table',-1438,1472,497,[1388,453,216,113]],
   ['hk-201',1407,1503,407,[1440,345,99,102]],
   ['23-7',1556,1563,420,[1539,376,68,78]],
   ['hk-468',1715,1670,401,[1608,352,127,92]],
-  ['hk-673',1925,1846,407,[1809,367,62,87]],
-  ['23-5',-1800,1764,426,[1735,387,74,83]],
-  ['173-1',-2028,1893,423,[1871,383,95,75]]
+  ['hk-673',1863,1846,407,[1810,367,62,87]],
+  ['23-6',-1730,1760,426,[1735,387,75,83]],
+  ['173-1',-1920,1893,423,[1872,383,60,75]],
+  ['23-5',2048,1988,380,[1932,326,96,77]],
+  ['Сметана',0,0,0,[1932,403,96,63]]
  ]
  const views={
-  0:[['Твердий сир',0,0,0,[24,99,191,154]],['32-8',289,293,184,[220,51,167,204]],['hk-74',-103,136,326,[38,260,191,128]],['32-3',-314,300,332,[229,261,161,128]]],
+  // The last coordinate on each fridge item places its label above that shelf.
+  0:[
+   ['Твердий сир',0,0,0,[40,185,275,268]],
+   ['32-8',444,440,285,[315,166,259,287],undefined,115],
+   ['32-6',708,692,342,[574,203,270,250],undefined,217],
+   ['hk-573',158,157,686,[35,575,259,199],undefined,531],
+   ['hk-491',444,445,665,[294,575,289,199],undefined,531],
+   ['hk-550',729,712,656,[583,575,265,199],undefined,531],
+   ['hk-361',158,170,975,[35,889,254,210],undefined,844],
+   ['23-17',444,445,967,[289,889,283,210],undefined,844],
+   ['hk-116',729,702,976,[572,889,276,210],undefined,844],
+   ['32-3',158,169,1292,[35,1210,260,182],undefined,1170],
+   ['32-1',444,437,1294,[295,1210,280,182],undefined,1170],
+   ['32-4',729,709,1280,[575,1210,273,182],undefined,1170],
+   ['hk-74',158,165,1608,[35,1512,264,198],undefined,1465],
+   ['32-5',444,431,1605,[299,1512,270,198],undefined,1465],
+   ['hk-542',729,700,1606,[569,1512,279,198],undefined,1465]
+  ],
   1:[['23-6',108,119,127,[24,22,180,341]],['23-5',306,294,115,[209,22,185,341]]],
   2:[['hk-37',207,205,186,[26,29,371,325]]],
   3:[['23-15',103,119,164,[22,32,197,316]],['32-5',313,293,154,[219,32,183,316]]],
@@ -61,11 +80,13 @@ const drawMeal=(()=>{
    nav.hidden=scroll.hidden=true
    detail.hidden=false
    get('.kBar strong').textContent=title
+   f.classList.toggle('fridge',n===0)
    paint(get('.kDetail .kScene'),views[n],n)
    explain('Торкнися предмета або слова.')
    back.focus({preventScroll:true})
   }
   back.onclick=()=>{
+   f.classList.remove('fridge')
    detail.hidden=true
    nav.hidden=scroll.hidden=false
    scroll.scrollLeft=savedLeft
@@ -73,18 +94,18 @@ const drawMeal=(()=>{
    explain('Торкнися іншого предмета.')
   }
   function paint(box,items,n){
-   const wide=n===undefined
-   const w=wide?2172:418,h=wide?724:418,pad=wide?85:62,total=h+2*pad
+   const wide=n===undefined,fridge=n===0
+   const w=wide?2172:fridge?887:418,h=wide?724:fridge?1774:418,pad=wide?85:fridge?0:62,total=h+2*pad
    box.style.aspectRatio=w+'/'+total
    box.innerHTML='<div class="kDrawing"></div><svg aria-hidden="true" viewBox="0 0 '+w+' '+total+'"></svg>'
    const art=box.firstChild,svg=box.lastChild
    art.style.inset=pad/total*100+'% 0'
-   art.style.backgroundImage='url('+new URL(wide?'room.webp?v=5':'inside.webp?v=4',base)+')'
-   if(!wide){
+   art.style.backgroundImage='url('+new URL(wide?'room.webp?v=6':fridge?'fridge.webp':'inside.webp?v=4',base)+')'
+   if(!wide&&!fridge){
     art.style.backgroundSize='300% 300%'
     art.style.backgroundPosition=(n%3*50)+'% '+Math.floor(n/3)*50+'%'
    }
-   for(const [key,cx,x,y,[left,top,width,height],view] of items){
+   for(const [key,cx,x,y,[left,top,width,height],view,shelf] of items){
     const r=rows.get(key)
     const title=r?accent(r.word.split(',')[0]).toLowerCase():key
     const button=document.createElement('button')
@@ -95,9 +116,9 @@ const drawMeal=(()=>{
     box.append(button)
     let tag,dot
     if(r&&cx){
-     const side=cx>0?1:-1,ax=Math.abs(cx),ay=cx>0?pad*.46:total-pad*.46
-     const start=ay+side*(wide?34:18)
-     svg.insertAdjacentHTML('beforeend','<g><path d="M'+ax+' '+start+' V'+(start+side*pad*.23)+' L'+x+' '+(y+pad)+'"/><circle cx="'+x+'" cy="'+(y+pad)+'" r="'+(wide?8:5)+'"/></g>')
+     const side=cx>0?1:-1,ax=Math.abs(cx),ay=shelf??(cx>0?pad*.46:total-pad*.46)
+     const start=ay+side*(fridge?37:wide?34:18)
+     svg.insertAdjacentHTML('beforeend','<g><path d="M'+ax+' '+start+' V'+(start+side*pad*.23)+' L'+x+' '+(y+pad)+'"/><circle cx="'+x+'" cy="'+(y+pad)+'" r="'+(fridge?10:wide?8:5)+'"/></g>')
      dot=svg.lastChild
      tag=document.createElement('button')
      tag.type='button'
@@ -123,7 +144,6 @@ const drawMeal=(()=>{
      name.textContent=r?accent(r.word):title
      out.append(name)
      if(r)out.append(' — '+r.meaning)
-     else if(key==='Пательня')out.append(' — сковорідка')
      else if(key==='Філіжанка')out.append(' — горнятко для кави')
      look.hidden=view===undefined
      const trigger=e.currentTarget
