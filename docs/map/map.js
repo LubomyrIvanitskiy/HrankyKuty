@@ -601,7 +601,7 @@ view.onwebglcontextrestored=()=>window.location.reload()
 const vertexSource=`
 attribute vec3 p;attribute vec4 c;
 uniform vec3 offset,side,up,front,district;uniform float geoStage;
-uniform vec2 lens;uniform float pixels,treeReach;
+uniform float eyeShift;uniform vec2 lens;uniform float pixels,treeReach;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 void main(){
@@ -654,8 +654,8 @@ void main(){
  }
  float z=dot(ray,front);
  gl_PointSize=objects>2.5?clamp(6.*c.a*pixels/max(.1,z),1.,96.):1.;
- gl_Position=vec4(dot(ray,side)*lens.x,dot(ray,up)*lens.y,z*1.000001-.24,z);
- if(sky>0.5){ray=front+side*p.x/lens.x+up*p.y/lens.y;gl_Position=vec4(p.xy,1.,1.);}
+ gl_Position=vec4(dot(ray,side)*lens.x,dot(ray,up)*lens.y+eyeShift*z,z*1.000001-.24,z);
+ if(sky>0.5){ray=front+side*p.x/lens.x+up*(p.y-eyeShift)/lens.y;gl_Position=vec4(p.xy,1.,1.);}
 }`
 const fragmentSource=`
 precision highp float;
@@ -1248,7 +1248,7 @@ if(color.a<-.9){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,rich?'#define DETAIL_MAPS':'')
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -2358,6 +2358,7 @@ function detailBlock(items){
   if(brickView&&(item.gate||item.fence)&&(item.gate||item.fence).every(([x,z])=>x===-1010.1&&z>=687&&z<=711))continue
   if(item.gate||item.fence){
    const [a,b]=item.gate||item.fence
+   if([-88.007,-85.982].includes(a[0])&&a[1]<-63&&a[1]>-67)continue // Shop frontage built with the facade
    if(!item.gate&&(a[0]===464.289&&a[1]===-203.086||a[0]===460.058&&a[1]===-202.896))continue
    // 38543 34.5–44s. Transparent roadside fencing opposite the burgundy gate.
    if([272.087,275.661,299.972,303.545].includes(a[0])&&a[1]<-177&&a[1]>-185){
@@ -2839,7 +2840,7 @@ const shells=[],cardURLs=[]
 function houseHit(px,py){
  if(!cardLens)return -1
  const {F,R,B,lx,ly}=cardLens
- const [dx,dy,dz]=F.map((v,k)=>v+px*R[k]/lx+py*B[k]/ly)
+ const [dx,dy,dz]=F.map((v,k)=>v+px*R[k]/lx+(py-cardLens.shift)*B[k]/ly)
  const x=X-hx,y=Y,z=Z-hz
  let best=3500,id=-1
  for(const house of shells){
@@ -3644,7 +3645,7 @@ function buildVillage(){
   if(kind==='pair'){worn(line,.38,-.74);worn(line,.38,.74)}
   else worn(line,kind==='ditch'?1.34:.48,0,kind==='ditch')
  }
- for(const [id,kind,line] of village.yardLinks||[])worn(line,id<0?.85:.37,0)
+ for(const [id,kind,line] of village.yardLinks||[])if(id!==963)worn(line,id<0?.85:.37,0)
  // Lay the carriageway on the original valley profile. Excavation belongs to the shoulders only.
  const roadBed=([x,z])=>height(hx+x,hz+z,true)+.137
  function vRoad(p,col,l){v.push(p[0],p[2],p[1],col[0]*l,col[1]*l,col[2]*l,col[0]>col[2]+.065?.54:.5)}
@@ -4161,6 +4162,73 @@ function buildVillage(){
   const outline=form?form[1].slice(0,form[0]):p
   captureHouse();previousHouse={start:v.length,cx:x,cz:z,index}
   const bottom=min(...outline.map(ground))-1.5
+  if(index===963&&!edit){
+   // Roadside shop beside the 1848 cross. Local metres, u right and d towards road.
+   const at=(u,d=0)=>[-91.6+.438*u+.899*d,-53.65+.899*u-.438*d]
+   const y=ground(at(1,.4))+.22
+   const plaster=[.845,.818,.766],white=[.94,.938,.918],cement=[.51,.49,.455],dark=[.214,.204,.19]
+   const box=(u,d,w,r,b,h,c)=>solid(at(u-w/2,d),at(u+w/2,d),r/2,y+b,y+h,c)
+   box(0,-5.15,13.7,10.3,bottom-y,.08,cement)
+   box(0,-5.15,13.7,10.3,.08,3.05,plaster)
+   box(0,-5.15,13.85,10.42,2.87,3.08,dark)
+   // Corrugated gable roof with shaded eaves and alternating sheet seams.
+   for(const end of [-1,1]){
+    for(const d of [0,-10.3,-5.15])point(at(end*6.85,d),y+(d===-5.15?5.86:3.05),[.85,.706,.657])
+    const edge=-5.15+end*5.73
+    for(let i=0;i<192;i++){
+     const a=-7.27+i*14.54/192,b=a+14.54/192
+     const shade=(i%2?.95:1.06)*(.91+.12*hash(floor(i/12),7))
+     for(const [u,r] of [[a,0],[b,0],[a,1],[a,1],[b,0],[b,1]])
+      point(at(u,r?edge:-5.15),y+(r?2.96:5.99)+(u===a?i%2:1-i%2)*.018,[.42,.421,.425],shade)
+    }
+    box(0,edge,14.56,.13,2.85,2.98,dark)
+    box(end*6.68,.105,.09,.1,-.22,2.93,dark)
+   }
+   box(0,-5.15,14.6,.22,5.94,6.055,cement)
+   box(0,.045,13.5,.09,2.61,2.85,[.68,.65,.61])
+   for(const u of [-3.65,3.67]){
+    box(u,.035,1.93,.08,.37,2.47,white)
+    for(const s of [-1,1]){
+     const x=u+s*.44
+     box(x,.082,.79,.035,1.98,2.36,[.315,.36,.39])
+     box(x,.082,.79,.035,.49,1.88,[.186,.221,.26])
+     for(let j=0;j<5;j++)box(x-.32+.16*j,.112,.018,.022,.49,1.88,[.52,.534,.52])
+     for(const h of [.94,1.46])box(x,.116,.79,.024,h,h+.018,cement)
+    }
+    box(u,.133,2.04,.29,.32,.4,cement)
+   }
+   box(.98,.063,2.23,.14,0,2.56,white)
+   box(.98,.15,.99,.06,.02,2.44,cement)
+   box(.98,.19,.82,.035,.69,2.35,[.19,.224,.246])
+   box(.98,.19,.82,.035,.12,.59,[.334,.36,.37])
+   box(.68,.242,.038,.09,.95,1.29,white)
+   box(1.78,.146,.22,.03,1.73,1.91,[.42,.57,.72])
+   box(.98,.46,2.43,.91,-.58,.025,cement)
+   box(.98,1.04,2.57,.35,-.65,-.12,cement)
+   box(-1.34,.24,.91,.44,2.16,2.77,[.76,.753,.73])
+   for(let j=0;j<15;j++)box(-1.7+j*.033,.47,.021,.03,2.22,2.71,dark)
+   // Keep the corrugated fence visible with the building, even before detail tiles load.
+   const fence=t=>mix([-91.5,-71.622],[-82.489,-58.158],t)
+   for(let k=0;k<=6;k++){
+    const p=fence(k/6),h=ground(p)
+    solid([p[0]-.17,p[1]],[p[0]+.17,p[1]],.17,h-.24,h+1.69,[.58,.556,.526])
+    solid([p[0]-.2,p[1]],[p[0]+.2,p[1]],.2,h+1.69,h+1.77,dark)
+    if(k===6)break
+    const q=fence((k+1)/6),g=ground(q)
+    solid(p,q,.092,min(h,g)-.28,max(h,g)+.16,cement)
+    for(let j=0;j<32;j++){
+     const a=mix(p,q,j/32),b=mix(p,q,(j+1)/32)
+     face(a,b,min(h,g),max(h,g)+1.59,[.676,.695,.73],j%2?.94:1.02)
+    }
+   }
+   // Paved forecourt follows the slope down to the street.
+   for(let i=-7;i<7;i++)for(let j=0;j<12;j++){
+    const p=(u,d)=>at(u,min(d,10.3-.192*u))
+    for(const t of [p(i,j),p(i+1,j),p(i,j+1),p(i,j+1),p(i+1,j),p(i+1,j+1)])
+     point(t,ground(t)+.052,[.47,.452,.43],.97+.05*hash(i,j))
+   }
+   continue
+  }
   if(index===758&&!edit){Huts.timberMesh(v,ground([231.93,134.28]));continue}
   if(index===186&&!edit){
    // Modern damaged brickworks. The imagery supports only a rough footprint.
@@ -8115,7 +8183,9 @@ function loop(now){
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
  const shake=lastShake
  const angle=browse?0:fpvAngle()
- const camera=browse?-tilt:angle*Math.PI/180+shake
+ // Shift the horizon for normal head movements. Rotate further for steep views.
+ const shiftAngle=strolling?.48*Math.tanh(tilt/.48):0
+ const camera=browse?shiftAngle-tilt:angle*Math.PI/180+shake
  const F=orient([0,sin(camera),-cos(camera)]),R=orient([1,0,0]),B=orient([0,cos(camera),sin(camera)])
  let state=[scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
 
@@ -8135,9 +8205,11 @@ function loop(now){
  if(generation%45===0)nearby(X,Z)
  fx.setFloat3(U.front,...F);fx.setFloat3(U.side,...R);fx.setFloat3(U.up,...B)
  fx.setFloat(showBounds,parcelReady&&ui("bounds").checked?1:0);fx.setFloat2(groundUV,X%512,Z%512);fx.setFloat3(district,X-hx,Z-hz,Y)
- const fov=walk?85:browse?0:(parseInt(lensMenu.value,10)||110)
+ const fov=strolling?86:walk?85:browse?0:(parseInt(lensMenu.value,10)||110)
  const lens=fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
- cardLens={F,R,B,lx:lens*H/W,ly:lens}
+ const shift=lens*Math.tan(shiftAngle)
+ fx.setFloat('eyeShift',shift)
+ cardLens={F,R,B,lx:lens*H/W,ly:lens,shift}
  fx.setFloat2(U.lens,lens*H/W,lens)
  generation++
  function world(year,cleanToday=false){
@@ -8170,7 +8242,7 @@ function loop(now){
  const project=v=>a*v[0]+(1200-Y)*v[1]+b*v[2]
  const extent=v=>radius*hypot(v[0],v[2])+1500*abs(v[1])
  const far=project(F)+extent(F)
- if(far<0||abs(project(R))>extent(R)+far*W/H/lens||abs(project(B))>extent(B)+far/lens)return
+ if(far<0||abs(project(R))>extent(R)+far*W/H/lens||abs(project(B))>extent(B)+far*(1+abs(shift))/lens)return
  const k=(relief?'r':'')+d+','+x+','+z
  let t=tiles.get(k)
  if(!t){t=tile(x,z,d,relief);tiles.set(k,t)}
@@ -8683,7 +8755,7 @@ function choosePeriod(index){
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
-const landmarkView=['#wayside','#hall-cross'].includes(window.location.hash)
+const landmarkView=['#wayside','#hall-cross','#shop'].includes(window.location.hash)
 if(landmarkView){
  explore()
  browse=true
@@ -8691,6 +8763,7 @@ if(landmarkView){
  bearing=hall?Math.atan2(.822,-.57):Math.atan2(-.831,.556)
  const [px,pz]=hall?hallPoint(0,9.6):[wayside.x+2.25*.831,wayside.z-2.25*.556]
  pivotX=hx+px;pivotZ=hz+pz
+ if(window.location.hash==='#shop'){pivotX=hx-75.98;pivotZ=hz-55.13;bearing=Math.atan2(-15.62,1.48)}
  streetButton.click()
  tilt=hall?-.15:.03
 }
