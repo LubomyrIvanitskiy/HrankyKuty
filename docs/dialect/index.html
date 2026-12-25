@@ -4490,11 +4490,31 @@ function drawAtlas(topic){
  show(0)
  content.querySelector('.bar').after(figure)
 }
+// Search aliases only. Keep attested spellings and family examples unchanged.
+const numbers=new Map()
+function forms(...words){
+ for(const w of words)numbers.set(w,words.filter(x=>x!==w))
+}
+function plural(singularEnding,pluralEnding,list){
+ for(const w of list.split(/\s+/))forms(w,w.slice(0,w.length-singularEnding.length)+pluralEnding)
+}
+plural('а','и',`мешта шкарпитка шипка майка вістюлка камізелька блюска запаска пацьорка маринарка ляшка литка дупа пелька пуцька срака хата брама ванєнка єгла папендека дюрка драпака желєтка канапа оздоба ринва файка фіранка шуфелька миска лишка вилка митка бульба зупа бляшка ґаляретка канапка філіжанка фляшка цілушка стирта льоха ялівка керничка скала фоса цівка нендза захцянка кобіта кобєта колєга колєжанка коліжанка манталепа мантилепа забавка бавлинка война ваняга долина криївка вуйна стрийна цьотка лата фушерка фіра штрика штрека забава шопка шапка шкарпетка куртка кофта устілка безрукавка сорочка нога рука голова ложка виделка каструля пляшка свинка корова жаба квітка кішка риба жінка сестра баба зірка`)
+plural('я','і',`полядвиця рукавиця нагавиця ногавиця півниця стайня гавуля мильниця пательня таця керниця кирниця шуфля калабаня дуля границя цьоця палиця криниця крамниця вулиця земля`)
+plural('','и',`ходак ґумак шалик шалік бантик кульчик райтуз шкраб вельон кашкіт кашкет піндик жиляк чирак стрих виходок ноцник кант гудз ґандж комин обрус вобрус ясік кранік мусорник баняк збан марципан слоїк когут индик єндик їндик колик пацюк слуп риплях рипляк бенькарт фацет хлоп бальон алярм міг фаміліянт патик ровер фірман ксьондз небіжчик празник презент шарф капелюх піджак фартух черевик стакан чоловік хлопчик магазин велосипед`)
+plural('ок','ки',`дзиґарок кілішок банячок вогірок збанок пляцок сніпок фільварок трафунок керунок кирунок кавалок патичок цапок катафельок шматок горшок мішок подарунок`)
+plural('о','а',`подевко мальовидло заліско желізко люстро горнєтко япко ябко пасовиско стависко курітко пюрко вітриско болото яблуко вікно село відро крило`)
+plural('','і',`комнєр комяр дзигар дзиґар батяр бахор бахур кавалєр шмаркач крамар шматяр корч лікар школяр`)
+plural('ія','ії','фузія мізерія фамілія стація дефіляда станція')
+for(const pair of `лапоть лапті|кораль коралі|палец палець пальці|воко вочі|око очі|писок писки|пазур пазурі|ніготь нігті|плече плечі|жилудок жилудки|шлунок шлунки|рот роти|чобіт чоботи|туфля туфлі|друг друзі|дитина діти|кінь коні|півень півні|вухо вуха|людина люди|гуска гуси|рів рови|пиріг пироги|огірок огірки|горня горнята|горнє горнєта|бусьок буськи|таріль тарелі тарель|стрийко стрийки|вуйко вуйки|шваґро шваґри|швагро швагри|віз вози|дім доми|цвях цвяхи|фігель фіглі|рубель рублі|покій покої|підпеньок підпеньки|вопеньок вопеньки|губа губи|бант банти|вареник вареники|ґудз ґудзи|годинник годинники|брат брати|син сини|кущ кущі|зуб зуби|суглоб суглоби|капець капці|груша груші|ружа ружі|вузол вузли|пєц пєци|таца таци|сніп снопи|порох порохи`.split('|'))forms(...pair.split(' '))
+const tokens=text=>normal(text).split(/[^а-яіїєґa-z0-9]+/u).filter(Boolean)
+const otherNumber=words=>words.flatMap(w=>numbers.get(w)||[])
 // Keep literal matches first. Compare spellings only against words and variants.
 const index=topics.flatMap(t=>t.rows.map(r=>{
- const names=normal([r.word,r.variant,...(r.lookup||[])].join(' ')).split(/[^а-яіїєґa-z0-9]+/u).filter(Boolean)
+ const words=tokens([r.word,r.variant,...(r.lookup||[])].join(' '))
+ const names=[...new Set([...words,...otherNumber(words)])]
+ const meanings=otherNumber(tokens([r.meaning,r.note,r.example].join(" ")))
  const text=normal([r.word,r.meaning,r.example,r.variant,r.note,...(r.lookup||[]),t.title].join(' '))
- return {t,r,names,text}
+ return {t,r,names,text,meanings}
 }))
 const similarLetters=(x,y)=>['еє','іи','ії','оу'].some(pair=>pair.includes(x)&&pair.includes(y))
 function distance(a,b){
@@ -4517,9 +4537,9 @@ function search(q){
  const direct=[],similar=[]
  const limit=q.length<4?0:q.length<5?1:q.length<6?1.5:q.length<9?2:3
  for(const item of index){
-  const {names,text,r}=item
-  if(text.includes(q)){
-   const rank=normal(r.word)===q?0:names.includes(q)?1:names.some(w=>w.startsWith(q))?2:normal(r.meaning)===q?3:4
+  const {names,text,r,meanings}=item
+  if(text.includes(q)||names.includes(q)||meanings.includes(q)){
+   const rank=normal(r.word)===q?0:names.includes(q)?1:names.some(w=>w.startsWith(q))?2:(normal(r.meaning)===q||meanings.includes(q))?3:4
    direct.push({...item,rank})
   }else if(limit&&q.length<=40&&!q.includes(' ')){
    let rank=Infinity
