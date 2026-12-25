@@ -48,8 +48,11 @@ function render(raw,container){
   add(details,'summary','Дані моделі у форматі CoNLL-U')
   add(details,'pre',raw)
 }
-let worker,started,ready=false
-function done(){
+const saved=new Map(samples.map(([,value,raw])=>[value,raw]))
+let worker,pending,ready=false,stage=''
+const elapsed=t=>Math.round(performance.now()-t)
+function finish(){
+  pending=null
   go.disabled=input.readOnly=false
   go.textContent='Розібрати'
   for(const b of $('examples').children)b.disabled=false
@@ -58,43 +61,66 @@ function fail(message){
   worker?.terminate()
   worker=null
   ready=false
-  info.textContent='Не вдалося виконати розбір. '+message+' Перевірте з’єднання й повторіть спробу.'
-  done()
+  stage=''
+  if(pending||!results.childElementCount)info.textContent='Помилка запуску. '+message+' Спробуйте ще раз.'
+  finish()
+}
+function dispatch(){
+  if(!ready||!pending)return
+  info.textContent='Розбираємо текст…'
+  worker.postMessage(pending.value)
+}
+function display(request,raw,fromSample){
+  if(request.changes.length)add(results,'p','Перед розбором: '+request.changes.join(' · '))
+  render(raw,results)
+  info.textContent=fromSample?'Збережений розбір UDPipe.':'Від натискання до результату · '+elapsed(request.start)+' мс.'
+  finish()
+}
+function prepare(){
+  if(worker)return
+  stage='Готуємо UDPipe…'
+  if(!results.childElementCount)info.textContent=stage
+  try{
+    worker=new Worker('parser.js?v=4')
+    worker.onerror=()=>fail('Помилка запуску UDPipe.')
+    worker.onmessage=({data})=>{
+      if(data.error)return fail(data.error)
+      if(data.raw)return display(pending,data.raw,false)
+      if(data.ready){
+        ready=true
+        stage=data.cached?'Модель готова з кешу.':'Модель готова.'
+        if(pending)return dispatch()
+      }else stage=data.stage
+      if(!results.childElementCount)info.textContent=stage
+    }
+  }catch(e){fail(e.message)}
 }
 function run(){
   const text=input.value.trim()
-  if(!text||go.disabled)return
-  started=performance.now()
+  if(!text||pending)return
+  const start=performance.now()
   results.replaceChildren()
+  pending={start,...normalizeDialect(text)}
+  if(saved.has(pending.value))return display(pending,saved.get(pending.value),true)
   go.disabled=input.readOnly=true
   for(const b of $('examples').children)b.disabled=true
   go.textContent='Обробка…'
-  info.textContent=ready?'Розбираємо текст…':'Відкриваємо модель (16,93 МБ)…'
-  try{
-    worker??=new Worker('parser.js?v=3')
-    worker.onerror=()=>fail('Помилка запуску UDPipe.')
-    const adjusted=normalizeDialect(text)
-    worker.onmessage=({data})=>{
-      if(data.error)return fail(data.error)
-      if(data.size){
-        $('size').textContent=data.size.toLocaleString('uk-UA')+' байтів'
-        info.textContent=(data.cached?'З кешу':'Завантажено')+' за '+((performance.now()-started)/1000).toFixed(2)+' с. '
-        ready=true
-        return
-      }
-      if(adjusted.changes.length)add(results,'p','Перед розбором: '+adjusted.changes.join(' · '))
-      render(data.raw,results)
-      info.textContent=(info.textContent.startsWith('Розбираємо')?'':info.textContent)+'Розбір за '+data.ms.toFixed(1)+' мс.'
-      done()
-    }
-    worker.postMessage(adjusted.value)
-  }catch(e){fail(e.message)}
+  info.textContent=stage
+  prepare()
+  dispatch()
 }
 input.form.onsubmit=e=>{e.preventDefault();run()}
-input.oninput=()=>{results.replaceChildren();info.textContent=ready?'Модель готова.':'Модель — 16,93 МБ.'}
-
-for(const s of [input.value,'Дочку любить мати.','Ви вже змучилися?','Вже сти сі змучили?','Вони сі друт.','Нігди під ноги сі не диве.','Нім я сі подивила.']){
+input.oninput=()=>{
+  results.replaceChildren()
+  if(input.value.trim()&&!saved.has(normalizeDialect(input.value.trim()).value))prepare()
+  info.textContent=stage||'Приклади готові.'
+}
+for(const [s] of samples){
   const b=add($('examples'),'button',s)
   b.type='button'
   b.onclick=()=>{input.value=s;run()}
 }
+// Warm up returning visitors without fetching a new model for sample-only visits.
+if('caches' in window)caches.has('alivo-uk-iu-v1').then(async exists=>{
+  if(exists&&(await (await caches.open('alivo-uk-iu-v1')).keys()).length)prepare()
+}).catch(()=>{})
