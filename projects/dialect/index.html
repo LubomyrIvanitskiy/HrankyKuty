@@ -54,6 +54,19 @@ header:not([hidden])+details{margin-top:-12px}
 summary{cursor:pointer;color:var(--rust);font-weight:600;font-size:15px}
 details p{margin:12px auto 0;max-width:32em}
 details a{display:inline-block;margin-top:8px;text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere;max-width:100%}
+#anatomy{margin:0 auto 24px;padding:14px 0;background:#fffcf4;border:1px solid var(--line);border-radius:16px;text-align:center}
+#anatomy button{font:inherit;cursor:pointer;border:0;color:var(--ink);background:transparent;min-height:44px;touch-action:manipulation}
+#anatomy .switch{display:inline-flex;background:#efeadd;border-radius:28px;padding:3px}
+#anatomy .switch button{padding:0 20px;border-radius:24px;font-size:15px}
+#anatomy .switch [aria-pressed=true]{background:var(--ink);color:white}
+.plate{position:relative;width:min(100%,430px);aspect-ratio:5/7;margin:14px auto 8px;container-type:inline-size}
+.plate .person{position:absolute;inset:0 22%;overflow:hidden;mix-blend-mode:multiply}
+.person img{width:200%;height:100%;display:block;max-width:none}
+.plate svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#anatomy .pin{position:absolute;transform:translateY(-50%);width:26%;padding:0;font:clamp(13px,4.55cqw,20px) Georgia,serif;color:var(--rust);text-decoration:underline;text-decoration-color:#cda891;text-underline-offset:4px}
+#anatomy .pin[aria-pressed=true]{font-weight:bold;color:var(--ink);text-decoration-thickness:2px}
+#anatomy output{display:block;border-top:1px solid var(--line);margin:12px 14px 0;padding:12px 0 0;font-size:16px}
+#anatomy output b{font:22px Georgia;color:var(--rust)}
 </style>
 <main id="top">
 <nav><a href="../../docs/index.html">← Гранки-Кути</a><span>Говірка</span></nav>
@@ -103,6 +116,43 @@ const display=s=>escapeText(accent(s)).replaceAll("'",'’')
 const total=topics.reduce((n,t)=>n+t.rows.length,0)
 const bar=(a,b)=>'<div class="bar"><h2>'+a+'</h2><small>'+b+'</small></div>'
 const tile=t=>'<a class="tile" href="#'+t.key+'"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[t.key]+'"/></svg><h3>'+t.title+'</h3><p>'+t.rows.slice(0,2).map(r=>display(r.word)).join(' · ')+'</p></a>'
+// Points on each view use a 1000 × 1400 frame. Labels stay outside the silhouette.
+const views=[
+ [['38-2',475,98,80],['38-3',551,125,59],['hk-464',503,146,244],['hk-523',636,263,250],
+  ['38-4',546,416,460],['133-1',481,480,524],['38-5',317,749,910],['hk-682',703,715,865]],
+ [['hk-523',363,260,214],['38-6',530,458,430],['hk-146',439,647,610],['hk-581',563,660,635]]
+]
+function drawBody(rows){
+ const figure=document.createElement('figure')
+ figure.id='anatomy'
+ figure.setAttribute('aria-label','Назви частин тіла в Гранках-Кутах')
+ figure.innerHTML='<div class="switch"><button>Спереду</button><button>Зі спини</button></div><div class="plate"></div><output aria-live="polite"></output>'
+ const plate=figure.querySelector('.plate'),out=figure.querySelector('output'),tabs=figure.querySelectorAll('button')
+ function show(side){
+  tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===side))
+  const marks=views[side]
+  plate.innerHTML='<div class="person"><img src="../../docs/dialect/body.webp" alt="Постать людини '+(side?'зі спини':'спереду')+'" style="transform:translateX(-'+(side*50)+'%)"></div>'+
+   '<svg aria-hidden="true" viewBox="0 0 1000 1400">'+marks.map(([,x,y,h],i)=>
+    '<g stroke="#a65a38"><path fill="none" stroke-width="3" d="M'+(i%2?748:252)+' '+h+' L'+(i%2?703:297)+' '+h+' L'+x+' '+y+'"/><circle cx="'+x+'" cy="'+y+'" r="10" stroke="white" stroke-width="3" fill="#a65a38"/></g>').join('')+'</svg>'
+  out.textContent='Натисни на слово, щоб побачити значення.'
+  marks.forEach(([id,x,y,h],i)=>{
+   const row=rows.find(r=>r.id===id),btn=document.createElement('button')
+   btn.className='pin'
+   btn.style.cssText=(i%2?'right':'left')+':0;top:'+h/14+'%'
+   btn.textContent=accent(row.word)
+   btn.setAttribute('aria-pressed','false')
+   btn.onclick=()=>{
+    plate.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b===btn))
+    plate.querySelectorAll('circle').forEach((c,j)=>{c.setAttribute('r',i===j?18:10);c.setAttribute('fill',i===j?'#173e36':'#a65a38')})
+    out.innerHTML='<b>'+display(row.word)+'</b> — '+display(row.meaning)
+   }
+   plate.append(btn)
+  })
+ }
+ tabs.forEach((b,i)=>b.onclick=()=>show(i))
+ show(0)
+ content.querySelector('.bar').after(figure)
+}
 function render(){
  const q=normal(input.value),topic=topics.find(t=>'#'+t.key===location.hash)
  const home=!q&&!topic
@@ -124,6 +174,7 @@ function render(){
    '<small>'+label+(r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':''))+'</small></article>')
  }
  content.innerHTML=bar(q?'Усі збіги':topic.title,found.length)+'<p class="note">'+(found.length?'Наголос показано там, де його позначили в записі.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
+ if(!q&&topic.key==='body')drawBody(topic.rows)
 }
 function reset(){input.value='';render();scrollTo(0,0)}
 window.addEventListener('hashchange',reset)
