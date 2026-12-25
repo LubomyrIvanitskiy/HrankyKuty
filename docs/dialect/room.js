@@ -5,7 +5,7 @@ const drawMeal=(()=>{
  // Word or plain object, label x (negative below), point x/y, hit box, optional close-up.
  const kitchen=[
   ['Холодильник',0,0,0,[40,140,246,553],0],
-  ['23-13',-255,351,586,[299,480,101,204]],
+  ['23-13',-255,351,586,[297,446,151,237],9],
   ['hk-730',-461,428,646,[400,556,70,135]],
   ['23-11',462,584,346,[517,280,124,118]],
   ['local-sill',663,704,342,[642,308,257,54]],
@@ -55,6 +55,12 @@ const drawMeal=(()=>{
   3:[['23-15',103,119,164,[22,32,197,316]],['32-5',313,293,154,[219,32,183,316]]],
   4:[['hk-478',209,202,201,[53,105,312,172]],['hk-37',-209,203,298,[36,278,345,72]]],
   5:[['hk-20',124,155,252,[24,138,216,214]],['hk-567',314,319,184,[240,94,153,258]]],
+  9:[
+   ['local-wrappers',98,131,117,[50,69,148,126]],
+   ['local-foil',319,253,119,[199,60,138,135]],
+   ['23-12',-98,144,263,[49,196,150,155]],
+   ['local-bags',-319,274,272,[200,196,152,155]]
+  ],
   8:[['23-16',209,200,186,[14,12,390,389]]]
  }
  function create(){
@@ -68,13 +74,33 @@ const drawMeal=(()=>{
   const get=s=>f.querySelector(s)
   const scroll=get('.kScroll'),nav=get('.kNav'),detail=get('.kDetail'),out=get('output'),look=get('figcaption button')
   const back=get('.kBar button')
-  let lastTap=null,chosen=null
+  // The second panorama is registered to the first. Reveal only one opening.
+  const regions={
+   0:[22,126,302,708],1:[695,423,980,504],2:[694,502,980,581],
+   3:[694,581,980,674],4:[1004,451,1259,649],5:[472,422,696,701],8:[1000,205,1127,380]
+  }
+  let peek=null,chosen=null,layer,lid
+  const triggers=new Map()
+  function preview(n){
+   peek=n
+   lid.hidden=n!==9
+   layer.hidden=n===null||n===9
+   for(const [id,b] of triggers)b.setAttribute('aria-expanded',String(n===id))
+   if(n===null||n===9)return
+   const [x,y,right,bottom]=regions[n]
+   layer.style.clipPath='inset('+y/7.24+'% '+(2172-right)/21.72+'% '+(724-bottom)/7.24+'% '+x/21.72+'%)'
+  }
+  function remember(n,inside){
+   const state={...history.state,kitchen:{n,inside,left:scroll.scrollLeft}}
+   if(history.state?.kitchen)history.replaceState(state,'')
+   else history.pushState(state,'')
+  }
   function explain(text){
    out.textContent=text
    look.hidden=true
-   lastTap=null
   }
   function openView(n,title,trigger){
+   remember(n,true)
    chosen=trigger
    savedLeft=scroll.scrollLeft
    nav.hidden=scroll.hidden=true
@@ -85,12 +111,16 @@ const drawMeal=(()=>{
    explain('Торкнися предмета або слова.')
    back.focus({preventScroll:true})
   }
-  back.onclick=()=>{
+  back.onclick=()=>history.back()
+  function closeView(){
+   if(peek===null)return
+   preview(null)
+   get('.kScroll').querySelectorAll('.marked').forEach(b=>b.classList.remove('marked'))
    f.classList.remove('fridge')
    detail.hidden=true
    nav.hidden=scroll.hidden=false
    scroll.scrollLeft=savedLeft
-   chosen.focus({preventScroll:true})
+   chosen?.focus({preventScroll:true})
    explain('Торкнися іншого предмета.')
   }
   function paint(box,items,n){
@@ -100,8 +130,18 @@ const drawMeal=(()=>{
    box.innerHTML='<div class="kDrawing"></div><svg aria-hidden="true" viewBox="0 0 '+w+' '+total+'"></svg>'
    const art=box.firstChild,svg=box.lastChild
    art.style.inset=pad/total*100+'% 0'
-   art.style.backgroundImage='url('+new URL(wide?'room.webp?v=6':fridge?'fridge.webp':'inside.webp?v=4',base)+')'
-   if(!wide&&!fridge){
+   art.style.backgroundImage='url('+new URL(wide?'room.webp?v=6':fridge?'fridge.webp':n===9?'bin.webp':'inside.webp?v=4',base)+')'
+   if(wide){
+    layer=document.createElement('div')
+    layer.className='kAjar'
+    layer.style.backgroundImage='url('+new URL('ajar.webp',base)+')'
+    layer.style.clipPath='inset(100%)'
+    lid=document.createElement('div')
+    lid.hidden=true
+    lid.style.cssText='position:absolute;left:'+292/21.72+'%;top:'+432/7.24+'%;width:'+164/21.72+'%;height:'+134/7.24+'%;background:url('+new URL('lid.webp',base)+') center/100% 100%'
+    art.append(layer,lid)
+   }
+   if(!wide&&!fridge&&n!==9){
     art.style.backgroundSize='300% 300%'
     art.style.backgroundPosition=(n%3*50)+'% '+Math.floor(n/3)*50+'%'
    }
@@ -129,12 +169,19 @@ const drawMeal=(()=>{
      box.append(tag)
     }
     function select(e){
-     const now=performance.now()
-     if(view!==undefined&&lastTap?.key===key&&now-lastTap.time<440){
-      openView(view,title,e.currentTarget)
-      return
+     if(view!==undefined){
+      if(peek===view){
+       openView(view,title,e.currentTarget)
+       return
+      }
+      chosen=e.currentTarget
+      savedLeft=scroll.scrollLeft
+      preview(view)
+      remember(view,false)
+     }else if(wide&&peek!==null){
+      preview(null)
+      if(history.state?.kitchen)history.back()
      }
-     lastTap={key,time:now}
      box.querySelectorAll('.marked').forEach(a=>a.classList.remove('marked'))
      dot?.classList.add('marked')
      tag?.classList.add('marked')
@@ -149,14 +196,32 @@ const drawMeal=(()=>{
      const trigger=e.currentTarget
      look.onclick=()=>openView(view,title,trigger)
     }
+    if(view!==undefined){
+     triggers.set(view,button)
+     button.setAttribute('aria-expanded','false')
+    }
     button.onclick=select
     if(tag)tag.onclick=select
    }
   }
   paint(get('.kScene'),kitchen)
+  function restore(){
+   const state=history.state?.kitchen
+   if(location.hash!=='#kitchen'||!state||!triggers.has(state.n)){
+    closeView()
+    return
+   }
+   closeView()
+   scroll.scrollLeft=state.left
+   const b=triggers.get(state.n)
+   b.click()
+   if(state.inside)b.click()
+  }
+  window.addEventListener('popstate',restore)
+  if(history.state?.kitchen)queueMicrotask(restore)
   nav.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>scroll.scrollBy({left:(i?1:-1)*scroll.clientWidth*.73,behavior:'smooth'}))
   scroll.onscroll=()=>{if(!scroll.hidden)savedLeft=scroll.scrollLeft}
-  explain('Двічі торкнися холодильника, шафки, шухляди, духовки чи баняка, щоб заглянути всередину.')
+  explain('Торкнися холодильника, шухляди чи баняка, щоб привідкрити. Ще раз — щоб заглянути.')
   return f
  }
  return ()=>{

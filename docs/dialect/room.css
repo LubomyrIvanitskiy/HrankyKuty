@@ -28,3 +28,4 @@
 .fridge .kDetail .kScene{container-type:inline-size}
 .fridge .kDetail .kName{font-size:clamp(12px,4.55cqw,17px);color:#82321f}
 .fridge .kDetail .kDrawing{mask-image:none}
+.kAjar{position:absolute;inset:0;background-size:100% 100%;pointer-events:none}
