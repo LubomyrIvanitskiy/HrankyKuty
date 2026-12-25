@@ -195,7 +195,7 @@ const index=topics.flatMap(t=>t.rows.map(r=>{
  const text=normal([r.word,r.meaning,r.example,r.variant,r.note,...(r.lookup||[]),t.title].join(' '))
  return {t,r,names,text}
 }))
-const similarLetters=(x,y)=>['еє','іи','ії'].some(pair=>pair.includes(x)&&pair.includes(y))
+const similarLetters=(x,y)=>['еє','іи','ії','оу'].some(pair=>pair.includes(x)&&pair.includes(y))
 function distance(a,b){
  // Insertion, deletion, substitution and swapping adjacent letters.
  let prev=Array.from({length:b.length+1},(_,i)=>i),older
@@ -214,7 +214,7 @@ function distance(a,b){
 }
 function search(q){
  const direct=[],similar=[]
- const limit=q.length<4?0:q.length<6?1:q.length<9?2:3
+ const limit=q.length<4?0:q.length<5?1:q.length<6?1.5:q.length<9?2:3
  for(const item of index){
   const {names,text,r}=item
   if(text.includes(q)){
