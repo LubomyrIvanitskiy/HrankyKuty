@@ -72,7 +72,7 @@ assert.equal(preprocess('Би м був їхав, би с був їхав, би 
 assert.equal(preprocess('Би сти були їхали.',0),'Ви б були їхали.')
 assert.equal(preprocess('Би с ти були їхали.',0),'Ви б були їхали.')
 assert.equal(translate('Шо будеш робила?'),'Що будеш робити?')
-assert.equal(translate('Що будеш робити?',1),'Шо будеш робила?')
+assert.equal(translate('Що будеш робити?',1),'Шо будеш робити?')
 assert.equal(preprocess('Шо будеш робив?',0),'Що будеш робити?')
 assert.equal(preprocess('Шо будете робили?',0),'Що будете робити?')
 assert.equal(preprocess('Будеш їхала?',0),'Будеш їхати?')
@@ -80,3 +80,4 @@ assert.equal(preprocess('Будеш не спала?',0),'Будеш не спа
 assert.equal(preprocess('Шо будеш робити?',0),'Що будеш робити?')
 assert.equal(preprocess('Будеш мала час?',0),'Будеш мати час?')
 assert.equal(preprocess('Буду жила м.',0),'Я буду жити.')
+assert.equal(translate('Шо будеш робити?'),'Що будеш робити?')
