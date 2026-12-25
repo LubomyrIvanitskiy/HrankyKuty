@@ -40,10 +40,15 @@ for(let type=0;type<3;type++){
   for(let j=0;j<7;j++){
    let t=j/7,v=(j+1)/7
    const m=(b,k,h)=>{const p=course(b,k,h);return [...p,p[0],b*4.9]}
-   const side=(b,k,h)=>{const p=course(b,k,h);p[0]*=a;p[2]=k*(k>0?front:3.5)*(1-b);return [...p,p[2],b*4.8]}
+   // Both corners of an end slope share the same X. Only Z changes sides.
+   const side=(b,k,h)=>{
+    const p=course(b,a,h)
+    p[2]=k*(k>0?front:3.5)*(1-b)
+    return [...p,p[2],b*4.8]
+   }
    face(straw,1,m(t,-a,0),m(t,a,0),m(v,a,.046),m(v,-a,.046))
    if(j<6)face(straw,1,side(t,a,0),side(t,-a,0),side(v,-a,.046),side(v,a,.046))
-   else face(straw,1,side(t,a,0),side(t,-a,0),side(v,a,0))
+   else face(straw,1,side(t,a,0),side(t,-a,0),side(v,a,.046))
    for(const f of [m,side])if(j>0)face(wood,0,f(t,-1,0),f(t,1,0),f(t,1,.046),f(t,-1,.046))
   }
   box(0,eave-.22,a*R,11.6,.23,.14,straw)
