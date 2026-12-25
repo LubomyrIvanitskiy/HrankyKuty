@@ -3244,7 +3244,7 @@ function pitchedRoof(form,axis,style){
  return [4,[...a,ridge(inset),ridge(1-inset)],[0,1,5,0,5,4,2,3,4,2,4,5,3,0,4,1,2,5]]
 }
 // Hall memorial. Coordinates in metres along and across the approach.
-const hallPoint=(u,t)=>[-45+.57*u-.822*t,-45+.822*u+.57*t]
+const hallPoint=(u,t=0)=>[-45+.57*u-.822*t,-45+.822*u+.57*t]
 function hallGround(u,t){
  const [x,z]=hallPoint(u,t)
  return surface(hx+x,hz+z)
@@ -3496,6 +3496,23 @@ function buildVillage(){
   emblem(.44,.88,.44,1.53)
   for(const s of [-1,1])for(const [x,y,u,v] of [[0,.88,.1,1.04],[.1,1.04,0,1.35],[.1,1.04,.23,1.04],[.23,1.04,.23,1.46],[.23,1.46,.15,1.19],[.15,1.19,.23,1.13]])emblem(.44+s*x,y,.44+s*u,v)
  }
+ // Flags in the 2026 view only. Keep them separate from the 2010 video reference.
+ const flagStart=v.length
+ for(const sign of [-1,1]){
+  const u=sign*1.69,foot=hallPoint(u,0),bottom=moundY(u,0)
+  post(foot,.15,bottom-.27,bottom+.12,[.56,.56,.53])
+  post(foot,.037,bottom+.1,bottom+4.02,[.46,.49,.51])
+  post(foot,.052,bottom+4,bottom+4.09,[.82,.64,.25])
+  const stripes=sign<0?[[.99,.79,.055],[.02,.32,.78]]:[[.065,.06,.07],[.81,.055,.085]]
+  const cloth=(t,h)=>hallPoint(u+sign*t*1.32,.13*sin(t*8+sign*.4)*t+.14*t+.03*h*t)
+  for(let i=0;i<20;i++)for(let row=0;row<2;row++){
+   for(const [dx,dy] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+    const t=(i+dx)/20,h=row+dy
+    point(cloth(t,h),bottom+3.02+.43*h-.12*t+.038*t*sin(t*8),stripes[row],.92+.13*cos(t*8))
+   }
+  }
+ }
+ const flags=v.splice(flagStart)
  // Roadside details on Danyla Halytskoho, based on the parcel frontage.
  {
   const poles=[[-900.6,713],[-900.6,680],[-900.6,647],[-884,629]]
@@ -5096,7 +5113,7 @@ function buildVillage(){
   smallFace=false
  }
  // Group village geometry into 300 m blocks for distance culling.
- const groups=[],baseEnd=v.length/7,flat=new Float32Array(v.length+closeFaces.length)
+ const groups=[],baseEnd=v.length/7,flat=new Float32Array(v.length+closeFaces.length+flags.length)
  let cursor=0
  for(const [src,start,end] of [[v,0,roadCount*7],[v,roadCount*7,v.length],[closeFaces,0,closeFaces.length]]){
   const buckets=new Map(),cell=src===closeFaces?120:300
@@ -5110,9 +5127,10 @@ function buildVillage(){
    for(const n of b.ix)for(let k=n;k<n+21;k++)flat[cursor++]=src[k]
   }
  }
- localMesh={b:buf(flat),n:flat.length/7,roadCount,groups,baseEnd};clearGroves()
+ flat.set(flags,cursor)
+ localMesh={b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,baseEnd};clearGroves()
 }
-function drawVillage(){
+function drawVillage(showFlags){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
  if(!localMesh&&landPending)return
@@ -5131,6 +5149,7 @@ function drawVillage(){
      ?hypot(max(0,dx-60),max(0,dz-60))<facadeRange
      :hypot(dx,dz)<radius)triangles(t.start,t.n)
  }
+ if(showFlags&&hypot(X-hx+45,Z-hz+45)<radius)triangles(localMesh.flagStart,localMesh.flagCount)
  drawClose()
  fx.setFloat(objects,0)
 }
@@ -8172,7 +8191,7 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   epoch=null;return
  }
- drawVillage()
+ drawVillage(cleanToday||eraTime===today)
  if(clearance<(drawDistance.value==='long'?950:450)&&(localMesh||abs(X-hx)>1536||abs(Z-hz-280)>1536))drawGroves()
  if(clearance<34)drawGrass()
  drawCap(F,H*lens*.5)
