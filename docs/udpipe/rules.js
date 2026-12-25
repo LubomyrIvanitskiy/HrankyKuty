@@ -125,10 +125,6 @@ function replaceForms(text,side,raw=null){
   // Keep the offsets of the original UDPipe parse even when a marker is shorter.
   const subjects=side===1&&raw?dialectSubjects(text,meta):new Map()
   const terms=[...text.matchAll(/[\p{L}\p{M}]+(?:[’ʼ'‐-][\p{L}\p{M}]+)*/gu)]
-  // Only this standalone question has an attested feminine rendering.
-    if(side===1&&/^що[ \t]+будеш[ \t]+робити[?!.…]*$/iu.test(text)){
-      return {value:matchCase(text,'шо будеш робила')+text.slice(terms[2].index+terms[2][0].length),uncertain:[]}
-    }
   let value='',from=0
   const uncertain=new Set()
   for(let i=0;i<terms.length;i++){
@@ -285,6 +281,7 @@ function dialectSubjects(text,metadata){
   return changes
 }
 
+// Family usage also allows the infinitive for a general audience. Preserve it in reverse.
 // Periphrastic future. Limit participle-to-infinitive conversion to known stems.
 const futureForms=new Map()
 for(const [stem,inf] of [
