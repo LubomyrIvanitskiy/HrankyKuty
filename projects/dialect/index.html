@@ -75,7 +75,6 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
  .layers{width:min(90%,370px);margin:12px auto 0;font-size:14px}
 .layers div{display:flex;justify-content:space-between}
 .layers input{width:100%;display:block;margin:0;height:38px;padding:0;accent-color:var(--ink);cursor:pointer;touch-action:pan-y}
-.layers+.plate{margin-top:0}
 .person .outer{position:absolute;left:0;top:0}
 </style>
 <main id="top">
@@ -141,7 +140,7 @@ const bodyViews=[
 const clothingViews=[
  [['hk-315',450,171,129],['hk-294',539,300,220],
   ['58-2',439,330,346],['67-1',561,472,497],
-  ['226-1',466,800,803],['50-6',529,1228,1182],
+  ['226-1',466,800,803],
   ['50-1',437,1332,1310]],
  [['hk-263',453,54,90],['50-11',513,249,219],
   ['hk-360',385,437,452],['50-13',684,747,734],
@@ -149,8 +148,8 @@ const clothingViews=[
   ['hk-126',382,1215,1230]]
 ]
 const underViews=[
- [['50-12',456,407,395],['50-8',557,846,850],['50-6',446,1285,1250],['58-2',583,328,272]],
- [['50-12',414,392,396],['50-9',534,734,678],['50-6',370,1166,1163],['hk-263',462,45,96]]
+ [['50-12',456,407,395],['50-8',557,846,850],['50-6',446,1285,1250]],
+ [['50-12',414,392,396],['50-9',534,734,678],['50-6',370,1166,1163]]
 ]
 function drawAtlas(topic){
  const {rows,key}=topic
@@ -166,10 +165,10 @@ function drawAtlas(topic){
  if(clothing){
   const panel=document.createElement('div')
   panel.className='layers'
-  panel.innerHTML='<div><span>Верхній одяг</span><span>Спідня одежа</span></div><input type="range" min="0" max="100" value="0" aria-label="Прозорість верхнього одягу">'
+  panel.innerHTML='<div><span>Спідня одежа</span><span>Верхній одяг</span></div><input type="range" min="0" max="100" value="100" aria-label="Видимість верхнього одягу">'
   range=panel.querySelector('input')
-  if(new URLSearchParams(location.search).get('view')==='linen')range.value=100
-  plate.before(panel)
+  if(new URLSearchParams(location.search).get('view')==='linen')range.value=0
+  plate.after(panel)
  }
  function show(side){
   tabs.forEach((b,i)=>b.setAttribute('aria-pressed',i===side))
@@ -191,7 +190,7 @@ function drawAtlas(topic){
   let marks=views[side],height=1400
   const src=clothing?'../../docs/dialect/wear.webp':'../../docs/dialect/body.webp'
   const transform='translateX(-'+(side*50)+'%)'
-  const base=clothing?'<img src="../../docs/dialect/basewear.webp" alt="" style="transform:'+transform+'">':''
+  const base=clothing?'<img src="../../docs/dialect/basewear.webp?v=2" alt="" style="transform:'+transform+'">':''
   const portrait=
    '<div class="person">'+base+'<img class="outer" src="'+src+'" alt="'+tabs[side].textContent+'" style="transform:'+transform+'"></div>'
   plate.innerHTML=portrait
@@ -219,9 +218,9 @@ function drawAtlas(topic){
   let previous
   range.oninput=()=>{
    const value=range.valueAsNumber
-   outer.style.opacity=1-value/100
-   range.setAttribute('aria-valuetext',value+'% прозорості верхнього одягу')
-   const under=value>=50
+   outer.style.opacity=value/100
+   range.setAttribute('aria-valuetext',value+'% видимості верхнього одягу')
+   const under=value<50
    if(under!==previous){
     annotate(under?underViews[side]:views[side])
     previous=under
