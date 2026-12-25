@@ -177,11 +177,11 @@ directions[1].delete('суп')
 entry(1,'суп','зупу','NOUN',({row})=>row[5].includes('Case=Acc'))
 entry(1,'суп','зупа','NOUN',({row})=>row[5].includes('Case=Nom'))
 // Past-tense person markers. Match entire words and stop at clause boundaries.
-const personOf={м:'я',с:'ти',смо:'ми',сьмо:'ми',сти:'ви',сте:'ви',сьте:'ви'}
+const personOf={ям:'я',єс:'ти',м:'я',с:'ти',смо:'ми',сьмо:'ми',сти:'ви',сте:'ви',сьте:'ви'}
 const markerOf={я:'м',ти:'с',ми:'смо',ви:'сти'}
 const wordsRE=/[\p{L}\p{M}]+(?:[’ʼ'][\p{L}\p{M}]+)*/gu
 function personMarkers(text){
-  return text.replace(/[\p{L}\p{M}ʼ’' \t\u00a0‑-]+/gu,(clause,offset)=>{
+  return text.replace(/(?<![\p{L}ʼ’'])сти[ \t]*\(сте\)/giu,'сти').replace(/[\p{L}\p{M}ʼ’' \t\u00a0‑-]+/gu,(clause,offset)=>{
     const tokens=[...clause.matchAll(wordsRE)]
     const words=tokens.map(t=>key(t[0]))
     const edits=[]
@@ -195,7 +195,7 @@ function personMarkers(text){
       const k=i+Number(cond&&!joined)
       let mark=joined?.[1]||words[k]
       let end=k
-      if(mark==='с'&&words[k+1]==='ти'&&words.slice(k+2,k+7).some(w=>/ли(ся|сь)?$/.test(w))){
+      if(mark==='с'&&words[k+1]==='ти'&&[words[k-1],...words.slice(k+2,k+7)].some(w=>/ли(ся|сь)?$/.test(w))){
         mark='сти'
         end++
       }
@@ -206,6 +206,10 @@ function personMarkers(text){
       let v=end+1
       while(v<=end+4&&['не','сі','ся','вже','уже','ще','там','так','дуже','го','му','то',pron].includes(words[v]))v++
       const suffix=!cond&&past(words[i-1])&&!past(words[v])
+      if(['ям','єс'].includes(mark)){
+        // ям also occurs as a noun. Do not read it as a marker before a verb.
+        if((tokens[i][0]==='ЄС'&&tokens[i-1]?.[0]!==tokens[i-1]?.[0].toUpperCase())||!suffix||!/(?:в|с|г)$/.test(words[i-1])||['він','ти','хтось','той','вона'].includes(words[i-2])&&words[i-2]!==pron)continue
+      }
       if(!suffix&&!past(words[v]))continue
       if(!cond&&['с','м'].includes(mark)&&/\d\s*$/u.test(text.slice(0,offset+tokens[i].index)))continue
       const prev=words[i-1]
@@ -213,8 +217,9 @@ function personMarkers(text){
       if(i>0&&/[-‑]$/.test(clause.slice(0,tokens[i].index))&&!suffix&&
         !['шо','що','коли','вже','уже','як','так','де','чо','чому','би'].includes(prev))continue
       if(suffix){
-        if(!explicit&&words[i-2]!==pron)edit(i-1,i,pron+' '+words[i-1])
-        else edit(i,i,'')
+        const first=words[i-2]==='не'?i-2:i-1
+        if(!explicit&&words[first-1]!==pron)edit(first,end,pron+' '+words.slice(first,i).join(' '))
+        else edit(i,end,'')
       }else if(cond&&['вже','уже'].includes(prev)&&!explicit){
         edit(i-1,end,pron+' б уже')
       }else if(cond&&i===0&&pron==='ви'&&words[v]==='знали'){
@@ -256,6 +261,19 @@ function dialectSubjects(text,metadata){
       if(cond)changes.set(start,{end:start+src.length,result:matchCase(src,lead+'би '+marker)})
       else if(lead||['що','чому','де','коли','як','кого','куди','вже','уже','чи','звідки','чого'].includes(prior))
         changes.set(start,{end:start+src.length,result:matchCase(src,lead+marker)})
+      else if(+row[0]===1&&!head[5].includes('Reflex=Yes')&&!/(ся|сь)$/i.test(head[1])){
+        const tail=text.slice(start+src.length)
+        const adjacent=tail.match(/^[ \t]+(не[ \t]+)?([\p{L}’ʼ']+)/iu)
+        if(!adjacent||adjacent[2]!==head[1]||sentence.some(r=>/^(би|б)$/i.test(r[1])))return src
+        const verb=key(head[1])
+        if(!/(?:ли|ла|в|ніс|міг|біг)$/.test(verb))return src
+        const suffix=head[5].includes('Gender=Masc')?({я:'ям',ти:'єс'}[pron]||marker):marker
+        const forms=directions[1].get(verb)
+        if(forms?.some(c=>c.tag))return src
+        const local=forms?.[0].dst||verb
+        const phrase=(adjacent[1]?'не ':'')+local+' '+suffix
+        changes.set(start,{end:start+src.length+adjacent[0].length,result:matchCase(src,phrase)})
+      }
       return src
     })
   return changes

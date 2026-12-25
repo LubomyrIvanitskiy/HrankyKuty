@@ -1,5 +1,5 @@
 // UDPipe Ukrainian-IU UD 2.5
-const examples = [["Шо с ти робили їсти, Ганно?","Вже би м була їхала.","Нігди під ноги сі не диве.","Вже сти сі змучили?","Вони сі друт.","Нім я сі подивила.","Пішов з вуйком рибу лапати.","Нині зимно."],["Що ви робили їсти, Ганно?","Я б уже була їхала.","Пішов із дядьком ловити рибу.","Ви вже змучилися?","Вони б’ються.","Ніколи під ноги не дивиться.","Сьогодні холодно.","Він живе тут.","Живе дерево."]]
+const examples = [["Шо с ти робили їсти, Ганно?","Вже би м була їхала.","Нігди під ноги сі не диве.","Вже сти сі змучили?","Вони сі друт.","Нім я сі подивила.","Пішов з вуйком рибу лапати.","Нині зимно.","Пив ям. Пив єс. Пили сти. Пили смо."],["Що ви робили їсти, Ганно?","Я б уже була їхала.","Пішов із дядьком ловити рибу.","Ви вже змучилися?","Вони б’ються.","Ніколи під ноги не дивиться.","Сьогодні холодно.","Він живе тут.","Живе дерево.","Я пив. Ти пив. Ви пили. Ми пили."]]
 const samples = [
   [
     "Що ви робили їсти, Ганно?",
@@ -32,6 +32,10 @@ const samples = [
   [
     "Сьогодні холодно.",
     "# newdoc\n# newpar\n# sent_id = 1\n# text = Сьогодні холодно.\n1\tСьогодні\tсьогодні\tADV\tR\t_\t2\tadvmod\t_\t_\n2\tхолодно\tхолодно\tADV\tRp\tDegree=Pos\t0\troot\t_\tSpaceAfter=No\n3\t.\t.\tPUNCT\tU\t_\t2\tpunct\t_\tSpacesAfter=\\n\n\n"
+  ],
+  [
+    "Я пив. Ти пив. Ви пили. Ми пили.",
+    "# newdoc\n# newpar\n# sent_id = 1\n# text = Я пив.\n1\tЯ\tя\tPRON\tPp-1-ysnn\tAnimacy=Anim|Case=Nom|Number=Sing|Person=1|PronType=Prs\t2\tnsubj\t_\t_\n2\tпив\tпити\tVERB\tVmpis-sm\tAspect=Imp|Gender=Masc|Mood=Ind|Number=Sing|Tense=Past|VerbForm=Fin\t0\troot\t_\tSpaceAfter=No\n3\t.\t.\tPUNCT\tU\t_\t2\tpunct\t_\t_\n\n# sent_id = 2\n# text = Ти пив.\n1\tТи\tти\tPRON\tPp-2-ysnn\tAnimacy=Anim|Case=Nom|Number=Sing|Person=2|PronType=Prs\t2\tnsubj\t_\t_\n2\tпив\tпити\tVERB\tVmpis-sm\tAspect=Imp|Gender=Masc|Mood=Ind|Number=Sing|Tense=Past|VerbForm=Fin\t0\troot\t_\tSpaceAfter=No\n3\t.\t.\tPUNCT\tU\t_\t2\tpunct\t_\t_\n\n# sent_id = 3\n# text = Ви пили.\n1\tВи\tви\tPRON\tPp-2-ypnn\tAnimacy=Anim|Case=Nom|Number=Plur|Person=2|PronType=Prs\t2\tnsubj\t_\t_\n2\tпили\tпити\tVERB\tVmeis-p\tAspect=Perf|Mood=Ind|Number=Plur|Tense=Past|VerbForm=Fin\t0\troot\t_\tSpaceAfter=No\n3\t.\t.\tPUNCT\tU\t_\t2\tpunct\t_\t_\n\n# sent_id = 4\n# text = Ми пили.\n1\tМи\tми\tPRON\tPp-1-ypnn\tAnimacy=Anim|Case=Nom|Number=Plur|Person=1|PronType=Prs\t2\tnsubj\t_\t_\n2\tпили\tпити\tVERB\tVmpis-p\tAspect=Imp|Mood=Ind|Number=Plur|Tense=Past|VerbForm=Fin\t0\troot\t_\tSpaceAfter=No\n3\t.\t.\tPUNCT\tU\t_\t2\tpunct\t_\tSpacesAfter=\\n\n\n"
   ],
   [
     "Він живе тут.",

@@ -51,3 +51,15 @@ for(const [local,uk] of [
 ])assert.equal(preprocess(local,0),uk,local)
 assert.equal(translate('Я б уже була їхала.',1),'Вже би м була їхала.')
 assert.equal(translate('Що ви робили їсти, Ганно?',1),'Шо сти робили їсти, Ганно?')
+const drink='Пив ям. Пив єс. Пили сти. Пили смо.'
+const standard='Я пив. Ти пив. Ви пили. Ми пили.'
+assert.equal(translate(drink),standard)
+assert.equal(translate(standard,1),drink)
+for(const [d,u] of [
+  ['пив ям, пив єс, пили сти(сте), пили смо','я пив, ти пив, ви пили, ми пили'],
+  ['Пили сте?','Ви пили?'],['Пили с ти?','Ви пили?'],
+  ['Пив-ям воду.','Я пив воду.'],['Не пив єс?','Ти не пив?'],
+  ['Я пив ям.','Я пив.'],['Багато ям на дорозі.','Багато ям на дорозі.'],
+  ['Дві ями.','Дві ями.'],['Ми не пили смо.','Ми не пили.']
+])assert.equal(preprocess(d,0),u,d)
+assert.equal(preprocess('Він підтримав ЄС.',0),'Він підтримав ЄС.')
