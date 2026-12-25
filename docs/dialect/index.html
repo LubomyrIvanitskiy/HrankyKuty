@@ -68,18 +68,14 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 #anatomy .pin[aria-pressed=true]{font-weight:bold;color:var(--ink);text-decoration-thickness:2px}
 #anatomy output{display:block;border-top:1px solid var(--line);margin:12px 14px 0;padding:12px 0 0;font-size:16px}
 #anatomy output b{font:22px Georgia;color:var(--rust)}
-#anatomy .detail{aspect-ratio:1;width:min(92%,340px)}
-.detail .person{inset:0}
+#anatomy .detail{aspect-ratio:100/62;width:min(100%,540px)}
+.detail .person{inset:0 19%}
 .detail img{height:200%}
-#anatomy .spot{position:absolute;width:44px;height:44px;padding:0;transform:translate(-50%,-50%);display:grid;place-items:center}
-.spot span,.terms i{display:inline-grid;place-items:center;font:600 13px system-ui;border-radius:50%;width:24px;height:24px;color:white;background:var(--rust)}
-.spot span{border:2px solid white;box-shadow:0 1px 5px #4226}
+#anatomy .detail .pin{background:#fffcf4eb;border-radius:12px;min-height:36px;width:23%;font-size:clamp(13px,4.35cqw,21px)}
 .terms:empty{display:none}
 .terms{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:12px auto 0;padding:0 8px;max-width:490px}
 #anatomy .terms button{display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:18px;font:18px Georgia,serif}
-#anatomy .terms button[aria-pressed=true],.spot[aria-pressed=true] span{background:var(--ink);color:white}
-.terms [aria-pressed=true] i{background:white;color:var(--ink)}
-.spot[aria-pressed=true] span{transform:scale(1.22)}
+#anatomy .terms button[aria-pressed=true]{background:var(--ink);color:white}
 </style>
 <main id="top">
 <nav><a href="../">← Гранки-Кути</a><span>Говірка</span></nav>
@@ -2961,6 +2957,15 @@ const topics = [
     "meaning": "дорікати",
     "example": "",
     "source": "check"
+   },
+   {
+    "id": "local-vaniaga",
+    "word": "ваняга",
+    "meaning": "гівно",
+    "lookup": [
+     "воняга"
+    ],
+    "source": "local"
    }
   ]
  },
@@ -4409,13 +4414,13 @@ const views=[
   ['38-4',546,416,460],['133-1',481,480,524],['38-5',317,749,910]],
  [['hk-523',363,260,214],['38-6',530,458,430],['hk-146',439,647,610],['hk-581',563,660,635],['local-hair',477,82,77]]
 ]
-// Positions are percentages within each quadrant of details.webp.
-const closeups=[
- [['local-hair',15,10,43,12],['38-2',84,20,61,28],['38-3',14,43,36,41],['hk-464',83,48,53,46]],
- [['38-4',59,51],['133-1',46,67]],
- [['38-5',31,9,51,6],['hk-445',9,49,22,39]]
-]
-const related=[['local-hair','264-1','hk-518'],[]]
+// Same label layout as the full figures, in a 1000 × 620 frame.
+views.push(
+ [['133-1',476,418,465],['38-4',560,313,277]],
+ [['local-hair',457,77,72],['38-2',566,179,140],['38-3',419,235,277],['hk-464',510,282,339]],
+ [['hk-445',327,239,309],['38-5',511,42,78]]
+)
+const related=['local-hair','264-1','hk-518']
 function drawBody(rows){
  const figure=document.createElement('figure')
  figure.id='anatomy'
@@ -4443,41 +4448,25 @@ function drawBody(rows){
    btn.setAttribute('aria-pressed','false')
    btn.onclick=()=>selected(id)
   }
-  out.textContent=side>=2?'Натисни на цифру або слово.':'Натисни на слово, щоб побачити значення.'
-  if(side>=2){
-   plate.innerHTML='<div class="person"><img src="details.webp" alt="'+tabs[side].textContent+'" style="transform:translate('+(-50*(quadrant%2))+'%,'+(-50*Math.floor(quadrant/2))+'%)"></div>'
-  }
-  const list=side>=2?closeups[quadrant]:related[side].map(id=>[id])
-  if(list.some(item=>item.length===5)){
-   plate.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 100 100">'+list.map(([,x,y,u,v])=>'<path stroke="#903928" stroke-width=".6" d="M'+x+' '+y+'L'+u+' '+v+'"/>').join('')+'</svg>')
-  }
-  list.forEach(([id,x,y],i)=>{
-   const row=rows.find(r=>r.id===id),term=document.createElement('button')
+  if(side===0)for(const id of related){
+   const term=document.createElement('button')
    bind(term,id)
-   if(x!=null){
-    const spot=document.createElement('button')
-    bind(spot,id)
-    spot.setAttribute('aria-label',accent(row.word))
-    spot.className='spot'
-    spot.style.left=x+'%'
-    spot.style.top=y+'%'
-    spot.innerHTML='<span>'+(i+1)+'</span>'
-    plate.append(spot)
-    term.innerHTML='<i aria-hidden="true">'+(i+1)+'</i>'
-   }
-   term.append(accent(row.word))
+   term.textContent=accent(rows.find(r=>r.id===id).word)
    terms.append(term)
-  })
-  if(side>=2)return
-  const marks=views[side]
-  plate.innerHTML='<div class="person"><img src="body.webp" alt="Постать людини '+(side?'зі спини':'спереду')+'" style="transform:translateX(-'+(side*50)+'%)"></div>'+
-   '<svg aria-hidden="true" viewBox="0 0 1000 1400">'+marks.map(([,x,y,h],i)=>
-    '<g stroke="#a65a38"><path fill="none" stroke-width="3" d="M'+(i%2?748:252)+' '+h+' L'+(i%2?703:297)+' '+h+' L'+x+' '+y+'"/><circle cx="'+x+'" cy="'+y+'" r="10" stroke="white" stroke-width="3" fill="#a65a38"/></g>').join('')+'</svg>'
+  }
+  const marks=views[side],detail=side>=2,height=detail?620:1400
+  const src=detail?'details.webp':'body.webp'
+  const transform=detail?'translate('+(-50*(quadrant%2))+'%,'+(-50*Math.floor(quadrant/2))+'%)':'translateX(-'+(side*50)+'%)'
+  plate.innerHTML='<div class="person"><img src="'+src+'" alt="'+tabs[side].textContent+'" style="transform:'+transform+'"></div>'+
+   '<svg aria-hidden="true" viewBox="0 0 1000 '+height+'">'+marks.map(([,x,y,h],i)=>{
+    const start=detail?225:252
+    return '<g stroke="#a65a38"><path fill="none" stroke-width="3" d="M'+(i%2?1000-start:start)+' '+h+' L'+(i%2?703:297)+' '+h+' L'+x+' '+y+'"/><circle cx="'+x+'" cy="'+y+'" r="10" stroke="white" stroke-width="3" fill="#a65a38"/></g>'
+   }).join('')+'</svg>'
   out.textContent='Натисни на слово, щоб побачити значення.'
   marks.forEach(([id,x,y,h],i)=>{
    const row=rows.find(r=>r.id===id),btn=document.createElement('button')
    btn.className='pin'
-   btn.style.cssText=(i%2?'right':'left')+':0;top:'+h/14+'%'
+   btn.style.cssText=(i%2?'right':'left')+':0;top:'+h*100/height+'%'
    btn.textContent=accent(row.word)
    bind(btn,id)
    plate.append(btn)
@@ -4486,6 +4475,47 @@ function drawBody(rows){
  tabs.forEach((b,i)=>b.onclick=()=>show(i))
  show(0)
  content.querySelector('.bar').after(figure)
+}
+// Keep literal matches first. Compare spellings only against words and variants.
+const index=topics.flatMap(t=>t.rows.map(r=>{
+ const names=normal([r.word,r.variant,...(r.lookup||[])].join(' ')).split(/[^а-яіїєґa-z0-9]+/u).filter(Boolean)
+ const text=normal([r.word,r.meaning,r.example,r.variant,r.note,...(r.lookup||[]),t.title].join(' '))
+ return {t,r,names,text}
+}))
+function distance(a,b){
+ // Insertion, deletion, substitution and swapping adjacent letters.
+ let prev=Array.from({length:b.length+1},(_,i)=>i),older
+ for(let i=1;i<=a.length;i++){
+  const row=[i]
+  for(let j=1;j<=b.length;j++){
+   const x=a[i-1],y=b[j-1]
+   const cost=x===y?0:['яє','еє','іи','ао','гґ','ії'].some(pair=>pair.includes(x)&&pair.includes(y))?0.5:1
+   row[j]=Math.min(prev[j]+1,row[j-1]+1,prev[j-1]+cost)
+   if(i>1&&j>1&&x===b[j-2]&&y===a[i-2])row[j]=Math.min(row[j],older[j-2]+1)
+  }
+  older=prev
+  prev=row
+ }
+ return prev[b.length]
+}
+function search(q){
+ const direct=[],similar=[]
+ const limit=q.length<4?0:q.length<6?1:q.length<9?2:3
+ for(const item of index){
+  const {names,text,r}=item
+  if(text.includes(q)){
+   const rank=normal(r.word)===q?0:names.includes(q)?1:names.some(w=>w.startsWith(q))?2:normal(r.meaning)===q?3:4
+   direct.push({...item,rank})
+  }else if(limit&&q.length<=40&&!q.includes(' ')){
+   let rank=Infinity
+   for(const w of names)if(Math.abs(w.length-q.length)<=limit)rank=Math.min(rank,distance(q,w))
+   if(rank<=limit)similar.push({...item,rank})
+  }
+ }
+ const byRank=(a,b)=>a.rank-b.rank
+ direct.sort(byRank)
+ if(direct.some(item=>item.rank<=1)||direct.length>8)return direct
+ return direct.concat(similar.sort(byRank).slice(0,6).map(item=>({...item,near:true})))
 }
 function render(){
  const q=normal(input.value),topic=topics.find(t=>'#'+t.key===location.hash)
@@ -4498,8 +4528,13 @@ function render(){
   return
  }
  const found=[]
- for(const t of topics)for(const r of t.rows){
-  if(q?!normal([r.word,r.meaning,r.example,r.variant,r.note,...(r.lookup||[]),t.title].join(' ')).includes(q):t!==topic)continue
+ const hits=q?search(q):index.filter(item=>item.t===topic)
+ let near=false
+ for(const {t,r,near:approx} of hits){
+  if(approx&&!near){
+   near=true
+   if(found.length)found.push(bar('Схожі слова',hits.length-found.length))
+  }
   const label=q?'<a href="#'+t.key+'">'+t.title+'</a> · ':''
   found.push('<article><h3 class="word">'+display(r.word)+'</h3><p>'+display(r.meaning)+'</p>'+
    (r.example?'<blockquote>'+display(r.example)+'</blockquote>':'')+
@@ -4507,7 +4542,7 @@ function render(){
    (r.note?'<p>'+display(r.note)+'</p>':'')+
    '<small>'+label+(r.source==='local'?'Уточнення Любомира':r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':''))+'</small></article>')
  }
- content.innerHTML=bar(q?'Усі збіги':topic.title,found.length)+'<p class="note">'+(found.length?'Наголос показано там, де його позначили в записі.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
+ content.innerHTML=bar(q?(hits[0]?.near?'Схожі слова':'Результати пошуку'):topic.title,hits.length)+'<p class="note">'+(found.length?'Наголос показано там, де його позначили в записі.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
  if(!q&&topic.key==='body'){
   drawBody(topic.rows)
   content.insertAdjacentHTML('beforeend','<p><a href="#health">Здоров’я й самопочуття →</a> · <a href="#verbs">Дії та рух →</a></p>')
@@ -4518,6 +4553,7 @@ window.addEventListener('hashchange',reset)
 el('#back').onclick=e=>{e.preventDefault();if(location.hash)location.hash='';else reset()}
 el('#up').onclick=e=>{e.preventDefault();scrollTo(0,0)}
 content.onclick=e=>{const a=e.target.closest('a');if(a&&a.hash===location.hash)reset()}
+input.value=new URLSearchParams(location.search).get('q')||''
 input.oninput=render
 render()
 </script>

@@ -2860,6 +2860,15 @@ const topics = [
     "meaning": "дорікати",
     "example": "",
     "source": "check"
+   },
+   {
+    "id": "local-vaniaga",
+    "word": "ваняга",
+    "meaning": "гівно",
+    "lookup": [
+     "воняга"
+    ],
+    "source": "local"
    }
   ]
  },
