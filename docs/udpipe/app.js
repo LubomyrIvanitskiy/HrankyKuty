@@ -48,13 +48,14 @@ function render(raw,container){
   add(details,'summary','Дані моделі у форматі CoNLL-U')
   add(details,'pre',raw)
 }
-const saved=new Map(samples.map(([,value,raw])=>[value,raw]))
+const saved=new Map(samples)
+let side=0,last=null
 let worker,pending,ready=false,stage=''
 const elapsed=t=>Math.round(performance.now()-t)
 function finish(){
   pending=null
-  go.disabled=input.readOnly=false
-  go.textContent='Розібрати'
+  $('swap').disabled=go.disabled=input.readOnly=false
+  go.textContent='Перекласти'
   for(const b of $('examples').children)b.disabled=false
 }
 function fail(message){
@@ -71,8 +72,31 @@ function dispatch(){
   worker.postMessage(pending.value)
 }
 function display(request,raw,fromSample){
-  if(request.changes.length)add(results,'p','Перед розбором: '+request.changes.join(' · '))
-  render(raw,results)
+  const output=request.output||replaceForms(request.value,side,raw)
+  // If POS resolved a dialect word, show the analysis of the actual translation.
+  if(!side&&!request.output&&output.value!==request.value){
+    request.output=output
+    request.value=output.value
+    if(saved.has(request.value))return display(request,saved.get(request.value),fromSample)
+    prepare()
+    dispatch()
+    return
+  }
+  last=output.value
+  const box=add(results,'div','','output')
+  const header=add(box,'div','','line')
+  add(header,'strong',$('to').textContent)
+  const copy=add(header,'button','Копіювати')
+  copy.onclick=async()=>{
+    try{await navigator.clipboard.writeText(output.value);copy.textContent='Скопійовано'}
+    catch{const range=document.createRange();range.selectNodeContents(answer);getSelection().removeAllRanges();getSelection().addRange(range);copy.textContent='Текст виділено'}
+  }
+  const answer=add(box,'h2',output.value)
+  if(output.value===request.text)add(box,'p','Надійних замін не знайдено.')
+  if(output.uncertain.length)add(box,'p','Залишено без змін через контекст або неоднозначність — '+output.uncertain.join(', ')+'.')
+  const details=add(results,'details')
+  add(details,'summary',side?'Розбір українського оригіналу':'Розбір українського перекладу')
+  render(raw,details)
   info.textContent=fromSample?'Збережений розбір UDPipe.':'Від натискання до результату · '+elapsed(request.start)+' мс.'
   finish()
 }
@@ -100,9 +124,10 @@ function run(){
   if(!text||pending)return
   const start=performance.now()
   results.replaceChildren()
-  pending={start,...normalizeDialect(text)}
+  last=null
+  pending={start,text,value:preprocess(text,side)}
   if(saved.has(pending.value))return display(pending,saved.get(pending.value),true)
-  go.disabled=input.readOnly=true
+  $('swap').disabled=go.disabled=input.readOnly=true
   for(const b of $('examples').children)b.disabled=true
   go.textContent='Обробка…'
   info.textContent=stage
@@ -111,15 +136,32 @@ function run(){
 }
 input.form.onsubmit=e=>{e.preventDefault();run()}
 input.oninput=()=>{
+  last=null
   results.replaceChildren()
-  if(input.value.trim()&&!saved.has(normalizeDialect(input.value.trim()).value))prepare()
+  if(input.value.trim()&&!saved.has(preprocess(input.value.trim(),side)))prepare()
   info.textContent=stage||'Приклади готові.'
 }
-for(const [s] of samples){
-  const b=add($('examples'),'button',s)
-  b.type='button'
-  b.onclick=()=>{input.value=s;run()}
+function examplesForSide(){
+  $('examples').replaceChildren()
+  for(const s of examples[side]){
+    const b=add($('examples'),'button',s)
+    b.type='button'
+    b.onclick=()=>{input.value=s;run()}
+  }
 }
+$('swap').onclick=()=>{
+  const initial=examples[side].indexOf(input.value)
+  side=1-side
+  $('from').textContent=side?'Українська':'Гранки-Кути'
+  $('to').textContent=side?'Гранки-Кути':'Українська'
+  if(last!==null)input.value=last
+  else if(initial!==-1)input.value=examples[side][0]
+  last=null
+  results.replaceChildren()
+  info.textContent=stage||'Приклади готові.'
+  examplesForSide()
+}
+examplesForSide()
 // Warm up returning visitors without fetching a new model for sample-only visits.
 if('caches' in window)caches.has('alivo-uk-iu-v1').then(async exists=>{
   if(exists&&(await (await caches.open('alivo-uk-iu-v1')).keys()).length)prepare()

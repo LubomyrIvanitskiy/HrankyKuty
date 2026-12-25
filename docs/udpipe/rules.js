@@ -1,7 +1,7 @@
 // Only move сі next to a known verb within a short, unambiguous phrase.
 function normalizeDialect(text){
   const forms={
-    'друт':'друться','друть':'друться','деруть':'деруться','диве':'дивиться',
+    'друт':'б’ються','друть':'б’ються','деруть':'б’ються','диве':'дивиться',
     'вдіниш':'вдягнешся','дивлю':'дивлюся','дивиш':'дивишся','дивить':'дивиться',
     'дивила':'дивилася','дивив':'дивився','дивили':'дивилися','подивила':'подивилася',
     'подивив':'подивився','забив':'забився','забила':'забилася','змучили':'змучилися',
@@ -25,3 +25,144 @@ function normalizeDialect(text){
   })
   return {value,changes}
 }
+
+// Index exact surface forms, never apply a suffix to an arbitrary stem.
+const key=s=>s.toLowerCase().replace(/[ʼ']/g,'’').replace(/\u0301/g,'').replace(/\s+/g,' ')
+const matchCase=(s,t)=>s===s.toUpperCase()&&s.length>1?t.toUpperCase():s[0]===s[0].toUpperCase()?t[0].toUpperCase()+t.slice(1):t
+const directions=[new Map(),new Map()]
+function entry(side,src,dst,tag='',test=null){
+  const map=directions[side], k=key(src)
+  if(!map.has(k))map.set(k,[])
+  map.get(k).push({dst,tag,test})
+}
+function both(d,u){entry(0,d,u);entry(1,u,d)}
+// Phrase matches win over individual words and preserve the family's word order.
+for(const [d,u] of [
+  ['вже сти сі змучили','ви вже змучилися'],['сти сі змучили','ви змучилися'],
+  ['з вуйком рибу лапати','із дядьком ловити рибу'],
+  ['рибу лапати','ловити рибу'],['дрисі','бийся'],
+  ['аливо','та де там'],['нім я','поки я'],['нім ти','поки ти'],
+  ['захєкавсі','задихався'],
+  ['файно','гарно'],['дєкую','дякую'],['тре','треба'],['злапати','зловити'],
+  ['вочі','очі'],['вока','ока'],['воком','оком'],['вочима','очима'],
+  ['вочах','очах'],['мештах','туфлях'],['мештами','туфлями'],
+  ['мештів','туфель'],['вогірки','огірки'],['япка','яблука'],['япком','яблуком'],
+  ['п’єть','п’ять'],['десіть','десять'],['штири','чотири'],
+  ['взєв','взяв'],
+])both(d,u)
+for(const [d,u] of pairs)both(d,u)
+for(const [d,u,endings] of [
+  ['вуйк','дядьк','о а у ові ом и ів ам ами ах'],
+  ['виді','бачи','в ла ли ло'],
+  ['вздрі','побачи','ла ли ло'],
+  ['ровер','велосипед','а у ом і и ів ам ами ах'],
+  ['когут','півн','а:я у:ю ом:ем и:і ів ам:ям ами:ями ах:ях'],
+  ['портк','штан','и ів ам ами ах'],
+  ['бульб','картопл','и:і у:ю і ою:ею'],
+  ['забавк','іграшк','и у ою ам ами ах'],
+  ['пательн','сковорідк','і:и ю:у ею:ою'],
+  ['цьотк','тітк','и у ою ам ами ах'],
+  ['шипк','шапк','и у ою ам ами ах'],
+  ['фляшк','пляшк','и у ою ам ами ах'],
+  ['лапа','лов','ти:ити в:ив ла:ила ли:или ло:ило ю:лю є:ить єш:иш ють:лять ємо:имо єте:ите й:и йте:іть'],
+  ['злапа','злов','в:ив ла:ила ли:или ло:ило й:и йте:іть']
+]){
+  for(const spec of endings.split(' ')){
+    const [a,b=a]=spec.split(':')
+    both(d+a,u+b)
+  }
+}
+entry(0,'дупіру','щойно');entry(0,'нинька','сьогодні');entry(0,'ниньки','сьогодні');entry(0,'мешти','туфлі')
+entry(0,'нігди','ніколи')
+entry(0,'ніґди','ніколи')
+entry(0,'нікди','ніколи')
+entry(0,'ном я','поки я')
+entry(0,'тута','тут')
+entry(0,'зупу','суп')
+entry(0,'зупи','супу')
+both('зупою','супом')
+entry(1,'із дядьком','з вуйком')
+entry(0,'вже ви змучилися','ви вже змучилися')
+entry(1,'з дядьком ловити рибу','з вуйком рибу лапати')
+entry(1,'ніколи','нігди','ADV',({sentence})=>sentence.some(r=>r[5].includes('Tense=Pres'))&&!sentence.some(r=>/Tense=Fut/.test(r[5])||/^(вже|уже)$/i.test(r[1])))
+for(const [d,u,tag] of [
+  ['ту','тут','ADV'],['жиє','живе','VERB'],['му','йому','PRON'],
+  ['го','його','PRON'],['ми','мені','PRON'],['ти','тобі','PRON'],
+  
+]){
+  if(!['ми','ти'].includes(d))entry(0,d,u,tag)
+  entry(1,u,d,tag)
+}
+for(const [u,d] of Object.entries({
+  'б’ються':'друт','дивиться':'диве','дивлюся':'дивлю','дивишся':'дивиш',
+  'дивилася':'дивила','дивилися':'дивили','дивився':'дивив',
+  'подивилася':'подивила','подивився':'подивив','вдягнешся':'вдіниш',
+  'змучилися':'змучили','змучився':'змучив','змучилася':'змучила',
+  'миється':'миє','миються':'миють','сміється':'сміє','сміються':'сміють',
+  'вчиться':'вчить','вчуся':'вчу','забився':'забив','забилася':'забила'
+})){
+  entry(1,'не '+u,'сі не '+d)
+  entry(1,u,'сі '+d)
+}
+// Align only exact tokens. Missing or conflicting POS evidence leaves a form alone.
+function tags(text,raw){
+  const out=new Map()
+  let from=0
+  for(const block of raw.trim().split(/\n\s*\n/)){
+    const sentence=block.split('\n').filter(l=>/^\d+\t/.test(l)).map(l=>l.split('\t'))
+    for(const row of sentence){
+      const p=text.indexOf(row[1],from)
+      if(p<0)continue
+      out.set(p,{row,sentence})
+      from=p+row[1].length
+    }
+  }
+  return out
+}
+function replaceForms(text,side,raw=null){
+  const map=directions[side],meta=raw?tags(text,raw):null
+  const terms=[...text.matchAll(/[\p{L}\p{M}]+(?:[’ʼ'‐-][\p{L}\p{M}]+)*/gu)]
+  let value='',from=0
+  const uncertain=new Set()
+  for(let i=0;i<terms.length;i++){
+    const start=terms[i].index
+    for(let j=Math.min(terms.length-1,i+4);j>=i;j--){
+      const end=terms[j].index+terms[j][0].length
+      const src=text.slice(start,end)
+      if(/[\r\n]/.test(src))continue
+      const list=map.get(key(src))
+      if(!list)continue
+      const conditional=list.some(c=>c.tag)
+      if(side===0&&conditional!==!!meta)break
+      const analysis=meta?.get(start)
+      const candidates=list.filter(c=>!c.tag||(analysis?.row[3]===c.tag&&(!c.test||c.test(analysis))))
+      const first=candidates[0]
+      if(!first||conditional&&new Set(candidates.map(c=>c.dst)).size>1){
+        if(conditional)uncertain.add(src)
+        break
+      }
+      value+=text.slice(from,start)+matchCase(src,first.dst)
+      from=end
+      i=j
+      break
+    }
+  }
+  return {value:value+text.slice(from),uncertain:[...uncertain]}
+}
+function preprocess(text,side){
+  if(side===1)return text
+  return replaceForms(normalizeDialect(text).value,0).value
+}
+
+// Inflections with the same spelling need a case decision.
+directions[1].delete('картоплі')
+for(const [caseName,form] of [['Gen','бульби'],['Loc','бульбі'],['Dat','бульбі']]){
+  entry(1,'картоплі',form,'NOUN',({row})=>row[5].includes('Case='+caseName))
+}
+for(const [d,u] of [['я му казала','я йому казала'],['я му казав','я йому казав'],['не бий го','не бий його']])both(d,u)
+entry(0,'ту','тут','DET',({row,sentence})=>sentence.some(r=>r[3]==='VERB')&&!sentence.some(r=>r[0]===row[6]&&['NOUN','PROPN','ADJ'].includes(r[3]))&&
+  !sentence.some(r=>Number(r[0])>Number(row[0])&&/Case=Acc/.test(r[5])&&/Gender=Fem/.test(r[5])))
+// Where the source case is ambiguous, do not guess from the spelling.
+directions[1].delete('суп')
+entry(1,'суп','зупу','NOUN',({row})=>row[5].includes('Case=Acc'))
+entry(1,'суп','зупа','NOUN',({row})=>row[5].includes('Case=Nom'))

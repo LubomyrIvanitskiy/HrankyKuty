@@ -1,0 +1,30 @@
+// Run with node projects/dialect/test-translation.cjs. No network or model needed.
+const {readFileSync}=require('node:fs')
+const path=require('node:path')
+const assert=require('node:assert/strict')
+const vm=require('node:vm')
+const source=['lexicon','rules','samples'].map(file=>readFileSync(path.join(__dirname,'../../docs/udpipe',file+'.js'),'utf8')).join('\n')
+const {examples,samples,preprocess,replaceForms}=vm.runInNewContext(source+'\n;({examples,samples,preprocess,replaceForms})')
+const parsed=new Map(samples)
+function translate(s,side=0){
+  const value=preprocess(s,side)
+  assert(parsed.has(value),'Refresh saved parse for '+value)
+  return replaceForms(value,side,parsed.get(value)).value
+}
+for(const [side,list] of examples.entries())for(const s of list)translate(s,side)
+for(const [d,u] of [
+  ['Нігди під ноги сі не диве.','Ніколи під ноги не дивиться.'],
+  ['Вони сі друт.','Вони б’ються.'],
+  ['Вже сти сі змучили?','Ви вже змучилися?'],
+  ['Пішов з вуйком рибу лапати.','Пішов із дядьком ловити рибу.'],
+  ['Нині зимно.','Сьогодні холодно.']
+]){
+  assert.equal(translate(d),u)
+  assert.equal(translate(u,1),d)
+}
+assert.equal(translate('Живе дерево.',1),'Живе дерево.')
+assert.equal(translate('Він живе тут.',1),'Він жиє ту.')
+assert.equal(preprocess('Сі люди йдуть з вуйком.',0),'Сі люди йдуть з дядьком.')
+assert.equal(preprocess('Я му казала, що виділа вуйка.',0),'Я йому казала, що бачила дядька.')
+assert.equal(preprocess('Я бачу ту хату.',0),'Я бачу ту хату.')
+assert.equal(preprocess('Ніґди, нікди!',0),'Ніколи, ніколи!')
