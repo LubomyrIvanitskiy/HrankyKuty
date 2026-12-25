@@ -924,7 +924,8 @@ void main(){
  }
  if(pastPass>.5){
   vec2 pt=ray.xz+district.xy;
-  vec3 m=texture2D(shadeMap,(pt+vec2(1280.,1280.))/vec2(2560.,3276.8)).rgb;
+  vec4 historic=texture2D(shadeMap,(pt+vec2(1280.,1280.))/vec2(2560.,3276.8));
+  vec3 m=historic.rgb;
   float n=texture2D(grain,pt*.07).r;
   float f=.23+.5*texture2D(grain,pt*.0006).g;
   vec3 meadow=mix(vec3(.26,.38,.17),vec3(.68,.61,.31),smoothstep(.24,.8,f));
@@ -934,6 +935,13 @@ void main(){
   float tufts=texture2D(grain,pt*vec2(.038,.115)).g;
   meadow=mix(meadow,vec3(.36,.555,.225)*(.88+.24*tufts),grass);
   meadow=mix(meadow,mix(vec3(.21,.415,.175),vec3(.65,.7,.29),tufts),lug);
+  if(historic.a>.005){
+   float a=historic.a;
+   vec3 beds=mix(vec3(.22,.35,.105),vec3(.55,.40,.24),smoothstep(.31,.75,a));
+   beds=mix(beds,vec3(.68,.56,.37),smoothstep(.80,.94,a));
+   vec3 garden=mix(vec3(.21,.405,.175),beds,smoothstep(.19,.29,a));
+   meadow=mix(meadow,garden*(.82+.32*tufts),smoothstep(0.,.14,a));
+  }
   meadow=mix(meadow,vec3(.74,.59,.39),smoothstep(.13,.56,m.b+n*.16));
   meadow*=color.a*(.76+.48*n)*(1.-.52*m.g);
   float wave=texture2D(grain,pt*vec2(.017,.085)+clockTime*.011).g;
@@ -7103,7 +7111,15 @@ function buildPast(year){
   flow([[x+27,z+8],[x+16,z-2],[x+9,z-4],[x+2,z-6],[x-6,z-8],[x-15,z-13],adjusted?[257,-290]:[242,-289]],2.4)
  }
  for(const dam of reconstruction.dams||[])for(let j=1;j<dam.length;j++)stroke(dam[j-1],dam[j],5,2)
- const sites=reconstruction.houses
+ const settlement=year>=1739&&year<1894
+ const sites=settlement?reconstruction.houses.filter(h=>h[3]===sheetOf(year)):reconstruction.houses
+ // Additional building symbols on the 1861–64 sheet. Function unknown.
+ if(settlement&&sheetOf(year)===1861){
+  for(const [u,w] of [[149,110],[152,125],[236,246],[233,291],[267,396],[391,394],[484,447],[520,465],[544,455],[555,436],[573,450],[599,473],[628,472],[654,466],[697,478],[715,439],[724,473],[355,438],[376,453],[413,509],[323,486],[254,537],[261,564],[227,648],[253,671],[231,509]]){
+   const x=2*(u-395),z=2*(390-w)
+   if(!sites.some(([a,b])=>hypot(a-x,b-z)<14))sites.push([x,z,sites.length,1861])
+  }
+ }
  if(!ancient)for(const line of sheet.roads)for(let i=1;i<line.length;i++){
   const a=line[i-1],b=line[i];stroke(a,b,3.6,2)
  }
@@ -7283,9 +7299,164 @@ function buildPast(year){
     rect(.63,2.2,m?.83:-.4,.03,[.31,.19,.11])
     if(m){rect(.52,2.1,.94,.05,[.15,.2,.22]);rect(.04,2.1,.94,.07,wall)}
    }
-   tree(x+9*a,z-6,i+121)
+   if(!settlement)tree(x+9*a,z-6,i+121)
   }
  })
+// Approximate mapped enclosures and garden belts, not cadastral boundaries.
+// Traced in layers/roadfit.webp and layers/1861.webp (crop origin 505,480).
+// The road, stream and house masks take priority over all inferred details.
+const belts={
+1779:[
+[104,6,119,-5,139,24,127,32],[161,55,197,67,183,92,159,81],
+[55,66,77,49,104,86,162,121,174,135,151,150,126,131,104,138,87,124,76,136,54,109,71,92],
+[190,112,225,110,241,142,218,147],[157,175,194,155,223,161,243,182,212,195,194,180,177,198],
+[189,217,223,205,252,217,243,294,197,305],
+[297,304,311,274,351,312,327,336],[350,330,374,305,395,317,370,347],
+[234,360,266,326,291,355,281,373,315,391,296,414,257,390],
+[414,395,451,355,530,406,539,395,578,414,581,405,672,428,680,473,605,465,517,469,472,451],
+[704,432,742,406,750,415,766,397,795,415,765,458,737,476,713,456],
+[717,526,743,501,764,529,746,543],
+[355,427,383,405,416,434,411,447,429,469,444,488,456,516,428,528,398,461],
+[245,498,273,464,297,487,270,516],[287,526,323,493,354,435,382,471,369,506,326,556],
+[254,551,285,525,324,558,293,588],[166,531,187,503,209,515,188,545],
+[206,624,231,597,263,627,258,674,241,676,244,652],[289,702,304,681,326,691,313,714],[436,685,449,661,474,667,467,699],
+[210,721,218,695,247,706,236,730]],
+1861:[
+[119,0,155,0,184,55,183,87,130,78],[124,91,181,88,187,144,129,137],
+[187,88,225,100,245,154,219,161,193,144],[179,174,195,161,206,187,186,200],
+[212,272,244,266,261,293,246,309,218,305],[262,375,302,354,316,373,278,397,265,402],
+[331,328,362,311,392,348,382,383,357,368],
+[401,383,448,386,480,420,455,428,426,405],[482,429,507,444,526,444,531,426,576,436,580,467,526,466,499,455],
+[583,449,624,450,636,437,678,426,667,479,628,486,592,480],
+[675,455,713,420,736,429,715,458,747,450,758,481,689,491,668,477],
+[700,509,720,502,738,550,708,559],[334,419,355,417,391,454,395,499,369,481],
+[389,483,433,469,442,503,412,519,392,508],[252,541,314,469,339,478,277,544,280,591,259,581],
+[151,514,186,468,211,486,227,473,261,460,283,480,248,534,241,557,221,565,214,541,178,570],
+[246,621,265,611,271,641,257,647],[206,651,232,642,259,649,258,678,231,684,223,706,197,696],
+[219,4,259,10,354,20,363,44,289,40,226,31]]
+}
+function furnishVillage(base){
+ const xy=(u,w)=>[2*(u-395),2*(390-w)]
+ const lots=belts[base].map(row=>Array.from({length:row.length/2},(_,j)=>xy(row[j*2],row[j*2+1])))
+ const inside=([x,z],poly)=>{
+  let hit=false
+  for(let j=0,i=poly.length-1;j<poly.length;i=j++){
+   const [a,b]=poly[i],[u,w]=poly[j]
+   if((b>z)!==(w>z)&&x<a+(u-a)*(z-b)/(w-b))hit=!hit
+  }
+  return hit
+ }
+ const yards=epoch.huts.map(([x,z,i,src],j)=>{
+  const angle=roadBearing(x,z,sheet.roads),s=sin(angle),c=cos(angle)
+  return {x,z,id:j+39,P:(u,w)=>[x+c*u+s*w,z-s*u+c*w],lot:lots.find(p=>inside([x,z],p))}
+ })
+ const occupied=yards.map(({x,z})=>[x,z,8])
+ const clear=([x,z],r=0)=>{
+  const k=ixPast(x,z)
+  return k&&data[k]<45&&data[k+2]<24&&!crowded(x,z)&&!occupied.some(([a,b,d])=>(a-x)**2+(b-z)**2<(r+d)**2)
+ }
+ function face(col,...ps){for(let j=2;j<ps.length;j++)for(const p of [ps[0],ps[j-1],ps[j]])v.push(...p,...col,1)}
+ const point=([x,z],dy=0)=>[x,ground(x,z)+dy,z]
+ function fence(a,b){
+  const n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/3.5)
+  let last=null
+  for(let j=0;j<=n;j++){
+   const p=a.map((q,i)=>q+(b[i]-q)*j/n)
+   if(!clear(p)||yards.some(y=>{const [u,w]=y.P(0,12);return hypot(u-p[0],w-p[1])<3})){last=null;continue}
+   if(last){
+    const color=[.43,.313,.18]
+    face(color,point(last,-.12),point(p,-.12),point(p,1.03),point(last,1.03))
+    face([.63,.48,.27],point(last,1.03),point(p,1.03),point(p,1.16),point(last,1.16))
+    const [x,z]=p,h=ground(x,z)
+    face([.26,.16,.095],[x-.1,h,z-.09],[x+.1,h,z+.09],[x+.1,h+1.42,z+.09],[x-.1,h+1.42,z-.09])
+    stroke(last,p,1.55,1)
+   }
+   last=p
+  }
+ }
+ function fruit(p,id){
+  if(!clear(p,2.5))return
+  const [x,z]=p,h=4+hash(id,33)*3
+  orchard(v,x,z,ground(x,z)-.25,h,h*.43,hash(id,80))
+  occupied.push([x,z,2.6]);stroke(p,[x+2,z-1],4,1)
+ }
+ // The texture's unused alpha channel carries ground cover only.
+ for(const poly of lots){
+  const X=poly.map(q=>q[0]),Z=poly.map(q=>q[1])
+  const lo=Math.min(...X),hi=Math.max(...X),south=Math.min(...Z),north=Math.max(...Z)
+  for(let x=lo;x<hi;x++)for(let z=south;z<north;z++){
+   const k=ixPast(x,z)
+   if(k&&inside([x,z],poly)&&data[k]<55)data[k+3]=42
+  }
+  for(let j=0;j<poly.length;j++)fence(poly[j],poly[(j+1)%poly.length])
+ }
+ // Project narrow cultivated strips away from the frontage. Leave water,
+ // meadow, clearings between streets and mapped gardens untouched.
+ for(const {P,id} of yards){
+  const length=85+Math.floor(100*hash(id,317))
+  const width=13+Math.floor(11*hash(id,315))
+  for(let u=-width;u<=width;u++){
+   const seed=Math.floor((u+width)/10)
+   let entered=false
+   for(let w=16;w<length;w++){
+    const [x,z]=P(u,-w),k=ixPast(x,z)
+    if(!k||data[k]>12||data[k+2]>10||((x-117)/142)**2+((z+212)/88)**2<1||((x-238)/180)**2+((z+433)/144)**2<1)break
+    if(data[k+3]===42){if(entered)break;continue}
+    if(occupied.some(([a,b])=>(a-x)**2+(b-z)**2<170))break
+    if(w<35)continue
+    entered=true
+    if(data[k+3]===0)data[k+3]=Math.abs(u)===width?48:78+Math.floor(hash(id,seed+189)*121)+(u%3)*7
+   }
+  }
+ }
+ for(const {x,z,id,P,lot} of yards){
+  const side=hash(id,37)<.5?1:-1
+  // Footpath ends at the first road, water crossing or neighbouring building.
+  let last=P(0,3)
+  for(let w=4;w<=55;w++){
+   const p=P(0,w),k=ixPast(...p)
+   if(!k||data[k]>25||data[k+2]>65||w>9&&!clear(p))break
+   stroke(last,p,1.65,2);last=p
+  }
+  // A compact earthen court between the house, gate and outbuilding.
+  for(let u=-8;u<=8;u++)for(let w=2;w<10;w++){
+   const p=P(u,w),k=ixPast(...p)
+   if(k&&data[k]<20&&!data[k+2]&&(!lot||inside(p,lot)))data[k+3]=188
+  }
+  for(const u of [side*12,-side*12,0]){
+   const w=u?-5:-15,p=P(u,w)
+   if(!clear(p,4.7)||lot&&!inside(p,lot))continue
+   const h=ground(...p),Q=(a,b,d)=>{const [x,z]=P(u+a,w+d);return [x,h+b,z]}
+   for(const sign of [-1,1]){
+    const d=sign*4
+    face([.42,.285,.164],Q(-2,-1,d),Q(2,-1,d),Q(2,2.3,d),Q(0,4,d),Q(-2,2.3,d))
+    face([.33,.218,.134],Q(sign*2,-1,-4),Q(sign*2,-1,4),Q(sign*2,2.3,4),Q(sign*2,2.3,-4))
+    face(sign>0?[.61,.46,.25]:[.43,.30,.17],Q(sign*2.45,2,-4.4),Q(sign*2.45,2,4.4),Q(0,4,4.4),Q(0,4,-4.4))
+   }
+   occupied.push([...p,4.7]);stroke(P(u,w-4),P(u+1,w+4),4,1)
+   break
+  }
+  const reach=lot?70:38,width=10+Math.floor(hash(id,4)*8)
+  for(let u=-width;u<=width;u++)for(let w=-10;w>=-reach;w--){
+   const p=P(u,w),k=ixPast(...p)
+   if(!k||data[k]>22||data[k+2]>20||lot&&!inside(p,lot)||!clear(p))break
+   data[k+3]=Math.abs(u)<1.2?242:90+Math.floor(hash(id,Math.floor((u+width)/6))*105)+(w%3)*10
+  }
+  for(const u of [-width,width])for(let j=0;j<5;j++){
+   const p=P(u+hash(j,id)*2,3-9*j)
+   if(!lot?j<3:inside(p,lot))fruit(p,id*50+j+u)
+  }
+ }
+ for(const [id,poly] of lots.entries()){
+  const X=poly.map(p=>p[0]),Z=poly.map(p=>p[1])
+  for(let x=Math.min(...X);x<Math.max(...X);x+=13)for(let z=Math.min(...Z);z<Math.max(...Z);z+=14){
+   const p=[x+hash(x,z)*5,z+hash(z,x)*5]
+   if(inside(p,poly)&&data[ixPast(...p)+3]===42&&hash(x,z)<.42)fruit(p,id+Math.round(x-z))
+  }
+ }
+}
+
+ if(settlement)furnishVillage(sheetOf(year))
  // Simplified silhouettes. Every location and display window is kept in memorySites.
  function historicBuilding(x,z,kind,angle=0,siteId){
   if(siteId==='oldschool')angle=.918
@@ -8130,7 +8301,7 @@ function choosePeriod(index){
  const {i,label,year}=periods[index]
  slider.value=index
  slider.setAttribute('aria-valuetext',label)
- ui('stamp').textContent=label
+ ui('stamp').textContent=label+(year>=1739&&year<1894?' · Двори умовні':'')
  ui('earlier').disabled=index===0
  ui('later').disabled=index===periods.length-1
  clockBtn.setAttribute('aria-label','Час · '+label)
