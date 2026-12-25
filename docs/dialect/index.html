@@ -24,6 +24,8 @@ header p{margin:9px auto 0;max-width:32em;color:var(--muted)}
 label{display:flex;gap:12px;align-items:center;background:#fffef8;padding:0 16px;border:1px solid #b0b8a6;border-radius:10px;max-width:590px;margin:auto}
 main > label:focus-within{outline:2px solid var(--ink)}
 input{min-width:0;flex:1;font:inherit;padding:14px 0;border:0;outline:0;color:inherit;background:transparent}
+.ordering{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:14px;margin:12px 0}
+.ordering select{font:inherit;font-size:16px;color:var(--ink);border:1px solid var(--line);background:#fffdf6;border-radius:8px;padding:8px;max-width:100%}
 .bar{margin:30px 0 16px;overflow-wrap:anywhere}.bar small{flex-shrink:0}
 small,footer{font-size:13px;color:var(--muted)}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
@@ -4613,9 +4615,46 @@ function search(q){
  if(direct.some(item=>item.rank<=1)||direct.length>8)return direct
  return direct.concat(similar.sort(byRank).slice(0,6).map(item=>({...item,near:true})))
 }
+const alphabet=new Intl.Collator('uk',{ignorePunctuation:true,numeric:true})
+const orders={alpha:'За абеткою',newest:'Спочатку нові',oldest:'Спочатку старі'}
+const preferences=new Map()
+function selectedOrder(group){
+ if(!preferences.has(group)){
+  let value
+  try{value=localStorage.getItem('alyvo.order.'+group)}catch{}
+  preferences.set(group,Object.hasOwn(orders,value)?value:group==='topics'?'alpha':'newest')
+ }
+ return preferences.get(group)
+}
+function byDate({r}){
+ return r.created?.toMillis()??(r.date?Date.parse(r.date):NaN)
+}
+function compareWords(order){
+ return (a,b)=>{
+  if(order!=='alpha'){
+   const x=byDate(a),y=byDate(b)
+   if(isNaN(x)!==isNaN(y))return isNaN(x)?1:-1
+   if(!isNaN(x)&&x!==y)return order==='newest'?y-x:x-y
+  }
+  return alphabet.compare(normal(a.r.word),normal(b.r.word))
+ }
+}
+function orderMenu(group,order){
+ return '<div class="ordering"><span id="sortTitle">Сортувати</span><select id="wordOrder" aria-labelledby="sortTitle" data-group="'+group+'">'+
+  Object.entries(orders).map(([key,title])=>'<option value="'+key+'"'+(key===order?' selected':'')+'>'+title+'</option>').join('')+'</select></div>'
+}
+content.addEventListener('change',event=>{
+ const select=event.target
+ if(select.id!=='wordOrder')return
+ const group=select.dataset.group
+ preferences.set(group,select.value)
+ try{localStorage.setItem('alyvo.order.'+group,select.value)}catch{}
+ render()
+ el('#wordOrder')?.focus({preventScroll:true})
+})
 function render(){
  const q=normal(input.value),topic=topics.find(t=>'#'+t.key===location.hash)
- const mode=location.hash==='#rejected'?'rejected':editor&&['#pending','#approved'].includes(location.hash)?location.hash.slice(1):''
+ const mode=['#recent','#rejected'].includes(location.hash)?location.hash.slice(1):editor&&['#pending','#approved'].includes(location.hash)?location.hash.slice(1):''
  content.classList.toggle('declined',mode==='rejected')
  const home=!q&&!topic&&!mode
  const labels={pending:'На перевірці',approved:'Підтверджені',rejected:'Відхилені'}
@@ -4627,11 +4666,18 @@ function render(){
  document.title=(topic&&!q?topic.title+' · ':'')+'Аливо́ · Гранки-Кути'
  if(home){
   content.innerHTML=bar('Теми','Статей · '+index.length)+'<div class="grid">'+topics.map(tile).join('')+
+   '<a class="tile" href="#recent"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="18"/><path d="M24 12v12l9 5"/></svg><h3>Нещодавно додані</h3><p>Останні 20 слів з усіх тем</p></a>'+
    '<a class="tile archive" href="#rejected"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 7h36v9H6z M9 16v25h30V16 M17 24h14"/></svg><h3>Відхилені</h3><p>З поясненнями редактора</p></a></div>'
   return
  }
  const found=[]
- const hits=mode?queue.filter(r=>r.status===mode).map(r=>({r,t:topics.find(t=>t.key===r.topic)||misc})):q?search(q):index.filter(item=>item.t===topic)
+ const recent=mode==='recent'
+ const group=mode||'topics'
+ const order=selectedOrder(group)
+ const hits=recent?index.filter(item=>Number.isFinite(byDate(item))).sort(compareWords('newest')).slice(0,20):mode?queue.filter(r=>r.status===mode).map(r=>({r,t:topics.find(t=>t.key===r.topic)||misc})):q?search(q):index.filter(item=>item.t===topic)
+ if(mode||!q)hits.sort(compareWords(order))
+ const menu=(mode||!q)&&hits.length>1?orderMenu(group,order):''
+ const undated=order!=='alpha'&&hits.some(item=>!Number.isFinite(byDate(item)))
  let near=false
  for(const {t,r,near:approx} of hits){
   if(approx&&!near){
@@ -4643,7 +4689,7 @@ function render(){
   const edit=editor?'<button class="editWord" data-row="'+num+'" aria-label="'+(r.community?'Редагувати слово':'Перемістити слово')+'">•••</button>':''
   const meta=r.community?
     [r.status==='pending'?'<span class="pending">Непідтверджене</span>':r.status==='rejected'?'Відхилено':'Від читачів',r.created?readerDate.format(r.created.toDate()):'',escapeText(r.author),escapeText(r.village),
-    editor&&mode&&r.suggestion?'Пропозиція — '+escapeText(r.suggestion):''].filter(Boolean).join(' · '):
+    editor&&mode&&!recent&&r.suggestion?'Пропозиція — '+escapeText(r.suggestion):''].filter(Boolean).join(' · '):
     r.source==='local'?'Уточнення Любомира':r.source==='check'?'Зі звірки':'Запис №'+r.id.split('-')[0]+' · '+r.date.split('-').reverse().join('.')+((r.variant||r.note)?' · Доповнено зі звірки':'')
   found.push('<article>'+edit+'<h3 class="word">'+display(r.word)+'</h3><p>'+display(r.meaning)+'</p>'+
    (r.example?'<blockquote>'+display(r.example)+'</blockquote>':'')+
@@ -4652,8 +4698,16 @@ function render(){
    (mode==='rejected'?'<p class="reason"><strong>Коментар редактора</strong> '+escapeText(r.reason||'Причину ще не вказано.')+'</p>':'')+
    '<small>'+label+meta+'</small></article>')
  }
- const tabs=editor&&mode?'<div class="reviewTabs">'+Object.keys(labels).map(k=>'<a href="#'+k+'" '+(k===mode?'aria-current="page"':'')+'>'+labels[k]+'</a>').join('')+'</div>':''
- content.innerHTML=tabs+bar(mode?labels[mode]:q?(hits[0]?.near?'Схожі слова':'Результати пошуку'):'Тема «'+escapeText(topic.title)+'»',hits.length)+'<p class="note">'+(mode?(found.length?editor?'Натисни ••• біля слова для перевірки.':'Ці пропозиції не ввійшли до словника.':'Записів немає.'):found.length?'Наголос показано там, де його позначили в записі.':topic?'У цій темі ще немає слів.':'Збігів немає. Спробуй частину слова або інше значення.')+'</p>'+found.join('')
+ const tabs=editor&&mode&&!recent?'<div class="reviewTabs">'+Object.keys(labels).map(k=>'<a href="#'+k+'" '+(k===mode?'aria-current="page"':'')+'>'+labels[k]+'</a>').join('')+'</div>':''
+ const heading=recent?'Нещодавно додані':mode?labels[mode]:q?(hits[0]?.near?'Схожі слова':'Результати пошуку'):'Тема «'+escapeText(topic.title)+'»'
+ let note=''
+ if(!found.length)note=mode?'Записів немає.':q?'Збігів немає. Спробуй частину слова або інше значення.':'У цій темі ще немає слів.'
+ else if(recent)note='Останні 20 слів за датою додавання.'
+ else if(mode==='rejected')note='Ці пропозиції не ввійшли до словника.'
+ else if(mode)note='Натисни ••• біля слова для перевірки.'
+ else if(q||order==='alpha')note='Наголос показано там, де його позначили в записі.'
+ if(found.length&&!q&&!recent&&order!=='alpha')note+=(note?' ':'')+(undated?'Записи без дати — наприкінці за абеткою.':'За датою додавання.')
+ content.innerHTML=tabs+bar(heading,hits.length)+menu+'<p class="note">'+note+'</p>'+found.join('')
  if(!q&&['body','wear'].includes(topic?.key))drawAtlas(topic)
  if(!q&&topic?.key==='body'){
 
