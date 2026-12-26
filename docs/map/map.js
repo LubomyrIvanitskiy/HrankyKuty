@@ -1636,7 +1636,7 @@ function pause(value){
 pauseButton.onclick=()=>hit?start():pause(!paused)
 notice.onclick=()=>hit?start():pause(false)
 help.ontoggle=()=>{if(help.open)pause(true)}
-onblur=()=>pause(true)
+onblur=()=>{if(!window.PlanBridge?.active)pause(true)}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)})
 // Keep each landmark's original framing until the pilot adjusts it.
 const cameraAngles=new Map()
@@ -2144,6 +2144,13 @@ function relight(){
   const [n,f]=village.forms[i],change=houseEdit(i)
   const floors=(brickView&&i===155?2:0)||change?.floors||village.localFloors?.[i]||village.levels?.[i]||(t===3?5:t===1?2:t===2?3:1)
   const h=(i===658&&!change?.floors?4.42:i===892&&!change?.floors?4.85:shed(p,t)&&!change?.floors&&!village.localFloors?.[i]?2.55:floors*3.05+.45)+(change?.shape==='flat'?0:fiveStoreyBlocks.has(i)?.42:1.15)
+  if(change?.plan&&window.PlanBridge&&window.HouseModel){
+   const {floors,rise}=change.plan,frame=PlanBridge.frame(f.slice(0,n))
+   let y=0
+   for(const level of floors)cast(level.points.map(frame.world),y+=level.height)
+   cast(floors.at(-1).points.map(frame.world),y+rise)
+   return
+  }
   cast(f.slice(0,n),h)
   const court=village.courtyards?.[i]
   if(court){
@@ -4208,6 +4215,11 @@ function buildVillage(){
   const outline=form?form[1].slice(0,form[0]):p
   captureHouse();previousHouse={start:v.length,cx:x,cz:z,index}
   const bottom=min(...outline.map(ground))-1.5
+  if(edit?.plan&&window.PlanBridge&&window.HouseModel){
+   PlanBridge.build(edit.plan,outline,base,(p,h,c,l,roof)=>{roofSurface=roof;point(p,h,c,l)})
+   roofSurface=false
+   continue
+  }
   if(index===963&&!edit){
    // Roadside shop beside the 1848 cross. Local metres, u right and d towards road.
    const at=(u,d=0)=>[-91.6+.438*u+.899*d,-53.65+.899*u-.438*d]
@@ -8222,6 +8234,7 @@ function syncChurchEntry(){
 }
 let lastCamera='',lastMotion=0
 function loop(now){
+ if(window.PlanBridge?.active){last=now;return}
  const locked=comparing||!panel.hidden||Huts.dialog.open
  const delta=(now-last)/1000;if(!locked)measure(delta);let dt=clamp(delta,0,.18);last=now
  let scale=quality*min(devicePixelRatio,1.3,Math.sqrt(820000/(innerWidth*innerHeight)))
@@ -8864,6 +8877,8 @@ function selectMode(on){
  houseTip(on?'Наблизьте карту й торкніться даху.':'',on)
 }
 houseButton.onclick=()=>{
+ if(!window.PlanBridge||!window.HouseModel)return houseTip('Планувальник не завантажився. Оновіть карту.')
+ if(paused)pause(false)
  explore()
  if(!choosing&&eraTime!==today)choosePeriod(periods.length-1)
  selectMode(!choosing)
@@ -8872,17 +8887,20 @@ function openEditor(id){
  if(id===185)return houseTip('Храм має окрему модель. Виберіть іншу будівлю.',true)
  const shell=shells[id]
  if(!shell||!village?.forms[id])return houseTip('Торкніться ближче до середини даху.',true)
- editCamera={pivotX,pivotZ,bearing,tilt,navRange,heightBias}
+ const [n,coords]=village.forms[id],points=coords.slice(0,n)
+ const local=houseEdit(id),type=village.houses[id][1]
+ const levels=local?.floors||village.localFloors?.[id]||village.levels?.[id]||(type===3?5:type===1?2:type===2?3:1)
+ const door=local?.door||(courts?.doors?.[id]!=null?[courts.doors[id],courts.offsets[id]]:null)
+ const original=PlanBridge.create(points,levels,asHex(local?.wall||schoolWalls[id]||kutySurvey[id]?.[1]||[202,192,171]),asHex(rgbAt(id)),door,local?.shape)
  selectMode(false)
- pick=shell.center
- pivotX=hx+shell.cx;pivotZ=hz+shell.cz
- tilt=.69;navRange=clamp(shell.r*3.3,23,110);heightBias=3.6*240/navRange
- placeEye()
- ui('entryPlan').open=false
- beginEdit(id)
- document.body.classList.add('editing')
- ui('editScroll').scrollTop=0
- ui('dismiss').focus({preventScroll:true})
+ PlanBridge.show('Хата №'+(id+1),original,local?.plan,plan=>{
+  const next={houses:{...custom.houses},items:custom.items}
+  if(plan)next.houses[id]=PlanBridge.legacy(plan)
+  else delete next.houses[id]
+  try{localStorage.setItem(localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
+  custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
+  houseTip(plan?'План збережено в цьому браузері.':'Початкову модель відновлено.')
+ })
 }
 function leaveEditor(){
  clearTimeout(previewTimer)
