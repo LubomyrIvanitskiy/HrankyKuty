@@ -222,6 +222,23 @@ globalThis.HouseGeometry=(()=>{
   const d=q.opening.at-p.opening.at
   translate(p,d);translate(q,-d)
  }
+ // At most one neighbour may exchange places. Test both destinations first.
+ function edgeMove(m,p,dir){
+  const o=p.opening,target=dir>0?o.length-o.half:o.half
+  if(!fits(o,target))return null
+  const blocked=peers(m,p,o.low,o.high).filter(q=>Math.abs(q.opening.at-target)<o.half+q.opening.half-1e-7)
+  if(blocked.length>1)return null
+  const q=blocked[0]
+  if(q){
+   const b=q.opening
+   if(!fits(b,o.at)||Math.abs(o.at-target)<b.half+o.half-1e-7)return null
+   if(peers(m,q,b.low,b.high).some(r=>r!==p&&Math.abs(r.opening.at-o.at)<b.half+r.opening.half-1e-7))return null
+  }
+  return {other:q,apply(){
+   if(q)translate(q,o.at-q.opening.at)
+   translate(p,target-o.at)
+  }}
+ }
  function moveOpening(m,p,at,low){
   const o=p.opening
   const dy=o.kind==='door'?0:Math.max(.05,Math.min(o.low+Math.max(0,(o.ceiling??o.high)-o.high),low))-o.low
@@ -290,5 +307,5 @@ globalThis.HouseGeometry=(()=>{
   check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
   validate(doc.model);return doc.model
  }
- return {swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+ return {edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
 })()

@@ -4,7 +4,7 @@ let vertices=false
 let partId=0,faceId=0,corner=0,dimension=2
 const names={block:'Блок',beam:'Балка',post:'Стовп',log:'Колода',mesh:'Поверхня'}
 function usePart(i,face=0){
- vertices=false;clear();mode='parts';three=true;cut=false;partId=i;faceId=face;corner=0;setPanel(true)
+ vertices=false;clear();mode='parts';if(!model.exact||!model.parts?.[i]?.opening)three=true;cut=false;partId=i;faceId=face;corner=0;setPanel(true)
 }
 function addPart(p){
  model.parts??=[];usePart(model.parts.push(p)-1)
@@ -47,21 +47,45 @@ function workshop(out,heading,field,action,choose){
  if(p){
   choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
   if(p.opening&&!vertices){
+   const [u,v]=p.opening.axis
+   const projected=three?u*Math.cos(az)-v*Math.sin(az):u
+   const vertical=Math.abs(projected)<.05
+   const side=vertical?(three?u*Math.sin(az)+v*Math.cos(az):v)<0?-1:1:projected<0?-1:1
+   for(const d of [1,-1]){
+    const edge=G.edgeMove(model,p,d*side)
+    if(!edge)continue
+    const name=vertical?(d>0?'До нижнього краю':'До верхнього краю'):(d>0?'До правого краю':'До лівого краю')
+    button(name,()=>{
+     const place=()=>edit(edge.apply)
+     if(edge.other)confirmAction('На краю є '+(edge.other.opening.kind==='door'?'двері':'вікно')+'. Перенести їх на звільнене місце?',place)
+     else place()
+    })
+   }
    const o=p.opening
    field('Від кута, м',{get n(){return o.at},set n(v){G.moveOpening(model,p,v,o.low)}},'n',0,o.length,.01)
    if(o.kind==='window')field('Висота низу, м',{get n(){return o.low},set n(v){G.moveOpening(model,p,o.at,v)}},'n',0,100,.01)
-   const a=render?.project?.([0,0,0]),b=render?.project?.([...o.axis,0])
-   const side=a&&b&&b[0]<a[0]?-1:1
+
    for(const d of [-1,1]){
     const q=G.swapTarget(model,p,side*d)
     if(q)action('Поміняти місцями '+(d<0?'←':'→'),()=>G.swap(p,q))
    }
-   button('Змінити точки',()=>{vertices=true;refresh()})
+
    return
   }
-  if(p.opening)button('Рухати цілком',()=>{vertices=false;refresh()})
+  if(model.exact&&!three)return
   choose('Фактура деталі',p,'skin',{'0':'Власний колір','1':'Стріха','2':'Побілка','3':'Дошки','4':'Камінь'},'0')
   if(p.kind==='mesh'){
+   if(!vertices){
+    const patch=surfacePatch(p,faceId)
+    if(patch.faces.length&&p.name==='Прямокутник'&&p.points.length===4){
+     const [a,b,c,d]=p.points
+     field('Ширина, м',{get n(){return b[0]-a[0]},set n(v){b[0]=c[0]=a[0]+v}},'n',.01,500,.01)
+     field('Висота, м',{get n(){return d[2]-a[2]},set n(v){d[2]=c[2]=a[2]+v}},'n',.01,500,.01)
+     for(let i=0;i<3;i++)field('XYZ'[i]+' · м',{get n(){return a[i]},set n(v){const delta=v-a[i];for(const q of p.points)q[i]+=delta}},'n',-500,500,.01)
+    }
+    if(patch.faces.length)field('Колір поверхні',{get c(){return p.paint[faceId]||p.colors[faceId]},set c(v){for(const i of patch.faces)p.paint[i]=v}},'c')
+    if(patch.faces.length)action('Відновити колір',()=>{for(const i of patch.faces)delete p.paint[i]})
+   }else{
    faceId=Math.min(Math.max(0,faceId),p.colors.length-1)
    field('Грань із '+p.colors.length,{get n(){return faceId+1},set n(v){faceId=Math.round(v)-1}},'n',1,p.colors.length,1)
    const ids=p.indices.slice(faceId*3,faceId*3+3)
@@ -90,6 +114,7 @@ function workshop(out,heading,field,action,choose){
    }},'n',1,p.points.length,1)
    action('Відновити грань',()=>delete p.paint[faceId])
    action('Сховати грань',()=>p.paint[faceId]='hide',true)
+   }
   }else{
    if(!Number(p.skin))field('Колір',p,'color')
    field('Кількість',p,'count',1,200,1)
@@ -100,7 +125,7 @@ function workshop(out,heading,field,action,choose){
    action('До точок',()=>{parts[partId]=G.bake(p);usePart(partId)})
    action('Копіювати',()=>{const q=structuredClone(p);q.center[2]+=.2;addPart(q)})
   }
-  if(!model.exact||parts.length>1)action('Вилучити деталь',()=>{if(p.roof)model.customRoof=false;parts.splice(partId,1);usePart(0)},true)
+  if(!model.exact||parts.length>1&&!(partId===0&&parts.some(q=>q.opening)))action('Вилучити деталь',()=>{if(p.roof)model.customRoof=false;parts.splice(partId,1);usePart(0)},true)
  }
  subtitle('Додати деталь')
  action('＋ Випуски балок',()=>{
@@ -108,13 +133,17 @@ function workshop(out,heading,field,action,choose){
   model.parts??=[];usePart(model.parts.length);model.parts.push(...row)
  })
  for(const k of ['beam','post','log','block'])action('＋ '+names[k],()=>addPart(G.primitive(k,[...center,k==='post'?1.3:top])))
- action('＋ Грань',()=>{
+ if(!vertices)action('＋ Прямокутник',()=>{
+  const q=G.surface('Прямокутник'),[x,y]=center,add=G.builder(q)
+  const a=[x-1,y,top],b=[x+1,y,top],c=[x+1,y,top+1],d=[x-1,y,top+1]
+  add([a,b,c],model.roof);add([a,c,d],model.roof);addPart(q)
+ })
+ if(vertices)action('＋ Грань',()=>{
   const q=G.surface('Грань'),[x,y]=center
   G.builder(q)([[x-1,y,top],[x+1,y,top],[x,y,top+1]],model.roof);addPart(q)
  })
  subtitle('Будинок')
- $('fresh').onclick=freshPlan
- if(!model.exact)button('План з нуля',freshPlan)
+ button('План з нуля',freshPlan)
  function freshPlan(){confirmAction('Почати з чистого плану на місці хати? Дію можна скасувати.',()=>edit(()=>{
   model=M.create(model.floors[0].points);level=0;clear();camera=null;three=false;setPanel(false)
  }))}
@@ -148,13 +177,19 @@ function wire(){
   el.innerHTML='<rect x="'+(x-3)+'" y="'+(y-3)+'" width="'+(Math.max(...xs)-x+6)+'" height="'+(Math.max(...ys)-y+6)+'" rx="4" stroke="#17694e" stroke-width="2" fill="#17694e11"/>'
   return
  }
+ if(!vertices){
+  const patch=surfacePatch(p,faceId)
+  const xy=i=>render.project(p.points[i]).slice(0,2)
+  el.innerHTML='<path stroke="#17694e" fill="none" stroke-width="2" d="'+patch.edges.map(([a,b])=>'M'+xy(a)+'L'+xy(b)).join('')+'"/>'
+  return
+ }
  const pts=p.indices.slice(faceId*3,faceId*3+3).map(i=>render.project(p.points[i]).slice(0,2))
  el.innerHTML='<polygon points="'+pts.join(' ')+'" fill="#e0ac4333" stroke="#ae4021" stroke-width="2"/>'+pts.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i===corner?7:4)+'" fill="'+(i===corner?'#b8401b':'#15473e')+'" stroke="white"/>').join('')
 }
 function startVertex(x,y){
  const p=model.parts?.[partId]
  if(mode!=='parts'||p?.kind!=='mesh')return
- if(p.opening&&!vertices)return
+ if(!vertices)return
  const a=p.points[p.indices[faceId*3+corner]],from=render.project(a)
  if(Math.hypot(x-from[0],y-from[1])>16)return
  const to=render.project(a.map((v,i)=>v+(dimension===i?1:0)))
@@ -163,4 +198,36 @@ function startVertex(x,y){
  drag.before=state()
  const initial=a[dimension]
  drag.vertex=(dx,dy)=>{a[dimension]=Math.round(100*(initial+(dx*u+dy*v)/(u*u+v*v)))/100;faces=null}
+}
+// Find the edge-connected patch in the picked plane. Interior diagonals cancel.
+function surfacePatch(p,id){
+ const tri=i=>p.indices.slice(i*3,i*3+3)
+ const empty={faces:[],edges:[]}
+ const ids=tri(id)
+ if(ids.length!==3||p.paint[id]==='hide')return empty
+ const [a,b,c]=ids.map(i=>p.points[i])
+ const sub=q=>q.map((v,i)=>v-a[i])
+ const u=sub(b),v=sub(c)
+ const n=u.map((_,i)=>u[(i+1)%3]*v[(i+2)%3]-u[(i+2)%3]*v[(i+1)%3])
+ const len=Math.hypot(...n)
+ if(len<1e-10)return empty
+ const plane=p.points.map(q=>Math.abs(sub(q).reduce((d,x,k)=>d+x*n[k],0))<.0001*len)
+ const key=(x,y)=>Math.min(x,y)+':'+Math.max(x,y)
+ const adjacent=new Map(),edges=[]
+ for(let i=0;i<p.colors.length;i++){
+  const t=tri(i)
+  if(p.paint[i]==='hide'||!t.every(j=>plane[j]))continue
+  edges[i]=t.map((x,j)=>{
+   const y=t[(j+1)%3],k=key(x,y)
+   if(!adjacent.has(k))adjacent.set(k,[])
+   adjacent.get(k).push(i)
+   return [x,y,k]
+  })
+ }
+ const seen=new Set([id]),boundary=new Map()
+ for(const i of seen)for(const [x,y,k] of edges[i]){
+  for(const j of adjacent.get(k))seen.add(j)
+  if(boundary.has(k))boundary.delete(k);else boundary.set(k,[x,y])
+ }
+ return {faces:[...seen],edges:[...boundary.values()]}
 }

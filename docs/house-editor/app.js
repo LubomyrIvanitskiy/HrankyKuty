@@ -41,6 +41,8 @@ function error(msg){
 function hint(){
  clearTimeout(timer);$('tip').className=''
  const o=mode==='parts'&&model.parts?.[partId]?.opening
+ if(model.exact&&!three){$('tip').textContent='Тягніть двері чи вікно вздовж стіни';return}
+ if(mode==='parts'&&!vertices&&!o){$('tip').textContent='Торкніться поверхні · двома пальцями рухайте камеру';return}
  if(o&&!vertices){$('tip').textContent=o.kind==='door'?'Тягніть двері вздовж стіни':'Тягніть вікно вздовж стіни або вгору й униз';return}
  if(model.exact&&model.parts.some(p=>p.opening)&&partId===0){$('tip').textContent='Тягніть вікно чи двері · двома пальцями рухайте камеру';return}
  $('tip').textContent=mode==='parts'&&model.parts?.[partId]?.kind==='mesh'?'Тягніть червону точку по '+ 'XYZ'[dimension]+' · торкніться грані для вибору':three?(['window','door','balcony'].includes(mode)&&index<0?'Торкніться стіни для розміщення':'Торкніться деталі · тягніть тло для обертання'):({
@@ -52,7 +54,8 @@ function hint(){
  })[mode]
 }
 function load(data){
- original=data.original;model=data.model||structuredClone(original);saved=JSON.stringify(model)
+ vertices=false;partId=faceId=0;original=data.original;model=data.model||structuredClone(original);saved=JSON.stringify(model)
+ if(model.exact)three=true
  $('title').textContent=data.title||'Моя хата'
  $('close').hidden=!embedded
  refresh(true)
@@ -101,17 +104,22 @@ $('tools').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return
  clear();mode=btn.dataset.tool
  if(mode==='wall')three=false
- if(mode==='parts'){three=true;cut=false;$('props').parentElement.scrollTop=0}
+ if(mode==='parts'){if(!model.exact)three=true;cut=false;$('props').parentElement.scrollTop=0}
  setPanel(['roof','floor','parts'].includes(mode))
  if(mode==='roof')cut=false
  refresh()
 }
 function refresh(fit=false){
- if(model.exact){three=true;cut=false;mode='parts'}
+ if(model.exact){cut=false;mode='parts'}
+ if(!three||mode!=='parts')vertices=false
+ $('meshMode').hidden=!three||mode!=='parts'||model.parts?.[partId]?.kind!=='mesh'
+ $('meshMode').setAttribute('aria-checked',String(vertices))
+ $('meshMode').classList.toggle('active',vertices)
+ $('meshMode').textContent=(vertices?'☑ ':'☐ ')+'Трикутники'
  if(mode==='parts')cut=false
  for(const b of $('tools').children)b.hidden=!!model.exact&&b.dataset.tool!=='parts'
- for(const id of ['plan','level','add'])$(id).hidden=!!model.exact
- $('fresh').hidden=!model.exact
+ $('level').hidden=!!model.exact&&(three||model.floors.length===1)
+ $('add').hidden=!!model.exact
  $('wire').replaceChildren()
  $('level').innerHTML=model.floors.map((_,i)=>`<option value="${i}">${i+1} поверх</option>`).join('')
  $('level').value=level;$('undo').disabled=!past.length;$('redo').disabled=!future.length
@@ -280,16 +288,18 @@ function draw(){
   }
   const color=i===index?'#b84926':'#21493f'
   line(a,b,color,wide)
-  w.holes.forEach((h,j)=>{
+  const holes=model.exact?planOpenings(i):w.holes
+  holes.forEach((h,j)=>{
    const from=M.mix(a,b,h.t-h.width/(2*l)),to=M.mix(a,b,h.t+h.width/(2*l))
-   const c=i===index&&j===hole?'#cf592a':h.kind==='window'?'#40839a':'#926234'
+   const activeHole=model.exact?h.id===partId:i===index&&j===hole
+   const c=activeHole?'#cf592a':h.kind==='window'?'#40839a':'#926234'
    line(from,to,'#fffef9',wide+1)
    if(h.kind==='door'){
     const end=[from[0]-dy*h.width,from[1]+dx*h.width]
     line(from,end,c,3)
     html+=`<path d="M${xy(end)}A${h.width*s} ${h.width*s} 0 0 0 ${xy(to)}" fill="none" stroke="${c}" stroke-dasharray="3 2" stroke-width="1.5"/>`
    }else{line(from,to,c,wide);line(from,to,'#ddf6fa',wide*.47)}
-   if(i===index&&j===hole)dot(M.mix(a,b,h.t),6)
+   if(activeHole)dot(M.mix(a,b,h.t),6)
   })
   if(l*s>54||i===index){
    let [u,v]=xy(M.mix(a,b,.5)),side=i<p.length?Math.sign(M.area(p)):1
@@ -326,7 +336,44 @@ function changeZoom(k){
 }
 $('plus').onclick=()=>changeZoom(1.25);$('minus').onclick=()=>changeZoom(.8)
 $('fit').onclick=()=>{panX=panY=0;zoom=1;az=.52;tilt=.59;camera=null;draw()}
-$('plan').onclick=()=>{if(mode==='parts')clear();three=false;refresh()}
+$('meshMode').onclick=()=>{vertices=!vertices;setPanel(true);$('props').parentElement.scrollTop=0;refresh()}
+$('plan').onclick=()=>{
+ if(model.exact){const o=model.parts[partId]?.opening;if(o)level=openingLevel(o)}
+ else if(mode==='parts')clear()
+ three=false;setPanel(false);refresh()
+}
+function openingLevel(o){
+ let z=0
+ const i=model.floors.findIndex(f=>(z+=f.height)>(o.high+o.low)/2)
+ return i<0?model.floors.length-1:i
+}
+function planOpenings(i){
+ const list=[]
+ model.parts.forEach(({opening:o},id)=>{
+  if(o&&o.wall===i&&openingLevel(o)===level)list.push({id,kind:o.kind,t:o.at/o.length,width:2*o.half})
+ })
+ return list
+}
+function beginPlanOpening(e){
+ const p=local(e)
+ let best=18
+ edges().forEach(({a,b},i)=>{
+  for(const h of planOpenings(i)){
+   const q=M.mix(a,b,h.t),d=M.length(q,p)*camera.s
+   if(d>=best)continue
+   best=d;drag.planId=h.id
+  }
+ })
+ if(drag.planId==null)return
+ const item=model.parts[drag.planId],o=item.opening,at=o.at
+ drag.before=state()
+ drag.assembly=(dx,dy)=>{
+  partId=drag.planId;faceId=0
+  const stop=G.moveOpening(model,item,at+(dx*o.axis[0]+dy*o.axis[1])/camera.s,o.low)
+  $('tip').textContent=stop==='edge'?'Край стіни':stop?'Зайнято · виберіть край стіни':'Від кута · '+fmt(o.at)+' м'
+  faces=null
+ }
+}
 $('view').onclick=()=>{three=true;setPanel(false);refresh()}
 $('cut').onclick=()=>{cut=!cut;refresh()}
 function local(e){
@@ -431,7 +478,7 @@ function beginScene(e){
  startVertex(e.clientX-r.left,e.clientY-r.top)
  const obj=drag.hit=render.pick(e.clientX-r.left,e.clientY-r.top)
  const assembly=obj?.kind==='part'&&model.parts?.[obj.index]
- if(assembly?.opening&&!(vertices&&obj.index===partId)&&!drag.vertex){
+ if(assembly?.opening&&!vertices&&!drag.vertex){
   const o=assembly.opening,a=render.project([0,0,0]),b=render.project([...o.axis,0])
   const x=b[0]-a[0],y=b[1]-a[1],up=render.project([0,0,1])[1]-a[1]
   if(Math.abs(x)<2)return
@@ -470,7 +517,7 @@ function slide(dx,dy){
 }
 function sceneTap(hit){
  if(hit?.kind==='part'){
-  const keep=vertices&&partId===hit.index
+  const keep=vertices
   usePart(hit.index,hit.face||0);vertices=keep
   const p=model.parts[partId]
   if(p.kind==='mesh'){
@@ -499,6 +546,7 @@ function down(e){
  e.currentTarget.setPointerCapture(e.pointerId)
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,az,tilt,cam:{...camera}}
  if(three){beginScene(e);return}
+ if(model.exact){beginPlanOpening(e);return}
  if(!three&&mode==='wall')drag.line=magnet(local(e))
  if(!three&&(mode==='pick'||mode==='balcony')){
   const q=local(e),i=balconyAt(q)
@@ -588,6 +636,13 @@ for(const el of [sheet,scene]){
    else if(d.vertex)commit(d.before)
    else if(d.slide){selectFace(d.hit);commit(d.before)}
    else if(model.parts?.[partId]?.opening)properties()
+   return
+  }
+  if(model.exact){
+   if(d.planId!=null){
+    partId=d.planId;faceId=0;setPanel(true);$('props').parentElement.scrollTop=0
+    if(d.moved)commit(d.before);else refresh()
+   }else if(!d.moved)setPanel(false)
    return
   }
   if(!d.moved)tap(local(e))

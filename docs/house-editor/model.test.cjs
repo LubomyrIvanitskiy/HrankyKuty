@@ -162,3 +162,16 @@ test('an opening can pass occupied space, or explicitly exchange places without 
  assert.equal(G.moveOpening(m,b,11,1),'edge')
  assert.equal(b.opening.at,9)
 })
+test('move an entrance to the end of its wall, keeping the window and the steps',()=>{
+ const part=(kind,at,half)=>({opening:{kind,at,half,wall:0,axis:[1,0],low:1,high:2,length:12},points:[[at,0,1],[at,2,0]]})
+ const door=part('door',4,1),win=part('window',10.5,1)
+ const m={parts:[door,win]}
+ const move=G.edgeMove(m,door,1)
+ assert.equal(move.other,win)
+ assert.equal(win.opening.at,10.5)
+ move.apply()
+ assert.deepEqual(door.points,[[11,0,1],[11,2,0]])
+ assert.equal(win.opening.at,4)
+ G.edgeMove(m,door,-1).apply()
+ assert.equal(door.opening.at,1)
+})
