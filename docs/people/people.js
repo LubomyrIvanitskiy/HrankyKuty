@@ -317,7 +317,7 @@ const geography=[
  ['b','Ян показує грамоту на Берездівці. Гранки в цьому записі не названо.','b'],
  ['aspv','Акт укладено в Перемишлі. Майно — у Розгірчі, попередній запис — у Стрию.','vaa']
 ];
-const currentGeography=()=>idx===start?['zrl','Владислав назвав себе володарем Русі в листі зі Львова. Обидва села позначено за грамотою 1374 року.']:geography[idx];
+const currentGeography=()=>idx===start?['zrl','Владислав назвав себе володарем Русі в листі зі Львова. Грамота 1374 року показує, що він надав Бенькові Жабокруки й Браниці (нині Бринці-Загірні).']:geography[idx];
 const personal={wo:'zrl',be:'zrbcle',sb:'zbc',mh:'d',dv:'d',dm:'hle',kl:'h',jh:'bghm',yu:'bh',sh:'h',my:'vgr',ma:'vrtas',mi:'rtva',ja:'vasp',pe:'r',mz:'g',ya:'g',sy:'g'};
 const geo=$('atlas'),mini=$('mini'),mapArea=$('surface');
 let expanded=false,spot='',mScale=1,offsetX=0,offsetY=0,reference=null,mp=new Map(),mDrag=false;
@@ -431,7 +431,18 @@ function chart(w,h,small){
   if(idx>=5)color=on?'#3b4248':'#918361';
   dots+='<g data-pin="'+k+'"><circle cx="'+x+'" cy="'+y+'" r="'+(small?5:12)+'" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" stroke="#fff9e7" stroke-width="1.4"/>'+(k==='g'||k===spot?'<circle cx="'+x+'" cy="'+y+'" r="'+(r+2)+'" stroke="'+color+'" fill="none"/>':'')+'</g>';
  }
+ // Keep the two grant portraits attached to their village labels at every date.
+ const badges=new Map();
+ if(!small)for(const k of ['r','z']){
+  const [x,y]=point(k),wide=w>500,fs=wide?12:k==='z'?10:11;
+  const bw=k==='r'?(wide?109:91):(wide?94:78),bh=k==='z'?(wide?55:49):wide?40:35;
+  const left=k==='r'?x-13-bw:Math.max(x-bw/2,point('d')[0]+11);
+  const top=k==='r'?y-bh/2:y-bh-12;
+  used.push([left-2,top-2,bw+4,bh+5]);
+  badges.set(k,{left,top,bw,bh,fs});
+ }
  for(let k of visiblePlaces){
+  if(badges.has(k))continue;
   const [x,y]=point(k),on=active.includes(k)||k===spot;
   if(small&&!'gz'.includes(k)||!small&&scale<4&&!'eglpsva'.includes(k))continue;
   const hold=estate(k),ink=hold&&(idx<5||hold[0]>=5)?landColors[hold[2]]:on?'#273c35':'#62563f';
@@ -475,8 +486,15 @@ function chart(w,h,small){
   for(const [k,[dx,dy]] of Object.entries(slots)){
    if(!visiblePlaces.includes(k))continue;
    const [x,y]=point(k);let a,b;
-   const step=1;
+   const badge=badges.get(k);
    let found=false;
+   if(badge){
+    a=k==='z'?badge.left+badge.bw/2:badge.left+badge.bh/2;
+    b=badge.top+(k==='z'?size/2+3:badge.bh/2);
+    found=true;
+   }
+   const step=1;
+   if(!badge)
    for(const [sx,sy] of [[dx,dy],[0,-40],[-30,-35],[30,-35],[0,35],[-33,25],[33,25],[-39,0],[39,0],[-42,-20],[42,-20],...Array.from({length:14},(_,i)=>Array.from({length:16},(_,j)=>[(43+i*5)*Math.cos(j*Math.PI/8),(43+i*5)*Math.sin(j*Math.PI/8)])).flat()]){
     a=x+sx*step;b=y+sy*step;
     if(take(a-size/2-3,b-size/2-3,size+6,size+13)){found=true;break}
@@ -487,13 +505,21 @@ function chart(w,h,small){
    const id=persons[0],past=choice?!persons.includes(choice):!preview&&!(currentGeography()[0].includes(k)&&persons.some(p=>who.includes(p)));
    const year=records[date].year;
    const title=preview?preview.note:persons.map(full).join(' і ')+' · '+label(k)+(past?' · запис '+year+' року':'');
-   const cls=preview?'priorOwner':past?'memory':'lit';
+   const cls=badge?'pinned '+(past?'faded':''):preview?'priorOwner':past?'memory':'lit';
+   if(badge){
+    const {left,top,bw,bh,fs}=badge,rec=estate(k);
+    const color=past?'#665e50':rec?landColors[rec[2]]:'#234e42';
+    const rows=k==='r'?['Бринці-','Загірні']:[label(k)];
+    const tx=k==='z'?left+bw/2:left+bh+(bw-bh)/2-1;
+    const tip=k==='r'?'M'+(x-14)+' '+(y-7)+'v14l10 -7Z':'M'+(x-7)+' '+(top+bh-1)+'h14l-7 10Z';
+    labels+='<g data-pin="'+k+'" stroke="none" fill="'+color+'"><path d="'+tip+'"/><rect x="'+left+'" y="'+top+'" width="'+bw+'" height="'+bh+'" rx="12" fill="#fffbef" stroke="'+color+'" stroke-width="1.5"/><text font-size="'+fs+'" font-weight="bold">'+rows.map((r,i)=>'<tspan x="'+tx+'" y="'+(k==='z'?top+bh-4:b+(i-(rows.length-1)/2)*(fs+1)+fs*.34)+'">'+r+'</tspan>').join('')+'</text></g>';
+   }
    const action=preview?'data-before="'+k+'"':past?'data-record="'+date+'"':'';
    const tag=preview?preview.tag:past?year:'';
    photos+='<button class="'+cls+'" data-slot="'+k+'" data-actor="'+id+'" '+action+' aria-label="'+title+'" title="'+title+'" style="left:'+a+'px;top:'+b+'px;width:'+size+'px;height:'+size+'px">'+portrait(id)+(tag?'<span>'+tag+'</span>':'')+'</button>';
   }
  }
- let ornaments=small?'':'<g transform="translate('+(w-26)+' 21)" fill="#173e36"><text font-size="12">Пн</text><path d="M0 4L7 29L0 24L-7 29Z"/></g><g transform="translate(15 '+(h-12)+')"><path d="M0 -4V0H'+space+'V-4" fill="none" stroke="#173e36" stroke-width="2"/><text x="'+space/2+'" y="-7" font-size="12">'+Number(unit.toPrecision(3))+' км</text></g>';
+ let ornaments=small?'':'<g transform="translate(24 21)" fill="#173e36"><text font-size="12">Пн</text><path d="M0 4L7 29L0 24L-7 29Z"/></g><g transform="translate(15 '+(h-12)+')"><path d="M0 -4V0H'+space+'V-4" fill="none" stroke="#173e36" stroke-width="2"/><text x="'+space/2+'" y="-7" font-size="12">'+Number(unit.toPrecision(3))+' км</text></g>';
  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" text-anchor="middle" font-family="DejaVu Sans,sans-serif">'+dots+'<g stroke="#f7efdb" stroke-width="3" paint-order="stroke" stroke-linejoin="round">'+labels+'</g></svg>';
  return small?svg:'<div class="mapObjects">'+svg+photos+'</div><svg class="mapCompass" width="'+w+'" height="'+h+'" text-anchor="middle" font-family="DejaVu Sans,sans-serif">'+ornaments+'</svg>'
 }

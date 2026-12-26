@@ -150,3 +150,7 @@ footer{height:82px}#story{min-width:0}#story strong{display:-webkit-box;-webkit-
 #surface .priorOwner>span:last-child{position:absolute;top:95%;left:50%;transform:translateX(-50%);font:bold 10px Georgia;white-space:nowrap;background:#fff8e8;color:#583c20;border-radius:3px;padding:1px 2px}
 #where .nextDeed{display:block;text-align:left;font:inherit;color:#77401d;border:0;border-left:2px dotted currentColor;border-radius:0;padding:0 5px;margin:3px 0 5px;background:none}
 #where .nextDeed[hidden]{display:none}
+
+#surface .pinned.faded .portrait{filter:grayscale(.85);opacity:.64}
+#surface .pinned.faded span{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);font:bold 9px Georgia;color:#463a29;background:#fffbef;padding:0 1px;border-radius:3px}
+#surface .pinned:hover .portrait,#surface .pinned:focus-visible .portrait{filter:none;opacity:1}
