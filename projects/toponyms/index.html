@@ -2,35 +2,36 @@
 <html lang="uk">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Місця і назви · Гранки-Кути</title>
+<title>Гранки й Кути · Місця і назви</title>
 <style>
-body{margin:6vh auto;padding:0 6vw;max-width:44rem;background:#f7f3e8;color:#173e36;font:17px/1.5 system-ui}
-h1,h2{font:normal 2rem Georgia,serif}
-h1{font-size:clamp(2.5rem,8vw,5rem);margin:.35em 0}
-small{color:#805322}
-section{border-top:1px solid #173e3633;padding-bottom:1em}
-p{margin:.35em 0}
+*{box-sizing:border-box}body{margin:0;background:#f9f5eb;color:#173e36;font:17px/1.58 system-ui}main{max-width:46rem;margin:auto;padding:2rem 5vw 5rem;box-sizing:content-box}header,figcaption,small{font:600 .86rem/1.5 system-ui;color:#73522c}a,summary{color:#933f22;text-underline-offset:3px}h1,h2,h3{font:normal 2rem/1.15 Georgia,serif;margin:.6em 0}h1{font-size:clamp(2.5rem,9vw,5rem)}h3{font-size:1.55rem}p{margin:.7em 0}section{border-top:1px solid #173e3633;margin-top:2rem;padding-top:.5rem}figure{margin:1.2rem 0}img{display:block;width:100%}figcaption{margin:.55rem 0}summary{cursor:pointer;font-weight:600}details{padding:1rem;background:#efe9da;margin:1rem 0}.strip{display:block;overflow:auto;background:white;border:1px solid #ded8c7}.strip svg{display:block;width:100%;min-width:600px}figure b{font:normal 1.25rem Georgia;color:#933f22}article{margin-top:1.7rem}
 </style>
-<main><small>Гранки-Кути · Чернетка</small><h1>Місця і назви</h1></main>
+<main>
+<header>Місця і назви · Дослідницька чернетка</header>
+<h1>Гранки-Кути</h1>
+<p>Якби ми розгорнули львівську судову книгу за 1457 рік, то знайшли б Гранки в парі з іншим селом. Яким? Подивіться на початок третього рядка.</p>
+<figure><a href="agz98.jpg"><img src="agz98.jpg" width="962" style="height:auto" alt="Запис № 98. Третій рядок починається словами Malochowcze et Hranky"></a><figcaption>Akta grodzkie i ziemskie, т. XV, с. 15, № 98 · Натисніть, щоб збільшити</figcaption></figure>
+<p><b lang="la">Malochowcze et Hranky</b> — Малоховці й Гранки. Ян Ходоровський заборгував Михайлові з Вірчан 22 гривні. Обидва села правили за заставу. Писар називає їх <i lang="la">duas villas suas</i> — «два свої села».</p>
+<p>Отже, 1457 року Гранки вже були селом. А що з Кутами? Якби вони тоді існували, але не входили до застави, писар міг так само їх оминути.</p>
+<details><summary>А як же Kanthy 1469 року?</summary><p>У ревізії є схожа назва. Та в документах Миколая Слабоша вона стоїть поруч із Керницею. За шість років до ревізії королівська грамота про викуп сіл у Слабоша називає ще Мавковичі й Черляни та прямо вказує Городоцький повіт. Тому цей запис найімовірніше стосується інших Кутів.</p><small>AGZ, т. IX, № LXV, с. 89 · <a href="http://agadd.home.net.pl/metrykalia/4/7/sygn.%2051/pages/1_4_0_7_51_0034.htm">Ревізія 1469 року, с. 32</a></small></details>
+<section><small>1578 · Податковий реєстр Львівського повіту</small><h2>Як упізнати наші Кути</h2>
+<p>На двох сусідніх сторінках Кути записані трьома різними способами. Навіть Гранки починаються то з G, то з H. Як переконатися, що йдеться про ті самі села? Подивімося, кого писар поставив поруч.</p>
+<small>Рядки можна посунути вбік. Натисніть на рядок, щоб відкрити весь розворот.</small>
+<div id="records"></div>
+<a href="https://www.wbc.poznan.pl/dlibra/publication/40252/edition/57222">А. Яблоновський, Polska XVI wieku, т. 7, ч. 1, 1902, с. 69–70</a>
+<p>Саме ці три рядки дають нам підставу говорити про Кути біля Гранок у 1578 році. Між двома нашими знахідками 121 рік. Скільки років розділяло появу самих поселень, ми поки не знаємо.</p></section>
+<section><small>1888 · Прохання про школу</small><h2>Коли дві назви означають одну громаду</h2>
+<p>4 січня 1888 року в Галицькому сеймі розглядали петицію № 434. У ній громада просила вийти зі шкільного об’єднання Берездівців, щоб утримувати власну школу. У стенограмі читаємо <i lang="pl">gminy Hranki Kuty</i>. Польське <i>gminy</i> тут відповідає українському «громади» в однині. Дві назви вже вжито разом. Коли саме села об’єднали адміністративно, з цього прохання не довідаємося.</p>
+<a href="https://jbc.bj.uj.edu.pl/Content/18703/PDF/DIGCZAS002002_05_5_18.pdf#page=15">Стенограма засідання, с. 495</a></section>
+<section><small>Місцеві свідчення та словники</small><h2>Звідки могли взятися назви?</h2><div id="versions"></div></section>
+</main>
 <script src="places.js"></script>
 <script>
-function section(title) {
-  const item = document.createElement('section')
-  const heading = document.createElement('h2')
-  heading.textContent = title
-  item.append(heading)
-  document.querySelector('main').append(item)
-  return item
+const village=places[0]
+for(const {page,file,y,forms,note} of village.records){
+ const x=page===69?1640:36
+ document.querySelector('#records').insertAdjacentHTML('beforeend',`<figure><a class="strip" href="${file}" aria-label="Сторінка ${page}, ${forms}"><svg viewBox="${x} ${y} 1360 76" aria-hidden="true"><image href="${file}" width="3184" height="2479"/></svg></a><figcaption>С. ${page} · <b>${forms}</b></figcaption><p>${note}</p></figure>`)
 }
-function line(item, text) {
-  const p = document.createElement('p')
-  p.textContent = text
-  item.append(p)
-}
-for (const {name, topic, versions} of places) {
-  const item = section(name)
-  line(item, topic)
-  for (const {explanation, source} of versions) line(item, explanation + ' · ' + source)
-}
+for(const v of village.versions)document.querySelector('#versions').insertAdjacentHTML('beforeend',`<article><h3>${v.title}</h3><p>${v.explanation}</p><p>${v.check}</p><a href="${v.url}">${v.source}</a></article>`)
 </script>
 </html>
