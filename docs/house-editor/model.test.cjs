@@ -175,3 +175,23 @@ test('move an entrance to the end of its wall, keeping the window and the steps'
  G.edgeMove(m,door,-1).apply()
  assert.equal(door.opening.at,1)
 })
+
+test('mapped opening styles survive moving and JSON export and can restore the original at its new location',()=>{
+ const m=M.create(),p=G.surface('Вікно')
+ G.builder(p)([[1,.12,1],[3,.12,1],[1,.12,2]],'#338899',Array(3).fill([.2,.3,.4,1.5]),true)
+ p.opening={wall:0,axis:[1,0],at:2,half:1,low:1,high:2,length:10,kind:'window',ceiling:3}
+ m.exact=true;m.parts=[p,G.primitive("block",[0,0,0])]
+ const counts=[]
+ for(const style of ['single','double','cross','six']){
+  G.restyle(m,m.parts[0],{style,frame:'#123456'})
+  const faces=G.mesh(G.decode(G.encode(m)))
+  assert.ok(faces.filter(f=>f.target.index===0).every(f=>f.near))
+  assert.ok(faces.some(f=>f.color==='#123456'))
+  counts.push(faces.length)
+ }
+ assert.equal(new Set(counts).size,4)
+ G.moveOpening(m,m.parts[0],5,1.4)
+ G.restyle(m,m.parts[0],{style:'original'})
+ assert.deepEqual(m.parts[0].points[0],[4,.12,1.4])
+ assert.deepEqual(m.parts[0].ink,p.ink)
+})

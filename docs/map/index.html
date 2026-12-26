@@ -16,7 +16,7 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#poster,#view,h1,#home,#readStone,#stoneDialog,small,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus){display:none!important}
+#legacy,body>:not(#poster,#view,h1,#home,#readStone,#stoneDialog,small,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
@@ -111,7 +111,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script>document.write('<script defer onerror="mapFailed()" src="'+(classic?'babylon.js':'map-gl.js?v=1')+'"><\/script>')</script><script defer src="../house-editor/model.js?v=hata23"></script><script defer src="../house-editor/geometry.js?v=hata23"></script><script defer src="plan-bridge.js?v=hata23"></script><script defer onerror="mapFailed()" src="map.js?v=hata23"></script><link rel="stylesheet" href="houses.css"></head>
+<script>document.write('<script defer onerror="mapFailed()" src="'+(classic?'babylon.js':'map-gl.js?v=1')+'"><\/script>')</script><script defer src="../house-editor/model.js?v=hata24"></script><script defer src="../house-editor/geometry.js?v=hata24"></script><script defer src="plan-bridge.js?v=hata24"></script><script defer onerror="mapFailed()" src="map.js?v=inside24"></script><link rel="stylesheet" href="houses.css?v=inside24"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -138,9 +138,9 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 </label>
 </div></div>
 <div id="houseTools"><button id="cottageStatus" hidden aria-live="polite"></button>
-<button id="editHouse" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button>
+<button id="editHouse" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button><a id="churchDoor" href="church.html" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
 </div>
-<div id="houseStatus" role="status" hidden></div>
+<a id="churchWalk" href="church.html" hidden>Увійти в церкву →</a><div id="houseStatus" role="status" hidden></div>
 <section id="builder" hidden role="dialog" aria-labelledby="edTitle">
 <div class="edrow"><strong id="edTitle">Редагувати хату</strong><button id="dismiss" aria-label="Закрити без збереження">✕</button></div>
 <div id="editScroll">

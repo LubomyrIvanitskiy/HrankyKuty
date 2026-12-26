@@ -2867,8 +2867,9 @@ ui('doorPlan').onpointermove=e=>{if(ui('doorPlan').hasPointerCapture(e.pointerId
 ui('doorAuto').onclick=()=>{chosenDoor=null;planDoor()}
 // Keep the building shell triangles for picking with the same lens as the renderer.
 let cardLens=null,cardTap=null,cardId=-1,cardResume=false,directEditor=false,cardEpoch=0
+let selectedSite=null
 const shells=[],cardURLs=[]
-function houseHit(px,py){
+function houseHit(px,py,anchor){
  if(!cardLens)return -1
  const {F,R,B,lx,ly}=cardLens
  const [dx,dy,dz]=F.map((v,k)=>v+px*R[k]/lx+(py-cardLens.shift)*B[k]/ly)
@@ -2893,6 +2894,7 @@ function houseHit(px,py){
    if(d>.12&&d<best){best=d;id=index}
   }
  }
+ if(anchor&&id>=0)anchor.push(x+best*dx,y+best*dy,z+best*dz)
  return id
 }
 function clearCardURLs(){for(const url of cardURLs.splice(0))URL.revokeObjectURL(url)}
@@ -6564,7 +6566,7 @@ view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
  else{mapDragged=true;cardTap=null}
- cardTap=!walk?.free&&e.currentTarget===view&&panel.hidden&&choosing&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
+ cardTap=!walk?.free&&e.currentTarget===view&&panel.hidden&&!strolling&&periodBox.hidden&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
  if(cardTap&&!browse)view.setPointerCapture(e.pointerId)
  const orbit=!!editCamera||e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
  if(!canMoveMap()||fingers.size>=2||(e.button>0&&!orbit))return
@@ -6615,9 +6617,19 @@ view.onpointercancel=view.onlostpointercapture=e=>{fingers.delete(e.pointerId);c
 view.onpointerup=e=>{
  const tap=cardTap
  fingers.delete(e.pointerId);cardTap=null
- if(!tap||!choosing||tap.id!==e.pointerId||mapDragged||hypot(tap.x-e.clientX,tap.y-e.clientY)>7)return
+ if(!tap||tap.id!==e.pointerId||mapDragged||hypot(tap.x-e.clientX,tap.y-e.clientY)>7)return
  const r=view.getBoundingClientRect()
- openEditor(houseHit(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height))
+ const anchor=[]
+ const pickAt=(dx,dy)=>houseHit(2*(e.clientX+dx-r.left)/r.width-1,1-2*(e.clientY+dy-r.top)/r.height,anchor)
+ let id=pickAt(0,0)
+ // A fingertip can land a few CSS pixels outside a tiny roof.
+ if(id<0&&e.pointerType==='touch'){
+  for(const [dx,dy] of [[0,3],[0,-3],[3,0],[-3,0]]){
+   id=pickAt(dx,dy)
+   if(id>=0)break
+  }
+ }
+ selectHouse(id,anchor)
 }
 
 
@@ -8315,12 +8327,6 @@ function blendPast(w,h,alpha){
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(T,shadeTex)
 }
 
-function syncChurchEntry(){
- const near=!waiting&&!expanded&&!walk?.car&&eraTime>=atDate(2009)&&hypot(X-hx-226,Z-hz-156)<=85
- const entry=ui('enterChurch'),insidePanel=ui('eraChurch')
- if(entry.hidden!==(!near||!panel.hidden))entry.hidden=!near||!panel.hidden
- if(insidePanel.hidden!==(!near||panel.hidden))insidePanel.hidden=!near||panel.hidden
-}
 let lastCamera='',lastMotion=0
 function loop(now){
  if(window.PlanBridge?.active){last=now;return}
@@ -8371,6 +8377,9 @@ function loop(now){
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
  cardLens={F,R,B,lx:lens*H/W,ly:lens,shift}
+ if(selectedSite)positionHouse()
+ const nearChurch=strolling&&eraTime===today&&hypot(X-hx-226,Z-hz-156)<48
+ if(ui('churchWalk').hidden===nearChurch)ui('churchWalk').hidden=!nearChurch
  fx.setFloat2(U.lens,lens*H/W,lens)
  generation++
  function world(year,cleanToday=false){
@@ -8792,6 +8801,7 @@ function leaveStreet(){
 streetButton.onclick=()=>{
  if(strolling){leaveStreet();return}
  if(!periodBox.hidden)togglePeriod()
+ if(selectedSite)clearHouseSelection()
  explore();release();clearPad()
  const year=dates[slot()]
  streetWalls=year&&+overlay.value?null:{walls:footWalls()}
@@ -8944,11 +8954,11 @@ async function choosePeriod(index){
  overlay.value=100
  if(eraTime!==i*100){if(strolling)leaveStreet();setTime(i*100)}
  mixPresent()
- ui('editHouse').hidden=year< -2000||year===1600
+ if(selectedSite)clearHouseSelection()
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
-const landmarkView=['#wayside','#hall-cross','#shop'].includes(window.location.hash)
+const landmarkView=['#churchgate','#wayside','#hall-cross','#shop'].includes(window.location.hash)
 if(landmarkView){
  explore()
  browse=true
@@ -8957,8 +8967,10 @@ if(landmarkView){
  const [px,pz]=hall?hallPoint(0,9.6):[wayside.x+2.25*.831,wayside.z-2.25*.556]
  pivotX=hx+px;pivotZ=hz+pz
  if(window.location.hash==='#shop'){pivotX=hx-75.98;pivotZ=hz-55.13;bearing=Math.atan2(-15.62,1.48)}
+ const gate=window.location.hash==='#churchgate'
+ if(gate){pivotX=hx+192;pivotZ=hz+156;bearing=Math.PI/2}
  streetButton.click()
- tilt=hall?-.15:.03
+ tilt=gate?-.12:hall?-.15:.03
 }
 const readButton=ui('readStone'),stoneDialog=ui('stoneDialog')
 readButton.onclick=()=>{
@@ -8972,6 +8984,7 @@ readButton.onclick=()=>{
 }
 ui('closeStone').onclick=()=>stoneDialog.close()
 function togglePeriod(){
+ if(selectedSite)clearHouseSelection()
  explore()
  periodBox.hidden=!periodBox.hidden
  clockBtn.setAttribute('aria-expanded',String(!periodBox.hidden))
@@ -8989,19 +9002,47 @@ function houseTip(text,sticky=false){
  message.hidden=!text
  if(text&&!sticky)tipTimer=setTimeout(()=>message.hidden=true,3600)
 }
-function selectMode(on){
- choosing=on
- document.body.classList.toggle('picking',on)
- houseButton.setAttribute('aria-pressed',String(on))
- houseButton.querySelector('span').textContent=on?'Скасувати':'Редагувати хату'
- houseTip(on?'Наблизьте карту й торкніться даху.':'',on)
+function clearHouseSelection(){
+ selectedSite=null;choosing=false
+ houseButton.hidden=ui('churchDoor').hidden=ui('housePin').hidden=true
+ houseTip('')
+}
+function positionHouse(){
+ if(!selectedSite)return
+ if(selectedSite.time!==eraTime||strolling||!periodBox.hidden)return clearHouseSelection()
+ const {F,R,B,lx,ly,shift}=cardLens
+ const [x,y,z]=selectedSite.anchor
+ const project=v=>(x+hx-X)*v[0]+(y-Y)*v[1]+(z+hz-Z)*v[2]
+ const depth=project(F)
+ if(depth<=0)return clearHouseSelection()
+ const u=(1+lx*project(R)/depth)/2,w=(1-shift-ly*project(B)/depth)/2
+ if(u<0||u>1||w<0||w>1)return clearHouseSelection()
+ const rect=view.getBoundingClientRect(),px=rect.left+u*rect.width,py=rect.top+w*rect.height
+ const pin=ui('housePin'),btn=selectedSite.church?ui('churchDoor'):houseButton
+ pin.style.left=px+'px';pin.style.top=py+'px'
+ const half=btn.offsetWidth/2+8
+ btn.style.left=clamp(px,half,innerWidth-half)+'px'
+ btn.style.top=(py<110?py+19:py-62)+'px'
+}
+function selectHouse(id,anchor){
+ clearHouseSelection()
+ if(id<0||anchor.length!==3)return
+ const church=eraTime===today&&id===185
+ selectedSite={id,anchor,church,time:eraTime};choosing=true
+ ui('housePin').hidden=false
+ if(church)ui('churchDoor').hidden=false
+ else{
+  const label=eraTime===today?'Хата №'+(id+1):'Хата · '+dateNames[slot()]
+  houseButton.querySelector('span').textContent=label
+  houseButton.setAttribute('aria-label','Редагувати · '+label)
+  houseButton.hidden=false
+ }
+ positionHouse()
 }
 houseButton.onclick=()=>{
+ if(!selectedSite||selectedSite.time!==eraTime||selectedSite.church)return
  if(!window.PlanBridge||!window.HouseModel)return houseTip('Планувальник не завантажився. Оновіть карту.')
- if(paused)pause(false)
- explore()
-
- selectMode(!choosing)
+ openEditor(selectedSite.id)
 }
 function houseOutline(id){
  const f=village.forms?.[id]
@@ -9016,7 +9057,7 @@ function openCottage(id){
  original.heritage=true
  original.parts=[HouseGeometry.fromBuffers('Давня хата',[[v,false]],(a,b,d)=>[c*(a-x)-s*(d-z),-s*(a-x)-c*(d-z),b-y])]
  original.exact=true;original.version=2
- selectMode(false)
+ clearHouseSelection()
  PlanBridge.show('Хата · '+(year<0?-year+' до н. е.':year),original,custom.houses[key]?.plan,plan=>{
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[key]={plan}
@@ -9031,7 +9072,7 @@ function openCottage(id){
 }
 function openEditor(id){
  if(eraTime!==today)return openCottage(id)
- if(id===185)return houseTip('Храм має окрему модель. Виберіть іншу будівлю.',true)
+ if(id===185){window.location.href='church.html';return}
  const shell=shells[id]
  if(!shell)return houseTip('Торкніться ближче до середини даху.',true)
  const points=houseOutline(id)
@@ -9059,7 +9100,7 @@ function openEditor(id){
    }
   }
  }
- selectMode(false)
+ clearHouseSelection()
  PlanBridge.show('Хата №'+(id+1),original,draft,plan=>{
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[id]=PlanBridge.legacy(plan)
@@ -9094,7 +9135,7 @@ ui('doorAuto').addEventListener('click',previewHouse)
 
 window.onkeydown=e=>{
  if(editCamera||choosing&&e.key==='Escape'){
-  if(e.key==='Escape'){e.preventDefault();if(editCamera)finishBuilder();else selectMode(false)}
+  if(e.key==='Escape'){e.preventDefault();if(editCamera)finishBuilder();else clearHouseSelection()}
   return
  }
  if(e.target===houseButton&&(e.key==='Enter'||e.key===' '))return

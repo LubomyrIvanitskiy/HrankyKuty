@@ -93,3 +93,15 @@ section{padding-top:0;scroll-padding-top:55px}
 #tools button[hidden]{display:none}
 #props button{height:auto;min-height:42px;overflow-wrap:anywhere}
 @media(max-width:420px){#tools button{font-size:clamp(9px,2.65vw,11px)}#tools{gap:0;padding-inline:1px}}
+/* Keep all frame choices within reach on a phone. */
+.gallery .original::after{content:'↶';position:absolute;inset:0;display:grid;place-items:center;font:25px system-ui;color:#245540;border:0;background:#ece8db}
+.gallery .original::before{display:none}
+@media(max-width:759px){
+ #props .gallery:has(.original){gap:4px}
+ #props .gallery:has(.original) button{flex:1 0 60px;padding-inline:2px;font-size:11px;line-height:1.2}
+ .gallery .style:not(.original)::after{inset-inline:10px}
+ .gallery .style:is(.panel,.plain,.glass)::after{inset-inline:17px}
+ .gallery .six::before,.gallery .cross::before{inset-inline:12px}
+ .gallery .porch:not(.original)::before{inset-inline:19px}
+ .gallery .porch:is(.canopy,.veranda)::before{inset-inline:6px}
+}

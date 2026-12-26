@@ -34,3 +34,7 @@ body.editing #builder{height:49dvh}
  body.editing #builder{height:100dvh}
 }
 #editHouse[hidden]{display:none}
+#editHouse,#churchDoor,#churchWalk{position:fixed;transform:translateX(-50%);z-index:7;font:600 14px system-ui;border:1px solid #ffffffa6;background:#16473f;color:white;box-shadow:0 3px 12px #12231450;min-height:44px;padding:0 15px;border-radius:24px;text-decoration:none;display:flex;align-items:center;white-space:nowrap}
+#housePin{position:fixed;pointer-events:none;transform:translate(-50%,-50%);background:#bb5127;width:12px;height:12px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px #15473f88}
+#churchWalk{left:50%;bottom:calc(98px + env(safe-area-inset-bottom))}
+#churchWalk[hidden],#churchDoor[hidden],#housePin[hidden],#editHouse[hidden],body:not(.ready) #churchWalk{display:none!important}

@@ -176,7 +176,18 @@ function properties(){
    if(active)gallery.scrollLeft=active.offsetLeft-gallery.clientWidth/2+active.offsetWidth/2
   }
  }
- if(mode==='parts')workshop(out,heading,field,action,choose)
+ function openingControls(h,entry,mapped=false){
+  const custom=mapped?{original:'Як на карті'}:{}
+  if(h.kind==='window')choose('Рама',h,'style',{...custom,single:'Суцільна',double:'Подвійна',cross:'З фрамугою',six:'На шість шибок'},'double')
+  else{
+   choose('Полотно',h,'style',{...custom,plain:'Гладке',panel:'Фільончасте',glass:'Зі склом'},'plain')
+   if(entry)choose('Вхід',h,'porch',{...custom,none:'Без сходів',steps:'Сходи',canopy:'Ґанок',veranda:'Зі склом'},'none')
+  }
+  field('Колір рами',h,'frame')
+  field('Ширина, м',h,'width',.25,12);field('Висота, м',h,'height',.25,8)
+  field(h.kind==='window'?'Колір скла':'Колір полотна',h,'color')
+ }
+ if(mode==='parts')workshop(out,heading,field,action,choose,openingControls)
  else if(mode==='roof'){
   roofOptions(action)
   if(model.customRoof){heading('Дах за точками');return}
@@ -203,15 +214,8 @@ function properties(){
   action('Видалити',()=>{delete edge.w.balcony;clear()},true)
  }else if(h){
   heading(h.kind==='door'?'Двері':'Вікно')
-  if(h.kind==='window')choose('Рама',h,'style',{single:'Суцільна',double:'Подвійна',cross:'З фрамугою',six:'На шість шибок'},'double')
-  else{
-   choose('Полотно',h,'style',{plain:'Гладке',panel:'Фільончасте',glass:'Зі склом'},'plain')
-   if(level===0&&index<f.points.length)choose('Вхід',h,'porch',{none:'Без сходів',steps:'Сходи',canopy:'Ґанок',veranda:'Зі склом'},'none')
-  }
-  field('Колір рами',h,'frame')
-  field('Ширина, м',h,'width',.25,10);field('Висота, м',h,'height',.25,8)
+  openingControls(h,level===0&&index<f.points.length)
   if(h.kind==='window')field('Підвіконня, м',h,'sill',0,6)
-  field('Колір',h,'color')
   const l=M.length(edge.a,edge.b)
   field('До центра, м',{get x(){return h.t*l},set x(x){h.t=x/l}},'x',0,l,.01)
   action('Видалити',()=>{edge.w.holes.splice(hole,1);clear()},true)

@@ -26,7 +26,7 @@ function roofOptions(action){
   action('Типовий дах',()=>changeRoof(null))
  }
 }
-function workshop(out,heading,field,action,choose){
+function workshop(out,heading,field,action,choose,openingControls){
  function button(text,fn){
   const b=document.createElement('button');b.textContent=text;b.onclick=fn;out.append(b)
  }
@@ -45,8 +45,17 @@ function workshop(out,heading,field,action,choose){
   for(let i=0;i<3;i++)field('XYZ'[i],a,i,min,max,.01)
  }
  if(p){
-  choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
+  if(!p.opening||vertices)choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
   if(p.opening&&!vertices){
+   heading(p.opening.kind==='door'?'Двері':'Вікно')
+   const controls={kind:p.opening.kind}
+   const params={style:'original',porch:'original',color:controls.kind==='window'?'#688899':'#905731',frame:'#f9f3de',...p.design,width:p.opening.half*2,height:p.opening.high-p.opening.low}
+   for(const key of ['style','porch','width','height','color','frame']){
+    Object.defineProperty(controls,key,{get:()=>params[key],set:value=>{
+     G.restyle(model,p,{[key]:value});faceId=corner=0
+    }})
+   }
+   openingControls(controls,true,true)
    const [u,v]=p.opening.axis
    const projected=three?u*Math.cos(az)-v*Math.sin(az):u
    const vertical=Math.abs(projected)<.05
@@ -70,6 +79,7 @@ function workshop(out,heading,field,action,choose){
     if(q)action('Поміняти місцями '+(d<0?'←':'→'),()=>G.swap(p,q))
    }
 
+   choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
    return
   }
   if(model.exact&&!three)return

@@ -210,6 +210,7 @@ function mesh(m,cut=null,foundation=.18){
      }
      box(X-.18,X-.08,y+h.height*.47,y+h.height*.47+.04,.088,'#d3ae72')
      if(outer&&k===0&&h.porch&&h.porch!=='none'){
+      target={...target,porch:true}
       const shade='#98856c',wood=h.frame||'#785337'
       for(let j=0;j<3;j++)box(x-.46,X+.46,-.5,-.015-j*.14,(.94+j*.26)/2,shade,side*(r+(.94+j*.26)/2))
       if(h.porch==='canopy'||h.porch==='veranda'){

@@ -193,6 +193,58 @@ globalThis.HouseGeometry=(()=>{
   for(let j=0;j<src.colors.length;j++)if(!taken.has(j))copy(wall,rest,j)
   m.parts.splice(0,1,...parts)
  }
+ // Use the same frame, door and porch builder as a newly drawn wall.
+ // Keep the surveyed mesh so changing one element never discards the rest.
+ function restyle(m,p,changes){
+  const o=p.opening,win=o.kind==='window'
+  const saved=p.survey||structuredClone(p),orig=saved.opening
+  const opts={style:'original',porch:'original',frame:'#f9f3de',color:win?'#688899':'#905731',...p.design,...changes}
+  const width=changes.width??o.half*2,height=changes.height??(o.high-o.low)
+  if(width<.25||height<.25||width>Math.max(12,2*o.half)||height>Math.max(8,o.high-o.low))throw Error('Перевірте розміри')
+  if(width>o.half*2+1e-6&&!fits({...o,half:width/2},o.at))throw Error('За краєм стіни')
+  if(o.low+height>Math.max(o.high,o.ceiling??100)+.001)throw Error('Вище за стіну')
+  for(const q of peers(m,p,o.low,o.low+height)){
+   if((width>2*o.half+1e-6||height>o.high-o.low+.001)&&Math.abs(q.opening.at-o.at)<q.opening.half+width/2-.001)throw Error('Замало місця між прорізами')
+  }
+  if(opts.style==='original'&&(changes.frame||changes.color))opts.style=win?'double':'plain'
+  const next=surface(p.name),add=builder(next),[u,v]=o.axis
+  const [x,y]=m.floors[0].points[o.wall]
+  const near=saved.near.length===saved.colors.length
+  const school=!win&&saved.colors.length===164
+  const originalNear=new Set(saved.near)
+  // In the source mesh school steps precede the last five door panels.
+  // Ordinary entrances start with five panels followed by the porch.
+  for(let i=0;i<saved.colors.length;i++){
+   const porch=!win&&(school?i<154:i>=10)
+   if((porch?opts.porch:opts.style)!=='original')continue
+   const points=saved.indices.slice(i*3,i*3+3).map(j=>{
+    const [a,b,z]=saved.points[j]
+    const t=(a-x)*u+(b-y)*v-orig.at
+    const shift=o.at-orig.at+(porch?0:t*(width/(2*orig.half)-1))
+    return [a+u*shift,b+v*shift,o.low+(z-orig.low)*(porch?1:height/(orig.high-orig.low))]
+   })
+   if(saved.paint[i])next.paint[next.colors.length]=saved.paint[i]
+   add(points,saved.colors[i],saved.ink.length?[0,1,2].map(j=>saved.ink.slice(i*12+j*4,i*12+j*4+4)):null,originalNear.has(i))
+  }
+  if(opts.style!=='original'||(!win&&opts.porch!=='original')){
+   const l=width+2,base=M.create([[0,0],[l,0],[l,2],[0,2]])
+   base.roof=m.roof;base.customRoof=true
+   base.floors[0].height=height+1
+   base.floors[0].walls[0].holes.push({...opts,kind:o.kind,width,height,t:.5,sill:0,porch:opts.porch==='original'?'none':opts.porch})
+   for(const f of M.mesh(base)){
+    if(f.target.hole!==0||(!f.target.porch&&opts.style==='original'))continue
+    const pts=f.points.map(([a,b,z])=>{
+     const along=o.at+a-l/2,depth=.14-b
+     return [x+u*along-v*depth,y+v*along+u*depth,o.low+z]
+    })
+    const rgba=[...M.rgb(f.color).map(n=>n/255),1]
+    add(pts,f.color,next.ink.length?[rgba,rgba,rgba]:null,near)
+   }
+  }
+  next.opening={...o,half:width/2,high:o.low+height}
+  next.survey=saved;next.design=opts
+  m.parts[m.parts.indexOf(p)]=next
+ }
  function translate(p,dx,dy=0){
   const o=p.opening
   for(const v of p.points){v[0]+=dx*o.axis[0];v[1]+=dx*o.axis[1];v[2]+=dy}
@@ -282,6 +334,10 @@ globalThis.HouseGeometry=(()=>{
   for(const p of m.parts||[]){
    check(!p.skin||['0','1','2','3','4'].includes(p.skin))
    if(p.kind==='mesh'){
+    if(p.survey){
+     check(p.survey.kind==='mesh'&&!p.survey.survey&&p.survey.opening&&p.design&&hex.test(p.design.color)&&hex.test(p.design.frame))
+     validate({...m,parts:[p.survey],customRoof:false,exact:false})
+    }
     const o=p.opening
     if(o)check(['window','door'].includes(o.kind)&&Number.isInteger(o.wall)&&o.axis.length===2&&[...o.axis,o.at,o.half,o.low,o.high,o.length,o.ceiling??o.high].every(Number.isFinite)&&Math.abs(Math.hypot(...o.axis)-1)<.001&&o.length>0&&o.half>0&&o.high>o.low)
     check(p.colors.length>0)
@@ -307,5 +363,5 @@ globalThis.HouseGeometry=(()=>{
   check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
   validate(doc.model);return doc.model
  }
- return {edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+ return {restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
 })()
