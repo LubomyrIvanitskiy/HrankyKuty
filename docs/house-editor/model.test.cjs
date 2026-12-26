@@ -195,3 +195,41 @@ test('mapped opening styles survive moving and JSON export and can restore the o
  assert.deepEqual(m.parts[0].points[0],[4,.12,1.4])
  assert.deepEqual(m.parts[0].ink,p.ink)
 })
+
+test('mapped floors keep the foundation, roof, paint, and editable window positions',()=>{
+ const m=M.create([[0,0],[10,0],[10,6],[0,6]],2),shell=G.surface('Хата')
+ m.exact=true;m.parts=[shell]
+ const add=G.builder(shell)
+ add([[0,0,-2],[10,0,-2],[0,0,6.55]],'#ffffff')
+ add([[0,0,6.55],[10,0,6.55],[5,3,9]],'#777777',null,true)
+ shell.paint[1]='#abcdef'
+ for(const low of [1.15,4.2]){
+  const p=G.surface('Вікно')
+  G.builder(p)([[1,0,low],[2,0,low],[1,0,low+1]],'#777777')
+  p.opening={kind:'window',low,high:low+1,ceiling:6.55,axis:[1,0],at:1.5,half:.5,wall:0,length:10}
+  m.parts.push(p)
+ }
+ G.changeFloor(m,1,true);G.validate(m)
+ assert.equal(m.parts.length,2)
+ assert.equal(m.parts[1].opening.low,1.15)
+ assert.equal(Math.min(...shell.points.map(p=>p[2])),-2)
+ assert.equal(Math.max(...shell.points.map(p=>p[2])),5.95)
+ assert.equal(shell.paint[shell.near[0]],'#abcdef')
+ assert.throws(()=>G.changeFloor(m,0,true))
+ G.changeFloor(m,0,false);G.validate(m)
+ assert.equal(m.floors.length,2)
+ assert.equal(m.parts.length,3)
+ assert.ok(m.parts.some(p=>Math.abs(p.opening?.low-4.2)<1e-6))
+ G.changeFloor(m,0,true);G.validate(m)
+ assert.ok(Math.abs(m.parts[1].opening.low-1.15)<1e-6)
+})
+test('a drawn plan copies the chosen level independently and respects floor limits',()=>{
+ const m=M.create()
+ for(let i=1;i<10;i++)G.changeFloor(m,0,false)
+ assert.throws(()=>G.changeFloor(m,0,false))
+ m.floors[3].height=4
+ G.changeFloor(m,2,true)
+ assert.equal(m.floors[2].height,4)
+ assert.equal(m.floors[0].height,3)
+ G.validate(m)
+})

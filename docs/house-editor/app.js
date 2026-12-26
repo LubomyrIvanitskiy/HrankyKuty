@@ -41,6 +41,7 @@ function error(msg){
 function hint(){
  clearTimeout(timer);$('tip').className=''
  const o=mode==='parts'&&model.parts?.[partId]?.opening
+ if(mode==='floor'){$('tip').textContent='Вибрано '+(level+1)+'-й поверх із '+model.floors.length;return}
  if(model.exact&&!three){$('tip').textContent='Тягніть двері чи вікно вздовж стіни';return}
  if(mode==='parts'&&!vertices&&!o){$('tip').textContent='Торкніться поверхні · двома пальцями рухайте камеру';return}
  if(o&&!vertices){$('tip').textContent=o.kind==='door'?'Тягніть двері вздовж стіни':'Тягніть вікно вздовж стіни або вгору й униз';return}
@@ -62,7 +63,7 @@ function load(data){
 }
 const state=()=>structuredClone({model,level})
 function clear(){index=hole=-1;start=null;mode='pick'}
-function restore(s){vertices=false;model=s.model;level=s.level;clear();refresh(true)}
+function restore(s){partId=faceId=0;vertices=false;model=s.model;level=s.level;clear();refresh(true)}
 function commit(before){
  try{G.validate(model)}catch(e){restore(before);error(e.message);return}
  if(JSON.stringify(before.model)!==JSON.stringify(model)){
@@ -95,14 +96,31 @@ $('reset').onclick=()=>confirmAction('Відновити початковий б
  if(embedded)send('reset')
  else{localStorage.removeItem(key);past=[];future=[];level=0;clear();load({original})}
 })
-$('level').onchange=e=>{level=+e.target.value;clear();if(three)cut=true;refresh(true)}
-$('add').onclick=()=>{
- if(model.floors.length>=10)return error('Доступно до 10 поверхів')
- edit(()=>{model.floors.push(structuredClone(floor()));level=model.floors.length-1;clear();mode='floor';cut=false;camera=null})
+function floorPanel(){
+ clear();mode='floor';vertices=false;partId=faceId=0;cut=false
+ setPanel(true);$('props').parentElement.scrollTop=0
 }
+$('level').onchange=e=>{
+ level=+e.target.value
+ if(mode==='floor')floorPanel()
+ else{clear();if(three)cut=true;partId=faceId=0}
+ refresh(true)
+}
+function changeFloor(remove){
+ const update=()=>edit(()=>{
+  G.changeFloor(model,level,remove)
+  level=remove?Math.max(0,level-1):model.floors.length-1
+  floorPanel();camera=null
+ })
+ if(remove)confirmAction('Видалити '+(level+1)+'-й поверх разом із його вікнами й дверима? Дію можна скасувати.',update)
+ else update()
+}
+$('add').onclick=()=>changeFloor(false)
 $('tools').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return
  clear();mode=btn.dataset.tool
+ if(mode==='floor'&&model.exact&&three)level=model.parts[partId]?.opening?openingLevel(model.parts[partId].opening):model.floors.length-1
+ if(mode==='floor')floorPanel()
  if(mode==='wall')three=false
  if(mode==='parts'){if(!model.exact)three=true;cut=false;$('props').parentElement.scrollTop=0}
  setPanel(['roof','floor','parts'].includes(mode))
@@ -110,16 +128,17 @@ $('tools').onclick=e=>{
  refresh()
 }
 function refresh(fit=false){
- if(model.exact){cut=false;mode='parts'}
+ if(model.exact){cut=false;if(mode!=='floor')mode='parts'}
  if(!three||mode!=='parts')vertices=false
  $('meshMode').hidden=!three||mode!=='parts'||model.parts?.[partId]?.kind!=='mesh'
  $('meshMode').setAttribute('aria-checked',String(vertices))
  $('meshMode').classList.toggle('active',vertices)
  $('meshMode').textContent=(vertices?'☑ ':'☐ ')+'Трикутники'
  if(mode==='parts')cut=false
- for(const b of $('tools').children)b.hidden=!!model.exact&&b.dataset.tool!=='parts'
- $('level').hidden=!!model.exact&&(three||model.floors.length===1)
- $('add').hidden=!!model.exact
+ for(const b of $('tools').children)b.hidden=!!model.exact&&!['parts','floor'].includes(b.dataset.tool)
+ $('level').hidden=!!model.exact&&mode!=='floor'&&(three||model.floors.length===1)
+ $('add').hidden=!!model.exact&&mode!=='floor'
+ $('add').disabled=model.floors.length>=10
  $('wire').replaceChildren()
  $('level').innerHTML=model.floors.map((_,i)=>`<option value="${i}">${i+1} поверх</option>`).join('')
  $('level').value=level;$('undo').disabled=!past.length;$('redo').disabled=!future.length
@@ -186,6 +205,20 @@ function properties(){
   field('Колір рами',h,'frame')
   field('Ширина, м',h,'width',.25,12);field('Висота, м',h,'height',.25,8)
   field(h.kind==='window'?'Колір скла':'Колір полотна',h,'color')
+ }
+ if(mode==='floor'){
+  heading('Поверх '+(level+1)+' з '+model.floors.length)
+  function control(name,remove){
+   const b=document.createElement('button');b.textContent=name;b.className=remove?'danger':''
+   b.onclick=()=>changeFloor(remove);out.append(b)
+  }
+  if(model.floors.length<10)control('＋ Додати поверх',false)
+  if(model.floors.length>1)control('Видалити поверх',true)
+  if(model.exact){
+   const note=document.createElement('div');note.style.gridColumn='1 / -1'
+   note.textContent='Виберіть поверх угорі. Новий поверх копіює вибраний і з’являється під дахом. Вхід зі сходами залишається внизу.'
+   out.append(note);return
+  }
  }
  if(mode==='parts')workshop(out,heading,field,action,choose,openingControls)
  else if(mode==='roof'){
@@ -256,7 +289,7 @@ function properties(){
   }
   action('До даху',()=>{mode='roof';cut=false})
 
-  if(model.floors.length>1)action('Видалити поверх',()=>{model.floors.splice(level,1);level=Math.max(0,level-1);clear();camera=null},true)
+
  }
  out.parentElement.scrollTop=prevTitle===$('caption').textContent?.split(' · ')[0]?prevScroll:0
 }
@@ -347,6 +380,7 @@ $('plan').onclick=()=>{
  three=false;setPanel(false);refresh()
 }
 function openingLevel(o){
+ if(model.storeyHeight)return Math.max(0,Math.min(model.floors.length-1,Math.floor(((o.high+o.low)/2-.1)/model.storeyHeight)))
  let z=0
  const i=model.floors.findIndex(f=>(z+=f.height)>(o.high+o.low)/2)
  return i<0?model.floors.length-1:i
@@ -644,7 +678,7 @@ for(const el of [sheet,scene]){
   }
   if(model.exact){
    if(d.planId!=null){
-    partId=d.planId;faceId=0;setPanel(true);$('props').parentElement.scrollTop=0
+    mode='parts';partId=d.planId;faceId=0;setPanel(true);$('props').parentElement.scrollTop=0
     if(d.moved)commit(d.before);else refresh()
    }else if(!d.moved)setPanel(false)
    return

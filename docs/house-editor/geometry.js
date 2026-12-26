@@ -312,7 +312,103 @@ globalThis.HouseGeometry=(()=>{
   translate(p,x-o.at,dy)
   return !free?'occupied':target!==at?'edge':null
  }
+ // Legacy houses have continuous facades. Slice only the shell, keeping the
+ // original roof and foundation outside the repeated band. Interpolate UVs
+ // at the seam, including the attributes of near-only details.
+ function clipZ(poly,z,above){
+  const out=[]
+  for(let i=0;i<poly.length;i++){
+   const a=poly[i],b=poly[(i+1)%poly.length],u=a[2]-z,v=b[2]-z
+   if(above?u>=0:u<=0)out.push(a)
+   if(u*v<0){
+    const t=u/(u-v)
+    out.push(a.map((x,k)=>k===2?z:x+t*(b[k]-x)))
+   }
+  }
+  return out
+ }
+ function rebuildShell(p,bands){
+  const next=surface(p.name),add=builder(next),near=new Set(p.near)
+  for(let i=0;i<p.colors.length;i++){
+   const tri=p.indices.slice(i*3,i*3+3).map((id,k)=>{
+    const j=12*i+4*k
+    return p.points[id].concat(p.ink.slice(j,j+4))
+   })
+   const zs=tri.map(a=>a[2]),min=Math.min(...zs),max=Math.max(...zs)
+   for(const [bottom,top,dz] of bands){
+    if(max<bottom||min>=top)continue
+    let poly=tri
+    if(min<bottom)poly=clipZ(poly,bottom,true)
+    if(max>top)poly=clipZ(poly,top,false)
+    for(let j=2;j<poly.length;j++){
+     const face=[poly[0],poly[j-1],poly[j]]
+     if(p.paint[i])next.paint[next.colors.length]=p.paint[i]
+     add(face.map(([x,y,z])=>[x,y,z+dz]),p.colors[i],p.ink.length?face.map(a=>a.slice(3)):null,near.has(i))
+    }
+   }
+  }
+  Object.assign(p,next)
+ }
+ function mappedHeight(m){
+  if(m.storeyHeight)return m.storeyHeight
+  const ceiling=m.parts.find(p=>p.opening?.ceiling)?.opening.ceiling
+  if(ceiling)return Math.max(1,(ceiling-.45)/m.floors.length)
+  // For hand-modelled cottages find the top of the longest vertical wall.
+  let top=0,span=0
+  const shell=m.parts[0]
+  if(shell.kind!=='mesh')return m.floors[0].height
+  for(let i=0;i<shell.indices.length;i+=3){
+   const tri=shell.indices.slice(i,i+3).map(k=>shell.points[k])
+   for(let k=0;k<3;k++){
+    const a=tri[k],b=tri[(k+1)%3],h=Math.abs(a[2]-b[2])
+    if(h>span&&Math.hypot(a[0]-b[0],a[1]-b[1])<.05){
+     span=h;top=Math.max(a[2],b[2])
+    }
+   }
+  }
+  return top>1?Math.max(1,(top-(m.heritage ? .25 : .45))/m.floors.length):3.05
+ }
+ function changeFloor(m,index,remove){
+  const levels=m.floors,n=levels.length,f=levels[index]
+  if(!f||remove&&n===1||!remove&&n>=10)throw Error('У хаті має бути від 1 до 10 поверхів')
+  if(m.exact){
+   const h=m.storeyHeight=mappedHeight(m),base=.1,lo=base+h*index,hi=lo+h,top=base+h*n
+   const bands=remove?[[-Infinity,lo,0],[hi,Infinity,-h]]:[[-Infinity,top,0],[lo,hi,top-lo],[top,Infinity,h]]
+   const parts=[]
+   for(const [i,p] of m.parts.entries()){
+    if(!i&&p.kind==='mesh'&&!p.opening){
+     rebuildShell(p,bands)
+     if(p.colors.length)parts.push(p)
+     continue
+    }
+    const o=p.opening
+    const z=o?(o.low+o.high)/2:p.center?p.center[2]:p.points.reduce((s,a)=>s+a[2],0)/p.points.length
+    const here=z>=lo&&z<hi
+    if(remove&&here)continue
+    function place(q,dz){
+     if(q.center)q.center[2]+=dz
+     else for(const a of q.points)a[2]+=dz
+     if(q.opening){
+      q.opening.low+=dz;q.opening.high+=dz
+      if(q.opening.ceiling!=null)q.opening.ceiling+=remove?-h:h
+     }
+     if(q.survey)place(q.survey,dz)
+    }
+    // A ground entrance includes its steps. Do not leave a porch in midair.
+    if(!remove&&here&&!(o?.kind==='door'&&index===0)){
+     const copy=structuredClone(p);place(copy,top-lo);parts.push(copy)
+    }
+    place(p,remove?(z>=hi?-h:0):(z>=top?h:0));parts.push(p)
+   }
+   m.parts=parts
+  }else{
+   for(const p of m.parts||[])if(p.roof)for(const a of p.points)a[2]+=remove?-f.height:f.height
+  }
+  if(remove)levels.splice(index,1)
+  else levels.push(structuredClone(f))
+ }
  function validate(m){
+  if(m.storeyHeight!=null)check(Number.isFinite(m.storeyHeight)&&m.storeyHeight>0&&m.storeyHeight<=100)
   check(m&&[1,2].includes(m.version)&&Array.isArray(m.floors)&&m.floors.length>0&&m.floors.length<=10)
   check(hex.test(m.color)&&hex.test(m.roof)&&[0,1].includes(m.axis)&&Number.isFinite(m.rise)&&m.rise>=0&&m.rise<=100)
   for(const f of m.floors){
@@ -363,5 +459,5 @@ globalThis.HouseGeometry=(()=>{
   check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
   validate(doc.model);return doc.model
  }
- return {restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+ return {changeFloor,mappedHeight,restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
 })()
