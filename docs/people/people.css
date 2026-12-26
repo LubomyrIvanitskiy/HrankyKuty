@@ -51,7 +51,6 @@ dialog{border:1px solid var(--rule);border-radius:12px;color:inherit;background:
 #atlas #where .places button,#atlas #where #sourceMap{min-height:26px;padding:2px 6px;font-size:12px}
 #atlas #where .places .far{border-style:dashed;color:#345a4a}
 #atlas #where .places .selected{background:#234638;color:white}
-#atlas #where .transfer{margin:0}
 #atlas #surface .memory:hover,#atlas #surface .memory:focus-visible{opacity:1;filter:none}
 #atlas #surface [data-actor]{transition:opacity .45s,filter .45s}
 #surface svg [data-pin]{transition:fill .3s}
