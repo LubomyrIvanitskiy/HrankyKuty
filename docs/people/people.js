@@ -23,7 +23,7 @@ const E=[
 [1407,'be dm','Чому Бенько й Дмитро разом у львівському документі','Бенько з Жабокруків і Дмитро з Ходорова були свідками однієї угоди у Львові. Клюс із Вижнян купував село Печеніги за 70 гривень.</p><p>27 червня 1407 року Машко Каленикович і брати Мікош та Петро з Білки прилюдно підтвердили продаж. Наприкінці документа писар перелічив людей, які могли засвідчити, що угода відбулася. Серед них знаходимо двох знайомих нам землевласників.</p><p>Це нагода побачити Бенька й Дмитра разом ще за життя Бенька. Чи вони приятелювали, перелік свідків не розповідає.</p><p>За назвою та згадками про інші маєтки покупця дослідники пов’язують Печеніги із сучасною Печенією біля Вижнян. На карті біля назви стоїть знак питання.','М. Віламовський, Kodeks dyplomatyczny ziem ruskich, I/1, № 84, с. 175','https://www.academia.edu/129831660/'],
 [1410,'be sb','Як Чижичі утримували костел у Берездівцях','Бенько та його син Станіслав збудували в Берездівцях костел — римо-католицький храм. Щоб там і далі правили службу, на утримання храму мали йти доходи із сусідніх Чижичів.</p><p>15 вересня 1410 року в Берездівцях батько й син оголосили, що записують за костелом ціле село. Як можна подарувати село церкві?</p><p>При храмі гуртувалися віряни з околиці. Разом зі священником вони становили парафію. Священникові треба було з чогось жити, а будівлю храму треба було доглядати. Бенько й Станіслав вирішили дати парафії постійне джерело доходу.</p><p>Село було маєтком, який рік у рік давав прибуток. Згадаймо, як це працювало в інших селах Бенька. У 1374 році, коли Бенько отримав Жабокруки й Браниці, князь залишив собі щорічну плату з кожного двору. Тепер уявімо, що подібна плата щороку надходить на потреби храму. Так парафія мала б кошти й після смерті засновників. Такий дар на тривале утримання храму називали фундацією.</p><p>Що ж насправді платили в Чижичах? У виданні 1886 року надруковано скорочений текст грамоти 1410 року. У ньому названо Чижичі, а інші доходи видавець згадав у дужках. Які саме платежі збирали в селі й скільки з них ішло священникові, з уривка довідатися не можна.</p><p>Грамота розповідає і про саму родину. Бенько називає себе спадковим власником Берездівців, а Станіслава — своїм сином і спадковим власником Жабокруків. Саме тому на карті цього року в кожного з них своє село.','Грамота про утримання костелу. Скорочений текст у виданні 1886 року, с. 8','benko-10.jpg'],
 [1415,'mh dm','Як Дмитро з Ходорова купив Ходорківці','Міхнік, племінник Бенька, продав Дмитрові Волчковичу два села — Ходорківці й Сеняву. Дмитро вже володів Ходоровом. Ходорківці — окреме село.</p><p>3 січня 1415 року Міхнік підтвердив продаж перед руським старостою Іваном. За обидва села домовилися про 200 кіп широких грошей. Гріш тоді був назвою монети. У копі було 60 таких монет, тож ціна двох сіл становила 12 тисяч грошів.</p><p>Разом із селами Дмитро отримав права на поля, ліси, води й млини. Угода не пояснює, як ці землі опинилися в Міхніка. Ми знаємо лише, що писар назвав його небожем Бенька, тобто племінником.</p><p>На карті можна знайти Ходорківці. Яку саме Сеняву мав на увазі писар, поки не вдалося встановити.','AGAD, Metryka Koronna 61, арк. 141','mk286.jpg'],
-[1446,'pe sh','Хто витоптав жито в Бринцях','Петро з Бринців звинуватив Станіслава Ходоровського в тому, що той із людьми перегнав худобу через три межі на його поля. Під копитами опинилися пшениця й жито.</p><p>Зі слів Петра, жито ще навіть не встигли зжати. Він твердив, що з поля зібрали б п’ятдесят кіп жита, й оцінив цей урожай у десять гривень. У книзі згадано, що шкоду оглянув возний — судовий урядник, якого могли послати на місце події.</p><p>19 серпня 1446 року до суду прийшов Станіслав. Сам Петро, який подав позов, не з’явився. У двох записах читаємо звинувачення та заяву про неявку. Чи визнав суд Станіслава винним, з них не відомо.</p><p>На карті бачимо двоє Бринців. Судовий писар не уточнив, де саме було поле і через які три межі пройшла худоба.','AGZ XIV, № 1772–1773, с. 221','ab1773.jpg'],
+[1446,'pe sh','Хто витоптав жито в Бринцях','Петро з Бринців звинуватив Станіслава Ходоровського в тому, що той із людьми перегнав худобу через три межі на його поля. У яких саме Бринцях це сталося, писар не уточнив.</p><p>За словами Петра, худоба витоптала пшеницю й жито. Жито ще навіть не встигли зжати. Він твердив, що з поля зібрали б п’ятдесят кіп жита, й оцінив цей урожай у десять гривень. У книзі згадано, що шкоду оглянув возний — судовий урядник, якого могли послати на місце події.</p><p>19 серпня 1446 року до суду прийшов Станіслав. Сам Петро, який подав позов, не з’явився. У двох записах читаємо звинувачення та заяву про неявку. Чи визнав суд Станіслава винним, з них не відомо.</p><p>На карті бачимо двоє Бринців. Судовий писар не уточнив, де саме було поле і через які три межі пройшла худоба.','AGZ XIV, № 1772–1773, с. 221','ab1773.jpg'],
 [1447,'sh yu jh','Чому троє Ходоровських разом заставили два села','Брати Станіслав, Ян і Юрша з Ходорова ще не поділили родинного майна. Разом вони віддали два села в заставу Миколаєві з Чернева за сто гривень.</p><p>Миколай мав володіти селами рік. За цей час брати зобов’язалися їх викупити. Якщо б вони відмовилися передати йому маєтки, він міг звернутися по допомогу до судового урядника.</p><p>Для родоводу тут є рідкісна підказка. Писар прямо назвав усіх трьох рідними братами і пояснив, що майно в них спільне.</p><p>У виданні назви заставлених сіл надруковані як <i>Kosyara</i> і <i>Poswyrsze</i>. Ходорів на карті показує, звідки походили брати. Де лежали обидва заставлені села, ми ще не встановили.','AGZ XIV, № 1863, с. 234','agz14-0252.png'],
 [1452,'jh','Яна тричі кликали до суду','Ян Ходоровський не прийшов до суду й дістав штраф. У записі про неявку писар назвав його Яном із Берездівців. Так дізнаємося про зв’язок родини Ходоровських із селом.</p><p>21 липня 1452 року Яна викликали раз, удруге й утретє. Він так і не з’явився. Суд присудив йому три гривні штрафу та ще й королівську кару. За що судилися сторони, з короткого запису не видно.</p><p>Колись власником Берездівців називав себе Бенько. Тепер, через 42 роки після грамоти про костел, за цим селом називають Яна. Коли і як Берездівці перейшли від однієї родини до іншої, ще треба з’ясувати.','AGZ XIV, № 2632','agz14-0359.png'],
 [1454,'yu jh','Чому в справі про борг ідеться про Берездівці','Від братів Яна та Юрші Ходоровських чекали сплати 320 гривень. У суді Ян погодився, щоб інша сторона офіційно вступила у володіння Берездівцями.</p><p>11 листопада 1454 року представники Павла зі Спрови показали суду запис про гроші. Далі писар занотував, як Ян запропонував виконати домовленість від свого імені та від імені брата.</p><p>Для передачі маєтку Ян обрав возного Януша. Возний був судовим урядником. Його завданням було засвідчити, що інша сторона справді одержала маєток у володіння. Таку процедуру називали «уведенням у володіння».</p><p>У книзі є згода Яна на цей крок. Чи виїхав Януш до Берездівців і чим справа скінчилася, цей запис не повідомляє.','AGZ XIV, № 3245, с. 430','agz14-0448.png'],
@@ -317,7 +317,7 @@ const eventRoles={
  2:{be:['Засновник храму','bc','Бенько володів Берездівцями. Разом із сином він збудував тут костел і передав Чижичі на утримання парафії.'],sb:['Син і співзасновник','zbc','Станіслав володів Жабокруками. Разом із батьком Беньком він подбав про утримання храму в Берездівцях.']},
  3:{mh:['Продавець','d','Міхнік, племінник Бенька, продав Ходорківці й Сеняву. Де лежала ця Сенява, поки не встановлено.'],dm:['Покупець','dh','Дмитро з Ходорова купив у Міхніка два села. Одне з них — Ходорківці.']},
  4:{dm:['Покійний чоловік','h','Зі згадки про вдову Дмитра з Ходорова знаємо, що на час судового засідання він уже помер.'],kl:['Вдова Дмитра','h','Кліхна домоглася відхилення позову. З Ходоровом її пов’язує чоловік Дмитро. Де жила сама Кліхна, запис не уточнює.']},
- 5:{pe:['Позивач','rt','Петро з Бринців подав позов через витоптані посіви. У книзі не уточнили, про які Бринці йдеться. Дві позначки показують можливі місця одного поля.'],sh:['Відповідач','h','Станіслав, син Дмитра з Ходорова, відповідав на позов Петра. Звинувачення у шкоді посівам ще не доводить його вини.']},
+ 5:{pe:['Позивач','rt','Петро з Бринців подав позов через витоптані посіви. У книзі не уточнили, про які Бринці йдеться. Обидва села підсвічено як можливі місця одного поля.'],sh:['Відповідач','h','Станіслав, син Дмитра з Ходорова, відповідав на позов Петра. Звинувачення у шкоді посівам ще не доводить його вини.']},
  6:{sh:['Співвласник','h','Станіслав разом із братами заставив два села на рік. Ходорів позначає родинний маєток братів.'],yu:['Співвласник','h','Юрша з Ходорова домовлявся про заставу разом зі Станіславом і Яном. Майно братів залишалося спільним.'],jh:['Співвласник','h','Ян із братами мав за рік викупити два села в Миколая з Чернева. В угоді братів називають за Ходоровом.']},
  7:{jh:['Не з’явився до суду','b','Писар назвав Яна Ходоровського за Берездівцями, коли суд оштрафував його за неявку.']},
  8:{yu:['Боржник','bh','Юрша з Ходорова разом із братом Яном мав сплатити 320 гривень. Земля, про яку домовлялися, лежала в Берездівцях.'],jh:['Боржник','bh','Ян погодився передати Берездівці у володіння іншій стороні та обрав судового урядника для цієї справи.']},
@@ -348,7 +348,7 @@ function focusActor(id){
 }
 function renderStory(){
  const role=selectedRole();
- const body=role?'<button class="readBio" data-bio="'+focusedActor+'">'+roleName(focusedActor)+' →</button> '+role[2]:choice?'На карті позначено місця, які згадуються в історії цієї людини.':idx===5?'Петро з Бринців скаржився, що Станіслав Ходоровський зі своїми людьми погнав худобу через його посіви. Петра показано біля обох Бринців, бо писар не уточнив, у якому селі було поле.':records[idx].lead;
+ const body=role?'<button class="readBio" data-bio="'+focusedActor+'">'+roleName(focusedActor)+' →</button> '+role[2]:choice?'На карті позначено місця, які згадуються в історії цієї людини.':records[idx].lead;
  $('where').innerHTML=castHtml()+'<div id="placeNote" aria-live="polite">'+body+'</div>'+chips(role?.[1])+'<button id="sourceMap">Околиці Гранок · карта 1985 року ↗</button>';
  $('where').scrollTop=0
 }
@@ -425,7 +425,7 @@ function estate(k){
 }
 function estateLegend(){
  const list=idx===start?[['w','Владислав']]:!reached(5)?[['a','Бенько й син'],...(reached(gift.id)?[['d','Волчкович']]:[])]:[['h','Ходоровські'],['b','Браницькі'],['v','Вірчанські'],['p','застава']];
- return list.map(([k,name])=>'<span><i style="--tone:'+landColors[k==='p'?'h':k]+'" class="'+k+'"></i>'+name+'</span>').join('');
+ return '<span class="shapeKey">● Власник</span><span class="shapeKey">■ Учасник</span>'+list.map(([k,name])=>'<span><i style="--tone:'+landColors[k==='p'?'h':k]+'" class="'+k+'"></i>'+name+'</span>').join('');
 }
 function estateInfo(k){
  const next=upcoming();
@@ -444,6 +444,18 @@ function estateInfo(k){
  return details;
 }
 const measure=document.createElement('canvas').getContext('2d');
+// One contextual anchor per participant. A grouped anchor denotes an uncertain or shared location.
+const sidePeople={
+ 0:{wo:'z'},1:{be:'z',dm:'h'},3:{mh:'d'},4:{kl:'h'},5:{pe:'rt',sh:'h'},
+ 6:{sh:'h',yu:'h',jh:'h'},8:{jh:'b',yu:'b'},9:{my:'gm'},10:{jh:'h',yu:'h',sh:'h'},
+ 12:{ma:'rt'},14:{ma:'v',mi:'a'}
+};
+const subjects={
+ 2:['b','Костел у Берездівцях','M12 2v7m-3-4h6M5 20v-6l7-5 7 5v6H5Zm5 0v-4h4v4'],
+ 5:['rt','Витоптані посіви · точне місце невідоме','M12 22V7M12 9Q8 6 12 2Q16 6 12 9ZM12 13Q6 13 6 7Q12 8 12 13ZM12 18Q6 18 6 12Q12 13 12 18ZM12 13Q18 13 18 7Q12 8 12 13ZM12 18Q18 18 18 12Q12 13 12 18Z'],
+ 9:['gm','Гранки й Малоховці в заставі','M5 11h14v10H5ZM8 11V8a4 4 0 1 1 8 0v3m-4 4v2'],
+ 13:['b','Грамота на Берездівці','M6 4h12v16H6ZM9 8h6m-6 4h4m-4 4h3']
+};
 function chart(w,h,small){
  const {point:screen,scale}=project(w,h,small),active=geoKeys(),home=screen('g'),who=records[idx].who;
  // Resolve collisions once in map coordinates, independent of the viewport offset.
@@ -469,36 +481,32 @@ function chart(w,h,small){
    }
    radii.set(k,Math.max(3,Math.floor(radius)));
   }
-  // A party to a lawsuit is not necessarily the owner of the place.
-  if(idx===5)for(const [key,id] of [['r','pe'],['t','pe'],['h','sh']])
-   owners.set(key,{date:idx,persons:[id],participant:true});
   const preview=upcoming();
   if(preview)for(const k of preview.places)owners.set(k,{date:preview.date,persons:[preview.actor],preview});
  }
  const linked=small?undefined:selectedRole()?.[1];
- const spread=k=>!small&&owners.has(k)?(owners.get(k).persons.length-1)*radii.get(k)*.64:0;
  let visiblePlaces=small?sorted.filter(k=>{let [x,y]=point(k);return x>=1&&x<w-1&&y>=1&&y<h-1}):sorted;
  for(let k of visiblePlaces){
   let [x,y]=point(k),on=active.includes(k)||k===spot,d=small?3:Math.max(7,radii.get(k)||0);
   if(small&&!'gbzrtmh'.includes(k))continue;
   
-  const extra=spread(k);
-  used.push([x-d-extra,y-d,2*(d+extra),2*d]);
+
+  used.push([x-d,y-d,2*(d),2*d]);
   if(linked?.includes(k)){
-   dots+='<rect class="roleHalo" data-related="'+k+'" x="'+(x-d-extra-3)+'" y="'+(y-d-3)+'" width="'+(2*(d+extra+3))+'" height="'+(2*d+6)+'" rx="'+(d+3)+'" fill="#f7bf56" fill-opacity=".38" stroke="#824309" stroke-width="2.4"/>';
+   dots+='<rect class="roleHalo" data-related="'+k+'" x="'+(x-d-3)+'" y="'+(y-d-3)+'" width="'+(2*(d+3))+'" height="'+(2*d+6)+'" rx="'+(d+3)+'" fill="#f7bf56" fill-opacity=".38" stroke="#824309" stroke-width="2.4"/>';
   }
   let color=k==='g'?'#154f3f':on?'#a43e1e':'#918361',r=small?3.4:on?6:3;
   const rec=estate(k);
   const owner=owners.get(k);
   if(owner){
    const {date,persons,preview}=owner,id=persons[0],size=2*radii.get(k);
-   const past=linked!==undefined?!linked.includes(k):choice?!persons.includes(choice):!preview&&!(currentPlaces().includes(k)&&persons.some(p=>who.includes(p)));
-   const tone=owner.participant?(k==='h'?landColors.h:landColors.b):rec?.[0]===9?landColors.v:rec?landColors[rec[2]]:'#234e42';
+   const past=linked!==undefined?!persons.includes(focusedActor):choice?!persons.includes(choice):!preview&&!(currentPlaces().includes(k)&&persons.some(p=>who.includes(p)));
+   const tone=rec?.[0]===9?landColors.v:rec?landColors[rec[2]]:'#234e42';
    const title=label(k)+' · '+persons.map(roleName).join(' і ')+' · '+records[date].year;
-   const cls=(preview?'priorOwner':past?'memory':'lit')+(owner.participant?' participant':'');
-   const faces=persons.map((key,i)=>'<span class="coowner '+(key===focusedActor?'chosen':'')+'" style="left:'+i*size*.64+'px;width:'+size+'px">'+portrait(key)+'</span>').join('');
-   photos+='<button class="'+cls+'" data-slot="'+k+'" data-actor="'+persons.join(' ')+'" aria-label="'+title+'" title="'+title+'" style="--tone:'+tone+';left:'+x+'px;top:'+y+'px;width:'+(size+extra*2)+'px;height:'+size+'px">'+faces+'</button>';
-   if(spot===k)dots+='<rect x="'+(x-size/2-extra-2)+'" y="'+(y-size/2-2)+'" width="'+(size+extra*2+4)+'" height="'+(size+4)+'" rx="'+(size/2+2)+'" fill="none" stroke="#292018"/>';
+   const cls=preview?'priorOwner':past?'memory':'lit';
+   const face=persons.length===1?portrait(id):'<span class="joint">'+persons.length+'</span>';
+   photos+='<button class="'+cls+'" data-slot="'+k+'" data-year="'+records[date].year+'" data-actor="'+persons.join(' ')+'" aria-label="'+title+'" title="'+title+'" style="--tone:'+tone+';left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px">'+face+'</button>';
+   if(spot===k)dots+='<rect x="'+(x-size/2-2)+'" y="'+(y-size/2-2)+'" width="'+(size+4)+'" height="'+(size+4)+'" rx="'+(size/2+2)+'" fill="none" stroke="#292018"/>';
    continue;
   }
   if(rec&&!(reached(5)&&position.get(rec[0])<position.get(5))){
@@ -513,17 +521,40 @@ function chart(w,h,small){
   if(reached(5))color=on?'#3b4248':'#918361';
   dots+='<g data-pin="'+k+'"><circle cx="'+x+'" cy="'+y+'" r="'+(small?5:12)+'" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" stroke="#fff9e7" stroke-width="1.4"/>'+(k==='g'||k===spot?'<circle cx="'+x+'" cy="'+y+'" r="'+(r+2)+'" stroke="'+color+'" fill="none"/>':'')+'</g>';
  }
- if(!small&&idx===5){
-  const [rx,ry]=point('r'),[tx,ty]=point('t'),x=(rx+tx)/2,y=Math.min(ry,ty)-26;
-  used.push([x-12,y-12,24,24]);
-  dots+='<g data-field="true" transform="translate('+x+' '+y+')" aria-label="Витоптані посіви в Бринцях"><title>Петро скаржився на витоптані посіви в Бринцях</title><circle r="10" fill="#fff6d9" stroke="#965412"/><path d="M-6 6L-2 1L6 4M-2 1V-4M-2 1L-7 0M1 2L2 -3M1 2L-2 6M4 3L5 -1M4 3L2 7M-7 -6L5 -6" stroke="#965412" stroke-width="1.7" stroke-linecap="round" fill="none"/></g>'
+ if(!small){
+  // Keep the offset fixed while panning. Reserve space before placing labels.
+  function beside(keys,size,order){
+   const pts=Array.from(keys,point);
+   const [x,y]=[0,1].map(i=>pts.reduce((sum,p)=>sum+p[i],0)/pts.length);
+   const half=size/2+2;
+   for(let r=half+13;r<180;r+=6)for(const direction of order){
+    const angle=direction*Math.PI/4;
+    const a=x+Math.cos(angle)*r,b=y+Math.sin(angle)*r;
+    if(!take(a-half,b-half,2*half,2*half))continue;
+    const inset=Math.min(.55,12/r);
+    dots+='<path d="M'+(x+(a-x)*inset)+' '+(y+(b-y)*inset)+'L'+a+' '+b+'" stroke="#614634" stroke-width="1.4" stroke-dasharray="2 2" pointer-events="none"/>';
+    return 'left:'+a+'px;top:'+b+'px;width:'+size+'px;height:'+size+'px'
+   }
+  }
+  const subject=subjects[idx];
+  if(subject){
+   const [keys,title,path]=subject;
+   const style=beside(keys,24,[6,7,5,2,3,1,0,4]);
+   if(style)photos+='<button class="subject" data-subject="'+idx+'" title="'+title+'" aria-label="'+title+'" style="'+style+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+path+'"/></svg></button>';
+  }
+  for(const [id,keys] of Object.entries(sidePeople[idx]||{})){
+   const title=roleName(id)+' · '+eventRoles[idx][id][0];
+   const style=beside(keys,w>500?26:22,[5,7,6,3,1,2,4,0]);
+   const state=(focusedActor||choice)===id?'chosen':focusedActor||choice?'memory':'';
+   if(style)photos+='<button class="sidePerson '+state+'" data-side="'+id+'" aria-pressed="'+(focusedActor===id)+'" aria-label="'+title+'" title="'+title+'" style="'+style+'">'+portrait(id)+'</button>';
+  }
  }
  for(let k of visiblePlaces){
   const [x,y]=point(k),on=active.includes(k)||k===spot;
   if(small&&!'gz'.includes(k)||!small&&scale<4&&!'eglpsva'.includes(k))continue;
   const hold=estate(k),ink=hold&&(!reached(5)||position.get(hold[0])>=position.get(5))?landColors[hold[2]]:on?'#273c35':'#62563f';
   const title=small&&k==='g'?'Гранки':label(k);
-  const gap=small?6:Math.max(9,(radii.get(k)||0)+2+spread(k));
+  const gap=small?6:Math.max(9,(radii.get(k)||0)+2);
   const prefer={u:'L',n:'R',q:'R',v:'L',g:'R',b:'L',r:'L',t:'R',d:'L',z:'U',c:'R',m:'L',h:'R',o:'R'};
   const variants=[[title]];
   if(title.includes('-'))variants.push(title.replace('-','- ').split(' '));
@@ -538,6 +569,7 @@ function chart(w,h,small){
      for(const shift of [0,-.2,-.3,-.4,.4,.6,.75,-.75]){
       const u=horizontal?x+(side==='L'?-gap-tw:gap):x-tw/2+tw*shift;
       const v=horizontal?y-th/2+th*shift:y+(side==='U'?-gap-th:gap);
+      if(!small&&w<320&&k==='r'&&u<1&&rows.length===1)continue;
       if(!take(u,v,tw,th))continue;
       const tx=u+tw/2;
       labels+='<text data-pin="'+k+'" aria-label="'+title+'" font-size="'+fs+'" font-weight="'+(on?700:400)+'" fill="'+ink+'">'+rows.map((r,i)=>'<tspan x="'+tx+'" y="'+(v+1+lh*(i+.5)+fs*.34)+'">'+r+'</tspan>').join('')+'</text>';
@@ -602,9 +634,12 @@ function locate(k){
  if(u<12||u>reference.w-12||v<12||v>reference.h-12){offsetX+=reference.w/2-u;offsetY+=reference.h/2-v}
  spot=k;
  
- const actors=rolesHere(k);
+ const marker=mapArea.querySelector('[data-slot="'+k+'"]');
+ const names=marker?.dataset.actor.split(' ')||[];
+ const holder=names.length?'<div>'+(names.length>1?'Спільне майно':'Володіння')+' · '+marker.dataset.year+' · '+names.map(id=>'<button class="readBio" data-bio="'+id+'">'+roleName(id)+(eventRoles[idx][id]?' · '+eventRoles[idx][id][0]:'')+'</button>').join(', ')+'</div>':'';
+ const actors=rolesHere(k).filter(id=>!names.includes(id));
  const involved=actors.map(id=>'<button class="readBio" data-bio="'+id+'">'+roleName(id)+' · '+eventRoles[idx][id][0]+' ↗</button>').join(' ');
- $('placeNote').innerHTML='<b>'+label(k)+'</b> · '+infoLine(k)+'. '+(involved?'<div>'+involved+'</div>':'')+estateInfo(k)+places[k][3]+' <a target="_blank" rel="noopener" href="'+mapLink(k)+'">Сучасна карта ↗</a>';
+ $('placeNote').innerHTML='<b>'+label(k)+'</b> · '+infoLine(k)+'. '+holder+(involved?'<div>'+involved+'</div>':'')+estateInfo(k)+places[k][3]+' <a target="_blank" rel="noopener" href="'+mapLink(k)+'">Сучасна карта ↗</a>';
  $('where').scrollTop=$('placeNote').offsetTop-$('where').offsetTop;mapPaint()
 }
 function mapZoom(f,x=mapArea.clientWidth/2,y=mapArea.clientHeight/2){
@@ -618,7 +653,9 @@ $('where').onclick=e=>{const card=e.target.closest('[data-focus]');if(card)retur
  }let b=e.target.closest('[data-place]');if(b)locate(b.dataset.place)};
 mapArea.onclick=e=>{
  if(mDrag&&e.detail)return;
- if(e.target.closest('[data-field]'))return jump(5,true);
+ if(e.target.closest('[data-subject]'))return jump(idx,true);
+ const side=e.target.closest('[data-side]');
+ if(side)return focusActor(side.dataset.side);
  const b=e.target.closest('[data-pin],[data-slot]');
  if(b)locate(b.dataset.pin||b.dataset.slot)
 };
