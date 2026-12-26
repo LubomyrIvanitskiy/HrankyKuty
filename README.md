@@ -9,7 +9,7 @@
 | 3D-реконструкція | docs/map/index.html | Скрипти, моделі, ліцензії й текстури в docs/map/ |
 | Говірка | docs/dialect/index.html | Джерела у projects/dialect, оновлення через `node projects/dialect/build.cjs` |
 | Місця і назви | projects/toponyms/index.html | Назви та версії походження в places.js |
-| Люди | projects/genealogy/index.html | Біографії, родоводи та архівні справи в records.js |
+| Люди | docs/people/index.html | Дерево, карта й переклади за 1374–1494 роки. Стара чернетка збережена в projects/genealogy/ |
 
 Для локальної перевірки сайту запусти `python3 -m http.server 8000 --directory docs`. Старе посилання `/map.html` переспрямовує на `/map/` зі збереженням параметрів і фрагмента. Моделі можна відтворити командою `node projects/map/cottages.cjs`.
 
