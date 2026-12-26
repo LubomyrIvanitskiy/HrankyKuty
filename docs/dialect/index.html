@@ -4,6 +4,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#faf6eb">
 <title>Аливо́ · Говірка Гранок-Кутів</title>
+<script defer src="/visits.js"></script>
 <style>
 *{box-sizing:border-box}
 :root{--ink:#173e36;--rust:#a53f28;--line:#d6d6c3;--muted:#56665c}
@@ -98,7 +99,7 @@ details a{display:inline-block;margin-top:8px;text-decoration:underline;text-und
 <label><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Пошук у всіх темах" placeholder="Слово, значення або фраза" autocomplete="off"></label>
 <div id="community"></div>
 <div id="content" aria-live="polite"></div>
-<footer><span>Родинний словник · 2023–2026</span><a href="#top" id="up">До початку ↑</a></footer>
+<footer><span>Родинний словник · 2023–2026</span><a id="visitReport" hidden target="_blank" rel="noopener" href="https://analytics.google.com/analytics/web/">Статистика відвідувань ↗</a><a href="#top" id="up">До початку ↑</a></footer>
 </main>
 <script>
 const topics = [
@@ -4466,6 +4467,7 @@ for(const [id,word,meaning] of [
 const misc={key:'misc',title:'Різне',rows:[]}
 function catalog(records=[],extra=[],moves=new Map(),canEdit=false){
  editor=canEdit
+ document.getElementById("visitReport").hidden=!canEdit
  queue=records
  const list=[...family,...extra,misc].map(t=>({...t,rows:[]}))
  const byKey=new Map(list.map(t=>[t.key,t]))
