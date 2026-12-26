@@ -38,7 +38,6 @@ dialog{border:1px solid var(--rule);border-radius:12px;color:inherit;background:
 #atlas #surface,#mini #inset{background-color:#eee6cf;background-repeat:no-repeat;background-image:url(map/12.webp),url(map/11.webp),url(map/10.webp),url(map/8.webp)}
 #surface .memory{opacity:.57;filter:grayscale(.68)}
 #surface .memory:hover,#surface .memory:focus-visible{opacity:1;filter:none;z-index:4}
-#surface .memory span{background:#fff9e4;color:#152c22;position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font:bold 10px Georgia;padding:1px 3px;border-radius:4px}
 @media(prefers-reduced-motion:reduce){#surface *{animation:none!important}}
 #where .transfer{color:#853d20;font-weight:bold;margin-bottom:4px}
 .mapnote{line-height:1.35}
@@ -53,11 +52,9 @@ dialog{border:1px solid var(--rule);border-radius:12px;color:inherit;background:
 #atlas #where .places .far{border-style:dashed;color:#345a4a}
 #atlas #where .places .selected{background:#234638;color:white}
 #atlas #where .transfer{margin:0}
-#atlas #surface .memory{opacity:.5;filter:grayscale(.9)}
 #atlas #surface .memory:hover,#atlas #surface .memory:focus-visible{opacity:1;filter:none}
 #atlas #surface [data-actor]{transition:opacity .45s,filter .45s}
 #surface svg [data-pin]{transition:fill .3s}
-#atlas #surface .lit .portrait{box-shadow:0 0 0 4px ivory,0 0 0 6px #9a4024}
 #atlas #surface .lit{z-index:1}
 @media(prefers-reduced-motion:reduce){#atlas *{animation:none!important;transition:none!important}}
 .open.expanded #atlas{left:0;bottom:0}
@@ -146,11 +143,8 @@ footer{height:82px}#story{min-width:0}#story strong{display:-webkit-box;-webkit-
 #surface .mapObjects>svg{overflow:visible}
 #surface .mapCompass{pointer-events:none;z-index:2}
 #surface .portrait img{pointer-events:none;-webkit-user-drag:none}
-#surface .priorOwner{box-shadow:0 0 0 2px #fff8e8;outline:1px dashed #614328;outline-offset:2px}
-#surface .priorOwner>span:last-child{position:absolute;top:95%;left:50%;transform:translateX(-50%);font:bold 10px Georgia;white-space:nowrap;background:#fff8e8;color:#583c20;border-radius:3px;padding:1px 2px}
 #where .nextDeed{display:block;text-align:left;font:inherit;color:#77401d;border:0;border-left:2px dotted currentColor;border-radius:0;padding:0 5px;margin:3px 0 5px;background:none}
 #where .nextDeed[hidden]{display:none}
-
-#surface .pinned.faded .portrait{filter:grayscale(.85);opacity:.64}
-#surface .pinned.faded span{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);font:bold 9px Georgia;color:#463a29;background:#fffbef;padding:0 1px;border-radius:3px}
-#surface .pinned:hover .portrait,#surface .pinned:focus-visible .portrait{filter:none;opacity:1}
+#atlas #surface [data-slot] .portrait{box-sizing:border-box;border:1px solid ivory;outline:1.5px solid var(--tone);outline-offset:-1px}
+#atlas #surface .priorOwner .portrait{outline-style:dashed}
+#atlas #surface .memory{opacity:.72;filter:grayscale(.8)}

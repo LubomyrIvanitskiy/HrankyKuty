@@ -329,7 +329,7 @@ function merc(lat,lon){return [(lon+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/
 const origin=merc(places.g[1],places.g[2]);
 function km(k){let a=places[k];return merc(a[1],a[2]).map((x,i)=>(x-origin[i])*earth)}
 const layers=[[12,2322,1396,4,4],[11,1160,698,4,3],[10,579,348,3,4],[8,143,86,4,3]];
-const rights=[[start,'z','wo'],[start,'r','wo'],[0,'z','be'],[0,'r','be'],[2,'b','be'],[2,'z','sb'],[3,'d','dv'],[7,'b','jh'],[8,'b','jh','yu'],[9,'g','jh'],[12,'r','mi'],[12,'t','mi'],[12,'v','my'],[13,'b','jh'],[14,'v','ja']];
+const rights=[[start,'z','wo'],[start,'r','wo'],[0,'z','be'],[0,'r','be'],[2,'b','be'],[2,'z','sb'],[3,'d','dv'],[7,'b','jh'],[8,'b','jh','yu'],[9,'g','jh'],[9,'m','jh'],[10,'h','jh','yu'],[12,'u','mi'],[12,'r','mi'],[12,'t','mi'],[12,'v','my'],[13,'b','jh'],[14,'v','ja']];
 const transfers={0:'Владислав надає два села Бенькові',3:'Ходорківці · Дмитро Волчкович купив село в Міхніка.',9:'Ян · власник, Михайло · кредитор'};
 // The next deed identifies the grantor. It does not establish the date of acquisition.
 const beforeDeeds=[
@@ -395,6 +395,7 @@ function estateInfo(k){
  const rec=estate(k);
  let details=rec?'<b>'+records[rec[0]].year+' · </b>'+rec[3]+' <button data-proof="'+rec[0]+'">Переклад і скан</button> ':'';
  if('vqf'.includes(k))details+='<div class="proof"><button data-proof="91">1544 · Перелік маєтків</button> <a target="_blank" rel="noopener" href="https://oldmaps.com.ua/galicia/?leftmap=1779&amp;rightmap=1861#13/49.245/23.88">Міґ і 1861–64 ↗</a></div>';
+ if(k==='b'&&idx===7)details='<b>1452 · </b>Ян Ходоровський названий за Берездівцями. <button data-proof="7">Переклад і скан</button> ';
  if(k==='u')details+='<button data-proof="91">1544 · Перелік маєтків</button> ';
  if(k==='h'&&idx>=10)details+='<button data-proof="90">Межі · № 3135</button> ';
  if(k==='n'&&idx>=5)details+='<button data-proof="5">С. 221 · скан</button> ';
@@ -411,14 +412,43 @@ function chart(w,h,small){
  const sorted=[...'geztrdcbmhvqunfolasp'];
  const take=(x,y,a,b)=>{if((small&&(x<2||x+a>w-2||y<2||y+b>h-2))||used.some(([i,j,c,d])=>x<i+c&&x+a>i&&y<j+d&&y+b>j))return false;used.push([x,y,a,b]);return true};
  
+ // Size portraits against fixed village coordinates, independent of the selected year.
+ const owners=new Map(),radii=new Map();
+ if(!small){
+  for(const [date,k,...persons] of rights){
+   if(date<=idx)owners.set(k,{date,persons});
+   if(radii.has(k))continue;
+   const [x,y]=point(k);
+   let radius=w>500?13:11;
+   for(const other of sorted){
+    if(other===k)continue;
+    const [u,v]=point(other);
+    radius=Math.min(radius,(Math.hypot(x-u,y-v)-1)/2);
+   }
+   radii.set(k,Math.max(3,Math.floor(radius)));
+  }
+  const preview=upcoming();
+  if(preview)for(const k of preview.places)owners.set(k,{date:preview.date,persons:[preview.actor],preview});
+ }
  let visiblePlaces=small?sorted.filter(k=>{let [x,y]=point(k);return x>=1&&x<w-1&&y>=1&&y<h-1}):sorted;
  for(let k of visiblePlaces){
-  let [x,y]=point(k),on=active.includes(k)||k===spot,d=small?3:7;
+  let [x,y]=point(k),on=active.includes(k)||k===spot,d=small?3:Math.max(7,radii.get(k)||0);
   if(small&&!'gbzrtmh'.includes(k))continue;
   
   used.push([x-d,y-d,2*d,2*d]);
   let color=k==='g'?'#154f3f':on?'#a43e1e':'#918361',r=small?3.4:on?6:3;
   const rec=estate(k);
+  const owner=owners.get(k);
+  if(owner){
+   const {date,persons,preview}=owner,id=persons[0],size=2*radii.get(k);
+   const past=choice?!persons.includes(choice):!preview&&!(currentGeography()[0].includes(k)&&persons.some(p=>who.includes(p)));
+   const tone=rec?.[0]===9?landColors.v:rec?landColors[rec[2]]:'#234e42';
+   const title=label(k)+' · '+persons.map(full).join(' і ')+' · '+records[date].year;
+   const cls=preview?'priorOwner':past?'memory':'lit';
+   photos+='<button class="'+cls+'" data-slot="'+k+'" data-actor="'+id+'" aria-label="'+title+'" title="'+title+'" style="--tone:'+tone+';left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px">'+portrait(id)+'</button>';
+   if(spot===k)dots+='<circle cx="'+x+'" cy="'+y+'" r="'+(size/2+2)+'" fill="none" stroke="#292018"/>';
+   continue;
+  }
   if(rec&&!(idx>=5&&rec[0]<5)){
    const [date,,family,,maybe]=rec;
    const size=small?3.2:scale<6?4.5:6;
@@ -431,23 +461,12 @@ function chart(w,h,small){
   if(idx>=5)color=on?'#3b4248':'#918361';
   dots+='<g data-pin="'+k+'"><circle cx="'+x+'" cy="'+y+'" r="'+(small?5:12)+'" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" stroke="#fff9e7" stroke-width="1.4"/>'+(k==='g'||k===spot?'<circle cx="'+x+'" cy="'+y+'" r="'+(r+2)+'" stroke="'+color+'" fill="none"/>':'')+'</g>';
  }
- // Keep the two grant portraits attached to their village labels at every date.
- const badges=new Map();
- if(!small)for(const k of ['r','z']){
-  const [x,y]=point(k),wide=w>500,fs=wide?12:k==='z'?10:11;
-  const bw=k==='r'?(wide?109:91):(wide?94:78),bh=k==='z'?(wide?55:49):wide?40:35;
-  const left=k==='r'?x-13-bw:Math.max(x-bw/2,point('d')[0]+11);
-  const top=k==='r'?y-bh/2:y-bh-12;
-  used.push([left-2,top-2,bw+4,bh+5]);
-  badges.set(k,{left,top,bw,bh,fs});
- }
  for(let k of visiblePlaces){
-  if(badges.has(k))continue;
   const [x,y]=point(k),on=active.includes(k)||k===spot;
   if(small&&!'gz'.includes(k)||!small&&scale<4&&!'eglpsva'.includes(k))continue;
   const hold=estate(k),ink=hold&&(idx<5||hold[0]>=5)?landColors[hold[2]]:on?'#273c35':'#62563f';
   const title=small&&k==='g'?'Гранки':label(k);
-  const gap=small?6:'gbmhvrtu'.includes(k)?11:9;
+  const gap=small?6:Math.max(9,(radii.get(k)||0)+2);
   const prefer={u:'L',n:'R',q:'R',v:'L',g:'R',b:'L',r:'L',t:'R',d:'L',z:'U',c:'R',m:'L',h:'R',o:'R'};
   const variants=[[title]];
   if(title.includes('-'))variants.push(title.replace('-','- ').split(' '));
@@ -474,49 +493,6 @@ function chart(w,h,small){
    if(placed)break;
   }
   if(placed)break;
-  }
- }
- if(!small){
-  const next=upcoming();
-  const last=new Map();
-  for(const [date,k,...persons] of rights)if(date<=idx)last.set(k,{date,persons});
-  if(next)for(const k of next.places)last.set(k,{date:next.date,persons:[next.actor],preview:next});
-  const size=w>500?30:26;
-  const slots={g:[-13,-51],b:[-16,33],z:[0,39],r:w>500?[-65,-47]:[-48,-36],d:[-22,-30],t:[-6,-55],v:[0,-49]};
-  for(const [k,[dx,dy]] of Object.entries(slots)){
-   if(!visiblePlaces.includes(k))continue;
-   const [x,y]=point(k);let a,b;
-   const badge=badges.get(k);
-   let found=false;
-   if(badge){
-    a=k==='z'?badge.left+badge.bw/2:badge.left+badge.bh/2;
-    b=badge.top+(k==='z'?size/2+3:badge.bh/2);
-    found=true;
-   }
-   const step=1;
-   if(!badge)
-   for(const [sx,sy] of [[dx,dy],[0,-40],[-30,-35],[30,-35],[0,35],[-33,25],[33,25],[-39,0],[39,0],[-42,-20],[42,-20],...Array.from({length:14},(_,i)=>Array.from({length:16},(_,j)=>[(43+i*5)*Math.cos(j*Math.PI/8),(43+i*5)*Math.sin(j*Math.PI/8)])).flat()]){
-    a=x+sx*step;b=y+sy*step;
-    if(take(a-size/2-3,b-size/2-3,size+6,size+13)){found=true;break}
-   }
-   if(!found)continue;
-   if(!last.has(k))continue;
-   const {date,persons,preview}=last.get(k);
-   const id=persons[0],past=choice?!persons.includes(choice):!preview&&!(currentGeography()[0].includes(k)&&persons.some(p=>who.includes(p)));
-   const year=records[date].year;
-   const title=preview?preview.note:persons.map(full).join(' і ')+' · '+label(k)+(past?' · запис '+year+' року':'');
-   const cls=badge?'pinned '+(past?'faded':''):preview?'priorOwner':past?'memory':'lit';
-   if(badge){
-    const {left,top,bw,bh,fs}=badge,rec=estate(k);
-    const color=past?'#665e50':rec?landColors[rec[2]]:'#234e42';
-    const rows=k==='r'?['Бринці-','Загірні']:[label(k)];
-    const tx=k==='z'?left+bw/2:left+bh+(bw-bh)/2-1;
-    const tip=k==='r'?'M'+(x-14)+' '+(y-7)+'v14l10 -7Z':'M'+(x-7)+' '+(top+bh-1)+'h14l-7 10Z';
-    labels+='<g data-pin="'+k+'" stroke="none" fill="'+color+'"><path d="'+tip+'"/><rect x="'+left+'" y="'+top+'" width="'+bw+'" height="'+bh+'" rx="12" fill="#fffbef" stroke="'+color+'" stroke-width="1.5"/><text font-size="'+fs+'" font-weight="bold">'+rows.map((r,i)=>'<tspan x="'+tx+'" y="'+(k==='z'?top+bh-4:b+(i-(rows.length-1)/2)*(fs+1)+fs*.34)+'">'+r+'</tspan>').join('')+'</text></g>';
-   }
-   const action=preview?'data-before="'+k+'"':past?'data-record="'+date+'"':'';
-   const tag=preview?preview.tag:past?year:'';
-   photos+='<button class="'+cls+'" data-slot="'+k+'" data-actor="'+id+'" '+action+' aria-label="'+title+'" title="'+title+'" style="left:'+a+'px;top:'+b+'px;width:'+size+'px;height:'+size+'px">'+portrait(id)+(tag?'<span>'+tag+'</span>':'')+'</button>';
   }
  }
  let ornaments=small?'':'<g transform="translate(24 21)" fill="#173e36"><text font-size="12">Пн</text><path d="M0 4L7 29L0 24L-7 29Z"/></g><g transform="translate(15 '+(h-12)+')"><path d="M0 -4V0H'+space+'V-4" fill="none" stroke="#173e36" stroke-width="2"/><text x="'+space/2+'" y="-7" font-size="12">'+Number(unit.toPrecision(3))+' км</text></g>';
@@ -585,7 +561,11 @@ $('mPlus').onclick=()=>mapZoom(1.4);$('mMinus').onclick=()=>mapZoom(1/1.4);$('mA
 $('where').onclick=e=>{if(e.target.dataset.preview)return locate(e.target.dataset.preview);if(e.target.dataset.proof)return openRecord(+e.target.dataset.proof);let actor=e.target.closest('[data-bio]');if(actor)return person(actor.dataset.bio);if(e.target.id==='sourceMap'){
  openRecord('map');return
  }let b=e.target.closest('[data-place]');if(b)locate(b.dataset.place)};
-mapArea.onclick=e=>{if(mDrag&&e.detail)return;let b=e.target.closest('[data-pin],[data-actor]');if(b?.dataset.before)return locate(b.dataset.before);if(b?.dataset.pin)locate(b.dataset.pin);if(b?.dataset.record)return jump(+b.dataset.record,true);if(b?.dataset.actor)person(b.dataset.actor)};
+mapArea.onclick=e=>{
+ if(mDrag&&e.detail)return;
+ const b=e.target.closest('[data-pin],[data-slot]');
+ if(b)locate(b.dataset.pin||b.dataset.slot)
+};
 geo.onpointerdown=e=>e.stopPropagation();
 mapArea.onpointerdown=e=>{if(e.button!==0)return;if(!mp.size)mDrag=false;mp.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY});if(mp.size>1)mDrag=true};
 mapArea.onpointermove=e=>{
