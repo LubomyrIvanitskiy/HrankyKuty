@@ -222,7 +222,7 @@ function panel(){
  mi:'Походження подано за <a href="https://bc.radom.pl/Content/44444/53-2634.pdf#page=127" target="_blank" rel="noopener">гербовником Бонецького, т. II, с. 105</a>.'
  };
  let html=k?'<div class="bio">'+portrait(k)+'<h2>'+full(k)+'</h2></div><small>Уявний портрет · художня ілюстрація</small><p>'+P[k][4]+'</p>'+(extra[k]?'<div class="note">'+extra[k]+'</div>':'')+'<h3>Хто кому</h3>'+kin(k).map(([o,t])=>item(o,t)).join('')+'<h3>Згадки й джерела</h3>'+timeline.filter(v=>v.who.includes(k)).map(v=>'<button class="item" data-event="'+v.id+'">'+v.year+' · '+v.title+'</button>'+ref(v)).join(''):
- '<h2>'+e.title+'</h2><p>'+e.body+'</p>'+chips()+ref(e)+(e===prologue?ref(E[0]):e.id===2?'<h3>Для порівняння</h3><p>Про щорічну плату з дворів у Жабокруках і Браницях ідеться в грамоті 1374 року.</p>'+ref(E[0]):'')+'<h3>Дійові особи</h3>'+e.who.map(o=>item(o,dead(o)?'Згадка':P[o][4].split('.')[0])).join('')+'<small>Портрети уявні.</small>';
+ '<h2>'+e.title+'</h2><p>'+e.body+'</p>'+chips()+ref(e)+(e===prologue?ref(E[0]):e.id===2?'<h3>Для порівняння</h3><p>Про щорічну плату з дворів у Жабокруках і Браницях ідеться в грамоті 1374 року.</p>'+ref(E[0]):'')+'<h3>Дійові особи</h3>'+e.who.map(o=>item(o,eventRoles[e.id][o][0]+' · '+eventRoles[e.id][o][2])).join('')+'<small>Портрети уявні.</small>';
  $('info').innerHTML=(k?html.replace('</p>','</p>'+chips()):html)+(idx===3||['be','mh'].includes(choice)?'<p class="note">Міхніка названо небожем Бенька. Через кого саме вони споріднені, поки невідомо. Бенько не був учасником продажу 1415 року.</p>':'');$('drawer').scrollTop=0
 }
 function syncRail(){auto=true;rail.scrollTop=row*position.get(idx);clearTimeout(syncRail.timer);syncRail.timer=setTimeout(()=>auto=false,100)}
@@ -308,10 +308,55 @@ const places={
  l:['Львів',49.841,24.031,'Місце укладання грамот і засідань суду.'],
  p:['Перемишль',49.783,22.77,'Тут 8 квітня 1494 року Ян із Вірчан згадав батьків у судовій справі.']
 };
+// Each entry describes a person's role in one document. Place links do not grant title.
+const eventRoles={
+ [start]:{wo:['Володар Русі','lzr','У Львові Владислав назвав себе володарем Русі. Зв’язок із Браницями й Жабокруками знаємо з пізнішої грамоти 1374 року.']},
+ 0:{wo:['Надав села','zrl','Князь віддав Бенькові два села за службу й залишив за собою щорічну плату з кожного двору.'],be:['Отримав села','zr','Бенько отримав Жабокруки й Браниці та зобов’язався жити в Руській землі з родиною.']},
+ [gift.id]:{dm:['Дарувальник','h','Дмитро назвав себе спадковим власником Ходорова. Францисканцям він подарував інше село — Ганачів.']},
+ 1:{be:['Свідок','zle','Бенько з Жабокруків засвідчив у Львові продаж Печенігів. Купував село Клюс із Вижнян.'],dm:['Свідок','hle','Дмитро з Ходорова був у Львові серед свідків продажу Печенігів. Там же згадано Бенька.']},
+ 2:{be:['Засновник храму','bc','Бенько володів Берездівцями. Разом із сином він збудував тут костел і передав Чижичі на утримання парафії.'],sb:['Син і співзасновник','zbc','Станіслав володів Жабокруками. Разом із батьком Беньком він подбав про утримання храму в Берездівцях.']},
+ 3:{mh:['Продавець','d','Міхнік, племінник Бенька, продав Ходорківці й Сеняву. Де лежала ця Сенява, поки не встановлено.'],dm:['Покупець','dh','Дмитро з Ходорова купив у Міхніка два села. Одне з них — Ходорківці.']},
+ 4:{dm:['Покійний чоловік','h','Зі згадки про вдову Дмитра з Ходорова знаємо, що на час судового засідання він уже помер.'],kl:['Вдова Дмитра','h','Кліхна домоглася відхилення позову. З Ходоровом її пов’язує чоловік Дмитро. Де жила сама Кліхна, запис не уточнює.']},
+ 5:{pe:['Позивач','rt','Петро з Бринців подав позов через витоптані посіви. У книзі не уточнили, про які Бринці йдеться. Дві позначки показують можливі місця одного поля.'],sh:['Відповідач','h','Станіслав, син Дмитра з Ходорова, відповідав на позов Петра. Звинувачення у шкоді посівам ще не доводить його вини.']},
+ 6:{sh:['Співвласник','h','Станіслав разом із братами заставив два села на рік. Ходорів позначає родинний маєток братів.'],yu:['Співвласник','h','Юрша з Ходорова домовлявся про заставу разом зі Станіславом і Яном. Майно братів залишалося спільним.'],jh:['Співвласник','h','Ян із братами мав за рік викупити два села в Миколая з Чернева. В угоді братів називають за Ходоровом.']},
+ 7:{jh:['Не з’явився до суду','b','Писар назвав Яна Ходоровського за Берездівцями, коли суд оштрафував його за неявку.']},
+ 8:{yu:['Боржник','bh','Юрша з Ходорова разом із братом Яном мав сплатити 320 гривень. Земля, про яку домовлялися, лежала в Берездівцях.'],jh:['Боржник','bh','Ян погодився передати Берездівці у володіння іншій стороні та обрав судового урядника для цієї справи.']},
+ 9:{jh:['Власник і боржник','bgm','Ян із Берездівців заставив Гранки й Малоховці за 22 гривні. Він міг викупити обидва села.'],my:['Кредитор','vgm','Ян заборгував Михайлові з Вірчан 22 гривні. До викупу Михайло міг господарювати в заставлених селах.']},
+ 10:{jh:['Брат Станіслава','h','Ян із Ходорова визнав борг перед Єлизаветою, вдовою брата. Став, про який домовлялися, лежав в іншому маєтку.'],yu:['Брат Станіслава','h','Юрша та Ян названі спадковими власниками Ходорова. Вони відповідали за повернення посагу Єлизавети.'],sh:['Покійний брат','h','Станіслав Ходоровський одержав посаг Єлизавети. Після його смерті з нею домовлялися два його брати.']},
+ 11:{ya:['Уклала угоду','','Ядвіга, мати Маргарети, ймовірно, заставила Зубрець. Точне місце села не встановлено.'],mz:['Дала згоду','','Маргарета погодилася на угоду матері щодо Зубреця. Точне місце села не встановлено.'],sy:['Чоловік Маргарети','','Ім’я Станіслава допомагає відрізнити його дружину від іншої Маргарети. Місце Зубреця поки невідоме.']},
+ 12:{my:['Батько Марусі','v','Михайло з Вірчан дав за дочкою 300 гривень посагу. Давні Вірчани, найімовірніше, відповідають сучасним Верчанам.'],ma:['Дружина Миколая','rtuv','Маруся з Вірчан отримала від чоловіка гарантію на 600 гривень. Серед майна, яким він відповідав за цю суму, були частки обох Бринців.'],mi:['Чоловік Марусі','rtu','Миколай отримав посаг від тестя. Право дружини на 600 гривень він гарантував частками маєтків і двох ставів.']},
+ 13:{jh:['Пред’явив грамоту','b','Ян показав під час перевірки королівську грамоту на Берездівці. Її першого одержувача писар не назвав.']},
+ 14:{ma:['Мати Яна','vs','Маруся, спадкова власниця Вірчан, раніше визнала грошове зобов’язання в судовій книзі Стрия.'],mi:['Батько Яна','pa','Миколай дав згоду на угоду сина в Перемишлі. За виплату грошей син відповідав половиною Розгірча.'],ja:['Взяв зобов’язання','vaps','Ян із Вірчан підтвердив у Перемишлі зобов’язання матері зі стрийської книги. Гарантією стала половина Розгірча.']}
+};
+let focusedActor='';
+const selectedRole=()=>eventRoles[idx][focusedActor];
+const roleName=id=>({pe:'Петро Браницький',sh:'Станіслав Ходоровський',ma:'Маргарета (Маруся)',mi:'Миколай Браницький',ya:'Ядвіга',kl:'Кліхна Ходоровська'}[id]||full(id));
+const rolesHere=k=>records[idx].who.filter(id=>eventRoles[idx][id][1].includes(k));
+function castHtml(){
+ const people=records[idx].who;
+ return '<div class="cast" aria-label="Учасники події" style="--count:'+people.length+'">'+people.map(id=>{
+  const [role]=eventRoles[idx][id];
+  return '<button type="button" data-focus="'+id+'" aria-pressed="'+(focusedActor===id)+'" aria-label="'+roleName(id)+', '+role+'">'+portrait(id)+'<span><strong>'+(id==='ma'?'Маруся':P[id][2])+'</strong><small>'+role+'</small></span></button>'
+ }).join('')+'</div>'
+}
+function focusActor(id){
+ focusedActor=focusedActor===id?'':id;
+ spot='';
+ renderStory();
+ mapPaint();
+ $('where').querySelector('[data-focus="'+id+'"]')?.focus({preventScroll:true});
+}
+function renderStory(){
+ const role=selectedRole();
+ const body=role?'<button class="readBio" data-bio="'+focusedActor+'">'+roleName(focusedActor)+' →</button> '+role[2]:choice?'На карті позначено місця, які згадуються в історії цієї людини.':idx===5?'Петро з Бринців скаржився, що Станіслав Ходоровський зі своїми людьми погнав худобу через його посіви. Петра показано біля обох Бринців, бо писар не уточнив, у якому селі було поле.':records[idx].lead;
+ $('where').innerHTML=castHtml()+'<div id="placeNote" aria-live="polite">'+body+'</div>'+chips(role?.[1])+'<button id="sourceMap">Околиці Гранок · карта 1985 року ↗</button>';
+ $('where').scrollTop=0
+}
+
 // Point assignments describe context, never ownership or a person's physical position.
-const geography=['zr', 'elzh', 'bcz', 'd', 'h', 'rth', 'h', 'b', 'b', 'gbmv', 'h', 'g', 'rtuv', 'b', 'aspv'];
+const geography=['zr', 'elzh', 'bcz', 'd', 'h', 'rth', 'h', 'b', 'b', 'gbmv', 'h', '', 'rtuv', 'b', 'aspv'];
 const currentPlaces=()=>idx===gift.id?'h':idx===start?'zrl':geography[idx];
-const personal={wo:'zrl',be:'zrbcle',sb:'zbc',mh:'d',dm:'hdle',kl:'h',jh:'bghm',yu:'bh',sh:'h',my:'vgr',ma:'vrtas',mi:'rtva',ja:'vasp',pe:'r',mz:'g',ya:'g',sy:'g'};
+const personal={wo:'zrl',be:'zrbcle',sb:'zbc',mh:'d',dm:'hdle',kl:'h',jh:'bghm',yu:'bh',sh:'h',my:'vgr',ma:'vrtas',mi:'rtva',ja:'vasp',pe:'rt',mz:'',ya:'',sy:''};
 const geo=$('atlas'),mini=$('mini'),mapArea=$('surface');
 let expanded=false,spot='',mScale=1,offsetX=0,offsetY=0,reference=null,mp=new Map(),mDrag=false;
 const geoKeys=()=>[...new Set((choice?personal[choice]:currentPlaces())+'g')];
@@ -322,7 +367,7 @@ function merc(lat,lon){return [(lon+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/
 const origin=merc(places.g[1],places.g[2]);
 function km(k){let a=places[k];return merc(a[1],a[2]).map((x,i)=>(x-origin[i])*earth)}
 const layers=[[12,2322,1396,4,4],[11,1160,698,4,3],[10,579,348,3,4],[8,143,86,4,3]];
-const rights=[[start,'z','wo'],[start,'r','wo'],[0,'z','be'],[0,'r','be'],[gift.id,'h','dm'],[2,'b','be'],[2,'z','sb'],[3,'d','dm'],[7,'b','jh'],[8,'b','jh','yu'],[9,'g','jh'],[9,'m','jh'],[10,'h','jh','yu'],[12,'u','mi'],[12,'r','mi'],[12,'t','mi'],[12,'v','my'],[13,'b','jh'],[14,'v','ja']];
+const rights=[[start,'z','wo'],[start,'r','wo'],[0,'z','be'],[0,'r','be'],[gift.id,'h','dm'],[2,'b','be'],[2,'z','sb'],[3,'d','dm'],[6,'h','sh','yu','jh'],[7,'b','jh'],[8,'b','jh','yu'],[9,'g','jh'],[9,'m','jh'],[10,'h','jh','yu'],[12,'u','mi'],[12,'r','mi'],[12,'t','mi'],[12,'v','my'],[13,'b','jh'],[14,'v','ja']];
 // The next deed identifies the grantor. It does not establish the date of acquisition.
 const beforeDeeds=[
  {date:3,places:'d',actor:'mh',tag:'до продажу',note:'До продажу Ходорківці належали Міхнікові, племінникові Бенька. Про це ми знаємо з угоди 1415 року.'},
@@ -342,8 +387,8 @@ function infoLine(k){
  return k==='g'?'Постійний орієнтир':('≈ '+d.toLocaleString('uk',{maximumFractionDigits:1})+' км на '+['схід','південний схід','південь','південний захід','захід','північний захід','північ','північний схід'][(Math.round(Math.atan2(y,x)*4/Math.PI)+8)%8]+' від Гранок');
 }
 function mapLink(k){if(k==='e')return 'https://maps.visicom.ua/c/24.36421,49.78028,15/f/STL1NT8GM?lang=uk';let [,lat,lon,,id]=places[k];return id?'https://mapcarta.com/'+id:'https://www.openstreetmap.org/?mlat='+lat+'&mlon='+lon+'#map=13/'+lat+'/'+lon}
-function chips(){
- const ids=geoKeys().filter(k=>k!=='g'||(choice?personal[choice]:currentPlaces()).includes('g'));
+function chips(linked){
+ const ids=linked!==undefined?[...linked]:geoKeys().filter(k=>k!=='g'||(choice?personal[choice]:currentPlaces()).includes('g'));
  return '<div class="places">'+ids.map(k=>'<button data-place="'+k+'">⌖ '+label(k)+'</button>').join('')+'</div>'
 }
 function project(w,h,small){
@@ -366,6 +411,7 @@ const holdings=[
  [2,'z','a','Бенько назвав свого сина Станіслава спадковим власником Жабокруків.'],
  [3,'d','d','Міхнік продав Ходорківці Дмитрові Волчковичу.'],
  [5,'rt','b','У позові Петра названо Бринці без уточнення. Обидва села показано як можливі місця події.',true],
+ [6,'h','h','Станіслав, Юрша і Ян з Ходорова ще не поділили майна. Ходорів показує родинний осередок. Села, які брати віддали в заставу, в документі названі Kosyara і Poswyrsze.'],
  [8,'b','h','Ян Ходоровський погодився разом із братом Юршею передати Берездівці у володіння іншій стороні у справі про борг.'],
  [9,'gm','h','Ян Ходоровський заставив два свої села Михайлові з Вірчан за 22 гривні. Коли він їх викупив, невідомо.'],
  [10,'h','h','Ян і Юрша прямо названі дідичами Ходоростава.'],
@@ -384,6 +430,7 @@ function estateLegend(){
 function estateInfo(k){
  const next=upcoming();
  if(next?.places.includes(k))return next.note+' <button data-proof="'+next.date+'">Переклад і скан</button> ';
+ if(idx===5&&k==='h')return 'Станіслав Ходоровський відповідав на позов Петра. Ходорів указує на родину Станіслава. Збитків, за словами Петра, завдали в Бринцях. <button data-proof="5">Переклад і скан</button> ';
  if(idx===start&&'zr'.includes(k))return holdings[0][3]+' <button data-proof="0">Грамота 1374 року</button> ';
  const rec=estate(k);
  if(rec?.[0]===gift.id)return '<b>1394 · </b>'+rec[3]+' <a target="_blank" rel="noopener" href="'+gift.file+'">Про грамоту ↗</a> ';
@@ -422,26 +469,36 @@ function chart(w,h,small){
    }
    radii.set(k,Math.max(3,Math.floor(radius)));
   }
+  // A party to a lawsuit is not necessarily the owner of the place.
+  if(idx===5)for(const [key,id] of [['r','pe'],['t','pe'],['h','sh']])
+   owners.set(key,{date:idx,persons:[id],participant:true});
   const preview=upcoming();
   if(preview)for(const k of preview.places)owners.set(k,{date:preview.date,persons:[preview.actor],preview});
  }
+ const linked=small?undefined:selectedRole()?.[1];
+ const spread=k=>!small&&owners.has(k)?(owners.get(k).persons.length-1)*radii.get(k)*.64:0;
  let visiblePlaces=small?sorted.filter(k=>{let [x,y]=point(k);return x>=1&&x<w-1&&y>=1&&y<h-1}):sorted;
  for(let k of visiblePlaces){
   let [x,y]=point(k),on=active.includes(k)||k===spot,d=small?3:Math.max(7,radii.get(k)||0);
   if(small&&!'gbzrtmh'.includes(k))continue;
   
-  used.push([x-d,y-d,2*d,2*d]);
+  const extra=spread(k);
+  used.push([x-d-extra,y-d,2*(d+extra),2*d]);
+  if(linked?.includes(k)){
+   dots+='<rect class="roleHalo" data-related="'+k+'" x="'+(x-d-extra-3)+'" y="'+(y-d-3)+'" width="'+(2*(d+extra+3))+'" height="'+(2*d+6)+'" rx="'+(d+3)+'" fill="#f7bf56" fill-opacity=".38" stroke="#824309" stroke-width="2.4"/>';
+  }
   let color=k==='g'?'#154f3f':on?'#a43e1e':'#918361',r=small?3.4:on?6:3;
   const rec=estate(k);
   const owner=owners.get(k);
   if(owner){
    const {date,persons,preview}=owner,id=persons[0],size=2*radii.get(k);
-   const past=choice?!persons.includes(choice):!preview&&!(currentPlaces().includes(k)&&persons.some(p=>who.includes(p)));
-   const tone=rec?.[0]===9?landColors.v:rec?landColors[rec[2]]:'#234e42';
-   const title=label(k)+' · '+persons.map(full).join(' і ')+' · '+records[date].year;
-   const cls=preview?'priorOwner':past?'memory':'lit';
-   photos+='<button class="'+cls+'" data-slot="'+k+'" data-actor="'+id+'" aria-label="'+title+'" title="'+title+'" style="--tone:'+tone+';left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px">'+portrait(id)+'</button>';
-   if(spot===k)dots+='<circle cx="'+x+'" cy="'+y+'" r="'+(size/2+2)+'" fill="none" stroke="#292018"/>';
+   const past=linked!==undefined?!linked.includes(k):choice?!persons.includes(choice):!preview&&!(currentPlaces().includes(k)&&persons.some(p=>who.includes(p)));
+   const tone=owner.participant?(k==='h'?landColors.h:landColors.b):rec?.[0]===9?landColors.v:rec?landColors[rec[2]]:'#234e42';
+   const title=label(k)+' · '+persons.map(roleName).join(' і ')+' · '+records[date].year;
+   const cls=(preview?'priorOwner':past?'memory':'lit')+(owner.participant?' participant':'');
+   const faces=persons.map((key,i)=>'<span class="coowner '+(key===focusedActor?'chosen':'')+'" style="left:'+i*size*.64+'px;width:'+size+'px">'+portrait(key)+'</span>').join('');
+   photos+='<button class="'+cls+'" data-slot="'+k+'" data-actor="'+persons.join(' ')+'" aria-label="'+title+'" title="'+title+'" style="--tone:'+tone+';left:'+x+'px;top:'+y+'px;width:'+(size+extra*2)+'px;height:'+size+'px">'+faces+'</button>';
+   if(spot===k)dots+='<rect x="'+(x-size/2-extra-2)+'" y="'+(y-size/2-2)+'" width="'+(size+extra*2+4)+'" height="'+(size+4)+'" rx="'+(size/2+2)+'" fill="none" stroke="#292018"/>';
    continue;
   }
   if(rec&&!(reached(5)&&position.get(rec[0])<position.get(5))){
@@ -456,12 +513,17 @@ function chart(w,h,small){
   if(reached(5))color=on?'#3b4248':'#918361';
   dots+='<g data-pin="'+k+'"><circle cx="'+x+'" cy="'+y+'" r="'+(small?5:12)+'" fill="transparent"/><circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+color+'" stroke="#fff9e7" stroke-width="1.4"/>'+(k==='g'||k===spot?'<circle cx="'+x+'" cy="'+y+'" r="'+(r+2)+'" stroke="'+color+'" fill="none"/>':'')+'</g>';
  }
+ if(!small&&idx===5){
+  const [rx,ry]=point('r'),[tx,ty]=point('t'),x=(rx+tx)/2,y=Math.min(ry,ty)-26;
+  used.push([x-12,y-12,24,24]);
+  dots+='<g data-field="true" transform="translate('+x+' '+y+')" aria-label="Витоптані посіви в Бринцях"><title>Петро скаржився на витоптані посіви в Бринцях</title><circle r="10" fill="#fff6d9" stroke="#965412"/><path d="M-6 6L-2 1L6 4M-2 1V-4M-2 1L-7 0M1 2L2 -3M1 2L-2 6M4 3L5 -1M4 3L2 7M-7 -6L5 -6" stroke="#965412" stroke-width="1.7" stroke-linecap="round" fill="none"/></g>'
+ }
  for(let k of visiblePlaces){
   const [x,y]=point(k),on=active.includes(k)||k===spot;
   if(small&&!'gz'.includes(k)||!small&&scale<4&&!'eglpsva'.includes(k))continue;
   const hold=estate(k),ink=hold&&(!reached(5)||position.get(hold[0])>=position.get(5))?landColors[hold[2]]:on?'#273c35':'#62563f';
   const title=small&&k==='g'?'Гранки':label(k);
-  const gap=small?6:Math.max(9,(radii.get(k)||0)+2);
+  const gap=small?6:Math.max(9,(radii.get(k)||0)+2+spread(k));
   const prefer={u:'L',n:'R',q:'R',v:'L',g:'R',b:'L',r:'L',t:'R',d:'L',z:'U',c:'R',m:'L',h:'R',o:'R'};
   const variants=[[title]];
   if(title.includes('-'))variants.push(title.replace('-','- ').split(' '));
@@ -517,17 +579,16 @@ function positionMap(){
  mapArea.querySelector('.mapObjects').style.transform='translate('+offsetX+'px,'+offsetY+'px)';
  for(const chip of $('where').querySelectorAll('[data-place]')){
  const k=chip.dataset.place,[x,y]=point(k),far=x<0||x>w||y<0||y>h;
- chip.classList.toggle('far',far);chip.classList.toggle('selected',spot===k);
+ chip.classList.toggle('far',far);chip.classList.toggle('selected',spot===k);chip.classList.toggle('linked',!!selectedRole()?.[1].includes(k));
  const title=(far?'↗ ':'')+label(k);if(chip.textContent!==title)chip.textContent=title
  }
 }
 function geoUpdate(reset=false){
  $('landKey').innerHTML=estateLegend();
- const cast='<div class="cast">'+records[idx].who.map(id=>'<button data-bio="'+id+'" title="'+full(id)+'">'+portrait(id)+P[id][2]+'</button>').join('')+'</div>';
+ focusedActor='';
 
  if(reset){spot='';mScale=1;offsetX=offsetY=0}
- $('where').scrollTop=0;
- $('where').innerHTML=cast+'<div id="placeNote">'+(choice?'На карті позначено місця, які згадуються в історії цієї людини.':records[idx].lead)+'</div>'+chips()+'<button id="sourceMap">Околиці Гранок · карта 1985 року ↗</button>';
+ renderStory();
  $('miniText').textContent=records[idx].year+' · Карта ↗';mapPaint()
 }
 function toggleMap(v){
@@ -541,7 +602,9 @@ function locate(k){
  if(u<12||u>reference.w-12||v<12||v>reference.h-12){offsetX+=reference.w/2-u;offsetY+=reference.h/2-v}
  spot=k;
  
- $('placeNote').innerHTML='<b>'+label(k)+'</b> · '+infoLine(k)+'. '+estateInfo(k)+places[k][3]+' <a target="_blank" rel="noopener" href="'+mapLink(k)+'">Сучасна карта ↗</a>';
+ const actors=rolesHere(k);
+ const involved=actors.map(id=>'<button class="readBio" data-bio="'+id+'">'+roleName(id)+' · '+eventRoles[idx][id][0]+' ↗</button>').join(' ');
+ $('placeNote').innerHTML='<b>'+label(k)+'</b> · '+infoLine(k)+'. '+(involved?'<div>'+involved+'</div>':'')+estateInfo(k)+places[k][3]+' <a target="_blank" rel="noopener" href="'+mapLink(k)+'">Сучасна карта ↗</a>';
  $('where').scrollTop=$('placeNote').offsetTop-$('where').offsetTop;mapPaint()
 }
 function mapZoom(f,x=mapArea.clientWidth/2,y=mapArea.clientHeight/2){
@@ -550,11 +613,12 @@ function mapZoom(f,x=mapArea.clientWidth/2,y=mapArea.clientHeight/2){
 }
 mini.onclick=()=>toggleMap(true);$('returnTree').onclick=()=>toggleMap(false);
 $('mPlus').onclick=()=>mapZoom(1.4);$('mMinus').onclick=()=>mapZoom(1/1.4);$('mAll').onclick=()=>geoUpdate(true);
-$('where').onclick=e=>{if(e.target.dataset.proof)return openRecord(+e.target.dataset.proof);let actor=e.target.closest('[data-bio]');if(actor)return person(actor.dataset.bio);if(e.target.id==='sourceMap'){
+$('where').onclick=e=>{const card=e.target.closest('[data-focus]');if(card)return focusActor(card.dataset.focus);if(e.target.dataset.proof)return openRecord(+e.target.dataset.proof);let actor=e.target.closest('[data-bio]');if(actor)return person(actor.dataset.bio);if(e.target.id==='sourceMap'){
  openRecord('map');return
  }let b=e.target.closest('[data-place]');if(b)locate(b.dataset.place)};
 mapArea.onclick=e=>{
  if(mDrag&&e.detail)return;
+ if(e.target.closest('[data-field]'))return jump(5,true);
  const b=e.target.closest('[data-pin],[data-slot]');
  if(b)locate(b.dataset.pin||b.dataset.slot)
 };

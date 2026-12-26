@@ -147,3 +147,24 @@ footer{height:82px}#story{min-width:0}#story strong{display:-webkit-box;-webkit-
 #atlas #surface [data-slot] .portrait{box-sizing:border-box;border:1px solid ivory;outline:1.5px solid var(--tone);outline-offset:-1px}
 #atlas #surface .priorOwner .portrait{outline-style:dashed}
 #atlas #surface .memory{opacity:.72;filter:grayscale(.8)}
+#surface .coowner{position:absolute;top:0;height:100%;pointer-events:none}
+#surface .coowner.chosen{z-index:2}
+#surface .coowner.chosen .portrait{box-shadow:0 0 0 2px ivory}
+#atlas #surface .participant .portrait{outline-style:dashed;outline-offset:1px}
+#surface [data-field]{cursor:pointer}
+#surface .roleHalo{pointer-events:none;paint-order:stroke;filter:drop-shadow(0 0 1.5px #fff)}
+#atlas #where{height:clamp(165px,25vh,216px);max-height:38%}
+#atlas .cast{display:grid;grid-template-columns:repeat(var(--count),minmax(0,1fr));gap:4px;align-items:stretch;overflow:visible;padding:0;margin:0 0 6px}
+#atlas .cast button{display:flex;align-items:center;gap:7px;border:1px solid #dcd7c6;border-radius:9px;text-align:left;white-space:normal;padding:5px;background:#fffdf5;min-width:0}
+#atlas .cast button[aria-pressed=true]{border-color:#165644;background:#e5eddf}
+#atlas .cast .portrait{flex:none}
+#atlas .cast strong,#atlas .cast small{display:block;line-height:1.22}
+#atlas .cast small{margin-top:2px;color:#754326;font-weight:500;font-size:12px}
+#atlas #where .readBio{min-height:0;color:#893519;background:none;border:none;padding:0 2px 0 0;font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:2px}
+#atlas #where .places .linked{box-shadow:inset 0 0 0 1px #ae651d}
+@media(max-width:580px){
+ #atlas .cast[style="--count:3"] button{flex-direction:column;text-align:center;gap:3px;padding:4px 1px}
+ #atlas .cast small{font-size:11px}
+ #atlas .cast button{gap:5px}
+ #atlas .cast .portrait{width:23px;height:23px}
+}
