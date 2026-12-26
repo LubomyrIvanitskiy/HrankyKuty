@@ -16,7 +16,7 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#poster,#view,h1,#home,#readStone,#stoneDialog,small,#timeline,#street,#joystick){display:none!important}
+#legacy,body>:not(#poster,#view,h1,#home,#readStone,#stoneDialog,small,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
@@ -65,7 +65,7 @@ for(const file of ['terrain.bin','village.bin','textures.bin'])bundles[file]=fet
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer onerror="mapFailed()" src="babylon.js"></script><script defer onerror="mapFailed()" src="map.js?v=hips2"></script></head>
+<script defer onerror="mapFailed()" src="babylon.js"></script><script defer onerror="mapFailed()" src="map.js?v=houses1"></script><link rel="stylesheet" href="houses.css"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -91,6 +91,27 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <input id="presentMix" type="range" min="0" max="100" step="1" value="0" aria-label="Прозорість минулого">
 </label>
 </div></div>
+<div id="houseTools">
+<button id="editHouse" aria-pressed="false"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button>
+</div>
+<div id="houseStatus" role="status" hidden></div>
+<section id="builder" hidden role="dialog" aria-labelledby="edTitle">
+<div class="edrow"><strong id="edTitle">Редагувати хату</strong><button id="dismiss" aria-label="Закрити без збереження">✕</button></div>
+<div id="editScroll">
+<p id="edHint"></p>
+<label id="kindRow">Додати <select id="addKind"><option value="tree">Дерево</option><option value="garage">Гараж</option></select></label>
+<label id="rgbRow">Колір даху <input type="color" id="roofColor" value="#9c493c"></label>
+<label id="wallRow">Колір фасаду <input type="color" id="wallColor"></label>
+<label id="roofRow">Форма даху <select id="shapeChoice"><option value="auto">Як на карті</option><option value="flat">Плаский</option><option value="gable">Двосхилий</option><option value="cross">Двосхилий ↻ 90°</option><option value="shortHip">Вальмовий з гребенем</option><option value="original">За контуром</option></select></label>
+<label id="floorRow">Поверхи <select id="floorChoice"><option value="0">Як на карті</option><option>1</option><option>2</option><option>3</option></select></label>
+<label id="turnRow">Напрям воріт <select id="turnChoice"><option value="0">На південь</option><option value="90">На схід</option><option value="180">На північ</option><option value="270">На захід</option></select></label>
+<label id="treeRow">Висота, м <input type="range" min="3" max="16" value="7" id="treeSize"><output id="heightValue">7</output></label>
+<div id="doorRow" hidden><details id="entryPlan"><summary>Перенести вхід</summary><div class="edrow"><button id="doorAuto">Як було на карті</button></div><canvas id="doorPlan" width="600" height="360" aria-label="Торкнися стіни, щоб поставити двері"></canvas><p id="doorHint"></p></details></div>
+
+<div class="edrow secondary"><button id="removeEdit">Відновити</button><button id="undoEdit">Скасувати зміну</button></div>
+</div>
+<div class="edrow"><p id="storageMsg"></p><button id="saveEdit">Зберегти</button></div>
+</section>
 <div hidden inert id="legacy"><dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
 <main><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button><button id="cardPast">Архів знімків</button></div>
@@ -105,20 +126,7 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <div id="modelOffer" style="margin:10px 0"></div><p id="cardStatus" role="status"></p>
 <div id="cardList"></div>
 </main></dialog>
-<section id="builder" hidden>
-<div class="edrow"><b id="edTitle">Моє подвір’я</b><button id="dismiss">Закрити</button></div>
-<p id="edHint"></p>
-<label id="kindRow">Додати <select id="addKind"><option value="tree">Дерево</option><option value="garage">Гараж</option></select></label>
-<label id="rgbRow">Колір даху <input type="color" id="roofColor" value="#9c493c"></label>
-<label id="wallRow">Колір фасаду <input type="color" id="wallColor"></label>
-<label id="roofRow">Форма даху <select id="shapeChoice"><option value="auto">Авто · знімки й контур</option><option value="flat">Плаский</option><option value="gable">Двосхилий</option><option value="cross">Двосхилий · повернути на 90°</option><option value="shortHip">Вальмовий з гребенем</option><option value="original">За контуром · попередній</option></select></label>
-<label id="floorRow">Поверхи <select id="floorChoice"><option value="0">Як на карті</option><option>1</option><option>2</option><option>3</option></select></label>
-<label id="turnRow">Напрям воріт <select id="turnChoice"><option value="0">На південь</option><option value="90">На схід</option><option value="180">На північ</option><option value="270">На захід</option></select></label>
-<label id="treeRow">Висота, м <input type="range" min="3" max="16" value="7" id="treeSize"><output id="heightValue">7</output></label>
-<div id="doorRow" hidden><div class="edrow"><b>Вхід до хати</b><button id="doorAuto">Як було на карті</button></div><canvas id="doorPlan" width="600" height="360" aria-label="Торкнися стіни, щоб поставити двері"></canvas><p id="doorHint"></p></div>
-<p id="storageMsg">Зміни зберігаються в цьому браузері на пристрої.</p>
-<div class="edrow"><button id="removeEdit">Відновити</button><button id="undoEdit">Скасувати зміну</button><button id="saveEdit">Зберегти</button></div>
-</section>
+
 
 <style>
 #timeOpen,#timePanel{position:fixed;z-index:4;background:#102832ed;color:#ffdf9d;border:1px solid #ffffff45;border-radius:22px;font:bold 14px system-ui;box-shadow:0 4px 16px #0003}

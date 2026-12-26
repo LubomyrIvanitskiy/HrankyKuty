@@ -1,0 +1,36 @@
+#houseTools,#houseStatus,#builder{position:absolute;z-index:6;font:15px/1.35 system-ui,sans-serif;box-sizing:border-box}
+#houseTools{right:16px;top:calc(max(16px,env(safe-area-inset-top)) + 54px)}
+#editHouse,#houseStatus{color:white;background:#102935eb;border:1px solid #ffffff55;border-radius:24px;box-shadow:0 3px 12px #12231433}
+#editHouse{font:600 14px system-ui;display:flex;align-items:center;gap:7px;min-height:42px;cursor:pointer;padding:8px 14px}
+#editHouse[aria-pressed=true]{background:#a1eedb;color:#123930}
+#houseStatus{left:50%;transform:translateX(-50%);bottom:calc(36px + env(safe-area-inset-bottom));max-width:90vw;width:max-content;text-align:center;padding:10px 16px;pointer-events:none}
+body:not(.ready) #houseTools,.onFoot #houseTools,body:has(#period:not([hidden])) #houseTools,body.picking #timeline,body.picking #street,body.picking #home,body.editing :is(#houseTools,#timeline,#street,#home),#builder [hidden],#builder[hidden]{display:none!important}
+body.picking #houseTools{top:max(16px,env(safe-area-inset-top))}
+body.picking #view{cursor:crosshair}
+#builder{inset:auto 0 0;margin:auto;width:min(100%,460px);max-height:49dvh;display:flex;flex-direction:column;padding:0 15px env(safe-area-inset-bottom);background:#faf6eb;color:#173e36;border-radius:20px 20px 0 0;box-shadow:0 -3px 22px #001e243d;touch-action:pan-y}
+#builder .edrow,#builder label{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:45px}
+#builder>.edrow{padding:5px 0;flex:none}
+#builder strong{font:normal 23px Georgia,serif}
+#builder p{margin:5px 0;font-size:13px;color:#496159}
+#builder button,#builder select,#builder input{cursor:pointer;font:600 14px system-ui;min-height:39px;border:1px solid #b6baab;background:#fffcf4;color:inherit;border-radius:9px;padding:6px 10px}
+#builder select{max-width:56%;font-size:16px}
+#builder button:disabled{opacity:.4}
+#builder #saveEdit{background:#173e36;color:white;min-height:44px;padding-inline:18px}
+#builder #dismiss{font-size:18px;width:42px;border:none;background:transparent}
+#builder .secondary button{color:#903e24;background:transparent;font-size:13px}
+#builder input[type=color]{width:100px;padding:2px}
+#editScroll{overflow:auto;touch-action:pan-y;overscroll-behavior:contain;min-height:0;border-block:1px solid #d6d6c3}
+#doorPlan{width:100%;display:block;height:auto;background:#294a42;touch-action:none;border-radius:10px}
+#entryPlan summary{cursor:pointer;padding:12px 0;color:#903e24;font-weight:600}
+@media(orientation:landscape) and (max-height:600px){
+#builder{inset:0 0 0 auto;max-height:100dvh;width:min(46vw,385px);border-radius:15px 0 0 15px}
+#builder strong{font-size:19px}
+}
+body.editing #view{height:51%;bottom:auto}
+body.editing #builder{height:49dvh}
+#builder #editScroll{flex:1}
+@media(orientation:landscape) and (max-height:600px){
+ body.editing #view{height:100%;width:calc(100% - min(46vw,385px));right:auto}
+ body.editing #builder{height:100dvh}
+}
+#editHouse[hidden]{display:none}

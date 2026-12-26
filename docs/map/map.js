@@ -1586,7 +1586,7 @@ function advance(dt,thrust,pitch,roll,yaw){
  X+=vx*dt;Z+=vz*dt;Y+=vy*dt
 }
 const ui=id=>document.getElementById(id)
-const pauseButton=ui('pause'),notice=ui('notice'),help=document.querySelector('details')
+const pauseButton=ui('pause'),notice=ui('notice'),help=ui('helpMenu')
 const keys={},tiles=new Map()
 function expo(n){let t=clamp((abs(n)-.055)/.945);return Math.sign(n)*(.33*t+.67*t*t*t)}
 function stick(id){
@@ -2758,7 +2758,8 @@ try{
  if(raw){const saved=JSON.parse(raw);if(saved.houses&&Array.isArray(saved.items))custom=saved}
 }catch{storageOK=false}
 let approvedModels={}
-function houseEdit(i){return custom.houses[i]||approvedModels[i]}
+let preview=null
+function houseEdit(i){return preview&&i===editIndex?preview:custom.houses[i]||approvedModels[i]}
 if(custom.houses[570]?.door?.[0]>=4)custom.houses[570].door=[1,.5]
 let summer=location.hash==='#summer2005'
 ui('summer').checked=summer
@@ -2874,7 +2875,7 @@ function endCard(){
 function closeCard(){card.close();endCard()}
 ui('closeCard').onclick=closeCard
 card.oncancel=e=>{e.preventDefault();closeCard()}
-function finishBuilder(){ui('builder').hidden=true;if(directEditor){if(expanded)pick=shells[cardId]?.center||pick;endCard()}}
+function finishBuilder(){ui('builder').hidden=true;leaveEditor();if(directEditor){if(expanded)pick=shells[cardId]?.center||pick;endCard()}}
 ui('cardModel').onclick=()=>{
  directEditor=true;card.close();cardEpoch++;clearCardURLs()
  pick=shells[cardId].center
@@ -3106,15 +3107,15 @@ function beginEdit(forced){
  section('doorRow',h&&!locked&&courts?.doors?.[editIndex]!=null)
  if(!ui('doorRow').hidden)planDoor()
  ui('edTitle').textContent=locked?'Церква':h?'Будівля №'+(editIndex+1):o?'Мій об’єкт':'Додати на подвір’я'
- ui('edHint').textContent=locked?'Храм має окрему модель. Обери іншу будівлю.':h?'Зміни стосуються лише цієї будівлі.':'Місце позначено кільцем на карті.'
+ ui('edHint').textContent=locked?'Храм має окрему модель. Обери іншу будівлю.':h?'Потягніть карту над панеллю, щоб оглянути хату.':'Місце позначено кільцем на карті.'
  ui('roofColor').value=asHex(h?rgbAt(editIndex):o?.color||[147,71,50])
- ui('wallColor').value=asHex(local?.wall||(h&&schoolWalls[editIndex])||[202,192,171])
+ ui('wallColor').value=asHex(local?.wall||(h&&(schoolWalls[editIndex]||kutySurvey[editIndex]?.[1]))||[202,192,171])
  for(const opt of ui('shapeChoice').options||[])if(['cross','shortHip'].includes(opt.value))opt.disabled=!village.pitches?.[editIndex]
  ui('shapeChoice').value=local?.shape||'auto'
  ui('floorChoice').value=String(local?.floors||0)
  ui('addKind').value=o?.kind||'tree';ui('treeSize').value=o?.size||7;ui('treeSize').oninput()
  ui('turnChoice').value=String(o?.angle||0)
- ui('undoEdit').disabled=!undoState
+ ui('undoEdit').hidden=!undoState||undoHouse!==editIndex
  ui('removeEdit').textContent=h?'Відновити':'Видалити'
  section('removeEdit',!!(custom.houses[editIndex]||o))
  ui('saveEdit').disabled=locked
@@ -3123,10 +3124,13 @@ function beginEdit(forced){
  ui('builder').hidden=false
 }
 ui('editPlace').onclick=beginEdit
+let undoHouse=-1
 function applyEdit(next,undo=false){
+ undoHouse=editIndex;preview=null
  undoState=undo?null:custom;custom=next
  try{localStorage.setItem(localKey,JSON.stringify(custom));storageOK=true}catch{storageOK=false}
  clearMesh();relight();atlas=null;nextMap=0;prev='';finishBuilder();archiveLinks()
+ houseTip(!storageOK?'Не вдалося зберегти. Зміни діють до перезавантаження.':undo?'Зміну скасовано.':custom.houses[editIndex]?'Збережено в цьому браузері.':'Початковий вигляд відновлено.')
  ui('editPlace').textContent=storageOK?'Змінити':'На сеанс'
 }
 ui('undoEdit').onclick=()=>{if(undoState)applyEdit(undoState,true)}
@@ -3135,7 +3139,7 @@ function saveEdit(remove){
  const next={houses:{...custom.houses},items:custom.items.slice()}
  if(editIndex>=0){
   if(remove)delete next.houses[editIndex]
-  else next.houses[editIndex]={color:fromHex('roofColor'),wall:fromHex('wallColor'),shape:ui('shapeChoice').value,floors:+ui('floorChoice').value,door:chosenDoor}
+  else next.houses[editIndex]=draftHouse()
  }else{
   if(remove){if(itemIndex<0)return;next.items.splice(itemIndex,1)}
   else{
@@ -6505,9 +6509,9 @@ view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
  else{mapDragged=true;cardTap=null}
- cardTap=!walk?.free&&e.currentTarget===view&&panel.hidden&&eraTime===today&&guideOn&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
+ cardTap=!walk?.free&&e.currentTarget===view&&panel.hidden&&eraTime===today&&choosing&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
  if(cardTap&&!browse)view.setPointerCapture(e.pointerId)
- const orbit=e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
+ const orbit=!!editCamera||e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
  if(!canMoveMap()||fingers.size>=2||(e.button>0&&!orbit))return
  e.preventDefault();(e.currentTarget||view).setPointerCapture(e.pointerId)
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,orbit})
@@ -6553,7 +6557,13 @@ view.onpointermove=e=>{
  }
 }
 view.onpointercancel=view.onlostpointercapture=e=>{fingers.delete(e.pointerId);cardTap=null}
-view.onpointerup=view.onpointercancel
+view.onpointerup=e=>{
+ const tap=cardTap
+ fingers.delete(e.pointerId);cardTap=null
+ if(!tap||!choosing||tap.id!==e.pointerId||mapDragged||hypot(tap.x-e.clientX,tap.y-e.clientY)>7)return
+ const r=view.getBoundingClientRect()
+ openEditor(houseHit(2*(e.clientX-r.left)/r.width-1,1-2*(e.clientY-r.top)/r.height))
+}
 
 
 
@@ -8220,7 +8230,7 @@ function loop(now){
  if(eraTime!==today&&browse&&now-lastMotion>240){
   scale=min(devicePixelRatio,2.5,Math.sqrt(1650000/(innerWidth*innerHeight)))
  }
- let W=floor(innerWidth*scale),H=floor(innerHeight*scale)
+ let W=floor(view.clientWidth*scale),H=floor(view.clientHeight*scale)
  if(view.width!=W||view.height!=H){engine.setSize(W,H);engine.setViewport(screenPort,W,H)}
  if(!locked&&!waiting&&!hit&&!paused&&!browse)flyStep(dt)
  if(!locked&&walk&&!waiting&&!paused&&!expanded)walkStep(dt)
@@ -8801,6 +8811,7 @@ function choosePeriod(index){
  overlay.value=100
  if(eraTime!==i*100){if(strolling)leaveStreet();setTime(i*100)}
  mixPresent()
+ ui('editHouse').hidden=year!==0
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
@@ -8836,7 +8847,72 @@ clockBtn.onclick=togglePeriod
 slider.oninput=()=>choosePeriod(+slider.value)
 ui('earlier').onclick=()=>choosePeriod(+slider.value-1)
 ui('later').onclick=()=>choosePeriod(+slider.value+1)
+// Only pick from the current village. A tap uses the same camera and triangles as the 3D view.
+const houseButton=ui('editHouse'),builder=ui('builder'),message=ui('houseStatus')
+let choosing=false,editCamera=null,tipTimer,previewTimer
+function houseTip(text,sticky=false){
+ clearTimeout(tipTimer)
+ message.textContent=text
+ message.hidden=!text
+ if(text&&!sticky)tipTimer=setTimeout(()=>message.hidden=true,3600)
+}
+function selectMode(on){
+ choosing=on
+ document.body.classList.toggle('picking',on)
+ houseButton.setAttribute('aria-pressed',String(on))
+ houseButton.querySelector('span').textContent=on?'Скасувати':'Редагувати хату'
+ houseTip(on?'Наблизьте карту й торкніться даху.':'',on)
+}
+houseButton.onclick=()=>{
+ explore()
+ if(!choosing&&eraTime!==today)choosePeriod(periods.length-1)
+ selectMode(!choosing)
+}
+function openEditor(id){
+ if(id===185)return houseTip('Храм має окрему модель. Виберіть іншу будівлю.',true)
+ const shell=shells[id]
+ if(!shell||!village?.forms[id])return houseTip('Торкніться ближче до середини даху.',true)
+ editCamera={pivotX,pivotZ,bearing,tilt,navRange,heightBias}
+ selectMode(false)
+ pick=shell.center
+ pivotX=hx+shell.cx;pivotZ=hz+shell.cz
+ tilt=.69;navRange=clamp(shell.r*3.3,23,110);heightBias=3.6*240/navRange
+ placeEye()
+ ui('entryPlan').open=false
+ beginEdit(id)
+ document.body.classList.add('editing')
+ ui('editScroll').scrollTop=0
+ ui('dismiss').focus({preventScroll:true})
+}
+function leaveEditor(){
+ clearTimeout(previewTimer)
+ if(preview){preview=null;clearMesh();prev=''}
+ if(!editCamera)return
+ document.body.classList.remove('editing')
+ ;({pivotX,pivotZ,bearing,tilt,navRange,heightBias}=editCamera)
+ editCamera=null;pick=null;placeEye()
+ houseButton.focus({preventScroll:true})
+}
+function draftHouse(){
+ return {color:fromHex('roofColor'),wall:fromHex('wallColor'),shape:ui('shapeChoice').value,floors:+ui('floorChoice').value,door:chosenDoor}
+}
+function previewHouse(){
+ clearTimeout(previewTimer)
+ if(!editCamera)return
+ previewTimer=setTimeout(()=>{
+  preview=draftHouse();clearMesh();prev=''
+ },120)
+}
+builder.addEventListener('change',previewHouse)
+ui('doorPlan').addEventListener('pointerup',previewHouse)
+ui('doorAuto').addEventListener('click',previewHouse)
+
 window.onkeydown=e=>{
+ if(editCamera||choosing&&e.key==='Escape'){
+  if(e.key==='Escape'){e.preventDefault();if(editCamera)finishBuilder();else selectMode(false)}
+  return
+ }
+ if(e.target===houseButton&&(e.key==='Enter'||e.key===' '))return
  if(strolling&&!ui('timeline').contains(e.target)){
   if(e.key==='Escape'){leaveStreet();return}
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();held.add(e.code);return}
