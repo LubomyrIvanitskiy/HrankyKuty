@@ -1,7 +1,7 @@
 {
   "name": "@hranky-kuty/house-editor",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "private": true,
   "scripts": { "test": "node --test model.test.cjs" },
-  "files": ["index.html", "model.js", "preview.js", "app.js", "style.css"]
+  "files": ["index.html", "model.js", "geometry.js", "workshop.js", "preview.js", "app.js", "style.css"]
 }

@@ -7,7 +7,8 @@ const tools=[
  ['door','Двері','M4 21V4H18V21M2 21H22M14 13h1'],
  ['balcony','Балкон','M2 19H22M3 9H21M5 9V19M10 9V19M15 9V19M20 9V19M7 7V3H17V7'],
  ['floor','Поверх','M2 8L12 3L22 8L12 13Z M2 12L12 17L22 12 M2 16L12 21L22 16'],
- ['roof','Дах','M2 14L12 4L22 14M5 12V20H19V12']
+ ['roof','Дах','M2 14L12 4L22 14M5 12V20H19V12'],
+ ['parts','Деталі','M3 18L11 3L21 19Z M11 3L13 16L3 18M13 16L21 19']
 ]
 $('tools').innerHTML=tools.map(([key,label,d])=>`<button data-tool="${key}"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>${label}</button>`).join('')
 const embedded=parent!==window, send=(type,data)=>parent.postMessage({type,data},location.origin)
@@ -38,7 +39,7 @@ function error(msg){
 }
 function hint(){
  clearTimeout(timer);$('tip').className=''
- $('tip').textContent=three?(['window','door','balcony'].includes(mode)&&index<0?'Торкніться стіни для розміщення':'Торкніться деталі · тягніть тло для обертання'):({
+ $('tip').textContent=mode==='parts'&&model.parts?.[partId]?.kind==='mesh'?'Тягніть червону точку по '+ 'XYZ'[dimension]+' · торкніться грані для вибору':three?(['window','door','balcony'].includes(mode)&&index<0?'Торкніться стіни для розміщення':'Торкніться деталі · тягніть тло для обертання'):({
  pick:index<0?'Торкніться стіни або потягніть за кут':hole<0?'Потягніть кінці стіни, щоб змінити план':'Посуньте отвір уздовж стіни',
  wall:start?'Вкажіть кінець стіни':'Проведіть стіну або вкажіть дві точки',
  window:'Торкніться стіни, де буде вікно',door:'Торкніться стіни, де будуть двері',
@@ -56,13 +57,13 @@ const state=()=>structuredClone({model,level})
 function clear(){index=hole=-1;start=null;mode='pick'}
 function restore(s){model=s.model;level=s.level;clear();refresh(true)}
 function commit(before){
- try{M.validate(model)}catch(e){restore(before);error(e.message);return}
+ try{G.validate(model)}catch(e){restore(before);error(e.message);return}
  if(JSON.stringify(before.model)!==JSON.stringify(model)){
-  past.push(before);if(past.length>60)past.shift();future=[]
+  past.push(before);if(past.length>(model.exact?8:60))past.shift();future=[]
  }
  refresh()
 }
-function edit(fn){const before=state();fn();commit(before)}
+function edit(fn){const before=state();try{fn();commit(before)}catch(e){restore(before);error(e.message)}}
 $('undo').onclick=()=>{if(past.length){future.push(state());restore(past.pop())}}
 $('redo').onclick=()=>{if(future.length){past.push(state());restore(future.pop())}}
 function confirmAction(text,action){
@@ -78,8 +79,8 @@ function closeApp(){
 $('close').onclick=closeApp
 $('save').onclick=()=>{
  try{
-  M.validate(model)
-  if(embedded)send('save',model)
+  G.validate(model)
+  if(embedded)send('save',{...model,version:2})
   else{localStorage.setItem(key,JSON.stringify(model));saved=JSON.stringify(model);$('tip').textContent='План збережено в цьому браузері'}
  }catch(e){error(e.message)}
 }
@@ -96,20 +97,28 @@ $('tools').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return
  clear();mode=btn.dataset.tool
  if(mode==='wall')three=false
- setPanel(['roof','floor'].includes(mode))
+ if(mode==='parts'){three=true;cut=false;$('props').parentElement.scrollTop=0}
+ setPanel(['roof','floor','parts'].includes(mode))
  if(mode==='roof')cut=false
  refresh()
 }
 function refresh(fit=false){
+ if(model.exact){three=true;cut=false;mode='parts'}
+ if(mode==='parts')cut=false
+ for(const b of $('tools').children)b.hidden=!!model.exact&&b.dataset.tool!=='parts'
+ for(const id of ['plan','level','add'])$(id).hidden=!!model.exact
+ $('fresh').hidden=!model.exact
+ $('wire').replaceChildren()
  $('level').innerHTML=model.floors.map((_,i)=>`<option value="${i}">${i+1} поверх</option>`).join('')
  $('level').value=level;$('undo').disabled=!past.length;$('redo').disabled=!future.length
  for(const b of $('tools').children)b.classList.toggle('active',mode===b.dataset.tool)
  $('plan').className=three?'':'active';$('view').className=three?'active':''
- sheet.toggleAttribute('hidden',three);scene.hidden=$('cut').hidden=!three;$('scale').hidden=three
+ sheet.toggleAttribute('hidden',three);scene.hidden=$('cut').hidden=!three;$('scale').hidden=three;if(model.exact)$('cut').hidden=true
  $('cut').textContent=cut?'Весь будинок':'Лише поверх '+(level+1)
  if(fit)camera=null
  if(!three&&index>=0&&!drag)setPanel(true)
  $('drawer').title='Налаштування'
+ if(mode==='parts'&&model.parts?.[partId]?.kind==='mesh'&&faceId>=model.parts[partId].colors.length)faceId=0
  hint();properties();faces=null;draw()
 }
 function properties(){
@@ -155,7 +164,10 @@ function properties(){
    if(active)gallery.scrollLeft=active.offsetLeft-gallery.clientWidth/2+active.offsetWidth/2
   }
  }
- if(mode==='roof'){
+ if(mode==='parts')workshop(out,heading,field,action,choose)
+ else if(mode==='roof'){
+  roofOptions(action)
+  if(model.customRoof){heading('Дах за точками');return}
   heading(model.rise?'Двосхилий дах':'Плаский дах')
   choose('Покрівля',model,'cover',{plain:'Гладка',metal:'Фальцева бляха',tile:'Черепиця',slate:'Шифер'},'plain',v=>model.roof={metal:'#527373',tile:'#b45435',slate:'#797f86',plain:'#526b6d'}[v])
   field('Колір даху',model,'roof')
@@ -235,8 +247,8 @@ function properties(){
 function draw(){
  if(!model)return
  if(three){
-  try{render??=previewer(scene);faces??=M.mesh(model,cut?level:null);render(faces,az,tilt,zoom)}
-  catch(e){three=false;refresh();error(e.message)}
+  try{render??=previewer(scene);faces??=G.mesh(model,cut?level:null);render(faces,az,tilt,zoom);wire()}
+  catch(e){if(!model.exact){three=false;refresh()}error(e.message)}
   return
  }
  const W=sheet.clientWidth,H=sheet.clientHeight
@@ -307,7 +319,7 @@ function changeZoom(k){
 }
 $('plus').onclick=()=>changeZoom(1.25);$('minus').onclick=()=>changeZoom(.8)
 $('fit').onclick=()=>{zoom=1;az=.52;tilt=.59;camera=null;draw()}
-$('plan').onclick=()=>{three=false;refresh()}
+$('plan').onclick=()=>{if(mode==='parts')clear();three=false;refresh()}
 $('view').onclick=()=>{three=true;setPanel(false);refresh()}
 $('cut').onclick=()=>{cut=!cut;refresh()}
 function local(e){
@@ -409,6 +421,7 @@ function selectFace(obj,open=true){
 function beginScene(e){
  if(!render?.pick)return
  const r=scene.getBoundingClientRect()
+ startVertex(e.clientX-r.left,e.clientY-r.top)
  const obj=drag.hit=render.pick(e.clientX-r.left,e.clientY-r.top)
  if(!obj||obj.hole==null&&obj.kind!=='balcony')return
  const {a,b,w}=M.edges(model.floors[obj.level])[obj.index]
@@ -429,10 +442,20 @@ function slide(dx,dy){
   const delta=(dy-(item.t-start)*y)/drag.slide.up
   item.sill=Math.max(0,Math.min(model.floors[drag.hit.level].height-item.height,fmt(drag.slide.sill+delta)))
  }
- try{M.validate(model)}catch{item.t=previous;if(item.kind==='window')item.sill=oldSill;return}
+ try{G.validate(model)}catch{item.t=previous;if(item.kind==='window')item.sill=oldSill;return}
  faces=null
 }
 function sceneTap(hit){
+ if(hit?.kind==='part'){
+  usePart(hit.index,hit.face||0)
+  const p=model.parts[partId]
+  if(p.kind==='mesh'){
+   $('props').parentElement.scrollTop=0
+   const dist=p.indices.slice(3*faceId,3*faceId+3).map(i=>Math.hypot(...p.points[i].map((v,j)=>v-hit.point[j])))
+   corner=dist.indexOf(Math.min(...dist))
+  }
+  refresh();return
+ }
  if(hit&&['window','door','balcony'].includes(mode)&&index<0&&hit.kind==='wall'){
   level=hit.level
   const edge=edges()[hit.index],q=M.project(hit.point,edge.a,edge.b).q
@@ -477,7 +500,8 @@ function move(e){
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(!drag.moved&&Math.hypot(dx,dy)<5)return
  drag.moved=true
- if(three&&drag.slide)slide(dx,dy)
+ if(drag.vertex)drag.vertex(dx,dy)
+ else if(three&&drag.slide)slide(dx,dy)
  else if(three){az=drag.az+dx*.012;tilt=Math.max(.08,Math.min(1.55,drag.tilt+dy*.01))}
  else if(drag.deck!=null){
   mode='balcony';hole=-1;index=drag.deck
@@ -520,6 +544,7 @@ for(const el of [sheet,scene]){
   const d=drag;drag=null
   if(three){
    if(!d.moved)sceneTap(d.hit)
+   else if(d.vertex)commit(d.before)
    else if(d.slide){selectFace(d.hit);commit(d.before)}
    return
   }
@@ -533,6 +558,7 @@ for(const el of [sheet,scene]){
 window.onresize=()=>{camera=null;draw()}
 window.onkeydown=e=>{
  if(!model||document.querySelector('dialog').open)return
+ if(e.key==='Escape'&&model.exact){if(embedded)closeApp();return}
  if(e.key==='Escape'){if(mode!=='pick'||index>=0||three){three=false;clear();refresh()}else if(embedded)closeApp()}
  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}
 }

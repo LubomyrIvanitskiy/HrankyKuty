@@ -78,3 +78,52 @@ test('roof details stay out of floor cutaways and do not modify saved footprints
  assert.ok(M.mesh(m,0).every(f=>f.target.kind!=='roof'))
  assert.equal(JSON.stringify(m),before)
 })
+
+require('./geometry.js')
+const G=HouseGeometry
+test('editable roofs replace the original and share new vertices',()=>{
+ for(const kind of ['current','hip','broken']){
+  const m=M.create(),p=G.roof(m,kind)
+  m.parts=[p];m.customRoof=true
+  const count=p.colors.length,id=G.divide(p,0)
+  p.points[id][2]=4.32
+  assert.equal(p.colors.length,count+2)
+  const faces=G.mesh(G.decode(G.encode(m)))
+  assert.equal(faces.filter(f=>f.points.some(v=>v[2]===4.32)).length,3)
+  assert.ok(!faces.some(f=>f.target.kind==='roof'))
+  assert.ok(!G.mesh(m,0).some(f=>f.target.kind==='part'))
+ }
+})
+test('repeated timber, logs and supports bake into the same geometry',()=>{
+ const m=M.create([[0,0],[8,1],[9,6],[0,6]])
+ m.parts=[...G.timbers(m,0),G.primitive('post',[1,1,2]),G.primitive('log',[3,5,2])]
+ assert.equal(m.parts.length,6)
+ assert.ok(Math.abs(m.parts[0].size[0]-Math.hypot(8,1)-.9)<1e-6)
+ m.exact=true
+ const points=m=>G.mesh(m).map(f=>f.points)
+ const baked=G.decode(G.encode({...m,parts:m.parts.map(G.bake)}))
+ assert.deepEqual(points(m),points(baked))
+ assert.equal(points(m).length,4*24+12+44)
+})
+test('shared positions keep independent per-corner attributes and detail layers',()=>{
+ const m=M.create(),a=[0,0,0,1,0,0,1,1,0,0,0,1,0,1,0,0,1,0,0,1,1],b=a.slice()
+ b[3]=12;b[6]=-1
+ const part=G.fromBuffers('House',[[a,false],[b,true]],(x,y,z)=>[x,z,y])
+ m.exact=true;m.parts=[part]
+ assert.equal(part.points.length,3)
+ const faces=G.mesh(G.decode(G.encode(m)))
+ assert.equal(faces[0].raw[0],1);assert.equal(faces[1].raw[0],12)
+ assert.deepEqual(faces.map(f=>f.near),[false,true])
+ G.divide(part,0,true)
+ assert.equal(G.mesh(G.decode(G.encode(m))).length,4)
+ assert.equal(part.ink.length,48)
+ part.indices[0]=-1
+ assert.throws(()=>G.encode(m))
+})
+test('reject wrong units, nonfinite geometry and an empty exact house',()=>{
+ const m=M.create()
+ assert.throws(()=>G.decode(G.encode(m).replace('"units":"m"','"units":"ft"')))
+ m.exact=true;assert.throws(()=>G.validate(m))
+ m.parts=[G.primitive('beam',[NaN,0,0])]
+ assert.throws(()=>G.validate(m))
+})

@@ -1,0 +1,144 @@
+'use strict'
+const G=HouseGeometry
+let partId=0,faceId=0,corner=0,dimension=2
+const names={block:'Блок',beam:'Балка',post:'Стовп',log:'Колода',mesh:'Поверхня'}
+function usePart(i,face=0){
+ clear();mode='parts';three=true;cut=false;partId=i;faceId=face;corner=0;setPanel(true)
+}
+function addPart(p){
+ model.parts??=[];usePart(model.parts.push(p)-1)
+}
+function changeRoof(kind){
+ model.parts=(model.parts||[]).filter(p=>!p.roof)
+ model.customRoof=!!kind
+ if(kind)addPart(G.roof(model,kind))
+}
+function roofOptions(action){
+ action('Дах за точками',()=>changeRoof('current'))
+ if(model.floors.at(-1).points.length===4){
+  action('Ламаний',()=>changeRoof('broken'))
+  action('Вальмовий',()=>changeRoof('hip'))
+  action('Коротші вальми',()=>changeRoof('short'))
+ }
+ if(model.customRoof){
+  action('Змінити точки',()=>usePart(model.parts.findIndex(p=>p.roof)))
+  action('Типовий дах',()=>changeRoof(null))
+ }
+}
+function workshop(out,heading,field,action,choose){
+ function button(text,fn){
+  const b=document.createElement('button');b.textContent=text;b.onclick=fn;out.append(b)
+ }
+ function subtitle(text){
+  const s=document.createElement('strong');s.className='legend';s.textContent=text;out.append(s)
+ }
+ const parts=model.parts||[]
+ partId=Math.max(0,Math.min(partId,parts.length-1))
+ const p=parts[partId],label=q=>q.name||names[q.kind]
+ heading(p?'Деталі · '+label(p):'Деталі')
+ const points=floor().points
+ const center=[0,1].map(i=>points.reduce((n,p)=>n+p[i],0)/points.length)
+ const top=model.floors.slice(0,level+1).reduce((s,f)=>s+f.height,0)
+ function xyz(a,title,min=-500,max=500){
+  subtitle(title)
+  for(let i=0;i<3;i++)field('XYZ'[i],a,i,min,max,.01)
+ }
+ if(p){
+  choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
+  choose('Фактура деталі',p,'skin',{'0':'Власний колір','1':'Стріха','2':'Побілка','3':'Дошки','4':'Камінь'},'0')
+  if(p.kind==='mesh'){
+   faceId=Math.min(Math.max(0,faceId),p.colors.length-1)
+   field('Грань із '+p.colors.length,{get n(){return faceId+1},set n(v){faceId=Math.round(v)-1}},'n',1,p.colors.length,1)
+   const ids=p.indices.slice(faceId*3,faceId*3+3)
+   choose('Вершина',{corner:String(corner)},'corner',ids.map((id,i)=>'ABC'[i]+' · №'+(id+1)),'0',i=>corner=+i)
+   choose('Тягнути по',{dim:String(dimension)},'dim',['X','Y','Z ↑'],'2',i=>dimension=+i)
+   xyz(p.points[ids[corner]],'Координати вершини, м')
+   field('Колір грані',{get c(){return p.paint[faceId]==='hide'?p.colors[faceId]:p.paint[faceId]||p.colors[faceId]},set c(v){p.paint[faceId]=v}},'c')
+   action('Злам грані',()=>{G.divide(p,faceId);corner=2})
+   action('Повернути ABC',()=>{
+    const i=3*faceId
+    p.indices.splice(i,3,ids[1],ids[2],ids[0])
+    if(p.ink.length){const j=12*faceId,attrs=p.ink.slice(j,j+12);p.ink.splice(j,12,...attrs.slice(4),...attrs.slice(0,4))}
+    corner=(corner+2)%3
+   })
+   action('Поділити AB',()=>{G.divide(p,faceId,true);corner=2})
+   action('Продовжити AB',()=>{
+    const [a,b,c]=ids.map(i=>p.points[i])
+    const q=c.map((v,i)=>a[i]+b[i]-v)
+    const color=p.colors[faceId]
+    G.builder(p)([b,a,q],color,p.ink.length?[0,1,2].map(()=>[...M.rgb(color).map(x=>x/255),1]):null)
+    faceId=p.colors.length-1;corner=2
+   })
+   field('З’єднати з №',{get n(){return ids[corner]+1},set n(n){
+    const i=Math.round(n)-1
+    if(!ids.includes(i))p.indices[faceId*3+corner]=i
+   }},'n',1,p.points.length,1)
+   action('Відновити грань',()=>delete p.paint[faceId])
+   action('Сховати грань',()=>p.paint[faceId]='hide',true)
+  }else{
+   if(!Number(p.skin))field('Колір',p,'color')
+   field('Кількість',p,'count',1,200,1)
+   xyz(p.size,'Розмір, м',.01)
+   xyz(p.center,'Центр, м')
+   xyz(p.angle,'Поворот, °',-360,360)
+   if(p.count>1)xyz(p.step,'Зсув кожної копії, м')
+   action('До точок',()=>{parts[partId]=G.bake(p);usePart(partId)})
+   action('Копіювати',()=>{const q=structuredClone(p);q.center[2]+=.2;addPart(q)})
+  }
+  if(!model.exact||parts.length>1)action('Вилучити деталь',()=>{if(p.roof)model.customRoof=false;parts.splice(partId,1);usePart(0)},true)
+ }
+ subtitle('Додати деталь')
+ action('＋ Випуски балок',()=>{
+  const row=G.timbers(model,level)
+  model.parts??=[];usePart(model.parts.length);model.parts.push(...row)
+ })
+ for(const k of ['beam','post','log','block'])action('＋ '+names[k],()=>addPart(G.primitive(k,[...center,k==='post'?1.3:top])))
+ action('＋ Грань',()=>{
+  const q=G.surface('Грань'),[x,y]=center
+  G.builder(q)([[x-1,y,top],[x+1,y,top],[x,y,top+1]],model.roof);addPart(q)
+ })
+ subtitle('Будинок')
+ $('fresh').onclick=freshPlan
+ if(!model.exact)button('План з нуля',freshPlan)
+ function freshPlan(){confirmAction('Почати з чистого плану на місці хати? Дію можна скасувати.',()=>edit(()=>{
+  model=M.create(model.floors[0].points);level=0;clear();camera=null;three=false;setPanel(false)
+ }))}
+
+ button('Лише блок',()=>confirmAction('Залишити один блок для моделювання з нуля?',()=>edit(()=>{
+  model=M.create(model.floors[0].points);model.exact=true;level=0;addPart(G.primitive('block',[...center,.5]))
+ })))
+ button('Експорт JSON',()=>{
+  try{
+   const a=document.createElement('a');a.download='model.hata.json';a.href=URL.createObjectURL(new Blob([G.encode(model)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }catch(e){error(e.message)}
+ })
+ button('Імпорт JSON',()=>{
+  const el=document.createElement('input');el.type='file';el.accept='.json'
+  el.onchange=async()=>{
+   try{
+    if(el.files[0].size>24000000)throw Error('Файл завеликий')
+    const m=G.decode(await el.files[0].text())
+    edit(()=>{model=m;level=0;usePart(0);camera=null})
+   }catch{error('Перевірте файл .hata.json')}
+  };el.click()
+ })
+}
+function wire(){
+ const el=$('wire');el.replaceChildren()
+ const p=model.parts?.[partId]
+ if(mode!=='parts'||p?.kind!=='mesh'||!render?.project)return
+ const pts=p.indices.slice(faceId*3,faceId*3+3).map(i=>render.project(p.points[i]).slice(0,2))
+ el.innerHTML='<polygon points="'+pts.join(' ')+'" fill="#e0ac4333" stroke="#ae4021" stroke-width="2"/>'+pts.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i===corner?7:4)+'" fill="'+(i===corner?'#b8401b':'#15473e')+'" stroke="white"/>').join('')
+}
+function startVertex(x,y){
+ const p=model.parts?.[partId]
+ if(mode!=='parts'||p?.kind!=='mesh')return
+ const a=p.points[p.indices[faceId*3+corner]],from=render.project(a)
+ if(Math.hypot(x-from[0],y-from[1])>16)return
+ const to=render.project(a.map((v,i)=>v+(dimension===i?1:0)))
+ const u=to[0]-from[0],v=to[1]-from[1]
+ if(u*u+v*v<1)return
+ drag.before=state()
+ const initial=a[dimension]
+ drag.vertex=(dx,dy)=>{a[dimension]=Math.round(100*(initial+(dx*u+dy*v)/(u*u+v*v)))/100;faces=null}
+}

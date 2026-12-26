@@ -758,30 +758,32 @@ void main(){
    if(length(p)>.76+.28*(n-.5)+.07*sin(p.x*15.)*cos(p.y*12.))discard;
    gl_FragColor=vec4(vec3(.24,.413,.129)*color.b*(.8+.44*n+.24*p.y),1.);return;
   }
-  if(pastPass>.5){
+  bool houseFinish=color.a<-.05&&color.a>-.45;
+  if(pastPass>.5||houseFinish){
 // House surfaces use local coordinates in metres. The last component
 // selects thatch, limewash, boards or base stone, b carries solar exposure.
-if(color.a<-.9){
+float finishKind=houseFinish?color.a*10.:color.a;
+if(finishKind<-.9){
  vec2 uv=color.rg;
  float light=color.b;
  vec3 rgb;
  float closeRange=1.-smoothstep(24.,100.,length(ray));
  vec3 fleck=texture2D(grain,uv*.039).rgb;
- if(color.a> -1.5){
+ if(finishKind> -1.5){
   float straw=texture2D(grain,uv*vec2(.24,.016)).g;
   float bundle=texture2D(grain,uv*vec2(.036,.002)).r;
   float layer=fract(uv.y*2.45+fleck.r*.13+.13*bundle);
   float rim=1.-smoothstep(.02,.2,layer);
   rgb=mix(vec3(.335,.243,.154),vec3(.76,.61,.395),.29*bundle+.35*fleck.b+.36*straw);
   rgb*=1.+.6*(straw-.5)-.10*rim*closeRange+.24*(fleck.g-.5);
- }else if(color.a> -2.5){
+ }else if(finishKind> -2.5){
   rgb=vec3(.94,.857,.718)*(.9+.17*fleck.r);
 #ifdef DETAIL_MAPS
   rgb*=mix(vec3(1.),texture2D(stucco,uv*.36).rgb*1.43,.58);
 #endif
   rgb*=.63+.37*smoothstep(.15,.82,uv.y);
   rgb*=1.-.38*smoothstep(1.86,2.61,uv.y);
- }else if(color.a> -3.5){
+ }else if(finishKind> -3.5){
   float seam=fract(uv.x*5.);
   float boards=texture2D(grain,vec2(floor(uv.x*5.)*.019,uv.y*.003)).r;
   rgb=vec3(.424,.305,.205)*(.8+.39*boards+.32*(fleck.r-.5)-.38*closeRange*(1.-smoothstep(.01,.12,seam)));
@@ -2872,10 +2874,11 @@ function houseHit(px,py){
  const [dx,dy,dz]=F.map((v,k)=>v+px*R[k]/lx+(py-cardLens.shift)*B[k]/ly)
  const x=X-hx,y=Y,z=Z-hz
  let best=3500,id=-1
- for(const house of shells){
+ for(const house of (eraTime===today?shells:epochs.get(dates[slot()])?.details||[])){
   if(!house)continue
-  const {mesh,cx,cz,r,index}=house
+  const {cx,cz,r,index}=house
   if(abs((cx-x)*dz-(cz-z)*dx)>r*hypot(dx,dz))continue
+  const mesh=house.mesh??=cottageHitMesh(house)
   for(let j=0;j<mesh.length;j+=9){
    const a=mesh[j],b=mesh[j+1],c=mesh[j+2]
    const u=mesh[j+3]-a,v=mesh[j+4]-b,w=mesh[j+5]-c
@@ -3331,7 +3334,7 @@ stoneImage.onload=()=>{
 }
 stoneImage.src='wayside.webp'
 
-function buildVillage(){
+function buildVillage(only=-1){
  const reliefVerts=[]
  let v=[];const closeFaces=[];let roofSurface=false,smallFace=false
  const ground=([x,z])=>surface(x+hx,z+hz)
@@ -3357,6 +3360,8 @@ function buildVillage(){
   }
  }
  const grey=[.48,.505,.51],darkIron=[.165,.18,.19],cream=[.81,.77,.66]
+ let flags,roadCount
+ if(only<0){
  // Haiova meadow, 38539 16–20s. Approximate placement relative to the road.
  {
   const at=(x,z)=>[505+x,-222+z],y=ground(at(0,0))
@@ -3574,7 +3579,7 @@ function buildVillage(){
    }
   }
  }
- const flags=v.splice(flagStart)
+ flags=v.splice(flagStart)
  // Roadside details on Danyla Halytskoho, based on the parcel frontage.
  {
   const poles=[[-900.6,713],[-900.6,680],[-900.6,647],[-884,629]]
@@ -3889,7 +3894,7 @@ function buildVillage(){
   }
   }
  }
- const roadCount=v.length/7
+ roadCount=v.length/7
  // Roadside crucifix. The location and proportions are estimates from the marked overhead view and two street photographs.
  {
   const {x,z}=wayside,base=ground([x,z])
@@ -4205,6 +4210,7 @@ function buildVillage(){
 
  }
  shells.length=0
+ }
  let previousHouse=null
  function captureHouse(){
   if(!previousHouse)return
@@ -4218,6 +4224,7 @@ function buildVillage(){
   shells[index]={index,cx,cz,r:Math.sqrt(r)+.1,mesh,center:[cx,cz]}
  }
  for(const [index,[p,type]] of village.houses.entries()){if(omittedBuildings.has(index))continue;
+  if(only>=0&&only!==index)continue
   const joined=index===48||index===220
   const continuousRoof=joined&&[48,220].every(id=>{
    const e=houseEdit(id)
@@ -4233,10 +4240,10 @@ function buildVillage(){
   const roof=rgbAt(index).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
   const outline=form?form[1].slice(0,form[0]):p
-  captureHouse();previousHouse={start:v.length,cx:x,cz:z,index}
+  captureHouse();previousHouse={start:v.length,cx:x,cz:z,index,base}
   const bottom=min(...outline.map(ground))-1.5
   if(edit?.plan&&window.PlanBridge&&window.HouseModel){
-   PlanBridge.build(edit.plan,outline,base,(p,h,c,l,roof)=>{roofSurface=roof;point(p,h,c,l)})
+   PlanBridge.emit(edit.plan,PlanBridge.frame(outline).world,base,v,closeFaces)
    roofSurface=false
    continue
   }
@@ -5228,6 +5235,7 @@ function buildVillage(){
    continue
   }
  }
+ if(only>=0)return {v,closeFaces,base:previousHouse?.base}
  captureHouse()
  // Illustrative period cars occupy open driveway space only.
  if(summer){
@@ -6541,7 +6549,7 @@ view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
  else{mapDragged=true;cardTap=null}
- cardTap=!walk?.free&&e.currentTarget===view&&panel.hidden&&eraTime===today&&choosing&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
+ cardTap=!walk?.free&&e.currentTarget===view&&panel.hidden&&choosing&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
  if(cardTap&&!browse)view.setPointerCapture(e.pointerId)
  const orbit=!!editCamera||e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
  if(!canMoveMap()||fingers.size>=2||(e.button>0&&!orbit))return
@@ -7387,6 +7395,32 @@ ui('landRange').onchange=rememberYear
 for(const id of ['eraPick','eraPrev','eraNext','eraBack'])ui(id).addEventListener(id==='eraPick'?'change':'click',rememberYear)
 ui('unlockTime').onclick=ui('eraClose').onclick=()=>toggleTime(false)
 function ixPast(x,z){return abs(x)>=1280||z<=-1280||z>=1996.8?0:4*(floor((x+1280)*.8)+2048*floor((z+1280)*.625))}
+function cottageVertices(v,{x,y,z,c,s,type,scale,sourceMesh}){
+ if(sourceMesh){for(const n of sourceMesh)v.push(n);return}
+ const mesh=cottages[type]
+ for(let k=0;k<mesh.length;k+=12){
+  const u=mesh[k]*scale,h=mesh[k+1],w=mesh[k+2],nx=mesh[k+3],ny=mesh[k+4],nz=mesh[k+5]
+  const light=.12+.86*max(0,(ny-sunX*(nx*c+nz*s)-sunZ*(-nx*s+nz*c))/hypot(1,sunX,sunZ))
+  const mat=mesh[k+11],f=.62+.5*light
+  v.push(x+c*u+s*w,y+h,z-s*u+c*w)
+  if(mat)v.push(mesh[k+9]+12,mesh[k+10],light,-mat)
+  else v.push(mesh[k+6]**.4545*f,mesh[k+7]**.4545*f,mesh[k+8]**.4545*f,1)
+ }
+}
+function cottageWorld({x,z,c,s}){
+ return ([u,w])=>[x+c*u-s*w,z-s*u-c*w]
+}
+function cottageData(h){
+ const v=[],plan=custom.houses[h.key]?.plan
+ if(plan)PlanBridge.emit(plan,cottageWorld(h),h.y,v,v)
+ else cottageVertices(v,h)
+ return v
+}
+function cottageHitMesh(h){
+ const v=cottageData(h),mesh=new Float32Array(v.length*3/7)
+ for(let i=0,j=0;i<v.length;i+=7){mesh[j++]=v[i];mesh[j++]=v[i+1];mesh[j++]=v[i+2]}
+ return mesh
+}
 function buildPast(year){
  const trial=kutyTrial&&adjusted&&year>=1779&&year<1857
  const rigid=trial&&(kutyTrial===4?Huts.roadFit:kutyTrial===3?Huts.slopeFit:null)
@@ -7484,6 +7518,17 @@ function buildPast(year){
   stroke([x,z],[x+sunX*h*.79,z+sunZ*h*.79],h*.47,1);orchard(v,x,z,ground(x,z)-.4,h,h*.35,hash(i,34))
  }
  // Illustrative settlement samples. All vertices in local east, elevation, north metres.
+ // Capture small procedural dwellings only, excluding trees and surrounding scenery.
+ function rememberHouse(start,x,z,y,c,s,l,r,id){
+  if(v.length===start)return
+  const key='past-'+year+'-'+id,sourceMesh=new Float32Array(v.slice(start))
+  const h={x,z,cx:x,cz:z,y,c,s,scale:l/5,depth:r,key,index:epoch.details.length,start:start/7,sourceMesh}
+  const plan=custom.houses[key]?.plan
+  if(plan){v.length=start;PlanBridge.emit(plan,cottageWorld(h),y,v,v)}
+  h.count=(v.length-start)/7;h.r=0
+  for(let n=start;n<v.length;n+=7)h.r=max(h.r,hypot(v[n]-x,v[n+2]-z)+.1)
+  epoch.details.push(h)
+ }
  function deepLandscape(remains=false){
   const tint=(rgb,t)=>rgb.map(n=>n*t)
   function face(rgb,...p){
@@ -7492,6 +7537,7 @@ function buildPast(year){
   const wood=[.36,.223,.118],reed=[.68,.496,.26],clay=[.77,.603,.406]
   const zones=[]
   function dwelling(x,z,angle,L,D,style){
+   const start=v.length
    const t=ground(x,z),cs=cos(angle),sn=sin(angle),H=[1.86,1.58,1.36,2.25][style],R=H+D*.89
    const at=(u,h,w)=>[x+cs*u-sn*w,t+h,z+sn*u+cs*w]
    const wall=style===3?wood:style===2?[.548,.38,.233]:clay
@@ -7520,6 +7566,7 @@ function buildPast(year){
    }
    quad([.12,.082,.051],[-.52,-.52,-D-.1],[.52,-.52,-D-.1],[.52,H*.82,-D-.1],[-.52,H*.82,-D-.1])
    quad(wood,[-L-.58,R+.21,-.1],[L+.58,R+.21,-.1],[L+.58,R-.05,.1],[-L-.58,R-.05,.1])
+   rememberHouse(start,x,z,t,cs,-sn,L,D,'ancient-'+x+'-'+z)
    stroke([x+sn*D,z-cs*D],[x+sn*(D+4),z-cs*(D+4)],1.65,2)
   }
   if(year===1600||remains){
@@ -7638,17 +7685,17 @@ function buildPast(year){
   const roof=sat?([[.32,.37,.4],[.56,.24,.15],[.39,.39,.37],[.43,.32,.27]])[shed?0:i%4]:[.51,.36,.19].map(a=>a*(.8+hash(i,4)*.55)),wall=sat?[.86,.81,.70]:i%4?[.91,.825,.66]:[.56,.375,.235]
   stroke([x-l*c,z+l*s],[x+l*c+2,z-l*s],5,1)
 if(settlement){
- const type=(i+source)%3,mesh=cottages[type],scale=l/5
+ const type=(i+source)%3,scale=l/5
  const offset=v.length/7
- for(let k=0;k<mesh.length;k+=12){
-  const u=mesh[k]*scale,h=mesh[k+1],w=mesh[k+2],nx=mesh[k+3],ny=mesh[k+4],nz=mesh[k+5]
-  const light=.12+.86*max(0,(ny-sunX*(nx*c+nz*s)-sunZ*(-nx*s+nz*c))/hypot(1,sunX,sunZ))
-  const mat=mesh[k+11],f=.62+.5*light
-  v.push(x+c*u+s*w,y+h,z-s*u+c*w)
-  if(mat)v.push(mesh[k+9]+12,mesh[k+10],light,-mat)
-  else v.push(mesh[k+6]**.4545*f,mesh[k+7]**.4545*f,mesh[k+8]**.4545*f,1)
- }
- epoch.details.push({x,z,start:offset,count:v.length/7-offset})
+ const key='past-'+year+'-'+source+'-'+i
+ const detail={x,z,cx:x,cz:z,y,c,s,type,scale,key,index:epoch.details.length,r:0,start:offset}
+ const plan=custom.houses[key]?.plan
+ if(plan)PlanBridge.emit(plan,cottageWorld(detail),y,v,v)
+ else cottageVertices(v,detail)
+ detail.count=v.length/7-offset
+ detail.r=l+8
+ if(plan)for(let n=offset*7;n<v.length;n+=7)detail.r=max(detail.r,hypot(v[n]-x,v[n+2]-z))
+ epoch.details.push(detail)
  epoch.blocks.push([x,z,c,s,l+.22,3.02])
  epoch.entries.push([x+s*9,z+c*9,ang+Math.PI])
  for(let j=-6;j<=6;j++){
@@ -7658,6 +7705,7 @@ if(settlement){
  }
  return
 }
+  const start=v.length
   for(const a of [-1,1]){
    face(wall,P(-l,-1,a*r),P(l,-1,a*r),P(l,H,a*r),P(-l,H,a*r))
    face(wall.map(t=>t*.72),P(a*l,-1,-r),P(a*l,-1,r),P(a*l,H,r),P(a*l,H,-r))
@@ -7668,8 +7716,9 @@ if(settlement){
     rect(.63,2.2,m?.83:-.4,.03,[.31,.19,.11])
     if(m){rect(.52,2.1,.94,.05,[.15,.2,.22]);rect(.04,2.1,.94,.07,wall)}
    }
-   if(!settlement)tree(x+9*a,z-6,i+121)
   }
+  rememberHouse(start,x,z,y,c,s,l,r,source+'-'+i)
+  for(const a of [-1,1])tree(x+9*a,z-6,i+121)
  })
 // Approximate mapped enclosures and garden belts, not cadastral boundaries.
 // Traced in layers/roadfit.webp and layers/1861.webp (crop origin 505,480).
@@ -8201,7 +8250,12 @@ function furnishVillage(base){
   if(!rigid){stroke([x-7,z-13],[x,z],2.8,2);stroke([x,z],[u,w],2.8,2)}
  }
  if(year===2005)historicBuilding(226,156,'templeWork',.016)
- for(const m of active)if(m[6])historicBuilding(m[2],m[3],m[6],m[0]==='krupahome'?.03:m[0]==='lugmill'?.24:m[6]==='mill'?(Huts.wheelAngles[m[0]]??0):m[0]==='brickworks'?-.134:m[0]==='grain'?.08:m[0]==='manor'?0:-.18,m[0])
+ for(const m of active)if(m[6]){
+  const angle=m[0]==='krupahome'?.03:m[0]==='lugmill'?.24:m[6]==='mill'?(Huts.wheelAngles[m[0]]??0):m[0]==='brickworks'?-.134:m[0]==='grain'?.08:m[0]==='manor'?0:-.18
+  const start=v.length
+  historicBuilding(m[2],m[3],m[6],angle,m[0])
+  if(['home','krupahut','estate','courtyard'].includes(m[6]))rememberHouse(start,m[2],m[3],ground(m[2],m[3]),cos(angle),-sin(angle),5,3.6,'site-'+m[0])
+ }
  for(let j=0;j<550;j++){
   const x=hash(j,414)*540-340,z=hash(j,895)*500-733,k=ixPast(x,z)
   if(data[k]>6&&data[k]<85)tree(x,z,j)
@@ -8875,7 +8929,7 @@ async function choosePeriod(index){
  overlay.value=100
  if(eraTime!==i*100){if(strolling)leaveStreet();setTime(i*100)}
  mixPresent()
- ui('editHouse').hidden=year!==0
+ ui('editHouse').hidden=year< -2000||year===1600
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
@@ -8931,18 +8985,53 @@ houseButton.onclick=()=>{
  if(!window.PlanBridge||!window.HouseModel)return houseTip('Планувальник не завантажився. Оновіть карту.')
  if(paused)pause(false)
  explore()
- if(!choosing&&eraTime!==today)choosePeriod(periods.length-1)
+
  selectMode(!choosing)
 }
+function houseOutline(id){
+ const f=village.forms?.[id]
+ return f?f[1].slice(0,f[0]):village.houses[id][0]
+}
+function openCottage(id){
+ const year=dates[slot()],h=epochs.get(year)?.details[id]
+ if(!h)return houseTip('Торкніться ближче до середини даху.',true)
+ const {x,y,z,c,s,scale,key}=h,l=scale*5
+ const d=h.depth||2.8,original=HouseModel.create([[-l,-d],[l,-d],[l,d],[-l,d]])
+ const v=[];cottageVertices(v,h)
+ original.heritage=true
+ original.parts=[HouseGeometry.fromBuffers('Давня хата',[[v,false]],(a,b,d)=>[c*(a-x)-s*(d-z),-s*(a-x)-c*(d-z),b-y])]
+ original.exact=true;original.version=2
+ selectMode(false)
+ PlanBridge.show('Хата · '+(year<0?-year+' до н. е.':year),original,custom.houses[key]?.plan,plan=>{
+  const next={houses:{...custom.houses},items:custom.items}
+  if(plan)next.houses[key]={plan}
+  else delete next.houses[key]
+  try{localStorage.setItem(localKey,JSON.stringify(next))}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
+  custom=next;undoState=null
+  const old=epochs.get(year)
+  if(old){freeBuffer(old.b);g.deleteTexture(old.tex);epochs.delete(year)}
+  epoch=null;prev=''
+  houseTip(plan?'Збережено для '+year+' року в цьому браузері.':'Початкову модель відновлено.')
+ })
+}
 function openEditor(id){
+ if(eraTime!==today)return openCottage(id)
  if(id===185)return houseTip('Храм має окрему модель. Виберіть іншу будівлю.',true)
  const shell=shells[id]
- if(!shell||!village?.forms[id])return houseTip('Торкніться ближче до середини даху.',true)
- const [n,coords]=village.forms[id],points=coords.slice(0,n)
+ if(!shell)return houseTip('Торкніться ближче до середини даху.',true)
+ const points=houseOutline(id)
  const local=houseEdit(id),type=village.houses[id][1]
  const levels=local?.floors||village.localFloors?.[id]||village.levels?.[id]||(type===3?5:type===1?2:type===2?3:1)
  const door=local?.door||(courts?.doors?.[id]!=null?[courts.doors[id],courts.offsets[id]]:null)
  const original=PlanBridge.create(points,levels,asHex(local?.wall||schoolWalls[id]||kutySurvey[id]?.[1]||[202,192,171]),asHex(rgbAt(id)),door,local?.shape)
+ if(!local?.plan){
+  const {v,closeFaces,base}=buildVillage(id)
+  const {local:toPlan}=PlanBridge.frame(points)
+  if(v.length){
+   original.parts=[HouseGeometry.fromBuffers('Хата',[[v,false],[closeFaces,true]],(x,y,z)=>[...toPlan([x,z]),y-base])]
+   original.exact=true;original.version=2
+  }
+ }
  selectMode(false)
  PlanBridge.show('Хата №'+(id+1),original,local?.plan,plan=>{
   const next={houses:{...custom.houses},items:custom.items}

@@ -33,7 +33,7 @@ globalThis.PlanBridge=(()=>{
   const dlg=document.createElement('dialog'),app=document.createElement('iframe')
   dlg.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#fcf9ef'
   app.style.cssText='display:block;width:100%;height:100%;border:0'
-  app.title=title;app.src='../house-editor/?v=atelier12'
+  app.title=title;app.src='../house-editor/?v=hata2'
   dlg.append(app)
   function done(){
    active=false;window.removeEventListener('message',receive);dlg.close();dlg.remove()
@@ -47,7 +47,7 @@ globalThis.PlanBridge=(()=>{
    if(type==='close')done()
    if(type==='save'||type==='reset'){
     try{
-     if(type==='save')M.validate(data)
+     if(type==='save')HouseGeometry.validate(data)
      save(type==='reset'?null:data);done()
     }catch(err){reply('error',err.message)}
    }
@@ -59,15 +59,30 @@ globalThis.PlanBridge=(()=>{
  function legacy(plan){
   return {plan,wall:M.rgb(plan.color),color:M.rgb(plan.roof),shape:plan.rise?plan.axis?'gable':'cross':'flat',floors:plan.floors.length}
  }
- function build(plan,outline,base,emit){
-  const {world}=frame(outline)
-  for(const f of M.mesh(plan,null,2)){
-   const [a,b,c]=f.points
-   const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)
-   const light=f.roof?.91:!l||b[2]===c[2]&&a[2]===c[2]?1:.72+.25*Math.abs(dx/l)
-   const col=M.rgb(f.color).map(n=>n/255)
-   for(const p of f.points)emit(world(p),base+p[2],col,light,f.roof)
+ const compiled=new WeakMap()
+ function emit(plan,world,base,far,near){
+  let arrays=compiled.get(plan)
+  if(!arrays){
+   const layers=[[],[]]
+   for(const f of HouseGeometry.mesh(plan,null,2)){
+    const dst=layers[+!!f.near], [a,b,c]=f.points
+    const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)
+    const light=f.roof?.91:!l||b[2]===c[2]&&a[2]===c[2]?1:.72+.25*Math.abs(dx/l)
+    const col=f.raw||[...M.rgb(f.color).map(n=>n*light/255),f.roof?2:1]
+    for(let i=0;i<3;i++){
+     const p=f.points[i],j=f.raw?4*i:0
+     dst.push(...p,col[j],col[j+1],col[j+2],far!==near&&(f.textured||plan.heritage)&&col[j+3]<0?col[j+3]*.1:col[j+3])
+    }
+   }
+   arrays=layers.map(a=>new Float64Array(a));compiled.set(plan,arrays)
+  }
+  for(let k=0;k<2;k++){
+   const a=arrays[k],dst=k?near:far
+   for(let i=0;i<a.length;i+=7){
+    const [x,z]=world([a[i],a[i+1]])
+    dst.push(x,base+a[i+2],z,a[i+3],a[i+4],a[i+5],a[i+6])
+   }
   }
  }
- return {get active(){return active},create,show,legacy,build,frame}
+ return {get active(){return active},create,show,legacy,emit,frame}
 })()

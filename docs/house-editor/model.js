@@ -245,7 +245,7 @@ function mesh(m,cut=null,foundation=.18){
    }
   }
   z=top
-  if(k!==m.floors.length-1||cut!==null)continue
+  if(k!==m.floors.length-1||cut!==null||m.customRoof)continue
   target={level:k,kind:"roof"};material=m.cover
   const axis=m.axis,coords=f.points.map(p=>p[axis]),lo=Math.min(...coords),hi=Math.max(...coords),mid=(lo+hi)/2
   const lift=m.eaves?Math.max(.14,Math.max(...f.walls.map(w=>w.width))*.5*m.rise*2/(hi-lo)+.05):0

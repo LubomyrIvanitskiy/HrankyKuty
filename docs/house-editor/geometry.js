@@ -1,0 +1,222 @@
+// Hata v2. Positions are shared, surface attributes belong to corners (UV seams).
+// Local metres, Z up. No scene engine, DOM or storage dependencies.
+globalThis.HouseGeometry=(()=>{
+ const M=HouseModel,hex=/^#[a-f0-9]{6}$/i
+ const point=p=>Array.isArray(p)&&p.length===3&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<10000)
+ function check(ok){if(!ok)throw Error('Перевірте координати, розміри та грані моделі')}
+ const palette=['#aa8652','#e7daba','#92603c','#82776b','#764527','#683832','#606d73']
+ function shade(a){
+  if(a[3]<0)return palette[-a[3]-1]||'#977850'
+  return '#'+a.slice(0,3).map(v=>Math.max(0,Math.min(255,Math.round(v*255))).toString(16).padStart(2,'0')).join('')
+ }
+ function surface(name){
+  return {kind:'mesh',name,points:[],indices:[],colors:[],paint:{},ink:[],near:[]}
+ }
+ function builder(part){
+  const ids=new Map(part.points.map((p,i)=>[p.join(','),i]))
+  function vertex(p){
+   const key=p.join(',')
+   if(!ids.has(key)){ids.set(key,part.points.length);part.points.push(p)}
+   return ids.get(key)
+  }
+  return (points,color,attrs,near=false)=>{
+   part.indices.push(...points.map(vertex))
+   part.colors.push(color||shade(attrs[0]))
+   if(attrs)part.ink.push(...attrs.flat())
+   if(near)part.near.push(part.colors.length-1)
+  }
+ }
+ function fromBuffers(name,buffers,local){
+  const part=surface(name),add=builder(part)
+  for(const [buffer,near] of buffers){
+   check(buffer.length%21===0)
+   for(let j=0;j<buffer.length;j+=21){
+    const points=[],attrs=[]
+    for(let i=j;i<j+21;i+=7){
+     points.push(local(buffer[i],buffer[i+1],buffer[i+2]))
+     attrs.push([buffer[i+3],buffer[i+4],buffer[i+5],buffer[i+6]])
+    }
+    add(points,null,attrs,near)
+   }
+  }
+  return part
+ }
+ function primitive(kind,center){
+  const wood=kind==='beam'||kind==='log'
+  return {kind,center:center.slice(),size:kind==='post'?[.16,.16,2.6]:wood?[3.4,.18,.18]:[1,1,1],
+   angle:[0,0,0],color:wood||kind==='post'?'#895735':'#d3be9e',count:1,step:[0,.6,0]}
+ }
+ function rotate(p,angle){
+  const q=p.slice()
+  for(let i=0;i<3;i++){
+   const a=(i+1)%3,b=(i+2)%3,r=angle[i]*Math.PI/180,c=Math.cos(r),s=Math.sin(r)
+   ;[q[a],q[b]]=[q[a]*c-q[b]*s,q[a]*s+q[b]*c]
+  }
+  return q
+ }
+ function shape(part,emit){
+  const [l,w,h]=part.size,n=part.kind==='log'?12:4
+  const end=x=>Array.from({length:n},(_,i)=>{
+   const t=2*Math.PI*i/n
+   return rotate([x,n===4?(i===0||i===3?-w:w)/2:w*Math.cos(t)/2,n===4?(i<2?-h:h)/2:h*Math.sin(t)/2],part.angle)
+  })
+  const a=end(-l/2),b=end(l/2)
+  for(let k=0;k<part.count;k++){
+   const at=p=>p.map((v,i)=>v+part.center[i]+part.step[i]*k)
+   const tri=(x,y,z)=>emit([at(x),at(y),at(z)],part.color)
+   for(let i=0;i<n;i++){
+    const j=(i+1)%n
+    tri(a[i],a[j],b[j]);tri(a[i],b[j],b[i])
+    if(i&&j){tri(a[0],a[j],a[i]);tri(b[0],b[i],b[j])}
+   }
+  }
+ }
+ function bake(part){
+  const result=surface('Деталь');if(part.skin)result.skin=part.skin
+  shape(part,builder(result));return result
+ }
+ function roof(m,kind){
+  const part=surface('Дах'),add=builder(part),f=m.floors.at(-1)
+  const z=m.floors.reduce((s,f)=>s+f.height,0)
+  if(kind==='current'){
+   const source={...m,parts:[],exact:false,customRoof:false,eaves:0,chimney:false,cover:'plain'}
+   for(const face of M.mesh(source))if(face.target.kind==='roof')add(face.points,face.color)
+  }else{
+   const p=f.points,at=t=>M.mix(M.mix(p[0],p[3],.5),M.mix(p[1],p[2],.5),t)
+   check(p.length===4)
+   if(kind==='broken'){
+    const height=m.rise||2
+    const edge=(i,j,t,h)=>[...M.mix(p[i],p[j],t),z+h*height]
+    const rows=[[0,0],[.18,.72],[.5,1],[.82,.72],[1,0]].map(([t,h])=>[edge(0,3,t,h),edge(1,2,t,h)])
+    for(let i=0;i<4;i++){
+     const [a,b]=rows[i],[d,c]=rows[i+1]
+     add([a,b,c],m.roof);add([a,c,d],m.roof)
+    }
+    for(let side=0;side<2;side++)for(let i=1;i<4;i++)add([rows[0][side],rows[i][side],rows[i+1][side]],m.color)
+    part.roof=true;return part
+   }
+   const r=kind==='hip'?.24:.13
+   const points=[...p.map(q=>[...q,z]),[...at(r),z+(m.rise||2)],[...at(1-r),z+(m.rise||2)]]
+   for(const ids of [[0,1,5],[0,5,4],[2,3,4],[2,4,5],[3,0,4],[1,2,5]])add(ids.map(i=>points[i]),m.roof)
+  }
+  part.roof=true
+  return part
+ }
+ function divide(part,face,edge=false){
+  const ids=part.indices.slice(face*3,face*3+3),selected=edge?ids.slice(0,2):ids
+  const pos=[0,1,2].map(d=>selected.reduce((s,i)=>s+part.points[i][d],0)/selected.length)
+  const id=part.points.push(pos)-1
+  const old=part.colors.length
+  for(let j=0;j<old;j++){
+   const t=part.indices.slice(j*3,j*3+3)
+   if(edge?!selected.every(i=>t.includes(i)):j!==face)continue
+   const pieces=[]
+   for(let k=0;k<3;k++){
+    const a=t[k],b=t[(k+1)%3]
+    if(edge&&selected.includes(a)&&selected.includes(b))continue
+    pieces.push([a,b,id])
+   }
+   const ink=part.ink.slice(j*12,j*12+12)
+   pieces.forEach((v,k)=>{
+    const offset=k?part.colors.length:j
+    part.indices.splice(offset*3,3,...v)
+    part.colors[offset]=part.colors[j]
+    if(part.paint[j])part.paint[offset]=part.paint[j]
+    if(k&&part.near.includes(j))part.near.push(offset)
+    if(ink.length){
+     const attrs=v.flatMap(i=>i===id?[0,1,2,3].map(d=>selected.reduce((s,a)=>s+ink[4*t.indexOf(a)+d],0)/selected.length):ink.slice(t.indexOf(i)*4,t.indexOf(i)*4+4))
+     part.ink.splice(offset*12,12,...attrs)
+    }
+   })
+  }
+  return id
+ }
+ // Two projecting beam rows anchored to every wall, including angled walls.
+ function timbers(m,level){
+  const f=m.floors[level],h=m.floors.slice(0,level+1).reduce((s,q)=>s+q.height,0)
+  return f.points.map((a,i)=>{
+   const b=f.points[(i+1)%f.points.length]
+   const p=primitive('beam',[...M.mix(a,b,.5),h-.32])
+   p.name='Випуск '+(i+1);p.size=[M.length(a,b)+.9,.21,.18]
+   p.angle[2]=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI
+   p.count=2;p.step=[0,0,.2];p.skin='3'
+   return p
+  })
+ }
+ function mesh(m,cut=null,foundation=.18){
+  const out=m.exact?[]:M.mesh(m,cut,foundation)
+  if(cut!==null&&!m.exact)return out
+  for(const [index,p] of (m.parts||[]).entries()){
+   const target={kind:'part',index,level:0}
+   if(p.kind!=='mesh'){
+    shape(p,(points,color)=>out.push({points,color,target,material:p.kind==='block'?'plaster':'wood'}));continue
+   }
+   const near=new Set(p.near)
+   for(let i=0;i<p.colors.length;i++){
+    if(p.paint[i]==='hide')continue
+    const points=p.indices.slice(i*3,i*3+3).map(k=>p.points[k])
+    const raw=p.ink.length&&!p.paint[i]?p.ink.slice(i*12,i*12+12):null
+    out.push({points,color:p.paint[i]||p.colors[i],raw,near:near.has(i),roof:!!p.roof||raw?.[3]>=64,
+     material:raw?.[3]===-3?'wood':'plain',target:{...target,face:i}})
+   }
+  }
+  for(const f of out){
+   if(f.target.kind!=='part')continue
+   const p=m.parts[f.target.index],mat=Number(p.skin)
+   if(!mat||p.paint?.[f.target.face])continue
+   const [a,b,c]=f.points,u=b.map((v,i)=>v-a[i]),v=c.map((n,i)=>n-a[i])
+   const nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0]
+   const l=Math.hypot(nx,ny,nz)||1
+   const light=.28+.6*Math.abs((.56*nx+.4*ny+.72*nz)/l)
+   f.raw=f.points.flatMap(([x,y,z])=>[512+(Math.abs(nx)>Math.abs(ny)?y:x),Math.abs(nz)/l>.92?y:z,light,-mat])
+   f.material=mat===3?'wood':'plain';f.color=palette[mat-1];f.textured=true
+  }
+  return out
+ }
+ function validate(m){
+  check(m&&[1,2].includes(m.version)&&Array.isArray(m.floors)&&m.floors.length>0&&m.floors.length<=10)
+  check(hex.test(m.color)&&hex.test(m.roof)&&[0,1].includes(m.axis)&&Number.isFinite(m.rise)&&m.rise>=0&&m.rise<=100)
+  for(const f of m.floors){
+   check(Array.isArray(f.points)&&f.points.length>=3&&f.points.length<1000&&f.walls.length===f.points.length&&Number.isFinite(f.height)&&f.height>0&&f.height<=100)
+   check(f.inside.length<=2000)
+   for(const {a,b,w} of M.edges(f)){
+    check(M.length(a,b)<500&&w.holes.length<=200)
+    if(w.balcony)check(w.balcony.depth<=100&&w.balcony.height<=100)
+    check([a,b].every(p=>p.length===2&&point([...p,0]))&&Number.isFinite(w.width)&&w.width>0&&w.width<=5)
+    check(!w.color||hex.test(w.color))
+    for(const h of w.holes)check([h.width,h.height,h.t,h.sill].every(Number.isFinite)&&h.width>0&&h.height>0&&h.sill>=0&&hex.test(h.color))
+   }
+  }
+  M.validate(m)
+  check(!m.parts||Array.isArray(m.parts))
+  if(m.customRoof)check(!m.exact&&m.parts?.some(p=>p.roof&&p.kind==="mesh"))
+  check([m.eaves??0,m.plinth??0].every(x=>Number.isFinite(x)&&x>=0&&x<=5))
+  let budget=0,visible=false
+  for(const p of m.parts||[]){
+   check(!p.skin||['0','1','2','3','4'].includes(p.skin))
+   if(p.kind==='mesh'){
+    check(p.colors.length>0)
+    visible ||= p.colors.some((_,i)=>p.paint[i]!=='hide'&&!p.near.includes(i))
+    check(p.points.every(point)&&p.indices.length===3*p.colors.length&&p.indices.every(i=>Number.isInteger(i)&&i>=0&&i<p.points.length))
+    check(p.colors.every(c=>hex.test(c))&&Object.values(p.paint).every(c=>c==='hide'||hex.test(c)))
+    check(p.near.every(Number.isInteger)&&(!p.ink.length||p.ink.length===4*p.indices.length&&p.ink.every(Number.isFinite)))
+    budget+=p.colors.length
+   }else{
+    check(['block','log','beam','post'].includes(p.kind)&&point(p.center)&&point(p.size)&&point(p.angle)&&point(p.step)&&p.size.every(d=>d>0)&&hex.test(p.color)&&Number.isInteger(p.count)&&p.count>0&&p.count<=200)
+    visible=true
+    budget+=p.count*(p.kind==='log'?44:12)
+   }
+  }
+  check(budget<=250000&&(!m.exact||visible))
+ }
+ function encode(m){
+  validate(m)
+  return JSON.stringify({format:'hranky.hata',version:2,units:'m',model:{...m,version:2}})
+ }
+ function decode(text){
+  const doc=JSON.parse(text)
+  check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
+  validate(doc.model);return doc.model
+ }
+ return {timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+})()
