@@ -58,3 +58,23 @@ test('material geometry is finite, keeps the plan intact and cuts away the roof'
  assert.ok(!M.mesh(m,0).some(t=>t.roof))
  assert.equal(JSON.stringify(m),before)
 })
+test('3D picking keeps opening indices even when the mesh sorts them along the wall',()=>{
+ const m=M.create(),w=m.floors[0].walls[2]
+ w.holes=[{kind:'window',t:.8,sill:.8,width:1,height:1.4,style:'six',color:'#abcdef'},
+  {kind:'door',t:.3,sill:0,width:1,height:2.1,style:'glass',porch:'veranda',color:'#846134'}]
+ const faces=M.mesh(m)
+ assert.ok(faces.every(f=>f.target?.level===0))
+ assert.ok(faces.filter(f=>f.color==='#abcdef').every(f=>f.target.index===2&&f.target.hole===0))
+ assert.ok(faces.some(f=>f.target.hole===1&&f.target.index===2))
+ assert.equal(w.holes[0].kind,'window')
+})
+test('roof details stay out of floor cutaways and do not modify saved footprints',()=>{
+ const m=M.create([[0,0],[8,0],[8,4],[5,4],[5,8],[0,8]])
+ Object.assign(m,{eaves:.52,chimney:true,gutters:true,cover:'tile'})
+ const before=JSON.stringify(m),mesh=M.mesh(m)
+ assert.ok(mesh.some(f=>f.color==='#9c523c'))
+ assert.ok(mesh.some(f=>f.points.some(p=>p[0]<-.3)))
+ assert.ok(mesh.every(f=>f.points.flat().every(Number.isFinite)))
+ assert.ok(M.mesh(m,0).every(f=>f.target.kind!=='roof'))
+ assert.equal(JSON.stringify(m),before)
+})

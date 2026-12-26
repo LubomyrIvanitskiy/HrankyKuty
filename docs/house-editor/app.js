@@ -11,7 +11,22 @@ const tools=[
 ]
 $('tools').innerHTML=tools.map(([key,label,d])=>`<button data-tool="${key}"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="${d}"/></svg>${label}</button>`).join('')
 const embedded=parent!==window, send=(type,data)=>parent.postMessage({type,data},location.origin)
-const key='house-editor.demo.v1'
+const sampleMode=!embedded&&new URLSearchParams(location.search).has('sample')
+function sample(){
+ const m=M.create([[0,0],[11,0],[11,6],[0,6]])
+ Object.assign(m,{rise:2.45,cover:'tile',roof:'#994630',color:'#eee0c3',eaves:.55,chimney:true,gutters:true,plinth:.28,baseColor:'#837769'})
+ const f=m.floors[0]
+ f.cover='plank';f.floorColor='#ba8a5f'
+ const win=t=>({kind:'window',width:1.28,height:1.58,sill:.82,t,color:'#688899',frame:'#316659',style:'six'})
+ f.walls[2].holes=[win(.14),win(.34),{kind:'door',width:1.08,height:2.2,sill:0,t:.56,color:'#905732',frame:'#664330',style:'glass',porch:'canopy'},win(.84)]
+ for(const i of [1,3])f.walls[i].holes=[win(.31),win(.69)]
+ f.walls[0].holes=[win(.2),win(.8)]
+ const w=M.wall(.14)
+ w.holes.push({kind:'door',width:.85,height:2.06,sill:0,t:.44,color:'#946446'})
+ f.inside.push({a:[3,0],b:[3,6],w},{a:[6.3,0],b:[6.3,6],w:structuredClone(w)})
+ return m
+}
+const key=sampleMode?'house-editor.sample.v1':'house-editor.demo.v1'
 let model,original,saved,level=0,mode='pick',index=-1,hole=-1,start=null,drag=null
 let camera,three=false,az=.52,tilt=.59,zoom=1,cut=false,render,faces
 let past=[],future=[],timer
@@ -23,7 +38,7 @@ function error(msg){
 }
 function hint(){
  clearTimeout(timer);$('tip').className=''
- $('tip').textContent=three?'Потягніть, щоб обернути будинок':({
+ $('tip').textContent=three?(['window','door','balcony'].includes(mode)&&index<0?'Торкніться стіни для розміщення':'Торкніться деталі · тягніть тло для обертання'):({
  pick:index<0?'Торкніться стіни або потягніть за кут':hole<0?'Потягніть кінці стіни, щоб змінити план':'Посуньте отвір уздовж стіни',
  wall:start?'Вкажіть кінець стіни':'Проведіть стіну або вкажіть дві точки',
  window:'Торкніться стіни, де буде вікно',door:'Торкніться стіни, де будуть двері',
@@ -80,7 +95,8 @@ $('add').onclick=()=>{
 $('tools').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return
  clear();mode=btn.dataset.tool
- if(!['roof','floor'].includes(mode))three=false
+ if(mode==='wall')three=false
+ setPanel(['roof','floor'].includes(mode))
  if(mode==='roof')cut=false
  refresh()
 }
@@ -92,18 +108,20 @@ function refresh(fit=false){
  sheet.toggleAttribute('hidden',three);scene.hidden=$('cut').hidden=!three;$('scale').hidden=three
  $('cut').textContent=cut?'Весь будинок':'Лише поверх '+(level+1)
  if(fit)camera=null
+ if(!three&&index>=0&&!drag)setPanel(true)
+ $('drawer').title='Налаштування'
  hint();properties();faces=null;draw()
 }
 function properties(){
  const f=floor(),edge=selected(),h=edge?.w.holes[hole],out=$('props')
- const prevScroll=out.parentElement.scrollTop,prevTitle=out.querySelector('h3')?.textContent?.split(' · ')[0]
+ const prevScroll=out.parentElement.scrollTop,prevTitle=$('caption').textContent?.split(' · ')[0]
  out.replaceChildren()
- const heading=s=>{const el=document.createElement('h3');el.textContent=s;out.append(el)}
+ const heading=s=>{$('caption').textContent=s}
  function field(name,obj,k,min,max,step=.05){
   const label=document.createElement('label'),el=document.createElement('input')
   label.textContent=name;label.append(el);out.append(label)
-  if(min===undefined){el.type='color';el.value=obj[k]||(k==='floorColor'?'#d6bd96':model.color)}
-  else{el.type='number';el.min=min;el.max=max;el.step=step;el.value=fmt(obj[k])}
+  if(min===undefined){el.type='color';el.value=obj[k]||({floorColor:'#d6bd96',frame:'#f9f3de',baseColor:'#827669'})[k]||model.color}
+  else{el.type='number';el.min=min;el.max=max;el.step=step;el.value=fmt(obj[k]??0)}
   el.onchange=()=>{
    if(el.value===''||min!==undefined&&(+el.value<min||+el.value>max)){el.value=obj[k];return error('Допустимо від '+min+' до '+max+' м')}
    edit(()=>obj[k]=min===undefined?el.value:+el.value)
@@ -121,12 +139,30 @@ function properties(){
   for(const [value,text] of Object.entries(options))el.add(new Option(text,value))
   el.value=obj[k]||defaultKey
   el.onchange=()=>edit(()=>{obj[k]=el.value;onChange?.(el.value)})
+  if(['finish','cover','rail','style','porch','material'].includes(k)){
+   const gallery=document.createElement('div')
+   gallery.className='gallery'
+   const title=document.createElement('span');title.textContent=name
+   label.replaceWith(title,gallery);title.className='legend';el.hidden=true;gallery.append(el)
+   for(const [value,text] of Object.entries(options)){
+    const btn=document.createElement('button'),sample=document.createElement('i')
+    btn.type='button';sample.className=k+' '+(value==='tile'&&obj===f?'floorTile':value);btn.append(sample,text)
+    btn.setAttribute('aria-pressed',String(value===el.value));btn.title=text
+    btn.onclick=()=>{el.value=value;el.onchange()}
+    gallery.append(btn)
+   }
+   const active=gallery.querySelector('[aria-pressed=true]')
+   if(active)gallery.scrollLeft=active.offsetLeft-gallery.clientWidth/2+active.offsetWidth/2
+  }
  }
  if(mode==='roof'){
   heading(model.rise?'Двосхилий дах':'Плаский дах')
   choose('Покрівля',model,'cover',{plain:'Гладка',metal:'Фальцева бляха',tile:'Черепиця',slate:'Шифер'},'plain',v=>model.roof={metal:'#527373',tile:'#b45435',slate:'#797f86',plain:'#526b6d'}[v])
   field('Колір даху',model,'roof')
   field('Підйом, м',model,'rise',0,12,.1)
+  field('Звис, м',model,'eaves',0,1.5)
+  action(model.chimney?'Зняти комин':'＋ Комин',()=>model.chimney=!model.chimney)
+  action(model.gutters?'Зняти ринви':'＋ Ринви',()=>{model.gutters=!model.gutters;if(model.gutters&&!model.eaves)model.eaves=.42})
   action('Повернути 90°',()=>model.axis=1-model.axis)
   action(model.rise?'Плаский':'Двосхилий',()=>model.rise=model.rise?0:2)
  }else if(edge&&mode==='balcony'&&edge.w.balcony){
@@ -143,6 +179,12 @@ function properties(){
   action('Видалити',()=>{delete edge.w.balcony;clear()},true)
  }else if(h){
   heading(h.kind==='door'?'Двері':'Вікно')
+  if(h.kind==='window')choose('Рама',h,'style',{single:'Суцільна',double:'Подвійна',cross:'З фрамугою',six:'На шість шибок'},'double')
+  else{
+   choose('Полотно',h,'style',{plain:'Гладке',panel:'Фільончасте',glass:'Зі склом'},'plain')
+   if(level===0&&index<f.points.length)choose('Вхід',h,'porch',{none:'Без сходів',steps:'Сходи',canopy:'Ґанок',veranda:'Зі склом'},'none')
+  }
+  field('Колір рами',h,'frame')
   field('Ширина, м',h,'width',.25,10);field('Висота, м',h,'height',.25,8)
   if(h.kind==='window')field('Підвіконня, м',h,'sill',0,6)
   field('Колір',h,'color')
@@ -178,11 +220,17 @@ function properties(){
   choose('Підлога',f,'cover',{plain:'Гладка',tile:'Плитка',plank:'Дошка',laminate:'Ламінат',concrete:'Бетон'},'plain',v=>f.floorColor={plain:'#d6bd96',tile:'#c8ccc1',plank:'#bd8956',laminate:'#d3a96c',concrete:'#aaa9a3'}[v])
   field('Колір підлоги',f,'floorColor')
   field('Висота, м',f,'height',1.8,9,.1)
+  field('Цоколь, м',model,'plinth',0,1)
+  field('Колір цоколя',model,'baseColor')
+  if(!embedded){
+   const link=document.createElement('a');link.href=sampleMode?'./':'?sample=1'
+   link.textContent=sampleMode?'Мій план':'Зразок хати';out.append(link)
+  }
   action('До даху',()=>{mode='roof';cut=false})
 
   if(model.floors.length>1)action('Видалити поверх',()=>{model.floors.splice(level,1);level=Math.max(0,level-1);clear();camera=null},true)
  }
- out.parentElement.scrollTop=prevTitle===out.querySelector('h3')?.textContent?.split(' · ')[0]?prevScroll:0
+ out.parentElement.scrollTop=prevTitle===$('caption').textContent?.split(' · ')[0]?prevScroll:0
 }
 function draw(){
  if(!model)return
@@ -260,7 +308,7 @@ function changeZoom(k){
 $('plus').onclick=()=>changeZoom(1.25);$('minus').onclick=()=>changeZoom(.8)
 $('fit').onclick=()=>{zoom=1;az=.52;tilt=.59;camera=null;draw()}
 $('plan').onclick=()=>{three=false;refresh()}
-$('view').onclick=()=>{three=true;refresh()}
+$('view').onclick=()=>{three=true;setPanel(false);refresh()}
 $('cut').onclick=()=>{cut=!cut;refresh()}
 function local(e){
  const r=sheet.getBoundingClientRect()
@@ -277,7 +325,7 @@ function nearest(p,skip=-1){
 }
 function magnet(p,skip=-1){
  const hit=nearest(p,skip)
- if(hit.d*camera.s<10){
+ if(hit.d*(camera?.s||1)<10){
   for(const end of [hit.a,hit.b])if(M.length(end,p)*camera.s<10)return end.slice()
   return hit.q
  }
@@ -298,6 +346,7 @@ function align(a,p){
  return q
 }
 function attach(i,t){
+ setPanel(true)
  const e=edges()[i],l=M.length(e.a,e.b)
  if(i>=floor().points.length||l<.5)return
  const width=Math.min(3,Math.floor(l*100)/100),r=width/(2*l)
@@ -314,11 +363,11 @@ function balconyAt(p){
 function tap(p){
  const hit=nearest(p),{a,b,i,t,w}=hit
  const balcony=balconyAt(p)
- if((mode==='pick'||mode==='balcony')&&balcony>=0&&hit.d*camera.s>5){
+ if((mode==='pick'||mode==='balcony')&&balcony>=0&&hit.d*(camera?.s||1)>5){
   clear();index=balcony;mode='balcony';refresh();return
  }
  if(mode==='balcony'&&index<0){
-  if(hit.d*camera.s>20||i>=floor().points.length||M.length(a,b)<.5)return error('Оберіть зовнішню стіну від 0,5 м')
+  if(hit.d*(camera?.s||1)>20||i>=floor().points.length||M.length(a,b)<.5)return error('Оберіть зовнішню стіну від 0,5 м')
   edit(()=>attach(i,t));return
  }
  if(mode==='wall'){
@@ -328,12 +377,13 @@ function tap(p){
   edit(()=>{floor().inside.push({a:start,b:q,w:M.wall(.12)});clear();index=edges().length-1})
   return
  }
- if(hit.d*camera.s>20){
+ if(hit.d*(camera?.s||1)>20){
   if(mode==='door'||mode==='window')return error('Оберіть точку на стіні')
   clear();refresh();return
  }
  const l=M.length(a,b)
  if(mode==='door'||mode==='window'){
+  setPanel(true)
   const door=mode==='door',width=door?.9:1.2
   if(l<width)return error('Замало місця на стіні')
   const clamped=Math.min(1-width/(2*l),Math.max(width/(2*l),t))
@@ -345,10 +395,63 @@ function tap(p){
  }
  clear();index=i;hole=w.holes.findIndex(h=>Math.abs(t-h.t)*l<=h.width/2+3/camera.s);refresh()
 }
+function selectFace(obj,open=true){
+ clear()
+ if(obj){
+  level=obj.level
+  if(obj.kind==='wall'||obj.kind==='balcony'){
+   index=obj.index;hole=obj.hole??-1
+   if(obj.kind==='balcony')mode='balcony'
+  }else mode=obj.kind
+ }
+ if(open&&obj)setPanel(true)
+}
+function beginScene(e){
+ if(!render?.pick)return
+ const r=scene.getBoundingClientRect()
+ const obj=drag.hit=render.pick(e.clientX-r.left,e.clientY-r.top)
+ if(!obj||obj.hole==null&&obj.kind!=='balcony')return
+ const {a,b,w}=M.edges(model.floors[obj.level])[obj.index]
+ const p=render.project([...a,0]),q=render.project([...b,0])
+ const x=q[0]-p[0],y=q[1]-p[1],sq=x*x+y*y
+ if(sq<400)return
+ const item=obj.kind==='balcony'?w.balcony:w.holes[obj.hole]
+ drag.before=state()
+ const up=render.project([...a,1])
+ drag.slide={item,x,y,sq,start:item.t,r:item.width/(2*M.length(a,b)),sill:item.sill,up:up[1]-p[1]}
+}
+function slide(dx,dy){
+ const {item,x,y,sq,start,r}=drag.slide
+ const t=Math.min(1-r,Math.max(r,start+(item.kind==='window'&&Math.abs(x)>20?dx/x:(dx*x+dy*y)/sq)))
+ const previous=item.t,oldSill=item.sill
+ item.t=t
+ if(item.kind==='window'&&Math.abs(drag.slide.up)>4){
+  const delta=(dy-(item.t-start)*y)/drag.slide.up
+  item.sill=Math.max(0,Math.min(model.floors[drag.hit.level].height-item.height,fmt(drag.slide.sill+delta)))
+ }
+ try{M.validate(model)}catch{item.t=previous;if(item.kind==='window')item.sill=oldSill;return}
+ faces=null
+}
+function sceneTap(hit){
+ if(hit&&['window','door','balcony'].includes(mode)&&index<0&&hit.kind==='wall'){
+  level=hit.level
+  const edge=edges()[hit.index],q=M.project(hit.point,edge.a,edge.b).q
+  tap(q);return
+ }
+ selectFace(hit);refresh()
+}
+function setPanel(open){
+ document.body.classList.toggle('folded',!open)
+ $('drawer').setAttribute('aria-expanded',String(open))
+}
+$('drawer').onclick=()=>setPanel(document.body.classList.contains('folded'))
+new ResizeObserver(()=>{camera=null;draw()}).observe(document.querySelector('main'))
+
 function down(e){
  if(drag||e.button!==0)return
  e.currentTarget.setPointerCapture(e.pointerId)
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,az,tilt,cam:{...camera}}
+ if(three){beginScene(e);return}
  if(!three&&mode==='wall')drag.line=magnet(local(e))
  if(!three&&(mode==='pick'||mode==='balcony')){
   const q=local(e),i=balconyAt(q)
@@ -363,7 +466,7 @@ function down(e){
    if(d<dist){dist=d;drag.point=q;drag.index=i}
   }
  })
- if(!drag.point&&hit.d*camera.s<16){
+ if(!drag.point&&hit.d*(camera?.s||1)<16){
   const h=hit.w.holes.findIndex(h=>Math.abs(h.t-hit.t)*M.length(hit.a,hit.b)<=h.width/2)
   if(h>=0){drag.index=hit.i;drag.hole=h}
  }
@@ -374,7 +477,8 @@ function move(e){
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(!drag.moved&&Math.hypot(dx,dy)<5)return
  drag.moved=true
- if(three){az=drag.az+dx*.012;tilt=Math.max(.08,Math.min(1.55,drag.tilt+dy*.01))}
+ if(three&&drag.slide)slide(dx,dy)
+ else if(three){az=drag.az+dx*.012;tilt=Math.max(.08,Math.min(1.55,drag.tilt+dy*.01))}
  else if(drag.deck!=null){
   mode='balcony';hole=-1;index=drag.deck
   const {a,b,w}=selected(),B=w.balcony,r=B.width/(2*M.length(a,b))
@@ -392,16 +496,38 @@ function move(e){
  draw()
 }
 for(const el of [sheet,scene]){
- el.onpointerdown=down;el.onpointermove=move
+ const fingers=new Map()
+ let distance=0
+ function separation(){const [a,b]=fingers.values();return Math.max(10,M.length(a,b))}
+ el.onpointerdown=e=>{
+  if(e.button!==0)return
+  fingers.set(e.pointerId,[e.clientX,e.clientY])
+  if(fingers.size===1){down(e);return}
+  el.setPointerCapture(e.pointerId)
+  if(drag?.before){model=drag.before.model;level=drag.before.level;faces=null;draw()}
+  drag=null;distance=separation()
+ }
+ el.onpointermove=e=>{
+  if(!fingers.has(e.pointerId))return
+  fingers.set(e.pointerId,[e.clientX,e.clientY])
+  if(fingers.size<2){move(e);return}
+  const next=separation()
+  changeZoom(next/distance);distance=next
+ }
  el.onpointerup=e=>{
+  fingers.delete(e.pointerId)
   if(!drag||e.pointerId!==drag.id)return
   const d=drag;drag=null
-  if(three)return
+  if(three){
+   if(!d.moved)sceneTap(d.hit)
+   else if(d.slide){selectFace(d.hit);commit(d.before)}
+   return
+  }
   if(!d.moved)tap(local(e))
   else if(d.line){start??=d.line;tap(local(e))}
   else if(d.before)commit(d.before)
  }
- el.onpointercancel=()=>{if(drag?.before)restore(drag.before);drag=null}
+ el.onpointercancel=e=>{fingers.delete(e.pointerId);if(drag?.before)restore(drag.before);drag=null}
  el.onwheel=e=>{e.preventDefault();changeZoom(e.deltaY>0?.9:1.1)}
 }
 window.onresize=()=>{camera=null;draw()}
@@ -421,5 +547,7 @@ if(embedded){
 }else{
  let data
  try{data=JSON.parse(localStorage.getItem(key))}catch{}
- load({original:M.create(),model:data})
+ three=sampleMode
+ if(sampleMode){az=.39;tilt=.41}
+ load({title:sampleMode?'Зразок хати':'Моя хата',original:sampleMode?sample():M.create(),model:data})
 }
