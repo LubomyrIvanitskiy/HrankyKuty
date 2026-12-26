@@ -33,3 +33,28 @@ test('openings must stay on the wall, below the ceiling and apart',()=>{
 test('self-intersecting footprint cannot be saved',()=>{
  assert.throws(()=>M.validate(M.create([[0,0],[9,5],[8,0],[0,7]])))
 })
+test('balcony faces outwards with either polygon winding and follows the wall',()=>{
+ for(const points of [[[0,0],[10,0],[10,7],[0,7]],[[10,0],[0,0],[0,7],[10,7]]]){
+  const m=M.create(points),f=m.floors[0],e=M.edges(f)[0]
+  const b=e.w.balcony={width:3,depth:1.3,rail:'metal',height:1,t:.5,color:'#333333'}
+  M.validate(m)
+  const p=M.deck(f,e)
+  assert.ok(p[2][1]<0)
+  assert.equal(M.length(p[2],p[3]),3)
+  const rails=M.mesh(m).length
+  b.rail='none'
+  assert.ok(M.mesh(m).length<rails)
+  b.width=12;assert.throws(()=>M.validate(m))
+ }
+})
+test('material geometry is finite, keeps the plan intact and cuts away the roof',()=>{
+ const m=M.create(),f=m.floors[0]
+ const plain=M.mesh(m).length
+ m.cover='tile';f.cover='plank';m.finish='brick'
+ const before=JSON.stringify(m)
+ const faces=M.mesh(m)
+ assert.ok(faces.length>plain)
+ assert.ok(faces.every(t=>t.points.flat().every(Number.isFinite)))
+ assert.ok(!M.mesh(m,0).some(t=>t.roof))
+ assert.equal(JSON.stringify(m),before)
+})

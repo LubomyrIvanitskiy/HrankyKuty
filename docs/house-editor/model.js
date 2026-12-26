@@ -45,6 +45,8 @@ function validate(m){
   for(const {a,b,w} of edges(f)){
    let l=length(a,b),end=0
    if(!Number.isFinite(l)||l<.01)throw Error('Закоротка стіна')
+   const B=w.balcony
+   if(B&&(![B.t,B.width,B.height,B.depth].every(Number.isFinite)||!f.walls.includes(w)||B.width<.5||B.depth<.3||B.height<.5||B.t*l-B.width/2<-.00001||B.t*l+B.width/2>l+.00001))throw Error('Балкон виходить за край стіни')
    for(const h of [...w.holes].sort((a,b)=>a.t-b.t)){
     if(h.t*l-h.width/2<end-1e-7||h.t*l+h.width/2>l+1e-7||h.sill+h.height>f.height)throw Error('Отвір не вміщається або перекриває інший')
     end=h.t*l+h.width/2
@@ -53,16 +55,79 @@ function validate(m){
  }
 }
 const rgb=hex=>hex.slice(1).match(/../g).map(x=>parseInt(x,16))
+// Outward normal follows the footprint winding. Used for the plan, picking and mesh.
+function deck(f,e){
+ const {a,b,w}=e,B=w.balcony,l=length(a,b),r=B.width/(2*l)
+ const near=mix(a,b,B.t-r),end=mix(a,b,B.t+r),s=Math.sign(area(f.points))
+ const offset=(p,d)=>[p[0]+s*(b[1]-a[1])*d/l,p[1]-s*(b[0]-a[0])*d/l]
+ return [near,end,offset(end,B.depth+w.width/2),offset(near,B.depth+w.width/2)]
+}
+function tint(hex,factor){
+ return '#'+rgb(hex).map(x=>Math.min(255,Math.round(x*factor)).toString(16).padStart(2,'0')).join('')
+}
+// Clip thin joint bands to each triangle, including roof valleys and concave plans.
+function clip(poly,axis,limit,sign){
+ const out=[]
+ poly.forEach((a,i)=>{
+  const b=poly[(i+1)%poly.length],x=sign*(a[axis]-limit),y=sign*(b[axis]-limit)
+  if(x>=0)out.push(a)
+  if(x*y<0)out.push(mix(a,b,x/(x-y)))
+ })
+ return out
+}
 // Triangle soup shared by the village renderer and the independent preview.
 function mesh(m,cut=null,foundation=.18){
  let out=[],z=0
  function tri(a,b,c,col,roof=false){out.push({points:[a,b,c],color:col,roof})}
  function quad(a,b,c,d,col){tri(a,b,c,col);tri(a,c,d,col)}
+ function joints(t,axis,step,size,color,roof=false){
+  const values=t.map(p=>p[axis]),min=Math.min(...values),max=Math.max(...values)
+  step*=Math.max(1,Math.ceil((max-min)/(step*100)))
+  for(let n=Math.floor(min/step);n*step<max;n++){
+   const a=n*step,poly=clip(clip(t,axis,a,1),axis,a+size,-1).map(([x,y,z])=>[x,y,z+.009])
+   for(let j=2;j<poly.length;j++)tri(poly[0],poly[j-1],poly[j],color,roof)
+  }
+ }
+ function balcony(f,e){
+  const B=e.w.balcony,p=deck(f,e),h=B.height,c=B.color
+  const at=(p,y)=>[...p,z+y]
+  const panel=(a,b,y,Y,col)=>quad(at(a,y),at(b,y),at(b,Y),at(a,Y),col)
+  const slab=B.floorColor||'#bfaf95'
+  quad(...p.map(q=>at(q,.01)),slab);quad(...p.map(q=>at(q,-.16)),'#867e73')
+  function bar(a,b,y,Y,r,col){
+   const l=length(a,b)||1,u=(b[0]-a[0])*r/l,v=(b[1]-a[1])*r/l
+   const ring=[[a[0]-v,a[1]+u],[b[0]-v,b[1]+u],[b[0]+v,b[1]-u],[a[0]+v,a[1]-u]]
+   ring.forEach((q,i)=>panel(q,ring[(i+1)%4],y,Y,i%2?col:tint(col,.87)))
+   quad(...ring.map(q=>at(q,Y)),col)
+  }
+  for(let i=1;i<=3;i++){
+   const a=p[i],b=p[(i+1)%4],l=length(a,b)
+   panel(a,b,-.16,.01,tint(slab,.8))
+   if(B.rail==='none')continue
+   const count=Math.ceil(l/(B.rail==='metal'?.15:1.1))
+   for(let j=0;j<=count;j++){
+    const [x,y]=mix(a,b,j/count),d=B.rail==='metal'?.018:.042
+    bar([x-d,y],[x+d,y],0,h,d,c)
+   }
+   bar(a,b,h-.065,h,.05,c)
+   if(B.rail==='wood')for(const y of [.19,h*.47,h*.75])bar(a,b,y,y+.09,.033,c)
+   if(B.rail==='solid')bar(a,b,0,h-.07,.065,c)
+   if(B.rail==='metal')bar(a,b,.08,.115,.025,c)
+  }
+ }
  for(const [k,f] of m.floors.entries()){
   if(cut!==null&&k!==cut)continue
   let top=z+f.height
   const slab=triangles(f.points)
-  for(const t of slab)tri(...t.map(p=>[...p,z]),'#d6bd96')
+  for(const t of slab){
+   const col=f.floorColor||'#d6bd96',pts=t.map(p=>[...p,z])
+   tri(...pts,col)
+   if(cut!==null&&['tile','plank','laminate'].includes(f.cover)){
+    const tile=f.cover==='tile',shade=tint(col,.68)
+    joints(pts,1,tile?.55:f.cover==='plank'?.22:.32,.014,shade)
+    if(tile||f.cover==='laminate')joints(pts,0,tile?.55:1.45,.014,shade)
+   }
+  }
   if(k<m.floors.length-1&&cut===null)for(const t of slab)tri(...t.map(p=>[...p,top-.01]),'#d6bd96')
   for(const {a,b,w} of edges(f)){
    const l=length(a,b),u=(b[0]-a[0])/l,v=(b[1]-a[1])/l,r=w.width/2
@@ -75,7 +140,35 @@ function mesh(m,cut=null,foundation=.18){
     quad(...hi,col);quad(...lo,col)
    }
    let cursor=-r
-   const block=(x,X,y=0,Y=f.height)=>box(x,X,y,Y,r,w.color||m.color)
+   const outer=f.walls.includes(w),side=-Math.sign(area(f.points)),col=w.color||m.color
+   const finish=outer&&w.finish!=='bare'?(w.finish&&w.finish!=='inherit'?w.finish:m.finish||'plaster'):w.material
+   if(outer&&w.balcony)balcony(f,{a,b,w})
+   function block(x,X,y=0,Y=f.height){
+    if(X<=x||Y<=y)return
+    box(x,X,y,Y,r,col)
+    const brick=finish==='brick'||finish==='block',wood=finish==='wood'
+    if(!brick&&!wood&&finish!=='siding')return
+    const row=finish==='brick'?.135:finish==='block'?.32:wood?.21:.27
+    const step=Math.max(l/90,finish==='brick'?.38:.68)
+    for(const face of outer?[side]:[-1,1]){
+     const d=face*(r+.008)
+     const stripe=(a,b,c,e,color)=>{
+      if(b>a&&e>c)quad(at(a,c,d),at(b,c,d),at(b,e,d),at(a,e,d),color)
+     }
+     const joint=brick?tint(col,1.38):tint(col,.66)
+     for(let n=Math.floor(y/row);n*row<Y;n++){
+      const low=n*row,high=Math.min(Y,low+row)
+      stripe(x,X,Math.max(y,low),Math.min(high,low+.018),joint)
+      if(brick){
+       const shift=n%2*step/2
+       for(let j=Math.floor((x-shift)/step);j*step+shift<X;j++){
+        const left=j*step+shift
+        stripe(Math.max(left,x),Math.min(X,left+.016),Math.max(low+.018,y),high,joint)
+       }
+      }else if(wood&&n%2)stripe(x,X,Math.max(y,low+.018),high,tint(col,.9))
+     }
+    }
+   }
    for(const h of [...w.holes].sort((a,b)=>a.t-b.t)){
     const x=l*h.t-h.width/2,X=x+h.width,y=h.sill,Y=y+h.height
     block(cursor,x);block(x,X,0,y);block(x,X,Y)
@@ -100,7 +193,12 @@ function mesh(m,cut=null,foundation=.18){
    const ring=t.flatMap((p,i)=>split(p,t[(i+1)%3]))
    for(const sign of [-1,1]){
     const part=ring.filter(p=>sign*(p[axis]-mid)>=-1e-8)
-    for(let j=2;j<part.length;j++)tri(up(part[0]),up(part[j-1]),up(part[j]),m.roof,true)
+    for(let j=2;j<part.length;j++){
+     const pts=[up(part[0]),up(part[j-1]),up(part[j])]
+     tri(...pts,m.roof,true)
+     if(m.cover==='tile')joints(pts,axis,.31,.032,tint(m.roof,.65),true)
+     if(['tile','metal','slate'].includes(m.cover))joints(pts,1-axis,m.cover==='metal'?.62:m.cover==='tile'?.25:.16,m.cover==='slate'?.045:.022,tint(m.roof,m.cover==='metal'?1.4:.74),true)
+    }
    }
   }
   f.points.forEach((a,i)=>{
@@ -113,5 +211,5 @@ function mesh(m,cut=null,foundation=.18){
  }
  return out
 }
-return {create,wall,length,area,project,mix,edges,validate,mesh,rgb}
+return {deck,create,wall,length,area,project,mix,edges,validate,mesh,rgb}
 })()

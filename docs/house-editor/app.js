@@ -5,6 +5,7 @@ const tools=[
  ['wall','Стіна','M3 7H21V17H3Z M7 7V17M12 7V17M17 7V17'],
  ['window','Вікно','M4 4H20V20H4Z M12 4V20 M4 11H20'],
  ['door','Двері','M4 21V4H18V21M2 21H22M14 13h1'],
+ ['balcony','Балкон','M2 19H22M3 9H21M5 9V19M10 9V19M15 9V19M20 9V19M7 7V3H17V7'],
  ['floor','Поверх','M2 8L12 3L22 8L12 13Z M2 12L12 17L22 12 M2 16L12 21L22 16'],
  ['roof','Дах','M2 14L12 4L22 14M5 12V20H19V12']
 ]
@@ -26,6 +27,7 @@ function hint(){
  pick:index<0?'Торкніться стіни або потягніть за кут':hole<0?'Потягніть кінці стіни, щоб змінити план':'Посуньте отвір уздовж стіни',
  wall:start?'Вкажіть кінець стіни':'Проведіть стіну або вкажіть дві точки',
  window:'Торкніться стіни, де буде вікно',door:'Торкніться стіни, де будуть двері',
+ balcony:index<0?'Торкніться зовнішньої стіни':'Потягніть балкон уздовж стіни',
  floor:'Кожен поверх має власний план',roof:'Перейдіть у 3D, щоб оглянути дах'
  })[mode]
 }
@@ -94,12 +96,13 @@ function refresh(fit=false){
 }
 function properties(){
  const f=floor(),edge=selected(),h=edge?.w.holes[hole],out=$('props')
+ const prevScroll=out.parentElement.scrollTop,prevTitle=out.querySelector('h3')?.textContent?.split(' · ')[0]
  out.replaceChildren()
  const heading=s=>{const el=document.createElement('h3');el.textContent=s;out.append(el)}
  function field(name,obj,k,min,max,step=.05){
   const label=document.createElement('label'),el=document.createElement('input')
   label.textContent=name;label.append(el);out.append(label)
-  if(min===undefined){el.type='color';el.value=obj[k]||model.color}
+  if(min===undefined){el.type='color';el.value=obj[k]||(k==='floorColor'?'#d6bd96':model.color)}
   else{el.type='number';el.min=min;el.max=max;el.step=step;el.value=fmt(obj[k])}
   el.onchange=()=>{
    if(el.value===''||min!==undefined&&(+el.value<min||+el.value>max)){el.value=obj[k];return error('Допустимо від '+min+' до '+max+' м')}
@@ -109,11 +112,35 @@ function properties(){
  function action(name,fn,red=false){
   const b=document.createElement('button');b.textContent=name;b.className=red?'danger':'';b.onclick=()=>edit(fn);out.append(b)
  }
+ const finishes={plaster:'Штукатурка',brick:'Лицева цегла',wood:'Дошка',siding:'Сайдинг'}
+ const paints={brick:'#b46346',wood:'#ae7547',siding:'#98acaa',plaster:'#e3d5b9',block:'#c8c5b9',concrete:'#a4a39b',drywall:'#e5dfd0'}
+ function choose(name,obj,k,options,defaultKey,onChange){
+  const label=document.createElement('label'),el=document.createElement('select')
+  label.textContent=name;label.className='choice';label.append(el);out.append(label)
+  el.dataset.prop=k
+  for(const [value,text] of Object.entries(options))el.add(new Option(text,value))
+  el.value=obj[k]||defaultKey
+  el.onchange=()=>edit(()=>{obj[k]=el.value;onChange?.(el.value)})
+ }
  if(mode==='roof'){
   heading(model.rise?'Двосхилий дах':'Плаский дах')
-  field('Підйом, м',model,'rise',0,12,.1);field('Покриття',model,'roof')
+  choose('Покрівля',model,'cover',{plain:'Гладка',metal:'Фальцева бляха',tile:'Черепиця',slate:'Шифер'},'plain',v=>model.roof={metal:'#527373',tile:'#b45435',slate:'#797f86',plain:'#526b6d'}[v])
+  field('Колір даху',model,'roof')
+  field('Підйом, м',model,'rise',0,12,.1)
   action('Повернути 90°',()=>model.axis=1-model.axis)
   action(model.rise?'Плаский':'Двосхилий',()=>model.rise=model.rise?0:2)
+ }else if(edge&&mode==='balcony'&&edge.w.balcony){
+  const B=edge.w.balcony,l=M.length(edge.a,edge.b)
+  heading('Балкон · '+fmt(B.width*B.depth)+' м²')
+  choose('Перила',B,'rail',{metal:'Металеві',wood:'Дерев’яні',solid:'Парапет',none:'Без перил'},'metal',v=>B.color={metal:'#344442',wood:'#976038',solid:'#d6c7ad',none:'#344442'}[v])
+  if(B.rail!=='none')field('Колір перил',B,'color')
+  field('Ширина, м',B,'width',.5,Math.min(20,fmt(l)))
+  field('Глибина, м',B,'depth',.3,5)
+  if(B.rail!=='none')field('Перила, м',B,'height',.5,2)
+  field('До центра, м',{get x(){return B.t*l},set x(x){B.t=x/l}},'x',0,l,.01)
+  field('Плита',B,'floorColor')
+  action('До стіни',()=>{mode='pick'})
+  action('Видалити',()=>{delete edge.w.balcony;clear()},true)
  }else if(h){
   heading(h.kind==='door'?'Двері':'Вікно')
   field('Ширина, м',h,'width',.25,10);field('Висота, м',h,'height',.25,8)
@@ -125,9 +152,16 @@ function properties(){
  }else if(edge){
   const {a,b,w}=edge,l=M.length(a,b),outer=index<f.points.length
   heading(outer?'Зовнішня стіна':'Перегородка')
+  choose('Тип стіни',w,'role',{bearing:'Несуча',partition:'Перегородка',self:'Самонесуча'},outer?'bearing':'partition',v=>w.width={bearing:.38,partition:.12,self:.25}[v])
+  choose('Матеріал',w,'material',{default:'Як на плані',brick:'Цегла',block:'Газоблок',wood:'Брус',concrete:'Бетон',drywall:'Гіпсокартон'},'default',v=>{
+   w.color=paints[v]||null
+   if(outer)w.finish=v==='default'?'inherit':'bare'
+  })
+  if(outer)choose('Фасад стіни',w,'finish',{inherit:'Як у будинку',bare:'Без оздоблення',...finishes},'inherit',v=>w.color=(v==='bare'?paints[w.material]:paints[v])||null)
+  if(outer&&l>=.5)action(w.balcony?'Балкон':'＋ Балкон',()=>attach(index,.5))
   field('Довжина, м',{get x(){return l},set x(x){b.splice(0,2,...M.mix(a,b,x/l))}},'x',.2,120,.01)
   field('Товщина, м',w,'width',.05,1,.01);field('Колір',w,'color')
-  if(outer){
+  if(outer&&!w.balcony){
    action('Додати кут',()=>{
     if(w.holes.some(h=>Math.abs(h.t-.5)*l<h.width/2))return error('Спершу пересуньте отвір із середини стіни')
     const next=structuredClone(w)
@@ -136,13 +170,19 @@ function properties(){
     f.points.splice(index+1,0,M.mix(a,b,.5));f.walls.splice(index+1,0,next)
    })
    if(f.points.length>3&&!w.holes.length)action('Прибрати кут',()=>{f.points.splice(index,1);f.walls.splice(index,1);clear()},true)
-  }else action('Видалити',()=>{f.inside.splice(index-f.points.length,1);clear()},true)
+  }else if(!outer)action('Видалити',()=>{f.inside.splice(index-f.points.length,1);clear()},true)
  }else{
   heading('Поверх '+(level+1)+' · '+fmt(Math.abs(M.area(f.points)))+' м²')
-  field('Висота, м',f,'height',1.8,9,.1);field('Фасад',model,'color');field('Дах',model,'roof')
+  choose('Фасад будинку',model,'finish',finishes,'plaster',v=>model.color=paints[v])
+  field('Колір фасаду',model,'color')
+  choose('Підлога',f,'cover',{plain:'Гладка',tile:'Плитка',plank:'Дошка',laminate:'Ламінат',concrete:'Бетон'},'plain',v=>f.floorColor={plain:'#d6bd96',tile:'#c8ccc1',plank:'#bd8956',laminate:'#d3a96c',concrete:'#aaa9a3'}[v])
+  field('Колір підлоги',f,'floorColor')
+  field('Висота, м',f,'height',1.8,9,.1)
+  action('До даху',()=>{mode='roof';cut=false})
+
   if(model.floors.length>1)action('Видалити поверх',()=>{model.floors.splice(level,1);level=Math.max(0,level-1);clear();camera=null},true)
  }
- out.parentElement.scrollTop=0
+ out.parentElement.scrollTop=prevTitle===out.querySelector('h3')?.textContent?.split(' · ')[0]?prevScroll:0
 }
 function draw(){
  if(!model)return
@@ -155,7 +195,7 @@ function draw(){
  if(!W||!H)return
  const f=floor(),p=f.points
  if(!camera){
-  const all=edges().flatMap(e=>[e.a,e.b])
+  const all=edges().flatMap(e=>e.w.balcony?[e.a,e.b,...M.deck(f,e)]:[e.a,e.b])
   const lo=[0,1].map(i=>Math.min(...all.map(p=>p[i]))),hi=[0,1].map(i=>Math.max(...all.map(p=>p[i])))
   const s=Math.max(.1,Math.min((W-105)/(hi[0]-lo[0]),(H-100)/(hi[1]-lo[1])))
   camera={s,x:W/2-9-s*(hi[0]+lo[0])/2,y:H/2-s*(hi[1]+lo[1])/2}
@@ -169,6 +209,11 @@ function draw(){
  const dot=(a,r=5)=>html+=`<circle cx="${xy(a)[0]}" cy="${xy(a)[1]}" r="${r}" stroke="#a04229" stroke-width="2" fill="white"/>`
  edges().forEach(({a,b,w},i)=>{
   const wide=Math.max(5,w.width*s),l=M.length(a,b),dx=(b[0]-a[0])/l,dy=(b[1]-a[1])/l
+  if(w.balcony){
+   const deck=M.deck(f,{a,b,w}),active=i===index&&mode==='balcony'
+   html+=`<polygon points="${deck.map(xy).join(' ')}" fill="${active?'#edd4b3':'#e2dfce'}" stroke="${active?'#b84926':'#21493f'}" stroke-width="2"/>`
+   if(w.balcony.rail!=='none')line(deck[2],deck[3],active?'#b84926':'#21493f',4)
+  }
   const color=i===index?'#b84926':'#21493f'
   line(a,b,color,wide)
   w.holes.forEach((h,j)=>{
@@ -184,9 +229,12 @@ function draw(){
   })
   if(l*s>54||i===index){
    let [u,v]=xy(M.mix(a,b,.5)),side=i<p.length?Math.sign(M.area(p)):1
-   u+=dy*side*(wide/2+14);v-=dx*side*(wide/2+14)
+   const B=w.balcony,active=B&&mode==='balcony'&&i===index
+   if(active)[u,v]=xy(M.mix(a,b,B.t))
+   const offset=active?wide/2+B.depth*s+12:B?-wide/2-16:wide/2+14
+   u+=dy*side*offset;v-=dx*side*offset
    const angle=Math.atan2(dy,dx)*180/Math.PI
-   html+=`<text transform="translate(${u} ${v}) rotate(${Math.abs(angle)>90?angle+180:angle})" fill="${color}" stroke="#f8f7ee" stroke-width="4" paint-order="stroke" font-size="12" text-anchor="middle" dy="4">${fmt(l)} м</text>`
+   html+=`<text transform="translate(${u} ${v}) rotate(${Math.abs(angle)>90?angle+180:angle})" fill="${color}" stroke="#f8f7ee" stroke-width="4" paint-order="stroke" font-size="12" text-anchor="middle" dy="4">${fmt(active?B.width:l)} м</text>`
   }
  })
  if(mode==='pick'&&hole<0){
@@ -249,8 +297,30 @@ function align(a,p){
  }
  return q
 }
+function attach(i,t){
+ const e=edges()[i],l=M.length(e.a,e.b)
+ if(i>=floor().points.length||l<.5)return
+ const width=Math.min(3,Math.floor(l*100)/100),r=width/(2*l)
+ e.w.balcony??={t:Math.max(r,Math.min(1-r,t)),width,depth:1.3,rail:'metal',height:1.05,color:'#344442',floorColor:'#bfaf95'}
+ clear();index=i;mode='balcony';camera=null
+}
+function balconyAt(p){
+ return edges().findIndex(e=>{
+  if(!e.w.balcony)return false
+  const [a,b,c,d]=M.deck(floor(),e)
+  return M.project(p,a,b).d+M.project(p,c,d).d<=M.length(a,d)+.001
+ })
+}
 function tap(p){
  const hit=nearest(p),{a,b,i,t,w}=hit
+ const balcony=balconyAt(p)
+ if((mode==='pick'||mode==='balcony')&&balcony>=0&&hit.d*camera.s>5){
+  clear();index=balcony;mode='balcony';refresh();return
+ }
+ if(mode==='balcony'&&index<0){
+  if(hit.d*camera.s>20||i>=floor().points.length||M.length(a,b)<.5)return error('Оберіть зовнішню стіну від 0,5 м')
+  edit(()=>attach(i,t));return
+ }
  if(mode==='wall'){
   const q=align(start,p)
   if(!start){start=q;hint();draw();return}
@@ -280,6 +350,10 @@ function down(e){
  e.currentTarget.setPointerCapture(e.pointerId)
  drag={id:e.pointerId,x:e.clientX,y:e.clientY,az,tilt,cam:{...camera}}
  if(!three&&mode==='wall')drag.line=magnet(local(e))
+ if(!three&&(mode==='pick'||mode==='balcony')){
+  const q=local(e),i=balconyAt(q)
+  if(i>=0&&nearest(q).d*camera.s>5){drag.deck=i;drag.before=state();return}
+ }
  if(three||mode!=='pick')return
  const p=local(e),hit=nearest(p)
  let dist=14
@@ -301,6 +375,11 @@ function move(e){
  if(!drag.moved&&Math.hypot(dx,dy)<5)return
  drag.moved=true
  if(three){az=drag.az+dx*.012;tilt=Math.max(.08,Math.min(1.55,drag.tilt+dy*.01))}
+ else if(drag.deck!=null){
+  mode='balcony';hole=-1;index=drag.deck
+  const {a,b,w}=selected(),B=w.balcony,r=B.width/(2*M.length(a,b))
+  B.t=Math.max(r,Math.min(1-r,M.project(local(e),a,b).t))
+ }
  else if(drag.line)drag.end=align(start||drag.line,local(e))
  else if(drag.point){
   index=drag.index;hole=-1
