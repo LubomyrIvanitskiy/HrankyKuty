@@ -50,6 +50,12 @@ function workshop(out,heading,field,action,choose){
    const o=p.opening
    field('Від кута, м',{get n(){return o.at},set n(v){G.moveOpening(model,p,v,o.low)}},'n',0,o.length,.01)
    if(o.kind==='window')field('Висота низу, м',{get n(){return o.low},set n(v){G.moveOpening(model,p,o.at,v)}},'n',0,100,.01)
+   const a=render?.project?.([0,0,0]),b=render?.project?.([...o.axis,0])
+   const side=a&&b&&b[0]<a[0]?-1:1
+   for(const d of [-1,1]){
+    const q=G.swapTarget(model,p,side*d)
+    if(q)action('Поміняти місцями '+(d<0?'←':'→'),()=>G.swap(p,q))
+   }
    button('Змінити точки',()=>{vertices=true;refresh()})
    return
   }

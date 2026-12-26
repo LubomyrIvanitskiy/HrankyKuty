@@ -136,7 +136,7 @@ test('moving an opening carries its frame, glass and step, and keeps wall vertic
  const shared={wall:0,half:1,low:0,high:2,ceiling:3}
  G.groupOpenings(m,[{...shared,kind:'door',first:1,end:3,t:.2},{...shared,kind:'window',first:3,end:5,t:.7,low:1}])
  const [wall,door,win]=m.parts
- G.moveOpening(m,door,9,4)
+ G.moveOpening(m,door,7,4)
  assert.equal(door.opening.at,5)
  assert.deepEqual(door.points[0],[3,0,0])
  assert.deepEqual(wall.points,tri)
@@ -147,4 +147,18 @@ test('moving an opening carries its frame, glass and step, and keeps wall vertic
  assert.deepEqual(faces.map(f=>f.points[0][0]),[0,3,3,1,1])
  assert.equal(faces[3].raw[3],1.5)
  assert.equal(faces.filter(f=>f.near).length,4)
+})
+test('an opening can pass occupied space, or explicitly exchange places without moving the wall',()=>{
+ const part=at=>({opening:{at,kind:'window',wall:0,axis:[1,0],half:1,low:1,high:2,length:10},points:[[at,0,1]]})
+ const a=part(2),b=part(5),m={parts:[a,b]}
+ assert.equal(G.moveOpening(m,a,5,1),'occupied')
+ assert.equal(a.opening.at,3)
+ assert.equal(G.moveOpening(m,a,8,1),null)
+ assert.equal(a.opening.at,8)
+ assert.equal(G.swapTarget(m,a,-1),b)
+ G.swap(a,b)
+ assert.deepEqual(a.points,[[5,0,1]])
+ assert.deepEqual(b.points,[[8,0,1]])
+ assert.equal(G.moveOpening(m,b,11,1),'edge')
+ assert.equal(b.opening.at,9)
 })

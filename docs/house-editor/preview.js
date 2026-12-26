@@ -14,7 +14,7 @@ function previewer(canvas){
  attribute float kind;
  uniform vec3 center;
  uniform vec4 rot;
- uniform vec2 size;
+ uniform vec2 size,pan;
  uniform float span;
  uniform bool depthPass;
  varying vec3 c,p,n,lightPos;
@@ -23,6 +23,7 @@ function previewer(canvas){
   vec3 q=pos-center;
   float r=q.x*rot.x+q.y*rot.y;
   vec3 view=vec3((q.x*rot.y-q.y*rot.x)*size.x,(q.z*rot.w-r*rot.z)*size.y,-(q.z*rot.z+r*rot.w)/span);
+  view.xy+=pan;
   vec3 sun=vec3(q.x+.53*q.z,q.y-.38*q.z,-q.z)/span;
   gl_Position=vec4(depthPass?sun:view,1.);
   p=pos;c=col;n=normal;mat=kind;lightPos=sun*.5+.5;
@@ -103,7 +104,7 @@ function previewer(canvas){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindTexture(gl.TEXTURE_2D,tex)
   gl.uniform1i(loc('depthPass'),0);cached=faces
  }
- function draw(faces,az,tilt,zoom){
+ function draw(faces,az,tilt,zoom,px=0,py=0){
   const W=canvas.clientWidth,H=canvas.clientHeight,d=Math.min(2,devicePixelRatio)
   if(!W||!H)return
   if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){
@@ -112,12 +113,13 @@ function previewer(canvas){
   if(cached!==faces)upload(faces)
   const s=Math.sin(az),c=Math.cos(az),t=Math.sin(tilt),u=Math.cos(tilt)
   const scale=.92*Math.min(W,H)/span*zoom
+  gl.uniform2f(loc('pan'),2*px/W,-2*py/H)
   gl.uniform4f(loc('rot'),s,c,t,u);gl.uniform2f(loc('size'),2*scale/W,2*scale/H)
   gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.923,.923,.882,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.drawArrays(gl.TRIANGLES,0,faces.length*3+6)
   draw.project=p=>{
    const x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2],r=s*x+c*y
-   return [W/2+(x*c-y*s)*scale,H/2+(r*t-z*u)*scale,r*u+z*t]
+   return [px+W/2+(x*c-y*s)*scale,py+H/2+(r*t-z*u)*scale,r*u+z*t]
   }
  }
  draw.pick=(x,y)=>{

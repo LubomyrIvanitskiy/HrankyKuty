@@ -193,23 +193,55 @@ globalThis.HouseGeometry=(()=>{
   for(let j=0;j<src.colors.length;j++)if(!taken.has(j))copy(wall,rest,j)
   m.parts.splice(0,1,...parts)
  }
+ function translate(p,dx,dy=0){
+  const o=p.opening
+  for(const v of p.points){v[0]+=dx*o.axis[0];v[1]+=dx*o.axis[1];v[2]+=dy}
+  o.at+=dx;o.low+=dy;o.high+=dy
+ }
+ function peers(m,p,low,high){
+  return m.parts.filter(q=>{
+   const b=q.opening
+   return b&&p!==q&&b.wall===p.opening.wall&&low<b.high&&high>b.low
+  })
+ }
+ function fits(o,x){
+  return x>=o.half-1e-7&&x<=o.length-o.half+1e-7
+ }
+ function swapTarget(m,p,dir){
+  const o=p.opening
+  const q=peers(m,p,o.low,o.high).filter(q=>(q.opening.at-o.at)*dir>0)
+   .sort((a,b)=>Math.abs(a.opening.at-o.at)-Math.abs(b.opening.at-o.at))[0]
+  if(!q)return
+  for(const [a,b] of [[p,q],[q,p]]){
+   const h=a.opening,t=b.opening.at
+   if(!fits(h,t)||peers(m,a,h.low,h.high).some(r=>r!==b&&Math.abs(r.opening.at-t)<h.half+r.opening.half-1e-7))return
+  }
+  return q
+ }
+ function swap(p,q){
+  const d=q.opening.at-p.opening.at
+  translate(p,d);translate(q,-d)
+ }
  function moveOpening(m,p,at,low){
   const o=p.opening
   const dy=o.kind==='door'?0:Math.max(.05,Math.min(o.low+Math.max(0,(o.ceiling??o.high)-o.high),low))-o.low
   let min=Math.min(o.half,o.at),max=Math.max(o.at,o.length-o.half)
-  for(const q of m.parts){
-   const b=q.opening
-   if(!b||p===q||b.wall!==o.wall||o.high+dy<=b.low||o.low+dy>=b.high)continue
-   if(Math.abs(b.at-o.at)<o.half+b.half-.001){
-    if(o.high<=b.low||o.low>=b.high)return
+  const target=Math.min(max,Math.max(min,at))
+  let free=true,blocked=false
+  for(const q of peers(m,p,o.low+dy,o.high+dy)){
+   const b=q.opening,d=o.half+b.half
+   if(Math.abs(target-b.at)<d-1e-7)free=false
+   if(Math.abs(b.at-o.at)<d-.001){
+    if(o.high<=b.low||o.low>=b.high)blocked=true
     continue
    }
-   if(b.at<o.at)min=Math.max(min,b.at+b.half+o.half)
-   else max=Math.min(max,b.at-b.half-o.half)
+   if(b.at<o.at)min=Math.max(min,b.at+d)
+   else max=Math.min(max,b.at-d)
   }
-  const dx=Math.min(max,Math.max(min,at))-o.at
-  for(const v of p.points){v[0]+=dx*o.axis[0];v[1]+=dx*o.axis[1];v[2]+=dy}
-  o.at+=dx;o.low+=dy;o.high+=dy
+  if(!free&&blocked)return 'occupied'
+  const x=free?target:Math.min(max,Math.max(min,target))
+  translate(p,x-o.at,dy)
+  return !free?'occupied':target!==at?'edge':null
  }
  function validate(m){
   check(m&&[1,2].includes(m.version)&&Array.isArray(m.floors)&&m.floors.length>0&&m.floors.length<=10)
@@ -258,5 +290,5 @@ globalThis.HouseGeometry=(()=>{
   check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
   validate(doc.model);return doc.model
  }
- return {moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+ return {swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
 })()

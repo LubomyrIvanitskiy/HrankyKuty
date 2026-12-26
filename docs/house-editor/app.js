@@ -29,6 +29,7 @@ function sample(){
 }
 const key=sampleMode?'house-editor.sample.v1':'house-editor.demo.v1'
 let model,original,saved,level=0,mode='pick',index=-1,hole=-1,start=null,drag=null
+let panX=0,panY=0
 let camera,three=false,az=.52,tilt=.59,zoom=1,cut=false,render,faces
 let past=[],future=[],timer
 const floor=()=>model.floors[level],edges=()=>M.edges(floor()),selected=()=>edges()[index]
@@ -41,7 +42,7 @@ function hint(){
  clearTimeout(timer);$('tip').className=''
  const o=mode==='parts'&&model.parts?.[partId]?.opening
  if(o&&!vertices){$('tip').textContent=o.kind==='door'?'Тягніть двері вздовж стіни':'Тягніть вікно вздовж стіни або вгору й униз';return}
- if(model.exact&&model.parts.some(p=>p.opening)&&partId===0){$('tip').textContent='Тягніть вікно чи двері · обертайте за тло';return}
+ if(model.exact&&model.parts.some(p=>p.opening)&&partId===0){$('tip').textContent='Тягніть вікно чи двері · двома пальцями рухайте камеру';return}
  $('tip').textContent=mode==='parts'&&model.parts?.[partId]?.kind==='mesh'?'Тягніть червону точку по '+ 'XYZ'[dimension]+' · торкніться грані для вибору':three?(['window','door','balcony'].includes(mode)&&index<0?'Торкніться стіни для розміщення':'Торкніться деталі · тягніть тло для обертання'):({
  pick:index<0?'Торкніться стіни або потягніть за кут':hole<0?'Потягніть кінці стіни, щоб змінити план':'Посуньте отвір уздовж стіни',
  wall:start?'Вкажіть кінець стіни':'Проведіть стіну або вкажіть дві точки',
@@ -250,7 +251,7 @@ function properties(){
 function draw(){
  if(!model)return
  if(three){
-  try{render??=previewer(scene);faces??=G.mesh(model,cut?level:null);render(faces,az,tilt,zoom);wire()}
+  try{render??=previewer(scene);faces??=G.mesh(model,cut?level:null);render(faces,az,tilt,zoom,panX,panY);wire()}
   catch(e){if(!model.exact){three=false;refresh()}error(e.message)}
   return
  }
@@ -313,7 +314,10 @@ function draw(){
  sheet.innerHTML=html
 }
 function changeZoom(k){
- if(three)zoom=Math.min(5,Math.max(.3,zoom*k))
+ if(three){
+  const next=Math.min(5,Math.max(.3,zoom*k))
+  panX*=next/zoom;panY*=next/zoom;zoom=next
+ }
  else{
   if(camera.s*k>650&&k>1||camera.s*k<1&&k<1)return
   camera.s*=k;camera.x+=(sheet.clientWidth/2-camera.x)*(1-k);camera.y+=(sheet.clientHeight/2-camera.y)*(1-k)
@@ -321,7 +325,7 @@ function changeZoom(k){
  draw()
 }
 $('plus').onclick=()=>changeZoom(1.25);$('minus').onclick=()=>changeZoom(.8)
-$('fit').onclick=()=>{zoom=1;az=.52;tilt=.59;camera=null;draw()}
+$('fit').onclick=()=>{panX=panY=0;zoom=1;az=.52;tilt=.59;camera=null;draw()}
 $('plan').onclick=()=>{if(mode==='parts')clear();three=false;refresh()}
 $('view').onclick=()=>{three=true;setPanel(false);refresh()}
 $('cut').onclick=()=>{cut=!cut;refresh()}
@@ -436,7 +440,8 @@ function beginScene(e){
   drag.assembly=(dx,dy)=>{
    if(partId!==obj.index){partId=obj.index;faceId=obj.face;vertices=false;hint()}
    const along=o.kind==='window'?dx/x:(dx*x+dy*y)/(x*x+y*y)
-   G.moveOpening(model,assembly,at+along,low+(Math.abs(up)>2?(dy-along*y)/up:0))
+   const stop=G.moveOpening(model,assembly,at+along,low+(Math.abs(up)>2?(dy-along*y)/up:0))
+   $('tip').textContent=stop==='edge'?'Край стіни':stop?'Зайнято · тягніть далі або поміняйте місцями':'Двома пальцями рухайте камеру'
    faces=null
   }
   return
@@ -541,22 +546,37 @@ function move(e){
 }
 for(const el of [sheet,scene]){
  const fingers=new Map()
- let distance=0
- function separation(){const [a,b]=fingers.values();return Math.max(10,M.length(a,b))}
+ let gesture
+ function pair(){
+  const [a,b]=fingers.values(),r=el.getBoundingClientRect()
+  return {x:(a[0]+b[0])/2-r.left,y:(a[1]+b[1])/2-r.top,d:Math.max(10,M.length(a,b))}
+ }
+ function startPair(){
+  const r=el.getBoundingClientRect()
+  gesture={...pair(),scale:three?zoom:camera.s,ox:three?r.width/2+panX:camera.x,oy:three?r.height/2+panY:camera.y,az,tilt}
+ }
  el.onpointerdown=e=>{
-  if(e.button!==0)return
+  if(e.button!==0||fingers.size>=2)return
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(fingers.size===1){down(e);return}
   el.setPointerCapture(e.pointerId)
-  if(drag?.before){model=drag.before.model;level=drag.before.level;faces=null;draw()}
-  drag=null;distance=separation()
+  const first=drag
+  drag=null
+  if(first?.before){model=first.before.model;level=first.before.level;faces=null;properties();hint()}
+  if(first){az=first.az;tilt=first.tilt}
+  draw();startPair()
  }
  el.onpointermove=e=>{
   if(!fingers.has(e.pointerId))return
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(fingers.size<2){move(e);return}
-  const next=separation()
-  changeZoom(next/distance);distance=next
+  const p=pair(),g=gesture
+  const scale=Math.min(three?5:650,Math.max(three?.3:.1,g.scale*p.d/g.d))
+  const factor=scale/g.scale,x=p.x+(g.ox-g.x)*factor,y=p.y+(g.oy-g.y)*factor
+  if(three){
+   zoom=scale;panX=x-el.clientWidth/2;panY=y-el.clientHeight/2
+  }else Object.assign(camera,{s:scale,x,y})
+  draw()
  }
  el.onpointerup=e=>{
   fingers.delete(e.pointerId)
@@ -567,13 +587,14 @@ for(const el of [sheet,scene]){
    else if(d.assembly){usePart(d.hit.index,d.hit.face);$('props').parentElement.scrollTop=0;commit(d.before)}
    else if(d.vertex)commit(d.before)
    else if(d.slide){selectFace(d.hit);commit(d.before)}
+   else if(model.parts?.[partId]?.opening)properties()
    return
   }
   if(!d.moved)tap(local(e))
   else if(d.line){start??=d.line;tap(local(e))}
   else if(d.before)commit(d.before)
  }
- el.onpointercancel=e=>{fingers.delete(e.pointerId);if(drag?.before)restore(drag.before);drag=null}
+ el.onpointercancel=e=>{if(!fingers.delete(e.pointerId))return;if(drag?.before)restore(drag.before);drag=null}
  el.onwheel=e=>{e.preventDefault();changeZoom(e.deltaY>0?.9:1.1)}
 }
 window.onresize=()=>{camera=null;draw()}
