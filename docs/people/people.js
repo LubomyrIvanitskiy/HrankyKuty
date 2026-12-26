@@ -323,7 +323,7 @@ const eventRoles={
  8:{yu:['Боржник','bh','Юрша з Ходорова разом із братом Яном мав сплатити 320 гривень. Земля, про яку домовлялися, лежала в Берездівцях.'],jh:['Боржник','bh','Ян погодився передати Берездівці у володіння іншій стороні та обрав судового урядника для цієї справи.']},
  9:{jh:['Власник і боржник','bgm','Ян із Берездівців заставив Гранки й Малоховці за 22 гривні. Він міг викупити обидва села.'],my:['Кредитор','vgm','Ян заборгував Михайлові з Вірчан 22 гривні. До викупу Михайло міг господарювати в заставлених селах.']},
  10:{jh:['Брат Станіслава','h','Ян із Ходорова визнав борг перед Єлизаветою, вдовою брата. Став, про який домовлялися, лежав в іншому маєтку.'],yu:['Брат Станіслава','h','Юрша та Ян названі спадковими власниками Ходорова. Вони відповідали за повернення посагу Єлизавети.'],sh:['Покійний брат','h','Станіслав Ходоровський одержав посаг Єлизавети. Після його смерті з нею домовлялися два його брати.']},
- 11:{ya:['Уклала угоду','','Ядвіга, мати Маргарети, ймовірно, заставила Зубрець. Точне місце села не встановлено.'],mz:['Дала згоду','','Маргарета погодилася на угоду матері щодо Зубреця. Точне місце села не встановлено.'],sy:['Чоловік Маргарети','','Ім’я Станіслава допомагає відрізнити його дружину від іншої Маргарети. Місце Зубреця поки невідоме.']},
+ 11:{ya:['Уклала угоду','','Ядвіга, мати Маргарети, ймовірно, заставила Зубрець. Точне місце села не встановлено.'],mz:['Дала згоду','','Маргарета погодилася на угоду матері щодо Зубреця. Точне місце села не встановлено.'],sy:['Чоловік Маргарети','','У записі № 3140 Станіслава Яричовського згадано як чоловіка Маргарети. Де він жив, у збереженому уривку не сказано. Станіслав Ходоровський із попередньої справи — інша людина.']},
  12:{my:['Батько Марусі','v','Михайло з Вірчан дав за дочкою 300 гривень посагу. Давні Вірчани, найімовірніше, відповідають сучасним Верчанам.'],ma:['Дружина Миколая','rtuv','Маруся з Вірчан отримала від чоловіка гарантію на 600 гривень. Серед майна, яким він відповідав за цю суму, були частки обох Бринців.'],mi:['Чоловік Марусі','rtu','Миколай отримав посаг від тестя. Право дружини на 600 гривень він гарантував частками маєтків і двох ставів.']},
  13:{jh:['Пред’явив грамоту','b','Ян показав під час перевірки королівську грамоту на Берездівці. Її першого одержувача писар не назвав.']},
  14:{ma:['Мати Яна','vs','Маруся, спадкова власниця Вірчан, раніше визнала грошове зобов’язання в судовій книзі Стрия.'],mi:['Батько Яна','pa','Миколай дав згоду на угоду сина в Перемишлі. За виплату грошей син відповідав половиною Розгірча.'],ja:['Взяв зобов’язання','vaps','Ян із Вірчан підтвердив у Перемишлі зобов’язання матері зі стрийської книги. Гарантією стала половина Розгірча.']}
@@ -336,7 +336,7 @@ function castHtml(){
  const people=records[idx].who;
  return '<div class="cast" aria-label="Учасники події" style="--count:'+people.length+'">'+people.map(id=>{
   const [role]=eventRoles[idx][id];
-  return '<button type="button" data-focus="'+id+'" aria-pressed="'+(focusedActor===id)+'" aria-label="'+roleName(id)+', '+role+'">'+portrait(id)+'<span><strong>'+(id==='ma'?'Маруся':P[id][2])+'</strong><small>'+role+'</small></span></button>'
+  return '<button type="button" data-focus="'+id+'" aria-pressed="'+(focusedActor===id)+'" aria-label="'+roleName(id)+', '+role+'">'+portrait(id)+'<span><strong>'+(id==='ma'?'Маруся':P[id][2]==='Станіслав'?P[id][2]+'<br>'+hints[id]:P[id][2])+'</strong><small>'+role+'</small></span></button>'
  }).join('')+'</div>'
 }
 function focusActor(id){
@@ -447,7 +447,7 @@ const measure=document.createElement('canvas').getContext('2d');
 // One contextual anchor per participant. A grouped anchor denotes an uncertain or shared location.
 const sidePeople={
  0:{wo:'z'},1:{be:'z',dm:'h'},3:{mh:'d'},4:{kl:'h'},5:{pe:'rt',sh:'h'},
- 6:{sh:'h',yu:'h',jh:'h'},8:{jh:'b',yu:'b'},9:{my:'gm'},10:{jh:'h',yu:'h',sh:'h'},
+ 9:{my:'gm'},10:{sh:'h'},
  12:{ma:'rt'},14:{ma:'v',mi:'a'}
 };
 const subjects={
@@ -485,28 +485,31 @@ function chart(w,h,small){
   if(preview)for(const k of preview.places)owners.set(k,{date:preview.date,persons:[preview.actor],preview});
  }
  const linked=small?undefined:selectedRole()?.[1];
+ // Keep the midpoint of overlapping portraits anchored to the village.
+ const halfWidth=k=>owners.has(k)?radii.get(k)*(1+.66*(owners.get(k).persons.length-1)):0;
  let visiblePlaces=small?sorted.filter(k=>{let [x,y]=point(k);return x>=1&&x<w-1&&y>=1&&y<h-1}):sorted;
  for(let k of visiblePlaces){
   let [x,y]=point(k),on=active.includes(k)||k===spot,d=small?3:Math.max(7,radii.get(k)||0);
   if(small&&!'gbzrtmh'.includes(k))continue;
   
 
-  used.push([x-d,y-d,2*(d),2*d]);
+  const dx=Math.max(d,halfWidth(k));
+  used.push([x-dx,y-d,2*dx,2*d]);
   if(linked?.includes(k)){
-   dots+='<rect class="roleHalo" data-related="'+k+'" x="'+(x-d-3)+'" y="'+(y-d-3)+'" width="'+(2*(d+3))+'" height="'+(2*d+6)+'" rx="'+(d+3)+'" fill="#f7bf56" fill-opacity=".38" stroke="#824309" stroke-width="2.4"/>';
+   dots+='<rect class="roleHalo" data-related="'+k+'" x="'+(x-dx-3)+'" y="'+(y-d-3)+'" width="'+(2*(dx+3))+'" height="'+(2*d+6)+'" rx="'+(d+3)+'" fill="#f7bf56" fill-opacity=".38" stroke="#824309" stroke-width="2.4"/>';
   }
   let color=k==='g'?'#154f3f':on?'#a43e1e':'#918361',r=small?3.4:on?6:3;
   const rec=estate(k);
   const owner=owners.get(k);
   if(owner){
-   const {date,persons,preview}=owner,id=persons[0],size=2*radii.get(k);
+   const {date,persons,preview}=owner,size=2*radii.get(k),width=2*halfWidth(k);
    const past=linked!==undefined?!persons.includes(focusedActor):choice?!persons.includes(choice):!preview&&!(currentPlaces().includes(k)&&persons.some(p=>who.includes(p)));
    const tone=rec?.[0]===9?landColors.v:rec?landColors[rec[2]]:'#234e42';
    const title=label(k)+' · '+persons.map(roleName).join(' і ')+' · '+records[date].year;
    const cls=preview?'priorOwner':past?'memory':'lit';
-   const face=persons.length===1?portrait(id):'<span class="joint">'+persons.length+'</span>';
-   photos+='<button class="'+cls+'" data-slot="'+k+'" data-year="'+records[date].year+'" data-actor="'+persons.join(' ')+'" aria-label="'+title+'" title="'+title+'" style="--tone:'+tone+';left:'+x+'px;top:'+y+'px;width:'+size+'px;height:'+size+'px">'+face+'</button>';
-   if(spot===k)dots+='<rect x="'+(x-size/2-2)+'" y="'+(y-size/2-2)+'" width="'+(size+4)+'" height="'+(size+4)+'" rx="'+(size/2+2)+'" fill="none" stroke="#292018"/>';
+   const face=persons.map((id,i)=>'<span class="ownerFace'+(id===focusedActor?' chosen':'')+'" style="left:'+i*size*.66+'px">'+portrait(id)+'</span>').join('');
+   photos+='<button class="'+cls+'" data-slot="'+k+'" data-year="'+records[date].year+'" data-actor="'+persons.join(' ')+'" aria-label="'+title+'" title="'+title+'" style="--tone:'+tone+';left:'+x+'px;top:'+y+'px;width:'+width+'px;height:'+size+'px">'+face+'</button>';
+   if(spot===k)dots+='<rect x="'+(x-width/2-2)+'" y="'+(y-size/2-2)+'" width="'+(width+4)+'" height="'+(size+4)+'" rx="'+(size/2+2)+'" fill="none" stroke="#292018"/>';
    continue;
   }
   if(rec&&!(reached(5)&&position.get(rec[0])<position.get(5))){
@@ -554,7 +557,7 @@ function chart(w,h,small){
   if(small&&!'gz'.includes(k)||!small&&scale<4&&!'eglpsva'.includes(k))continue;
   const hold=estate(k),ink=hold&&(!reached(5)||position.get(hold[0])>=position.get(5))?landColors[hold[2]]:on?'#273c35':'#62563f';
   const title=small&&k==='g'?'Гранки':label(k);
-  const gap=small?6:Math.max(9,(radii.get(k)||0)+2);
+  const gap=small?6:Math.max(9,(radii.get(k)||0)+2,halfWidth(k)+2);
   const prefer={u:'L',n:'R',q:'R',v:'L',g:'R',b:'L',r:'L',t:'R',d:'L',z:'U',c:'R',m:'L',h:'R',o:'R'};
   const variants=[[title]];
   if(title.includes('-'))variants.push(title.replace('-','- ').split(' '));
