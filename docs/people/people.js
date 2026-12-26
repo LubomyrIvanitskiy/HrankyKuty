@@ -321,9 +321,14 @@ function merc(lat,lon){return [(lon+180)/360,(1-Math.asinh(Math.tan(lat*Math.PI/
 const origin=merc(places.g[1],places.g[2]);
 function km(k){let a=places[k];return merc(a[1],a[2]).map((x,i)=>(x-origin[i])*earth)}
 const layers=[[12,2322,1396,4,4],[11,1160,698,4,3],[10,579,348,3,4],[8,143,86,4,3]];
-const rights=[[0,'z','be'],[0,'r','be'],[2,'b','be'],[2,'z','sb'],[3,'d','dv'],[8,'b','jh','yu'],[9,'g','jh'],[12,'r','mi'],[12,'t','mi'],[13,'b','jh']];
-const transfers={0:'Владислав надає два села Бенькові',3:'Міхнік → Дмитро Волчкович · продаж',9:'Ян · власник, Михайло · кредитор'};
-let shown=-1;
+const rights=[[0,'z','be'],[0,'r','be'],[2,'b','be'],[2,'z','sb'],[3,'d','dv'],[7,'b','jh'],[8,'b','jh','yu'],[9,'g','jh'],[12,'r','mi'],[12,'t','mi'],[12,'v','my'],[13,'b','jh'],[14,'v','ja']];
+const transfers={0:'Владислав надає два села Бенькові',3:'Ходорківці · Дмитро Волчкович купив село в Міхніка.',9:'Ян · власник, Михайло · кредитор'};
+// The next deed identifies the grantor. It does not establish the date of acquisition.
+const beforeDeeds=[
+ {date:3,places:'d',actor:'mh',tag:'до продажу',note:'Ходорківці до продажу · Міхнік. Про продавця знаємо з акта 1415 року.'},
+ {date:9,places:'gm',actor:'jh',tag:'до застави',note:'Гранки й Малоховці до застави · Ян Ходоровський. Джерело — акт 1457 року.'}
+];
+function upcoming(){return beforeDeeds.find(d=>d.date===idx+1)}
 function backdrop(el,home,scale){
  const parts=layers.map(([z,x,y,n,m])=>{
   const tile=scale*earth/2**z;
@@ -375,6 +380,8 @@ function estateLegend(){
  return list.map(([k,name])=>'<span><i style="--tone:'+landColors[k==='p'?'h':k]+'" class="'+k+'"></i>'+name+'</span>').join('');
 }
 function estateInfo(k){
+ const next=upcoming();
+ if(next?.places.includes(k))return next.note+' <button data-proof="'+next.date+'">Переклад і скан</button> ';
  const rec=estate(k);
  let details=rec?'<b>'+E[rec[0]].year+' · </b>'+rec[3]+' <button data-proof="'+rec[0]+'">Переклад і скан</button> ':'';
  if('vqf'.includes(k))details+='<div class="proof"><button data-proof="91">1544 · Перелік маєтків</button> <a target="_blank" rel="noopener" href="https://oldmaps.com.ua/galicia/?leftmap=1779&amp;rightmap=1861#13/49.245/23.88">Міґ і 1861–64 ↗</a></div>';
@@ -449,11 +456,12 @@ function chart(w,h,small){
   }
  }
  if(!small){
-  const play=!choice&&shown!==idx;shown=idx;
+  const next=upcoming();
   const last=new Map();
   for(const [date,k,...persons] of rights)if(date<=idx)last.set(k,{date,persons});
+  if(next)for(const k of next.places)last.set(k,{date:next.date,persons:[next.actor],preview:next});
   const size=w>500?30:26;
-  const slots={g:[-13,-51],b:[-16,33],z:[0,39],r:[-48,-36],d:[32,-24],t:[-6,-55]};
+  const slots={g:[-13,-51],b:[-16,33],z:[0,39],r:[-48,-36],d:[-22,-30],t:[-6,-55],v:[0,-49]};
   for(const [k,[dx,dy]] of Object.entries(slots)){
    if(!visiblePlaces.includes(k))continue;
    const [x,y]=point(k);let a,b;
@@ -465,13 +473,14 @@ function chart(w,h,small){
    }
    if(!found)continue;
    if(!last.has(k))continue;
-   const {date,persons}=last.get(k);
-   const id=persons[0],past=choice?!persons.includes(choice):!(geography[idx][0].includes(k)&&persons.some(p=>who.includes(p)));
-   const old=date===idx&&(idx===0?'wo':idx===3?'mh':'');
+   const {date,persons,preview}=last.get(k);
+   const id=persons[0],past=choice?!persons.includes(choice):!preview&&!(geography[idx][0].includes(k)&&persons.some(p=>who.includes(p)));
    const year=E[date].year;
-    const title=persons.map(full).join(' і ')+' · '+label(k)+(past?' · запис '+year+' року':id==='my'&&idx===9?' · кредитор':'');
-    const cls=past?'memory':play&&old?'lit handoff':'lit';
-    photos+='<button class="'+cls+'" data-slot="'+k+'" data-actor="'+id+'" '+(past?'data-record="'+date+'"':'')+' aria-label="'+title+'" title="'+title+'" style="left:'+a+'px;top:'+b+'px;width:'+size+'px;height:'+size+'px">'+portrait(id)+(old?'<span class="oldFace">'+portrait(old)+'</span>':'')+(past?'<span>'+year+'</span>':'')+'</button>';
+   const title=preview?preview.note:persons.map(full).join(' і ')+' · '+label(k)+(past?' · запис '+year+' року':'');
+   const cls=preview?'priorOwner':past?'memory':'lit';
+   const action=preview?'data-before="'+k+'"':past?'data-record="'+date+'"':'';
+   const tag=preview?preview.tag:past?year:'';
+   photos+='<button class="'+cls+'" data-slot="'+k+'" data-actor="'+id+'" '+action+' aria-label="'+title+'" title="'+title+'" style="left:'+a+'px;top:'+b+'px;width:'+size+'px;height:'+size+'px">'+portrait(id)+(tag?'<span>'+tag+'</span>':'')+'</button>';
   }
  }
  let ornaments=small?'':'<g transform="translate('+(w-26)+' 21)" fill="#173e36"><text font-size="12">Пн</text><path d="M0 4L7 29L0 24L-7 29Z"/></g><g transform="translate(15 '+(h-12)+')"><path d="M0 -4V0H'+space+'V-4" fill="none" stroke="#173e36" stroke-width="2"/><text x="'+space/2+'" y="-7" font-size="12">'+Number(unit.toPrecision(3))+' км</text></g>';
@@ -485,7 +494,7 @@ function mapPaint(){
  const frag=document.createElement('template');frag.innerHTML=chart(w,h,!expanded);
  for(const b of frag.content.querySelectorAll('[data-actor]')){
   const prior=previous.get(b.dataset.slot);
-  if(!prior||prior.dataset.actor!==b.dataset.actor||b.classList.contains('handoff'))continue;
+  if(!prior||prior.dataset.actor!==b.dataset.actor)continue;
   for(const att of [...prior.attributes])if(!b.hasAttribute(att.name))prior.removeAttribute(att.name);
   for(const att of b.attributes)prior.setAttribute(att.name,att.value);
   if(prior.innerHTML!==b.innerHTML)prior.innerHTML=b.innerHTML;
@@ -507,15 +516,17 @@ function positionMap(){
 }
 function geoUpdate(reset=false){
  $('landKey').innerHTML=estateLegend();
- const cast='<div class="cast">'+E[idx].who.map(id=>'<button data-bio="'+id+'" title="'+full(id)+'" class="'+(id==='my'&&idx===9&&shown!==idx?'credit':'')+'">'+portrait(id)+P[id][2]+'</button>').join('')+'</div>';
+ const cast='<div class="cast">'+E[idx].who.map(id=>'<button data-bio="'+id+'" title="'+full(id)+'">'+portrait(id)+P[id][2]+'</button>').join('')+'</div>';
 
  if(reset){spot='';mScale=1;offsetX=offsetY=0}
  $('where').scrollTop=0;
- $('where').innerHTML=cast+(!choice&&transfers[idx]?'<div class="transfer">'+transfers[idx]+' <button id="again" aria-label="Повторити перехід">↻</button></div>':'')+'<div id="placeNote">'+(choice?'Місця, пов’язані з людиною у вибраних записах. ':geography[idx][1]+' ')+'</div>'+chips()+'<button id="sourceMap">Околиці Гранок · карта 1985 року ↗</button>';
+ const next=upcoming();
+ const hint=!choice&&next?'<button class="nextDeed" data-preview="'+next.places[0]+'">'+next.note+'</button>':'';
+ $('where').innerHTML=cast+hint+(!choice&&transfers[idx]?'<div class="transfer">'+transfers[idx]+'</div>':'')+'<div id="placeNote">'+(choice?'Місця, пов’язані з людиною у вибраних записах. ':geography[idx][1]+' ')+'</div>'+chips()+'<button id="sourceMap">Околиці Гранок · карта 1985 року ↗</button>';
  $('miniText').textContent=E[idx].year+' · Карта ↗';mapPaint()
 }
 function toggleMap(v){
- shown=-1;expanded=v;document.body.classList.toggle('expanded',v);geo.hidden=!v;mini.hidden=v;world.inert=v;
+ expanded=v;document.body.classList.toggle('expanded',v);geo.hidden=!v;mini.hidden=v;world.inert=v;
  board.setAttribute('aria-label',v?'Карта подій':'Родинні зв’язки');
  if(v){geoUpdate();$('returnTree').focus({preventScroll:true})}else{mapPaint();$('mini').focus({preventScroll:true})}
 }
@@ -524,6 +535,7 @@ function locate(k){
  const [u,v]=project(mapArea.clientWidth,mapArea.clientHeight,false).point(k);
  if(u<12||u>reference.w-12||v<12||v>reference.h-12){offsetX+=reference.w/2-u;offsetY+=reference.h/2-v}
  spot=k;
+ const hint=$('where').querySelector('.nextDeed');if(hint)hint.hidden=upcoming().places.includes(k);
  
  $('placeNote').innerHTML='<b>'+label(k)+'</b> · '+infoLine(k)+'. '+estateInfo(k)+places[k][3]+' <a target="_blank" rel="noopener" href="'+mapLink(k)+'">Сучасна карта ↗</a>';
  $('where').scrollTop=$('placeNote').offsetTop-$('where').offsetTop;mapPaint()
@@ -534,10 +546,10 @@ function mapZoom(f,x=mapArea.clientWidth/2,y=mapArea.clientHeight/2){
 }
 mini.onclick=()=>toggleMap(true);$('returnTree').onclick=()=>toggleMap(false);
 $('mPlus').onclick=()=>mapZoom(1.4);$('mMinus').onclick=()=>mapZoom(1/1.4);$('mAll').onclick=()=>geoUpdate(true);
-$('where').onclick=e=>{if(e.target.dataset.proof)return openRecord(+e.target.dataset.proof);let actor=e.target.closest('[data-bio]');if(actor)return person(actor.dataset.bio);if(e.target.id==='again'){shown=-1;geoUpdate();return}if(e.target.id==='sourceMap'){
+$('where').onclick=e=>{if(e.target.dataset.preview)return locate(e.target.dataset.preview);if(e.target.dataset.proof)return openRecord(+e.target.dataset.proof);let actor=e.target.closest('[data-bio]');if(actor)return person(actor.dataset.bio);if(e.target.id==='sourceMap'){
  openRecord('map');return
  }let b=e.target.closest('[data-place]');if(b)locate(b.dataset.place)};
-mapArea.onclick=e=>{if(mDrag&&e.detail)return;let b=e.target.closest('[data-pin],[data-actor]');if(b?.dataset.pin)locate(b.dataset.pin);if(b?.dataset.record)return jump(+b.dataset.record,true);if(b?.dataset.actor)person(b.dataset.actor)};
+mapArea.onclick=e=>{if(mDrag&&e.detail)return;let b=e.target.closest('[data-pin],[data-actor]');if(b?.dataset.before)return locate(b.dataset.before);if(b?.dataset.pin)locate(b.dataset.pin);if(b?.dataset.record)return jump(+b.dataset.record,true);if(b?.dataset.actor)person(b.dataset.actor)};
 geo.onpointerdown=e=>e.stopPropagation();
 mapArea.onpointerdown=e=>{if(e.button!==0)return;if(!mp.size)mDrag=false;mp.set(e.pointerId,{x:e.clientX,y:e.clientY,ox:e.clientX,oy:e.clientY});if(mp.size>1)mDrag=true};
 mapArea.onpointermove=e=>{
