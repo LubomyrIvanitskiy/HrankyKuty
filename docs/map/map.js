@@ -3334,7 +3334,8 @@ stoneImage.onload=()=>{
 }
 stoneImage.src='wayside.webp'
 
-function buildVillage(only=-1){
+function buildVillage(only=-1,source=false){
+ const openings=[]
  const reliefVerts=[]
  let v=[];const closeFaces=[];let roofSurface=false,smallFace=false
  const ground=([x,z])=>surface(x+hx,z+hz)
@@ -4233,7 +4234,7 @@ function buildVillage(only=-1){
   const cityBlock=fiveStoreyBlocks.has(index)||joined
   const form=village.forms?.[index]
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
-  const edit=houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
+  const edit=source?approvedModels[index]:houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
   const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
   const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
   const walls=edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
@@ -5073,6 +5074,14 @@ function buildVillage(only=-1){
    }
    const entries=edit?.door?(edit.door[0]===i?[edit.door[1]]:[]):courts?.doors[index]===i?[courts.offsets?.[index]??.5]:
     (courts?.mapped?.[index]||[]).filter(([wall])=>wall===i).map(([,t])=>clamp(t,1/distance,1-1/distance))
+   // Record whole assemblies only on demand, without changing the normal drawing path.
+   function opening(kind,t,half,low,high){
+    if(only<0)return
+    openings.push({wall:i,kind,t,half,low:low-base,high:high-base,ceiling:top-base,near:smallFace,first:(smallFace?closeFaces:v).length/21})
+   }
+   function finishOpening(){
+    if(only>=0)openings.at(-1).end=(smallFace?closeFaces:v).length/21
+   }
    for(const entry of entries){
     const atDoor=(u,v)=>at(entry+u/distance,v)
     const stoop=max(ground(atDoor(-.82,.9)),ground(atDoor(.82,.9)),ground(atDoor(0,.8)))
@@ -5082,6 +5091,7 @@ function buildVillage(only=-1){
      const h=min(base+.78,max(base+.38,ground(atDoor(0,3.3))+.65))
      const step=clamp((h-ground(atDoor(0,3.3)))/4,.11,.2)
      const slab=(d,r,y)=>solid(atDoor(-2.18,d),atDoor(2.18,d),r,y-1,y,concrete)
+     opening('door',entry,1.21,h,h+2.42)
      slab(.8,.8,h)
      for(let j=1;j<=4;j++)slab(1.4+.4*j,.2,h-step*j)
      for(const side of [-2.04,2.04]){
@@ -5098,11 +5108,12 @@ function buildVillage(only=-1){
      panel(1.1,.14,0,2.32,[.31,.21,.14])
      panel(.99,.16,.87,2.17,[.16,.25,.29])
      panel(.05,.18,0,2.32,cream)
-     panel(1.1,.19,1.91,1.98,cream)
+     panel(1.1,.19,1.91,1.98,cream);finishOpening()
      continue
     }
     const sill=max(ground(atDoor(0,.28))+.19,stoop+.235)
     const front=(w,d,lo,hi,c)=>face(atDoor(-w,d),atDoor(w,d),sill+lo,sill+hi,c,l)
+    opening('door',entry,.66,sill-.22,sill+2.26)
     front(.66,.1,-.22,2.26,[.84,.801,.71])
     front(.545,.14,0,2.15,[.245,.16,.101])
     front(.39,.16,1.13,1.93,[.165,.225,.25])
@@ -5116,20 +5127,24 @@ function buildVillage(only=-1){
     front(.81,.64,-.45,0,stone)
     for(const sign of [-1,1])face(atDoor(sign*.81,0),atDoor(sign*.81,.64),sill-.4,sill,stone,.7)
     for(const [u,v] of [[-1,0],[1,0],[-1,1],[-1,1],[1,0],[1,1]])point(atDoor(.81*u,.64*v),sill,stone,1.14)
+    finishOpening()
    }
    for(let j=0;j<n;j++)for(let k=0;k<(type===2?1:levels);k++){
     if(k===levels-1&&entries.some(entry=>abs(((j+.5)/n-entry)*distance)<(index===193?2.12:1.65)))continue
     const s=index===892&&!edit?base+1.52:type===2?base+1.65:top-k*3.05-2.25,t=index===892&&i===5?[.245,.667][j]:(j+.5)/n,half=index===892&&i===5?.086:(type===1?.32:.17)/n
     if(index!==193&&type===1&&i===0&&k===0&&abs(t-.5)<.09){
+     opening('door',t,half*distance,base-.1,base+3)
      face(at(t-half,.09),at(t+half,.09),base-.1,base+2.65,[.16,.24,.23],l)
-     face(at(t-half*1.45,.46),at(t+half*1.45,.46),base+2.66,base+3,[.35,.26,.18],l);continue
+     face(at(t-half*1.45,.46),at(t+half*1.45,.46),base+2.66,base+3,[.35,.26,.18],l);finishOpening();continue
     }
     const h=index===892&&!edit?1.56:type===2?3.05:type===1?1.68:1.32
+    opening('window',t,half*distance,s-.1,s+h+.1)
     if(form)face(at(t-half,.08),at(t+half,.08),s-.1,s+h+.1,[.95,.935,.86],l)
     const ga=at(t-half*.87,.12),gb=at(t+half*.87,.12)
     for(const [u,k] of [[ga,s],[gb,s],[gb,s+h],[ga,s],[gb,s+h],[ga,s+h]])(smallFace?closeFaces:v).push(u[0],k,u[1],.5+.5*ox,.5,.5+.5*oz,1.5)
     if(!type)face(at(t-half,.245),at(t+half,.245),s-.092,s-.02,[.75,.74,.705],l)
     if(index===892){for(const q of [-.29,.29])face(at(t+half*q-.002,.16),at(t+half*q+.002,.16),s,s+h,cream,l)}else if(form)face(at(t-.012/n,.16),at(t+.012/n,.16),s,s+h,[.93,.9,.83],l)
+    finishOpening()
    }
   }
   smallFace=false
@@ -5235,7 +5250,7 @@ function buildVillage(only=-1){
    continue
   }
  }
- if(only>=0)return {v,closeFaces,base:previousHouse?.base}
+ if(only>=0)return {v,closeFaces,openings,base:previousHouse?.base}
  captureHouse()
  // Illustrative period cars occupy open driveway space only.
  if(summer){
@@ -9024,16 +9039,28 @@ function openEditor(id){
  const levels=local?.floors||village.localFloors?.[id]||village.levels?.[id]||(type===3?5:type===1?2:type===2?3:1)
  const door=local?.door||(courts?.doors?.[id]!=null?[courts.doors[id],courts.offsets[id]]:null)
  const original=PlanBridge.create(points,levels,asHex(local?.wall||schoolWalls[id]||kutySurvey[id]?.[1]||[202,192,171]),asHex(rgbAt(id)),door,local?.shape)
- if(!local?.plan){
-  const {v,closeFaces,base}=buildVillage(id)
+ let draft=local?.plan
+ const migrate=draft?.exact&&draft.parts?.[0]?.name==='Хата'&&!draft.parts.some(p=>p.opening)
+ if(!draft||migrate){
+  const {v,closeFaces,base,openings}=buildVillage(id,migrate)
   const {local:toPlan}=PlanBridge.frame(points)
   if(v.length){
    original.parts=[HouseGeometry.fromBuffers('Хата',[[v,false],[closeFaces,true]],(x,y,z)=>[...toPlan([x,z]),y-base])]
    original.exact=true;original.version=2
+   const raw=original.parts[0]
+   const groups=openings.map(o=>({...o,first:o.first+(o.near?v.length/21:0),end:o.end+(o.near?v.length/21:0)}))
+   HouseGeometry.groupOpenings(original,groups)
+   if(migrate){
+    const old=draft.parts[0]
+    if(old.indices.length===raw.indices.length&&old.indices.every((n,i)=>n===raw.indices[i])){
+     draft=structuredClone(draft)
+     HouseGeometry.groupOpenings(draft,groups)
+    }
+   }
   }
  }
  selectMode(false)
- PlanBridge.show('Хата №'+(id+1),original,local?.plan,plan=>{
+ PlanBridge.show('Хата №'+(id+1),original,draft,plan=>{
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[id]=PlanBridge.legacy(plan)
   else delete next.houses[id]

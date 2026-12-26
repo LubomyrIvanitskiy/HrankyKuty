@@ -127,3 +127,24 @@ test('reject wrong units, nonfinite geometry and an empty exact house',()=>{
  m.parts=[G.primitive('beam',[NaN,0,0])]
  assert.throws(()=>G.validate(m))
 })
+
+test('moving an opening carries its frame, glass and step, and keeps wall vertices fixed',()=>{
+ const m=M.create(),src=G.surface('Хата'),add=G.builder(src)
+ m.parts=[src];m.exact=true
+ const tri=[[0,0,0],[1,0,0],[1,0,1]]
+ for(let j=0;j<5;j++)add(tri,null,tri.map(()=>[.3,.4,.5,j===3?1.5:1]),j>0)
+ const shared={wall:0,half:1,low:0,high:2,ceiling:3}
+ G.groupOpenings(m,[{...shared,kind:'door',first:1,end:3,t:.2},{...shared,kind:'window',first:3,end:5,t:.7,low:1}])
+ const [wall,door,win]=m.parts
+ G.moveOpening(m,door,9,4)
+ assert.equal(door.opening.at,5)
+ assert.deepEqual(door.points[0],[3,0,0])
+ assert.deepEqual(wall.points,tri)
+ G.moveOpening(m,win,8,1.5)
+ assert.deepEqual(win.points[0],[1,0,.5])
+ const faces=G.mesh(G.decode(G.encode(m)))
+ assert.equal(faces.length,5)
+ assert.deepEqual(faces.map(f=>f.points[0][0]),[0,3,3,1,1])
+ assert.equal(faces[3].raw[3],1.5)
+ assert.equal(faces.filter(f=>f.near).length,4)
+})

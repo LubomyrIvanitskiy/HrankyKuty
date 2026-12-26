@@ -39,6 +39,9 @@ function error(msg){
 }
 function hint(){
  clearTimeout(timer);$('tip').className=''
+ const o=mode==='parts'&&model.parts?.[partId]?.opening
+ if(o&&!vertices){$('tip').textContent=o.kind==='door'?'Тягніть двері вздовж стіни':'Тягніть вікно вздовж стіни або вгору й униз';return}
+ if(model.exact&&model.parts.some(p=>p.opening)&&partId===0){$('tip').textContent='Тягніть вікно чи двері · обертайте за тло';return}
  $('tip').textContent=mode==='parts'&&model.parts?.[partId]?.kind==='mesh'?'Тягніть червону точку по '+ 'XYZ'[dimension]+' · торкніться грані для вибору':three?(['window','door','balcony'].includes(mode)&&index<0?'Торкніться стіни для розміщення':'Торкніться деталі · тягніть тло для обертання'):({
  pick:index<0?'Торкніться стіни або потягніть за кут':hole<0?'Потягніть кінці стіни, щоб змінити план':'Посуньте отвір уздовж стіни',
  wall:start?'Вкажіть кінець стіни':'Проведіть стіну або вкажіть дві точки',
@@ -55,7 +58,7 @@ function load(data){
 }
 const state=()=>structuredClone({model,level})
 function clear(){index=hole=-1;start=null;mode='pick'}
-function restore(s){model=s.model;level=s.level;clear();refresh(true)}
+function restore(s){vertices=false;model=s.model;level=s.level;clear();refresh(true)}
 function commit(before){
  try{G.validate(model)}catch(e){restore(before);error(e.message);return}
  if(JSON.stringify(before.model)!==JSON.stringify(model)){
@@ -423,6 +426,21 @@ function beginScene(e){
  const r=scene.getBoundingClientRect()
  startVertex(e.clientX-r.left,e.clientY-r.top)
  const obj=drag.hit=render.pick(e.clientX-r.left,e.clientY-r.top)
+ const assembly=obj?.kind==='part'&&model.parts?.[obj.index]
+ if(assembly?.opening&&!(vertices&&obj.index===partId)&&!drag.vertex){
+  const o=assembly.opening,a=render.project([0,0,0]),b=render.project([...o.axis,0])
+  const x=b[0]-a[0],y=b[1]-a[1],up=render.project([0,0,1])[1]-a[1]
+  if(Math.abs(x)<2)return
+  const at=o.at,low=o.low
+  drag.before=state()
+  drag.assembly=(dx,dy)=>{
+   if(partId!==obj.index){partId=obj.index;faceId=obj.face;vertices=false;hint()}
+   const along=o.kind==='window'?dx/x:(dx*x+dy*y)/(x*x+y*y)
+   G.moveOpening(model,assembly,at+along,low+(Math.abs(up)>2?(dy-along*y)/up:0))
+   faces=null
+  }
+  return
+ }
  if(!obj||obj.hole==null&&obj.kind!=='balcony')return
  const {a,b,w}=M.edges(model.floors[obj.level])[obj.index]
  const p=render.project([...a,0]),q=render.project([...b,0])
@@ -447,7 +465,8 @@ function slide(dx,dy){
 }
 function sceneTap(hit){
  if(hit?.kind==='part'){
-  usePart(hit.index,hit.face||0)
+  const keep=vertices&&partId===hit.index
+  usePart(hit.index,hit.face||0);vertices=keep
   const p=model.parts[partId]
   if(p.kind==='mesh'){
    $('props').parentElement.scrollTop=0
@@ -500,7 +519,8 @@ function move(e){
  const dx=e.clientX-drag.x,dy=e.clientY-drag.y
  if(!drag.moved&&Math.hypot(dx,dy)<5)return
  drag.moved=true
- if(drag.vertex)drag.vertex(dx,dy)
+ if(drag.assembly)drag.assembly(dx,dy)
+ else if(drag.vertex)drag.vertex(dx,dy)
  else if(three&&drag.slide)slide(dx,dy)
  else if(three){az=drag.az+dx*.012;tilt=Math.max(.08,Math.min(1.55,drag.tilt+dy*.01))}
  else if(drag.deck!=null){
@@ -544,6 +564,7 @@ for(const el of [sheet,scene]){
   const d=drag;drag=null
   if(three){
    if(!d.moved)sceneTap(d.hit)
+   else if(d.assembly){usePart(d.hit.index,d.hit.face);$('props').parentElement.scrollTop=0;commit(d.before)}
    else if(d.vertex)commit(d.before)
    else if(d.slide){selectFace(d.hit);commit(d.before)}
    return

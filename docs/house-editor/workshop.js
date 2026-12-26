@@ -1,9 +1,10 @@
 'use strict'
 const G=HouseGeometry
+let vertices=false
 let partId=0,faceId=0,corner=0,dimension=2
 const names={block:'Блок',beam:'Балка',post:'Стовп',log:'Колода',mesh:'Поверхня'}
 function usePart(i,face=0){
- clear();mode='parts';three=true;cut=false;partId=i;faceId=face;corner=0;setPanel(true)
+ vertices=false;clear();mode='parts';three=true;cut=false;partId=i;faceId=face;corner=0;setPanel(true)
 }
 function addPart(p){
  model.parts??=[];usePart(model.parts.push(p)-1)
@@ -45,6 +46,14 @@ function workshop(out,heading,field,action,choose){
  }
  if(p){
   choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
+  if(p.opening&&!vertices){
+   const o=p.opening
+   field('Від кута, м',{get n(){return o.at},set n(v){G.moveOpening(model,p,v,o.low)}},'n',0,o.length,.01)
+   if(o.kind==='window')field('Висота низу, м',{get n(){return o.low},set n(v){G.moveOpening(model,p,o.at,v)}},'n',0,100,.01)
+   button('Змінити точки',()=>{vertices=true;refresh()})
+   return
+  }
+  if(p.opening)button('Рухати цілком',()=>{vertices=false;refresh()})
   choose('Фактура деталі',p,'skin',{'0':'Власний колір','1':'Стріха','2':'Побілка','3':'Дошки','4':'Камінь'},'0')
   if(p.kind==='mesh'){
    faceId=Math.min(Math.max(0,faceId),p.colors.length-1)
@@ -127,12 +136,19 @@ function wire(){
  const el=$('wire');el.replaceChildren()
  const p=model.parts?.[partId]
  if(mode!=='parts'||p?.kind!=='mesh'||!render?.project)return
+ if(p.opening&&!vertices){
+  const pts=p.points.map(render.project)
+  const xs=pts.map(v=>v[0]),ys=pts.map(v=>v[1]),x=Math.min(...xs),y=Math.min(...ys)
+  el.innerHTML='<rect x="'+(x-3)+'" y="'+(y-3)+'" width="'+(Math.max(...xs)-x+6)+'" height="'+(Math.max(...ys)-y+6)+'" rx="4" stroke="#17694e" stroke-width="2" fill="#17694e11"/>'
+  return
+ }
  const pts=p.indices.slice(faceId*3,faceId*3+3).map(i=>render.project(p.points[i]).slice(0,2))
  el.innerHTML='<polygon points="'+pts.join(' ')+'" fill="#e0ac4333" stroke="#ae4021" stroke-width="2"/>'+pts.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="'+(i===corner?7:4)+'" fill="'+(i===corner?'#b8401b':'#15473e')+'" stroke="white"/>').join('')
 }
 function startVertex(x,y){
  const p=model.parts?.[partId]
  if(mode!=='parts'||p?.kind!=='mesh')return
+ if(p.opening&&!vertices)return
  const a=p.points[p.indices[faceId*3+corner]],from=render.project(a)
  if(Math.hypot(x-from[0],y-from[1])>16)return
  const to=render.project(a.map((v,i)=>v+(dimension===i?1:0)))

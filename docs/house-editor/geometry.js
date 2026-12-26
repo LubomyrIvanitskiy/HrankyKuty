@@ -173,6 +173,44 @@ globalThis.HouseGeometry=(()=>{
   }
   return out
  }
+ // Separate vertices at assembly boundaries, keeping glass attributes and near-only faces.
+ function groupOpenings(m,groups){
+  if(!groups.length)return
+  const src=m.parts[0],near=new Set(src.near),wall=surface('Хата'),rest=builder(wall)
+  const taken=new Set(),parts=[wall],outline=m.floors[0].points
+  function copy(dst,add,j){
+   const tri=src.indices.slice(j*3,j*3+3).map(i=>src.points[i].slice())
+   if(src.paint[j])dst.paint[dst.colors.length]=src.paint[j]
+   add(tri,src.colors[j],src.ink.length?[0,1,2].map(i=>src.ink.slice(j*12+i*4,j*12+i*4+4)):null,near.has(j))
+  }
+  for(const {wall:i,kind,t,half,low,high,ceiling,first,end} of groups){
+   const a=outline[i],b=outline[(i+1)%outline.length],length=M.length(a,b)
+   const p=surface(kind==='window'?'Вікно':'Двері'),add=builder(p)
+   p.opening={wall:i,kind,at:t*length,half,low,high,ceiling,length,axis:[(b[0]-a[0])/length,(b[1]-a[1])/length]}
+   for(let j=first;j<end;j++){taken.add(j);copy(p,add,j)}
+   parts.push(p)
+  }
+  for(let j=0;j<src.colors.length;j++)if(!taken.has(j))copy(wall,rest,j)
+  m.parts.splice(0,1,...parts)
+ }
+ function moveOpening(m,p,at,low){
+  const o=p.opening
+  const dy=o.kind==='door'?0:Math.max(.05,Math.min(o.low+Math.max(0,(o.ceiling??o.high)-o.high),low))-o.low
+  let min=Math.min(o.half,o.at),max=Math.max(o.at,o.length-o.half)
+  for(const q of m.parts){
+   const b=q.opening
+   if(!b||p===q||b.wall!==o.wall||o.high+dy<=b.low||o.low+dy>=b.high)continue
+   if(Math.abs(b.at-o.at)<o.half+b.half-.001){
+    if(o.high<=b.low||o.low>=b.high)return
+    continue
+   }
+   if(b.at<o.at)min=Math.max(min,b.at+b.half+o.half)
+   else max=Math.min(max,b.at-b.half-o.half)
+  }
+  const dx=Math.min(max,Math.max(min,at))-o.at
+  for(const v of p.points){v[0]+=dx*o.axis[0];v[1]+=dx*o.axis[1];v[2]+=dy}
+  o.at+=dx;o.low+=dy;o.high+=dy
+ }
  function validate(m){
   check(m&&[1,2].includes(m.version)&&Array.isArray(m.floors)&&m.floors.length>0&&m.floors.length<=10)
   check(hex.test(m.color)&&hex.test(m.roof)&&[0,1].includes(m.axis)&&Number.isFinite(m.rise)&&m.rise>=0&&m.rise<=100)
@@ -195,6 +233,8 @@ globalThis.HouseGeometry=(()=>{
   for(const p of m.parts||[]){
    check(!p.skin||['0','1','2','3','4'].includes(p.skin))
    if(p.kind==='mesh'){
+    const o=p.opening
+    if(o)check(['window','door'].includes(o.kind)&&Number.isInteger(o.wall)&&o.axis.length===2&&[...o.axis,o.at,o.half,o.low,o.high,o.length,o.ceiling??o.high].every(Number.isFinite)&&Math.abs(Math.hypot(...o.axis)-1)<.001&&o.length>0&&o.half>0&&o.high>o.low)
     check(p.colors.length>0)
     visible ||= p.colors.some((_,i)=>p.paint[i]!=='hide'&&!p.near.includes(i))
     check(p.points.every(point)&&p.indices.length===3*p.colors.length&&p.indices.every(i=>Number.isInteger(i)&&i>=0&&i<p.points.length))
@@ -218,5 +258,5 @@ globalThis.HouseGeometry=(()=>{
   check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
   validate(doc.model);return doc.model
  }
- return {timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+ return {moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
 })()
