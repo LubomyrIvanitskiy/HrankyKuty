@@ -3,7 +3,8 @@
 function previewer(canvas){
  const B=window.BABYLON
  if(!B)throw Error('Не завантажився Babylon.js')
- const engine=new B.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:false},false)
+ const mobile=matchMedia('(pointer:coarse)').matches
+ const engine=new B.Engine(canvas,!mobile,{preserveDrawingBuffer:true,stencil:false},false)
  const scene=new B.Scene(engine)
  scene.clearColor=new B.Color4(.923,.923,.882,1)
  scene.detachControl()
@@ -160,7 +161,7 @@ function previewer(canvas){
   cached=faces
  }
  function draw(faces,az,tilt,zoom,px=0,py=0){
-  const W=canvas.clientWidth,H=canvas.clientHeight,d=Math.min(2,devicePixelRatio)
+  const W=canvas.clientWidth,H=canvas.clientHeight,d=Math.min(mobile?1.5:2,devicePixelRatio,Math.sqrt((mobile?490000:1800000)/(W*H)))
   if(!W||!H||disposed)return
   engine.setSize(Math.round(W*d),Math.round(H*d))
   if(cached!==faces)upload(faces)
