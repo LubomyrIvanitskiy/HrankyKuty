@@ -3250,6 +3250,7 @@ let cardLens=null,cardTap=null,cardId=-1,cardResume=false,directEditor=false,car
 let selectedSite=null
 const shells=[],cardURLs=[]
 function houseHit(px,py,anchor){
+ if(sceneYear(slot())&&+overlay.value===0)return -1
  if(!cardLens)return -1
  const {F,R,B,lx,ly}=cardLens
  const [dx,dy,dz]=F.map((v,k)=>v+px*R[k]/lx+(py-cardLens.shift)*B[k]/ly)
@@ -7478,7 +7479,7 @@ view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
  else{mapDragged=true;cardTap=null}
- cardTap=!walk?.car&&!walk?.free&&e.currentTarget===view&&panel.hidden&&!strolling&&periodBox.hidden&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
+ cardTap=!walk?.car&&!walk?.free&&e.currentTarget===view&&panel.hidden&&!strolling&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
  if(cardTap&&!browse)view.setPointerCapture(e.pointerId)
  const orbit=!!editCamera||e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
  if(!canMoveMap()||fingers.size>=2||(e.button>0&&!orbit))return
@@ -9939,6 +9940,7 @@ slider.max=periods.length-1
 const presentMix=ui('presentMix')
 function mixPresent(){
  const percent=+presentMix.value
+ if(percent===100&&selectedSite)clearHouseSelection()
  overlay.value=100-percent
  ui('presentShare').textContent=percent===100?'Сьогодні':percent+'%'
  presentMix.setAttribute('aria-valuetext',percent+'% сьогодення')
@@ -10132,7 +10134,7 @@ function clearHouseSelection(){
 }
 function positionHouse(){
  if(!selectedSite)return
- if(selectedSite.time!==eraTime||strolling||!periodBox.hidden)return clearHouseSelection()
+ if(selectedSite.time!==eraTime||strolling)return clearHouseSelection()
  const {F,R,B,lx,ly,shift}=cardLens
  const [x,y,z]=selectedSite.anchor
  const project=v=>(x+hx-X)*v[0]+(y-Y)*v[1]+(z+hz-Z)*v[2]
