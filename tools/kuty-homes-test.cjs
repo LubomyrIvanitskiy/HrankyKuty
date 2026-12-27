@@ -106,8 +106,30 @@ for(const [i,[x,z,h]] of KutyHomes.brook.entries()){
 }
 assert.equal(KutyHomes.bed(104,-140,269),269)
 const village={houses:{925:[[[121,-92.1],[123.9,-84.1],[135.9,-88.5],[132.9,-96.5]]]},forms:{},wings:{925:[]},pitches:{}}
-KutyHomes.rectangle(village,form=>form)
-assert.equal(village.forms[925][0],4)
+const src=require('node:fs').readFileSync(__dirname+'/../docs/map/map.js','utf8')
+const {hypot,min}=Math
+const pitched=eval('('+src.slice(src.indexOf('function pitchedRoof('),src.indexOf('// Hall memorial.')).trim()+')')
+KutyHomes.rectangle(village,pitched)
+const [n,points,faces]=village.forms[925]
+assert.equal(n,4)
 assert.equal(village.wings[925],undefined)
-assert.deepEqual(village.pitches[925],[0,'gable',1])
-console.log('Garden limits, retaining wall, downhill channel and rectangular roof OK')
+assert.deepEqual(village.pitches[925],[1,'half',1])
+assert.ok(faces.every(i=>points[i]))
+for(const i of [0,3])assert.ok(Math.abs(station(points[i])-station(wall[0]))<1e-5)
+assert.ok(station(points[1])>station(darkGate[0]))
+const shell=[],detail=[],windows=[]
+KutyHomes.house(925,points.slice(0,4),273,269,shell,detail,()=>1,windows)
+check(shell);check(detail)
+assert.equal(windows.filter(o=>o.wall===3&&o.kind==='window').length,2)
+const access={doors:{925:4},offsets:{},footways:{925:0,684:1},pads:[[3,0,[]],[3,0,[]]]}
+KutyHomes.align(null,access)
+const frontDoor=windows.find(o=>o.kind==='door')
+assert.equal(frontDoor.wall,access.doors[925])
+assert.equal(frontDoor.t,access.offsets[925])
+const [nearCorner,farCorner]=points.map(station)
+assert.ok(Math.abs(nearCorner+(farCorner-nearCorner)*frontDoor.t-darkGate.map(station).reduce((a,b)=>(a+b)/2))<1e-6)
+for(const p of access.pads[1][2]){
+ const depth=(p[1]+75.24)*u-(p[0]-106.384)*w
+ assert.ok(station(p)<nearCorner||depth<-.42||depth>8.08)
+}
+console.log('Gable at the last white pillar, gate aligned with door, clear path to rear yard')

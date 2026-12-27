@@ -3961,7 +3961,7 @@ async function loadVillage(){
    const air=(i==='740'||i==='584'?'Гайова · Частина 1 · 00:17–00:30 · ':'Зйомка Кутів з повітря · 0:07–0:09 · Орієнтовно. ')+note
    data.observations[i]=[data.observations[i],air].filter(Boolean).join(' • ')
   }
-  data.observations[925]+=' • Гайова, Частина 1, 00:31–00:41. Навпроти, нижче дороги, є огороджений сад із джерелом. Паркан саду від останнього білого стовпа до кінця темної брами. Джерело та хід потічка до річки показані орієнтовно.'
+  data.observations[925]+=' • Гайова, Частина 1, 00:25–00:41. Торець за туями, на початку підпірної стінки. Навпроти, нижче дороги, є огороджений сад із джерелом. Паркан саду від останнього білого стовпа до кінця темної брами. Джерело та хід потічка до річки показані орієнтовно.'
   // No. 640. Keep the surveyed perimeter. Approximate the added bay
   // with a shallower continuation of the west slope under the same roof.
   const corners=data.forms[639][1].slice(0,4)
@@ -5012,7 +5012,7 @@ function buildVillage(only=-1,source=false){
    roofSurface=false
    continue
   }
-  if((index===740||index===584)&&!edit&&window.KutyHomes){
+  if((index===740||index===584||index===925)&&!edit&&window.KutyHomes){
    previousHouse.customPlan=true
    KutyHomes.house(index,outline,base,bottom,v,closeFaces,wallLight,only>=0?openings:null)
    continue
