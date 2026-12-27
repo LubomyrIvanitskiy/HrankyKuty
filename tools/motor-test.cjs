@@ -21,3 +21,41 @@ const w=drive([[[-5,20],[5,20],[5,23],[-5,23]]])
 assert(w.run(400,{gas:true}).z<=17.73)
 assert(w.run(90,{stop:true}).z<16)
 console.log('acceleration, hill, ice, reverse, drift and wall OK')
+
+// A smooth crest at two entry speeds. The airborne driver cannot steer,
+// brake or accelerate the centre of mass before touching down.
+const crest=(x,z)=>3*Math.exp(-(((z-28)/9)**2))
+function cross(h,speed){
+ const m=drive([],h),c=m.car
+ c.vz=speed
+ let air=0,clearance=0,up=1
+ for(let i=0;i<600;i++){
+  const flying=c.airTime>.12,vy=c.vy,vz=c.vz
+  m.advance(1/120,flying&&c.airTime<.28?{stop:true,right:true}:{})
+  if(flying&&c.airTime>0){
+   assert(Math.abs(c.vy-vy+9.81/120)<1e-8)
+   assert.equal(c.vz,vz)
+  }
+  air=Math.max(air,c.airTime)
+  clearance=Math.max(clearance,c.y-m.ground(c.x,c.z))
+  up=Math.min(up,c.U[1])
+  for(const axis of [c.R,c.U,c.F])assert(Math.abs(Math.hypot(...axis)-1)<1e-8)
+ }
+ return {m,c,air,clearance,up}
+}
+assert.equal(cross(crest,15).air,0)
+const jump=cross(crest,22)
+assert(jump.air>.4&&jump.clearance>.5)
+assert(jump.c.contacts===4&&jump.c.U[1]>.99&&Math.abs(jump.c.vy)<.05)
+const bank=(x,z)=>Math.max(0,Math.min(1,x+.5))*.4*Math.max(0,Math.min(z-14,20-z))
+const flip=cross(bank,24)
+assert(flip.up<-.85&&flip.c.overturned)
+assert(flip.m.spawn(flip.c.x,flip.c.z,flip.c.a))
+assert(!flip.c.overturned&&flip.c.U[1]>.99&&flip.c.airTime===0)
+assert.equal(flip.c.rollRate,0)
+assert.equal(flip.c.pitchRate,0)
+const flat=drive()
+flat.run(240,{gas:true})
+flat.run(120,{gas:true,right:true})
+assert(flat.car.U[1]>.95)
+console.log('crest, ballistic flight, landing, rollover, recovery and flat turn OK')

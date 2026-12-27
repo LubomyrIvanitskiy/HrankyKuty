@@ -76,7 +76,28 @@ globalThis.VillageMotor=(()=>{
     if(h)return h
    }
   }
+  // R, U and F are the chassis right, up and forward axes in map coordinates.
+  // Forces and inertias below are per unit mass. y is COM height minus cg.
+  const cg=.58,half=1.24,track=.76,gravity=9.81,Ip=1.34,Ir=.41
+  const wheels=[],hull=[]
+  for(const x of [-track,track]){
+   for(const z of [-half,half])wheels.push({x,z,h:0})
+   for(const z of [-1.84,0,1.84])hull.push([x,-.39,z])
+   for(const z of [-1.06,.86])hull.push([x*.88,.87,z])
+   for(const z of [-1.65,1.65])hull.push([x,.24,z])
+  }
   const car={}
+  function rotate(a,b,angle){
+   const s=sin(angle),c=cos(angle)
+   for(let i=0;i<3;i++){
+    const u=a[i],v=b[i]
+    a[i]=u*c+v*s;b[i]=v*c-u*s
+   }
+  }
+  function wheelHeight(c,w){
+   const {R,U,F}=c
+   return ground(c.x+w.x*R[0]+w.z*F[0]-cg*U[0],c.z+w.x*R[2]+w.z*F[2]-cg*U[2])
+  }
   function spawn(x,z,facing){
    let best=Infinity,spot
    for(const e of segments){
@@ -89,60 +110,131 @@ globalThis.VillageMotor=(()=>{
     spot={x:u,z:v,y:ground(u,v),a};best=d
    }
    if(!spot)return false
-   Object.assign(car,spot,{vx:0,vz:0,vy:0,yaw:0,steer:0,speed:0,roll:0,pitch:0,spin:0,brake:false,clock:0,crash:0})
+   const s=sin(spot.a),b=cos(spot.a)
+   Object.assign(car,spot,{R:[b,0,-s],U:[0,1,0],F:[s,0,b],vx:0,vz:0,vy:0,yaw:0,steer:0,
+    speed:0,rollRate:0,pitchRate:0,spin:0,brake:false,clock:0,crash:0,airTime:0,contacts:4,overturned:false})
+   const {R,U,F}=car
+   const heights=wheels.map(w=>wheelHeight(car,w))
+   rotate(F,U,Math.atan((heights[1]+heights[3]-heights[0]-heights[2])/(4*half)))
+   rotate(R,U,Math.atan((heights[2]+heights[3]-heights[0]-heights[1])/(4*track)))
+   car.y=wheels.reduce((sum,w)=>sum+(w.h=wheelHeight(car,w)),0)/4+cg*(U[1]-1)
    return true
   }
+  // Unilateral spring/damper forces. Damping acts on wheel travel relative
+  // to the terrain, so climbing a ramp builds vertical speed.
+  function suspension(c,dt){
+   const {R,U,F}=c
+   let load=0,pitch=0,roll=0
+   c.contacts=0
+   for(const w of wheels){
+    const h=wheelHeight(c,w),dh=clamp((h-w.h)/dt,-16,16)
+    w.h=h
+    const compression=h-c.y-cg*(1-U[1])-w.x*R[1]-w.z*F[1]
+    if(compression<-.13||U[1]<.18)continue
+    const p=w.z*U[1]+cg*F[1],r=w.x*U[1]+cg*R[1]
+    const rate=dh-c.vy-p*c.pitchRate-r*c.rollRate
+    const force=clamp(gravity/4+28*compression+3.7*rate+210*max(0,compression-.105),0,45)
+    if(force<=0)continue
+    c.contacts++
+    load+=force;pitch+=force*p;roll+=force*r
+   }
+   c.vy+=(load-gravity)*dt
+   c.pitchRate+=dt*pitch/Ip;c.rollRate+=dt*roll/Ir
+   return load
+  }
+  // Contact impulses on sills, bumpers and roof. Include the angular
+  // velocity at the contact point and the moment of ground friction.
+  function bodyContact(c,dt){
+   const {R,U,F}=c
+   let depth=0,touch=false
+   for(const [x,y,z] of hull){
+    if(U[1]>.84&&y>0)continue
+    const dx=x*R[0]+y*U[0]+z*F[0],dz=x*R[2]+y*U[2]+z*F[2]
+    const dy=x*R[1]+y*U[1]+z*F[1]
+    const gap=c.y+cg+dy-ground(c.x+dx,c.z+dz)
+    if(gap>.002)continue
+    touch=true
+    depth=max(depth,-gap)
+    const p=z*U[1]-y*F[1],r=x*U[1]-y*R[1]
+    const vn=c.vy+p*c.pitchRate+r*c.rollRate
+    if(vn>=0)continue
+    const j=-(vn< -2?1.12:1)*vn/(1+p*p/Ip+r*r/Ir)
+    c.vy+=j;c.pitchRate+=j*p/Ip;c.rollRate+=j*r/Ir
+    const k=min(1,.57*j/(hypot(c.vx,c.vz)||1))
+    const ax=-k*c.vx,az=-k*c.vz
+    c.vx+=ax;c.vz+=az
+    c.pitchRate+=((z*U[0]-y*F[0])*ax+(z*U[2]-y*F[2])*az)/Ip
+    c.rollRate+=((x*U[0]-y*R[0])*ax+(x*U[2]-y*R[2])*az)/Ir
+    if(vn< -3)c.crash=.25
+   }
+   if(touch){
+    c.y+=depth*.82
+    const damp=exp(-dt*3)
+    c.pitchRate*=damp;c.rollRate*=damp;c.yaw*=damp
+   }
+   return touch
+  }
   function step(dt,input,weather){
-   const c=car,s=sin(c.a),b=cos(c.a),e=road(c.x,c.z)
+   const c=car,{R,U,F}=c,s=sin(c.a),b=cos(c.a),e=road(c.x,c.z)
    const f=c.vx*s+c.vz*b,side=c.vx*b-c.vz*s,v=abs(f)
    const grip=weather*(e?e.dirt?.77:1:.56)
-   const gas=input.gas?1:0,stop=input.stop?1:0,hand=input.hand
+   const gas=+!!input.gas,stop=+!!input.stop,hand=input.hand
    c.brake=!!(hand||stop&&f>0||gas&&f<0)
-   c.steer=approach(c.steer,Number(input.right)-Number(input.left),dt*4.8)
-   const steer=c.steer*(.075+.55/(1+.021*v*v))
-   const rate=clamp(f*Math.tan(steer)/2.55,-1.5,1.5)*(hand?1.68:1)
-   c.yaw+=(rate-c.yaw)*(1-exp(-dt*(hand?5:9)))
-   const a=c.a+c.yaw*dt
-   const front=ground(c.x+1.28*s,c.z+1.28*b),rear=ground(c.x-1.28*s,c.z-1.28*b)
-   const left=ground(c.x-.8*b,c.z+.8*s),right=ground(c.x+.8*b,c.z-.8*s)
-   const grade=clamp((front-rear)/2.56,-.55,.55)
-   const cross=clamp((right-left)/1.6,-.55,.55)
-   const bed=(front+rear+left+right)*.25
-   const loaded=c.y<bed+.24
-   const power=gas-stop
-   let speed=f
-   if(loaded){
-    if(power*f<0)speed=approach(f,0,dt*13*grip)
-    else if(power)speed+=power*dt*(power>0?8.1:4.8)*Math.sqrt(grip)*max(0,1-v/(power>0?42:11))
-    speed-=dt*9.81*grade
-    speed=approach(speed,0,dt*((hand?6:0)+(e?.32:1.1)+(e?.002:.012)*v*v))
-    if(!power&&v<.14&&abs(grade)<.2)speed=0
-   }
-   const slide=loaded?(side-cross*dt*9.81)*exp(-dt*grip*(hand?1.25:12)):side
-   c.vx=s*speed+b*slide;c.vz=b*speed-s*slide
-   const x=c.x+c.vx*dt,z=c.z+c.vz*dt
-   const normal=hit(x,z,a)
+   c.steer=approach(c.steer,input.steer??(+!!input.right- +!!input.left),dt*4.8)
    c.crash=max(0,c.crash-dt)
+   const load=suspension(c,dt)
+   if(load>0){
+    const traction=min(1.45,load/gravity)
+    const steer=c.steer*(.075+.55/(1+.021*v*v))
+    const rate=clamp(f*Math.tan(steer)/(2*half),-1.5,1.5)*(hand?1.68:1)
+    c.yaw+=(rate-c.yaw)*(1-exp(-dt*(hand?5:9)*min(1,traction)))
+    const power=gas-stop
+    let speed=f
+    if(input.accel!=null)speed+=dt*input.accel*traction
+    else if(power*f<0)speed=approach(f,0,dt*13*grip*traction)
+    else if(power)speed+=power*dt*(power>0?8.1:4.8)*Math.sqrt(grip)*max(0,1-v/(power>0?42:11))*traction
+    const grade=clamp((wheels[1].h+wheels[3].h-wheels[0].h-wheels[2].h)/(4*half),-.8,.8)
+    const cross=clamp((wheels[2].h+wheels[3].h-wheels[0].h-wheels[1].h)/(4*track),-.8,.8)
+    const tireAccel=(speed-f)/dt
+    speed-=dt*load*grade
+    speed=approach(speed,0,dt*((hand?6:0)+(e?.32:1.1)+(e?.002:.012)*v*v)*traction)
+    if(input.hold||(!power&&input.accel==null&&v<.14&&abs(grade)<.2))speed=0
+    const slip=side-cross*load*dt
+    const limit=load*grip*(hand?.48:1.06)
+    const lateral=clamp(-slip*(hand?1.25:12)*grip,-limit,limit)
+    const slide=abs(slip)<.1&&v<.14&&abs(cross)<.2?0:slip+dt*lateral
+    c.vx=s*speed+b*slide;c.vz=b*speed-s*slide
+    c.pitchRate+=tireAccel*cg*dt/Ip
+    c.rollRate+=lateral*cg*dt/Ir
+   }
+   const x=c.x+c.vx*dt,z=c.z+c.vz*dt
+   const normal=hit(x,z,c.a+c.yaw*dt)
    if(normal){
     const [nx,nz]=normal,impact=min(0,c.vx*nx+c.vz*nz)
     c.vx=(c.vx-1.28*impact*nx)*.8;c.vz=(c.vz-1.28*impact*nz)*.8
     if(impact< -3)c.crash=.22
     c.yaw=0
-   }else{c.x=x;c.z=z;c.a=a}
-   // Spring travel, gravity beyond the crest, and damped load transfer.
-   c.vy+=dt*(loaded?190*(bed-c.y)-19*c.vy:-9.81)
+   }else{c.x=x;c.z=z}
    c.y+=dt*c.vy
-   if(c.y<bed-.10){c.y=bed-.10;c.vy=max(0,c.vy)}
-   c.pitch+=(grade+clamp((speed-f)*.45,-.07,.045)-c.pitch)*(1-exp(-dt*9))
-   c.roll+=(cross-clamp(c.yaw*f*.006,-.13,.13)-c.roll)*(1-exp(-dt*9))
+   const turn=c.yaw*dt,ct=cos(turn),st=sin(turn)
+   for(const axis of [R,U,F]){
+    const x=axis[0],z=axis[2]
+    axis[0]=ct*x+st*z;axis[2]=ct*z-st*x
+   }
+   c.pitchRate=clamp(c.pitchRate,-10,10);c.rollRate=clamp(c.rollRate,-14,14)
+   rotate(F,U,c.pitchRate*dt);rotate(R,U,c.rollRate*dt)
+   if(hypot(F[0],F[2])>.01)c.a=atan2(F[0],F[2])
+   const scraping=bodyContact(c,dt)
+   c.overturned=U[1]<.28
+   c.airTime=load||scraping?0:c.airTime+dt
    c.speed=c.vx*sin(c.a)+c.vz*cos(c.a);c.spin+=dt*c.speed/.34
    c.label=e?.name||(e?e.dirt?'Ґрунтова дорога':'Дорога':'Бездоріжжя')
   }
   function advance(delta,input,weather=1){
    car.clock+=clamp(delta,0,.18)
-   while(car.clock>=1/90){step(1/90,input,weather);car.clock-=1/90}
+   while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
   }
-  return {car,spawn,advance,ground,contact}
+  return {car,spawn,advance,ground,contact,hit,cg}
  }
  return {create}
 })()

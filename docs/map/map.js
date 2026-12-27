@@ -7022,6 +7022,7 @@ async function startCar(x=pivotX-hx,z=pivotZ-hz){
  browse=true;recovering=false;resetBody(0);release();clearCarInput();navUI();driveStep(0)
 }
 function takeRoad(w){
+ if(w.motor.car.overturned||w.motor.car.airTime>.08)return
  const {x,z,a:heading}=w.motor.car
  const nodes=new Map()
  function node(p){
@@ -7029,7 +7030,7 @@ function takeRoad(w){
   if(!nodes.has(k))nodes.set(k,{x:p[0],z:p[1],out:[]})
   return nodes.get(k)
  }
- let best=Infinity,edge,at
+ let best=Infinity,edge,at,nearest
  village.roads.forEach(([width,line],i)=>{
   if(width<2.8)return
   line=village.driveLines?.[i]||line
@@ -7039,13 +7040,16 @@ function takeRoad(w){
    const e={a,b,len,i,angle:Math.atan2(dx,dz)},r={a:b,b:a,len,i,angle:Math.atan2(-dx,-dz),rev:e}
    e.rev=r;a.out.push(e);b.out.push(r)
    const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(len*len),0,1),d=hypot(x-a.x-t*dx,z-a.z-t*dz)
-   if(d<best){best=d;edge=e;at=t*len}
+   // At junctions prefer the outgoing road aligned with the current car.
+   const alignment=cos(e.angle-heading)
+   const score=d+3*(1-abs(alignment))+((alignment>=0?1-t:t)*len<.45?1.5:0)
+   if(score<best){best=score;nearest=d;edge=e;at=t*len}
   }
  })
  if(!edge)return
- if(best>12){w.message='Під’їдьте ближче до дороги';w.until=performance.now()+2500;return}
+ if(nearest>12){w.message='Під’їдьте ближче до дороги';w.until=performance.now()+2500;return}
  if(cos(edge.angle-heading)<0){edge=edge.rev;at=edge.len-at}
- Object.assign(w,{edge,at,heading:edge.angle,choice:0,auto:true,speed:max(0,w.motor.car.speed),until:0})
+ Object.assign(w,{edge,at,choice:0,auto:true,speed:max(0,w.motor.car.speed),until:0})
 }
 function angleDiff(t){return Math.atan2(sin(t),cos(t))}
 function turnExit(e,choice){
@@ -7069,31 +7073,74 @@ function nextRoad(e,choice){
  }
  return result
 }
-// Route following uses the same road graph and transfers velocity to the
-// free-driving body at the instant the driver takes over.
-function pilot(w,dt){
+// Follow the route with steering and pedal inputs. The motor owns the pose.
+function pilot(w,dt,grip){
  let e=w.edge
  const car=w.motor.car
- w.speed+=clamp(w.target/3.6-w.speed,-6*dt,3*dt)
- w.at+=w.speed*dt
- while(w.at>=e.len){
+ const along=edge=>(car.x-edge.a.x)*sin(edge.angle)+(car.z-edge.a.z)*cos(edge.angle)
+ w.at=along(e)
+ for(let i=0;i<16&&w.at>=e.len-.45;i++){
   const next=nextRoad(e,w.choice)
-  if(!next){w.at=e.len;w.speed=0;w.auto=false;w.message='Кінець дороги';w.until=performance.now()+2300;break}
+  if(!next)break
   if(turnExit(e,w.choice))w.choice=0
-  w.at-=e.len;e=w.edge=next
+  e=w.edge=next;w.at=along(e)
  }
- const t=w.at/e.len
- car.x=e.a.x+(e.b.x-e.a.x)*t;car.z=e.a.z+(e.b.z-e.a.z)*t
- const h=w.motor.ground(car.x,car.z)
- const n=nextRoad(e,w.choice)
- const aim=e.angle+(n?angleDiff(n.angle-e.angle)*.48*clamp(1-(e.len-w.at)/5):0)
- const delta=angleDiff(aim-w.heading)
- w.heading+=delta*(1-Math.exp(-dt*8))
- car.steer=clamp(delta*3,-1,1)
- car.a=w.heading;car.speed=w.speed;car.vx=w.speed*sin(car.a);car.vz=w.speed*cos(car.a)
- car.vy=car.roll=car.yaw=car.crash=0;car.y=h
- const grade=(w.motor.ground(car.x+sin(car.a),car.z+cos(car.a))-w.motor.ground(car.x-sin(car.a),car.z-cos(car.a)))*.5
- car.pitch+=(clamp(grade,-.22,.22)-car.pitch)*(1-Math.exp(-dt*7))
+ const v=max(0,car.speed),look=clamp(3+v*.51,3,11)
+ let path=e,at=w.at+look,target=w.target/3.6,dist=e.len-w.at
+ // Brake before junctions, tight bends and dead ends.
+ for(let i=0;i<40&&dist<65;i++){
+  const next=nextRoad(path,w.choice)
+  const bend=next?abs(angleDiff(next.angle-path.angle)):Math.PI
+  const safe=next?min(target,Math.sqrt(3.1*grip*max(2.8,look/(2*sin(bend/2)||.001)))):0
+  target=min(target,Math.sqrt(safe*safe+5.6*grip*max(0,dist-(next?2:1))))
+  if(!next)break
+  dist+=next.len;path=next
+ }
+ path=e
+ for(let i=0;i<20&&at>path.len;i++){
+  const next=nextRoad(path,w.choice)
+  if(!next)break
+  at-=path.len;path=next
+ }
+ const t=clamp(at/path.len,0,1)
+ const dx=path.a.x+(path.b.x-path.a.x)*t-car.x,dz=path.a.z+(path.b.z-path.a.z)*t-car.z
+ const delta=angleDiff(Math.atan2(dx,dz)-car.a)
+ const steer=clamp(Math.atan(4.96*sin(delta)/max(2,hypot(dx,dz)))/(.075+.55/(1+.021*v*v)),-1,1)
+ if(abs(delta)>.48)target=min(target,3.8)
+ if(abs(delta)>1.05&&v<.5&&car.U[1]<.96){
+  w.auto=false;w.message='Вирівняйте авто на дорозі';w.until=performance.now()+2300;return
+ }
+ // Preview sharp changes in grade with samples one wheelbase apart.
+ const ahead=d=>w.motor.ground(car.x+d*sin(car.a),car.z+d*cos(car.a))
+ let previous=ahead(-2.5),here=ahead(0)
+ for(let d=2.5;d<7+v*v/(7*grip);d+=2.5){
+  const h=ahead(d),bend=abs(h-2*here+previous)
+  if(bend>.24)target=min(target,Math.sqrt(14/bend+5*grip*max(0,d-5)))
+  previous=here;here=h
+ }
+ // Check the predicted braking path against building footprints.
+ const stopping=v*v/(9*grip)+1.5
+ let blocked=false
+ for(let d=.25;d<=stopping;d+=.5){
+  const a=car.a+car.yaw*d/max(v,2)
+  if(w.motor.hit(car.x+d*sin((a+car.a)/2),car.z+d*cos((a+car.a)/2),a)){
+   target=min(target,Math.sqrt(7*grip*max(0,d-1)))
+   blocked=true;break
+  }
+ }
+ const accel=clamp((target-car.speed)*2.5+.32+.002*v*v,-7*grip,3.6*grip)
+ car.stopping=accel<-.2;car.powered=accel>0
+ w.motor.advance(dt,{steer,accel,hold:target===0&&v<.35},grip)
+ w.speed=car.speed
+ if(car.overturned||car.crash>0||hypot(dx,dz)>look+13){
+  w.auto=false;w.choice=0;return
+ }
+ if(blocked&&v<.35&&target===0){
+  w.auto=false;w.message='Перешкода попереду';w.until=performance.now()+2300;return
+ }
+ if(!nextRoad(e,w.choice)&&e.len-w.at<1.3&&v<.45){
+  w.auto=false;w.message='Кінець дороги';w.until=performance.now()+2300
+ }
  let r=e,d=e.len-w.at
  for(let j=0;j<300&&d<2500;j++){
   if(r.b.out.length===1||(w.choice?turnExit(r,w.choice):r.b.out.length>2))break
@@ -7107,9 +7154,9 @@ function driveStep(dt){
  const input={gas:false,stop:false,hand:false,left:false,right:false}
  for(const key of pedals.values())input[key]=true
  car.stopping=input.stop;car.powered=input.gas||w.auto
- if(w.auto)pilot(w,dt)
+ const grip=!climate.enabled?1:climate.weather===3?.47:climate.weather===4?.72:climate.season===3?.64:1
+ if(w.auto)pilot(w,dt,grip)
  else{
-  const grip=!climate.enabled?1:climate.weather===3?.47:climate.weather===4?.72:climate.season===3?.64:1
   w.motor.advance(dt,input,grip)
   w.speed=car.speed
  }
@@ -7117,11 +7164,14 @@ function driveStep(dt){
   w.turn*=Math.exp(-dt*5)
   w.pitch=.135+(w.pitch-.135)*Math.exp(-dt*5)
  }
- X=hx+car.x-.32*cos(car.a);Z=hz+car.z+.32*sin(car.a)
- Y=car.y+1.19+car.crash*.052*sin(performance.now()*.065)
- bearing=car.a+w.turn;tilt=w.pitch-car.pitch*cos(w.turn)-car.roll*sin(w.turn);levelCamera()
- const speed=Math.round(abs(car.speed)*3.6)
- const label=performance.now()<w.until?w.message:car.label||'На дорозі'
+ // Rotate the seat offset with the shell, including when resting on the roof.
+ const eye=1.19-w.motor.cg+car.crash*.052*sin(performance.now()*.065)
+ X=hx+car.x-.32*car.R[0]+eye*car.U[0]
+ Y=car.y+w.motor.cg-.32*car.R[1]+eye*car.U[1]
+ Z=hz+car.z-.32*car.R[2]+eye*car.U[2]
+ bearing=car.a+w.turn;tilt=w.pitch;levelCamera()
+ const speed=Math.round(hypot(car.vx,car.vz)*3.6)
+ const label=car.airTime>.1?'У повітрі':car.overturned?'На дорогу ↻':performance.now()<w.until?w.message:car.label||'На дорозі'
  if(w.label!==label){ui('driveInfo').textContent=label;w.label=label}
  const value=(car.speed<-.15?'R  ':'')+speed
  if(w.reading!==value){ui('limitCar').textContent=value;w.reading=value}
@@ -9403,15 +9453,19 @@ function loop(now){
  const camera=browse?shiftAngle-tilt:angle*Math.PI/180+shake
  const F=orient([0,sin(camera),-cos(camera)]),R=orient([1,0,0]),B=orient([0,cos(camera),sin(camera)])
  if(walk?.car){
-  const roll=walk.motor.car.roll*cos(walk.turn)-walk.motor.car.pitch*sin(walk.turn)
+  const car=walk.motor.car,ct=cos(walk.turn),st=sin(walk.turn)
+  const cp=cos(walk.pitch),sp=sin(walk.pitch)
   for(let i=0;i<3;i++){
-   const r=R[i],b=B[i]
-   R[i]=r*cos(roll)+b*sin(roll);B[i]=b*cos(roll)-r*sin(roll)
+   const front=car.F[i]*ct+car.R[i]*st
+   R[i]=car.R[i]*ct-car.F[i]*st
+   F[i]=front*cp-car.U[i]*sp
+   B[i]=car.U[i]*cp+front*sp
   }
  }
  let state=[walk?.car?walk.motor.car.steer:0,compactGPU&&now-lastMotion<240,scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
 
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
+ if(walk?.car)state+='|'+F.join(',')+'|'+R.join(',')
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
  if(state===prev)return
  engine.enableEffect(fx)
