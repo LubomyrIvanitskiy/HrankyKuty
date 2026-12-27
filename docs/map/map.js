@@ -2834,6 +2834,7 @@ function detailBlock(items){
    continue
   }
   if(item.ridge){
+   if(leafless)continue
    const [x,z,dx,dz,t]=item.ridge,len=hypot(dx,dz),n=Math.ceil(len/4)
    const q=hash(floor(x*7),floor(z*9))
    const tall=t===4,H=tall?2.2:.46+.095*t
@@ -2878,6 +2879,7 @@ function detailBlock(items){
    continue
   }
   if(item.margin){
+   if(leafless)continue
    const [x,z,dx,dz]=item.margin,len=hypot(dx,dz),n=Math.ceil(len/.92)
    let last
    for(let k=0;k<=n;k++){
@@ -2969,7 +2971,8 @@ function drawClose(){
    if(builds>=2){prev='';continue}
    t=detailBlock(items);nearbyDetail.set(id,t);builds++
   }
-  t.used=generation;bind(t.b);triangles(0,t.n)
+  t.used=generation
+  if(t.n){bind(t.b);triangles(0,t.n)}
  }
  for(const [id,t] of nearbyDetail)if(generation-t.used>15){freeBuffer(t.b);nearbyDetail.delete(id)}
 }
@@ -4246,7 +4249,7 @@ function buildVillage(only=-1,source=false){
    const dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)||1
    const breadth=half*(.94+.11*noise(x*.12,z*.12))
    const row=[-half-1.9,-breadth,breadth,half+1.9].map(k=>[x+k*dz/l,z-k*dx/l,h])
-   if(j%2===0)for(const sign of [-1,1]){
+   if(!leafless&&j%2===0)for(const sign of [-1,1]){
     const start=sign<0?0:3,end=sign<0?1:2
     const outer=row[start],inner=row[end]
     const wet=hash(floor(x),floor(z)+sign)
@@ -4265,7 +4268,7 @@ function buildVillage(only=-1,source=false){
     else{
      const outer=p===row[0]||p===row[3]||p===last[0]||p===last[3]
      const y=outer?max(elevation(p[2])+.08,ground(p)+.032):elevation(p[2])-.07
-     v.push(p[0],y,p[1],...(outer?[.267,.356,.142]:[.213,.172,.101]),2.25)
+     v.push(p[0],y,p[1],...(outer?(leafless?[.63,.64,.62]:[.267,.356,.142]):[.213,.172,.101]),2.25)
     }
    }
    last=row
@@ -4545,7 +4548,7 @@ function buildVillage(only=-1,source=false){
     block([u,bz-1.27],[u,bz+1.27],.063,h+.43,h+.51,[.405,.2,.13])
    }
    for(let j=0;j<3;j++)block([bx+.31,bz-1.27],[bx+.31,bz+1.27],.048,h+.55+j*.16,h+.68+j*.16,[.43,.224,.137])
-   for(let j=0;j<17;j++){
+   if(!leafless)for(let j=0;j<17;j++){
     const p=[206+.50*j,z+side*(2.45+.12*sin(j))],h=ground(p)
     if(side<0&&j<4)continue
     for(let k=0;k<6;k++){
@@ -4788,14 +4791,14 @@ function buildVillage(only=-1,source=false){
     for(const x of [465.85,469])post([x,z],.043,ground([x,z])-.1,vineH,darkIron)
     link([465.85,z,vineH],[469,z,vineH],.053,darkIron)
    }
-   for(let k=0;k<105;k++){
+   if(!leafless)for(let k=0;k<105;k++){
     const x=465.92+3.1*hash(k,2),z=-179.52+2.27*hash(k,9),h=vineH+.28*hash(k,5)
     for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])v.push(x,h,z,a,b,.78+.35*hash(k,7),-10.49)
    }
    const tree=[469.47,-173.5],y=ground(tree)
    post(tree,.117,y-.2,y+3.17,[.31,.23,.16])
    orchard(v,...tree,y,6.6,1.39,.72)
-   for(let j=0;j<470;j++){
+   if(!leafless)for(let j=0;j<470;j++){
     const x=451+hash(j,62)*21,z=-225+hash(j,82)*12,h=ground([x,z]),r=.14+.32*hash(11,j)
     for(const dx of [-1,1])for(const [u,y] of [[0,0],[.05,.61],[.13,1]])point([x+dx*u,z+y*.06],h+r*y,[.23,.37,.095])
     const col=j%6?[.96,.945,.83]:[.92,.73,.21]
@@ -5240,7 +5243,7 @@ function buildVillage(only=-1,source=false){
      for(let j=0;j<2;j++){
       const a=P(1.8+j*2.34,4.64),h=ground(a)
       post(a,.084,h-.1,h+2.4,[.27,.18,.112])
-      for(let k=0;k<78;k++){
+      if(!leafless)for(let k=0;k<78;k++){
        const r=1-k/83,f=k*2.4,x=a[0]+r*.67*cos(f),z=a[1]+r*.67*sin(f)
        for(const [u,w] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])v.push(x,h+.54+k*.036,z,u,w,.59+.27*hash(k,j),-10.21-.32*r)
       }
@@ -5255,7 +5258,7 @@ function buildVillage(only=-1,source=false){
       const p=P(u,6.08),h=ground(p)
       solid(P(u,6.08),P(u+.394,6.08),.039,h-.15,h+1.59,[.46,.11,.17])
      }
-     for(let j=0;j<12;j++){
+     if(!leafless)for(let j=0;j<12;j++){
       const p=P(10.12+.52*hash(j,12),.5+2.25*hash(j,2)),h=ground(p)
       post(p,.019,h,h+1.25,[.12,.28,.1])
       for(let t=0;t<4;t++)post([p[0]+.18*sin(t*2),p[1]+.18*cos(t*2)],.122,h+.31*t,h+.31*t+.28,[.2,.36,.125])
@@ -8340,7 +8343,7 @@ function furnishVillage(base){
   if(!clear(p,2.5))return
   const [x,z]=p,h=4+hash(id,33)*3
   orchard(v,x,z,ground(x,z)-.25,h,h*.43,hash(id,80))
-  occupied.push([x,z,2.6]);stroke(p,[x+sunX*h*.83,z+sunZ*h*.83],h*.55,1)
+  occupied.push([x,z,2.6]);stroke(p,[x+sunX*h*.83,z+sunZ*h*.83],h*(leafless?.055:.55),1)
  }
  // The texture's unused alpha channel carries ground cover only.
  for(const poly of lots){
@@ -8431,7 +8434,7 @@ function furnishVillage(base){
   }
  }
  // Tufts along the court margins, in the same static village mesh.
- for(const {id,P} of yards){
+ if(!leafless)for(const {id,P} of yards){
   for(let j=0;j<52;j++){
    const u=(j%2?1:-1)*(6.2+hash(id,j+211)*4)
    const w=hash(id,j+458)*18-8
