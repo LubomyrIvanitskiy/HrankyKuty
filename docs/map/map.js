@@ -2849,6 +2849,7 @@ function detailBlock(items){
   }
   if(item.herb){
    const [x,z,kind]=item.herb,rush=kind===0,shrub=kind===2,q=hash(x,z),n=kind===3?11:shrub?6:rush?7:4
+   if(shrub&&window.KutyHomes?.inDrive?.(x,z))continue
    const h=level([x,z]),height=kind===3?.24+.51*q:shrub?1.05+1.1*q:rush?.86+.78*q:.38+.58*q
    if(leafless){
     if(shrub)bareTree(v,x,z,h,height,.86,q,true)

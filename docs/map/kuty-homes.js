@@ -224,6 +224,17 @@ globalThis.KutyHomes=(()=>{
  // 00:42–49. The green double gate follows the light gate around the bend.
  const greenA=[150.708,-118.588],greenB=[153.65,-120.731],stoneEnd=[156.4,-122.73],ironEnd=[165.213,-128.889]
  const bend=[145.633,-114.889]
+ // Separate the vegetable plot from the approach to the stable (39118).
+ const frontageFrame=frame(stoneEnd,ironEnd,0)
+ const yardPoint=frontageFrame.pos
+ const gateStart=4.55,gateWidth=3.48,gateEnd=gateStart+gateWidth
+ const divider=[yardPoint(gateStart,0),yardPoint(3.33,6),yardPoint(2.88,11.6),yardPoint(2.43,20.15)]
+ const stableGate=[divider[0],yardPoint(gateEnd,0)]
+ function inDrive(x,z){
+  const a=x-stoneEnd[0],b=z-stoneEnd[1],{u,w}=frontageFrame
+  const d=b*u-a*w
+  return d>=-5&&d<3&&Math.abs(a*u+b*w-(gateStart+gateWidth/2))<2.35
+ }
  const orchardLine=[[limit,-9.98],[17.8,-10.12],[22,-9.94],[gateTo,-10.16],
   [27.4,-18.7],[29.1,-27.3],[22,-29.6],[15.4,-27.3],[13.3,-16.5],[limit,-9.98]]
  const spring=at(21.15,-20.6)
@@ -331,6 +342,23 @@ globalThis.KutyHomes=(()=>{
    }
    return pts
   }
+  // Match the two leaves at the verge, narrowing to the existing stall door.
+  const stablePad=courts?.pads?.[courts.footways?.[262]]
+  if(stablePad){
+   const middle=gateStart+gateWidth/2
+   const rows=[[-4.22,middle,1.62],[0,middle,1.62],[2.7,5.39,1.14],[6.6,4.89,1.03],[9.48,4.55,.98]]
+   const pts=[]
+   for(let i=1;i<rows.length;i++){
+    const [d,t,r]=rows[i-1],[D,T,R]=rows[i],n=Math.ceil(D-d)
+    function pt(j,side){
+     const f=j/n
+     return yardPoint(t+(T-t)*f+side*(r+(R-r)*f),d+(D-d)*f)
+    }
+    for(let j=0;j<n;j++)pts.push(pt(j,-1),pt(j,1),pt(j+1,-1),pt(j+1,-1),pt(j,1),pt(j+1,1))
+   }
+   pts.push(...path([yardPoint(4.55,9.48),[167.25,-118.6]].map(local),.64))
+   stablePad[2]=pts
+  }
   const entry=(gateFrom+gateTo)/2
   if(courts?.doors?.[925]===4){
    courts.doors[925]=0
@@ -374,7 +402,11 @@ globalThis.KutyHomes=(()=>{
    stableGates.add(greenGate[0])
    streets.fronts=streets.fronts.filter(([[x,z]])=>!(x===150.708&&z===-118.588||x===147.522&&z===-116.266||x===153.65&&z===-120.731))
    line(streets.fronts,[last,local(bend),local(greenA)])
-   line(streets.fronts,[local(greenB),local(stoneEnd),local(ironEnd)])
+   line(streets.fronts,[local(greenB),local(stoneEnd),local(stableGate[0])])
+   line(streets.fronts,[local(stableGate[1]),local(ironEnd)])
+   line(streets.fronts,divider.map(local))
+   extra.add(stableGate[0])
+   streets.gates.push(stableGate)
   }
   line(streets.fronts,orchardLine)
   const index=streets.aprons.findIndex(p=>p[0][0]===116.4&&p[0][1]===-90.57)
@@ -488,19 +520,47 @@ globalThis.KutyHomes=(()=>{
   fence(bend,greenA,2,true,false)
   fence(greenA,greenB,2,true,false)
   fence(greenB,stoneEnd,2,false,true)
-  // The stone piers stop at the previous plot. Thin, worn bars beyond.
-  {
-   const {pos,bar,quad,box,len}=frame(stoneEnd,ironEnd,0,v)
-   const rust=[.218,.177,.144]
+  // Retain the uneven bars on either side of a distinct two-leaf iron gate.
+  const rust=[.218,.177,.144]
+  function worn(a,b,n){
+   const {pos,bar,quad,box,len}=frame(a,b,0,v)
    const pt=(x,h)=>[x,level(pos(x,0))+h,0]
-   for(let j=0;j<4;j++){
-    const a=j*len/4,b=(j+1)*len/4,y=pt(b,0)[1]
-    box(b,0,.038,.038,y-.23,y+1.24+.055*sin(j*3),rust)
-    for(const h of [.22,.91])bar(pt(a,h),pt(b,h-.034),.022,metal)
+   for(let j=0;j<n;j++){
+    const l=j*len/n,r=(j+1)*len/n,y=pt(r,0)[1]
+    if(j<n-1||b===ironEnd)box(r,0,.038,.038,y-.23,y+1.24+.055*sin(j*3),rust)
+    for(const h of [.22,.91])bar(pt(l,h),pt(r,h-.034),.022,metal)
     for(let i=1;i<13;i++){
-     const x=a+(b-a)*i/13,t=x+.047*sin(42*x),h=1.08+.061*cos(x*12)
+     const x=l+(r-l)*i/13,t=x+.047*sin(42*x),h=1.08+.061*cos(x*12)
      quad(pt(x-.012,.066),pt(x+.012,.066),pt(t+.012,h),pt(t-.012,h),shade(rust,.84+.16*sin(i)))
     }
+   }
+  }
+  worn(stoneEnd,stableGate[0],2)
+  worn(stableGate[1],ironEnd,1)
+  {
+   const {pos,bar,box,quad,len}=frame(...stableGate,0,v)
+   const pt=(x,h)=>[x,level(pos(x,0))+h,0]
+   for(const side of [1,-1]){
+    const post=side===1?0:len,y=pt(post,0)[1]
+    box(post,0,.067,.067,y-.33,y+1.36,metal)
+    const a=post+side*.09,b=len/2-side*.024
+    for(const h of [.12,1.17])bar(pt(a,h),pt(b,h),.032,metal)
+    bar(pt(a,.13),pt(b,1.16),.024,rust)
+    for(let i=0;i<=10;i++){
+     const x=a+(b-a)*i/10,r=i===0||i===10?.023:.012
+     quad(pt(x-r,.12),pt(x+r,.12),pt(x+r,1.17),pt(x-r,1.17),metal)
+    }
+   }
+  }
+  // Low wire fence running inland from the garden-side gatepost.
+  for(let i=1;i<divider.length;i++){
+   const {pos,bar,box,len}=frame(divider[i-1],divider[i],0,v)
+   const n=Math.ceil(len/2.5)
+   const pt=(x,h)=>[x,level(pos(x,0))+h,0]
+   for(let j=1;j<=n;j++){
+    const x=len*j/n,y=pt(x,0)[1]
+    box(x,0,.037,.037,y-.21,y+.99,rust)
+    for(const h of [.16,.49,.87])bar(pt(x-len/n,h),pt(x,h),.016,metal)
    }
   }
   const brick=[.829,.812,.751],wood=[.322,.25,.18]
@@ -739,5 +799,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()

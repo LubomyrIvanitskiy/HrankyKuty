@@ -200,3 +200,25 @@ check(yardMesh)
 assert.ok(yardMesh.length/21<1600)
 assert.ok(!blocked({walls:[]},157.8,-131.8))
 console.log('Stable footprint, stone boundary, well and cellar OK')
+const driveGate=enclosure.gates.at(-1)
+const gap=([x,z],[a,b])=>hypot(x-a,z-b)
+assert.ok(gap(boundary[2],driveGate[0])<1e-6)
+assert.ok(Math.abs(gap(...driveGate)-3.48)<1e-6)
+assert.ok(KutyHomes.extra.has(driveGate[0]))
+const gardenFence=enclosure.fronts.find(f=>f.length===4&&gap(f[0],driveGate[0])<1e-6)
+assert.ok(gardenFence)
+const gatePads={pads:[[3,0,[]]],footways:{262:0},doors:{}}
+KutyHomes.align(null,gatePads)
+const approach=gatePads.pads[0][2]
+assert.ok(approach.length%3===0&&approach.flat().every(Number.isFinite))
+for(const post of driveGate){
+ assert.ok(KutyHomes.inDrive(...post))
+ assert.ok(approach.some(p=>Math.abs(gap(p,post)-.12)<1e-6))
+}
+for(let i=1;i<gardenFence.length;i++){
+ const [x,z]=gardenFence[i-1],[a,b]=gardenFence[i]
+ const side=([u,v])=>(a-x)*(v-z)-(b-z)*(u-x)
+ for(const point of [KutyHomes.stableWell,KutyHomes.cellar])
+  assert.ok(side(point)*side([167.25,-118.6])<0)
+}
+console.log('Stable gate, approach and garden divider OK')
