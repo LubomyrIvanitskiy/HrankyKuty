@@ -225,14 +225,16 @@ globalThis.KutyHomes=(()=>{
    }
   }
  }
- // 00:25 and 00:28. Start at the last white post rather than the drive.
- // Use the original ~12.7 x 8.5 m rectangle, leaving clearance to No. 685.
- const far=limit+12.68,frontDepth=-.42,rearDepth=frontDepth+8.5
- const entrance=((gateFrom+gateTo)/2-limit)/(far-limit)
+ // Wall 0 faces the road. Keep the doorway at the same fraction of that wall.
+ const entrance=.826
+ let doorstep
  function rectangle(data,pitchedRoof){
-  const corners=[[limit,frontDepth],[far,frontDepth],[far,rearDepth],[limit,rearDepth]].map(([t,d])=>at(t,d))
-  data.houses[925][0]=[corners[0],corners[3],corners[2],corners[1]]
-  const outline=corners.map(p=>[...p,0])
+  // Keep all four original hranky.json corners, reversing only the winding
+  // for the facade and roof builder. The gate does not determine the footprint.
+  const [a,b,c,d]=data.houses[925][0]
+  const outline=[a,d,c,b].map(([x,z])=>[x,z,0])
+  const x=a[0]+(d[0]-a[0])*entrance-start[0],z=a[1]+(d[1]-a[1])*entrance-start[1]
+  doorstep=[x*u+z*w,z*u-x*w]
   const [,nodes,faces]=pitchedRoof([4,outline],1,'half')
   data.forms[925]=[4,[...outline,...nodes.slice(4)],faces.map(i=>i<4?(i+1)%4:i)]
   data.pitches[925]=[1,'half',1]
@@ -271,7 +273,7 @@ globalThis.KutyHomes=(()=>{
    courts.doors[925]=0
    courts.offsets[925]=entrance
    const pad=id=>courts.pads[courts.footways[id]]
-   if(pad(925))pad(925)[2]=path([[entry,frontDepth],[entry,curb]],.6)
+   if(pad(925)&&doorstep)pad(925)[2]=path([doorstep,[entry,curb]],.6)
    if(pad(684))pad(684)[2]=path([[16.1,12.9],[15.4,9.25],[12.65,9.25],[12.65,-1.46],[entry,-1.46]],.43)
   }
   if(!streets)return

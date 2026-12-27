@@ -109,14 +109,15 @@ const village={houses:{925:[[[121,-92.1],[123.9,-84.1],[135.9,-88.5],[132.9,-96.
 const src=require('node:fs').readFileSync(__dirname+'/../docs/map/map.js','utf8')
 const {hypot,min}=Math
 const pitched=eval('('+src.slice(src.indexOf('function pitchedRoof('),src.indexOf('// Hall memorial.')).trim()+')')
+const original=village.houses[925][0].map(p=>p.slice())
 KutyHomes.rectangle(village,pitched)
 const [n,points,faces]=village.forms[925]
 assert.equal(n,4)
 assert.equal(village.wings[925],undefined)
 assert.deepEqual(village.pitches[925],[1,'half',1])
 assert.ok(faces.every(i=>points[i]))
-for(const i of [0,3])assert.ok(Math.abs(station(points[i])-station(wall[0]))<1e-5)
-assert.ok(station(points[1])>station(darkGate[0]))
+assert.deepEqual(village.houses[925][0],original)
+assert.deepEqual(points.slice(0,4).map(p=>p.slice(0,2)),[0,3,2,1].map(i=>original[i]))
 const shell=[],detail=[],windows=[]
 KutyHomes.house(925,points.slice(0,4),273,269,shell,detail,()=>1,windows)
 check(shell);check(detail)
@@ -126,10 +127,16 @@ KutyHomes.align(null,access)
 const frontDoor=windows.find(o=>o.kind==='door')
 assert.equal(frontDoor.wall,access.doors[925])
 assert.equal(frontDoor.t,access.offsets[925])
-const [nearCorner,farCorner]=points.map(station)
-assert.ok(Math.abs(nearCorner+(farCorner-nearCorner)*frontDoor.t-darkGate.map(station).reduce((a,b)=>(a+b)/2))<1e-6)
-for(const p of access.pads[1][2]){
- const depth=(p[1]+75.24)*u-(p[0]-106.384)*w
- assert.ok(station(p)<nearCorner||depth<-.42||depth>8.08)
+for(const [x,z] of original)assert.ok(shell.some((v,i)=>i%7===0&&hypot(v-x,shell[i+2]-z)<1e-6))
+const walk=access.pads[0][2]
+for(const j of [0,1]){
+ const door=points[0][j]+frontDoor.t*(points[1][j]-points[0][j])
+ assert.ok(Math.abs((walk[0][j]+walk[2][j])/2-door)<1e-6)
+ assert.ok(Math.abs((walk.at(-5)[j]+walk.at(-1)[j]-darkGate[0][j]-darkGate[1][j])/2)<1e-6)
 }
-console.log('Gable at the last white pillar, gate aligned with door, clear path to rear yard')
+// The path to the rear yard must stay outside all four walls.
+for(const [x,z] of access.pads[1][2])assert.ok(original.some(([a,b],i)=>{
+ const [c,d]=original[(i+1)%4]
+ return (c-a)*(z-b)-(d-b)*(x-a)>0
+}))
+console.log('Original footprint, gable, facade and path to gate OK')
