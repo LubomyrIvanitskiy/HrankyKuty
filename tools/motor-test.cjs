@@ -47,7 +47,10 @@ assert.equal(cross(crest,15).air,0)
 const jump=cross(crest,22)
 assert(jump.air>.4&&jump.clearance>.5)
 assert(jump.c.contacts===4&&jump.c.U[1]>.99&&Math.abs(jump.c.vy)<.05)
-const bank=(x,z)=>Math.max(0,Math.min(1,x+.5))*.4*Math.max(0,Math.min(z-14,20-z))
+// Place the ramp under the right wheels of the new lane (centre x = 1.5).
+const ramp=(x,z)=>Math.max(0,Math.min(1,x-1))*Math.max(0,Math.min(z-14,20-z))
+assert(cross((x,z)=>.4*ramp(x,z),24).up<-.85)
+const bank=(x,z)=>.6*ramp(x,z)
 const flip=cross(bank,24)
 assert(flip.up<-.85&&flip.c.overturned)
 assert(flip.m.spawn(flip.c.x,flip.c.z,flip.c.a))
@@ -59,3 +62,28 @@ flat.run(240,{gas:true})
 flat.run(120,{gas:true,right:true})
 assert(flat.car.U[1]>.95)
 console.log('crest, ballistic flight, landing, rollover, recovery and flat turn OK')
+
+// Collision envelope: a wall just outside the side panel clears the car.
+const wall=drive([[[.825,5],[2,5],[2,15],[.825,15]]])
+assert(!wall.hit(-.001,10,0))
+assert(wall.hit(.001,10,0))
+for(const width of [2.6,3,4.6,6]){
+ const m=VillageMotor.create({roads:[[width,[[0,-200],[0,400]]]],footprints:[],terrain:()=>0,roadHeight:()=>0})
+ assert(m.spawn(0,0,0))
+ const x=m.car.x
+ assert(x>0&&x+.825<=width/2-(width>=4.6?.325:.35)+1e-8)
+ assert(m.spawn(0,0,Math.PI))
+ assert(Math.abs(m.car.x+x)<1e-8)
+ if(width>=4.6)assert(x-m.car.x>1.65)
+}
+for(const slope of [.1,.15])for(let v=10;v<=30;v+=2)for(const right of [true,false]){
+ const h=x=>slope*x
+ const m=VillageMotor.create({roads:[[4.6,[[0,-200],[0,400]]]],footprints:[],terrain:h,roadHeight:h})
+ assert(m.spawn(0,0,0))
+ m.car.vz=v
+ for(let i=0;i<360;i++){
+  m.advance(1/120,{gas:true,right,left:!right})
+  assert(m.car.U[1]>.9)
+ }
+}
+console.log('body width, right-hand lanes and 44 cross-slope turns OK')

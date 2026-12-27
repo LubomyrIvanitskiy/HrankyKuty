@@ -7037,7 +7037,8 @@ function takeRoad(w){
   for(let j=1;j<line.length;j++){
    const a=node(line[j-1]),b=node(line[j]),dx=b.x-a.x,dz=b.z-a.z,len=hypot(dx,dz)
    if(len<.1||a.out.some(e=>e.b===b))continue
-   const e={a,b,len,i,angle:Math.atan2(dx,dz)},r={a:b,b:a,len,i,angle:Math.atan2(-dx,-dz),rev:e}
+   const offset=w.motor.laneOffset(width)
+   const e={a,b,len,i,offset,angle:Math.atan2(dx,dz)},r={a:b,b:a,len,i,offset,angle:Math.atan2(-dx,-dz),rev:e}
    e.rev=r;a.out.push(e);b.out.push(r)
    const t=clamp(((x-a.x)*dx+(z-a.z)*dz)/(len*len),0,1),d=hypot(x-a.x-t*dx,z-a.z-t*dz)
    // At junctions prefer the outgoing road aligned with the current car.
@@ -7103,7 +7104,8 @@ function pilot(w,dt,grip){
   at-=path.len;path=next
  }
  const t=clamp(at/path.len,0,1)
- const dx=path.a.x+(path.b.x-path.a.x)*t-car.x,dz=path.a.z+(path.b.z-path.a.z)*t-car.z
+ const dx=path.a.x+(path.b.x-path.a.x)*t+path.offset*cos(path.angle)-car.x
+ const dz=path.a.z+(path.b.z-path.a.z)*t-path.offset*sin(path.angle)-car.z
  const delta=angleDiff(Math.atan2(dx,dz)-car.a)
  const steer=clamp(Math.atan(4.96*sin(delta)/max(2,hypot(dx,dz)))/(.075+.55/(1+.021*v*v)),-1,1)
  if(abs(delta)>.48)target=min(target,3.8)
@@ -7166,9 +7168,9 @@ function driveStep(dt){
  }
  // Rotate the seat offset with the shell, including when resting on the roof.
  const eye=1.19-w.motor.cg+car.crash*.052*sin(performance.now()*.065)
- X=hx+car.x-.32*car.R[0]+eye*car.U[0]
- Y=car.y+w.motor.cg-.32*car.R[1]+eye*car.U[1]
- Z=hz+car.z-.32*car.R[2]+eye*car.U[2]
+ X=hx+car.x-.38*car.R[0]+eye*car.U[0]
+ Y=car.y+w.motor.cg-.38*car.R[1]+eye*car.U[1]
+ Z=hz+car.z-.38*car.R[2]+eye*car.U[2]
  bearing=car.a+w.turn;tilt=w.pitch;levelCamera()
  const speed=Math.round(hypot(car.vx,car.vz)*3.6)
  const label=car.airTime>.1?'У повітрі':car.overturned?'На дорогу ↻':performance.now()<w.until?w.message:car.label||'На дорозі'
@@ -9498,7 +9500,8 @@ function loop(now){
  fx.setFloat3(U.front,...F);fx.setFloat3(U.side,...R);fx.setFloat3(U.up,...B)
  fx.setFloat(showBounds,parcelReady&&ui("bounds").checked?1:0);fx.setFloat2(groundUV,X%512,Z%512);fx.setFloat3(district,X-hx,Z-hz,Y)
  const fov=walk?.car?0:strolling?86:walk?85:browse?0:(parseInt(lensMenu.value,10)||110)
- const lens=walk?.car?clamp(W/H,1.04,1.42):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
+ // Share a rectilinear projection with the cabin. Cap horizontal FOV at 100°.
+ const lens=walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
  cardLens={F,R,B,lx:lens*H/W,ly:lens,shift}

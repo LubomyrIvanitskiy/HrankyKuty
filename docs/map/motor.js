@@ -50,7 +50,7 @@ globalThis.VillageMotor=(()=>{
    }
    return max(terrain(x,z),roadHeight(x,z)+.14)
   }
-  // Closest point on a footprint. Three overlapping discs sweep the chassis.
+  // Closest point on a footprint. Five overlapping discs sweep the chassis.
   function contact(x,z,r){
    if(abs(x)>1900-r||abs(z)>1600-r)return abs(x)>1900-r?[-Math.sign(x),0]:[0,-Math.sign(z)]
    const walls=grid.get(key(x,z))?.walls
@@ -71,20 +71,24 @@ globalThis.VillageMotor=(()=>{
    }
   }
   function hit(x,z,a){
-   for(let i=-1;i<=1;i++){
-    const h=contact(x+1.24*i*sin(a),z+1.24*i*cos(a),1.04)
+   const spacing=(2.28-halfWidth)/2
+   const dx=spacing*sin(a),dz=spacing*cos(a)
+   for(let i=-2;i<=2;i++){
+    const h=contact(x+i*dx,z+i*dz,halfWidth)
     if(h)return h
    }
   }
   // R, U and F are the chassis right, up and forward axes in map coordinates.
   // Forces and inertias below are per unit mass. y is COM height minus cg.
-  const cg=.58,half=1.24,track=.76,gravity=9.81,Ip=1.34,Ir=.41
+  const cg=.48,halfWidth=.825,half=1.24,track=.76,gravity=9.81,Ip=1.34,Ir=.41
+  // Keep 35 cm to the edge on single-track roads, centre each lane on wider ones.
+  function laneOffset(width){return width>=4.6?width/4:max(0,width/2-halfWidth-.35)}
   const wheels=[],hull=[]
   for(const x of [-track,track]){
    for(const z of [-half,half])wheels.push({x,z,h:0})
-   for(const z of [-1.84,0,1.84])hull.push([x,-.39,z])
-   for(const z of [-1.06,.86])hull.push([x*.88,.87,z])
-   for(const z of [-1.65,1.65])hull.push([x,.24,z])
+   for(const z of [-1.84,0,1.84])hull.push([x,.19-cg,z])
+   for(const z of [-1.06,.86])hull.push([x*.88,1.45-cg,z])
+   for(const z of [-1.65,1.65])hull.push([x,.82-cg,z])
   }
   const car={}
   function rotate(a,b,angle){
@@ -106,8 +110,12 @@ globalThis.VillageMotor=(()=>{
     const u=e.x+e.dx*t,v=e.z+e.dz*t
     let a=atan2(e.dx,e.dz)
     if(cos(a-facing)<0)a+=Math.PI
-    if(hit(u,v,a))continue
-    spot={x:u,z:v,y:ground(u,v),a};best=d
+    const offset=laneOffset(2*e.r)
+    for(const shift of [offset,offset*.5,0]){
+     const px=u+shift*cos(a),pz=v-shift*sin(a)
+     if(hit(px,pz,a))continue
+     spot={x:px,z:pz,y:ground(px,pz),a};best=d;break
+    }
    }
    if(!spot)return false
    const s=sin(spot.a),b=cos(spot.a)
@@ -205,7 +213,8 @@ globalThis.VillageMotor=(()=>{
     const slide=abs(slip)<.1&&v<.14&&abs(cross)<.2?0:slip+dt*lateral
     c.vx=s*speed+b*slide;c.vz=b*speed-s*slide
     c.pitchRate+=tireAccel*cg*dt/Ip
-    c.rollRate+=lateral*cg*dt/Ir
+    // Use net lateral acceleration. The tyres also counter gravity on a bank.
+    c.rollRate+=(lateral-cross*load)*cg*dt/Ir
    }
    const x=c.x+c.vx*dt,z=c.z+c.vz*dt
    const normal=hit(x,z,c.a+c.yaw*dt)
@@ -234,7 +243,7 @@ globalThis.VillageMotor=(()=>{
    car.clock+=clamp(delta,0,.18)
    while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
   }
-  return {car,spawn,advance,ground,contact,hit,cg}
+  return {car,spawn,advance,ground,contact,hit,cg,laneOffset}
  }
  return {create}
 })()
