@@ -11,30 +11,54 @@ const assert=require('node:assert/strict')
  await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort())
  await page.route('**/map/map.js?*',async route=>{
  const response=await route.fetch()
- const body=(await response.text()).replace('function stepOnFoot(){','window.aim=(kind,y)=>{const body=skyNow()[kind];window.testView(466,-176,body.az*Math.PI/180,Math.atan(y/.54)-body.el*Math.PI/180,43)};window.look=(b,t)=>{X=hx+463;Z=hz-211;Y=walkSurface(X,Z)+1.68;bearing=b;tilt=t;levelCamera();prev=""};window.testView=(x,z,b,t,r)=>{pivotX=hx+x;pivotZ=hz+z;bearing=b;tilt=t;navRange=r;placeEye();prev=""};window.info=()=>[shadowKey,depthFx.getCompilationError(),g.getError(),window.count,shadowTarget?.width,starCount,starTime,starFx?.getCompilationError(),ui("venus").textContent,ui("dipper").textContent,ui("moonPosition").textContent,ui("moonPhase").textContent,ui("moonTimes").textContent];function stepOnFoot(){').replace('shadowKey=key','window.count=(window.count||0)+1;shadowKey=key')
+ const body=(await response.text()).replace('function stepOnFoot(){',`
+ window.life={
+   choose:year=>choosePeriod(periods.findIndex(p=>p.year===year)),
+   ready:y=>dates[slot()]===y&&!!epochs.get(y)?.details.length,
+   keys:y=>epochs.get(y).details.map(h=>h.key),
+   openEditor,openHouse,closeCard,
+   data:key=>houseEdit(key)?.plan?.timeline,
+   check:()=>{const ids=new Set();for(const [k,e] of epochs)for(const h of e.details){const id=HouseTime.identity(h.key).versionId;if(ids.has(id))throw Error('duplicate '+id);ids.add(id)}return ids.size}
+ }
+ function stepOnFoot(){`)
  await route.fulfill({response,body})
  })
  await page.goto(origin+'/map/#grp',{waitUntil:'domcontentloaded',timeout:75000})
  await page.waitForSelector('body.ready',{timeout:80000})
+ async function choose(y){
+  await page.evaluate(y=>life.choose(y),y)
+  await page.waitForFunction(y=>life.ready(y),y,{timeout:25000})
+  console.log('loaded',y,await page.evaluate(()=>life.check()))
+  return page.evaluate(y=>life.keys(y),y)
+ }
+ const a=await choose(1868)
+ const index=a.findIndex(k=>k.startsWith('past-1868-1861-'))
+ assert(index>=0)
+ await page.evaluate(i=>life.openEditor(i),index)
+ const f=page.frameLocator('iframe[src*="house-editor"]')
+ await f.locator('#timeBox summary').click()
+ for(const [field,val] of [['buildingId','b893'],['yardId','y893'],['built','1840'],['source','Перевірка']]){
+  await f.locator('#life-'+field).fill(val)
+  await f.locator('#life-'+field).press('Tab')
+ }
+ await f.locator('#save').click()
+ await page.waitForFunction(k=>life.data(k)?.built===1840,a[index])
+ const b=await choose(1861)
+ assert.equal(b[index],a[index].replace('1868','1861'))
+ assert(!await page.evaluate(k=>life.data(k),b[index]))
+ await choose(1868)
+ const t=await page.evaluate(k=>life.data(k),a[index])
+ assert.equal(t.buildingId,'b893')
+ assert.equal(t.source,'Перевірка')
+ await page.evaluate(i=>life.openHouse(i),index)
+ assert(await page.locator('#houseHistory a[href="#house-893"]').count())
+ await page.evaluate(()=>life.closeCard())
+ await choose(1898)
+ await page.evaluate(()=>life.choose(0))
  await page.waitForTimeout(2000)
- const snap=async()=>{
-  const img=(await page.screenshot({type:'jpeg',quality:83,scale:'css'})).toString('base64')
-  for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
- }
- for(const [day,m] of [[23,990],[24,1260],[16,900]]){
-  await page.evaluate(({day,m})=>{
-   const d=document.getElementById('skyDate')
-   d.value='2026-12-'+day;d.dispatchEvent(new Event('change'))
-   const e=document.querySelector('#hour');e.value=m;e.dispatchEvent(new Event('input'))
-   if(day===23)window.testView(466,-176,37*Math.PI/180,.61,540)
-   else window.aim('moon',.53)
-  },{day,m})
-  await page.waitForTimeout(2800)
-  console.log('season',day,m)
-  await snap()
-  const a=await page.evaluate(()=>window.info())
-  assert(a[1]===''&&a[2]===0)
- }
+ await page.evaluate(()=>life.openHouse(892))
+ assert(await page.locator('#houseHistory a[href^="#card-past:1868:"]').count())
  assert.deepEqual(errors,[])
+ console.log('period save and modern links passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

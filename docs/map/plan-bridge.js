@@ -33,7 +33,7 @@ globalThis.PlanBridge=(()=>{
   const dlg=document.createElement('dialog'),app=document.createElement('iframe')
   dlg.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#fcf9ef'
   app.style.cssText='display:block;width:100%;height:100%;border:0'
-  app.title=title;app.src='../house-editor/?v=drain1'
+  app.title=title;app.src='../house-editor/?v=life1'
   dlg.append(app)
   function done(){
    active=false;window.removeEventListener('message',receive);dlg.close();dlg.remove()
@@ -47,7 +47,7 @@ globalThis.PlanBridge=(()=>{
    if(type==='close')done()
    if(type==='save'||type==='reset'){
     try{
-     if(type==='save')HouseGeometry.validate(data)
+     if(type==='save'){HouseGeometry.validate(data);HouseTime.read(house,data)}
      save(type==='reset'?null:data);done()
     }catch(err){reply('error',err.message)}
    }

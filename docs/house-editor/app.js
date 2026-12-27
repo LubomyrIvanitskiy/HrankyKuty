@@ -73,7 +73,7 @@ function reviewMessage(msg){
  $('receipt').textContent=msg
  $('tip').textContent=msg
 }
-const modelAPI=()=>import('../map/models.js?v=1')
+const modelAPI=()=>import('../map/models.js?v=life1')
 function offerModel(){
  if(!reviewHouse||submitting||placement)return
  const base=structuredClone(original)
@@ -120,6 +120,30 @@ function splitBalconyDoor(m){
   if(shell.skin)m.parts[0].skin=m.parts[1].skin=shell.skin
   return
  }
+}
+const timeBox=$('timeBox')
+function showTime(){
+ timeBox.hidden=!reviewHouse
+ if(!reviewHouse)return
+ const t=HouseTime.read(reviewHouse,model)
+ $('versionCode').textContent=t.versionId
+ for(const k of ['buildingId','yardId','built','changed','demolished','source'])$('life-'+k).value=t[k]??''
+ $('life-buildingId').readOnly=t.period===null
+ $('life-demolished').parentElement.hidden=t.period===null
+ $('life-approximate').checked=!!t.approximate
+}
+timeBox.onchange=()=>{
+ const t=HouseTime.identity(reviewHouse)
+ for(const k of ['buildingId','yardId','source'])t[k]=$('life-'+k).value.trim()
+ for(const k of ['built','changed','demolished']){
+  const input=$('life-'+k)
+  t[k]=input.validity.badInput?NaN:input.value===''?null:Number(input.value)
+ }
+ t.approximate=$('life-approximate').checked
+ try{
+  const value=HouseTime.read(reviewHouse,{timeline:t})
+  edit(()=>{model.timeline=value})
+ }catch(e){showTime();error(e.message)}
 }
 function load(data){
  reviewHouse=embedded&&data.original.exact?data.house:null
@@ -219,6 +243,7 @@ $('tools').onclick=e=>{
  refresh()
 }
 function refresh(fit=false){
+ showTime()
  if(mode!=='parts'||partId!==0||vertices||placement||!three)pickedPanels=null
  if(model.exact){cut=false;if(mode!=='floor'&&!(three&&mode==='roof'))mode='parts'}
  $('stopPlacement').hidden=!placement

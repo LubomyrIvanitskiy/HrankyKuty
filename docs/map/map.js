@@ -3283,7 +3283,7 @@ function houseHit(px,py,anchor){
  const [dx,dy,dz]=F.map((v,k)=>v+px*R[k]/lx+(py-cardLens.shift)*B[k]/ly)
  const x=X-hx,y=Y,z=Z-hz
  let best=3500,id=-1
- for(const house of (eraTime===today?shells:epochs.get(dates[slot()])?.details||[])){
+ for(const house of (!sceneYear(slot())?shells:epochs.get(sceneYear(slot()))?.details||[])){
   if(!house)continue
   const {cx,cz,r,index}=house
   if(abs((cx-x)*dz-(cz-z)*dx)>r*hypot(dx,dz))continue
@@ -3606,16 +3606,47 @@ function shareBar(root,hash,title){
 let cardBar
 function shareHouse(){
  cardBar?.remove()
- const hash=typeof cardId==='number'?(cardId===185?'church-card':'house-'+(cardId+1)):'card-'+encodeURIComponent(cardId)
+ const hash=typeof cardId==='number'?(cardId===185?'church-card':'house-'+(cardId+1)):'card-'+encodeURIComponent('past:'+dates[slot()]+':'+epochs.get(sceneYear(slot())).details[cardSite].key)
  cardBar=shareBar(card.querySelector('header'),hash,ui('cardName').textContent)
 }
 let cardSite
+function showBuildingTime(box,key,plan){
+ const current=HouseTime.read(key,plan)
+ const section=cardNode(box,'details')
+ cardNode(section,'summary','Історія хати й обійстя')
+ cardNode(section,'p',HouseTime.describe(current))
+ cardNode(section,'small','Код версії · '+current.versionId)
+ const rows=[]
+ const keys=new Set([...Object.keys(custom.houses),...Object.keys(approvedModels)])
+ // Include the modern card even when its original has never been edited.
+ for(const id of [current.buildingId,current.yardId]){
+  const n=Number(id.slice(1))-1
+  if(Number.isInteger(n)&&shells[n])keys.add(String(n))
+ }
+ for(const other of keys){
+  if(other===String(key)||!/^([0-9]+|past--?\d+-[\w.-]+)$/.test(other))continue
+  const entry=houseEdit(other)?.plan
+  const t=HouseTime.read(other,entry)
+  if(t.buildingId!==current.buildingId&&t.yardId!==current.yardId)continue
+  rows.push({other,t})
+ }
+ rows.sort((a,b)=>(a.t.period??Infinity)-(b.t.period??Infinity))
+ for(const {other,t} of rows){
+  const p=cardNode(section,'p')
+  const label=(current.buildingId===t.buildingId?'Ця будівля':'Інша будівля на обійсті')+(custom.houses[other]?' · локальна копія':'')
+  const a=cardNode(p,'a',label+' ↗')
+  a.href=t.period===null?'#house-'+(+other+1):'#card-past:'+t.period+':'+other
+  cardNode(p,'div',HouseTime.describe(t))
+ }
+ cardNode(section,'p','Коди за картою умовні. Відомі дати й зв’язки можна уточнити в редакторі хати.')
+}
 function openHouse(i,forceChurch=false){
- const old=eraTime!==today&&!forceChurch&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(sceneYear(slot()))?.details:shells
+ const old=!!sceneYear(slot())&&!forceChurch&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(sceneYear(slot()))?.details:shells
  const h=houses?.[i]||(!old&&i===185?{center:[226,156]}:null)
  if(!h)return
  clearHouseSelection()
- cardSite=i;cardId=old?'past:'+year+':'+h.key:i
+ // Family records created before period separation used the original survey key.
+ cardSite=i;cardId=old?'past:'+year+':'+h.key.replace('past-'+year+'-','past-'+surveyYear(year)+'-'):i
  cardResume=!paused;pause(true);notice.hidden=true
  const church=!old&&i===185
  const publicPlace=!old&&[185,186,187,194,659,805].includes(i+1)
@@ -3633,6 +3664,7 @@ function openHouse(i,forceChurch=false){
   box.querySelector('button')?.remove()
  }
  const plan=old?houseEdit(h.key)?.plan:houseEdit(i)?.plan
+ if(!church)showBuildingTime(box,old?h.key:i,plan)
  const points=old||church?null:houseOutline(i)
  const center=old?[h.x,h.z]:h.center
  const [x,z]=center
@@ -8149,7 +8181,12 @@ function cottageHitMesh(h){
  for(let i=0,j=0;i<v.length;i+=7){mesh[j++]=v[i];mesh[j++]=v[i+1];mesh[j++]=v[i+2]}
  return mesh
 }
-function buildPast(year){
+// Share survey inputs, never the mutable scene or edit address.
+function surveyYear(period){
+ return ({1748:1739,1820:1789,1842:1827,1868:1861})[period]||period
+}
+function buildPast(period){
+ const year=surveyYear(period)
  const trial=kutyTrial&&adjusted&&year>=1779&&year<1857
  const rigid=trial&&(kutyTrial===4?Huts.roadFit:kutyTrial===3?Huts.slopeFit:null)
  const pastSheets=rigid?(kutyTrial===4?roadSets:slopeSets):trial?(kutyTrial===2?valleySets:kutySets):adjusted?aligned:sheets
@@ -8249,7 +8286,7 @@ function buildPast(year){
  // Capture small procedural dwellings only, excluding trees and surrounding scenery.
  function rememberHouse(start,x,z,y,c,s,l,r,id){
   if(v.length===start)return
-  const key='past-'+year+'-'+id,sourceMesh=new Float32Array(v.slice(start))
+  const key='past-'+period+'-'+id,sourceMesh=new Float32Array(v.slice(start))
   const h={x,z,cx:x,cz:z,y,c,s,scale:l/5,depth:r,key,index:epoch.details.length,start:start/7,sourceMesh}
   const plan=houseEdit(key)?.plan
   if(plan){v.length=start;PlanBridge.emit(plan,cottageWorld(h),y,v,v)}
@@ -8415,7 +8452,7 @@ function buildPast(year){
 if(settlement){
  const type=(i+source)%3,scale=l/5
  const offset=v.length/7
- const key='past-'+year+'-'+source+'-'+i
+ const key='past-'+period+'-'+source+'-'+i
  const detail={x,z,cx:x,cz:z,y,c,s,type,scale,key,index:epoch.details.length,r:0,start:offset}
  const plan=houseEdit(key)?.plan
  if(plan)PlanBridge.emit(plan,cottageWorld(detail),y,v,v)
@@ -9070,7 +9107,7 @@ function furnishVillage(base){
  g.texImage2D(T,0,g.RGBA,2048,2048,0,g.RGBA,g.UNSIGNED_BYTE,data)
  g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.generateMipmap(T)
  g.texParameteri(T,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(T,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
- Object.assign(epoch,{tex,b:buf(v),n:v.length/7});epochs.set(year,epoch)
+ Object.assign(epoch,{tex,b:buf(v),n:v.length/7});epochs.set(period,epoch)
  return epoch
  }
 }
@@ -9096,7 +9133,7 @@ function blendPast(w,h,alpha){
 }
 
 let lastCamera='',lastMotion=0
-const sceneYear=i=>dates[i]<-8000?-8000:dates[i]>=2009?0:({1748:1739,1820:1789,1842:1827,1868:1861}[dates[i]]||dates[i]||0)
+const sceneYear=i=>dates[i]<-8000?-8000:dates[i]>=2009?0:(dates[i]||0)
 function loop(now){
  if(document.hidden||window.PlanBridge?.active){last=now;return}
  const locked=comparing||!panel.hidden||Huts.dialog.open
@@ -9594,8 +9631,8 @@ streetButton.onclick=()=>{
  explore();release();clearPad()
  const year=dates[slot()]
  streetWalls=year&&+overlay.value?null:{walls:footWalls()}
- const key=({1748:1739,1820:1789,1842:1827,1868:1861})[year]||year
- streetScene=year?(epochs.get(key)||buildPast(key)):null
+ const key=sceneYear(slot())
+ streetScene=key?(epochs.get(key)||buildPast(key)):null
  let px=pivotX,pz=pivotZ,heading=bearing
  const targets=streetWalls?[]:(streetScene?.entries||[])
  let best=Infinity
@@ -9940,7 +9977,7 @@ function positionHouse(){
 function selectHouse(id,anchor){
  clearHouseSelection()
  if(id<0||anchor.length!==3)return
- const church=eraTime===today?id===185:!!epochs.get(dates[slot()])?.details[id]?.construction
+ const church=!sceneYear(slot())?id===185:!!epochs.get(sceneYear(slot()))?.details[id]?.construction
  selectedSite={id,anchor,church,time:eraTime};choosing=true
  ui('houseInfo').hidden=ui('housePin').hidden=false
  if(church){
@@ -9949,7 +9986,7 @@ function selectHouse(id,anchor){
   door.onclick=eraTime===today?null:e=>{e.preventDefault();openHouse(185)}
  }
  else{
-  const label=eraTime===today?'Хата №'+(id+1):'Хата · '+dateNames[slot()]
+  const label=!sceneYear(slot())?'Хата №'+(id+1):'Хата · '+dateNames[slot()]
   houseButton.querySelector('span').textContent=label
   houseButton.setAttribute('aria-label','Редагувати · '+label)
   houseButton.hidden=false
@@ -9966,7 +10003,7 @@ function houseOutline(id){
  return f?f[1].slice(0,f[0]):village.houses[id][0]
 }
 function openCottage(id){
- const year=dates[slot()],h=epochs.get(year)?.details[id]
+ const year=sceneYear(slot()),h=epochs.get(year)?.details[id]
  if(!h)return houseTip('Торкніться ближче до середини даху.',true)
  const {x,y,z,c,s,scale,key}=h,l=scale*5
  const d=h.depth||2.8,original=HouseModel.create([[-l,-d],[l,-d],[l,d],[-l,d]])
@@ -9988,7 +10025,7 @@ function openCottage(id){
  },key)
 }
 function openEditor(id){
- if(eraTime!==today)return openCottage(id)
+ if(sceneYear(slot()))return openCottage(id)
  if(id===185){window.location.href='church.html';return}
  const shell=shells[id]
  if(!shell)return houseTip('Торкніться ближче до середини даху.',true)
@@ -10105,7 +10142,7 @@ window.onkeydown=e=>{
 
 // Published models are an overlay. Local drafts take precedence and never alter source data.
 let publicationTimer,refreshHistory=false
-import('./models.js?v=1').then(api=>api.watchModels((plans,id)=>{
+import('./models.js?v=life1').then(api=>api.watchModels((plans,id)=>{
  const plan=plans.get(id)
  if(plan)approvedModels[id]=PlanBridge.legacy(plan)
  else delete approvedModels[id]
@@ -10174,7 +10211,7 @@ function resolveCard(){
   Huts.show(Number(site),year,Number(source),Number(source)!==sheetOf(year))
   return
  }
- const id=year?past.details.findIndex(h=>h.key===key):number?Number(number)-1:185
+ const id=year?past.details.findIndex(h=>h.key===key||key===h.key.replace('past-'+year+'-','past-'+surveyYear(year)+'-')):number?Number(number)-1:185
  const h=year?past.details[id]:shells[id]
  if(!h&&(year||id!==185))return houseTip('Цю картку не знайдено.')
  const [x,z]=year?[h.x,h.z]:h?.center||[226,156]

@@ -58,6 +58,7 @@ async function decode(bytes){
 }
 const receipt=h=>'hranky.review.'+h
 export async function sendModel(house,original,plan){
+ HouseTime.read(house,plan)
  if(!globalThis.CompressionStream)throw Error('Оновіть браузер для стиснення 3D-моделі.')
  const [base,payload]=await Promise.all([encode(original),encode(plan)])
  if(base.length+payload.length>921600)throw Error('Після стиснення дві версії перевищують 900 КіБ. Спростіть модель.')
@@ -89,6 +90,7 @@ export async function watchModels(update){
    if(type==='removed'){plans.delete(id);update(plans,id);continue}
    decode(doc.data().payload).then(plan=>{
     if(versions.get(id)!==token)return
+    HouseTime.read(id,plan)
     plans.set(id,plan);update(plans,id)
    }).catch(()=>console.warn('Пропущено некоректну модель',id))
   }
@@ -161,6 +163,7 @@ export function reviewModels({D,db,root,note,state,add,button,label}){
   for(const doc of snap.docs.sort((a,b)=>b.data().created.seconds-a.data().created.seconds)){
    const row=doc.data(),item=add(root,'section')
    add(item,'h2',label(row.house))
+   add(item,'small','Версія '+HouseTime.identity(row.house).versionId+' · ')
    add(item,'small',row.created.toDate().toLocaleString('uk-UA'))
    if(row.reason)add(item,'p',row.reason)
    const panel=add(item,'div')
@@ -225,6 +228,7 @@ export function reviewModels({D,db,root,note,state,add,button,label}){
      if(!live||v!==serial||opened!==panel)return
      const expected=current.data()?.entry||''
      panel.replaceChildren()
+     add(panel,'p',HouseTime.describe(HouseTime.read(row.house,plan)))
      add(panel,'small','Тягніть будь-яку модель, щоб обертати обидві.')
      compare(panel,base,plan)
      const actions=add(panel,'div',null,'actions')

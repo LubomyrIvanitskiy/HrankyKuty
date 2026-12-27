@@ -7,6 +7,18 @@
 <div id="zoom"><button id="plus">+</button><button id="minus">−</button><button id="fit" aria-label="Весь план">⊡</button></div>
 <button hidden id="stopPlacement">Скасувати</button><button hidden id="cut">Без даху</button><span id="scale"></span><output id="tip"></output></main>
 <div id="tools"></div>
-<section><button id="drawer" aria-expanded="false"><span id="caption"></span><span class="adjust">Налаштувати</span></button><div id="props"></div><footer><button hidden id="submitModel">Надіслати на розгляд</button><div id="receipt" role="status"></div>Ви редагуєте копію в цьому браузері. Базова модель залишається без змін. <button id="reset">Відновити оригінал</button></footer></section>
+<section><button id="drawer" aria-expanded="false"><span id="caption"></span><span class="adjust">Налаштувати</span></button><div id="props"></div><footer><details id="timeBox" hidden style="text-align:left;font-size:15px;padding:10px 0">
+<summary style="cursor:pointer;font-weight:600;padding:8px 0">Історія хати · <span id="versionCode"></span></summary>
+<p>Скопіюйте коди з іншої картки, якщо це та сама хата. Для нової хати на старому місці змініть лише код обійстя.</p>
+<label>Код будівлі<input id="life-buildingId" maxlength="97" autocapitalize="off" spellcheck="false"></label>
+<label>Код обійстя<input id="life-yardId" maxlength="97" autocapitalize="off" spellcheck="false"></label>
+<p>Невідомі роки залиште порожніми. Дати описують цей зріз карти.</p>
+<label>Збудовано<input id="life-built" type="number" inputmode="numeric"></label>
+<label>Остання перебудова<input id="life-changed" type="number" inputmode="numeric"></label>
+<label>Знесено<input id="life-demolished" type="number" inputmode="numeric"></label>
+<label><input id="life-approximate" type="checkbox" style="width:auto"> Дати приблизні</label>
+<label>Джерело або спогад<input id="life-source" maxlength="200"></label>
+</details>
+<button hidden id="submitModel">Надіслати на розгляд</button><div id="receipt" role="status"></div>Ви редагуєте копію в цьому браузері. Базова модель залишається без змін. <button id="reset">Відновити оригінал</button></footer></section>
 <dialog><p></p><form method="dialog"><button value="cancel">Назад</button><button value="yes">Підтвердити</button></form></dialog>
-<script src="../map/babylon.js"></script><script src="model.js?v=hata33"></script><script src="geometry.js?v=drain1"></script><script src="workshop.js?v=hata33"></script><script src="preview.js?v=sky1"></script><script src="mounts.js?v=hata33"></script><script src="balconies.js?v=hata33"></script><script src="app.js?v=drain1"></script></body></html>
+<script src="../map/babylon.js"></script><script src="model.js?v=hata33"></script><script src="geometry.js?v=drain1"></script><script src="workshop.js?v=hata33"></script><script src="preview.js?v=sky1"></script><script src="mounts.js?v=hata33"></script><script src="balconies.js?v=hata33"></script><script src="../map/house-time.js?v=life1"></script><script src="app.js?v=life1"></script></body></html>
