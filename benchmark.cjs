@@ -12,50 +12,42 @@ const assert=require('node:assert/strict')
  await page.route('**/map/map.js?*',async route=>{
  const response=await route.fetch()
  const body=(await response.text()).replace('function stepOnFoot(){',`
- window.testEra=y=>choosePeriod(periods.findIndex(p=>p.year===y))
- window.testHouses=()=>epochs.get(dates[slot()])?.details.filter(h=>h.style).length
- window.lookHome=(k,t)=>{
-  const all=epochs.get(dates[slot()]).details.filter(h=>h.style)
-  const choices=all.filter(h=>h.style.kind===k)
-  const h=choices.find(h=>h.style.variant===t)||choices[0]
-  if(!h)throw Error('missing style '+k)
-  const {x,z,s,c}=h
-  const m=cottageOriginal(h)
-  HouseGeometry.validate(m)
-  if(HouseGeometry.decode(HouseGeometry.encode(m)).parts.length!==m.parts.length)throw Error('serialization')
-  const mesh=cottageHitMesh(h)
-  if(!mesh.every(Number.isFinite)||mesh.length!==3*h.count)throw Error('pick mismatch')
-  pivotX=hx+x;pivotZ=hz+z;bearing=Math.atan2(-s,-c)+.37;tilt=.12;navRange=15.6
-  placeEye();Y=h.y+4.25;prev=''
-  return [h.key,h.style.name,h.style.variant,all.length,choices.length,h.count,g.getError(),h.index]
- }
- window.editHome=openCottage;window.dismissHome=closeCard
+ window.carTest=()=>[walk?.car,walk?.auto,walk?.motor.car.speed,walk?.motor.car.steer,g.getError(),frameFailures]
  function stepOnFoot(){`)
  await route.fulfill({response,body})
  })
- await page.goto(origin+'/map/#grp',{waitUntil:'domcontentloaded',timeout:75000})
+ await page.goto(origin+'/map/#drive',{waitUntil:'domcontentloaded',timeout:75000})
  await page.waitForSelector('body.ready',{timeout:80000})
- for(const year of [1861,1898]){
-  await page.evaluate(y=>testEra(y),year)
-  await page.waitForFunction(()=>testHouses()>0,null,{timeout:35000})
-  for(const kind of year===1861?[0]:[0,1,2]){
-   const r=await page.evaluate(([k,t])=>lookHome(k,t),[kind,year===1861?1:kind])
-   console.log('WIRE',JSON.stringify(r))
-   assert.equal(r[6],0)
-   await page.waitForTimeout(1750)
-   const img=(await page.screenshot({type:'jpeg',quality:94,scale:'css',clip:{x:0,y:235,width:390,height:362}})).toString('base64')
-   for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
-   const key=r[0]
-   await page.evaluate(({year,key})=>{window.location.hash='card-past:'+year+':'+key},{year,key})
-   await page.locator('#cardInfo').filter({hasText:r[1]}).waitFor({state:'attached',timeout:12000})
-   await page.evaluate(()=>dismissHome())
-   console.log('RESULT link',key)
-   if(kind===2){
-    await page.evaluate(i=>editHome(i),r[7])
-    await page.frameLocator('iframe[src*="house-editor"]').locator('#title').filter({hasText:'1898'}).waitFor()
-   }
-  }
+ const snap=async label=>{
+  await page.waitForTimeout(2200)
+  const state=await page.evaluate(()=>carTest())
+  console.log('WIRE',label,JSON.stringify(state))
+  const img=(await page.screenshot({type:'jpeg',quality:90,scale:'css'})).toString('base64')
+  for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
+  return state
  }
+ const start=await snap('start')
+ assert(start[0]&&start[4]===0&&!start[5])
+ await page.locator('#gasCar').hover();await page.mouse.down()
+ await page.waitForTimeout(1600)
+ const moving=await page.evaluate(()=>carTest())
+ console.log('RESULT acceleration',JSON.stringify(moving))
+ assert(moving[2]>0)
+ await page.mouse.up()
+ await page.locator('#resetCar').tap()
+ await page.locator('#cruise').tap()
+ await page.locator('#leftCar').tap()
+ const auto=await snap('auto')
+ assert(auto[1]&&auto[2]>0)
+ await page.keyboard.down('Space')
+ await page.waitForTimeout(500)
+ assert(!(await page.evaluate(()=>carTest()))[1])
+ await page.keyboard.up('Space')
+ await page.locator('#carExit').tap()
+ await page.locator('#motorStart').tap()
+ await page.setViewportSize({width:844,height:390})
+ const land=await snap('restart')
+ assert(land[0]&&!land[5])
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

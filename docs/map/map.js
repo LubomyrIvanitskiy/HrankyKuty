@@ -6958,8 +6958,23 @@ function alongWalk(s){
  const t=(s-marks[k-1])/(marks[k]-marks[k-1]||1)
  return line[k-1].map((v,i)=>v+(line[k][i]-v)*t)
 }
-function startCar(x=X-hx,z=Z-hz){
- if(!village)return
+let renderCabin
+const pedals=new Map(),carKeys=new Map(Object.entries({
+ KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
+}))
+function startCar(x=pivotX-hx,z=pivotZ-hz){
+ if(!village||eraTime!==today)return
+ const footprints=[]
+ village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(houseOutline(i))})
+ footprints.push(grpYard)
+ const motor=VillageMotor.create({roads:village.roads,metadata:streets?.roads,footprints,
+  terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})
+ if(!motor.spawn(x,z,bearing))return
+ walk={car:true,motor,turn:0,pitch:.055,speed:0,target:30,choice:0,auto:false}
+ browse=true;recovering=false;resetBody(0);release();clearCarInput();navUI();driveStep(0)
+}
+function takeRoad(w){
+ const {x,z,a:heading}=w.motor.car
  const nodes=new Map()
  function node(p){
   const k=p.join(',')
@@ -6980,8 +6995,9 @@ function startCar(x=X-hx,z=Z-hz){
   }
  })
  if(!edge)return
- walk={car:true,edge,at,heading:edge.angle,turn:0,pitch:.075,speed:0,target:20,choice:0}
- browse=true;recovering=false;resetBody(0);release();navUI();driveStep(0)
+ if(best>12){w.message='Під’їдьте ближче до дороги';w.until=performance.now()+2500;return}
+ if(cos(edge.angle-heading)<0){edge=edge.rev;at=edge.len-at}
+ Object.assign(w,{edge,at,heading:edge.angle,choice:0,auto:true,speed:max(0,w.motor.car.speed),until:0})
 }
 function angleDiff(t){return Math.atan2(sin(t),cos(t))}
 function turnExit(e,choice){
@@ -7005,64 +7021,132 @@ function nextRoad(e,choice){
  }
  return result
 }
-function driveStep(dt){
- const w=walk
+// Route following uses the same road graph and transfers velocity to the
+// free-driving body at the instant the driver takes over.
+function pilot(w,dt){
  let e=w.edge
- const want=w.target/3.6
- w.speed+=clamp(want-w.speed,-6*dt,3*dt)
+ const car=w.motor.car
+ w.speed+=clamp(w.target/3.6-w.speed,-6*dt,3*dt)
  w.at+=w.speed*dt
  while(w.at>=e.len){
   const next=nextRoad(e,w.choice)
-  if(!next){w.at=e.len;w.target=w.speed=0;break}
+  if(!next){w.at=e.len;w.speed=0;w.auto=false;w.message='Кінець дороги';w.until=performance.now()+2300;break}
   if(turnExit(e,w.choice))w.choice=0
   w.at-=e.len;e=w.edge=next
  }
  const t=w.at/e.len
- X=hx+e.a.x+(e.b.x-e.a.x)*t;Z=hz+e.a.z+(e.b.z-e.a.z)*t
- const ground=surface(X,Z),bridge=streets?.roads[e.i]?.[2]
- const h0=surface(hx+e.a.x,hz+e.a.z),h1=surface(hx+e.b.x,hz+e.b.z)
- Y=1.44+(bridge?h0+(h1-h0)*t+.073+.68*sin(Math.PI*t):ground)
+ car.x=e.a.x+(e.b.x-e.a.x)*t;car.z=e.a.z+(e.b.z-e.a.z)*t
+ const h=w.motor.ground(car.x,car.z)
  const n=nextRoad(e,w.choice)
- const aim=e.angle+(n?angleDiff(n.angle-e.angle)*.48*clamp(1-(e.len-w.at)/5,0,1):0)
- w.heading+=angleDiff(aim-w.heading)*(1-Math.exp(-dt*7))
- w.grade=(w.grade||0)+(clamp(Math.atan2(h1-h0,e.len),-.16,.16)-(w.grade||0))*(1-Math.exp(-dt*5))
- bearing=w.heading+w.turn;tilt=w.pitch-w.grade;levelCamera()
+ const aim=e.angle+(n?angleDiff(n.angle-e.angle)*.48*clamp(1-(e.len-w.at)/5):0)
+ const delta=angleDiff(aim-w.heading)
+ w.heading+=delta*(1-Math.exp(-dt*8))
+ car.steer=clamp(delta*3,-1,1)
+ car.a=w.heading;car.speed=w.speed;car.vx=w.speed*sin(car.a);car.vz=w.speed*cos(car.a)
+ car.vy=car.roll=car.yaw=car.crash=0;car.y=h
+ const grade=(w.motor.ground(car.x+sin(car.a),car.z+cos(car.a))-w.motor.ground(car.x-sin(car.a),car.z-cos(car.a)))*.5
+ car.pitch+=(clamp(grade,-.22,.22)-car.pitch)*(1-Math.exp(-dt*7))
  let r=e,d=e.len-w.at
  for(let j=0;j<300&&d<2500;j++){
   if(r.b.out.length===1||(w.choice?turnExit(r,w.choice):r.b.out.length>2))break
-  r=nextRoad(r,0);d+=r.len
+  r=nextRoad(r,0);if(!r)break
+  d+=r.len
  }
- const name=streets?.roads[e.i]?.[1]||'Дорога'
- const turn=w.choice<0?'ліворуч':'праворуч'
- const end=r.b.out.length===1
- const label=name+' · '+(w.choice&&!turnExit(r,w.choice)?'немає з’їзду '+turn:
-  (end?'кінець':w.choice?turn:'розвилка')+' за '+Math.ceil(d)+' м')
+ car.label=(r?.b.out.length===1?'Кінець':w.choice<0?'Ліворуч':w.choice?'Праворуч':'Розвилка')+' · '+Math.ceil(d)+' м'
+}
+function driveStep(dt){
+ const w=walk,car=w.motor.car
+ const input={gas:false,stop:false,hand:false,left:false,right:false}
+ for(const key of pedals.values())input[key]=true
+ if(w.auto)pilot(w,dt)
+ else{
+  const grip=!climate.enabled?1:climate.weather===3?.47:climate.weather===4?.72:climate.season===3?.64:1
+  w.motor.advance(dt,input,grip)
+  w.speed=car.speed
+ }
+ if(!fingers.size){
+  w.turn*=Math.exp(-dt*5)
+  w.pitch=.055+(w.pitch-.055)*Math.exp(-dt*5)
+ }
+ X=hx+car.x-.32*cos(car.a);Z=hz+car.z+.32*sin(car.a)
+ Y=car.y+1.38+car.crash*.052*sin(performance.now()*.065)
+ bearing=car.a+w.turn;tilt=w.pitch-car.pitch*cos(w.turn)-car.roll*sin(w.turn);levelCamera()
+ const speed=Math.round(abs(car.speed)*3.6)
+ const label=performance.now()<w.until?w.message:car.label||'На дорозі'
  if(w.label!==label){ui('driveInfo').textContent=label;w.label=label}
- if(w.shownChoice!==w.choice){
-  w.shownChoice=w.choice
-  ui('leftCar').textContent=w.choice===-1?'✓ ↰':'↰'
-  ui('rightCar').textContent=w.choice===1?'↱ ✓':'↱'
+ const value=(car.speed<-.15?'R  ':'')+speed
+ if(w.reading!==value){ui('limitCar').textContent=value;w.reading=value}
+ if(w.panelAuto!==w.auto||w.shownChoice!==w.choice||w.shownTarget!==w.target){
+  w.panelAuto=w.auto;w.shownChoice=w.choice;w.shownTarget=w.target
+  ui('cruise').setAttribute('aria-pressed',String(w.auto))
+  ui('cruise').textContent=w.auto?'Автопілот · '+w.target:'Автопілот'
+  ui('pilotSpeed').hidden=!w.auto
+  for(const sign of [-1,1])ui(sign===-1?'leftCar':'rightCar').classList.toggle('chosen',w.auto&&w.choice===sign)
  }
- ui('cruise').textContent=w.target?'Стоп':w.at>=e.len?'Назад':'Їхати'
- ui('limitCar').textContent=w.target+' км/год'
- ui('bonnet').style.opacity=String(clamp(1-abs(angleDiff(w.turn))*1.4-abs(w.pitch-.075)*4,0,1))
 }
-ui('carHere').onclick=()=>{if(activeBrowse())startCar()}
+function clearCarInput(){
+ pedals.clear()
+ for(const el of document.querySelectorAll('#drivePanel .pressed'))el.classList.remove('pressed')
+}
+function carInput(id,action){
+ if(!walk?.car)return
+ if(paused)pause(false)
+ if(walk.auto&&(action==='left'||action==='right')){
+  const dir=action==='left'?-1:1
+  walk.choice=walk.choice===dir?0:dir
+ }else{
+  walk.auto=false;walk.choice=0;walk.until=0
+  pedals.set(id,action)
+ }
+}
+function carKey(e){
+ if(e.code==='Escape'){leaveWalk();return}
+ if(!carKeys.has(e.code)&&!['KeyR','KeyP'].includes(e.code))return
+ e.preventDefault()
+ if(e.repeat)return
+ if(e.code==='KeyR')ui('resetCar').click()
+ else if(e.code==='KeyP')ui('cruise').click()
+ else carInput(e.code,carKeys.get(e.code))
+}
+window.addEventListener('keyup',e=>pedals.delete(e.code))
+window.addEventListener('blur',clearCarInput)
+window.addEventListener('focus',()=>{if(walk?.car&&paused)pause(false)})
+document.addEventListener('visibilitychange',clearCarInput)
+for(const el of document.querySelectorAll('#drivePanel [data-action]')){
+ el.onpointerdown=e=>{
+  e.preventDefault();el.setPointerCapture(e.pointerId)
+  el.classList.add('pressed');carInput(e.pointerId,el.dataset.action)
+ }
+ el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{
+  pedals.delete(e.pointerId);el.classList.remove('pressed')
+ }
+}
+ui('carHere').onclick=ui('motorStart').onclick=()=>{
+ if(!village||waiting)return
+ const x=strolling?X:pivotX,z=strolling?Z:pivotZ
+ if(strolling)leaveStreet()
+ if(selectedSite)clearHouseSelection()
+ explore();openClimate(false);clearPad()
+ if(!periodBox.hidden)togglePeriod()
+ startCar(x-hx,z-hz)
+}
 ui('carExit').onclick=leaveWalk
-ui('frontCar').onclick=()=>{if(walk?.car){walk.turn=0;walk.pitch=.075;driveStep(0)}}
-ui('reverseCar').onclick=()=>{
+ui('resetCar').onclick=()=>{
  if(!walk?.car)return
- const w=walk;w.edge=w.edge.rev;w.at=w.edge.len-w.at;w.heading=w.edge.angle;w.choice=w.speed=w.grade=0
- ui('frontCar').onclick()
-}
-ui('cruise').onclick=()=>{if(walk?.car){if(walk.at>=walk.edge.len)ui('reverseCar').onclick();walk.target=walk.target?0:walk.saved||20;driveStep(0)}}
-for(const [id,k] of [['slowCar',-1],['fastCar',1],['leftCar',-1],['rightCar',1]])ui(id).onclick=()=>{
- if(!walk?.car)return
- if(id==='slowCar'||id==='fastCar'){
-  walk.target=clamp(walk.target+5*k,0,60)
-  if(walk.target)walk.saved=walk.target
- }else walk.choice=walk.choice===k?0:k
+ const w=walk,c=w.motor.car
+ clearCarInput();pause(false)
+ w.motor.spawn(c.x,c.z,c.a);w.auto=false;w.choice=0;w.turn=0;w.pitch=.055
  driveStep(0)
+}
+ui('cruise').onclick=()=>{
+ if(!walk?.car)return
+ clearCarInput();pause(false)
+ if(walk.auto)walk.auto=false
+ else takeRoad(walk)
+ driveStep(0)
+}
+for(const [id,k] of [['slowCar',-1],['fastCar',1]])ui(id).onclick=()=>{
+ if(walk?.auto)walk.target=clamp(walk.target+5*k,10,60)
 }
 
 // Free walking uses the camera's world coordinates, in metres.
@@ -7228,6 +7312,7 @@ function walkStep(dt){
 
 }
 function leaveWalk(){
+ if(walk?.car){clearCarInput();pause(false)}
  clearPad()
  if(walk?.free&&location.hash==='#haiova-foot')history.replaceState(null,'','#hranky-kuty')
  clearTour()
@@ -7303,7 +7388,8 @@ function navUI(){
  ui('navBar').hidden=!browse||expanded||!!walk
  updateMode()
  ui('walkPanel').hidden=!walk||!!walk.free||!!walk.car||expanded
- ui('drivePanel').hidden=ui('bonnet').hidden=!walk?.car||expanded
+ ui('drivePanel').hidden=!walk?.car||expanded
+ document.body.classList.toggle('driving',!!walk?.car)
  ui('carHere').hidden=!village
  ui('walkHere').hidden=!village
  ui('explore').hidden=browse||expanded
@@ -7392,7 +7478,7 @@ view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
  else{mapDragged=true;cardTap=null}
- cardTap=!walk?.free&&e.currentTarget===view&&panel.hidden&&!strolling&&periodBox.hidden&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
+ cardTap=!walk?.car&&!walk?.free&&e.currentTarget===view&&panel.hidden&&!strolling&&periodBox.hidden&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
  if(cardTap&&!browse)view.setPointerCapture(e.pointerId)
  const orbit=!!editCamera||e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
  if(!canMoveMap()||fingers.size>=2||(e.button>0&&!orbit))return
@@ -7421,7 +7507,8 @@ view.onpointermove=e=>{
  const b=gesture()
  if(walk){
   walk.returning=false;walk.turn-=(b.x-a.x)*3.15/innerWidth
-  walk.pitch=clamp(walk.pitch-(b.y-a.y)*2.3/innerHeight,-1.23,1.32)
+  walk.pitch=clamp(walk.pitch-(b.y-a.y)*2.3/innerHeight,walk.car?-.32:-1.23,walk.car?.46:1.32)
+  if(walk.car)walk.turn=clamp(walk.turn,-1.51,1.51)
   walkStep(0);prev='';return
  }
  if(navTip&&hypot(b.x-a.x,b.y-a.y)>1.5){navTip=false;navUI()}
@@ -9265,7 +9352,14 @@ function loop(now){
  const shiftAngle=strolling?.48*Math.tanh(tilt/.48):0
  const camera=browse?shiftAngle-tilt:angle*Math.PI/180+shake
  const F=orient([0,sin(camera),-cos(camera)]),R=orient([1,0,0]),B=orient([0,cos(camera),sin(camera)])
- let state=[compactGPU&&now-lastMotion<240,scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
+ if(walk?.car){
+  const roll=walk.motor.car.roll*cos(walk.turn)-walk.motor.car.pitch*sin(walk.turn)
+  for(let i=0;i<3;i++){
+   const r=R[i],b=B[i]
+   R[i]=r*cos(roll)+b*sin(roll);B[i]=b*cos(roll)-r*sin(roll)
+  }
+ }
+ let state=[walk?.car?walk.motor.car.steer:0,compactGPU&&now-lastMotion<240,scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
 
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
@@ -9299,8 +9393,8 @@ function loop(now){
  if(generation%45===0)nearby(X,Z)
  fx.setFloat3(U.front,...F);fx.setFloat3(U.side,...R);fx.setFloat3(U.up,...B)
  fx.setFloat(showBounds,parcelReady&&ui("bounds").checked?1:0);fx.setFloat2(groundUV,X%512,Z%512);fx.setFloat3(district,X-hx,Z-hz,Y)
- const fov=strolling?86:walk?85:browse?0:(parseInt(lensMenu.value,10)||110)
- const lens=fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
+ const fov=walk?.car?0:strolling?86:walk?85:browse?0:(parseInt(lensMenu.value,10)||110)
+ const lens=walk?.car?clamp(W/H,1.04,1.42):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
  cardLens={F,R,B,lx:lens*H/W,ly:lens,shift}
@@ -9386,6 +9480,10 @@ function loop(now){
  visibleRoofs=roofs
  memoryLabels(F,R,B,lens)
 
+ if(walk?.car){
+  renderCabin??=createCabin(engine,BAB,restoreSceneProgram)
+  renderCabin(walk.motor.car,walk.turn,walk.pitch,lens*H/W,lens,climate.enabled?daylight:1)
+ }
  finishFrame(W,H)
  if(!browse&&!locked)drawProps(dt)
  for(let [k,t] of tiles)if(generation-t.used>22||tiles.size>1050&&generation!==t.used){freeBuffer(t.b);tiles.delete(k)}
@@ -9807,6 +9905,7 @@ let flightTime=0,flightClock=performance.now(),sceneShown=false
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
  if(stoneDialog.open||!sceneShown&&(window.location.hash==='#building-church'||window.location.hash==='#grp'))return
+ if(walk?.car)return
  if(strolling){stepOnFoot();return}
  const now=performance.now()
  if(sceneShown && (document.body.classList.contains('explore')||matchMedia('(prefers-reduced-motion: reduce)').matches))return
@@ -9869,9 +9968,11 @@ async function choosePeriod(index){
  if(eraTime!==i*100){if(strolling)leaveStreet();setTime(i*100)}
  mixPresent()
  if(selectedSite)clearHouseSelection()
+ ui('motorStart').hidden=year!==0
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
+if(window.location.hash==='#drive'&&village){explore();startCar(...village.roads[18][1][1])}
 if(window.location.hash==='#building-church'){
  explore();browse=true
  choosePeriod(workIndex)
@@ -10178,6 +10279,7 @@ ui('doorPlan').addEventListener('pointerup',previewHouse)
 ui('doorAuto').addEventListener('click',previewHouse)
 
 window.onkeydown=e=>{
+ if(walk?.car)return carKey(e)
  if(editCamera||choosing&&e.key==='Escape'){
   if(e.key==='Escape'){e.preventDefault();if(editCamera)finishBuilder();else clearHouseSelection()}
   return
@@ -10257,6 +10359,7 @@ async function readCardLink(){
  const index=periods.findIndex(p=>p.year===year)
  if(index<0)return houseTip('Період картки недоступний.')
  if(strolling)leaveStreet()
+ if(walk?.car)leaveWalk()
  explore();browse=true
  const task=pendingCard={hash,number,year,key,source,site,ready:false}
  await choosePeriod(index)
