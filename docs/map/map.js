@@ -2049,6 +2049,7 @@ function positionMaps(now){
  for(const a of photos){
   let touched=false
   g.activeTexture(g.TEXTURE0+a.unit)
+  g.bindTexture(g.TEXTURE_2D,a.tex)
   for(let i=0;i<a.n*a.n;i++){
    const x=i%a.n,y=floor(i/a.n),id=a.zoom+'-'+(a.x+x)+'-'+(a.y+y)
    const im=images.get(id)
