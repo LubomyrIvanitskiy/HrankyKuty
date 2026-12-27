@@ -6126,18 +6126,18 @@ function drawHomes(x,z,range,nearRange){
   if(first>=0)triangles(first,end-first)
  }
 }
-function drawVillage(showFlags){
+function drawVillage(showFlags,rear=false){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
  if(!localMesh&&landPending)return
  if(!localMesh)buildVillage()
  bind(localMesh.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
  engine.setZOffset(-2);engine.setZOffsetUnits(-3)
- const radius=shortRange()?840:1450
+ const radius=rear?240:shortRange()?840:1450
  for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  engine.setZOffset(0);engine.setZOffsetUnits(0)
  // Facades remain visible even when optional yard vegetation and props are off.
- const facadeRange=shortRange()?195:340
+ const facadeRange=rear?42:shortRange()?195:340
  for(const t of localMesh.groups){
   if(t.start<localMesh.roadCount)continue
   const dx=abs(t.x+hx-X),dz=abs(t.z+hz-Z)
@@ -6959,11 +6959,26 @@ function alongWalk(s){
  const t=(s-marks[k-1])/(marks[k]-marks[k-1]||1)
  return line[k-1].map((v,i)=>v+(line[k][i]-v)*t)
 }
-let renderCabin
+let renderCabin,cabinLoad
 const pedals=new Map(),carKeys=new Map(Object.entries({
  KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
 }))
-function startCar(x=pivotX-hx,z=pivotZ-hz){
+async function startCar(x=pivotX-hx,z=pivotZ-hz){
+ if(cabinLoad||!village||eraTime!==today)return
+ if(!renderCabin){
+  cabinLoad=true
+  houseTip('Завантажуємо салон…',true)
+  try{
+   const {createCabin}=await import('./cabin.js?v=retro1')
+   renderCabin=await createCabin(engine,BAB,g,restoreSceneProgram)
+   houseTip('')
+  }catch(err){
+   console.error(err)
+   houseTip('Не вдалося завантажити салон. Спробуйте ще раз.')
+   return
+  }finally{cabinLoad=false}
+  if(strolling||selectedSite||!periodBox.hidden)return
+ }
  if(!village||eraTime!==today)return
  const footprints=[]
  village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(houseOutline(i))})
@@ -6971,7 +6986,7 @@ function startCar(x=pivotX-hx,z=pivotZ-hz){
  const motor=VillageMotor.create({roads:village.roads,metadata:streets?.roads,footprints,
   terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})
  if(!motor.spawn(x,z,bearing))return
- walk={car:true,motor,turn:0,pitch:.055,speed:0,target:30,choice:0,auto:false}
+ walk={car:true,motor,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
  browse=true;recovering=false;resetBody(0);release();clearCarInput();navUI();driveStep(0)
 }
 function takeRoad(w){
@@ -7059,6 +7074,7 @@ function driveStep(dt){
  const w=walk,car=w.motor.car
  const input={gas:false,stop:false,hand:false,left:false,right:false}
  for(const key of pedals.values())input[key]=true
+ car.stopping=input.stop;car.powered=input.gas||w.auto
  if(w.auto)pilot(w,dt)
  else{
   const grip=!climate.enabled?1:climate.weather===3?.47:climate.weather===4?.72:climate.season===3?.64:1
@@ -7067,10 +7083,10 @@ function driveStep(dt){
  }
  if(!fingers.size){
   w.turn*=Math.exp(-dt*5)
-  w.pitch=.055+(w.pitch-.055)*Math.exp(-dt*5)
+  w.pitch=.135+(w.pitch-.135)*Math.exp(-dt*5)
  }
  X=hx+car.x-.32*cos(car.a);Z=hz+car.z+.32*sin(car.a)
- Y=car.y+1.38+car.crash*.052*sin(performance.now()*.065)
+ Y=car.y+1.155+car.crash*.052*sin(performance.now()*.065)
  bearing=car.a+w.turn;tilt=w.pitch-car.pitch*cos(w.turn)-car.roll*sin(w.turn);levelCamera()
  const speed=Math.round(abs(car.speed)*3.6)
  const label=performance.now()<w.until?w.message:car.label||'На дорозі'
@@ -7136,7 +7152,7 @@ ui('resetCar').onclick=()=>{
  if(!walk?.car)return
  const w=walk,c=w.motor.car
  clearCarInput();pause(false)
- w.motor.spawn(c.x,c.z,c.a);w.auto=false;w.choice=0;w.turn=0;w.pitch=.055
+ w.motor.spawn(c.x,c.z,c.a);w.auto=false;w.choice=0;w.turn=0;w.pitch=.135
  driveStep(0)
 }
 ui('cruise').onclick=()=>{
@@ -7508,7 +7524,7 @@ view.onpointermove=e=>{
  const b=gesture()
  if(walk){
   walk.returning=false;walk.turn-=(b.x-a.x)*3.15/innerWidth
-  walk.pitch=clamp(walk.pitch-(b.y-a.y)*2.3/innerHeight,walk.car?-.32:-1.23,walk.car?.46:1.32)
+  walk.pitch=clamp(walk.pitch-(b.y-a.y)*2.3/innerHeight,walk.car?-.32:-1.23,walk.car?.98:1.32)
   if(walk.car)walk.turn=clamp(walk.turn,-1.51,1.51)
   walkStep(0);prev='';return
  }
@@ -9404,7 +9420,7 @@ function loop(now){
  if(ui('churchWalk').hidden===nearChurch)ui('churchWalk').hidden=!nearChurch
  fx.setFloat2(U.lens,lens*H/W,lens)
  generation++
- function world(year,cleanToday=false){
+ function world(year,cleanToday=false,rear=false){
  epoch=year?(epochs.get(year)||buildPast(year)):null
  if(epoch){epochs.delete(year);epochs.set(year,epoch)}
  fx.setFloat('pastPass',year?1:0)
@@ -9413,12 +9429,12 @@ function loop(now){
  g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,relief&&runoffMap?runoffMap:ecologyTexture)
  fx.setFloat('flowReady',relief&&runoffMap?1:0)
  fx.setFloat('geoStage',relief?(eraTime<=100?eraTime/100:eraTime<=200?1+.0072*(eraTime-100):Math.min(2,1.72+.0028*(eraTime-200))):2)
- if(year||scan3.enabled&&!cleanToday)fx.setFloat('shaded',0)
+ if(rear||year||scan3.enabled&&!cleanToday)fx.setFloat('shaded',0)
  else shadowPass(...light,ground,F,W,H,strength,climate.weather?1.52:.65)
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,lunarMap)
  engine.clear(null,false,true,false);engine.setDepthBuffer(false);fx.setFloat(U.sky,1);bind(skybuf);triangles(0,3)
  g.bindTexture(g.TEXTURE_2D,epoch?epoch.tex:shadeTex)
- drawNight(F,R,B,lens*H/W,lens,shift,up,scale)
+ if(!rear)drawNight(F,R,B,lens*H/W,lens,shift,up,scale)
  engine.setDepthBuffer(true);fx.setFloat(U.sky,0)
  // Terrain only. Borrow the distant imagery slot on 8/16-sampler devices.
  const plain=scan3.enabled&&!cleanToday&&!year
@@ -9432,13 +9448,15 @@ function loop(now){
  while(step<32&&clearance>step*150)step*=2
  if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
  if(drains&&clearance<65&&abs(X-hx)<1490&&abs(Z-hz-280)<1490)step=clearance<23&&(quality>=.8||walk)?1:2
+ if(rear)step=4
  rings(X,Z,step,(x,z,d,size,mask)=>{
  const a=x+size/2-X,b=z+size/2-Z,radius=size*.708
  if(hypot(a,b)-radius>(quality<.8?48000:110000)||x+size < -2*mx||x>2*mx||z+size < -1.5*mz||z>1.5*mz)return
  const project=v=>a*v[0]+(1200-Y)*v[1]+b*v[2]
  const extent=v=>radius*hypot(v[0],v[2])+1500*abs(v[1])
+ if(rear&&hypot(a,b)>radius+600)return
  const far=project(F)+extent(F)
- if(far<0||abs(project(R))>extent(R)+far*W/H/lens||abs(project(B))>extent(B)+far*(1+abs(shift))/lens)return
+ if(!rear&&(far<0||abs(project(R))>extent(R)+far*W/H/lens||abs(project(B))>extent(B)+far*(1+abs(shift))/lens))return
  const k=(relief?'r':'')+d+','+x+','+z
  let t=tiles.get(k)
  if(!t){t=tile(x,z,d,relief);tiles.set(k,t)}
@@ -9459,7 +9477,8 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   epoch=null;return
  }
- drawVillage(cleanToday||eraTime===today)
+ drawVillage(cleanToday||eraTime===today,rear)
+ if(rear)return
  if(clearance<(drawDistance.value==='long'?950:450)&&(localMesh||abs(X-hx)>1536||abs(Z-hz-280)>1536))drawGroves()
  if(!leafless&&clearance<34)drawGrass()
  drawWires(W,H,daylight,warm)
@@ -9470,6 +9489,20 @@ function loop(now){
  const opacity=scan3.enabled?1-scan3.today:+overlay.value/100
  const compareToday=!!first||scan3.enabled
  const onlyToday=waiting||(compareToday&&opacity===0)
+ // Reuse the scene before the main pass. Only the road, terrain and local
+ // geometry are needed for the small shared rear-view texture.
+ if(walk?.car)renderCabin.reflect(now,W,H,(w,h)=>{
+  const a=walk.motor.car.a
+  engine.setViewport(screenPort,w,h)
+  fx.setFloat3(U.front,-sin(a),0,-cos(a))
+  fx.setFloat3(U.side,-cos(a),0,sin(a))
+  fx.setFloat3(U.up,0,1,0)
+  fx.setFloat2(U.lens,.85,3.7)
+  world(0,true,true)
+  engine.setViewport(screenPort,W,H)
+  fx.setFloat3(U.front,...F);fx.setFloat3(U.side,...R);fx.setFloat3(U.up,...B)
+  fx.setFloat2(U.lens,lens*H/W,lens)
+ })
  world(onlyToday?0:first,onlyToday)
  let roofs=epoch?.huts||[]
  if(!onlyToday&&fraction&&first!==second){blendPast(W,H,0);world(second);if(fraction>=.5)roofs=epoch?.huts||[];blendPast(W,H,1-fraction)}
@@ -9482,8 +9515,7 @@ function loop(now){
  memoryLabels(F,R,B,lens)
 
  if(walk?.car){
-  renderCabin??=createCabin(engine,BAB,restoreSceneProgram)
-  renderCabin(walk.motor.car,walk.turn,walk.pitch,lens*H/W,lens,climate.enabled?daylight:1)
+  renderCabin.draw(walk.motor.car,walk.turn,walk.pitch,lens*H/W,lens,climate.enabled?daylight:1,light)
  }
  finishFrame(W,H)
  if(!browse&&!locked)drawProps(dt)
@@ -9974,7 +10006,7 @@ async function choosePeriod(index){
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
-if(window.location.hash==='#drive'&&village){explore();startCar(...village.roads[18][1][1])}
+if(window.location.hash==='#drive'&&village){explore();queueMicrotask(()=>startCar(...village.roads[18][1][1]))}
 if(window.location.hash==='#building-church'){
  explore();browse=true
  choosePeriod(workIndex)
