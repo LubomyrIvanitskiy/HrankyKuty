@@ -10418,24 +10418,41 @@ const streetButton=ui('street'),stickPad=ui('joystick'),held=new Set()
 let strolling=false,streetScene=null,streetWalls=null,lookId=null,stickId=null
 let stickRight=0,stickForward=0,turnX=0,turnY=0,stepClock=0,stride=0
 const runButton=ui('runStreet')
-let runToggle=false
-function running(){return runToggle||held.has('ShiftLeft')||held.has('ShiftRight')}
-function showRun(){runButton.setAttribute('aria-pressed',String(running()))}
-runButton.onclick=()=>{
- if(!strolling)return
- runToggle=!runToggle
+let runPointer=null,boost=0
+const runKeys=new Set(['ShiftLeft','ShiftRight','Space','Enter'])
+function running(){return runPointer!==null||held.has('ShiftLeft')||held.has('ShiftRight')||held.has('Space')||held.has('Enter')}
+function showRun(){
+ if(!running())boost=0
+ runButton.setAttribute('aria-pressed',String(running()))
+}
+runButton.onpointerdown=e=>{
+ // The joystick usually owns the primary touch. Capture the other finger separately.
+ if(!strolling||runPointer!==null||e.button!==0)return
+ e.preventDefault()
+ runButton.setPointerCapture(e.pointerId)
+ runPointer=e.pointerId
  showRun()
 }
+runButton.onpointerup=runButton.onpointercancel=runButton.onlostpointercapture=e=>{
+ if(e.pointerId!==runPointer)return
+ runPointer=null;showRun()
+}
+runButton.oncontextmenu=e=>e.preventDefault()
+runButton.onkeydown=e=>{
+ if(!strolling||!['Space','Enter'].includes(e.code))return
+ e.preventDefault();held.add(e.code);showRun()
+}
+runButton.onblur=()=>{held.delete('Space');held.delete('Enter');showRun()}
 function clearStick(){
  stickId=null;stickRight=stickForward=0;stickPad.firstElementChild.style.transform=''
 }
 function stopStreet(){
- clearStick();lookId=null;held.clear();runToggle=false;showRun()
+ clearStick();lookId=null;held.clear();runPointer=null;showRun()
 }
 window.addEventListener('blur',stopStreet)
 document.addEventListener('visibilitychange',stopStreet)
 window.addEventListener('keyup',e=>{
- if(held.delete(e.code)&&e.key==='Shift')showRun()
+ if(held.delete(e.code)&&runKeys.has(e.code))showRun()
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
@@ -10519,7 +10536,9 @@ function stepOnFoot(){
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
- const fast=running(),speed=fast?5.8:2.9
+ // Reach a sprint in 150 ms. Releasing the last control restores walking immediately.
+ boost=running()&&hypot(f,r)>.04?min(1,boost+dt/.15):0
+ const speed=2.9+5.8*boost
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  const k=dt*speed/(steps*max(1,hypot(f,r)))
  const dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
@@ -10528,8 +10547,9 @@ function stepOnFoot(){
   if(!solid(X,Z+dz))Z+=dz
  }
  const distance=hypot(X-x,Z-z),moving=distance>.001
- if(moving)stride+=distance*(fast?15:10)/speed
- const target=walkSurface(X,Z)+1.68+(moving?.032*sin(stride):0)
+ if(moving)stride+=distance*(10+9*boost)/speed
+ const bob=moving&&!calmMotion.matches?(.032+.052*boost)*sin(stride)*min(1,distance/(dt*speed)):0
+ const target=walkSurface(X,Z)+1.68+bob
  Y=abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
 }
 
