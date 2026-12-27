@@ -1287,7 +1287,7 @@ if(finishKind<-.9){
  gl_FragColor=vec4(sky>.5?col:drapeScan(col),1.);
  }
 // x = season (-1 disables the effect), y = weather, z = daylight, w = golden hour.
-uniform vec4 atmosphere;
+uniform vec4 atmosphere,lunar,moonInfo;
 uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
 float blocked(vec2 uv,float depth){
  vec2 rg=texture2D(shadeMap,uv).rg;
@@ -1298,13 +1298,13 @@ float sunlight(){
  vec3 p=ray+sunOrigin;
  vec2 xy=vec2(dot(p,sunRight),dot(p,sunVertical))/sunParams.x;
  float edge=max(abs(xy.x),abs(xy.y));
- float z=dot(p,solarDir);
+ float z=dot(p,lightDir);
  if(edge>=1.||abs(z)>=250.)return 1.;
  float texel=sunParams.x*2.*sunParams.y;
  float bias=texel*.65+.025;
 #ifdef GL_OES_standard_derivatives
  vec3 n=cross(dFdx(ray),dFdy(ray));
- float slope=abs(dot(n,solarDir))*inversesqrt(max(1.e-18,dot(n,n)));
+ float slope=abs(dot(n,lightDir))*inversesqrt(max(1.e-18,dot(n,n)));
  bias+=texel*min(3.,1.15*(1.-slope)/max(slope,.18));
 #endif
  float depth=.5-(z+bias)/512.;
@@ -1338,6 +1338,29 @@ void main(){
    c=mix(c,horizon*(.64+.44*cloud),weather==2.?1.:.92);
   }
   c=mix(horizon,c,smoothstep(-.01,.145,d.y));
+  // Project a sphere into the sky. The illuminated limb faces the Sun, including
+  // when both bodies are above the horizon. Radius enlarged for small screens.
+  float lunarDot=dot(d,lunar.xyz);
+  if(lunar.y>-.02&&lunarDot>.88&&d.y>0.){
+   float r=moonInfo.x;
+   vec3 uv=(d-lunarDot*lunar.xyz)/r;
+   float rr=dot(uv,uv);
+   float air=smoothstep(-.003,.045,d.y);
+   float halo=(.16*exp(-rr*.11)+.075*exp(-rr*.012))*lunar.w*(1.-smoothstep(-.14,0.,solarDir.y));
+   c+=air*vec3(.75,.84,1.)*halo*(weather==2.?.12:1.);
+   if(rr<1.15){
+    vec3 normal=uv-lunar.xyz*sqrt(max(0.,1.-rr));
+    vec3 tangent=solarDir-lunar.xyz*dot(solarDir,lunar.xyz);
+    float phase=1.-2.*lunar.w;
+    vec3 toSun=lunar.xyz*phase+tangent*sqrt(max(0.,1.-phase*phase)/max(.000001,dot(tangent,tangent)));
+    float lit=smoothstep(-.045,.055,dot(normal,toSun));
+    float mare=texture2D(grain,uv.xy*.14+uv.z*.085).r;
+    vec3 tint=mix(vec3(1.,.73,.44),vec3(.95,.964,1.),smoothstep(0.,.23,d.y))*(.82+.23*mare);
+    float mask=air*(1.-smoothstep(.86,1.07,rr))*moonInfo.y;
+    c=mix(c,vec3(.064,.079,.115),mask*(1.-smoothstep(-.14,0.,solarDir.y))*.71*smoothstep(.002,.06,lunar.w));
+    c=mix(c,tint,mask*lit*(1.-.45*day)*smoothstep(.0004,.008,lunar.w));
+   }
+  }
   float disc=smoothstep(.99987,.999955,toward)*smoothstep(-.006,.004,d.y)*smoothstep(-.014,.0,solarDir.y);
   c=mix(c,vec3(1.,.98,.86)-vec3(0.,.21,.37)*warm,disc*(1.-overcast));
  }else{
@@ -1380,7 +1403,8 @@ void main(){
   }
   c=mix(c,vec3(value),overcast*.31);
   c*=sunlight();
-  c*=mix(vec3(.222,.326,.535),vec3(1.),day)*(1.-overcast*.18);
+  vec3 ambient=vec3(.165,.235,.375)+moonInfo.z*vec3(.24,.315,.398);
+  c*=mix(ambient,vec3(1.),day)*(1.-overcast*.18);
   c+=vec3(.011,.023,.055)*(1.-day);
   c=mix(c,c*vec3(1.29,.83,.59)+vec3(.042,.012,.023),warm);
   if(objects>1.5&&objects<2.5&&abs(color.a-1.5)<.03){
@@ -1399,7 +1423,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,rich?'#define DETAIL_MAPS':'')
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -2333,10 +2357,10 @@ let sunArea=null
 function casterAdded(x,z,half){
  if(!sunArea||sunArea(x,z,half)){shadowRevision++;prev=''}
 }
-function sunPass(east,up,north,ground,F,W,H){
+function shadowPass(east,up,north,ground,F,W,H,strength,softness){
  fx.setFloat('shaded',0)
  const altitude=Y-ground
- if(!climate.enabled||up<=0||altitude>310||!localMesh||!depthFx.isReady())return
+ if(!climate.enabled||strength<.008||up<=0||altitude>310||!localMesh||!depthFx.isReady())return
  const mobile=compactGPU||shortRange()
  const size=compactGPU?1024:2048
  const radius=(mobile?58:92)* (altitude>105?3:altitude>36?2:1)
@@ -2391,19 +2415,22 @@ function sunPass(east,up,north,ground,F,W,H){
  }
  fx.setFloat3('sunOrigin',X-hx-cx,Y-cy,Z-hz-cz)
  fx.setFloat3('sunRight',...right);fx.setFloat3('sunVertical',...vertical)
- fx.setFloat3('sunParams',radius,1/size,climate.weather?1.45:.65)
- fx.setFloat('shaded',smooth(up/.13)*(climate.weather?.22:.56)*(1-smooth((altitude-230)/80)))
+ fx.setFloat3('sunParams',radius,1/size,softness)
+ fx.setFloat('shaded',smooth(up/.13)*strength*(1-smooth((altitude-230)/80)))
 }
 // Time of day is independent of the historical year on the timeline.
 const compactGPU=matchMedia('(pointer:coarse)').matches
-const skyDefaults={enabled:true,season:1,minutes:960,weather:0}
+const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weather:0}
 const climate={...skyDefaults}
 const climateKey='hranky.atmosphere.1'
 try{
  const saved=JSON.parse(localStorage.getItem(climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
- for(const [key,max] of [['season',3],['minutes',1439],['weather',4]])
+ for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
+ const date=saved?.date
+ climate.date=/^2026-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)?date:SkyClock.dates[climate.season]
+ climate.minutes=min(climate.minutes,SkyClock.calendar(climate.date).length-1)
 }catch{}
 let leafless=climate.enabled&&climate.season===3
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
@@ -2441,35 +2468,12 @@ function precipitation(){
 window.addEventListener('resize',precipitation)
 document.addEventListener('visibilitychange',precipitation)
 calmMotion.addEventListener('change',precipitation)
-// JPL Horizons azimuth is clockwise from geographic north. Interpolate across 360°.
-// J2000 catalogue -> equator of date -> horizon (east, up, north).
-// Only the time slider changes the vertex data. Camera motion changes uniforms.
-function skyCoordinates(season,minutes){
- const rad=Math.PI/180,lat=49.46865*rad,day=nightSky.days[season]
- const sidereal=(day.lst+minutes*360.985647366/1440)*rad
- const C=cos(sidereal),S=sin(sidereal),a=sin(lat),b=cos(lat)
- function direction(ra,dec,star){
-  const x=cos(dec*rad)*cos(ra*rad),y=cos(dec*rad)*sin(ra*rad),z=sin(dec*rad)
-  const m=day.rotation
-  const u=star?x*m[0]+y*m[3]+z*m[6]:x
-  const v=star?x*m[1]+y*m[4]+z*m[7]:y
-  const w=star?x*m[2]+y*m[5]+z*m[8]:z
-  const meridian=C*u+S*v
-  return [C*v-S*u,b*meridian+a*w,b*w-a*meridian]
- }
- const i=floor(minutes/120)*3,t=minutes%120/120
- const planets=day.planets.map(track=>{
-  const lerp=j=>track[i+j]+t*(track[i+j+3]-track[i+j])
-  const ra=track[i]+t*((track[i+3]-track[i]+540)%360-180)
-  return [...direction(ra,lerp(1),false),lerp(2)]
- })
- return {direction,planets}
-}
+function skyNow(){return SkyClock.at(climate.date,climate.minutes)}
 function skyGuide(){
- const {planets,direction}=skyCoordinates(climate.season,climate.minutes)
+ const {planets,direction}=skyNow().sky()
  const label=([x,y,z])=>y<=0?'за обрієм':compassLabel(Math.atan2(x,z)*180/Math.PI)+' · ↑'+Math.round(Math.asin(y)*180/Math.PI)+'°'
  // Megrez joins the bowl and handle.
- ui('dipper').textContent='Велика Ведмедиця · '+label(direction(183.86,57.03,true))
+ ui('dipper').textContent='Велика Ведмедиця · '+label(direction(183.86,57.03))
  ui('venus').textContent='Венера · '+label(planets[1])
 }
 let starBuffer=null,starFx=null,starTime=-1,starCount=0
@@ -2480,7 +2484,7 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
    attribute vec3 p;
    attribute vec4 c;
    uniform vec3 side,up,front,lens;
-   uniform float density,twilight;
+   uniform float density,twilight;uniform vec4 moon;
    varying vec4 tint;
    void main(){
     float z=dot(p,front);
@@ -2488,6 +2492,8 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
     float power=clamp((6.-c.a)/6.,0.,1.75);
     float fade=smoothstep(.01,.19,p.y)*smoothstep(.0,.20,twilight+.029*(power-1.));
     gl_PointSize=max(1.65,(2.25+3.5*power+2.6*max(0.,power-1.))*density);
+    float separation=1.-dot(p,moon.xyz);
+    fade*=smoothstep(.00016,.00025,separation)*(1.-.83*moon.w*exp(-separation*35.));
     tint=vec4(c.rgb,fade*(.245+1.16*power));
    }`,fragmentSource:`
    precision mediump float;
@@ -2496,16 +2502,16 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
     vec2 q=gl_PointCoord-.5;
     float r=dot(q,q);
     gl_FragColor=vec4(tint.rgb,min(1.,tint.a*(exp(-18.*r)+.19*exp(-10.*r))));
-   }`},['p','c'],['side','up','front','lens','twilight','density'],[],'',null,restoreSceneProgram)
+   }`},['p','c'],['side','up','front','lens','twilight','density','moon'],[],'',null,restoreSceneProgram)
   engine.enableEffect(fx)
  }
  if(!starFx.isReady()){prev='';return}
- const key=climate.season*1440+climate.minutes
+ const key=skyNow().stamp
  if(key!==starTime){
-  const {direction,planets}=skyCoordinates(climate.season,climate.minutes)
+  const {direction,planets}=skyNow().sky()
   const s=nightSky.stars,points=[]
   for(let i=0;i<s.length;i+=4){
-   const p=direction(s[i]/100,s[i+1]/100,true)
+   const p=direction(s[i]/100,s[i+1]/100)
    if(p[1]<=0)continue
    const warm=clamp((s[i+3]+22)/190)
    points.push(...p,.74+.26*min(1,warm*2.5),.87+.12*sin(warm*4),1-.5*warm,s[i+2]/100)
@@ -2517,6 +2523,8 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
   starCount=points.length/7;starTime=key
  }
  engine.enableEffect(starFx)
+ const {moon,fraction}=skyNow()
+ starFx.setFloat4('moon',...moon.dir,moon.dir[1]>0?fraction:0)
  starFx.setFloat3('side',...R);starFx.setFloat3('up',...B);starFx.setFloat3('front',...F)
  starFx.setFloat3('lens',lx,ly,shift);starFx.setFloat('twilight',-up);starFx.setFloat('density',max(.93,scale))
  engine.setAlphaMode(BAB.Constants.ALPHA_ADD)
@@ -2525,6 +2533,11 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.enableEffect(fx)
 }
 function solarAngles(season,minutes){
+ if(climate.enabled&&SkyClock.dates[season]!==climate.date){
+  const sun=SkyClock.at(climate.date,minutes).sun
+  return [sun.az,sun.el]
+ }
+ // Keep the JPL Horizons tracks for the original seasonal dates.
  const samples=solarTracks[season],i=2*Math.floor(minutes/10),t=(minutes%10)/10
  const delta=(samples[i+2]-samples[i]+540000)%360000-180000
  return [((samples[i]+delta*t+360000)%360000)/1000,
@@ -9070,7 +9083,15 @@ function loop(now){
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
  const [,,daylight,warm,east,up,north]=sunPosition()
  showHeading(F,R)
- fx.setFloat3(sunLoc,east,max(.001,up),north)
+ const {moon,fraction:litFraction}=skyNow()
+ const transmission=[1,.24,0,.06,.10][climate.weather]
+ const moonlight=litFraction**3*smooth(moon.dir[1]/.38)*smooth(-up/.16)
+ const night=up<0
+ const light=night?moon.dir:[east,up,north]
+ const strength=transmission*(night?.48*moonlight:.56)
+ fx.setFloat3(sunLoc,...light)
+ fx.setFloat4('lunar',...moon.dir,litFraction)
+ fx.setFloat4('moonInfo',.0175*.00257/moon.distance,transmission,moonlight*(.14+.86*transmission),0)
  fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
@@ -9104,7 +9125,7 @@ function loop(now){
  fx.setFloat('flowReady',relief&&runoffMap?1:0)
  fx.setFloat('geoStage',relief?(eraTime<=100?eraTime/100:eraTime<=200?1+.0072*(eraTime-100):Math.min(2,1.72+.0028*(eraTime-200))):2)
  if(year||scan3.enabled&&!cleanToday)fx.setFloat('shaded',0)
- else sunPass(east,up,north,ground,F,W,H)
+ else shadowPass(...light,ground,F,W,H,strength,climate.weather?1.52:.65)
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,epoch?epoch.tex:shadeTex)
  engine.clear(null,false,true,false);engine.setDepthBuffer(false);fx.setFloat(U.sky,1);bind(skybuf);triangles(0,3)
  drawNight(F,R,B,lens*H/W,lens,shift,up,scale)
@@ -9760,7 +9781,12 @@ function showHeading(front,right){
 }
 function displayClimate(){
  const [az,el]=solarAngles(climate.season,climate.minutes)
- ui('solarDate').textContent=['20 березня','21 червня','23 вересня','21 грудня'][climate.season]+' 2026 · Київський час'
+ const day=SkyClock.calendar(climate.date),{local,moon,fraction,name}=skyNow()
+ ui('skyDate').value=climate.date
+ ui('hour').max=day.length-1
+ ui('moonPhase').textContent='Місяць · '+name.toLowerCase()+' '+Math.round(fraction*100)+'%'
+ ui('moonPosition').textContent=moon.el<0?'За обрієм':compassLabel(moon.az)+' · ↑'+Math.round(moon.el)+'°'
+ ui('moonTimes').textContent='Схід '+day.rise+' · Захід '+day.set
  ui('solarBearing').textContent=el<0?'Сонце за обрієм':'Сонце '+compassLabel(az)+' · ↑'+Math.round(el)+'°'
  ui('nightGuide').hidden=!climate.enabled||el>=0||climate.weather!==0
  if(!ui('nightGuide').hidden)skyGuide()
@@ -9768,7 +9794,7 @@ function displayClimate(){
  for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
   b.setAttribute('aria-pressed',String(+b.dataset[key]===climate[key]))
  ui('hour').value=climate.minutes
- ui('hourLabel').value=[Math.floor(climate.minutes/60),climate.minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
+ ui('hourLabel').value=local
  ui('hour').setAttribute('aria-valuetext',ui('hourLabel').value)
 }
 function applyClimate(){
@@ -9794,7 +9820,27 @@ ui('resetSky').onclick=()=>{Object.assign(climate,skyDefaults);applyClimate()}
 ui('hour').oninput=e=>{climate.minutes=+e.target.value;displayClimate();prev=''}
 ui('hour').onchange=applyClimate
 for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
- b.onclick=()=>{climate[key]=+b.dataset[key];applyClimate()}
+ b.onclick=()=>{
+  if(key==='season')selectDate(SkyClock.dates[+b.dataset.season])
+  else{climate.weather=+b.dataset.weather;applyClimate()}
+ }
+function selectDate(date){
+ const time=skyNow().local
+ climate.date=date
+ climate.season=Math.floor((Number(date.slice(5,7))%12)/3+3)%4
+ const day=SkyClock.calendar(date)
+ const [h,m]=time.split(':').map(Number)
+ climate.minutes=min(day.length-1,h*60+m)
+ const [a,b]=skyNow().local.split(':').map(Number)
+ const corrected=climate.minutes+(h-a)*60+m-b
+ if(corrected>=0&&corrected<day.length&&SkyClock.at(date,corrected).local===time)climate.minutes=corrected
+ applyClimate()
+}
+ui('skyDate').onchange=e=>{
+ const input=e.target
+ if(input.value&&input.validity.valid)selectDate(input.value)
+ else input.value=climate.date
+}
 displayClimate()
 precipitation()
 clockBtn.onclick=()=>{openClimate(false);togglePeriod()}
