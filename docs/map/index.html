@@ -2,7 +2,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>3D-карта · Гранки-Кути</title>
 <script async src="/visits.js"></script>
-<link rel="preload" as="image" href="portrait.jpg" media="(orientation:portrait)" fetchpriority="high"><link rel="preload" as="image" href="landscape.jpg" media="(orientation:landscape)" fetchpriority="high">
+<link rel="preload" as="image" href="portrait.jpg" media="(orientation:portrait)" fetchpriority="low"><link rel="preload" as="image" href="landscape.jpg" media="(orientation:landscape)" fetchpriority="low">
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#365347;color:white;user-select:none}
 body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
@@ -76,8 +76,6 @@ body.ready h1,body.ready.explore h1,.failed h1:before{display:none}
 body.failed h1{display:grid!important;pointer-events:auto;background:#173e36ed;z-index:3}
 h1 a{color:white;pointer-events:auto}
 #meter{width:min(240px,65vw);height:6px;accent-color:#a1eedb}
-#slow{font:15px/2 system-ui;text-align:center}
-#slow[hidden]{display:none}
 #cottageStatus{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(158px + env(safe-area-inset-bottom));width:max-content;max-width:92vw;border:none;border-radius:16px;padding:10px 15px;background:#102935ed;color:white;font:500 14px system-ui;cursor:pointer}
 #cottageStatus:disabled{cursor:wait}
 #readStone{position:absolute;top:75px;right:16px;color:#173e36;background:#a1eedb;border:none;border-radius:22px;padding:12px 16px;font:600 15px system-ui}
@@ -89,7 +87,10 @@ h1 a{color:white;pointer-events:auto}
 <script>
 const bundles={}
 let stage='Готуємо 3D-сцену…',received=0,bootFailed=false
-const required=7337651+4503442
+const coreFiles={'terrain-core.bin':3885495,'village-core.bin':1118841}
+const required=Object.values(coreFiles).reduce((a,b)=>a+b,0)
+let startDetails
+const firstFrame=new Promise(resolve=>{startDetails=resolve})
 function showStage(text){
  if(text)stage=text
  const el=document.getElementById('stage')
@@ -101,7 +102,7 @@ function mapFailed(){
  if(!document.querySelector('h1')){setTimeout(mapFailed,100);return}
  bootFailed=true
  document.body.classList.add('failed')
- document.querySelector('h1').innerHTML='Не вдалося відкрити карту. <a href="./">Спробувати ще раз</a><a href="../house-editor/">Відкрити редактор без карти</a>'
+ document.querySelector('h1').innerHTML='Не вдалося відкрити карту. <a href="./">Спробувати ще раз</a>'
 }
 async function download(file,size,optional=false){
  const control=new AbortController()
@@ -109,7 +110,7 @@ async function download(file,size,optional=false){
  const arm=()=>{clearTimeout(timer);timer=setTimeout(()=>control.abort(),30000)}
  try{
   arm()
-  const res=await fetch(file,{signal:control.signal,priority:optional?'low':'high'})
+  const res=await fetch(file+'?v=2',{signal:control.signal,cache:'force-cache',priority:optional?'low':'high'})
   if(!res.ok)throw Error(file+' '+res.status)
   const reader=res.body.getReader(),data=new Uint8Array(size)
   let offset=0
@@ -120,31 +121,33 @@ async function download(file,size,optional=false){
    if(!optional){received+=value.length;showStage()}
   }
   if(offset!==size)throw Error(file+' truncated')
+  if(file.startsWith('village-')){
+   const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate'))
+   return await new Response(stream).arrayBuffer()
+  }
   return data.buffer
  }finally{clearTimeout(timer)}
 }
-for(const [file,size] of [['terrain.bin',7337651],['village.bin',4503442]]){
+for(const [file,size] of Object.entries(coreFiles)){
  bundles[file]=download(file,size)
  bundles[file].catch(mapFailed)
 }
-bundles['textures.bin']=Promise.all([bundles['terrain.bin'],bundles['village.bin']]).then(()=>{
- showStage()
- return download('textures.bin',2240912,true)
-}).catch(()=>null)
+for(const [file,size] of [['village-light.bin',1672526],['textures.bin',2240912]]){
+ bundles[file]=firstFrame.then(()=>download(file,size,true)).catch(()=>null)
+}
 addEventListener('DOMContentLoaded',()=>showStage())
- setTimeout(()=>{const slow=document.getElementById('slow');if(slow)slow.hidden=false},12000)
  setTimeout(()=>{if(!bootFailed&&!document.body.classList.contains('ready'))mapFailed()},120000)
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata33"></script><script defer src="plan-bridge.js?v=hata33"></script><script type="module" src="publication.js?v=family29"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="map.js?v=sky1"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata33"></script><script defer src="plan-bridge.js?v=hata33"></script><script type="module" src="publication.js?v=family29"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="map.js?v=sky2"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
-  <img src="landscape.jpg" alt="" fetchpriority="high" draggable="false">
+  <img src="landscape.jpg" alt="" fetchpriority="low" draggable="false">
 </picture>
 <canvas id="precipitation" hidden></canvas><canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
-<a id="home" href="../">‹ Гранки-Кути</a><h1 role="status"><span id="stage">Завантажуємо карту…</span><progress id="meter" max="1" value="0"></progress><span hidden id="slow"><a href="./">Спробувати ще раз</a><br><a href="../house-editor/">Редактор без карти</a></span></h1><small>© OpenStreetMap contributors</small>
+<a id="home" href="../">‹ Гранки-Кути</a><h1 role="status"><span id="stage">Завантажуємо карту…</span><progress id="meter" max="1" value="0"></progress></h1><small>© OpenStreetMap contributors</small>
 <button id="street" aria-pressed="false">Пішки</button><div id="joystick" hidden><i></i></div>
 <button id="readStone" hidden>Прочитати напис</button>
 <dialog id="stoneDialog" aria-label="Напис на хресті"><strong tabindex="-1" autofocus>Напис на хресті · 1848</strong>

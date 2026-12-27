@@ -17,15 +17,14 @@ jobs:
             docs/map
             docs/house-editor
             docs/dialect
+            tools/pack_map.py
       - name: Render map and house with the project's Babylon build
         run: |
-          git show 3d86c0263b80244e2e525312b59a7bdce6d646a7:docs/house-editor/preview.js | sed "s/function previewer(/function previousPreview(/" > docs/previous.js
+          python3 tools/pack_map.py
+          git diff --exit-code --stat -- docs/map/
           npm install --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.56.1 pngjs@7.0.0
           python3 -m http.server 8015 --bind 127.0.0.1 --directory docs >/dev/null 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
           sleep 1
-          wc -c docs/map/babylon.js
-          gzip -c docs/map/babylon.js | wc -c
-          git grep -Il "map-gl.js" -- docs || true
           node benchmark.cjs
