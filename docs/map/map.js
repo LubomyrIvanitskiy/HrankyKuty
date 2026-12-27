@@ -718,11 +718,13 @@ vec3 skyRadiance(vec3 d){
 #ifdef DETAIL_MAPS
  if(hasSky>.5){
   float angle=atan(d.x,d.z)-atan(lightDir.x,lightDir.z);
-  vec2 uv=vec2(.595+angle*.159155,clamp(acos(clamp(d.y,.002,.99999))*.63662,.003,.997));
+  vec2 uv=vec2(fract(.595+angle*.159155),clamp(acos(clamp(d.y,.002,.99999))*.63662,.003,.997));
   vec4 rgbm=texture2D(skyLight,uv);
   vec3 L=rgbm.rgb*(8.*rgbm.a);
   vec3 film=sqrt(L/(L+vec3(.57,.53,.38)));
-  base=mix(base,film,.61);
+  // Remove the fixed sun in the HDR panorama. Only the ephemeris draws a disc.
+  float hot=1.-smoothstep(.025,.085,length((uv-vec2(.592,.4))*vec2(3.,1.)));
+  base=mix(base,film,.61*(1.-hot));
  }
 #endif
  return base;
@@ -1317,7 +1319,7 @@ void main(){
    c=mix(c,horizon*(.64+.44*cloud),weather==2.?1.:.92);
   }
   c=mix(horizon,c,smoothstep(-.01,.145,d.y));
-  float disc=smoothstep(.99987,.999955,toward)*smoothstep(-.006,.004,d.y);
+  float disc=smoothstep(.99987,.999955,toward)*smoothstep(-.006,.004,d.y)*smoothstep(-.014,.0,solarDir.y);
   c=mix(c,vec3(1.,.98,.86)-vec3(0.,.21,.37)*warm,disc*(1.-overcast));
  }else{
   float dist=length(ray);
@@ -2247,7 +2249,7 @@ const climateKey='hranky.atmosphere.1'
 try{
  const saved=JSON.parse(localStorage.getItem(climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
- for(const [key,max] of [['season',3],['minutes',1430],['weather',4]])
+ for(const [key,max] of [['season',3],['minutes',1439],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
 }catch{}
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
@@ -2285,23 +2287,24 @@ function precipitation(){
 window.addEventListener('resize',precipitation)
 document.addEventListener('visibilitychange',precipitation)
 calmMotion.addEventListener('change',precipitation)
+// JPL Horizons azimuth is clockwise from geographic north. Interpolate across 360°.
+function solarAngles(season,minutes){
+ const samples=solarTracks[season],i=2*Math.floor(minutes/10),t=(minutes%10)/10
+ const delta=(samples[i+2]-samples[i]+540000)%360000-180000
+ return [((samples[i]+delta*t+360000)%360000)/1000,
+         (samples[i+1]+(samples[i+3]-samples[i+1])*t)/1000]
+}
 function sunPosition(){
- // X east, Y up, Z north. Representative dates in April, July, October and January.
- const season=climate.enabled?climate.season:1
- const lat=49.46865*Math.PI/180,dec=[9.5,21.5,-9.5,-21.2][season]*Math.PI/180
- const noon=720+4*((season===3?30:45)-24.1603)-[0,-6,14,-9][season]
- const hour=((climate.enabled?climate.minutes:960)-noon)*Math.PI/720
- const east=-Math.sin(hour)*Math.cos(dec)
- const up=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(hour)
- const north=Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(hour)
- // Limit projected shadow length only. The solar disc follows the unit vector.
- const h=Math.max(.32,up)
- return [-east/h,-north/h,clamp((up+.12)/.34),clamp(1-Math.abs(up-.055)*3.5),east,up,north]
+ const [az,el]=climate.enabled?solarAngles(climate.season,climate.minutes):solarAngles(1,960)
+ const angle=az*Math.PI/180,alt=el*Math.PI/180
+ const east=sin(angle)*cos(alt),north=cos(angle)*cos(alt),up=sin(alt)
+ // Survey axes are east, up, north. Only the ground projection is length limited.
+ const h=max(.32,up)
+ return [-east/h,-north/h,clamp((up+.12)/.34),clamp(1-abs(up-.055)*3.5),east,up,north]
 }
 let sunX,sunZ
 function relight(){
  ;[sunX,sunZ]=sunPosition()
- fx.setFloat3(sunLoc,-sunX,1,-sunZ)
  fx.setFloat(shadeActive,0)
  if(!landReady)return
  const bitmap=document.createElement('canvas')
@@ -8849,8 +8852,9 @@ function loop(now){
  if(state===prev)return
  engine.enableEffect(fx)
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
- const [sx,sz,daylight,warm,east,up,north]=sunPosition()
- fx.setFloat3(sunLoc,-sx,1,-sz)
+ const [,,daylight,warm,east,up,north]=sunPosition()
+ if(!skyPanel.hidden)showHeading()
+ fx.setFloat3(sunLoc,east,max(.001,up),north)
  fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
@@ -9499,6 +9503,7 @@ function togglePeriod(){
  clockBtn.setAttribute('aria-expanded',String(!periodBox.hidden))
 }
 function openClimate(open){
+ if(open)showHeading()
  skyPanel.hidden=!open
  skyButton.setAttribute('aria-expanded',String(open))
 }
@@ -9511,7 +9516,19 @@ skyPanel.onkeydown=e=>{
  e.stopPropagation()
  if(e.key==='Escape'){openClimate(false);skyButton.focus()}
 }
+function compassLabel(degrees){
+ const a=(Math.round(degrees)+360)%360
+ return ['Пн','ПнСх','Сх','ПдСх','Пд','ПдЗх','Зх','ПнЗх'][Math.round(a/45)%8]+' '+a+'°'
+}
+function showHeading(){
+ const label='Погляд '+compassLabel(bearing*180/Math.PI)
+ if(ui('cameraBearing').textContent!==label)ui('cameraBearing').textContent=label
+}
 function displayClimate(){
+ const [az,el]=solarAngles(climate.season,climate.minutes)
+ ui('solarDate').textContent=['20 березня','21 червня','23 вересня','21 грудня'][climate.season]+' · Київський час'
+ ui('solarBearing').textContent=el<0?'Сонце за обрієм':'Сонце '+compassLabel(az)+' · ↑'+Math.round(el)+'°'
+ showHeading()
  ui('skyEnabled').checked=climate.enabled
  for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
   b.setAttribute('aria-pressed',String(+b.dataset[key]===climate[key]))
