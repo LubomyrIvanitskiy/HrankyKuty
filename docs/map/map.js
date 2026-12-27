@@ -1346,7 +1346,7 @@ void main(){
    vec3 uv=(d-lunarDot*lunar.xyz)/r;
    float rr=dot(uv,uv);
    float air=smoothstep(-.003,.045,d.y);
-   float halo=(.16*exp(-rr*.11)+.075*exp(-rr*.012))*lunar.w*(1.-day);
+   float halo=(.16*exp(-rr*.11)+.075*exp(-rr*.012))*lunar.w*(1.-smoothstep(-.14,0.,solarDir.y));
    c+=air*vec3(.75,.84,1.)*halo*(weather==2.?.12:1.);
    if(rr<1.15){
     vec3 normal=uv-lunar.xyz*sqrt(max(0.,1.-rr));
@@ -1357,7 +1357,7 @@ void main(){
     float mare=texture2D(grain,uv.xy*.14+uv.z*.085).r;
     vec3 tint=mix(vec3(1.,.73,.44),vec3(.95,.964,1.),smoothstep(0.,.23,d.y))*(.82+.23*mare);
     float mask=air*(1.-smoothstep(.86,1.07,rr))*moonInfo.y;
-    c=mix(c,vec3(.064,.079,.115),mask*(1.-day)*.71*smoothstep(.002,.06,lunar.w));
+    c=mix(c,vec3(.064,.079,.115),mask*(1.-smoothstep(-.14,0.,solarDir.y))*.71*smoothstep(.002,.06,lunar.w));
     c=mix(c,tint,mask*lit*(1.-.45*day)*smoothstep(.0004,.008,lunar.w));
    }
   }
