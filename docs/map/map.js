@@ -6636,7 +6636,10 @@ function placeHint(){
  ui('routeLocation').textContent=(walk||strolling?'Ви тут · ':'Центр огляду · ')+streetName(x,z)
  routeHint.textContent=pick?'Вибрано · '+streetName(...pick):'Торкніться карти, щоб вибрати точку'
  ui('go').disabled=!pick
- ui('driveLink').hidden=!walk?.car
+ const link=ui('driveLink')
+ link.hidden=!(walk?.car||strolling||walk?.free)
+ link.title=walk?.car?'Скопіювати посилання на авто':'Скопіювати посилання на прогулянку'
+ link.setAttribute('aria-label',link.title)
 }
 function driveTarget(hash){
  const m=/^#drive\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)$/.exec(hash)
@@ -6652,14 +6655,27 @@ function startDriveLink(){
  if(target)return startCar(...target)
  return startCar(...village.roads[18][1][1])
 }
+function footTarget(hash){
+ const m=/^#foot\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)\/(-?\d(?:\.\d+)?)$/.exec(hash)
+ if(!m||abs(+m[1])>1900||abs(+m[2])>1600||abs(+m[3])>360||abs(+m[4])>1.42)return null
+ return {x:+m[1],z:+m[2],heading:+m[3]*Math.PI/180,tilt:+m[4]}
+}
+function footUnavailable(a,b){
+ return (strolling?solid(hx+a,hz+b):footBlocked(walk,hx+a,hz+b))||blockedSite(a,b)
+}
 ui('driveLink').onclick=async()=>{
- if(!walk?.car)return
- const [x,z]=pick||mapOrigin(),degrees=(walk.motor.car.a*180/Math.PI)%360
+ const driving=!!walk?.car
+ if(!driving&&!strolling&&!walk?.free)return
+ const [x,z]=pick||mapOrigin(),degrees=((driving?walk.motor.car.a:bearing)*180/Math.PI)%360
  const url=new URL(window.location.href)
- url.hash='drive/'+x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
- if(!driveTarget(url.hash)){routeHint.textContent='Точка за межами зони водіння';return}
+ const point=x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
+ url.hash=driving?'drive/'+point:'foot/'+point+'/'+tilt.toFixed(6)
+ if(driving?!driveTarget(url.hash):!footTarget(url.hash)||pick&&footUnavailable(x,z)){
+  routeHint.textContent=driving?'Точка за межами зони водіння':'Точка недоступна. Виберіть вільне місце'
+  return
+ }
  const selected=pick
- const done=selected?'Посилання на вибрану точку скопійовано':'Посилання на місце авто скопійовано'
+ const done=selected?'Посилання на вибрану точку скопійовано':driving?'Посилання на місце авто скопійовано':'Посилання на прогулянку скопійовано'
  try{
   await navigator.clipboard.writeText(url.href)
   if(expanded&&pick===selected)routeHint.textContent=done
@@ -6667,7 +6683,7 @@ ui('driveLink').onclick=async()=>{
   if(!expanded||pick!==selected)return
   const field=document.createElement('input')
   field.type='text';field.readOnly=true;field.value=url.href
-  field.setAttribute('aria-label','Посилання на авто')
+  field.setAttribute('aria-label',driving?'Посилання на авто':'Посилання на прогулянку')
   field.onclick=()=>field.select()
   routeHint.replaceChildren('Утримуйте адресу й виберіть «Копіювати»',field)
   field.focus();field.select()
@@ -6819,7 +6835,7 @@ ui('go').onclick=()=>{
   if(w.chase)w.chase=chaseStart(c)
   driveStep(0)
  }else if(strolling||walk?.free){
-  if((strolling?solid(x,z):footBlocked(walk,x,z))||blockedSite(a,b)){
+  if(footUnavailable(a,b)){
    routeHint.textContent='Точка недоступна. Виберіть вільне місце';return
   }
   X=x;Z=z;Y=(strolling?walkSurface(x,z):surface(x,z))+1.68
@@ -10122,6 +10138,7 @@ function solid(x,z){
  return false
 }
 function leaveStreet(){
+ if(footTarget(window.location.hash))history.replaceState(null,'','#hranky-kuty')
  stopStreet();strolling=false;stickPad.hidden=true
  document.body.classList.remove('onFoot')
  streetButton.textContent='Пішки';streetButton.setAttribute('aria-pressed','false')
@@ -10275,6 +10292,14 @@ async function choosePeriod(index){
 }
 choosePeriod(periods.length-1)
 if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
+const footLink=footTarget(window.location.hash)
+if(footLink&&village){
+ browse=true
+ pivotX=hx+footLink.x;pivotZ=hz+footLink.z;bearing=footLink.heading
+ streetButton.click()
+ if(strolling)tilt=footLink.tilt
+ else placeEye()
+}
 if(window.location.hash==='#building-church'){
  explore();browse=true
  choosePeriod(workIndex)
