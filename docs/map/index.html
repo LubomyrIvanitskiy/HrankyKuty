@@ -16,7 +16,7 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#routeMap,#mapOpen,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,small,#motorStart,#drivePanel,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
+#legacy,body>:not(#routeMap,#mapOpen,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
@@ -149,7 +149,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=route1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life1"></script><script defer src="plan-bridge.js?v=life1"></script><script type="module" src="publication.js?v=life1"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer onerror="mapFailed()" src="map.js?v=route3"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=route1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life1"></script><script defer src="plan-bridge.js?v=life1"></script><script type="module" src="publication.js?v=life1"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer onerror="mapFailed()" src="map.js?v=wagon1"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -190,6 +190,15 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 body:has(#readStone:not([hidden])) #mapOpen,body:not(.ready) #mapOpen,body:is(.driving,.editing,.picking) #mapOpen,body:has(#period:not([hidden])) #mapOpen{display:none}
 #drivePanel #miniOpen{position:absolute;right:var(--miniRight);top:max(12px,env(safe-area-inset-top));height:var(--miniSize);width:var(--miniSize);padding:0;border:0;background:none;border-radius:18px;cursor:zoom-in}
 #miniOpen #driveMini{inset:0}
+#wagonStart{position:absolute;top:max(16px,env(safe-area-inset-top));right:111px;width:44px;padding:0;z-index:3;color:#ffda98}
+#wagonStart[hidden],body:not(.ready) #wagonStart,body:is(.driving,.editing,.picking) #wagonStart,body:has(#period:not([hidden])) #wagonStart{display:none}
+body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
+@media(min-width:521px){body:has(#wagonStart:not([hidden])) #mapOpen{right:215px}}
+@media(max-width:520px){
+ body:has(#wagonStart:not([hidden])) #mapOpen{right:120px;top:calc(max(16px,env(safe-area-inset-top)) + 52px)}
+ #wagonStart{right:68px;top:calc(max(16px,env(safe-area-inset-top)) + 52px)}
+ body:has(#wagonStart:not([hidden])) #motorStart{right:16px;top:calc(max(16px,env(safe-area-inset-top)) + 52px)}
+}
 #routeMap{box-sizing:border-box;color:#f2f7f6;background:#102a34;border:1px solid #ffffff38;border-radius:22px;padding:12px;width:min(96vw,calc(100dvh - 224px),736px);max-width:96vw;max-height:96dvh;font:500 14px system-ui;box-shadow:0 12px 50px #0007}
 #routeMap::backdrop{background:#041314bd}
 #routeMap[open]{display:grid;gap:8px}
@@ -236,6 +245,7 @@ body:has(#readStone:not([hidden])) #mapOpen,body:not(.ready) #mapOpen,body:is(.d
  <div id="routeButtons"></div>
  <div id="routeHint" role="status"></div>
 </dialog>
+<button id="wagonStart" hidden title="Віз із кіньми" aria-label="Віз із кіньми"><svg viewBox="0 0 36 28" width="32" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 10h13l-2 7H4zM13 16l7-1m2-4 4-1 2-7 1 2 5 4-1 3-4-2-2 6h-7l-2-4 1-1zM20 15l-2 8m5-7 1 6m3-6 3 7m-11-12-3-2"/><circle cx="6" cy="20" r="3"/><circle cx="13" cy="20" r="2.5"/></svg></button>
 <button id="motorStart" title="Авто" aria-label="Авто"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17v-5l2-2 2-5h10l2 5 2 2v5zM5 10h14M6 13.5h2m8 0h2M5 17v2m14-2v2"/></svg></button>
 <section id="drivePanel" aria-label="Керування авто" hidden>
 <button id="carCamera" type="button" aria-label="Камера позаду (C)" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button>
