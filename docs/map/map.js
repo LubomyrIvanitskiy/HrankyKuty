@@ -18,8 +18,8 @@ const kutySurvey={"402":[[174,64,85],[239,215,148],1,"Довга жовта ха
 "896":[[115,118,117],null,null,"Короткий сірий дах за білою хатою праворуч, x749. Частковий огляд."],
 "845":[[163,90,77],[235,212,182],null,"Рудий дах у квітучому саду над білою хатою на краю поля, x748. Орієнтовно."],
 "383":[[155,100,80],[225,216,200],null,"Відразу за перехрестям окремий рудий дах паралельно до вулиці"],
-"584":[[93,98,103],[219,213,202],null,"Сірий фронтон ліворуч за персиковою хатою"],
-"740":[[119,117,123],[237,198,146],1,"Широкий щипець з двома малими горищними вікнами і теплим фасадом"],
+"584":[[67,62,57],[210,204,188],1,"Світла хата за деревами, темний дерев’яний фронтон. Вікна видно частково."],
+"740":[[74,73,77],[231,231,234],1,"Біла хата з високим графітовим цоколем, парними вікнами під зрізаним гребенем, каркасом над заїздом і туями."],
 "410":[[108,100,93],null,null,"Ймовірно малий темний фронтон на краю саду позаду світлої хати"],
 "265":[[149,63,72],null,null,"Малиновий щипець глибоко у дворі праворуч від персикової хати"],
 "684":[[79,85,91],null,null,"Темний фронтон за довгою рудою покрівлею"],
@@ -2898,6 +2898,10 @@ function detailBlock(items){
 
    // 38540, 00:17–31. Keep the gate aligned with the third driveway.
    if((a[0]===108.851||a[0]===111.318)&&a[1]<-77&&a[1]>-81){
+    if(window.KutyHomes){
+     if(item.gate)KutyHomes.yard(v,level,leafless?bareTree:null)
+     continue
+    }
     const y=level(a),dh=level(b)-y,ash=[.185,.186,.192],stone=[.463,.473,.488]
     if(!item.gate)panel(a,b,y-.42,y+.39,stone,.91,dh)
     for(let j=item.gate?0:3;j<14;j++){
@@ -3944,7 +3948,7 @@ async function loadVillage(){
   for(const [i,[color,wall,levels,note]] of Object.entries(kutySurvey)){
    if(color)data.roofRGB[i]=color
    if(levels&&!(i in data.localFloors))data.localFloors[i]=levels
-   const air='Зйомка Кутів з повітря · 0:07–0:09 · Орієнтовно. '+note
+   const air=(i==='740'||i==='584'?'Гайова · Частина 1 · 00:17–00:30 · ':'Зйомка Кутів з повітря · 0:07–0:09 · Орієнтовно. ')+note
    data.observations[i]=[data.observations[i],air].filter(Boolean).join(' • ')
   }
   // No. 640. Keep the surveyed perimeter. Approximate the added bay
@@ -4995,6 +4999,11 @@ function buildVillage(only=-1,source=false){
   if(edit?.plan&&window.PlanBridge&&window.HouseModel){
    PlanBridge.emit(PlanBridge.withRoof(index,edit.plan),PlanBridge.frame(outline).world,base,v,closeFaces)
    roofSurface=false
+   continue
+  }
+  if((index===740||index===584)&&!edit&&window.KutyHomes){
+   previousHouse.customPlan=true
+   KutyHomes.house(index,outline,base,bottom,v,closeFaces,wallLight,only>=0?openings:null)
    continue
   }
   if(index===963&&!edit){
@@ -10775,7 +10784,7 @@ function applyClimate(){
  const [x,z]=sunPosition()
  const winter=climate.enabled&&climate.season===3
  if(x!==sunX||z!==sunZ||winter!==leafless){
-  if(winter!==leafless){leafless=winter;clearGroves()}
+  if(winter!==leafless){leafless=winter;clearGroves();freeClose()}
   engine.enableEffect(fx)
   relight();clearMesh()
   for(const t of tiles.values())freeBuffer(t.b)
