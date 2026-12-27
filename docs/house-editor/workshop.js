@@ -69,6 +69,15 @@ function workshop(out,heading,field,action,choose,openingControls){
   if((p.mount||p.opening)&&!vertices){
    const kind=p.mount?.settings.kind||p.opening.kind
    heading(kind==='balcony'?'Балкон':kind==='door'?'Двері':'Вікно')
+   if(kind==='door'&&p.opening){
+    const o=p.opening,[u,v]=o.axis
+    const right=(three?u*Math.cos(az)-v*Math.sin(az):u)<0?-1:1
+    for(const dir of [-1,1])button(dir<0?'← 5 см':'5 см →',()=>{
+     const at=o.at
+     edit(()=>G.moveOpening(model,p,at+.05*right*dir,o.low))
+     if(Math.abs(o.at-at)<.0001)error('Немає місця. Виберіть «Перенести» або поміняйте місцями з вікном.')
+    })
+   }
    if(kind==='door')action('＋ Додати балкон',()=>addPart(Balconies.underDoor(model,p)))
    mountActions(out,kind,{part:partId},()=>{
     parts.splice(partId,1)

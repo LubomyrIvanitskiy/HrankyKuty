@@ -111,8 +111,6 @@ section{padding-top:0;scroll-padding-top:55px}
 #props .mountActions button:nth-child(2){background:var(--ink);color:white}
 body:has(#stopPlacement:not([hidden])) #wire{visibility:hidden}
 body:has(#stopPlacement:not([hidden])) section{pointer-events:none;opacity:.5}
-#offerModel{position:absolute;left:10px;top:10px;background:#164737;color:white;font-size:13px;height:36px}
 #cut:not([hidden])~#scale{display:none}
-main:has(#offerModel:not([hidden])) #cut{top:51px}
-#submitModel{display:block;width:100%;margin-bottom:8px;background:#164737;color:white}
+#submitModel{display:block;min-height:44px;font-size:15px;width:100%;margin-bottom:8px;background:#164737;color:white}
 #receipt:not(:empty){font-weight:600;color:#164737;margin:6px 0;overflow-wrap:anywhere}

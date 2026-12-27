@@ -75,10 +75,12 @@ function reviewMessage(msg){
 const modelAPI=()=>import('../map/models.js?v=1')
 function offerModel(){
  if(!reviewHouse||submitting||placement)return
- if(JSON.stringify(model)===JSON.stringify(original))return reviewMessage("Спершу внесіть зміни в модель.")
+ const base=structuredClone(original)
+ splitBalconyDoor(base)
+ if(JSON.stringify(model)===JSON.stringify(base))return reviewMessage("Спершу внесіть зміни в модель.")
  confirmAction('Надіслати 3D-модель редактору? Після схвалення її побачать усі. Кнопка «Зберегти» окремо зберігає вашу копію.',async()=>{
   submitting=true
-  $('submitModel').disabled=$('offerModel').disabled=$('save').disabled=true
+  $('submitModel').disabled=$('save').disabled=true
   reviewMessage('Надсилаємо модель…')
   try{
    const copy=structuredClone(model)
@@ -88,18 +90,45 @@ function offerModel(){
    reviewMessage(e.code==='permission-denied'?'Перевірте правила Firestore. Між заявками має минути хвилина.':
     /^(Після стиснення|Оновіть браузер|Неприпустима)/.test(e.message)?e.message:'Не вдалося надіслати. Перевірте інтернет і вхід у Firebase.')
   }finally{
-   submitting=false;$('submitModel').disabled=$('offerModel').disabled=false;$('save').disabled=!!placement
+   submitting=false;$('submitModel').disabled=false;$('save').disabled=!!placement
   }
  })
 }
-$('offerModel').onclick=$('submitModel').onclick=offerModel
+$('submitModel').onclick=offerModel
+// The original balcony entrance was drawn as three consecutive rectangles
+// inside the facade. Match their coordinates in the local frame, even on
+// painted drafts, and split them only in the editable copy.
+function splitBalconyDoor(m){
+ const shell=m.parts?.[0],outline=m.floors[0].points
+ if(!m.exact||shell?.kind!=='mesh'||shell.opening||outline.length<6)return
+ const a=outline[5],b=outline[6]||outline[0],len=M.length(a,b)
+ if(len<1)return
+ const u=(b[0]-a[0])/len,v=(b[1]-a[1])/len
+ const panels=[[.753,.834,.086,.86,3.18],[.761,.826,.102,.98,3.08],[.758,.83,.12,2.58,2.64]]
+ function matches(first,[left,right,depth,low,high]){
+  return [[left,low],[right,low],[right,high],[left,low],[left,high],[right,high]].every(([t,h],j)=>{
+   const [x,y,z]=shell.points[shell.indices[first*3+j]]
+   return Math.abs(z-h)<.002&&Math.abs((x-a[0])*u+(y-a[1])*v-t*len)<.002
+    &&Math.abs(Math.abs((y-a[1])*u-(x-a[0])*v)-depth)<.002
+  })
+ }
+ for(let first=0;first<=shell.colors.length-6;first++){
+  if(!panels.every((panel,k)=>matches(first+2*k,panel)))continue
+  G.groupOpenings(m,[{wall:5,kind:'door',t:.7935,half:.0405*len,low:.86,high:3.18,first,end:first+6}])
+  if(shell.skin)m.parts[0].skin=m.parts[1].skin=shell.skin
+  return
+ }
+}
 function load(data){
  reviewHouse=embedded&&data.original.exact?data.house:null
  $('submitModel').hidden=!reviewHouse
  if(reviewHouse)modelAPI().then(api=>api.lastDecision(reviewHouse)).then(msg=>{
   if(msg&&!submitting&&!$('receipt').textContent)$('receipt').textContent=msg
  }).catch(()=>{})
- vertices=false;partId=faceId=0;original=data.original;model=structuredClone(data.model||original);saved=JSON.stringify(model)
+ vertices=false;partId=faceId=0;original=data.original
+ model=structuredClone(data.model||original)
+ splitBalconyDoor(model)
+ saved=JSON.stringify(model)
  if(model.exact)three=true
  $('title').textContent=data.title||'Моя хата'
  $('close').hidden=!embedded
@@ -189,7 +218,7 @@ function refresh(fit=false){
  if(model.exact){cut=false;if(mode!=='floor'&&!(three&&mode==='roof'))mode='parts'}
  $('stopPlacement').hidden=!placement
  $('save').disabled=!!placement||submitting
- $('offerModel').hidden=!reviewHouse||!!placement||!three
+ $('submitModel').hidden=!reviewHouse||!!placement
  $('drawer').disabled=!!placement
  $('meshMode').disabled=!!placement
  $('cut').disabled=!!placement
