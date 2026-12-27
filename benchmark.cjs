@@ -11,58 +11,45 @@ const assert=require('node:assert/strict')
  await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort())
  await page.route('**/map/map.js?*',async route=>{
  const response=await route.fetch()
- const body=(await response.text())
- .replace('function drawHomes(x,z,range,nearRange){','function drawHomes(x,z,range,nearRange,triangles=window.realDraw){')
- .replace('function stepOnFoot(){',`
- window.realDraw=triangles
- window.lodTest=()=>{
-  const {homes,groups,baseEnd,flagStart,wireCount}=localMesh
-  const all=[...groups.map(h=>[h.start,h.n])]
-  for(const h of homes){
-   if(!h.n||h.start+h.n>baseEnd||h.detail<baseEnd||!Number.isFinite(h.r))throw Error('missing shell '+h.x)
-   all.push([h.start,h.n],[h.detail,h.detailCount])
-  }
-  let cursor=0
-  for(const [start,n] of all.filter(a=>a[1]).sort((a,b)=>a[0]-b[0])){
-   if(cursor!==start||n%3)throw Error('gap '+start+' '+cursor)
-   cursor+=n
-  }
-  if(cursor!==flagStart||homes.length!==shells.filter(Boolean).length-1)throw Error('wrong count '+homes.length+' '+shells.filter(Boolean).length)
-  let checks=0,maxCalls=0
-  for(const [range,near] of [[840,195],[1450,340]])for(const h of homes){
-   for(const d of [near-.1,near+.1,range-.1,range+.1]){
-    let calls=0,base=0,details=0
-    drawHomes(h.x+d+h.r,h.z,range,near,(start,n)=>{
-     calls++
-     if(start<=h.start&&start+n>=h.start+h.n)base++
-     if(h.detailCount&&start<=h.detail&&start+n>=h.detail+h.detailCount)details++
-    })
-    if(base!==+(d<range)||details!==+(d<near&&h.detailCount>0))throw Error('partial draw')
-    checks++;maxCalls=Math.max(maxCalls,calls)
-   }
-  }
-  return [checks,homes.length,maxCalls,wireCount,g.getError(),shells[48].center,shells[220].center]
+ const body=(await response.text()).replace('function stepOnFoot(){',`
+ window.testEra=y=>choosePeriod(periods.findIndex(p=>p.year===y))
+ window.testHouses=()=>epochs.get(dates[slot()])?.details.filter(h=>h.style).length
+ window.lookHome=(k,t)=>{
+  const all=epochs.get(dates[slot()]).details.filter(h=>h.style)
+  const choices=all.filter(h=>h.style.kind===k)
+  const h=choices.find(h=>h.style.variant===t)||choices[0]
+  if(!h)throw Error('missing style '+k)
+  const {x,z,s,c}=h
+  const m=cottageOriginal(h)
+  HouseGeometry.validate(m)
+  if(HouseGeometry.decode(HouseGeometry.encode(m)).parts.length!==m.parts.length)throw Error('serialization')
+  const mesh=cottageHitMesh(h)
+  if(!mesh.every(Number.isFinite)||mesh.length!==3*h.count)throw Error('pick mismatch')
+  pivotX=hx+x;pivotZ=hz+z;bearing=Math.atan2(-s,-c)+.37;tilt=.12;navRange=15.6
+  placeEye();Y=h.y+4.25;prev=''
+  return [h.key,h.style.name,h.style.variant,all.length,choices.length,h.count,g.getError(),h.index]
  }
- window.lodView=d=>{
-  const [x,z]=shells[48].center
-  pivotX=hx+x;pivotZ=hz+z;bearing=232*Math.PI/180;tilt=.035;navRange=d;placeEye()
-  Y=Math.max(Y,surface(pivotX,pivotZ)+14);prev=''
- }
+ window.editHome=openCottage
  function stepOnFoot(){`)
  await route.fulfill({response,body})
  })
  await page.goto(origin+'/map/#grp',{waitUntil:'domcontentloaded',timeout:75000})
  await page.waitForSelector('body.ready',{timeout:80000})
- await page.waitForTimeout(2500)
- const result=await page.evaluate(()=>lodTest())
- console.log('RESULT',JSON.stringify(result))
- assert(result[0]>6000&&result[3]>0&&result[4]===0)
- for(const d of [210,790]){
-  await page.evaluate(d=>lodView(d),d)
-  await page.waitForTimeout(2200)
-  console.log('WIRE',d)
-  const img=(await page.screenshot({type:'jpeg',quality:93,scale:'css',clip:{x:0,y:285,width:390,height:245}})).toString('base64')
-  for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
+ for(const year of [1861,1898]){
+  await page.evaluate(y=>testEra(y),year)
+  await page.waitForFunction(()=>testHouses()>0,null,{timeout:35000})
+  for(const kind of year===1861?[0]:[0,1,2]){
+   const r=await page.evaluate(([k,t])=>lookHome(k,t),[kind,year===1861?1:kind])
+   console.log('WIRE',JSON.stringify(r))
+   assert.equal(r[6],0)
+   await page.waitForTimeout(1750)
+   const img=(await page.screenshot({type:'jpeg',quality:94,scale:'css',clip:{x:0,y:235,width:390,height:362}})).toString('base64')
+   for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
+   if(kind===2){
+    await page.evaluate(i=>editHome(i),r[7])
+    await page.frameLocator('iframe[src*="house-editor"]').locator('#title').filter({hasText:'1898'}).waitFor()
+   }
+  }
  }
  assert.deepEqual(errors,[])
  }finally{await browser.close()}

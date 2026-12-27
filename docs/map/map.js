@@ -553,43 +553,6 @@ Huts.slopeFit=(()=>{
 ;
 Huts.init([[-642.3, 1056.2], [-524.3, 1049.9], [-558.4, 934.9], [-443.5, 786.7], [-670.2, 813.6], [-633.0, 782.2], [-673.3, 735.6], [-632.9, 725.9], [-583.3, 722.1], [-502.5, 691.9], [-387.5, 678.7], [-331.3, 639.7], [-461.9, 556.2], [-434.0, 567.7], [-365.4, 531.9], [-385.5, 401.4], [-349.1, 322.2], [-385.5, 283.9], [-166.6, 160.2], [-123.6, 163.3], [-147.0, 128.3], [-65.7, 99.2], [-83.1, 28.8], [-26.3, 49.8], [-205.1, -10.4], [148.1, 7.2], [156.6, -52.6], [194.8, -36.5], [222.1, -39.1], [272.3, -52.7], [396.8, -55.1], [212.3, -80.2], [262.3, -92.7], [315.3, -94.8], [364.6, -92.2], [407.3, -95.9], [449.8, -100.6], [482.4, -122.0], [636.4, -86.6], [682.3, -77.7], [715.4, -105.4], [769.1, -55.9], [755.3, -117.7], [663.2, -129.4], [782.5, -232.2], [672.8, -288.8], [-23.1, -70.4], [36.1, -124.3], [72.3, -149.1], [112.3, -176.6], [-176.8, -181.0], [-81.6, -151.0], [-109.1, -193.4], [-122.5, -220.2], [-105.0, -241.3], [-171.1, -273.5], [-156.1, -280.5], [-138.0, -279.7], [-187.5, -306.9], [-313.8, -290.6], [-319.9, -514.2], [-253.9, -587.1], [-417.1, -626.1], [-516.0, -709.2], [13.6, -578.7]]);window.migPoints=[[116, 39], [154, 41], [143, 78], [180, 125], [107, 117], [119, 127], [106, 142], [119, 145], [135, 146], [161, 155], [198, 158], [216, 169], [174, 196], [183, 192], [205, 201], [198, 239], [209, 260], [196, 273], [267, 298], [281, 296], [273, 307], [299, 315], [292, 339], [311, 332], [244, 356], [365, 357], [366, 385], [379, 380], [388, 383], [405, 392], [453, 396], [383, 402], [400, 410], [420, 412], [440, 411], [458, 412], [476, 413], [490, 420], [544, 406], [558, 403], [569, 412], [583, 396], [581, 416], [554, 420], [590, 453], [557, 472], [307, 382], [322, 414], [332, 430], [344, 446], [230, 421], [277, 419], [261, 436], [253, 446], [261, 459], [227, 459], [236, 466], [246, 470], [220, 470], [159, 446], [199, 543], [241, 573], [179, 579], [152, 606], [341, 572]];
 (async()=>{
-// Local static GLB. Each named mesh is a separate dwelling prototype.
-async function readCottages(retry){
- const controller=new AbortController()
- const timer=setTimeout(()=>controller.abort(),20000)
- try{
- const r=await window.fetch('cottages.glb?v=hips2',{signal:controller.signal,cache:retry?'reload':'default'})
- if(!r.ok)throw Error('cottages.glb')
- const bytes=await r.arrayBuffer(),head=new DataView(bytes)
- if(head.getUint32(0,true)!==0x46546c67)throw Error('GLB')
- const size=head.getUint32(12,true)
- const file=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,size)))
- if(file.meshes.length!==3)throw Error('Incomplete cottage set')
- return file.meshes.map(m=>{
-  const ids=m.primitives[0].attributes
-  const read=k=>{
-   const info=file.accessors[ids[k]],block=file.bufferViews[info.bufferView]
-   return {count:info.count,array:new Float32Array(bytes,28+size+(block.byteOffset||0)+(info.byteOffset||0),1+(info.count-1)*(block.byteStride/4)),step:block.byteStride/4}
-  }
-  const p=read('POSITION'),block=file.bufferViews[file.accessors[ids.POSITION].bufferView]
-  if(block.byteStride!==48)throw Error('Unexpected cottage layout')
-  return new Float32Array(bytes,28+size+block.byteOffset,p.count*12)
- })
- }finally{clearTimeout(timer)}
-}
-let cottages,cottageTask
-function loadCottages(){
- if(!cottageTask)cottageTask=(async()=>{
-  for(const retry of [false,true]){
-   try{cottages=await readCottages(retry);return true}
-   catch(e){console.warn('Моделі історичних хат',e)}
-  }
-  cottageTask=null
-  return false
- })()
- return cottageTask
-}
-
 const location={hash:'',search:''}
 const resources={"base.bin":["terrain-core.bin",0,282492],"valley.bin":["terrain-core.bin",364041,513978],"8-1-full.bin":["terrain-core.bin",878019,448783],"8-2-full.bin":["terrain-core.bin",1326802,347481],"forest/4-1.bin":["terrain-core.bin",1674283,288616],"forest/4-0.bin":["terrain-core.bin",1962899,285758],"pond-bed.bin":["terrain-core.bin",2248657,82763],"gatecuts.bin":["terrain-core.bin",2331420,231078],"ecology.bin":["terrain-core.bin",2562498,1130889],"yardrushes.bin":["terrain-core.bin",3693387,192108],"soil.bin":["village-light.bin",0,1048576],"parcels.bin":["village-core.bin",0,127798],"land-fit.bin":["village-core.bin",127798,270465],"garden-land.json":["village-core.bin",398263,83325],"frontages.json":["village-core.bin",481588,314074],"approaches.json":["village-core.bin",795662,848169],"cultivation.json":["village-core.bin",1643831,373179],"yardcrowns.bin":["village-core.bin",2017010,170274],"canopy-width.bin":["village-core.bin",2187284,28379],"cupola.bin":["village-core.bin",2215663,62748],"hranky.json":["village-core.bin",2278411,510710],"roof-diff.json":["village-core.bin",2789121,21104],"cloudlight.bin":["village-light.bin",1048576,644641],"babylon/asphalt_02_diff.jpg":["textures.bin",0,97131],"babylon/asphalt_02_nor_gl.jpg":["textures.bin",97131,102723],"babylon/leafy_grass_diff.jpg":["textures.bin",199854,94407],"babylon/leafy_grass_nor_gl.jpg":["textures.bin",294261,113587],"babylon/plastered_wall_02_diff.jpg":["textures.bin",407848,12415],"babylon/plastered_wall_02_nor_gl.jpg":["textures.bin",420263,50755],"sat/11-2308-467.jpg":["textures.bin",471018,11962],"sat/11-2308-468.jpg":["textures.bin",482980,9488],"sat/11-2308-469.jpg":["textures.bin",492468,8399],"sat/11-2309-467.jpg":["textures.bin",500867,11813],"sat/11-2309-468.jpg":["textures.bin",512680,9251],"sat/11-2309-469.jpg":["textures.bin",521931,8532],"sat/11-2310-467.jpg":["textures.bin",530463,11277],"sat/11-2310-468.jpg":["textures.bin",541740,10762],"sat/11-2310-469.jpg":["textures.bin",552502,10056],"sat/11-2321-460.jpg":["textures.bin",562558,11525],"sat/11-2321-461.jpg":["textures.bin",574083,12108],"sat/11-2321-462.jpg":["textures.bin",586191,10888],"sat/11-2321-470.jpg":["textures.bin",597079,10239],"sat/11-2321-471.jpg":["textures.bin",607318,10602],"sat/11-2321-472.jpg":["textures.bin",617920,9879],"sat/11-2322-460.jpg":["textures.bin",627799,8265],"sat/11-2322-461.jpg":["textures.bin",636064,13394],"sat/11-2322-462.jpg":["textures.bin",649458,12480],"sat/11-2322-470.jpg":["textures.bin",661938,9239],"sat/11-2322-471.jpg":["textures.bin",671177,10763],"sat/11-2322-472.jpg":["textures.bin",681940,9587],"sat/11-2322-474.jpg":["textures.bin",691527,11195],"sat/11-2322-475.jpg":["textures.bin",702722,9958],"sat/11-2322-476.jpg":["textures.bin",712680,8968],"sat/11-2323-460.jpg":["textures.bin",721648,11157],"sat/11-2323-461.jpg":["textures.bin",732805,11546],"sat/11-2323-462.jpg":["textures.bin",744351,10489],"sat/11-2323-470.jpg":["textures.bin",754840,10507],"sat/11-2323-471.jpg":["textures.bin",765347,9279],"sat/11-2323-472.jpg":["textures.bin",774626,10586],"sat/11-2323-474.jpg":["textures.bin",785212,9722],"sat/11-2323-475.jpg":["textures.bin",794934,10795],"sat/11-2323-476.jpg":["textures.bin",805729,10763],"sat/11-2324-474.jpg":["textures.bin",816492,10939],"sat/11-2324-475.jpg":["textures.bin",827431,10253],"sat/11-2324-476.jpg":["textures.bin",837684,11588],"sat/11-2325-474.jpg":["textures.bin",849272,12546],"sat/11-2325-475.jpg":["textures.bin",861818,9832],"sat/11-2325-476.jpg":["textures.bin",871650,10342],"sat/11-2325-477.jpg":["textures.bin",881992,10430],"sat/11-2326-471.jpg":["textures.bin",892422,11555],"sat/11-2326-472.jpg":["textures.bin",903977,9054],"sat/11-2326-473.jpg":["textures.bin",913031,10931],"sat/11-2326-474.jpg":["textures.bin",923962,12865],"sat/11-2326-475.jpg":["textures.bin",936827,9707],"sat/11-2326-476.jpg":["textures.bin",946534,9255],"sat/11-2326-477.jpg":["textures.bin",955789,9764],"sat/11-2327-471.jpg":["textures.bin",965553,10420],"sat/11-2327-472.jpg":["textures.bin",975973,11967],"sat/11-2327-473.jpg":["textures.bin",987940,10564],"sat/11-2327-475.jpg":["textures.bin",998504,8176],"sat/11-2327-476.jpg":["textures.bin",1006680,10912],"sat/11-2327-477.jpg":["textures.bin",1017592,10166],"sat/11-2327-478.jpg":["textures.bin",1027758,12821],"sat/11-2328-471.jpg":["textures.bin",1040579,11801],"sat/11-2328-472.jpg":["textures.bin",1052380,10657],"sat/11-2328-473.jpg":["textures.bin",1063037,10448],"sat/11-2328-476.jpg":["textures.bin",1073485,11282],"sat/11-2328-477.jpg":["textures.bin",1084767,9617],"sat/11-2328-478.jpg":["textures.bin",1094384,11219],"sat/11-2329-476.jpg":["textures.bin",1105603,12743],"sat/11-2329-477.jpg":["textures.bin",1118346,10601],"sat/11-2329-478.jpg":["textures.bin",1128947,9979],"sat/13-9237-1872.jpg":["textures.bin",1138926,6798],"sat/13-9237-1873.jpg":["textures.bin",1145724,7335],"sat/13-9237-1874.jpg":["textures.bin",1153059,8449],"sat/13-9238-1872.jpg":["textures.bin",1161508,7218],"sat/13-9238-1873.jpg":["textures.bin",1168726,7402],"sat/13-9238-1874.jpg":["textures.bin",1176128,7415],"sat/13-9239-1872.jpg":["textures.bin",1183543,7170],"sat/13-9239-1873.jpg":["textures.bin",1190713,6517],"sat/13-9239-1874.jpg":["textures.bin",1197230,6785],"sat/13-9288-1885.jpg":["textures.bin",1204015,7865],"sat/13-9288-1886.jpg":["textures.bin",1211880,7475],"sat/13-9288-1887.jpg":["textures.bin",1219355,7083],"sat/13-9289-1885.jpg":["textures.bin",1226438,6972],"sat/13-9289-1886.jpg":["textures.bin",1233410,9344],"sat/13-9289-1887.jpg":["textures.bin",1242754,8010],"sat/13-9290-1843.jpg":["textures.bin",1250764,6497],"sat/13-9290-1844.jpg":["textures.bin",1257261,13941],"sat/13-9290-1845.jpg":["textures.bin",1271202,9372],"sat/13-9290-1885.jpg":["textures.bin",1280574,6284],"sat/13-9290-1886.jpg":["textures.bin",1286858,8077],"sat/13-9290-1887.jpg":["textures.bin",1294935,8303],"sat/13-9291-1843.jpg":["textures.bin",1303238,8328],"sat/13-9291-1844.jpg":["textures.bin",1311566,12571],"sat/13-9291-1845.jpg":["textures.bin",1324137,9978],"sat/13-9292-1843.jpg":["textures.bin",1334115,9579],"sat/13-9292-1844.jpg":["textures.bin",1343694,8738],"sat/13-9292-1845.jpg":["textures.bin",1352432,8722],"sat/13-9293-1900.jpg":["textures.bin",1361154,8264],"sat/13-9293-1901.jpg":["textures.bin",1369418,7626],"sat/13-9293-1902.jpg":["textures.bin",1377044,6855],"sat/13-9294-1900.jpg":["textures.bin",1383899,8963],"sat/13-9294-1901.jpg":["textures.bin",1392862,8264],"sat/13-9294-1902.jpg":["textures.bin",1401126,8356],"sat/13-9295-1900.jpg":["textures.bin",1409482,9378],"sat/13-9295-1901.jpg":["textures.bin",1418860,8247],"sat/13-9295-1902.jpg":["textures.bin",1427107,8481],"sat/13-9302-1902.jpg":["textures.bin",1435588,7123],"sat/13-9302-1903.jpg":["textures.bin",1442711,7726],"sat/13-9302-1904.jpg":["textures.bin",1450437,9329],"sat/13-9303-1902.jpg":["textures.bin",1459766,6290],"sat/13-9303-1903.jpg":["textures.bin",1466056,9093],"sat/13-9303-1904.jpg":["textures.bin",1475149,8499],"sat/13-9304-1902.jpg":["textures.bin",1483648,5443],"sat/13-9304-1903.jpg":["textures.bin",1489091,7983],"sat/13-9304-1904.jpg":["textures.bin",1497074,8068],"sat/13-9305-1903.jpg":["textures.bin",1505142,6633],"sat/13-9305-1904.jpg":["textures.bin",1511775,7543],"sat/13-9305-1905.jpg":["textures.bin",1519318,7615],"sat/13-9306-1903.jpg":["textures.bin",1526933,6893],"sat/13-9306-1904.jpg":["textures.bin",1533826,8308],"sat/13-9306-1905.jpg":["textures.bin",1542134,7294],"sat/13-9307-1903.jpg":["textures.bin",1549428,6541],"sat/13-9307-1904.jpg":["textures.bin",1555969,9546],"sat/13-9307-1905.jpg":["textures.bin",1565515,7060],"sat/13-9308-1890.jpg":["textures.bin",1572575,9120],"sat/13-9308-1891.jpg":["textures.bin",1581695,11039],"sat/13-9308-1892.jpg":["textures.bin",1592734,6767],"sat/13-9309-1890.jpg":["textures.bin",1599501,11298],"sat/13-9309-1891.jpg":["textures.bin",1610799,11236],"sat/13-9309-1892.jpg":["textures.bin",1622035,7725],"sat/13-9310-1890.jpg":["textures.bin",1629760,9723],"sat/13-9310-1891.jpg":["textures.bin",1639483,9636],"sat/13-9310-1892.jpg":["textures.bin",1649119,8558],"sat/13-9311-1908.jpg":["textures.bin",1657677,7308],"sat/13-9311-1909.jpg":["textures.bin",1664985,7780],"sat/13-9311-1910.jpg":["textures.bin",1672765,6743],"sat/13-9312-1908.jpg":["textures.bin",1679508,9043],"sat/13-9312-1909.jpg":["textures.bin",1688551,8799],"sat/13-9312-1910.jpg":["textures.bin",1697350,7146],"sat/13-9313-1908.jpg":["textures.bin",1704496,8569],"sat/13-9313-1909.jpg":["textures.bin",1713065,7420],"sat/13-9313-1910.jpg":["textures.bin",1720485,6458],"sat/8-287-56.jpg":["textures.bin",1726943,15374],"sat/8-287-57.jpg":["textures.bin",1742317,14182],"sat/8-287-58.jpg":["textures.bin",1756499,13547],"sat/8-287-59.jpg":["textures.bin",1770046,15511],"sat/8-287-60.jpg":["textures.bin",1785557,15207],"sat/8-287-61.jpg":["textures.bin",1800764,13616],"sat/8-288-56.jpg":["textures.bin",1814380,15078],"sat/8-288-57.jpg":["textures.bin",1829458,13541],"sat/8-288-58.jpg":["textures.bin",1842999,12293],"sat/8-288-59.jpg":["textures.bin",1855292,14097],"sat/8-288-60.jpg":["textures.bin",1869389,14193],"sat/8-288-61.jpg":["textures.bin",1883582,13599],"sat/8-289-56.jpg":["textures.bin",1897181,15496],"sat/8-289-57.jpg":["textures.bin",1912677,14284],"sat/8-289-58.jpg":["textures.bin",1926961,13035],"sat/8-289-59.jpg":["textures.bin",1939996,12691],"sat/8-289-60.jpg":["textures.bin",1952687,12940],"sat/8-289-61.jpg":["textures.bin",1965627,13571],"sat/8-290-56.jpg":["textures.bin",1979198,15157],"sat/8-290-57.jpg":["textures.bin",1994355,14266],"sat/8-290-58.jpg":["textures.bin",2008621,13317],"sat/8-290-59.jpg":["textures.bin",2021938,12760],"sat/8-290-60.jpg":["textures.bin",2034698,13051],"sat/8-290-61.jpg":["textures.bin",2047749,13428],"sat/8-291-56.jpg":["textures.bin",2061177,15138],"sat/8-291-57.jpg":["textures.bin",2076315,14496],"sat/8-291-58.jpg":["textures.bin",2090811,15388],"sat/8-291-59.jpg":["textures.bin",2106199,14177],"sat/8-291-60.jpg":["textures.bin",2120376,16258],"sat/8-291-61.jpg":["textures.bin",2136634,13796],"sat/8-292-56.jpg":["textures.bin",2150430,15386],"sat/8-292-57.jpg":["textures.bin",2165816,15077],"sat/8-292-58.jpg":["textures.bin",2180893,16845],"sat/8-292-59.jpg":["textures.bin",2197738,14816],"sat/8-292-60.jpg":["textures.bin",2212554,14652],"sat/8-292-61.jpg":["textures.bin",2227206,13706],"district.bin":["terrain-core.bin",282492,81549]}
 async function bytes(key){
@@ -3673,7 +3636,7 @@ function openHouse(i,forceChurch=false){
  const area=points?Math.abs(HouseModel.area(points)):0
  const t=old||church?null:village.houses[i][1]
  const count=plan?.floors.length||(old||church?1:houseEdit(i)?.floors||village.localFloors?.[i]||village.levels?.[i]||(t===3?5:t===1?2:t===2?3:1))
- ui('cardInfo').textContent=church?'':old?'Приблизне розташування за реконструкцією цього періоду.':village.observations?.[i]||''
+ ui('cardInfo').textContent=church?'':old?(h.style&&!plan?h.style.name+' · Умовна реконструкція. Вигляд і матеріали цієї хати не підтверджено.':'Приблизне розташування за реконструкцією цього періоду.'):village.observations?.[i]||''
  ui('cardStats').textContent=church?'':(area?'Площа забудови ≈ '+Math.round(area)+' м² · ':'')+'Поверхів у моделі — '+count
  const canvas=ui('cardMap'),ctx=canvas.getContext('2d')
  ctx.fillStyle='#eee9d9';ctx.fillRect(0,0,720,280)
@@ -8278,17 +8241,27 @@ ui('landRange').onchange=rememberYear
 for(const id of ['eraPick','eraPrev','eraNext','eraBack'])ui(id).addEventListener(id==='eraPick'?'change':'click',rememberYear)
 ui('unlockTime').onclick=ui('eraClose').onclick=()=>toggleTime(false)
 function ixPast(x,z){return abs(x)>=1280||z<=-1280||z>=1996.8?0:4*(floor((x+1280)*.8)+2048*floor((z+1280)*.625))}
-function cottageVertices(v,{x,y,z,c,s,type,scale,sourceMesh}){
- if(sourceMesh){for(const n of sourceMesh)v.push(n);return}
- const mesh=cottages[type]
- for(let k=0;k<mesh.length;k+=12){
-  const u=mesh[k]*scale,h=mesh[k+1],w=mesh[k+2],nx=mesh[k+3],ny=mesh[k+4],nz=mesh[k+5]
-  const light=.12+.86*max(0,(ny-sunX*(nx*c+nz*s)-sunZ*(-nx*s+nz*c))/hypot(1,sunX,sunZ))
-  const mat=mesh[k+11],f=.62+.5*light
-  v.push(x+c*u+s*w,y+h,z-s*u+c*w)
-  if(mat)v.push(mesh[k+9]+12,mesh[k+10],light,-mat)
-  else v.push(mesh[k+6]**.4545*f,mesh[k+7]**.4545*f,mesh[k+8]**.4545*f,1)
+// The old survey footprints stay fixed. Stretch only the house's long axis.
+// Cached templates are immutable. Editor changes always use their own copy.
+function cottageVertices(v,h){
+ if(h.sourceMesh){for(const n of h.sourceMesh)v.push(n);return}
+ const world=cottageWorld(h)
+ PlanBridge.emit(VillageHomes.model(h.style),([u,w])=>world([u*h.scale,w]),h.y,v,v)
+}
+function cottageOriginal(h){
+ const {x,y,z,c,s,scale,depth=2.8}=h
+ if(h.style){
+  const model=structuredClone(VillageHomes.model(h.style))
+  for(const p of model.parts)for(const point of p.points)point[0]*=scale
+  for(const point of model.floors[0].points)point[0]*=scale
+  return model
  }
+ const l=scale*5
+ const original=HouseModel.create([[-l,-depth],[l,-depth],[l,depth],[-l,depth]])
+ original.heritage=true
+ original.parts=[HouseGeometry.fromBuffers('Давня хата',[[h.sourceMesh,false]],(a,b,d)=>[c*(a-x)-s*(d-z),-s*(a-x)-c*(d-z),b-y])]
+ original.exact=true;original.version=2
+ return original
 }
 function cottageWorld({x,z,c,s}){
  return ([u,w])=>[x+c*u-s*w,z-s*u-c*w]
@@ -8570,13 +8543,13 @@ function buildPast(period){
   function face(col,...ps){for(let j=2;j<ps.length;j++)for(const p of [ps[0],ps[j-1],ps[j]])v.push(...p,...col,1)}
   const shed=sat&&Huts.yards[i][3]>20
   const l=sat?Huts.yards[i][3]/2:4+hash(i,47)*2,r=shed?6:sat?3.7:2.8,H=shed?4:2.85
-  const roof=sat?([[.32,.37,.4],[.56,.24,.15],[.39,.39,.37],[.43,.32,.27]])[shed?0:i%4]:[.51,.36,.19].map(a=>a*(.8+hash(i,4)*.55)),wall=sat?[.86,.81,.70]:i%4?[.91,.825,.66]:[.56,.375,.235]
+  const roof=[[.32,.37,.4],[.56,.24,.15],[.39,.39,.37],[.43,.32,.27]][shed?0:i%4],wall=[.86,.81,.70]
   stroke([x-l*c,z+l*s],[x+l*c+2,z-l*s],5,1)
-if(settlement){
- const type=(i+source)%3,scale=l/5
+if(!sat){
+ const style=VillageHomes.style(source,i,period,hash),scale=l/5
  const offset=v.length/7
  const key='past-'+period+'-'+source+'-'+i
- const detail={x,z,cx:x,cz:z,y,c,s,type,scale,key,index:epoch.details.length,r:0,start:offset}
+ const detail={x,z,cx:x,cz:z,y,c,s,style,scale,key,index:epoch.details.length,r:0,start:offset}
  const plan=houseEdit(key)?.plan
  if(plan)PlanBridge.emit(plan,cottageWorld(detail),y,v,v)
  else cottageVertices(v,detail)
@@ -8585,6 +8558,7 @@ if(settlement){
  if(plan)for(let n=offset*7;n<v.length;n+=7)detail.r=max(detail.r,hypot(v[n]-x,v[n+2]-z))
  epoch.details.push(detail)
  epoch.blocks.push([x,z,c,s,l+.22,3.02])
+ if(!settlement)for(const a of [-1,1])tree(x+9*a,z-6,i+121)
  epoch.entries.push([x+s*9,z+c*9,ang+Math.PI])
  for(let j=-6;j<=6;j++){
   const t=abs(j)/6,half=l*(.54+.62*t),h=5.35-t*2.9
@@ -9866,10 +9840,7 @@ function mixPresent(){
  syncOpacity()
 }
 presentMix.oninput=mixPresent
-let periodRequest=0
-const cottageStatus=ui('cottageStatus')
 async function choosePeriod(index){
- const request=++periodRequest
  const {i,label,year,phase}=periods[index]
  ui('constructionPhotos').hidden=!phase
  if(phase&&phase!==templePhase){
@@ -9878,35 +9849,9 @@ async function choosePeriod(index){
   if(old){freeBuffer(old.b);g.deleteTexture(old.tex);epochs.delete(2005)}
   epoch=null;prev=''
  }
- const historicHomes=year>=1739&&year<1894
- cottageStatus.hidden=true
- cottageStatus.onclick=null
- // Keep the current scene until the requested period can be built with the full meshes.
- // A newer selection always wins, even if several periods await the same file.
- if(historicHomes&&!cottages){
-  slider.value=index
-  ui('stamp').textContent=label+' · Завантаження…'
-  ui('earlier').disabled=index===0
-  ui('later').disabled=index===periods.length-1
-  cottageStatus.textContent='Завантажуємо історичні хати…'
-  cottageStatus.disabled=true
-  cottageStatus.hidden=false
-  const ok=await loadCottages()
-  if(request!==periodRequest)return
-  if(!ok){
-   choosePeriod(periods.findIndex(p=>p.i===slot()))
-   cottageStatus.disabled=false
-   cottageStatus.textContent='Хати не завантажились · Повторити'
-   cottageStatus.onclick=()=>choosePeriod(index)
-   cottageStatus.hidden=false
-   return
-  }
-  cottageStatus.hidden=true
- }
- if(historicHomes)quality=1
  slider.value=index
  slider.setAttribute('aria-valuetext',label)
- ui('stamp').textContent=label+(year>=1739&&year<1894?' · Двори умовні':'')
+ ui('stamp').textContent=label+(year>=1739&&year<1989?' · Двори умовні':'')
  ui('earlier').disabled=index===0
  ui('later').disabled=index===periods.length-1
  clockBtn.setAttribute('aria-label','Час · '+label)
@@ -10129,12 +10074,7 @@ function houseOutline(id){
 function openCottage(id){
  const year=sceneYear(slot()),h=epochs.get(year)?.details[id]
  if(!h)return houseTip('Торкніться ближче до середини даху.',true)
- const {x,y,z,c,s,scale,key}=h,l=scale*5
- const d=h.depth||2.8,original=HouseModel.create([[-l,-d],[l,-d],[l,d],[-l,d]])
- const v=[];cottageVertices(v,h)
- original.heritage=true
- original.parts=[HouseGeometry.fromBuffers('Давня хата',[[v,false]],(a,b,d)=>[c*(a-x)-s*(d-z),-s*(a-x)-c*(d-z),b-y])]
- original.exact=true;original.version=2
+ const {key}=h,original=cottageOriginal(h)
  clearHouseSelection()
  PlanBridge.show('Хата · '+(year<0?-year+' до н. е.':year),original,houseEdit(key)?.plan,plan=>{
   const next={houses:{...custom.houses},items:custom.items}

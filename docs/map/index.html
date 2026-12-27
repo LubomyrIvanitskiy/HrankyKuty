@@ -87,8 +87,6 @@ body.ready h1,body.ready.explore h1,.failed h1:before{display:none}
 body.failed h1{display:grid!important;pointer-events:auto;background:#173e36ed;z-index:3}
 h1 a{color:white;pointer-events:auto}
 #meter{width:min(240px,65vw);height:6px;accent-color:#a1eedb}
-#cottageStatus{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(158px + env(safe-area-inset-bottom));width:max-content;max-width:92vw;border:none;border-radius:16px;padding:10px 15px;background:#102935ed;color:white;font:500 14px system-ui;cursor:pointer}
-#cottageStatus:disabled{cursor:wait}
 #readStone{position:absolute;top:75px;right:16px;color:#173e36;background:#a1eedb;border:none;border-radius:22px;padding:12px 16px;font:600 15px system-ui}
 #stoneDialog{border:0;border-radius:18px;width:min(82vw,360px);color:#39291b;text-align:center;background:#faf2df;font:15px system-ui;touch-action:pan-y;max-height:84dvh}
 #stoneDialog::backdrop{background:#071920bb}
@@ -151,7 +149,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="house-time.js?v=life1"></script><script defer src="plan-bridge.js?v=life1"></script><script type="module" src="publication.js?v=life1"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer onerror="mapFailed()" src="map.js?v=whole1"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life1"></script><script defer src="plan-bridge.js?v=life1"></script><script type="module" src="publication.js?v=life1"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer onerror="mapFailed()" src="map.js?v=huts1"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -197,7 +195,7 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <input id="presentMix" type="range" min="0" max="100" step="1" value="0" aria-label="Прозорість минулого">
 </label>
 </div></div>
-<div id="houseTools"><button id="cottageStatus" hidden aria-live="polite"></button>
+<div id="houseTools">
 <dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
 <main>
