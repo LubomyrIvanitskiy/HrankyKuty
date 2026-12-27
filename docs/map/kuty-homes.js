@@ -44,6 +44,8 @@ globalThis.KutyHomes=(()=>{
   // Trace the actual survey polygon, including the stepped garden-side return of No. 585.
   const local=p.map(([x,z])=>[(x-p[0][0])*u+(z-p[0][1])*w,(z-p[0][1])*u-(x-p[0][0])*w])
   for(const corner of local)corner[0]-=skew*corner[1]
+  const M=L/2,R=stable?1.73:barn?2.36:cottage?3.04:big?4.25:neighbor?2.71:2.43,hip=big?2.2:neighbor?1.18:0,over=big?.57:.36
+  const porchWidth=1.62,porchEnd=4.84
   function wall(i){
    const [x,z]=local[i],[X,Z]=local[(i+1)%p.length],len=hypot(X-x,Z-z)
    const a=(X-x)/len,b=(Z-z)/len,l=light(b*u+a*w,b*w-a*u)
@@ -81,6 +83,33 @@ globalThis.KutyHomes=(()=>{
     plane(0,len,4.83,4.868,.035,shade(plaster,.69),near)
     box(len-.94,-.21,.31,.18,3.18,3.68,[.74,.739,.71],near)
     for(let j=0;j<7;j++)plane(len-1.19,len-.69,3.24+j*.055,3.26+j*.055,.402,stone,near)
+   }
+   // 39150. Approach from the street, then turn left on the landing.
+   if(big&&i===1){
+    const door=3.56
+    windowAt(door,S,1.06,2.19,true)
+    plane(door-.44,door+.44,S+.1,S+2.1,.084,[.244,.182,.146])
+    plane(door-.35,door+.35,S+.94,S+1.99,.09,[.225,.286,.315])
+    plane(door-.38,door-.26,S+.84,S+.89,.097,white)
+    if(openings)openings.at(-1).end=v.length/21
+    const side=L+porchWidth,finish=porchEnd-.25
+    const landing=2.84,rise=.18
+    for(let j=0;j<9;j++){
+     const z=.14+j*.30,h=S-(8-j)*rise
+     box(L+porchWidth/2,z+.15,porchWidth/2,.15,bottom-base,h,[.571,.559,.536])
+     box(L+porchWidth/2,z+.008,porchWidth/2,.021,h-.038,h,[.72,.714,.695],near)
+    }
+    const panel=(x,r,y,k,c)=>box(x,finish/2,r,finish/2,y,k,c)
+    box(L+porchWidth/2,(landing+finish)/2,porchWidth/2,(finish-landing)/2,bottom-base,S,stone)
+    const soffit=x=>H-x*R/M-.18
+    panel(side,.095,bottom-base,S,[.305,.306,.319])
+    panel(side,.095,S,soffit(porchWidth-.095),shade(plaster,l))
+    for(const d of [finish-.16,finish]){
+     quad([L,S,d],[side,S,d],[side,soffit(porchWidth),d],[L,soffit(0),d],shade(plaster,.69))
+    }
+    // Narrow timber rail on the outer wall inside the recess.
+    bar([side-.16,.15,.17],[side-.16,S+.83,landing],.048,felt)
+    bar([side-.16,S+.83,landing],[side-.16,S+.83,finish-.16],.048,felt)
    }
    if(big&&i===3){
     for(const d of [3.32,9.37])windowAt(len-d,2.14,1.94,1.93)
@@ -140,7 +169,6 @@ globalThis.KutyHomes=(()=>{
    if(!big&&i===3)for(const t of [.28,.72])windowAt(len*t,.51,1.18,1.45)
   }
   for(let i=0;i<p.length;i++)wall(i)
-  const M=L/2,R=stable?1.73:barn?2.36:cottage?3.04:big?4.25:neighbor?2.71:2.43,hip=big?2.2:neighbor?1.18:0,over=big?.57:.36
   const peak=H+R,y=x=>peak-Math.abs(x-M)*R/M
   for(const d of [0,D]){
    const c=shade(big?plaster:felt,d? .77:front)
@@ -163,17 +191,31 @@ globalThis.KutyHomes=(()=>{
     quad(pt(edge,d),pt(hip,d),pt(hip,d,-.19),pt(edge,d,-.19),felt)
     quad(pt(edge,d,-.19),pt(hip,d,-.19),pt(hip,d<0?0:D,-.19),pt(edge,d<0?0:D,-.19),felt)
    }
-   quad(A,E,pt(edge,D+over,-.18),pt(edge,-over,-.18),iron)
-   quad(pt(edge,-over,-.18),pt(edge,D+over,-.18),pt(M,D+over,-.18),pt(M,-over,-.18),felt)
+   const extended=big&&side===1
+   const from=extended?porchEnd:-over
+   quad(pt(edge,from),E,pt(edge,D+over,-.18),pt(edge,from,-.18),iron)
+   if(extended){
+    // Carry the same pitch and tile courses past the wall over the stairs.
+    const outer=M+porchWidth+.29
+    quad(A,pt(outer,-over),pt(outer,porchEnd),pt(edge,porchEnd),tint,v,2)
+    quad(pt(M,-over,-.18),pt(outer,-over,-.18),pt(outer,porchEnd,-.18),pt(M,porchEnd,-.18),felt)
+    for(const z of [-over,porchEnd])
+     quad(pt(edge,z),pt(outer,z),pt(outer,z,-.18),pt(edge,z,-.18),felt)
+    quad(pt(outer,-over),pt(outer,porchEnd),pt(outer,porchEnd,-.18),pt(outer,-over,-.18),iron)
+    for(let r=edge+edge/26;r<outer;r+=edge/26)
+     quad(pt(r,-over,.024),pt(r,porchEnd,.024),pt(r-.039,porchEnd,.024),pt(r-.039,-over,.024),shade(tint,1.16),near,2)
+   }
+   quad(pt(edge,from,-.18),pt(edge,D+over,-.18),pt(M,D+over,-.18),pt(M,from,-.18),felt)
    for(let j=1;j<= (big?26:14);j++){
     const r=j*edge/(big?26:14),f=start(r)+.015
     quad(pt(r,f,.024),pt(r,D-f,.024),pt(r-.039,D-f,.024),pt(r-.039,f,.024),shade(tint,1.16),near,2)
     quad(pt(r,f,.024),pt(r,D-f,.024),pt(r,D-f),pt(r,f),shade(tint,.81),near,2)
    }
    if(big){
-    const x=M+side*(M+.062)
-    box(x,.13,.064,.064,bottom-base,H-.73,iron,near)
-    bar([x,H-.73,.13],pt(edge,.13,-.12),.062,iron,near)
+    const x=M+side*(M+(extended?porchWidth+.16:.062))
+    const h=H-.73-(extended?porchWidth*R/M:0)
+    box(x,.13,.064,.064,bottom-base,h,iron,near)
+    bar([x,h,.13],pt(extended?M+porchWidth+.29:edge,.13,-.12),.062,iron,near)
    }
   }
   if(hip)for(const d of [-over,D+over]){
@@ -1282,7 +1324,11 @@ globalThis.KutyHomes=(()=>{
    courts.offsets[925]=entrance
    const pad=id=>courts.pads[courts.footways[id]]
    if(pad(925)&&doorstep)pad(925)[2]=yardStrip([...doorstep,at(entry,curb)].map(p=>[...p,.98]))
-   if(pad(684))pad(684)[2]=path([[16.1,12.9],[15.4,9.25],[12.65,9.25],[12.65,-1.46],[entry,-1.46]],.43)
+   if(pad(684)){
+    const walk=nodes=>yardStrip(nodes.map(([t,d])=>[...at(t,d),.86]))
+    pad(684)[2]=walk([[16.1,12.9],[15.4,9.25],[14.22,8.61],[14.22,1.12],[14.22,-1.46],[entry,-1.46]])
+    pad(684)[2].push(...walk([[14.22,1.12],[12.55,1.12],[12.55,3.55]]))
+   }
   }
   if(!streets)return
   const gate=streets.gates.find(([[x,z]])=>x===old[0]&&z===old[1])

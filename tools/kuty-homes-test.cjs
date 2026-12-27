@@ -407,3 +407,20 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.deepEqual(doors,[t])
  assert.ok(v.some((x,i)=>i%7===0&&x>t*d+3&&v[i+1]<-.6))
 }
+// 39150. Garage stays on the road face. The raised door opens on wall 1.
+{
+ const mesh=[],near=[],doors=[]
+ KutyHomes.house(740,p,0,-3,mesh,near,()=>1,doors)
+ assert.deepEqual(doors.filter(x=>x.kind==='door').map(x=>x.wall),[0,1])
+ const length=gap(p[0],p[1]),ux=(p[1][0]-p[0][0])/length,uz=(p[1][1]-p[0][1])/length
+ const steps=new Set()
+ let eave=false
+ for(let i=0;i<mesh.length;i+=7){
+  const x=mesh[i]-p[1][0],z=mesh[i+2]-p[1][1],y=mesh[i+1]
+  const out=x*ux+z*uz,d=z*ux-x*uz
+  if(mesh[i+3]===.571&&out>1.4&&out<1.7&&y>-.4&&y<=1.16&&d<2.85)steps.add(y)
+  if(out>1.8&&mesh[i+6]===2&&d>4)eave=true
+ }
+ assert.equal(steps.size,9)
+ assert.ok(eave)
+}
