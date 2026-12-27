@@ -2448,6 +2448,7 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
   for(const t of localMesh.groups){
    if(t.start>=localMesh.roadCount&&nearby(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
   }
+  drawHomes(cx,cz,reach,reach)
   if(fine)for(const t of nearbyDetail.values()){
    if(t.n&&nearby(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
   }
@@ -4839,6 +4840,8 @@ function buildVillage(only=-1,source=false){
  }
  shells.length=0
  }
+ // A roof can span two survey footprints. Keep both in one visibility unit.
+ const units=new Map(),houseStart=v.length,detailStart=closeFaces.length
  let previousHouse=null
  function captureHouse(){
   if(!previousHouse)return
@@ -4851,6 +4854,12 @@ function buildVillage(only=-1,source=false){
    mesh[j++]=v[k];mesh[j++]=v[k+1];mesh[j++]=v[k+2]
   }
   shells[index]={index,cx,cz,r:Math.sqrt(r)+.1,mesh,center:[cx,cz]}
+  const {nearStart,joined}=previousHouse
+  const id=joined?48:index
+  if(!units.has(id))units.set(id,{x:cx,z:cz,r:0,parts:[],order:blockId(cx,cz)})
+  const unit=units.get(id)
+  unit.r=max(unit.r,hypot(unit.x-cx,unit.z-cz)+shells[index].r)
+  unit.parts.push({start,end:v.length,nearStart,nearEnd:closeFaces.length})
  }
  for(const [index,[p,type]] of village.houses.entries()){if(omittedBuildings.has(index))continue;
   if(only>=0&&only!==index)continue
@@ -4869,7 +4878,7 @@ function buildVillage(only=-1,source=false){
   const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
   const outline=form?form[1].slice(0,form[0]):p
-  captureHouse();previousHouse={start:v.length,cx:x,cz:z,index,base,customPlan:!!edit?.plan}
+  captureHouse();previousHouse={start:v.length,nearStart:closeFaces.length,joined,cx:x,cz:z,index,base,customPlan:!!edit?.plan}
   const bottom=min(...outline.map(ground))-1.5
   if(edit?.plan&&window.PlanBridge&&window.HouseModel){
    PlanBridge.emit(PlanBridge.withRoof(index,edit.plan),PlanBridge.frame(outline).world,base,v,closeFaces)
@@ -5027,7 +5036,7 @@ function buildVillage(only=-1,source=false){
    const ox=(b[1]-a[1])/distance,oz=(a[0]-b[0])/distance
    const l=form ? wallLight(ox,oz):[.89,1,.79,.68][i]
    if(continuousRoof&&i===0)continue
-   if(cityBlock)smallFace=false
+   smallFace=false // A preceding window must never send the next wall to the detail layer.
    if(!utility&&type===0){
     const tag=abs(b[0]-a[0])>=abs(b[1]-a[1])?1.2:1.3
     for(const [pt,level] of [[a,bottom],[b,bottom],[b,top],[a,bottom],[b,top],[a,top]])
@@ -5793,6 +5802,7 @@ function buildVillage(only=-1,source=false){
      solid(a,b,.088,top-.11,top+.42,[.69,.68,.65])
      solid(a,b,.106,top+.42,top+.49,[.38,.40,.42])
     }
+    if(only<0)smallFace=true
     for(let f=1;f<levels;f++){
      const h=top-f*3.05
      face(at(0,.022),at(1,.022),h-.035,h+.035,[.56,.555,.535],l)
@@ -5871,7 +5881,9 @@ function buildVillage(only=-1,source=false){
     opening('window',t,half*distance,s-.1,s+h+.1)
     if(form)face(at(t-half,.08),at(t+half,.08),s-.1,s+h+.1,[.95,.935,.86],l)
     const ga=at(t-half*.87,.12),gb=at(t+half*.87,.12)
+    if(cityBlock&&only<0)smallFace=false // Retain simple window panes on distant blocks.
     for(const [u,k] of [[ga,s],[gb,s],[gb,s+h],[ga,s],[gb,s+h],[ga,s+h]])(smallFace?closeFaces:v).push(u[0],k,u[1],.5+.5*ox,.5,.5+.5*oz,1.5)
+    if(cityBlock&&only<0)smallFace=true
     if(!type)face(at(t-half,.245),at(t+half,.245),s-.092,s-.02,[.75,.74,.705],l)
     if(index===892){for(const q of [-.29,.29])face(at(t+half*q-.002,.16),at(t+half*q+.002,.16),s,s+h,cream,l)}else if(form)face(at(t-.012/n,.16),at(t+.012/n,.16),s,s+h,[.93,.9,.83],l)
     finishOpening()
@@ -5986,6 +5998,7 @@ function buildVillage(only=-1,source=false){
  }
  if(only>=0)return {v,closeFaces,openings,fixtures,base:previousHouse?.base}
  captureHouse()
+ const detailEnd=closeFaces.length
  // Illustrative period cars occupy open driveway space only.
  if(summer){
   const cars=[[-268.37, -422.35, 0.9458], [655.5, -120.61, 0.0178], [-1008.9, 746.79, -3.12], [-2.17, -150.79, -0.6653], [684.41, -313.53, 1.2634], [-676.25, 990.13, 0.7826], [-483.86, 497.8, 1.5627], [-774.96, -845.73, -0.8119], [-1051.27, -724.9, 2.0645], [-105.68, 877.78, -0.6998], [-902.8, 941.12, 3.1179], [235.97, 1203.25, -0.466], [480.29, -177.6, -1.5527], [-1233.92, -928.68, -2.5752], [-928.9, -845.93, 0.7677], [-187.78, 718.99, 2.3965], [-827.94, 177.89, -0.3695], [573.67, 954.01, -1.8615], [423.69, 1030.7, -1.9209], [-606.23, 825.83, 0.5071], [-245.93, 255.32, 0.2264], [-191.09, 405.06, -2.4637], [-789.01, 523.6, 1.3713], [-136.97, -75.2, -0.5241], [-515.67, 671.55, -3.0311], [-638.46, 507.5, 1.543], [-58.37, 182.25, -2.5584], [-379.83, -156.81, 0.7181], [823.25, -256.41, 1.7819], [-604.1, -841.25, 2.741], [-126.22, 1365.71, 0.932], [1316.34, 583.71, -1.5026]]
@@ -6015,10 +6028,10 @@ function buildVillage(only=-1,source=false){
   }
   smallFace=false
  }
- // Group village geometry into 300 m blocks for distance culling.
+ // Only roads and independent scenery may be split on the spatial grid.
  const groups=[],baseEnd=v.length/7,flat=new Float32Array(v.length+closeFaces.length+flags.length)
  let cursor=0
- for(const [src,start,end] of [[v,0,roadCount*7],[v,roadCount*7,v.length],[closeFaces,0,closeFaces.length]]){
+ function packScenery(src,start,end){
   const buckets=new Map(),cell=src===closeFaces?120:300
   for(let n=start;n<end;n+=21){
    const x=floor(src[n]/cell),z=floor(src[n+2]/cell),key=x+z*100
@@ -6030,9 +6043,28 @@ function buildVillage(only=-1,source=false){
    for(const n of b.ix)for(let k=n;k<n+21;k++)flat[cursor++]=src[k]
   }
  }
+ // Pack adjacent buildings together to merge draw calls without splitting a house.
+ const homes=Array.from(units.values()).sort((a,b)=>a.order-b.order)
+ function packHomes(src,near){
+  for(const home of homes){
+   const start=cursor
+   for(const p of home.parts){
+    const end=near?p.nearEnd:p.end
+    for(let i=near?p.nearStart:p.start;i<end;i++)flat[cursor++]=src[i]
+   }
+   if(near){home.detail=start/7;home.detailCount=(cursor-start)/7;delete home.parts}
+   else{home.start=start/7;home.n=(cursor-start)/7}
+  }
+ }
+ packScenery(v,0,roadCount*7)
+ packScenery(v,roadCount*7,houseStart)
+ packHomes(v,false)
+ packScenery(closeFaces,0,detailStart)
+ packScenery(closeFaces,detailEnd,closeFaces.length)
+ packHomes(closeFaces,true)
  flat.set(flags,cursor)
  prev=''
- localMesh={wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,baseEnd};clearGroves()
+ localMesh={wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,baseEnd};clearGroves()
 }
 // One continuous strip per conductor. Adjacent triangles share the projected
 // tangent at each sample, including on the sagging sections of long spans.
@@ -6098,6 +6130,31 @@ function drawWires(W,H,day,warm){
  triangles(0,localMesh.wireCount)
  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.enableEffect(fx)
 }
+// Use the same distance for the shell and every detail. A missing range
+// ends a batch only if it contains vertices between two visible ranges.
+function drawHomes(x,z,range,nearRange){
+ const homes=localMesh.homes
+ for(const h of homes){
+  const dx=h.x-x,dz=h.z-z,d2=dx*dx+dz*dz
+  const far=range+h.r,near=nearRange+h.r
+  h.lod=d2>far*far?0:d2>near*near?1:2
+ }
+ for(let layer=1;layer<=2;layer++){
+  let first=-1,end=0
+  for(const h of homes){
+   if(h.lod<layer)continue
+   const count=layer===1?h.n:h.detailCount
+   if(!count)continue
+   const start=layer===1?h.start:h.detail
+   if(first<0||end!==start){
+    if(first>=0)triangles(first,end-first)
+    first=start
+   }
+   end=start+count
+  }
+  if(first>=0)triangles(first,end-first)
+ }
+}
 function drawVillage(showFlags){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
@@ -6117,6 +6174,7 @@ function drawVillage(showFlags){
      ?hypot(max(0,dx-60),max(0,dz-60))<facadeRange
      :hypot(dx,dz)<radius)triangles(t.start,t.n)
  }
+ drawHomes(X-hx,Z-hz,radius,facadeRange)
  if(showFlags&&hypot(X-hx+45,Z-hz+45)<radius)triangles(localMesh.flagStart,localMesh.flagCount)
  if(stoneTexture&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<140){
   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,stoneTexture)
