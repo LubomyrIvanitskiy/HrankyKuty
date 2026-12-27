@@ -255,9 +255,19 @@ globalThis.HouseGeometry=(()=>{
   }
   return [...edges.values()].filter(Boolean)
  }
- function overhang(out,p,o){
-  const edges=roofEdges(p),joins=new Map()
+ function overhang(out,p,o,edges=roofEdges(p),emit){
+  const joins=new Map()
   check(edges.length>0&&edges.length<=1500)
+  if(o.shared?.length){
+   edges=edges.filter(e=>!o.shared.some(([a,b])=>{
+    const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)
+    if(len<.01)return false
+    return [e.a,e.b].every(id=>{
+     const x=p.points[id][0]-a[0],y=p.points[id][1]-a[1],t=(x*dx+y*dy)/len
+     return t>=-.02&&t<=len+.02&&Math.abs(x*dy-y*dx)<.02*len
+    })
+   }))
+  }
   for(const e of edges)for(const id of [e.a,e.b]){
    if(!joins.has(id))joins.set(id,[])
    joins.get(id).push(e)
@@ -278,6 +288,7 @@ globalThis.HouseGeometry=(()=>{
   }
   const target={kind:'eaves',level:0}
   function quad(a,b,c,d,color,coat,src){
+   if(emit)return emit(a,b,c,d,color,coat,src)
    for(const points of [[a,b,c],[a,c,d]]){
     const face={points,color,target,material:'plain',roof:src!=null}
     if(coat!=null)coatFace(face,coat,color)
@@ -601,6 +612,8 @@ globalThis.HouseGeometry=(()=>{
    check(m.exact&&[o.front,o.back,o.left,o.right].every(v=>Number.isFinite(v)&&v>=0&&v<=1.5))
    check(Number.isFinite(o.thickness)&&o.thickness>=.02&&o.thickness<=.5&&[0,3,13,24].includes(o.soffit))
    check(typeof o.tint==='string'&&hex.test(o.tint)&&typeof o.gutters==='boolean'&&typeof o.equal==='boolean')
+   if(o.shared!=null)check(Array.isArray(o.shared)&&o.shared.length<=32&&o.shared.every(pair=>
+    Array.isArray(pair)&&pair.length===2&&pair.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite))))
    const count=roofEdges(m.parts[0]).length
    check(count>0&&count<=1500)
   }
@@ -650,5 +663,5 @@ globalThis.HouseGeometry=(()=>{
   check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
   validate(doc.model);return doc.model
  }
- return {roofEdges,finishes,labels,coatShader,changeFloor,mappedHeight,restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+ return {roofEdges,overhang,finishes,labels,coatShader,changeFloor,mappedHeight,restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
 })()

@@ -33,7 +33,7 @@ globalThis.PlanBridge=(()=>{
   const dlg=document.createElement('dialog'),app=document.createElement('iframe')
   dlg.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#fcf9ef'
   app.style.cssText='display:block;width:100%;height:100%;border:0'
-  app.title=title;app.src='../house-editor/?v=hata33'
+  app.title=title;app.src='../house-editor/?v=drain1'
   dlg.append(app)
   function done(){
    active=false;window.removeEventListener('message',receive);dlg.close();dlg.remove()
@@ -58,6 +58,67 @@ globalThis.PlanBridge=(()=>{
  }
  function legacy(plan){
   return {plan,wall:M.rgb(plan.color),color:M.rgb(plan.roof),shape:plan.rise?plan.axis?'gable':'cross':'flat',floors:plan.floors.length}
+ }
+ // Defaults belong to the rendered copy, never to the survey or the stored draft.
+ const profiles=new Map(),dressed=new WeakMap()
+ function prepareRoofs(village,omitted){
+  profiles.clear()
+  const edges=new Map()
+  village.forms.forEach(([n,points],id)=>{
+   // Church, brickworks, timber chapel and shop have bespoke geometry.
+   if(omitted.has(id)||[185,186,758,963].includes(id))return
+   const outline=points.slice(0,n),basis=frame(outline),local=outline.map(basis.local)
+   const span=k=>Math.max(...local.map(p=>p[k]))-Math.min(...local.map(p=>p[k]))
+   const width=Math.min(span(0),span(1)),large=village.houses[id][1]===3
+   const r=large?.26:Math.round(Math.max(.28,Math.min(.54,.18+.032*width))*100)/100
+   const options={front:r,back:r,left:r,right:r,equal:true,thickness:.12,soffit:3,tint:'#956f50',gutters:true,shared:[]}
+   profiles.set(id,{options,basis})
+   for(let i=0;i<n;i++){
+    const j=(i+1)%n,key=p=>p.slice(0,2).join(',')
+    const a=key(outline[i]),b=key(outline[j]),other=edges.get(b+'/'+a)
+    const segment=[local[i],local[j]]
+    if(other){
+     options.shared.push(segment)
+     other.options.shared.push(other.segment)
+    }
+    edges.set(a+'/'+b,{options,segment})
+   }
+  })
+ }
+ function withRoof(id,plan){
+  const profile=profiles.get(id)
+  if(!profile||!plan||plan.overhang||plan.eaves||plan.noAutoEaves||plan.customRoof)return plan
+  if(dressed.has(plan))return dressed.get(plan)
+  let result=plan
+  if(plan.exact){
+   const n=HouseGeometry.roofEdges(plan.parts[0]).length
+   if(n&&n<=1500)result={...plan,overhang:profile.options}
+  }else if(plan.rise)result={...plan,eaves:profile.options.front,gutters:true}
+  dressed.set(plan,result)
+  return result
+ }
+ // Read only roof triangles from the existing map buffer. The same edge joins
+ // drive the editor and the map. Close detail is culled with windows and doors.
+ function trimRoof(id,far,near,start){
+  const profile=profiles.get(id)
+  if(!profile)return
+  const {options,basis}=profile,roof=[]
+  for(let i=start;i<far.length;i+=21){
+   const tag=far[i+6]
+   if(tag===2||tag>=64)for(let j=i;j<i+21;j++)roof.push(far[j])
+  }
+  const p=HouseGeometry.fromBuffers('Дах',[[roof.length?roof:far.slice(start),false]],(x,y,z)=>[...basis.local([x,z]),y])
+  const edge=HouseGeometry.roofEdges(p)
+  if(!edge.length)return
+  const wood=[.46,.34,.255,1],metal=[.31,.37,.38,1]
+  HouseGeometry.overhang(null,p,options,edge,(a,b,c,d,color,coat,src)=>{
+   const dst=src==null?near:far
+   const ink=src==null?(coat===24?metal:wood):p.ink.slice(src*12,src*12+4)
+   for(const q of [a,b,c,a,c,d]){
+    const [x,z]=basis.world(q)
+    dst.push(x,q[2],z,...ink)
+   }
+  })
  }
  const compiled=new WeakMap()
  function emit(plan,world,base,far,near){
@@ -90,5 +151,5 @@ globalThis.PlanBridge=(()=>{
    }
   }
  }
- return {get active(){return active},create,show,legacy,emit,frame}
+ return {get active(){return active},create,show,legacy,emit,frame,prepareRoofs,withRoof,trimRoof}
 })()

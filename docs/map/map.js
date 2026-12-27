@@ -3554,7 +3554,8 @@ async function loadVillage(){
   // Sheptytskoho 15-A: two mapped sections share a single residential roof.
   data.levels[220]=data.levels[48]=5
   data.houses[220][1]=3
-  village=data;const baseRGB=data.roofRGB
+  village=data;PlanBridge.prepareRoofs(data,omittedBuildings)
+  const baseRGB=data.roofRGB
 
 
 
@@ -4579,7 +4580,8 @@ function buildVillage(only=-1,source=false){
  let previousHouse=null
  function captureHouse(){
   if(!previousHouse)return
-  const {start,cx,cz,index}=previousHouse
+  const {start,cx,cz,index,customPlan}=previousHouse
+  if(!customPlan)PlanBridge.trimRoof(index,v,closeFaces,start)
   const mesh=new Float32Array((v.length-start)*3/7)
   let r=0
   for(let k=start,j=0;k<v.length;k+=7){
@@ -4605,10 +4607,10 @@ function buildVillage(only=-1,source=false){
   const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
   const outline=form?form[1].slice(0,form[0]):p
-  captureHouse();previousHouse={start:v.length,cx:x,cz:z,index,base}
+  captureHouse();previousHouse={start:v.length,cx:x,cz:z,index,base,customPlan:!!edit?.plan}
   const bottom=min(...outline.map(ground))-1.5
   if(edit?.plan&&window.PlanBridge&&window.HouseModel){
-   PlanBridge.emit(edit.plan,PlanBridge.frame(outline).world,base,v,closeFaces)
+   PlanBridge.emit(PlanBridge.withRoof(index,edit.plan),PlanBridge.frame(outline).world,base,v,closeFaces)
    roofSurface=false
    continue
   }
@@ -9760,7 +9762,8 @@ function openEditor(id){
   }
  }
  clearHouseSelection()
- PlanBridge.show('Хата №'+(id+1),original,draft,plan=>{
+ const baseView=PlanBridge.withRoof(id,original)
+ PlanBridge.show('Хата №'+(id+1),baseView,PlanBridge.withRoof(id,draft),plan=>{
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[id]=PlanBridge.legacy(plan)
   else delete next.houses[id]
