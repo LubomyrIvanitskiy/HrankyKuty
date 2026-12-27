@@ -1858,6 +1858,7 @@ const left=stick('fly'),right=stick('look')
 function release(){unlockFoot();fingers.clear();left.reset();right.reset();for(let k in keys)keys[k]=0}
 function pause(value){
  if(waiting||hit)return
+ if(value)globalThis.DriveSound?.stop()
  paused=value;release();last=performance.now();prev=''
  pauseButton.textContent=value?'▶':'Ⅱ';notice.hidden=!value
  notice.textContent='Пауза · Продовжити'
@@ -7378,6 +7379,7 @@ const pedals=new Map(),carKeys=new Map(Object.entries({
 async function startCar(x=pivotX-hx,z=pivotZ-hz,heading=bearing,here=false){
  const year=dates[slot()]
  if(cabinLoad||!village||!transportYear(year,'drive'))return
+ if(navigator.userActivation?.isActive)globalThis.DriveSound?.arm()
  if(!renderCabin){
   cabinLoad=true
   houseTip('Завантажуємо салон…',true)
@@ -7551,6 +7553,7 @@ function driveStep(dt){
   w.motor.advance(dt,input,grip)
   w.speed=car.speed
  }
+ globalThis.DriveSound?.frame(car,dt,!!w.chase)
  if(w.chase)followCar(w,dt)
  else{
   if(!fingers.size){
@@ -7584,6 +7587,7 @@ function clearCarInput(){
 function carInput(id,action){
  if(!walk?.car)return
  if(walk.wagon)wagonModule.enableSound()
+ else globalThis.DriveSound?.arm()
  if(paused)pause(false)
  if(walk.auto&&(action==='left'||action==='right')){
   const dir=action==='left'?-1:1
@@ -7604,6 +7608,10 @@ function carKey(e){
  else carInput(e.code,carKeys.get(e.code))
 }
 window.addEventListener('keyup',e=>pedals.delete(e.code))
+// Touch browsers can grant audio playback only at the end of a gesture.
+document.addEventListener('pointerup',()=>{
+ if(walk?.car&&!walk.wagon)globalThis.DriveSound?.arm()
+},{capture:true,passive:true})
 window.addEventListener('blur',clearCarInput)
 window.addEventListener('focus',()=>{if(walk?.car&&paused)pause(false)})
 document.addEventListener('visibilitychange',clearCarInput)
@@ -7639,6 +7647,7 @@ ui('resetCar').onclick=()=>{
 }
 ui('cruise').onclick=()=>{
  if(!walk?.car)return
+ if(!walk.wagon)globalThis.DriveSound?.arm()
  clearCarInput();pause(false)
  if(walk.wagon){
   const c=walk.motor.car
@@ -7815,6 +7824,7 @@ function walkStep(dt){
 }
 let dismounting=false
 function leaveWalk(){
+ globalThis.DriveSound?.stop()
  if(walk?.wagon)wagonModule.silenceDriver()
  const ride=walk?.scene?walk.motor.car:null
  if(walk?.car){clearCarInput();pause(false)}
@@ -7938,7 +7948,7 @@ function fromEye(angle){
 }
 function chooseCamera(on){
  if(waiting||expanded||browse===on)return
- if(walk){clearTour();walk=null;if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
+ if(walk){globalThis.DriveSound?.stop();clearTour();walk=null;if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
  fingers.clear();browse=on
  if(!on&&location.hash==='#explore')history.replaceState(null,'','#hranky-kuty')
  if(on)fromEye(max(.64,-(localView()?.[4]||0)))
@@ -10184,6 +10194,7 @@ async function start(){
  const preview=['#brick','#stairs'].includes(location.hash)
  if(preview!==brickView){clearMesh();brickView=preview}
  ui('brickNote').hidden=!preview
+ globalThis.DriveSound?.stop()
  walk=null
  mapMode(false);recovering=false;nextMap=0
  lastShake=0

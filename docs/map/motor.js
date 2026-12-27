@@ -212,6 +212,9 @@ globalThis.VillageMotor=(()=>{
    const f=c.vx*s+c.vz*b,side=c.vx*b-c.vz*s,v=abs(f)
    const grip=weather*(e?e.dirt?.77:1:.56)
    const gas=+!!input.gas,stop=+!!input.stop,hand=input.hand
+   // Read-only cues for engine load and tyre noise, including autopilot.
+   c.track=e?(e.dirt?'dirt':'paved'):'field'
+   c.demand=input.hold?0:input.accel==null?gas-stop:clamp(input.accel/4,-1,1)
    c.brake=!!(hand||stop&&f>0||gas&&f<0)
    c.steer=approach(c.steer,input.steer??(+!!input.right- +!!input.left),dt*4.8)
    c.crash=max(0,c.crash-dt)
