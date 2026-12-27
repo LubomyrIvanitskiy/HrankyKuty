@@ -9,6 +9,29 @@ const assert=require('node:assert/strict')
  page.on('console',m=>{if(m.type()==='error'&&!m.text().includes('Failed to load resource'))console.log('error',m.text().slice(0,240))})
  const origin='http://127.0.0.1:8015'
  await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort())
+ await page.route('**/map/map.js*',async route=>{
+  const s=require('fs').readFileSync('docs/map/map.js','utf8')
+  const body=s.replace('function loop(now){',`
+  let probe=false
+  window.probeSun=(season,time,az,el)=>{
+   const saved=[bearing,tilt,climate.season,climate.minutes]
+   bearing=az*Math.PI/180;tilt=-el*Math.PI/180;levelCamera()
+   climate.season=season;climate.minutes=time
+   probe=true;prev='';loop(performance.now())
+   const result=probe
+   probe=false;[bearing,tilt,climate.season,climate.minutes]=saved;levelCamera();prev=''
+   return result
+  }
+  function loop(now){`).replace('engine.setDepthBuffer(true);fx.setFloat(U.sky,0)',`
+    if(probe){
+     const px=new Uint8Array(4)
+     g.readPixels(Math.floor(W/2),Math.floor(H/2),1,1,g.RGBA,g.UNSIGNED_BYTE,px)
+     probe=Array.from(px)
+     engine.setDepthBuffer(true);fx.setFloat(U.sky,0);return
+    }
+    engine.setDepthBuffer(true);fx.setFloat(U.sky,0)`)
+  await route.fulfill({body,contentType:'application/javascript'})
+ })
  await page.goto(origin+'/map/#church-card',{waitUntil:'domcontentloaded',timeout:75000})
  await page.waitForSelector('#houseCard[open] #churchAlbum h4',{timeout:80000})
  console.log('album',await page.locator('#churchAlbum h4').first().innerText())
@@ -35,6 +58,16 @@ const assert=require('node:assert/strict')
   return c.reduce((a,b)=>a+b)
  }
  const day=await sample('summer')
+ const checks=await page.evaluate(()=>{
+  const result=[]
+  for(const [season,t,alt] of [[0,751,40.46],[1,805,63.96],[2,796,40.38],[3,741,17.1]]){
+   const south=probeSun(season,t,180,alt),north=probeSun(season,t,0,alt)
+   result.push({season,south,north})
+  }
+  return result
+ })
+ console.log('SUN',JSON.stringify(checks))
+ for(const c of checks)assert(c.south[0]>240&&c.south[0]>c.north[0]+12)
  await hour(0)
  const night=await sample('night')
  assert(night<day*.8)

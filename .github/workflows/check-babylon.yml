@@ -14,5 +14,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 18
           sparse-checkout: |
-            tools
-      - run: python3 tools/solar.py
+            docs/map
+            docs/house-editor
+            docs/dialect
+            tools/pack_map.py
+      - name: Render map and house with the project's Babylon build
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.56.1 pngjs@7.0.0
+          python3 -m http.server 8015 --bind 127.0.0.1 --directory docs >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          sleep 1
+          node benchmark.cjs
