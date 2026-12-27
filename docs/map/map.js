@@ -1615,6 +1615,7 @@ function height(x,z,uncut=false){
   y+=(mochyloLevel+clamp(.24*d,-1.15,.26)-y)*smooth((9-d)/7)
  }
  let h=elevation(y)-(uncut?0:cutDepth(dx,dz))
+ if(dx>89&&dx<145&&dz> -126&&dz< -68&&window.KutyHomes)h+=KutyHomes.hill(dx,dz)
  if(!uncut&&dx>645&&dx<810&&dz>=-251&&dz<=740)h=Huts.ravineSection(dx,dz,h)
  if(!uncut&&dx>161&&dx<273&&dz> -302&&dz< -225)return lugRelief(dx,dz,h)
  const w=min(2048-abs(dx),dz+1776,3600-dz)
@@ -2743,6 +2744,7 @@ async function loadLand(){
   }
   streets=await fetch('frontages.json').then(r=>r.json()).catch(()=>null)
   courts=await fetch('approaches.json').then(r=>r.json()).catch(()=>null)
+  window.KutyHomes?.align(streets,courts)
   // Suppress the former straight-to-road driveway under the new walkways.
   if(courts?.offsets)for(let j=3;j<pixels.length;j+=4)if(pixels[j]===226)pixels[j]=0
   for(const [type,line] of village.lanes||[])if(type==='ditch'){
@@ -2897,11 +2899,11 @@ function detailBlock(items){
    }
 
    // 38540, 00:17–31. Keep the gate aligned with the third driveway.
+   if(window.KutyHomes?.frontage(a)){
+    if(item.gate)KutyHomes.yard(v,level,leafless?bareTree:null)
+    continue
+   }
    if((a[0]===108.851||a[0]===111.318)&&a[1]<-77&&a[1]>-81){
-    if(window.KutyHomes){
-     if(item.gate)KutyHomes.yard(v,level,leafless?bareTree:null)
-     continue
-    }
     const y=level(a),dh=level(b)-y,ash=[.185,.186,.192],stone=[.463,.473,.488]
     if(!item.gate)panel(a,b,y-.42,y+.39,stone,.91,dh)
     for(let j=item.gate?0:3;j<14;j++){

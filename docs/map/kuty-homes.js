@@ -74,7 +74,7 @@ globalThis.KutyHomes=(()=>{
      windowAt(len/2+side*len*.228,2.14,1.85,1.93)
      windowAt(len/2+side*1.12,5.64,1.31,1.58)
     }
-    windowAt(len/2,-1.38,3.48,2.39,true)
+    windowAt(len*garageFraction,-1.38,3.48,2.39,true)
     plane(0,len,4.83,4.868,.035,shade(plaster,.69),near)
     box(len-.94,-.21,.31,.18,3.18,3.68,[.74,.739,.71],near)
     for(let j=0;j<7;j++)plane(len-1.19,len-.69,3.24+j*.055,3.26+j*.055,.402,stone,near)
@@ -141,26 +141,68 @@ globalThis.KutyHomes=(()=>{
    for(const z of [d,D])quad([x,H,z],[0,H,z],[0,H+.44,z],[x,H+.09,z],felt)
   }
  }
+ // 00:26–00:31. The garage lines up with the left window, one gate span
+ // before the old centreline. Use one frame for the drive, relief and masonry.
+ const garageFraction=.26
+ const old=[108.851,-77.916],end=[111.318,-80.592]
+ const start=[2*old[0]-end[0],2*old[1]-end[1]]
+ const {u,w,len:span}=frame(start,old,0)
+ const wicket=span+1.25,limit=2*span+6.28
+ const posts=[span-6.28,0,span,wicket,...Array.from({length:5},(_,i)=>wicket+(limit-wicket)*(i+1)/5)]
+ const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
+ function hill(x,z){
+  const a=x-start[0],b=z-start[1],t=u*a+w*b,d=u*b-w*a
+  // Estimated from the five level runs. Keep the garage landing clear,
+  // taper across the verge, and blend back into the DEM beyond the crest.
+  const rise=ease((t-2.8)/13.5)*(1-ease((t-17)/30))
+  const bank=ease((d+4.4)/4.2)*(1-ease((d-.4)/3.6))
+  return rise*(1.34+.47*bank)*ease((d+19)/10)*(1-ease((d-2)/6))
+ }
+ function align(streets,courts){
+  const move=([x,z])=>[x+start[0]-old[0],z+start[1]-old[1]]
+  if(courts?.doors?.[740]===0&&courts.offsets[740]===.5){
+   courts.offsets[740]=garageFraction
+   const pad=courts.pads[courts.footways[740]]
+   if(pad)pad[2]=pad[2].map(move)
+  }
+  if(!streets)return
+  const gate=streets.gates.find(([[x,z]])=>x===old[0]&&z===old[1])
+  if(!gate)return
+  gate[0]=start;gate[1]=old
+  for(const f of streets.fronts){
+   const [x,z]=f[0]
+   if(x===old[0]&&z===old[1])f[0]=start
+   if(x===end[0]&&z===end[1])f[0]=old
+  }
+  for(const pad of streets.aprons)if(pad[0][0]===108.71&&pad[0][1]===-82.41){
+   for(let i=0;i<pad.length;i++)pad[i]=move(pad[i])
+  }
+ }
+ function frontage(p){return p===start||p===old}
  // One near-field mesh in place of the two default fence panels and gate.
  function yard(v,level,winterTree){
-  const {len,pos,quad,tri,bar,box}=frame([108.851,-77.916],[111.318,-80.592],0,v)
+  const {len,pos,quad,tri,bar,box}=frame(start,old,0,v)
   const ground=(x,z=0)=>level(pos(x,z))
-  const posts=[-6.28,-4.19,-2.1,0,len,len+1.25,len+3.78,len+6.28]
+  // Level lintels and courses, with a deeper footing on the downhill end.
+  const landing=Math.max(ground(0),ground(span),ground(wicket))
+  const heights=posts.map((x,i)=>i<=3?landing:Math.max(landing,ground(x)))
   const ash=[.216,.219,.227]
   for(const [i,x] of posts.entries()){
-   const h=ground(x),k=h+1.89
-   box(x,0,.167,.167,h-.36,k,[.897,.871,.823])
+   const h=ground(x),k=Math.max(heights[i],heights[i+1]??heights[i])+1.89
+   box(x,0,.167,.167,h-.44,k,[.897,.871,.823])
    box(x,0,.196,.196,k,k+.059,iron)
    if(!i)continue
-   const a=posts[i-1],b=x,A=ground(a),B=h,gate=i===4||i===5
-   const band=(y,k,d,e,c)=>quad([a,A+y,d],[b,B+y,d],[b,B+k,e],[a,A+k,e],c)
+   const a=posts[i-1],b=x,A=heights[i],gate=i===2||i===3
+   const band=(y,k,d,e,c)=>quad([a,A+y,d],[b,A+y,d],[b,A+k,e],[a,A+k,e],c)
    if(!gate){
-    band(-.43,.39,-.11,-.11,stone)
+    const base=Math.min(ground(a),h)-A-.32
+    band(base,.39,-.11,-.11,stone)
+    band(base,.39,.11,.11,stone)
     band(.39,.43,-.13,-.13,shade(stone,1.23))
     band(.43,.43,-.13,.13,stone)
-    for(let j=0;j<7;j++){
-     const p=a+(b-a)*j/7,q=p+(b-a)/7-.016,y=A+(B-A)*j/7
-     quad([p,y+.01,-.117],[q,y+.01,-.117],[q,y+.34,-.117],[p,y+.34,-.117],shade(stone,.76+.17*sin(j*8+i)))
+    for(let row=0;row<5;row++)for(let j=0;j<6;j++){
+     const p=a+(b-a)*j/6,q=p+(b-a)/6-.018,y=A+.35-row*.172
+     quad([p,y-.16,-.117],[q,y-.16,-.117],[q,y,-.117],[p,y,-.117],shade(stone,.85+.18*sin(j*8+i+row*5)))
     }
    }
    band(gate?.08:.425,1.79,0,0,iron)
@@ -170,10 +212,10 @@ globalThis.KutyHomes=(()=>{
     band(y+.082,y+.097,-.014,-.01,stone)
    }
    if(gate){
-    const mid=(a+b)/2,y=(A+B)/2
-    if(i===4)box(mid,0,.032,.075,y+.053,y+1.8,iron)
+    const mid=(a+b)/2,y=A
+    if(i===2)box(mid,0,.032,.075,y+.053,y+1.8,iron)
     for(const sign of [-1,1]){
-     const t=mid+sign*(i===4?1.23:.18)
+     const t=mid+sign*(i===2?1.23:.18)
      for(let j=0;j<4;j++){
       const k=y+.38+j*.286
       bar([t-.16*sign,k+.15,-.084],[t+.145*sign,k-.14,-.084],.029,[.663,.67,.654])
@@ -200,8 +242,8 @@ globalThis.KutyHomes=(()=>{
   // Tapered evergreens by the wicket and lower orchard crowns uphill.
   function crown(x,z,y,r,h,seed,conifer){
    const ring=(i,j)=>{
-    const a=i*PI/4+j*.23,s=r*(conifer?[.53,1,.76,.48,0]:[.26,.89,1,.73,0])[j]*(1+.14*sin(seed+i*9+j))
-    return [x+s*cos(a),y+h*([0,.2,.46,.74,1][j]+(j===4?0:.045*sin(i*3+seed))),z+s*sin(a)]
+    const a=i*PI/4+j*.23,s=r*(conifer?[.69,1,.96,.78,0]:[.26,.89,1,.73,0])[j]*(1+.14*sin(seed+i*9+j))
+    return [x+s*cos(a),y+h*([0,.2,.46,conifer?.84:.74,1][j]+(j===4?0:.045*sin(i*3+seed))),z+s*sin(a)]
    }
    for(let j=0;j<4;j++)for(let i=0;i<8;i++){
     const a=ring(i,j),b=ring(i+1,j),c=ring(i+1,j+1),d=ring(i,j+1)
@@ -210,13 +252,13 @@ globalThis.KutyHomes=(()=>{
     if(j<3)tri(a,c,d,shade(col,1.085))
    }
   }
-  for(let i=0;i<5;i++){
-   const x=5.47+i*1.04,z=1.27+.12*sin(4*i),y=ground(x,z)
+  for(let i=0;i<7;i++){
+   const x=5.62+i*1.18,z=1.27+.12*sin(4*i),y=ground(x,z)
    box(x,z,.083,.083,y-.24,y+1.1,felt)
-   crown(x,z,y+.36,.93,3.75+.53*sin(i*3.88),i,true)
+   crown(x,z,y+.36,.98,3.62+.33*sin(i*3.88),i,true)
   }
-  for(const [x,z,r,h] of [[-10.2,3.2,1.38,3.58],[-15.76,5.6,2.19,7.2],[-12.8,8.75,1.48,3.2]]){
-   const y=ground(x,z)
+  for(const [t,z,r,h] of [[-10.2,3.2,1.38,3.58],[-15.76,5.6,2.19,7.2],[-12.8,8.75,1.48,3.2]]){
+   const x=t+span,y=ground(x,z)
    if(winterTree){winterTree(v,...pos(x,z),y,h,r,Math.abs(sin(x)));continue}
    box(x,z,.104,.107,y-.3,y+h*.46,felt)
    for(let i=0;i<4;i++){
@@ -226,10 +268,10 @@ globalThis.KutyHomes=(()=>{
    }
   }
   for(let i=0;i<8;i++){
-   const x=-6.79-i*.99,z=.86+.69*sin(i*5)
+   const x=span-6.79-i*.99,z=.86+.69*sin(i*5)
    if(winterTree){winterTree(v,...pos(x,z),ground(x,z),1.3,.8,i/8,true);continue}
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {house,yard}
+ return {house,yard,hill,align,frontage}
 })()
