@@ -607,6 +607,53 @@ async function jpeg(image,key){
  image.addEventListener('error',free,{once:true})
  image.src=url
 }
+const ui=id=>document.getElementById(id)
+const buildingPhotos=[
+ ['vault','Цегляні стіни, відкриті ребра склепіння й дерев’яна капличка праворуч.'],
+ ['front','Над входом уже вимурували фронтон із вузьким арковим вікном.'],
+ ['aisle','Бічний арковий проріз і перші листи бляхи на даху.'],
+ ['fields','Вигляд із будови на поля та садиби.'],
+ ['town','На риштуванні. За полями видно багатоповерхівки.']
+]
+// A public photo album must also work in browsers without a 3D context.
+function plainCard(){
+ if(!document.body.classList.contains('failed'))return
+ const hash=window.location.hash,number=hash.match(/^#house-([1-9]\d{0,5})$/)?.[1]
+ const church=hash==='#church-card'||number==='186'
+ if(!church&&!number)return
+ const dialog=ui('houseCard')
+ if(dialog.open)return
+ const title=church?'Церква':'Будівля №'+number
+ ui('houseTools').style.setProperty('display','block','important')
+ ui('cardName').textContent=title
+ dialog.querySelector('header small').textContent='ГРАНКИ-КУТИ · МОЯ ЗБІРКА'
+ for(const id of ['family','memories','building'])ui(id).hidden=true
+ ui('churchAlbum').hidden=false
+ const main=dialog.querySelector('main')
+ main.querySelector('.plainShare')?.remove()
+ shareBar(main,hash.slice(1),title).className='plainShare'
+ if(church)churchAlbum(false)
+ else{
+  const section=ui('churchAlbum')
+  section.replaceChildren()
+  const info=cardNode(section,'p','Завантаження…')
+  fetch('hranky.json').then(r=>r.json()).then(data=>{
+   const id=Number(number)-1
+   info.textContent=!data.houses[id]?'Картки не знайдено.':data.observations?.[id]||'Додаткового опису поки немає.'
+   if(data.houses[id]&&dialog.open&&hash===window.location.hash)window.FamilyPublication?.open(id)
+  }).catch(()=>info.textContent='Не вдалося завантажити опис.')
+ }
+ cardNode(ui('churchAlbum'),'small','3D-карта недоступна в цьому браузері.')
+ ui('closeCard').onclick=()=>dialog.close()
+ dialog.onclose=()=>{
+  window.FamilyPublication?.close()
+  if(window.location.hash===hash)history.replaceState(null,'',window.location.pathname)
+ }
+ dialog.showModal();dialog.scrollTop=0
+}
+new MutationObserver(plainCard).observe(document.body,{attributes:true,attributeFilter:['class']})
+window.addEventListener('hashchange',plainCard)
+plainCard()
 const BAB=window.MapGL||window.BABYLON
 if(!BAB)throw Error('Babylon.js')
 const engine=new BAB.Engine(view,false,{alpha:false,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
@@ -1611,7 +1658,6 @@ function advance(dt,thrust,pitch,roll,yaw){
  vx+=(lift*up[0]-drag*vx)*dt;vy+=(lift*up[1]-G-drag*vy)*dt;vz+=(lift*up[2]-drag*vz)*dt
  X+=vx*dt;Z+=vz*dt;Y+=vy*dt
 }
-const ui=id=>document.getElementById(id)
 const pauseButton=ui('pause'),notice=ui('notice'),help=ui('helpMenu')
 const keys={},tiles=new Map()
 function expo(n){let t=clamp((abs(n)-.055)/.945);return Math.sign(n)*(.33*t+.67*t*t*t)}
@@ -3098,13 +3144,6 @@ function draftHistory(key){
  ui('cardForm').scrollIntoView({block:'nearest'})
 }
 
-const buildingPhotos=[
- ['vault','Цегляні стіни, відкриті ребра склепіння й дерев’яна капличка праворуч.'],
- ['front','Над входом уже вимурували фронтон із вузьким арковим вікном.'],
- ['aisle','Бічний арковий проріз і перші листи бляхи на даху.'],
- ['fields','Вигляд із будови на поля та садиби.'],
- ['town','На риштуванні. За полями видно багатоповерхівки.']
-]
 function buildingPhoto(root,i){
  const [file,caption]=buildingPhotos[i],box=cardNode(root,'div'),img=cardNode(box,'img')
  box.className='rotated';img.alt=caption;img.src='build/'+file+'.webp'
@@ -3120,15 +3159,16 @@ function showBuildingPhoto(i){
  cardNode(bar,'button','→').onclick=()=>showBuildingPhoto((i+1)%5)
  if(!dlg.open)dlg.showModal()
 }
-function churchAlbum(){
+function churchAlbum(interactive=true){
  const section=ui('churchAlbum');section.replaceChildren()
  cardNode(section,'h4','Як будували церкву')
  cardNode(section,'p','Церква Архистратига Михаїла · Гайова')
- const enter=cardNode(section,'button','Увійти в церкву →');enter.className='mint';enter.onclick=()=>ui('cardModel').click()
+ const enter=cardNode(section,'button','Увійти в церкву →');enter.className='mint';enter.onclick=()=>{if(interactive)ui('cardModel').click();else window.location.href='church.html?v=26'}
  const grid=cardNode(section,'div');grid.className='buildPhotos'
  buildingPhotos.forEach((_,i)=>buildingPhoto(cardNode(grid,'button'),i))
  Array.from(grid.children).forEach((b,i)=>b.onclick=()=>showBuildingPhoto(i))
  cardNode(section,'small','Будівництво · близько 2004–2009. Точні дати світлин невідомі.')
+ if(!interactive)return
  cardNode(section,'h4','Оглянути в 3D')
  const bar=cardNode(section,'div');bar.className='actions'
  for(const [i,label] of ['Склепіння','Покрівля','Сьогодні'].entries())cardNode(bar,'button',label).onclick=()=>{
