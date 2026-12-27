@@ -1358,8 +1358,14 @@ void main(){
    vec3 uv=discOffset(lunar.xyz)/(r*sizeScale);
    float rr=dot(uv,uv);
    float air=smoothstep(-.003,.045,d.y);
-   float halo=(.16*exp(-rr*.11)+.075*exp(-rr*.012))*lunar.w*(1.-smoothstep(-.14,0.,solarDir.y));
-   c+=air*vec3(.75,.84,1.)*halo*(weather==2.?.12:1.);
+   // Scattered moonlight combines with the sky even in bright twilight.
+   float dusk=1.-smoothstep(-.12,.19,solarDir.y);
+   float low=1.-smoothstep(.02,.35,lunar.y);
+   vec3 light=mix(vec3(.96,.98,1.),vec3(1.,.87,.63),low);
+   float rim=max(0.,sqrt(rr)-.91);
+   float halo=.34*exp(-rim*3.6)+.19*exp(-rr*.14)+.061*exp(-rr*.014);
+   float scatter=air*lunar.w*dusk*halo*mix(.14,1.,sqrt(moonInfo.y));
+   c+=(1.-c)*light*scatter;
    if(rr<1.15){
     vec3 normal=uv-lunar.xyz*sqrt(max(0.,1.-rr));
     vec3 tangent=solarDir-lunar.xyz*dot(solarDir,lunar.xyz);
@@ -1371,11 +1377,13 @@ void main(){
     float longitude=atan(dot(face,moonEast),dot(face,moonPrime));
     float latitude=asin(clamp(dot(face,moonPole),-1.,1.));
     float mare=texture2D(shadeMap,vec2(.5+.15915494*longitude,.5-.31830989*latitude)).r;
-    float relief=(.31+.73*mare)*(.72+.28*sqrt(max(0.,dot(face,toSun))));
-    vec3 tint=mix(vec3(1.,.69,.41),vec3(1.,.975,.87),smoothstep(0.,.32,d.y))*relief;
+    // Screen blend keeps the maria brighter than the surrounding sky.
+    float albedo=.61+.39*smoothstep(.02,.87,mare);
+    float luminance=albedo*(.91+.09*sqrt(max(0.,dot(face,toSun))));
     float mask=air*(1.-smoothstep(.86,1.07,rr))*moonInfo.y;
-    c=mix(c,vec3(.064,.079,.115),mask*(1.-smoothstep(-.14,0.,solarDir.y))*.71*smoothstep(.002,.06,lunar.w));
-    c=mix(c,tint,mask*lit*(1.-.45*day)*smoothstep(.0004,.008,lunar.w));
+    float exposure=mix(.57,1.14,dusk)*smoothstep(.0004,.008,lunar.w);
+    vec3 radiance=min(vec3(1.),light*luminance*exposure);
+    c+=(1.-c)*radiance*mask*lit;
    }
   }
   float disc=(1.-smoothstep(.012,.016,solarDistance))*smoothstep(-.006,.004,d.y)*smoothstep(-.014,.0,solarDir.y);
