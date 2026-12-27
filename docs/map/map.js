@@ -10717,6 +10717,7 @@ function openClimate(open){
 skyButton.onclick=()=>{explore();openClimate(skyPanel.hidden)}
 ui('closeSky').onclick=()=>{openClimate(false);skyButton.focus()}
 document.addEventListener('pointerdown',e=>{
+ if(!periodBox.hidden&&!periodBox.contains(e.target)&&!clockBtn.contains(e.target))togglePeriod()
  if(!skyPanel.hidden&&!skyPanel.contains(e.target)&&!skyButton.contains(e.target))openClimate(false)
 },true)
 skyPanel.onkeydown=e=>{
