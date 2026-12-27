@@ -102,17 +102,19 @@ globalThis.FamilyPage=(()=>{
    modal('Фото '+(i+1)+' з '+photos.length)
    const frame=node(dlg,'div',null,'familyFrame');picture(frame,file,row.text||'Родинне фото')
    node(frame,'strong',row.date||'');node(frame,'p',row.text)
+   if(row.family)window.FamilyPublication?.offer(frame,row)
    const bar=node(frame,'div',null,'familyBar')
    if(photos.length>1)button(bar,'←',()=>show((i+photos.length-1)%photos.length))
    if(row.family)button(bar,'Змінити',()=>edit('photo',row),'familyEdit')
    const a=node(bar,'a','Завантажити');a.href=url(file);a.download=file.name
    if(photos.length>1)button(bar,'→',()=>show((i+1)%photos.length))
   }
-  node(root,'small','Приватні записи · лише в цьому браузері')
+  node(root,'small','Мої чернетки · лише в цьому браузері')
   if(profile?.files?.length)picture(root,profile.files[0],profile.title||'Хата').className='cover'
   node(root,'h4',profile?.title||'Історія хати')
   if(profile?.text)node(root,'p',profile.text)
   button(root,profile?'Змінити опис і обкладинку':'＋ Додати опис та фото хати',()=>edit('story',profile),'familyEdit')
+  if(profile)window.FamilyPublication?.offer(root,profile)
   for(const now of [true,false]){
    const group=residents.filter(p=>p.now===now)
    if(!group.length)continue
@@ -126,6 +128,7 @@ globalThis.FamilyPage=(()=>{
     const period=person.from?(person.now?'З '+person.from:person.to?person.from+' — '+person.to:'Від '+person.from):person.to?'До '+person.to:''
     if(period)node(bio,'small',period)
     if(person.text)node(bio,'p',person.text)
+    window.FamilyPublication?.offer(bio,person)
     button(bio,'Змінити',()=>edit('person',person),'familyEdit')
    }
   }
@@ -140,6 +143,7 @@ globalThis.FamilyPage=(()=>{
    })
   }
   button(root,'＋ Додати фото',()=>edit('photo'),'familyEdit')
+  if(photos.length)node(root,'small','Щоб запропонувати фото до публікації, відкрийте його.')
  }
  return {render}
 })()

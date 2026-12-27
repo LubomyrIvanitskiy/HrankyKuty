@@ -1,0 +1,19 @@
+<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Публікація родинних записів</title>
+<style>body{margin:30px auto;padding:0 16px;max-width:660px;background:#faf7ee;color:#173e36;font:16px/1.55 system-ui}a{color:#983e24}h1{font:29px Georgia}textarea{width:100%;box-sizing:border-box;font:14px monospace}button{padding:13px;background:#16473f;color:white;font:inherit;border:0;border-radius:12px}code{overflow-wrap:anywhere}</style>
+<h1>Публікація родинних записів</h1>
+<p>Це доповнення до правил словника. Воно використовує наявну функцію <code>admin()</code>. Збережіть копію чинних правил перед змінами.</p>
+<button id="copy" disabled>Скопіювати доповнення</button>
+<p id="result" role="status"></p>
+<p>У <a target="_blank" rel="noopener" href="https://console.firebase.google.com/project/hrankykuty/firestore/databases/-default-/security/rules">Firestore → Rules</a> знайдіть рядок <code>match /dictionaryWords/{id} {</code>. Вставте доповнення окремим блоком <b>перед цим рядком</b>. Усі чинні правила залиште на місці. Натисніть <b>Publish</b>.</p>
+<p>Якщо правила для <code>familyRequests</code> вже є або функції <code>admin()</code> немає, спершу звірте зміни з <a href="https://github.com/LubomyrIvanitskiy/HrankyKuty/blob/main/projects/dialect/firebase/firestore.rules">файлом проєкту</a>.</p>
+<textarea id="rules" rows="8" readonly aria-label="Доповнення до правил"></textarea>
+<p><a href="review.html">Перейти до черги редактора →</a></p>
+<script>
+const btn=document.querySelector('#copy'),box=document.querySelector('#rules'),msg=document.querySelector('#result')
+fetch('family-rules.txt?v=family29').then(r=>r.text()).then(t=>{
+ if(!t.includes('match /familyRequests/'))throw Error()
+ box.value=t;btn.disabled=false
+}).catch(()=>msg.textContent='Не вдалося завантажити правила.')
+btn.onclick=async()=>{try{await navigator.clipboard.writeText(box.value);msg.textContent='Доповнення скопійовано.'}catch{box.focus();box.select();msg.textContent='Скопіюйте виділений текст.'}}
+</script></html>

@@ -111,7 +111,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script>document.write('<script defer onerror="mapFailed()" src="'+(classic?'babylon.js':'map-gl.js?v=1')+'"><\/script>')</script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata25"></script><script defer src="plan-bridge.js?v=hata25"></script><script defer src="family.js?v=temple28"></script><script defer onerror="mapFailed()" src="map.js?v=temple28"></script><link rel="stylesheet" href="houses.css?v=temple28"></head>
+<script>document.write('<script defer onerror="mapFailed()" src="'+(classic?'babylon.js':'map-gl.js?v=1')+'"><\/script>')</script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata25"></script><script defer src="plan-bridge.js?v=hata25"></script><script type="module" src="publication.js?v=family29"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="map.js?v=family29"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -142,7 +142,7 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
 <main>
-<div id="churchAlbum" hidden></div><div id="family"></div>
+<div id="churchAlbum" hidden></div><div id="publishedFamily"></div><div id="family"></div>
 <div id="memories"><h4>Спогади й документи</h4>
 <details><summary>＋ Додати спогад чи документ</summary><form id="cardForm">
 <div class="actions"><select id="cardKind" aria-label="Тип запису"><option>Нотатка</option><option>Історія</option><option>Фото</option><option>Документ</option><option>Аудіо</option></select><input id="cardDate" aria-label="Дата або рік" placeholder="Рік або дата" maxlength="40"></div>
@@ -150,13 +150,13 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <label>Фото, аудіо або документи<input type="file" id="cardFiles" multiple accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.odt"></label>
 <button class="mint" id="cardSave">Зберегти у себе</button>
 </form></details>
-<small>Записи й правки видно тільки в цьому браузері. Очищення даних сайту видалить їх.</small>
+<small>Ваші чернетки зберігаються в цьому браузері. Надіслані записи стають публічними лише після схвалення редактором.</small>
 <div id="modelOffer" style="margin:10px 0"></div><p id="cardStatus" role="status"></p>
 <div id="cardList"></div></div>
 <details id="building"><summary>Будівля й розташування</summary><canvas id="cardMap" width="720" height="280" aria-label="Розташування серед сусідніх будівель"></canvas><p id="cardStats"></p><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button></div><div id="cardPast"></div>
 <div id="houseHistory" style="margin:14px 0"></div><p id="cardInfo" style="margin-top:9px"></p>
 </details>
-<dialog id="familyDialog" aria-labelledby="familyTitle"></dialog>
+<a class="reviewLink" href="review.html" target="_blank" rel="noopener">Редактор · заявки на публікацію ↗</a><dialog id="familyDialog" aria-labelledby="familyTitle"></dialog>
 </main></dialog><button hidden id="houseInfo" aria-label="Відкрити картку">ⓘ</button><button id="editHouse" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button><a id="churchDoor" href="church.html?v=26" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
 </div>
 <a id="churchWalk" href="church.html?v=26" hidden>Увійти в церкву →</a><div id="houseStatus" role="status" hidden></div>

@@ -2900,6 +2900,7 @@ function houseHit(px,py,anchor){
 function clearCardURLs(){for(const url of cardURLs.splice(0))URL.revokeObjectURL(url)}
 const card=ui('houseCard')
 function endCard(){
+ window.FamilyPublication?.close()
  ui('family').replaceChildren();ui('familyDialog').replaceChildren()
  cardEpoch++;clearCardURLs()
  if(cardResume&&!expanded&&!waiting)pause(false)
@@ -2952,6 +2953,7 @@ async function cardRefresh(){
     if(file.type.startsWith('audio/')){const audio=cardNode(el,'audio');audio.controls=true;audio.preload='none';audio.src=url}
     const link=cardNode(el,'a','↓ '+file.name);link.href=url;link.download=file.name
    }
+   window.FamilyPublication?.offer(el,row)
    const actions=cardNode(el,'footer')
    const del=cardNode(actions,'button','Видалити')
    del.onclick=async()=>{if(confirm('Видалити цей запис і вкладення з браузера?')){
@@ -3190,7 +3192,7 @@ function openHouse(i,forceChurch=false){
  for(const a of links.children){a.target='_blank';a.rel='noopener noreferrer'}
  ui('cardModel').textContent=church?'Увійти в церкву':'Редагувати хату'
  ui('cardForm').reset();ui('cardForm').parentElement.open=false;ui('cardText').rows=3;cardStatus('')
- card.showModal();card.scrollTop=0;cardRefresh()
+ card.showModal();card.scrollTop=0;window.FamilyPublication?.open(cardId);cardRefresh()
 }
 ui('mapCard').onclick=()=>openHouse(selectedRoof(...pick))
 function beginEdit(forced){
