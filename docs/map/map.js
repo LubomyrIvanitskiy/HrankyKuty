@@ -881,7 +881,6 @@ if(finishKind<-.9){
     dirt=mix(vec3(.268,.218,.147),vec3(.26,.34,.133),smoothstep(-.12,.21,patchiness+wear+fine.g*.52+margin));
    }
    dirt*=.94+.61*fine.g+.45*wear;
-   if(shaded>.5)dirt*=1.-.43*texture2D(shadeMap,yard/3072.+vec2(.5,.4150390625)).a;
    gl_FragColor=vec4(dirt,1.);return;
   }
   if(objects>1.5&&color.a<-.5){
@@ -905,7 +904,6 @@ if(finishKind<-.9){
     mat=mix(mat,vec3(.305,.32,.17),.32*smoothstep(.01,.24,wear.g-grit.r));
     mat*=1.+.67*grainN+.51*wear.b+.42*gravel;
    }else mat*=1.+grainN*.24;
-   if(shaded>.5)mat*=1.-.43*texture2D(shadeMap,(ray.xz+district.xy)/3072.+vec2(.5,.4150390625)).a;
    if(kind>4.5)mat=vec3(.81,.825,.775)*(.93+.09*grainN+fade*(.10*tile-.21*smoothstep(.412,.49,max(joint.x,joint.y))));
    gl_FragColor=vec4(mat,1.);return;
   }
@@ -972,7 +970,6 @@ if(finishKind<-.9){
     shade=mix(clay,edge,smoothstep(.58,.86,d+.21*grit+.18*grit2));
     shade*=.97+.51*grit+.37*grit2;
     shade+=vec3(color.g>.5?.075:.29)*smoothstep(.23,.39,grit)*(.5+wear);
-    if(shaded>.5)shade*=1.-.38*texture2D(shadeMap,uv/3072.+vec2(.5,.4150390625)).a;
     gl_FragColor=vec4(shade,1.);return;
    }
    if(color.a>2.16&&color.a<2.35){
@@ -981,7 +978,6 @@ if(finishKind<-.9){
     float speck=texture2D(grain,p/2.1).b-.5;
     shade*=.93+dot(blot,vec3(.19,.24,.36))+speck*.54;
     shade+=vec3(.035,.073,.013)*blot.g;
-    if(shaded>.5)shade*=1.-.38*texture2D(shadeMap,p/3072.+vec2(.5,.4150390625)).a;
     gl_FragColor=vec4(shade,1.);return;
    }
    if(color.a>1.47&&color.a<1.54){
@@ -1004,10 +1000,6 @@ if(finishKind<-.9){
     shade=mix(shade,mix(pavement,verge,rough),weight*.83);
 #endif
     shade*=1.+weight*(.24*patchN+mix(.24*gritMap.a+.22*gritMap.g,.93*gritMap.g+.37*gritMap.b,rough));
-   }
-   if(color.a<.75&&shaded>.5){
-    vec2 pos=(ray.xz+district.xy)/3072.+vec2(.5,.4150390625);
-    shade*=1.-.39*texture2D(shadeMap,pos).a;
    }
    if(finishUV.x>=0.)shade*=1.-.28*(1.-smoothstep(.01,.09,fract(finishUV.x/.145)))*(1.-smoothstep(8.,23.,length(ray)));
    if(color.a>1.9&&color.a<2.1&&weight>.01){
@@ -1273,7 +1265,6 @@ if(finishKind<-.9){
    vec3 pitchTurf=vec3(.14,.335,.132)*(.66+dot(col,vec3(.25,.65,.1))+.17*blades);
    col=mix(col,pitchTurf,.81*(1.-smoothstep(-.6,.7,pitchEdge)));
   }
-  if(shaded>.5)col*=1.-texture2D(shadeMap,landUV).a*.42;
   col=mix(col,mix(vec3(.29,.32,.128),vec3(.115,.097,.058),smoothstep(.32,.71,hollow))*(.6+.55*color.a+blades*.28),smoothstep(.035,.35,hollow)*.88*(1.-closeSoil));
   if(showBounds>.5){
    // Sample the unchanged cadastral image 6 m west and 7 m south of each scene point.
@@ -1297,6 +1288,32 @@ if(finishKind<-.9){
  }
 // x = season (-1 disables the effect), y = weather, z = daylight, w = golden hour.
 uniform vec4 atmosphere;
+uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
+float blocked(vec2 uv,float depth){
+ vec2 rg=texture2D(shadeMap,uv).rg;
+ return step(dot(rg,vec2(1.,1./255.)),depth);
+}
+float sunlight(){
+ if(shaded<=0.||objects>2.5)return 1.;
+ vec3 p=ray+sunOrigin;
+ vec2 xy=vec2(dot(p,sunRight),dot(p,sunVertical))/sunParams.x;
+ float edge=max(abs(xy.x),abs(xy.y));
+ float z=dot(p,solarDir);
+ if(edge>=1.||abs(z)>=250.)return 1.;
+ float texel=sunParams.x*2.*sunParams.y;
+ float bias=texel*.65+.025;
+#ifdef GL_OES_standard_derivatives
+ vec3 n=cross(dFdx(ray),dFdy(ray));
+ float slope=abs(dot(n,solarDir))*inversesqrt(max(1.e-18,dot(n,n)));
+ bias+=texel*min(3.,1.15*(1.-slope)/max(slope,.18));
+#endif
+ float depth=.5-(z+bias)/512.;
+ vec2 uv=.5+.5*xy;
+ vec2 d=vec2(sunParams.y*sunParams.z,0.);
+ float shade=blocked(uv+d.xy,depth)+blocked(uv-d.xy,depth)+blocked(uv+d.yx,depth)+blocked(uv-d.yx,depth);
+ return 1.-shaded*.25*shade*(1.-smoothstep(.78,1.,edge));
+}
+
 void main(){
  renderVillage();
  if(atmosphere.x<0.)return;
@@ -1365,6 +1382,7 @@ void main(){
    if(weather==3.)c=mix(c*.81,horizon,top*(.06+.27*noise)*pow(1.-abs(d.y),3.));
   }
   c=mix(c,vec3(value),overcast*.31);
+  c*=sunlight();
   c*=mix(vec3(.222,.326,.535),vec3(1.),day)*(1.-overcast*.18);
   c+=vec3(.011,.023,.055)*(1.-day);
   c=mix(c,c*vec3(1.29,.83,.59)+vec3(.042,.012,.023),warm);
@@ -1384,7 +1402,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,rich?'#define DETAIL_MAPS':'')
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -2009,7 +2027,7 @@ const groundUV=loc('groundUV'),objects=loc('objects')
  }).catch(()=>{})
 }
 const cover=new Map(),groves=new Map()
-function clearGroves(){resetGrass();for(const t of groves.values())if(t.b)freeBuffer(t.b);groves.clear()}
+function clearGroves(){shadowRevision++;resetGrass();for(const t of groves.values())if(t.b)freeBuffer(t.b);groves.clear()}
 function getCover(x,z){
  const a=4+2*x/mx,b=3-2*z/mz
  for(let i=floor(a-.045);i<=floor(a+.045);i++)for(let j=floor(b-.04);j<=floor(b+.04);j++){
@@ -2218,7 +2236,8 @@ function drawGroves(){
   if(!t){
    const items=far&&crowns.get(x+','+z)
    if(far&&!items)continue
-   t=far?distantGrove(x,z,items):grove(x,z);groves.set(k,t)
+   t=far?distantGrove(x,z,items):grove(x,z);t.x=x;t.z=z;t.far=far;groves.set(k,t)
+   if(!far&&t.b){shadowRevision++;prev=''}
   }
   t.used=generation
   if(t.b){bind(t.b);fx.setFloat3(U.offset,x-X,-Y,z-Z);triangles(0,t.n)}
@@ -2278,10 +2297,101 @@ enhance.onchange=()=>{
 // Approximate local placement from the marked view between the playground and ditch.
 const grpPoint=(u,d)=>[457+u,-234+d]
 const grpYard=[grpPoint(-2.35,-1.9),grpPoint(2.35,-1.9),grpPoint(2.35,1.9),grpPoint(-2.35,1.9)]
-const shadeTex=g.createTexture(),shadeActive=loc('shaded'),sunLoc=loc('lightDir')
-g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
-g.texImage2D(g.TEXTURE_2D,0,g.ALPHA,1,1,0,g.ALPHA,g.UNSIGNED_BYTE,new Uint8Array(1))
-g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);fx.setInt(loc('shadeMap'),6)
+// A Babylon depth pass over the same interleaved buffers as the visible world.
+// Unit 6 holds packed orthographic depth today and historical land use in the past.
+const sunLoc=loc('lightDir')
+const depthFx=engine.createEffect({vertexSource:`
+attribute vec3 p;
+attribute vec4 c;
+uniform vec3 translation,sun,rightAxis,upAxis;
+uniform float radius;
+varying vec3 cut;
+void main(){
+ vec3 d=p+translation;
+ if(c.a< -10.)d+=(-10.-c.a)*(rightAxis*(2.*c.r-1.)+upAxis*(2.*c.g-1.));
+ cut=vec3(c.rg,c.a< -10.?1.:c.a< -7.?2.:c.a< -4.?1.:0.);
+ gl_Position=vec4(dot(d,rightAxis)/radius,dot(d,upAxis)/radius,-dot(d,sun)/256.,1.);
+}`,fragmentSource:`
+precision highp float;
+varying vec3 cut;
+#ifdef DETAIL_MAPS
+uniform sampler2D leaves;
+#endif
+void main(){
+ if(cut.z>.5){
+#ifdef DETAIL_MAPS
+  vec2 uv=cut.z>1.5?vec2(fract(cut.x),cut.y):cut.xy*.47+vec2(.015,.515);
+  if(texture2D(leaves,uv).a<.35)discard;
+#else
+  if(length(cut.xy-.5)>.38)discard;
+#endif
+ }
+ float d=gl_FragCoord.z*255.;
+ gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);
+}`},['p','c'],['translation','sun','rightAxis','upAxis','radius'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
+engine.enableEffect(fx)
+let shadowRevision=0,shadowKey='',shadowTarget=null,shadeTex=ecologyTexture
+const clearSun=new BAB.Color4(1,1,1,1)
+function sunPass(east,up,north,ground,F,W,H){
+ fx.setFloat('shaded',0)
+ const altitude=Y-ground
+ if(!climate.enabled||up<=0||altitude>310||!localMesh||!depthFx.isReady())return
+ const mobile=compactGPU||shortRange()
+ const size=compactGPU?1024:2048
+ const radius=(mobile?58:92)* (altitude>105?3:altitude>36?2:1)
+ // Keep a stable grid while walking. Camera motion inside a cell reuses depth.
+ const snap=radius/5
+ const cx=Math.round((X-hx+F[0]*radius*.4)/snap)*snap
+ const cz=Math.round((Z-hz+F[2]*radius*.4)/snap)*snap
+ const cy=Math.round(ground/16)*16
+ const len=hypot(east,north),right=[north/len,0,-east/len],vertical=[-east*up/len,len,-north*up/len]
+ const fine=ui('fine').checked
+ const key=[shadowRevision,cx,cz,cy,radius,east,up,north,fine].join('/')
+ if(key!==shadowKey){
+  if(!shadowTarget){
+   // The renderer shares the WebGL texture units with Babylon effects.
+   const unit=g.getParameter(g.ACTIVE_TEXTURE),old=g.getParameter(g.TEXTURE_BINDING_2D)
+   shadowTarget=engine.createRenderTargetTexture(size,{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:false,samplingMode:BAB.Constants.TEXTURE_NEAREST_SAMPLINGMODE})
+   shadeTex=shadowTarget.texture._hardwareTexture.underlyingResource
+   g.activeTexture(unit);g.bindTexture(g.TEXTURE_2D,old)
+  }
+  engine.bindFramebuffer(shadowTarget)
+  engine.setViewport(screenPort,size,size)
+  engine.enableEffect(depthFx)
+  engine.setDepthBuffer(true)
+  engine.clear(clearSun,true,true,false)
+  depthFx.setFloat3('sun',east,up,north)
+  depthFx.setFloat3('rightAxis',...right);depthFx.setFloat3('upAxis',...vertical)
+  depthFx.setFloat('radius',radius)
+  if(rich)depthFx.setInt('leaves',15)
+  const reach=radius*1.42+min(95,22/up)
+  function nearby(x,z,half){
+   return hypot(max(0,abs(x-cx)-half),max(0,abs(z-cz)-half))<reach
+  }
+  const use=b=>engine.bindBuffersDirectly(b,null,layout,28,depthFx)
+  depthFx.setFloat3('translation',-cx,-cy,-cz)
+  use(localMesh.b)
+  for(const t of localMesh.groups){
+   if(t.start>=localMesh.roadCount&&nearby(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
+  }
+  if(fine)for(const t of nearbyDetail.values()){
+   if(t.n&&nearby(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
+  }
+  for(const t of groves.values()){
+   if(!t.b||t.far||!nearby(t.x+48-hx,t.z+48-hz,48))continue
+   depthFx.setFloat3('translation',t.x-hx-cx,-cy,t.z-hz-cz)
+   use(t.b);triangles(0,t.n)
+  }
+  engine.unBindFramebuffer(shadowTarget,true)
+  engine.setViewport(screenPort,W,H)
+  engine.enableEffect(fx)
+  shadowKey=key
+ }
+ fx.setFloat3('sunOrigin',X-hx-cx,Y-cy,Z-hz-cz)
+ fx.setFloat3('sunRight',...right);fx.setFloat3('sunVertical',...vertical)
+ fx.setFloat3('sunParams',radius,1/size,climate.weather?1.45:.65)
+ fx.setFloat('shaded',smooth(up/.13)*(climate.weather?.22:.56)*(1-smooth((altitude-230)/80)))
+}
 // Time of day is independent of the historical year on the timeline.
 const compactGPU=matchMedia('(pointer:coarse)').matches
 const skyDefaults={enabled:true,season:1,minutes:960,weather:0}
@@ -2347,84 +2457,7 @@ function sunPosition(){
 let sunX,sunZ
 function relight(){
  ;[sunX,sunZ]=sunPosition()
- fx.setFloat(shadeActive,0)
- if(!landReady)return
- const bitmap=document.createElement('canvas')
- const ratio=compactGPU?.5:1
- bitmap.width=bitmap.height=2048*ratio
- const ctx=bitmap.getContext('2d')
- ctx.setTransform(2/3*ratio,0,0,2/3*ratio,1024*ratio,850*ratio)
- function polygon(p){
-  ctx.beginPath()
-  for(const [x,z] of p)ctx.lineTo(x,z)
-  ctx.closePath();ctx.fill()
- }
- function cast(p,h){
-  const end=p.map(([x,z])=>[x+h*sunX,z+h*sunZ])
-  if(enhance.checked){
-   polygon(p)
-   ctx.lineJoin='round'
-   for(const [width,alpha] of [[3.5,.15],[1.55,.34]]){
-    ctx.lineWidth=width;ctx.strokeStyle='rgba(0,0,0,'+alpha+')';ctx.stroke()
-   }
-  }
-  polygon(end)
-  for(let i=0;i<p.length;i++){
-   const j=(i+1)%p.length
-   polygon([p[i],p[j],end[j],end[i]])
-  }
- }
- function tree(x,z,h,width){
-  const r=width||min(5.2,1.1+.24*h)
-  ctx.beginPath();ctx.ellipse(x+sunX*h*.63,z+sunZ*h*.63,r*(1+.32*hypot(sunX,sunZ)),r,Math.atan2(sunZ,sunX),0,Math.PI*2);ctx.fill()
- }
- ctx.fillStyle='#000'
- cast([grpPoint(-1.04,-.44),grpPoint(1.04,-.44),grpPoint(1.04,.44),grpPoint(-1.04,.44)],1.695)
- village.houses.forEach(([p,t],i)=>{
-  if(omittedBuildings.has(i))return
-  const [n,f]=village.forms[i],change=houseEdit(i)
-  const floors=(brickView&&i===155?2:0)||change?.floors||village.localFloors?.[i]||village.levels?.[i]||(t===3?5:t===1?2:t===2?3:1)
-  const h=(i===658&&!change?.floors?4.42:i===892&&!change?.floors?4.85:shed(p,t)&&!change?.floors&&!village.localFloors?.[i]?2.55:floors*3.05+.45)+(change?.shape==='flat'?0:fiveStoreyBlocks.has(i)?.42:1.15)
-  if(change?.plan&&window.PlanBridge&&window.HouseModel){
-   const {floors,rise}=change.plan,frame=PlanBridge.frame(f.slice(0,n))
-   let y=0
-   for(const level of floors)cast(level.points.map(frame.world),y+=level.height)
-   cast(floors.at(-1).points.map(frame.world),y+rise)
-   return
-  }
-  cast(f.slice(0,n),h)
-  const court=village.courtyards?.[i]
-  if(court){
-   ctx.globalCompositeOperation='destination-out';polygon(court);ctx.globalCompositeOperation='source-over'
-   for(let j=0;j<court.length;j++){
-    const p=court[j],q=court[(j+1)%court.length],end=a=>[a[0]+h*sunX,a[1]+h*sunZ]
-    polygon([p,q,end(q),end(p)])
-   }
-  }
- })
- for(const poly of streets?.extra||[])cast(poly,3)
- for(const o of custom.items)if(o.kind==='garage')cast(corners(o),3)
- ctx.lineWidth=1.5;ctx.strokeStyle='rgba(0,0,0,.43)'
- for(const row of land.fences){
-  ctx.beginPath();for(const [x,z] of row)ctx.lineTo(x+sunX*.41,z+sunZ*.41);ctx.stroke()
- }
- if(enhance.checked){
-  ctx.lineWidth=1.18;ctx.strokeStyle='rgba(0,0,0,.31)'
-  for(const row of [...land.fences,...(streets?.gates||[])]){
-   ctx.beginPath();for(const [x,z] of row)ctx.lineTo(x,z);ctx.stroke()
-  }
- }
- ctx.fillStyle=leafless?'rgba(0,0,0,.21)':'rgba(0,0,0,.47)'
- if(canopy)for(let i=0;i<canopy.length;i+=3){
-  const r=min(2.4,.68+canopy[i+2]*.14);ctx.beginPath();ctx.ellipse(canopy[i],canopy[i+1],r,r*.88,0,0,6.29);ctx.fill()
- }
- ctx.fillStyle=leafless?'rgba(0,0,0,.12)':'rgba(0,0,0,.74)'
- if(canopy)for(let i=0;i<canopy.length;i+=3)if(lakeEdge(canopy[i],canopy[i+1])>=1)tree(canopy[i],canopy[i+1],canopy[i+2],widths?.[i/3]/10)
- for(const o of custom.items)if(o.kind==='tree')tree(o.x,o.z,o.size)
- g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
- g.texImage2D(g.TEXTURE_2D,0,g.ALPHA,g.ALPHA,g.UNSIGNED_BYTE,bitmap)
- g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
- g.generateMipmap(g.TEXTURE_2D);fx.setFloat(shadeActive,1)
+ shadowRevision++
 }
 relight()
 
@@ -2969,7 +3002,9 @@ function drawClose(){
   let t=nearbyDetail.get(id)
   if(!t){
    if(builds>=2){prev='';continue}
-   t=detailBlock(items);nearbyDetail.set(id,t);builds++
+   t=detailBlock(items);t.cx=(a+.5)*120;t.cz=(b+.5)*120
+   nearbyDetail.set(id,t);builds++
+   if(t.n){shadowRevision++;prev=''}
   }
   t.used=generation
   if(t.n){bind(t.b);triangles(0,t.n)}
@@ -3587,6 +3622,7 @@ let village=null,localMesh=null,loadingVillage=false
 const buildings=new Set()
 const cell=(x,z)=>floor((x-hx)/4)+4096*floor((z-hz)/4)
 function clearMesh(){
+ shadowRevision++
  for(const t of nearbyDetail.values())freeBuffer(t.b)
  nearbyDetail.clear()
  if(localMesh){freeBuffer(localMesh.b);freeBuffer(localMesh.relief)}
@@ -5815,6 +5851,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  flat.set(flags,cursor)
+ prev=''
  localMesh={relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,baseEnd};clearGroves()
 }
 function drawVillage(showFlags){
@@ -8982,6 +9019,8 @@ function loop(now){
  g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,relief&&runoffMap?runoffMap:ecologyTexture)
  fx.setFloat('flowReady',relief&&runoffMap?1:0)
  fx.setFloat('geoStage',relief?(eraTime<=100?eraTime/100:eraTime<=200?1+.0072*(eraTime-100):Math.min(2,1.72+.0028*(eraTime-200))):2)
+ if(year||scan3.enabled&&!cleanToday)fx.setFloat('shaded',0)
+ else sunPass(east,up,north,ground,F,W,H)
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,epoch?epoch.tex:shadeTex)
  engine.clear(null,false,true,false);engine.setDepthBuffer(false);fx.setFloat(U.sky,1);bind(skybuf);triangles(0,3)
  engine.setDepthBuffer(true);fx.setFloat(U.sky,0)
@@ -9343,7 +9382,7 @@ function surfaceTextures(){
    }
   }
  }
- upload(15,foliage,sheet)
+ upload(15,foliage,sheet);shadowRevision++;prev=''
  let next=0
  function read(){
   const i=next++
