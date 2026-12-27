@@ -2251,6 +2251,7 @@ function tufts(x,z){
   const a=x+i,b=z+j,id=(b+1256)*3072+a+1536
   if(b> -118&&b<12&&abs(a-459+.024*b)<10)continue
   if(lakeEdge(a,b)<1)continue
+  if(a>=111&&a<=114&&b>=-114&&b<=-111&&window.KutyHomes&&hypot(a+.5-KutyHomes.spring[0],b+.5-KutyHomes.spring[1])<1.48)continue
   if(a>=452&&a<=457&&b>=-207&&b<=-201)continue
   if(a< -1536||a>=1536||b< -1256||b>=1816||!(grassBits[id>>3]&(128>>(id&7))))continue
   const index=4*(floor((b+1256)/3)*1024+floor((a+1536)/3))
@@ -3958,7 +3959,7 @@ async function loadVillage(){
    const air=(i==='740'||i==='584'?'Гайова · Частина 1 · 00:17–00:30 · ':'Зйомка Кутів з повітря · 0:07–0:09 · Орієнтовно. ')+note
    data.observations[i]=[data.observations[i],air].filter(Boolean).join(' • ')
   }
-  data.observations[925]+=' • Гайова, Частина 1, 00:31–00:41. Навпроти, нижче дороги, є огороджений сад із джерелом. Межі саду орієнтовні.'
+  data.observations[925]+=' • Гайова, Частина 1, 00:31–00:41. Навпроти, нижче дороги, є огороджений сад із джерелом. Межі саду й положення джерела орієнтовні.'
   // No. 640. Keep the surveyed perimeter. Approximate the added bay
   // with a shallower continuation of the west slope under the same roof.
   const corners=data.forms[639][1].slice(0,4)
@@ -7134,6 +7135,16 @@ function drawMap(now){
  if(spanM>1400){
   for(const [name,a,b,angle] of [['Шкільна',-210,-557,-1.34],['Гайова',510,-236,.15],['Вишнева',-478,473,.38],['Лісна',-95,321,-1.1],['Озерна',-630,822,-1.35],['В. Стуса',-114,972,-.89],['Іловець',18,-709,-1.34],['Барвінок',-777,1585,0]]){
    caption(name,sx(a),sy(b),21,angle)
+  }
+ }
+ if(globalThis.KutyHomes&&span<=384&&!houseYear()){
+  const [u,v]=KutyHomes.spring,a=sx(u),b=sy(v)
+  if(a>0&&a<w&&b>0&&b<w){
+   pen.save()
+   pen.beginPath();pen.arc(a,b,9,0,Math.PI*2)
+   pen.fillStyle='#19bddd';pen.fill();pen.lineWidth=3;pen.strokeStyle='#f3ffff';pen.stroke()
+   caption('Джерело (орієнтовно)',a,b+31,22,0,'#a5eeff')
+   pen.restore()
   }
  }
  scaleBar(pen,w,span,false)

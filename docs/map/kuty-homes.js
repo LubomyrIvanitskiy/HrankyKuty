@@ -152,10 +152,14 @@ globalThis.KutyHomes=(()=>{
  const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
  // 00:31–00:41. The road axis is d = -6.5 and the pavement is 4.6 m wide.
  const curb=-2.94,gateLeft=at(0,curb),gateRight=at(span,curb)
- const orchardLine=[[18,-9.98],[26,-10.12],[34,-9.94],[42,-10.16],[43,-23],[46,-39],[33,-44],[21,-42],[17,-27],[18,-9.98]]
- const trees=[[20,-15,5],[26,-14,5],[32,-12,8],[37,-14,6],[40,-18,5],
-  [22,-20,5],[27,-22,5],[37,-24,4],[23,-26,5],[29,-29,5],[34,-32,4],
-  [25,-34,5],[40,-34,6],[31,-38,5],[16,1,8]].map(([t,d,h])=>[...at(t,d).map(Math.round),h])
+ // 39098, 27.1 px/m. Tie the front to the surveyed road shoulder. The
+ // three red marks indicate the side and rear boundaries, not parcel corners.
+ const orchardLine=[[19.7,-9.98],[26,-10.12],[34,-9.94],[43.8,-10.16],
+  [44.4,-18.7],[44.6,-26.3],[33,-29.6],[22,-27.3],[19.4,-16.5],[19.7,-9.98]]
+ const spring=at(31.8,-20.6)
+ const trees=[[21,-15,5],[26,-14,5],[32,-12,8],[37,-14,6],[40,-18,5],
+  [23,-20,5],[27,-22,5],[37,-24,4],[24,-25,5],[30,-26,5],[41,-23,5],
+  [16,1,8]].map(([t,d,h])=>[...at(t,d).map(Math.round),h])
  const extra=new WeakSet()
  function hill(x,z){
   const a=x-start[0],b=z-start[1],t=u*a+w*b,d=u*b-w*a
@@ -207,7 +211,48 @@ globalThis.KutyHomes=(()=>{
   }
  }
  function frontage(p){return p===gateLeft||p===gateRight}
+ // A small seep. Keep water level across the slope and blend an irregular
+ // damp bank back into the sampled ground. No assumed well or built spring box.
+ function drawSpring(v,level){
+  const [x,z]=spring
+  const {tri,quad}=frame(spring,[x+1,z],0,v)
+  const count=24,bed=(a,b)=>level([x+a,z+b])
+  const rim=Array.from({length:count},(_,i)=>{
+   const angle=i*PI*2/count,r=.79+.09*sin(3*angle)+.065*cos(7*angle)
+   return [r*cos(angle),r*.76*sin(angle)]
+  })
+  const y=Math.max(...rim.map(p=>bed(...p)),bed(0,0))+.035
+  for(let k=0;k<3;k++)for(let j=0;j<9;j++){
+   const angle=j*.24+k*.36,r=.09+.062*k
+   const arc=(a,d)=>[.16+d*cos(a),y+.007,.09+d*sin(a)]
+   quad(arc(angle,r),arc(angle+.24,r),arc(angle+.24,r+.012),arc(angle,r+.012),[.5,.672,.643])
+  }
+  const point=(i,s,h)=>[rim[i][0]*s,h,rim[i][1]*s]
+  const bank=(i,r)=>point(i,r,bed(rim[i][0]*r,rim[i][1]*r))
+  for(let i=0;i<count;i++){
+   const j=(i+1)%count
+   const a=point(i,1,y),b=point(j,1,y),c=point(i,1.16,y+.035),d=point(j,1.16,y+.035)
+   const tint=.87+.12*cos(i*.54)
+   tri([0,y,0],point(i,.62,y),point(j,.62,y),[.19,.355,.365])
+   quad(point(i,.62,y),a,b,point(j,.62,y),shade([.245,.391,.356],.97+.035*cos(i*.54)))
+   quad(a,b,d,c,shade([.241,.218,.165],tint))
+   const edge=k=>{const p=bank(k,1.82);p[1]-=.024;return p}
+   quad(c,d,edge(j),edge(i),shade([.315,.31,.199],tint))
+   if(i%4===1||i===14){
+    const r=.092+.034*sin(i*2),[u,h,w]=c
+    for(let k=0;k<6;k++){
+     const rock=t=>[u+r*cos(t*PI/3),h-.059,w+r*.83*sin(t*PI/3)]
+     tri(rock(k),rock(k+1),[u+.02,h+r*.77,w],shade([.46,.448,.396],.81+.21*sin(i+k)))
+    }
+   }
+   if(i%5===2||i===4||i===18)for(let k=0;k<8;k++){
+    const t=k*2.4+i,u=c[0]+.08*cos(t),w=c[2]+.08*sin(t)
+    tri([u-.018,y,w-.014],[u+.018,y,w+.014],[u+.117*cos(t),y+.23+.086*sin(k*4),w+.11*sin(t)],shade([.245,.365,.135],1+.24*sin(t)))
+   }
+  }
+ }
  function roadside(v,level){
+  drawSpring(v,level)
   const {box,bar,quad}=frame(start,old,0,v)
   const grey=[.58,.576,.54],dark=[.213,.205,.186],silver=[.717,.73,.712]
   // Low rendered concrete retaining wall and iron bars. Break the wall at the entrances.
@@ -364,5 +409,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {house,yard,hill,align,frontage,roadside,extra,trees}
+ return {house,yard,hill,align,frontage,roadside,extra,trees,spring}
 })()

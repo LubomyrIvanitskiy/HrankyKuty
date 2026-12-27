@@ -74,3 +74,19 @@ for(let i=0;i<vergeMesh.length;i+=7){
 }
 assert.ok(vergeMesh.length/21<6500)
 console.log('Verge, closed orchard, wall and road clearance OK')
+const [sx,sz]=KutyHomes.spring
+let inside=false
+for(let i=1;i<garden.length;i++){
+ const [x,z]=garden[i-1],[u,w]=garden[i]
+ if((z>sz)!==(w>sz)&&sx<x+(u-x)*(sz-z)/(w-z))inside=!inside
+}
+assert.ok(inside)
+const setback=(sz-garden[0][1])*u-(sx-garden[0][0])*w
+assert.ok(setback< -9&&setback> -12)
+assert.ok(KutyHomes.trees.every(([x,z])=>Math.hypot(x-sx,z-sz)>2))
+const surface=[]
+for(let i=0;i<vergeMesh.length;i+=7){
+ if(vergeMesh[i+3]===.19&&vergeMesh[i+4]===.355)surface.push(vergeMesh[i+1])
+}
+assert.ok(surface.length&&Math.max(...surface)===Math.min(...surface))
+console.log('Spring is inside the marked orchard with a level water surface')
