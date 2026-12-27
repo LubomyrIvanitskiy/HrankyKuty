@@ -1288,6 +1288,15 @@ if(finishKind<-.9){
  }
 // x = season (-1 disables the effect), y = weather, z = daylight, w = golden hour.
 uniform vec4 atmosphere,lunar,moonInfo;
+uniform vec3 front;
+uniform vec2 lens;
+// The sky ray is on the unit focal plane. Rotate its screen-space offset
+// onto the Moon's tangent plane without stretching the projected disc.
+vec3 discOffset(vec3 body){
+ float z=dot(body,front);
+ vec3 delta=ray-body/max(.001,z);
+ return delta-(body+front)*(dot(delta,body)/(1.+max(0.,z)));
+}
 uniform vec3 moonPrime,moonEast,moonPole;
 uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
 float blocked(vec2 uv,float depth){
@@ -1329,10 +1338,12 @@ void main(){
  vec3 c=gl_FragColor.rgb;
  if(sky>.5){
   float high=smoothstep(.0,.72,d.y);
+  float sizeScale=max(1.,.93/lens.y);
+  float solarDistance=dot(front,solarDir)>.05?length(discOffset(solarDir))/sizeScale:10.;
   vec3 night=mix(horizon,vec3(.029,.045,.13),high);
   c=mix(night,c,day);
   c=mix(c,mix(vec3(.99,.525,.285),vec3(.235,.247,.465),high),warm*.65);
-  c+=glow*vec3(1.,.525,.21)*(.36*pow(toward,13.)+1.3*pow(toward,380.));
+  c+=glow*vec3(1.,.525,.21)*(.36*pow(toward,13.)+1.3*exp(-190.*solarDistance*solarDistance));
   if(overcast>.5){
    vec2 uv=d.xz/max(.09,d.y)*.012;
    float cloud=texture2D(grain,uv).g*.67+texture2D(grain,uv*2.7).r*.33;
@@ -1342,9 +1353,9 @@ void main(){
   // Project a sphere into the sky. The illuminated limb faces the Sun, including
   // when both bodies are above the horizon. Radius enlarged for small screens.
   float lunarDot=dot(d,lunar.xyz);
-  if(lunar.y>-.02&&lunarDot>.88&&d.y>0.){
+  if(lunar.y>-.02&&lunarDot>.88&&dot(front,lunar.xyz)>.05&&d.y>0.){
    float r=moonInfo.x;
-   vec3 uv=(d-lunarDot*lunar.xyz)/r;
+   vec3 uv=discOffset(lunar.xyz)/(r*sizeScale);
    float rr=dot(uv,uv);
    float air=smoothstep(-.003,.045,d.y);
    float halo=(.16*exp(-rr*.11)+.075*exp(-rr*.012))*lunar.w*(1.-smoothstep(-.14,0.,solarDir.y));
@@ -1367,7 +1378,7 @@ void main(){
     c=mix(c,tint,mask*lit*(1.-.45*day)*smoothstep(.0004,.008,lunar.w));
    }
   }
-  float disc=smoothstep(.99987,.999955,toward)*smoothstep(-.006,.004,d.y)*smoothstep(-.014,.0,solarDir.y);
+  float disc=(1.-smoothstep(.012,.016,solarDistance))*smoothstep(-.006,.004,d.y)*smoothstep(-.014,.0,solarDir.y);
   c=mix(c,vec3(1.,.98,.86)-vec3(0.,.21,.37)*warm,disc*(1.-overcast));
  }else{
   float dist=length(ray);
@@ -2512,7 +2523,7 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
    attribute vec3 p;
    attribute vec4 c;
    uniform vec3 side,up,front,lens;
-   uniform float density,twilight;uniform vec4 moon;
+   uniform float density,twilight,moonRadius;uniform vec4 moon;
    varying vec4 tint;
    void main(){
     float z=dot(p,front);
@@ -2521,7 +2532,9 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
     float fade=smoothstep(.01,.19,p.y)*smoothstep(.0,.20,twilight+.029*(power-1.));
     gl_PointSize=max(1.65,(2.25+3.5*power+2.6*max(0.,power-1.))*density);
     float separation=1.-dot(p,moon.xyz);
-    fade*=smoothstep(.00028,.00038,separation)*(1.-.83*moon.w*exp(-separation*35.));
+    float moonZ=dot(moon.xyz,front);
+    float dist=length(p/max(.001,z)-moon.xyz/max(.001,moonZ));
+    fade*=smoothstep(.96,1.08,dist/moonRadius)*(1.-.83*moon.w*exp(-separation*35.));
     tint=vec4(c.rgb,fade*(.245+1.16*power));
    }`,fragmentSource:`
    precision mediump float;
@@ -2530,7 +2543,7 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
     vec2 q=gl_PointCoord-.5;
     float r=dot(q,q);
     gl_FragColor=vec4(tint.rgb,min(1.,tint.a*(exp(-18.*r)+.19*exp(-10.*r))));
-   }`},['p','c'],['side','up','front','lens','twilight','density','moon'],[],'',null,restoreSceneProgram)
+   }`},['p','c'],['side','up','front','lens','twilight','density','moon','moonRadius'],[],'',null,restoreSceneProgram)
   engine.enableEffect(fx)
  }
  if(!starFx.isReady()){prev='';return}
@@ -2552,6 +2565,7 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
  }
  engine.enableEffect(starFx)
  const {moon,fraction}=skyNow()
+ starFx.setFloat('moonRadius',.024*.00257/moon.distance*max(1,.93/ly))
  starFx.setFloat4('moon',...moon.dir,moon.dir[1]>0?fraction:0)
  starFx.setFloat3('side',...R);starFx.setFloat3('up',...B);starFx.setFloat3('front',...F)
  starFx.setFloat3('lens',lx,ly,shift);starFx.setFloat('twilight',-up);starFx.setFloat('density',max(.93,scale))
