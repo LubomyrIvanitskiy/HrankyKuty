@@ -2029,8 +2029,39 @@ function forest(x,z){
 }
 const crowns=new Map()
 let canopy=null,widths=null
+// Winter branches share the canopy survey's height, spread and seed.
+// Crossed tapered strips keep limbs visible as the camera turns.
+function bareTree(v,x,z,y,h,r,seed,far=false){
+ const phase=floor(seed*65535),d=min(.21,h*.023)
+ function limb(a,b,w){
+  const [u,t,k]=a,[p,q,m]=b
+  for(let side=0;side<2;side++){
+   const dx=side?w:0,dz=side?0:w
+   v.push(u-dx,t,k-dz,.19,.15,.135,1,u+dx,t,k+dz,.31,.252,.21,1,p,q,m,.22,.186,.165,1)
+  }
+ }
+ const trunk=t=>[x+(seed-.5)*r*t*t*.42,y+h*t,z+.09*r*sin(phase)*t*t]
+ limb([x,y-.24,z],trunk(.66),d)
+ limb(trunk(.38),trunk(1),d*.58)
+ const count=far?4:7+phase%4
+ for(let i=0;i<count;i++){
+  const t=i/count,a=seed*6.28+i*2.4,q=hash(i+83,phase)
+  const root=trunk(.21+t*.46),reach=r*(.75+.36*q)*(1-.57*t)
+  const point=(angle,f,rise)=>[root[0]+cos(angle)*reach*f,root[1]+h*rise,root[2]+sin(angle)*reach*f]
+  const end=point(a,1,.31+.15*q-.12*t)
+  const width=d*(.54-.23*t)
+  limb(root,end,far?d*.77:width)
+  if(far)continue
+  for(const sign of [-1,1]){
+   const f=sign<0?.42:.67
+   const fork=root.map((v,j)=>v+(end[j]-v)*f)
+   limb(fork,point(a+sign*(.25+.33*q),sign<0?.72:1.09,.28+.17*hash(i+sign,phase)-.12*t),width*.54)
+  }
+ }
+}
 // World-anchored leaf clusters with camera-facing edges, including overhead views.
 function orchard(v,u,w,ground,h,r,seed){
+ if(leafless)return bareTree(v,u,w,ground,h,r,seed)
  const count=rich?14:9,phase=floor(seed*65535)
  const wide=.83+.37*hash(phase,42),lean=(seed-.5)*r*.52
  for(let i=0;i<count;i++){
@@ -2088,6 +2119,7 @@ function grove(x,z){
  for(const [u,w,h,width] of crowns.get(x+','+z)||[]){
   const ground=surface(x+u,z+w),seed=hash(floor(x+u),floor(z+w)),r=min(5.8,1.2+h*.25)
   orchard(v,u,w,ground,h,width||min(h*.46,r)*(.91+.31*seed),seed)
+  if(leafless)continue
   const ring=(j,k,y,l,wood=false)=>{
    const a=j*1.04719755+seed*5,d=k*r*(1+.135*sin(a*3+seed))*(rich&&!wood?.49:1)
    const c=wood?[.295,.206,.114]:[.102+.166*seed,.23+.152*seed,.115-.035*seed]
@@ -2164,6 +2196,7 @@ function distantGrove(x,z,items){
  for(const [u,w,h,width] of items){
   const y=surface(x+u,z+w),k=hash(floor(x+u),floor(z+w))
   const r=width||min(h*.46,5.8,1.2+h*.25)*(.91+.31*k)
+  if(leafless){bareTree(v,u,w,y,h,r,k,true);continue}
   for(const [rise,size] of [[.53,1.12],[.76,.83]]){
    for(const [a,b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])
     v.push(u,y+h*rise,w,a,b,.47+.69*rise+.18*k,-10-r*size)
@@ -2260,6 +2293,7 @@ try{
  for(const [key,max] of [['season',3],['minutes',1439],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
 }catch{}
+let leafless=climate.enabled&&climate.season===3
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
 const calmMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let rainId=0
@@ -2380,11 +2414,11 @@ function relight(){
    ctx.beginPath();for(const [x,z] of row)ctx.lineTo(x,z);ctx.stroke()
   }
  }
- ctx.fillStyle='rgba(0,0,0,.47)'
+ ctx.fillStyle=leafless?'rgba(0,0,0,.21)':'rgba(0,0,0,.47)'
  if(canopy)for(let i=0;i<canopy.length;i+=3){
   const r=min(2.4,.68+canopy[i+2]*.14);ctx.beginPath();ctx.ellipse(canopy[i],canopy[i+1],r,r*.88,0,0,6.29);ctx.fill()
  }
- ctx.fillStyle='rgba(0,0,0,.74)'
+ ctx.fillStyle=leafless?'rgba(0,0,0,.12)':'rgba(0,0,0,.74)'
  if(canopy)for(let i=0;i<canopy.length;i+=3)if(lakeEdge(canopy[i],canopy[i+1])>=1)tree(canopy[i],canopy[i+1],canopy[i+2],widths?.[i/3]/10)
  for(const o of custom.items)if(o.kind==='tree')tree(o.x,o.z,o.size)
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
@@ -2542,6 +2576,15 @@ function detailBlock(items){
   if(item.herb){
    const [x,z,kind]=item.herb,rush=kind===0,shrub=kind===2,q=hash(x,z),n=kind===3?11:shrub?6:rush?7:4
    const h=level([x,z]),height=kind===3?.24+.51*q:shrub?1.05+1.1*q:rush?.86+.78*q:.38+.58*q
+   if(leafless){
+    if(shrub)bareTree(v,x,z,h,height,.86,q,true)
+    else if(rush&&q>.42)for(let j=0;j<4;j++){
+     const a=j*2.4+q*5,u=x+.4*cos(a),w=z+.4*sin(a),dry=[.55,.42,.27]
+     vert([u-.026,w],h-.15,dry,.68);vert([u+.026,w+.02],h-.15,dry,.91)
+     vert([u+.16,w+.12],h+height*(.38+.37*hash(j,x)),dry,1.1)
+    }
+    continue
+   }
    const c=kind===3?[.29+.11*q,.39+.08*q,.125]:shrub?[.22+.09*q,.36+.08*q,.12]:rush?[.37+.16*q,.444,.155]:[.41,.48+.1*q,.185]
    for(let j=0;j<n;j++){
     const angle=j*2.4+q*5,dx=cos(angle),dz=sin(angle),r=kind===3?.18:shrub?.85:.55
@@ -8013,7 +8056,7 @@ function buildPast(year){
   const k=ixPast(x,z)
   if(!k||data[k]>90||data[k+2]||active.some(m=>m[6]&&hypot(m[2]-x,m[3]-z)<29))return
   const h=kind===2?10+hash(i,12)*8:kind===1?6+hash(i,12)*6:4+hash(i,12)*7
-  stroke([x,z],[x+sunX*h*.79,z+sunZ*h*.79],h*.47,1);orchard(v,x,z,ground(x,z)-.4,h,h*.35,hash(i,34))
+  stroke([x,z],[x+sunX*h*.79,z+sunZ*h*.79],h*(leafless?.055:.47),1);orchard(v,x,z,ground(x,z)-.4,h,h*.35,hash(i,34))
  }
  // Illustrative settlement samples. All vertices in local east, elevation, north metres.
  // Capture small procedural dwellings only, excluding trees and surrounding scenery.
@@ -8980,7 +9023,7 @@ function loop(now){
  }
  drawVillage(cleanToday||eraTime===today)
  if(clearance<(drawDistance.value==='long'?950:450)&&(localMesh||abs(X-hx)>1536||abs(Z-hz-280)>1536))drawGroves()
- if(clearance<34)drawGrass()
+ if(!leafless&&clearance<34)drawGrass()
  drawCap(F,H*lens*.5)
  }
  const index=floor(eraTime/100),fraction=eraTime%100/100
@@ -9605,7 +9648,9 @@ function applyClimate(){
  try{localStorage.setItem(climateKey,JSON.stringify(climate))}catch{}
  // Rebuild baked lighting only on release, never on every slider tick.
  const [x,z]=sunPosition()
- if(x!==sunX||z!==sunZ){
+ const winter=climate.enabled&&climate.season===3
+ if(x!==sunX||z!==sunZ||winter!==leafless){
+  if(winter!==leafless){leafless=winter;clearGroves()}
   engine.enableEffect(fx)
   relight();clearMesh()
   for(const t of tiles.values())freeBuffer(t.b)
