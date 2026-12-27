@@ -2907,6 +2907,7 @@ function detailBlock(items){
     KutyHomes.stableYard(v,level)
     continue
    }
+   if(window.KutyHomes?.filmFence?.(a,b,v,level))continue
    if(window.KutyHomes?.yellowFence?.(a,b,v,level))continue
    if(window.KutyHomes?.brickFence?.(a,b,v,level))continue
    if(item.fence&&window.KutyHomes?.fieldFence?.(a,b,v,level))continue
@@ -2933,22 +2934,6 @@ function detailBlock(items){
       box(p,.155,h-.33,h+1.79,[.895,.89,.873])
       box(p,.184,h+1.79,h+1.848,ash)
      }
-    }
-    continue
-   }
-
-   // Green gate at 5.5s in 38543, existing endpoints.
-   if(item.gate&&a[0]===184.779&&a[1]===-140.039){
-    const pt=t=>lerp(a,b,t),green=[.133,.312,.257],white=[.89,.888,.845],h=level(a),dh=level(b)-h
-    for(const v of [.17,.66,1.19])panel(a,b,h+v,h+v+.042,green,1,dh)
-    for(let j=0;j<=32;j++){
-     const t=j/32,y=h+dh*t
-     box(pt(t),j%16?.013:.044,y+(j%16?.17:j===16?.09:-.18),y+1.27,green)
-    }
-    for(const c of [.25,.75])for(const r of [.168,.21])for(const sign of [-1,1]){
-     const v=sign*r*2,y=h+.675+dh*c
-     panel(pt(c-r),pt(c),y-dh*r,y-dh*r+.039,white,1,dh*r+v)
-     panel(pt(c),pt(c+r),y+v,y+v+.039,white,1,dh*r-v)
     }
     continue
    }

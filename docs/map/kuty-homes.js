@@ -308,6 +308,136 @@ globalThis.KutyHomes=(()=>{
    streets.fronts.push(span)
   }
  }
+ // Частина 2, 00:00–00:59. Match the existing frontage endpoints.
+ // Coordinates for the obscured transitions are approximate.
+ const filmRuns=new WeakMap()
+ function filmAlign(streets,courts){
+  const gate=x=>streets.gates.find(([a])=>a[0]===x)
+  if(!gate(222)||!gate(268.427))return
+  function add(a,b,kind,entry=false){
+   const pair=[a.slice(),b.slice()]
+   filmRuns.set(pair[0],{kind,entry})
+   const lines=entry?streets.gates:streets.fronts
+   lines.push(pair)
+  }
+  // 00:04–08. The green frontage starts at the last masonry post.
+  const left=[200.39,-150.18],right=[204.15,-151.67]
+  add([193.398,-144.951],[195.28,-148.09],'green')
+  add([195.28,-148.09],left,'green')
+  add(left,right,'green',true)
+  add(right,[209.1,-153.8],'green')
+  streets.aprons.push(yardStrip([[202.27,-150.925,3.48],[201.2,-153.65,3.48]]))
+  const inside=courts?.pads?.[courts.footways?.[806]]
+  if(inside)trimEntrance(inside,left,right)
+  // 00:35–44. Pale facade behind iron railings on the meadow side.
+  // Keep the small wicket before the old cottage clear of the solid panels.
+  if(gate(299.972)){
+   add([264.423,-174.658],[265.59,-174.884],'iron',true)
+   add([308.857,-184.836],[309.1,-183.48],"sheet")
+   add([309.1,-183.48],[311.77,-183.53],'sheet')
+   add([311.77,-183.53],[313.44,-183.76],'sheet',true)
+   add([313.44,-183.76],[315.7,-183.91],"sheet")
+   add([315.7,-183.91],[319.1,-184.51],'sheet')
+   add([319.1,-184.51],[327.9,-186.44],'timber')
+  }
+  if(gate(317.149)){
+   add([316.246,-173.024],[317.149,-173.199],'iron',true)
+   add([320.723,-173.891],[321.082,-173.96],'iron')
+  }
+  if(gate(348.987)){
+   add([348.044,-179.485],[348.987,-179.713],'slats',true)
+   add([370.373,-184.886],[371.288,-185.107],'slats',true)
+   // 00:57–59: yellow-brick posts beside the little roadside garage.
+   add([384.6,-187.4],[384.71,-188.27],'timber')
+   add([384.71,-188.27],[388.47,-189.18],'gold',true)
+   add([388.47,-189.18],[393.161,-190.397],'timber')
+   streets.aprons.push(yardStrip([[386.59,-188.725,3.28],[385.77,-192.18,3.28]]))
+  }
+ }
+ // A few sections are already present in land.json, not frontages.json.
+ // Match only the roadside spans, never the long side fences.
+ function filmFence(a,b,v,level){
+  let spec=filmRuns.get(a)
+  if(!spec){
+   const x=Math.min(a[0],b[0]),u=Math.max(a[0],b[0])
+   if(a[1]>-149||a[1]<-190||u-x<.8||Math.abs(a[1]-b[1])>.65*(u-x))return false
+   const kind=x===209.1&&u===218.2||x===218.2&&u===222||x===222&&u<=230.6||x===223.4&&u===230.6?'brick':
+    x===230.6&&u===235.62||x===235.62&&u===254.587?'mesh':
+    x===254.684||x===260.849||x===265.59||x===310.984||x===317.149||x===321.082?'iron':
+    x>=281.826&&u<=298.2&&a[1]<-177?'gold':
+    x===345.634||x===348.987||x===352.525||x===358.629||x===362?'slats':
+    x===365.184||x===371.288||x===374.826?'slats':null
+   if(!kind)return false
+   spec={kind,entry:[218.2,230.6,260.849,317.149,348.987,371.288].includes(x)}
+  }
+  const {kind,entry}=spec,{len,pos,quad,box,bar}=frame(a,b,0,v)
+  const green=kind==='green',brick=kind==='brick',mesh=kind==='mesh',gold=kind==='gold'
+  const closed=['slats','sheet','timber'].includes(kind)
+  const paint=green?[.093,.315,.235]:kind==='slats'?[.24,.166,.14]:closed?[.29,.224,.192]:iron
+  const brass=[.89,.675,.3],mortar=[.52,.496,.44],clay=[.59,.335,.249]
+  const count=entry?1:Math.max(1,Math.round(len/(mesh?3.1:2.65)))
+  const grade=x=>level(pos(x,0))
+  function pier(x){
+   const y=grade(x),wide=brick||kind==='slats'||gold&&a[0]>360
+   const r=wide?.147:mesh?.044:.056,c=gold&&wide?[.82,.606,.325]:brick?clay:wide||mesh?white:paint
+   box(x,0,r,r,y-.32,y+1.72,c)
+   if(wide){
+    if(c===clay||gold)for(let j=1;j<=14;j++)box(x,0,r+.004,r+.004,y+.116*j,y+.116*j+.012,mortar)
+    box(x,0,r+.045,r+.045,y+1.72,y+1.804,paint)
+   }else if(!mesh&&!closed)box(x,0,r+.013,r+.013,y+1.72,y+1.785,gold?brass:paint)
+  }
+  pier(0)
+  for(let k=0;k<count;k++){
+   const l=len*k/count,r=len*(k+1)/count,L=grade(l),R=grade(r)
+   pier(r)
+   const p=(t,h,d=0)=>[l+t*(r-l),L+t*(R-L)+h,d]
+   const strip=(h,H,c)=>quad(p(0,h),p(1,h),p(1,H),p(0,H),c)
+   const base=entry?.085:mesh?.32:brick?.38:.16
+   if(!entry)strip(-.36,base,mesh||brick?mortar:paint)
+   if(closed){
+    const n=Math.ceil((r-l)/(kind==='sheet'?.095:.139))
+    for(let i=0;i<n;i++){
+     const t=i/n,u=(i+(kind==='slats'?.85:1))/n
+     const h=kind==='timber'?1.52+.05*cos(15*i):1.65
+     quad(p(t,base),p(u,base),p(u,h),p(t,h),shade(paint,kind==='sheet'&&i%2?.78:.92+.08*cos(i*8)))
+     if(entry&&kind==='slats'&&i===2&&len<1.2)quad(p(t,base,-.014),p(u,base,-.014),p(u,h,-.014),p(t,h,-.014),[.14,.29,.57])
+    }
+    for(const h of [.38,1.43])bar(p(0,h,.03),p(1,h,.03),.026,paint)
+    continue
+   }
+   const n=Math.ceil((r-l)/(mesh&&!entry?.23:.132))
+   const crest=t=>1.48+(entry?(gold?.36:.26)*sin(PI*t):.04)
+   for(const h of [base+.04,1.33])bar(p(0,h),p(1,h),.022,paint)
+   for(let i=0;i<n;i++){
+    const t=i/n,u=(i+1)/n,h=crest(t)
+    if(mesh&&!entry){
+     quad(p(t,base),p(t+.012/(r-l),base),p(t+.012/(r-l),1.65),p(t,1.65),stone)
+     if(!i)for(let j=1;j<=6;j++)bar(p(0,base+j*.22),p(1,base+j*.22),.008,stone)
+     continue
+    }
+    if(entry)bar(p(t,h),p(u,crest(u)),.022,paint)
+    const tip=p(t,h+.08)
+    if(brick&&!entry){
+     bar(p(t,base),p(t,.86,-.095),.014,paint)
+     bar(p(t,.86,-.095),tip,.014,paint)
+    }else quad(p(t,base),p(t+.023/(r-l),base),p(t+.023/(r-l),h+.08),tip,paint)
+    if(gold||brick)box(tip[0],0,.023,.023,tip[1]-.06,tip[1]+.018,gold?brass:iron)
+   }
+   if(entry)box((l+r)/2,0,.034,.034,(L+R)/2+base,(L+R)/2+crest(.5),paint)
+   if(green){
+    strip(base,base+.28,paint)
+    for(const t of entry?[.25,.75]:[.5])for(const s of [1,-1])for(const d of [.34,.5]){
+     const q=p(t+s*d*1.24/(r-l),.87,-.042)
+     for(const h of [.87-d,.87+d])bar(p(t,h,-.042),q,.02,d===.34?white:paint)
+    }
+   }
+   if(gold&&entry&&len>2)for(const t of [.25,.75])for(let j=0;j<12;j++){
+    const q=i=>p(t+.138*cos(i*PI/6),.8+.46*sin(i*PI/6),-.026)
+    bar(q(j),q(j+1),.019,brass)
+   }
+  }
+  return true
+ }
  function brickFence(a,b,v,level){
   const kind=brickRuns.get(a)
   if(!kind)return false
@@ -1096,6 +1226,7 @@ globalThis.KutyHomes=(()=>{
    streets.fronts.push([[235.62,-159.72],[254.587,-160.277]])
    streets.gates.push([[230.6,-159.2],[235.62,-159.72]])
   }
+  filmAlign(streets,courts)
   for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
   streets.fronts.push(fieldEdge)
   line(streets.fronts,orchardLine)
@@ -1489,5 +1620,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()

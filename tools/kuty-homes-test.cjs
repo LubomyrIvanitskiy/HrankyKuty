@@ -338,3 +338,22 @@ console.log('Haiova panorama, separate garage, tracks and courtyard gate OK')
  assert.deepEqual(boundary.at(-1),[190.569,-104.068])
  assert.ok(!KutyHomes.brickFence(boundary[0],boundary[1],[],level))
 }
+
+// Частина 2. The new gate joins both diamond panels on the approach.
+{
+ const street={gates:[[[108.851,-77.916],[111.318,-80.592]],[[222,-157.6],[218.2,-156.5]],
+  [[268.427,-163.77],[272.001,-164.462]],[[299.972,-183.116],[303.545,-183.808]],
+  [[348.987,-179.713],[352.525,-180.569]]],fronts:[],aprons:[]}
+ KutyHomes.align(street)
+ const gate=street.gates.find(([a])=>a[0]===200.39)
+ assert.ok(gate)
+ for(const [i,p] of gate.entries())assert.ok(street.fronts.some(f=>f[1-i][0]===p[0]&&f[1-i][1]===p[1]))
+ for(const [a,b] of [gate,[[218.2,-156.5],[209.1,-153.8]],[[235.62,-159.72],[254.587,-160.277]],
+   street.gates.find(([a])=>a[0]===384.71),street.fronts.find(([a])=>a[0]===319.1),street.gates[1],street.gates[4]]){
+  const mesh=[]
+  assert.ok(KutyHomes.filmFence(a,b,mesh,([x])=>.02*x))
+  check(mesh)
+ }
+ assert.equal(KutyHomes.filmFence([209.1,-153.8],[215.147,-137.257],[],level),false)
+}
+console.log('Haiova part 2: green gate, brick piers, mesh, timber and ironwork OK')
