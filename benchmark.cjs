@@ -22,7 +22,7 @@ const assert=require('node:assert/strict')
   for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
  }
  await page.evaluate(()=>document.querySelector('#street').click())
- for(const [date,m,w,view] of [['12-16',900,0,0],['12-24',1260,0,0],['12-24',1260,0,1],['12-24',1260,1,1],['12-24',1260,2,1],['12-09',1260,0,1],['12-21',390,0,2]]){
+ for(const [date,m,w,view] of [['12-16',900,0,0],['12-24',1260,0,0],['12-24',1260,0,1],['12-21',780,0,1],['06-21',780,0,1]]){
   await page.evaluate(({date,m,w,view})=>{
    const d=document.getElementById('skyDate')
    if(d.value!=='2026-'+date){d.value='2026-'+date;d.dispatchEvent(new Event('change'))}

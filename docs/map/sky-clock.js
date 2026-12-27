@@ -33,15 +33,27 @@ const SkyClock=(()=>{
   const moon=horizon('Moon'),phase=A.MoonPhase(t),fraction=A.Illumination('Moon',t).phase_fraction
   const name=fraction<.01?'Молодик':fraction>.99?'Повня':Math.abs(fraction-.5)<.04?(phase<180?'Перша чверть':'Остання чверть'):(phase<180?'Зростає':'Спадає')
   const sun=horizon('Sun')
+  // IAU body axes in equatorial J2000, then east/up/north in the village.
+  const axis=A.RotationAxis('Moon',t),m=A.Rotation_EQJ_HOR(t,site).rot
+  const {sin,cos}=Math,ra=axis.ra*15*rad,dec=axis.dec*rad,w=(axis.spin%360)*rad
+  function local(x,y,z){
+   const project=i=>m[0][i]*x+m[1][i]*y+m[2][i]*z
+   return [-project(1),project(2),project(0)]
+  }
+  function meridian(a){
+   return local(-sin(ra)*cos(a)-cos(ra)*sin(dec)*sin(a),
+     cos(ra)*cos(a)-sin(ra)*sin(dec)*sin(a),cos(dec)*sin(a))
+  }
+  moon.prime=meridian(w)
+  moon.east=meridian(w+Math.PI/2)
+  moon.pole=local(axis.north.x,axis.north.y,axis.north.z)
   let stars
   function sky(){
    if(stars)return stars
-   const m=A.Rotation_EQJ_HOR(t,site).rot
    // Astronomy Engine's horizontal basis is north, west, up.
    function direction(ra,dec){
     const x=Math.cos(dec*rad)*Math.cos(ra*rad),y=Math.cos(dec*rad)*Math.sin(ra*rad),z=Math.sin(dec*rad)
-    const axis=i=>m[0][i]*x+m[1][i]*y+m[2][i]*z
-    return [-axis(1),axis(2),axis(0)]
+    return local(x,y,z)
    }
    const planets=['Mercury','Venus','Mars','Jupiter','Saturn'].map(body=>[...horizon(body).dir,A.Illumination(body,t).mag])
    return stars={direction,planets}
