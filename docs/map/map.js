@@ -2907,6 +2907,7 @@ function detailBlock(items){
     KutyHomes.stableYard(v,level)
     continue
    }
+   if(item.fence&&window.KutyHomes?.fieldFence?.(a,b,v,level))continue
    if(window.KutyHomes?.extra.has(a))continue
    if(window.KutyHomes?.frontage(a)){
     if(item.gate){
@@ -4373,6 +4374,31 @@ function buildVillage(only=-1,source=false){
   }
  }
  if(streets){
+  // Haiova, Частина 1, 00:22, 29, 41, 48, 57. Two crossarms per pole.
+  const poles=window.KutyHomes?.haiovaPoles||[]
+  const anchors=[]
+  for(const [i,p] of poles.entries()){
+   const y=ground(p),next=poles[i+1]||p,prev=poles[i-1]||p
+   const dx=next[0]-prev[0],dz=next[1]-prev[1],len=hypot(dx,dz)
+   const arm=t=>[p[0]-dz*t/len,p[1]+dx*t/len]
+   post(p,.112,y-.36,y+7.32,[.366,.338,.298])
+   post(p,.119,y-.13,y+1.22,[.79,.77,.71])
+   if(i===2||i===4){
+    const foot=arm(1.32)
+    link([...foot,ground(foot)-.2],[...p,y+6.04],.104,grey)
+   }
+   for(const h of [6.52,7.07]){
+    solid(arm(-.63),arm(.63),.04,y+h,y+h+.076,darkIron)
+    for(const s of [-.52,.52]){
+     const tip=arm(s)
+     post(tip,.052,y+h+.07,y+h+.21,darkIron)
+     const a=anchors.length>=4?anchors[anchors.length-4]:null
+     const top=y+h+.2
+     if(a)addWire(wires,t=>[...mix(a,tip,t),a[2]+(top-a[2])*t-min(.54,hypot(a[0]-tip[0],a[1]-tip[1])*.014)*4*t*(1-t)],.014)
+     anchors.push([...tip,top])
+    }
+   }
+  }
   for(const p of streets.extra)garage(p,[.34,.365,.38])
   const done=new Set()
   for(const [a,b] of streets.power){

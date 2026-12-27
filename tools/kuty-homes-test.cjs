@@ -160,7 +160,7 @@ const next={gates:[[[108.851,-77.916],[111.318,-80.592]],[[126.102,-96.623],[128
  fronts:[[[129.22,-100.004],[130.083,-100.94]],[[134.503,-105.733],[130.245,-101.116]],[[136.97,-108.409],[140.058,-111.757]]],aprons:[]}
 KutyHomes.align(next,null)
 const run=next.fronts.find(f=>f.length===6)
-assert.equal(next.fronts.length,5)
+assert.equal(next.fronts.length,6)
 assert.ok(hypot(...run[0].map((x,i)=>x-next.gates[1][1][i]))<1e-6)
 assert.ok(hypot(...run.at(-1).map((x,i)=>x-next.gates[2][0][i]))<1e-6)
 for(let j=1;j<run.length;j++){
@@ -222,3 +222,22 @@ for(let i=1;i<gardenFence.length;i++){
   assert.ok(side(point)*side([167.25,-118.6])<0)
 }
 console.log('Stable gate, approach and garden divider OK')
+// Positive offset is the house side. Road width here is 4.6 m.
+const field=streets.fronts.at(-2),fieldMesh=[]
+assert.deepEqual(field[0],garden[3])
+function shoulder([x,z]){
+ const road=[[94,-71.4],[133.1,-113.8],[160,-133.4],[187.2,-148.9],[216.8,-160.4]]
+ const i=road.findIndex(p=>p[0]>=x)
+ const [a,b]=road[i-1],[c,d]=road[i]
+ return ((c-a)*(z-b)-(d-b)*(x-a))/hypot(c-a,d-b)
+}
+for(let i=1;i<field.length;i++)
+ assert.ok(KutyHomes.fieldFence(field[i-1],field[i],fieldMesh,level))
+check(fieldMesh)
+for(let j=0;j<fieldMesh.length;j+=7){
+ const offset=shoulder([fieldMesh[j],fieldMesh[j+2]])
+ assert.ok(offset< -2.8&&offset> -4.6, String(offset))
+}
+assert.equal(KutyHomes.haiovaPoles.length,5)
+for(const pole of KutyHomes.haiovaPoles)assert.ok(shoulder(pole)>2.7&&shoulder(pole)<4)
+console.log('Haiova orchard join, right verge and pole clearance OK')

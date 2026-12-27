@@ -237,6 +237,34 @@ globalThis.KutyHomes=(()=>{
  }
  const orchardLine=[[limit,-9.98],[17.8,-10.12],[22,-9.94],[gateTo,-10.16],
   [27.4,-18.7],[29.1,-27.3],[22,-29.6],[15.4,-27.3],[13.3,-16.5],[limit,-9.98]]
+ // Частина 1, 00:35–58. Right shoulder beyond the orchard, ending
+ // opposite the last visible yards. Keep each span in its own scenery tile.
+ const fieldEdge=[at(...orchardLine[3]),[126,-111.15],[130.78,-116.72],
+  [144.4,-126.48],[158.12,-136.55],[173.4,-145.16],[185.72,-152.35],[201,-158.12]]
+ const fieldStarts=new WeakSet()
+ function fieldFence(a,b,v,level){
+  if(!fieldStarts.has(a))return false
+  const {len,pos,box,bar,quad}=frame(a,b,0,v)
+  const n=Math.round(len/2.73),wire=[.217,.206,.18]
+  let prev=level(a)
+  for(let j=1;j<=n;j++){
+   const l=len*(j-1)/n,r=len*j/n,p=pos(r,0),y=level(p),q=sin(p[0]*4)
+   box(r,0,.066,.061,y-.32,y+1.41+.08*q,shade([.49,.47,.42],.91+.17*q))
+   const pt=(t,h)=>[l+(r-l)*t,prev+(y-prev)*t+h-.13*t*(1-t),0]
+   for(const h of [.15,.7,1.27]){
+    bar(pt(0,h),pt(.5,h),.013,wire)
+    bar(pt(.5,h),pt(1,h),.013,wire)
+   }
+   for(let k=1;k<13;k++){
+    const t=k/13
+    quad(pt(t,.15),pt(t+.006,.15),pt(t+.006,1.27),pt(t,1.27),wire)
+   }
+   prev=y
+  }
+  return true
+ }
+ // Approximate video landmarks, not surveyed utility coordinates.
+ const haiovaPoles=[at(-3.8,-3.39),at(12.9,-3.39),[141,-115.55],[166.2,-133.15],[193,-147.66]]
  const spring=at(21.15,-20.6)
  const trees=[[16,-15,5],[21,-14,5],[25,-12,8],[17,-19,5],[24,-19,5],
   [17,-23,5],[26,-22,5],[25,-26,4],[19,-25,5],[19.3,-2.02,6],[36,2.2,7],[49,2,6]].map(([t,d,h])=>[...at(t,d).map(Math.round),h])
@@ -408,6 +436,8 @@ globalThis.KutyHomes=(()=>{
    extra.add(stableGate[0])
    streets.gates.push(stableGate)
   }
+  for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
+  streets.fronts.push(fieldEdge)
   line(streets.fronts,orchardLine)
   const index=streets.aprons.findIndex(p=>p[0][0]===116.4&&p[0][1]===-90.57)
   if(index>=0)streets.aprons[index]=path([[entry,-4.22],[entry,curb+.42]],(gateTo-gateFrom)/2-.12)
@@ -799,5 +829,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()
