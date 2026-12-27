@@ -4381,11 +4381,14 @@ function buildVillage(only=-1,source=false){
    const y=ground(p),next=poles[i+1]||p,prev=poles[i-1]||p
    const dx=next[0]-prev[0],dz=next[1]-prev[1],len=hypot(dx,dz)
    const arm=t=>[p[0]-dz*t/len,p[1]+dx*t/len]
-   post(p,.112,y-.36,y+7.32,[.366,.338,.298])
+   // Weathered concrete with a whitewashed base.
+   const tone=.56+.018*((i*3)%5)
+   const concrete=[tone,tone-.006,tone-.026]
+   post(p,.112,y-.36,y+7.32,concrete)
    post(p,.119,y-.13,y+1.22,[.79,.77,.71])
    if(i===2||i===4){
     const foot=arm(1.32)
-    link([...foot,ground(foot)-.2],[...p,y+6.04],.104,grey)
+    link([...foot,ground(foot)-.2],[...p,y+6.04],.104,concrete)
    }
    for(const h of [6.52,7.07]){
     solid(arm(-.63),arm(.63),.04,y+h,y+h+.076,darkIron)
