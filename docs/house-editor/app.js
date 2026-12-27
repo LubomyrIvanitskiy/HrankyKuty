@@ -40,6 +40,15 @@ function error(msg){
 }
 function hint(){
  clearTimeout(timer);$('tip').className=''
+ if(placement){
+  const {operation,kind}=placement
+  const what=operation==='copy'?'копії':kind==='window'?'вікна':'дверей'
+  $('tip').textContent='Торкніться поверхні · точка дотику — центр '+what
+  return
+ }
+ if(three&&mode==='parts'&&model.parts?.[partId]?.mount&&!vertices){
+  $('tip').textContent='Тягніть по площині · «Перенести» для іншої поверхні';return
+ }
  const o=mode==='parts'&&model.parts?.[partId]?.opening
  if(mode==='floor'){$('tip').textContent='Вибрано '+(level+1)+'-й поверх із '+model.floors.length;return}
  if(model.exact&&!three){$('tip').textContent='Тягніть двері чи вікно вздовж стіни';return}
@@ -55,7 +64,7 @@ function hint(){
  })[mode]
 }
 function load(data){
- vertices=false;partId=faceId=0;original=data.original;model=data.model||structuredClone(original);saved=JSON.stringify(model)
+ vertices=false;partId=faceId=0;original=data.original;model=structuredClone(data.model||original);saved=JSON.stringify(model)
  if(model.exact)three=true
  $('title').textContent=data.title||'Моя хата'
  $('close').hidden=!embedded
@@ -64,6 +73,7 @@ function load(data){
 const state=()=>structuredClone({model,level,partId,faceId,vertices,mode})
 function clear(){index=hole=-1;start=null;mode='pick'}
 function restore(s){
+ placement=null
  model=s.model;level=s.level;clear()
  partId=s.partId??0;faceId=s.faceId??0;vertices=!!s.vertices
  if(s.mode==='parts')mode='parts'
@@ -85,6 +95,7 @@ function confirmAction(text,action){
  dlg.onclose=()=>{if(dlg.returnValue==='yes')action()};dlg.showModal()
 }
 function closeApp(){
+ if(placement)return cancelPlacement()
  const done=()=>send('close')
  if(JSON.stringify(model)===saved)done()
  else confirmAction('Закрити без збереження змін?',done)
@@ -93,11 +104,12 @@ $('close').onclick=closeApp
 $('save').onclick=()=>{
  try{
   G.validate(model)
-  if(embedded)send('save',{...model,version:2})
+  if(embedded&&JSON.stringify(model)===saved)send('close')
+  else if(embedded)send('save',{...model,version:2})
   else{localStorage.setItem(key,JSON.stringify(model));saved=JSON.stringify(model);$('tip').textContent='План збережено в цьому браузері'}
  }catch(e){error(e.message)}
 }
-$('reset').onclick=()=>confirmAction('Відновити початковий будинок і прибрати всі локальні правки?',()=>{
+$('reset').onclick=()=>confirmAction('Прибрати локальні зміни цієї хати й повернути модель з базової карти?',()=>{
  if(embedded)send('reset')
  else{localStorage.removeItem(key);past=[];future=[];level=0;clear();load({original})}
 })
@@ -121,8 +133,14 @@ function changeFloor(remove){
  else update()
 }
 $('add').onclick=()=>changeFloor(false)
+$('stopPlacement').onclick=cancelPlacement
 $('tools').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return
+ if(three&&['window','door'].includes(btn.dataset.tool)){
+  if(placement?.kind===btn.dataset.tool)return cancelPlacement()
+  return startPlacement(btn.dataset.tool)
+ }
+ placement=null
  clear();mode=btn.dataset.tool
  if(mode==='floor'&&model.exact&&three)level=model.parts[partId]?.opening?openingLevel(model.parts[partId].opening):model.floors.length-1
  if(mode==='floor')floorPanel()
@@ -134,20 +152,26 @@ $('tools').onclick=e=>{
 }
 function refresh(fit=false){
  if(model.exact){cut=false;if(mode!=='floor')mode='parts'}
+ $('stopPlacement').hidden=!placement
+ $('save').disabled=!!placement
+ $('drawer').disabled=!!placement
+ $('meshMode').disabled=!!placement
+ $('cut').disabled=!!placement
  if(!three||mode!=='parts')vertices=false
  $('meshMode').hidden=!three||mode!=='parts'||model.parts?.[partId]?.kind!=='mesh'
  $('meshMode').setAttribute('aria-checked',String(vertices))
  $('meshMode').classList.toggle('active',vertices)
  $('meshMode').textContent=(vertices?'☑ ':'☐ ')+'Трикутники'
  if(mode==='parts')cut=false
- for(const b of $('tools').children)b.hidden=!!model.exact&&!['parts','floor'].includes(b.dataset.tool)
+ for(const b of $('tools').children)b.hidden=!!model.exact&&!(['parts','floor'].includes(b.dataset.tool)||three&&['window','door'].includes(b.dataset.tool))
  $('level').hidden=!!model.exact&&mode!=='floor'&&(three||model.floors.length===1)
  $('add').hidden=!!model.exact&&mode!=='floor'
- $('add').disabled=model.floors.length>=10
+ $('add').disabled=!!placement||model.floors.length>=10
+ $('level').disabled=!!placement
  $('wire').replaceChildren()
  $('level').innerHTML=model.floors.map((_,i)=>`<option value="${i}">${i+1} поверх</option>`).join('')
- $('level').value=level;$('undo').disabled=!past.length;$('redo').disabled=!future.length
- for(const b of $('tools').children)b.classList.toggle('active',mode===b.dataset.tool)
+ $('level').value=level;$('undo').disabled=!!placement||!past.length;$('redo').disabled=!!placement||!future.length
+ for(const b of $('tools').children)b.classList.toggle('active',b.dataset.tool===(placement?.kind||mode))
  $('plan').className=three?'':'active';$('view').className=three?'active':''
  sheet.toggleAttribute('hidden',three);scene.hidden=$('cut').hidden=!three;$('scale').hidden=three;if(model.exact)$('cut').hidden=true
  $('cut').textContent=cut?'Весь будинок':'Лише поверх '+(level+1)
@@ -252,11 +276,12 @@ function properties(){
   action('Видалити',()=>{delete edge.w.balcony;clear()},true)
  }else if(h){
   heading(h.kind==='door'?'Двері':'Вікно')
+  mountActions(out,h.kind,{wall:index,level,hole},()=>{edge.w.holes.splice(hole,1);clear()})
   openingControls(h,level===0&&index<f.points.length)
   if(h.kind==='window')field('Підвіконня, м',h,'sill',0,6)
   const l=M.length(edge.a,edge.b)
   field('До центра, м',{get x(){return h.t*l},set x(x){h.t=x/l}},'x',0,l,.01)
-  action('Видалити',()=>{edge.w.holes.splice(hole,1);clear()},true)
+
  }else if(edge){
   const {a,b,w}=edge,l=M.length(a,b),outer=index<f.points.length
   heading(outer?'Зовнішня стіна':'Перегородка')
@@ -380,6 +405,7 @@ $('plus').onclick=()=>changeZoom(1.25);$('minus').onclick=()=>changeZoom(.8)
 $('fit').onclick=()=>{panX=panY=0;zoom=1;az=.52;tilt=.59;camera=null;draw()}
 $('meshMode').onclick=()=>{vertices=!vertices;setPanel(true);$('props').parentElement.scrollTop=0;refresh()}
 $('plan').onclick=()=>{
+ placement=null
  if(model.exact){const o=model.parts[partId]?.opening;if(o)level=openingLevel(o)}
  else if(mode==='parts')clear()
  three=false;setPanel(false);refresh()
@@ -520,7 +546,18 @@ function beginScene(e){
  const r=scene.getBoundingClientRect()
  startVertex(e.clientX-r.left,e.clientY-r.top)
  const obj=drag.hit=render.pick(e.clientX-r.left,e.clientY-r.top)
+ if(placement)return
  const assembly=obj?.kind==='part'&&model.parts?.[obj.index]
+ if(assembly?.mount&&!vertices){
+  const slideMount=Mounts.drag(assembly,render.project)
+  if(!slideMount)return
+  drag.before=state()
+  drag.assembly=(dx,dy)=>{
+   partId=obj.index;faceId=obj.face;mode='parts'
+   slideMount(dx,dy);faces=null
+  }
+  return
+ }
  if(assembly?.opening&&!vertices&&!drag.vertex){
   const o=assembly.opening,a=render.project([0,0,0]),b=render.project([...o.axis,0])
   const x=b[0]-a[0],y=b[1]-a[1],up=render.project([0,0,1])[1]-a[1]
@@ -559,6 +596,7 @@ function slide(dx,dy){
  faces=null
 }
 function sceneTap(hit){
+ if(placement)return placeOnSurface(hit)
  if(hit?.kind==='part'){
   const keep=vertices
   usePart(hit.index,hit.face||0);vertices=keep
@@ -698,6 +736,7 @@ for(const el of [sheet,scene]){
 window.onresize=()=>{camera=null;draw()}
 window.onkeydown=e=>{
  if(!model||document.querySelector('dialog').open)return
+ if(e.key==='Escape'&&placement){cancelPlacement();return}
  if(e.key==='Escape'&&model.exact){if(embedded)closeApp();return}
  if(e.key==='Escape'){if(mode!=='pick'||index>=0||three){three=false;clear();refresh()}else if(embedded)closeApp()}
  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();$(e.shiftKey?'redo':'undo').click()}

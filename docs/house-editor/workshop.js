@@ -66,6 +66,27 @@ function workshop(out,heading,field,action,choose,openingControls){
   if(faces.some(i=>p.coats?.[i]!=null||p.paint?.[i]))action('Скинути покриття',()=>{for(const i of faces){if(p.paint)delete p.paint[i];if(p.coats)delete p.coats[i]}})
  }
  if(p){
+  if((p.mount||p.opening)&&!vertices){
+   const kind=p.mount?.settings.kind||p.opening.kind
+   heading(kind==='door'?'Двері':'Вікно')
+   mountActions(out,kind,{part:partId},()=>{
+    parts.splice(partId,1)
+    if(parts.length)usePart(0)
+    else clear()
+   })
+   if(p.mount){
+    const controls={kind}
+    for(const k of ['width','height','style','frame','color','porch']){
+     Object.defineProperty(controls,k,{get:()=>p.mount.settings[k],set:value=>{
+      parts[partId]=Mounts.change(p,k,value);faceId=corner=0
+     }})
+    }
+    openingControls(controls,kind==='door')
+    if(three)surfaceControls(surfacePatch(p,faceId).faces)
+    choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
+    return
+   }
+  }
   if(!p.opening||vertices)choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
   if(p.opening&&!vertices){
    heading(p.opening.kind==='door'?'Двері':'Вікно')
@@ -208,7 +229,7 @@ function wire(){
  const part=model.parts?.[partId]
  if(mode!=='parts'||!part||!render?.project)return
  const p=part.kind==='mesh'?part:G.bake(part)
- if(p.opening&&!vertices&&!three){
+ if((p.opening||p.mount)&&!vertices){
   const pts=p.points.map(render.project)
   const xs=pts.map(v=>v[0]),ys=pts.map(v=>v[1]),x=Math.min(...xs),y=Math.min(...ys)
   el.innerHTML='<rect x="'+(x-3)+'" y="'+(y-3)+'" width="'+(Math.max(...xs)-x+6)+'" height="'+(Math.max(...ys)-y+6)+'" rx="4" stroke="#17694e" stroke-width="2" fill="#17694e11"/>'

@@ -105,3 +105,9 @@ section{padding-top:0;scroll-padding-top:55px}
  .gallery .porch:not(.original)::before{inset-inline:19px}
  .gallery .porch:is(.canopy,.veranda)::before{inset-inline:6px}
 }
+#stopPlacement{position:absolute;left:10px;top:10px;background:#fffdf7;color:var(--rust)}
+#props .mountActions{display:flex;grid-column:1/-1;gap:5px}
+#props .mountActions button{flex:1;font-size:13px;padding:4px 2px}
+#props .mountActions button:nth-child(2){background:var(--ink);color:white}
+body:has(#stopPlacement:not([hidden])) #wire{visibility:hidden}
+body:has(#stopPlacement:not([hidden])) section{pointer-events:none;opacity:.5}

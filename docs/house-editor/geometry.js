@@ -466,6 +466,7 @@ globalThis.HouseGeometry=(()=>{
     function place(q,dz){
      if(q.center)q.center[2]+=dz
      else for(const a of q.points)a[2]+=dz
+     if(q.mount)q.mount.origin[2]+=dz
      if(q.opening){
       q.opening.low+=dz;q.opening.high+=dz
       if(q.opening.ceiling!=null)q.opening.ceiling+=remove?-h:h
@@ -512,6 +513,11 @@ globalThis.HouseGeometry=(()=>{
      Object.entries(p.coats).every(([i,id])=>String(+i)===i&&Number.isInteger(+i)&&i>=0&&i<limit&&Number.isInteger(id)&&id>=0&&id<finishes.length))
    check(!p.skin||['0','1','2','3','4'].includes(p.skin))
    if(p.kind==='mesh'){
+    if(p.mount){
+     const {origin,x,y,n,settings:h}=p.mount
+     check(!p.opening&&point(origin)&&[x,y,n].every(a=>point(a)&&Math.abs(Math.hypot(...a)-1)<.001))
+     check(h&&['window','door'].includes(h.kind)&&[h.width,h.height].every(v=>Number.isFinite(v)&&v>0&&v<1000)&&hex.test(h.frame)&&hex.test(h.color))
+    }
     if(p.survey){
      check(p.survey.kind==='mesh'&&!p.survey.survey&&p.survey.opening&&p.design&&hex.test(p.design.color)&&hex.test(p.design.frame))
      validate({...m,parts:[p.survey],customRoof:false,exact:false})

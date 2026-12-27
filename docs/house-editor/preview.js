@@ -136,7 +136,7 @@ function previewer(canvas){
    const w=((b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]))/det
    if(v<0||w<0||v+w>1)continue
    const z=(1-v-w)*a[2]+v*b[2]+w*c[2]
-   if(z>best){best=z;hit={...face.target,point:face.points[0].map((k,i)=>k*(1-v-w)+v*face.points[1][i]+w*face.points[2][i])}}
+   if(z>best){best=z;hit={...face.target,triangle:face.points,point:face.points[0].map((k,i)=>k*(1-v-w)+v*face.points[1][i]+w*face.points[2][i])}}
   }
   return hit
  }
