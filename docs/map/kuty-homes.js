@@ -242,7 +242,7 @@ globalThis.KutyHomes=(()=>{
  const fieldEdge=[at(...orchardLine[3]),[126,-111.15],[130.78,-116.72],
   [144.4,-126.48],[158.12,-136.55],[173.4,-145.16],[185.72,-152.35],[201,-158.12]]
  // Haiova, Частина 1, 00:56–59.8. The two existing aprons serve
- // the garage and the yard respectively. Keep their entrance positions.
+ // the garage and the yard respectively. Only the yard gate moves.
  const brickRuns=new WeakMap()
  // The old courtyard pads extend onto the road. Keep the inside triangles
  // and let the two existing street aprons cover the outside of the gates.
@@ -266,22 +266,45 @@ globalThis.KutyHomes=(()=>{
   const garage=entrance(170.669),yard=entrance(184.779)
   const tail=streets.fronts.find(([a])=>a[0]===187.942&&a[1]===-141.841)
   if(!garage||!yard||!tail)return
+  // 39140: align the right post with the divider. Translate along the
+  // frontage by about one and a half gate widths, including the road apron.
+  const dx=1.5*(yard[0][0]-yard[1][0]),dz=1.5*(yard[0][1]-yard[1][1])
+  const shift=([x,z])=>[x+dx,z+dz]
+  const apron=streets.aprons?.findIndex(([[x,z]])=>x===187.42&&z===-141.89)
+  yard[0]=shift(yard[0])
+  yard[1]=shift(yard[1])
+  // 39141: two adjacent gates meet on the same post.
+  const next=[yard[1],yard[1].map((x,i)=>2*x-yard[0][i])]
+  streets.gates.push(next)
+  brickRuns.set(next[0],'neighbour')
+  if(apron>=0){
+   const original=streets.aprons[apron]
+   streets.aprons[apron]=original.map(shift)
+   streets.aprons.push(original.map(([x,z])=>[x+dx/3,z+dz/3]))
+  }
   if(courts?.footways){
    trimEntrance(courts.pads[courts.footways[422]],...garage)
-   trimEntrance(courts.pads[courts.footways[295]],...yard)
+   const drive=courts.pads[courts.footways[295]]
+   if(drive)drive[2]=drive[2].map(shift)
+   trimEntrance(drive,...yard)
   }
   brickRuns.set(garage[0],'garage')
   brickRuns.set(yard[0],'yard')
-  const spans=[[ironEnd,garage[0]],[garage[1],yard[0]],[yard[1],tail[1]]]
+  // 39141, 01:00. After the iron bay the masonry projects toward
+  // the verge, then turns back to the recorded end of the frontage.
+  const line=frame(next[1],tail[1],0)
+  const elbow=line.pos(3.23,0),tip=line.pos(3.64,-1.34)
+  const spans=[[ironEnd,garage[0]],[garage[1],yard[0]],[next[1],elbow],
+   [elbow,tip],[tip,tail[1]]]
   const replaced=new Set([169.114,175.919,181.673,187.942])
   streets.fronts=streets.fronts.filter(([[x,z]])=>!(replaced.has(x)&&z< -130&&z> -143))
   // 39137. Both drives belong to 422. Follow the outside of the second
   // gate past 295 and 345 to the existing garden fence in land.json.
   // Copy the corner so the brick finish stays on the road frontage.
-  streets.fronts.push([yard[1].slice(),[187.84,-139.38],[185.82,-136.62],[188.14,-130.68],
+  streets.fronts.push([yard[1].slice(),[183.72,-136.55],[186.54,-130.55],[188.69,-123.65],
    [188.89,-119.4],[190.569,-104.068]])
   for(const span of spans){
-   brickRuns.set(span[0],'wall')
+   brickRuns.set(span[0],span[0]===elbow||span[0]===tip?'stone':'wall')
    streets.fronts.push(span)
   }
  }
@@ -300,8 +323,30 @@ globalThis.KutyHomes=(()=>{
    }
    box(t,0,.2,.2,h+1.89,h+1.96,cap)
   }
-  const gate=kind!=='wall',n=gate?2:Math.round(len/2.65)
-  if(!gate&&a!==ironEnd)pier(0)
+  if(kind==='stone'){
+   // Each section ends at one pier. The preceding section owns the first.
+   const count=Math.ceil(len/2.5),width=len/count
+   for(let i=0;i<count;i++){
+    const x=i*width,y=Math.max(ground(x),ground(x+width))
+    box(x+width/2,0,width/2,.145,Math.min(ground(x),ground(x+width))-.35,y+.71,cap)
+    for(let row=0;row<4;row++){
+     for(let j=0;j<width+.25;j+=.5){
+      const start=Math.max(0,j-(row%2)*.25),end=Math.min(width,j+.48-(row%2)*.25)
+      if(end>start)box(x+(start+end)/2,0,(end-start)/2,.16,y+row*.18,y+row*.18+.164,
+       shade([.246,.23,.216],.95+.14*cos(j*7+row)))
+     }
+    }
+    box(x+width/2,0,width/2,.175,y+.71,y+.79,cap)
+    const boards=Math.ceil(width/.15)
+    for(let j=0;j<boards;j++)box(x+width*(j+.5)/boards,0,width*.48/boards,.042,y+.79,y+1.62,[.22,.155,.14])
+    const h=ground(x+width)
+    box(x+width,0,.17,.17,h-.3,y+1.78,[.32,.302,.283])
+    box(x+width,0,.205,.205,y+1.78,y+1.86,cap)
+   }
+   return true
+  }
+  const gate=kind!=='wall',n=gate?2:Math.max(1,Math.round(len/2.65))
+  if(kind==='neighbour'||!gate&&a!==ironEnd)pier(0)
   for(let i=0;i<n;i++){
    const l=len*i/n,r=len*(i+1)/n,L=ground(l),R=ground(r)
    if(!gate){
@@ -320,7 +365,7 @@ globalThis.KutyHomes=(()=>{
    }
    const h=t=>L+(R-L)*(t-l)/(r-l)
    const low=t=>gate?h(t)+.09:Math.max(L,R)+.69
-   const high=t=>h(t)+1.61+(kind==='yard'?.27*sin(PI*t/len):.085*sin(PI*(t-l)/(r-l)))
+   const high=t=>h(t)+1.61+((kind==='yard'||kind==='neighbour')?.27*sin(PI*t/len):.085*sin(PI*(t-l)/(r-l)))
    const pt=(t,y)=>[t,y,0]
    bar(pt(l,low(l)),pt(r,low(r)),.029,metal)
    if(gate){
@@ -555,11 +600,16 @@ globalThis.KutyHomes=(()=>{
   }
   if(pad(295)&&pad(345)){
    // Keep the through drive and the neighbours' path on opposite sides.
-   pad(295)[2]=yardStrip([[186.36,-140.94,2.66],[185.64,-139.05,2.42],[184.76,-138.43,2.36],
-    [183.73,-136.4,2.66],[184.64,-132.7,2.72],[187.18,-123.6,2.58],
-    [187.55,-120.28,2.16],[188.02,-116.75,1.98]],[[187.73,-141.72],[184.99,-140.16]])
-   pad(345)[2]=yardStrip([[193.08,-120.23,1.25],[192.46,-124.8,1.25],
-    [190.32,-128.45,1.14],[188.99,-130.53,.94]])
+   const gate=streets?.gates.find(([a])=>brickRuns.get(a)==='yard')
+   if(gate){
+    const [a,b]=gate,across=t=>a.map((x,i)=>x+(b[i]-x)*t)
+    pad(295)[2]=yardStrip([[...across(.5),3.18],[182.63,-135.2,2.65],
+     [184.81,-130.42,2.72],[187.04,-123.6,2.54],
+     [187.55,-120.28,2.16],[188.02,-116.75,1.98]],[across(.94),across(.06)])
+    pad(345)[2]=yardStrip([[...across(1.5),3.18],[185.01,-136.49,2.04],
+     [188.07,-130.16,2.04],[191.85,-125.21,2.48],[193.06,-120.42,2.44]],
+     [across(1.94),across(1.06)])
+   }
   }
   if(pad(464)&&courts.doors?.[464]===2){
    courts.offsets[464]=.5

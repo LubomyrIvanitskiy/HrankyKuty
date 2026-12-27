@@ -249,7 +249,19 @@ const brickCourts={footways:{422:0,295:1},pads:[garageEntry,yardEntry].map(([p,q
 KutyHomes.align(brickStreet,brickCourts)
 const brickMesh=[]
 const brickParts=[...brickStreet.fronts,...brickStreet.gates].filter(([a,b])=>KutyHomes.brickFence(a,b,brickMesh,level))
-assert.equal(brickParts.length,5)
+assert.equal(brickParts.length,8)
+const adjacentGate=brickStreet.gates.find(([a])=>a===yardEntry[1])
+assert.ok(adjacentGate&&brickParts.includes(adjacentGate))
+const afterGate=brickParts.find(([a])=>a===adjacentGate[1])
+const turn=brickParts.find(([a])=>a===afterGate[1])
+const back=brickParts.find(([a])=>a===turn[1])
+assert.deepEqual(back[1],[193.398,-144.951])
+const [x0,z0]=afterGate[0],dx=back[1][0]-x0,dz=back[1][1]-z0
+const vergeOffset=([x,z])=>((z-z0)*dx-(x-x0)*dz)/Math.hypot(dx,dz)
+assert.ok(Math.abs(vergeOffset(turn[0]))<.01)
+assert.ok(vergeOffset(turn[1])< -1 && vergeOffset(turn[1])> -1.6)
+assert.ok(yardEntry[1][0]<184)
+assert.deepEqual(garageEntry,[[170.669,-131.999],[173.832,-133.801]])
 check(brickMesh)
 for(const [i,[p,q]] of [garageEntry,yardEntry].entries()){
  assert.ok(brickParts.some(([,b])=>b===p)&&brickParts.some(([a])=>a===q))
