@@ -822,6 +822,11 @@ if(finishKind<-.9){
    vec3 surfaceColor=color.rgb*(.67+.35*n+.30*detail.g);
    gl_FragColor=vec4(mix(surfaceColor,vec3(.76,.81,.81),1.-exp(-length(ray)*.0005)),1.);return;
   }
+  if(objects>1.5&&abs(color.a+3.5)<.01){
+   vec2 wire=abs(fract(vec2(color.r+color.g,color.r-color.g)*8.+.5)-.5);
+   if(min(wire.x,wire.y)>.033||length(ray)>42.)discard;
+   gl_FragColor=vec4(.31,.35,.33,1.);return;
+  }
   if(objects>1.5&&color.a< -2.9&&color.a> -3.1){
    float x=color.r,y=color.g,k=floor(color.b),d=abs(x-.5)*2.;
    float tone=floor(fract(color.b)*6.);
@@ -2237,6 +2242,9 @@ enhance.onchange=()=>{
  try{localStorage.setItem('karpaty.enhance',enhance.checked?'on':'off')}catch{}
  filterSurfaces();relight();prev=''
 }
+// Approximate local placement from the marked view between the playground and ditch.
+const grpPoint=(u,d)=>[457+u,-234+d]
+const grpYard=[grpPoint(-2.35,-1.9),grpPoint(2.35,-1.9),grpPoint(2.35,1.9),grpPoint(-2.35,1.9)]
 const shadeTex=g.createTexture(),shadeActive=loc('shaded'),sunLoc=loc('lightDir')
 g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
 g.texImage2D(g.TEXTURE_2D,0,g.ALPHA,1,1,0,g.ALPHA,g.UNSIGNED_BYTE,new Uint8Array(1))
@@ -2337,6 +2345,7 @@ function relight(){
   ctx.beginPath();ctx.ellipse(x+sunX*h*.63,z+sunZ*h*.63,r*(1+.32*hypot(sunX,sunZ)),r,Math.atan2(sunZ,sunX),0,Math.PI*2);ctx.fill()
  }
  ctx.fillStyle='#000'
+ cast([grpPoint(-1.04,-.44),grpPoint(1.04,-.44),grpPoint(1.04,.44),grpPoint(-1.04,.44)],1.695)
  village.houses.forEach(([p,t],i)=>{
   if(omittedBuildings.has(i))return
   const [n,f]=village.forms[i],change=houseEdit(i)
@@ -4216,6 +4225,37 @@ function buildVillage(only=-1,source=false){
   }
  }
  roadCount=v.length/7
+ // Haiova meadow. Cabinet proportions from the photograph, former fence from recollection.
+ {
+  const at=grpPoint,base=ground(at(0,0))
+  const unit=(a,b,z,r,lo,hi,c)=>solid(at(a,z),at(b,z),r,base+lo,base+hi,c)
+  const yellow=[.98,.77,.195],ochre=[.73,.51,.085],edge=[.32,.29,.205],iron=[.29,.325,.294]
+  unit(-1.24,1.24,0,.63,-.43,.23,[.32,.315,.285])
+  unit(-1.12,1.12,0,.51,.23,.32,darkIron)
+  unit(-1.04,1.04,0,.44,.32,1.64,ochre)
+  unit(-1.075,1.075,0,.48,1.64,1.695,[.85,.64,.16])
+  for(const s of [-1,1]){
+   const u=.517*s
+   unit(u-.509,u+.509,.455,.026,.335,1.625,yellow)
+   for(const h of [.49,1.34])unit(s*.994-.018,s*.994+.018,.489,.015,h,h+.105,ochre)
+   unit(s*.056-.016,s*.056+.016,.499,.022,.93,1.035,edge)
+   const x=s*1.044
+   for(const y of [.49,1.38])for(let j=0;j<4;j++)
+    solid(at(x,-.265),at(x,.265),.009,base+y+j*.047,base+y+j*.047+.018,edge)
+  }
+  // Each span uses two triangles. Open diamonds are cut out in the material.
+  const rail=(a,b)=>{
+   const h=ground(a),k=ground(b),len=hypot(b[0]-a[0],b[1]-a[1])
+   post(a,.035,h-.24,h+1.57,iron)
+   for(const y of [.11,1.49])link([...a,h+y],[...b,k+y],.017,iron)
+   for(const [p,y,u,t] of [[a,h,0,0],[b,k,len,0],[b,k,len,1],[a,h,0,0],[b,k,len,1],[a,h,0,1]])
+    v.push(p[0],y+.11+t*1.38,p[1],u,t*1.38,0,-3.5)
+  }
+  for(let i=0;i<4;i++){
+   const a=grpYard[i],b=grpYard[(i+1)%4],mid=mix(a,b)
+   rail(a,mid);rail(mid,b)
+  }
+ }
  // Roadside crucifix. The location and proportions are estimates from the marked overhead view and two street photographs.
  {
   const {x,z}=wayside,base=ground([x,z])
@@ -6694,6 +6734,7 @@ function footInput(e){
 function footWalls(){
  const walls=[]
  if(!village)return walls
+ walls.push({pts:grpYard,x0:grpYard[0][0]-.29,x1:grpYard[2][0]+.29,z0:grpYard[0][1]-.29,z1:grpYard[2][1]+.29})
  village.forms.forEach((f,i)=>{
   if(!f||omittedBuildings.has(i))return
   const pts=f[1].slice(0,f[0]),xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1])
@@ -9370,7 +9411,7 @@ function stepOnFoot(){
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
- if(stoneDialog.open||!sceneShown&&window.location.hash==='#building-church')return
+ if(stoneDialog.open||!sceneShown&&(window.location.hash==='#building-church'||window.location.hash==='#grp'))return
  if(strolling){stepOnFoot();return}
  const now=performance.now()
  if(sceneShown && (document.body.classList.contains('explore')||matchMedia('(prefers-reduced-motion: reduce)').matches))return
@@ -9471,8 +9512,15 @@ if(window.location.hash==='#building-church'){
  pivotX=hx+226;pivotZ=hz+156;bearing=1.02;tilt=.48;navRange=23;heightBias=0;placeEye()
  periodBox.hidden=false;clockBtn.setAttribute('aria-expanded','true')
 }
-const landmarkView=['#churchgate','#wayside','#hall-cross','#shop'].includes(window.location.hash)
-if(landmarkView){
+const grpView=window.location.hash==='#grp'
+if(grpView){
+ explore()
+ const [x,z]=grpPoint(0,0)
+ pivotX=hx+x;pivotZ=hz+z;bearing=Math.PI+.26;tilt=.40;navRange=8.6;heightBias=0
+ placeEye()
+}
+const landmarkView=grpView||['#churchgate','#wayside','#hall-cross','#shop'].includes(window.location.hash)
+if(landmarkView&&!grpView){
  explore()
  browse=true
  const hall=window.location.hash==='#hall-cross'
