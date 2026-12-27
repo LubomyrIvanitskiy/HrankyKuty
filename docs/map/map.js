@@ -7244,7 +7244,7 @@ async function startWagon(x,z,heading){
  cabinLoad=true
  try{
   houseTip('Запрягаємо коней…',true)
-  wagonModule??=await import('./wagon.js?v=1')
+  wagonModule??=await import('./wagon.js?v=voice1')
   wagonRenderer??=await wagonModule.renderer(engine,BAB,restoreSceneProgram)
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
@@ -7278,7 +7278,7 @@ function wagonStep(w,dt,input){
   Z=hz+c.z+.86*c.F[2]+2.03*c.U[2]
   bearing=c.a+w.turn;tilt=w.pitch;levelCamera()
  }
- const pace=['Крок','Рись','Галоп'][c.gait]+' ⇄'
+ const pace=['Крок 6','Рись 14','Галоп 26'][c.gait]+' ⇄'
  const reading=(c.speed<-.1?'R ':'')+Math.round(abs(c.speed)*3.6)
  const label=c.blocked?'Перешкода':w.scene.year+' р.'
  if(w.label!==label){ui('driveInfo').textContent=label;w.label=label}
@@ -7287,12 +7287,12 @@ function wagonStep(w,dt,input){
 }
 function transportControls(wagon){
  ui('carExit').textContent=wagon?'Злізти':'Вийти'
- ui('gasCar').textContent=wagon?'Нумо':'Газ'
- ui('handCar').textContent=wagon?'Стій':'Ручник'
+ ui('gasCar').textContent=wagon?'Вйо!':'Газ'
+ ui('handCar').textContent=wagon?'Пррр!':'Ручник'
  ui('resetCar').title=wagon?'Повернути віз на шлях':'Повернути авто на дорогу'
  ui('resetCar').setAttribute('aria-label',ui('resetCar').title)
  ui('driveMini').setAttribute('aria-label',wagon?'Карта руху воза':'Карта руху авто')
- ui('cruise').title=wagon?'Крок, рись або галоп (P)':'Автопілот (P)'
+ ui('cruise').title=wagon?'Змінити хід (P) · Крок 6, рись 14, галоп 26 км/год':'Автопілот (P)'
  if(wagon){
   ui('pilotSpeed').hidden=true;ui('cruise').removeAttribute('aria-pressed')
   for(const id of ['leftCar','rightCar'])ui(id).classList.remove('chosen')
@@ -7815,6 +7815,7 @@ function walkStep(dt){
 }
 let dismounting=false
 function leaveWalk(){
+ if(walk?.wagon)wagonModule.silenceDriver()
  const ride=walk?.scene?walk.motor.car:null
  if(walk?.car){clearCarInput();pause(false)}
  clearPad()

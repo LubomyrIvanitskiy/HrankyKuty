@@ -5,7 +5,29 @@ const pace=[1.65,3.95,7.25],strides=[1.76,2.56,3.74]
 const timing=[[0,.5,.75,.25],[0,.5,.5,0],[0,.14,.33,.49]]
 export function createTeam({terrain,contact,wet,roads,sound}){
  const car={x:0,z:0,a:0,speed:0,steer:0,spin:0,phase:0,gait:0,travel:0,legs:[],U:[0,1,0],F:[0,0,1]}
- let home,creak=0
+ let home,creak=0,moving=false,turn=0,held=0,quiet=0
+ function commands(dt,input){
+  if(!dt)return
+  quiet=max(0,quiet-dt)
+  const v=car.speed,braking=input.hand||input.stop&&v>=0
+  const dir=+!!input.right- +!!input.left
+  if(!moving&&!braking&&abs(v)>.07&&(input.gas||v<0)){
+   moving=true
+   if(input.gas&&!braking&&v>0){sound?.('go');quiet=.72}
+  }
+  if(moving&&(braking||abs(v)<.04)){
+   if(!car.blocked){sound?.('halt');quiet=.9}
+   moving=false
+  }
+  if(dir!==turn||braking||abs(v)<.1){turn=dir;held=0;return}
+  if(dir&&held>=0){
+   held+=dt
+   if(held>=.17&&!quiet){
+    sound?.(dir>0?'right':'left')
+    held=-1;quiet=1.35
+   }
+  }
+ }
  function fits(x,z,a){
   const s=sin(a),b=cos(a)
   let h
@@ -38,7 +60,7 @@ export function createTeam({terrain,contact,wet,roads,sound}){
     if(!fits(u,v,a))continue
     if(checkOnly)return true
     Object.assign(car,{x:u,z:v,a,speed:0,steer:0,spin:0,travel:0,phase:0,legs:[],blocked:false})
-    home=[u,v,a];pose();return true
+    moving=false;turn=held=quiet=0;home=[u,v,a];pose();return true
    }
   }
   return false
@@ -83,17 +105,40 @@ export function createTeam({terrain,contact,wet,roads,sound}){
     if(creak>3.14){creak-=3.14;sound?.('wood',0,abs(speed))}
    }
   }
+  commands(min(dt,.2),input)
   pose()
  }
  return {car,place,canPlace:(x,z,a)=>findPlace(x,z,a,true),spawn,advance,contact,cg:.88}
 }
 
 // Short filtered noise bursts for hoof impacts and a flexing wooden axle.
-let audio,noise
+let audio,noise,voice,playing,serial=0
+// One mono sprite, fetched only on entering wagon mode. Offsets in seconds.
+const calls={go:[0,.5],halt:[.5,.72],right:[1.22,.61],left:[1.83,.84]}
+const recording=typeof window==='undefined'?null:fetch(new URL('./coachman.wav?v=1',import.meta.url))
+ .then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)
+export function silenceDriver(){
+ serial++
+ if(playing){playing.stop();playing=null}
+}
+function callDriver(kind){
+ if(!voice)return
+ silenceDriver()
+ const id=serial,started=performance.now()
+ voice.then(buffer=>{
+  if(!buffer||id!==serial||performance.now()-started>650||audio.state!=='running')return
+  const src=playing=audio.createBufferSource()
+  src.buffer=buffer
+  src.connect(audio.destination)
+  src.onended=()=>{if(playing===src)playing=null}
+  src.start(0,...calls[kind])
+ })
+}
 export function enableSound(){
  try{
   if(!audio){
    audio=new AudioContext()
+   voice=recording?.then(bytes=>bytes&&audio.decodeAudioData(bytes)).catch(()=>null)
    noise=audio.createBuffer(1,Math.ceil(audio.sampleRate*.28),audio.sampleRate)
    const samples=noise.getChannelData(0)
    for(let i=0;i<samples.length;i++)samples[i]=Math.random()*2-1
@@ -102,6 +147,7 @@ export function enableSound(){
  }catch{}
 }
 export function sound(kind,i,speed){
+ if(calls[kind])return callDriver(kind)
  if(audio?.state!=='running'||!noise)return
  const wood=kind==='wood',t=audio.currentTime,end=t+(wood?.24:.095)
  const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()

@@ -50,3 +50,20 @@ for(const gait of [0,1,2]){
  }
 }
 console.log('Wagon motion, slopes, obstacles, sound events, placement and both camera meshes OK')
+
+const calls=[]
+const driver=team(0,undefined,[],kind=>{
+ if(!['hoof','wood'].includes(kind))calls.push(kind)
+})
+run(driver,0,{left:true},70)
+run(driver,0,gas,75)
+run(driver,0,{...gas,left:true},6)
+run(driver,0,{...gas,right:true},155)
+run(driver,0,{...gas,left:true},92)
+run(driver,0,{hand:true},100)
+assert.deepEqual(calls,['go','right','left','halt'])
+run(driver,1,gas,95)
+run(driver,1,{},240)
+assert.deepEqual(calls.slice(4),['go','halt'])
+assert.deepEqual(flat.map(v=>Math.round(v*3.6)),[6,14,26])
+console.log('Driver calls, short corrections, held controls, coasting and gait labels OK')
