@@ -446,6 +446,392 @@ globalThis.KutyHomes=(()=>{
   const driveway=ease((t-gateFrom+1.5)/1.5)*(1-ease((t-gateTo)/1.5))
   return terrace*.43*(1-driveway)+rise*(1.34+.47*bank)*ease((d+19)/10)*(1-ease((d-2)/6))
  }
+ // 39120–39128. Strips share mitered cross sections and follow terrain at metre intervals.
+ function yardStrip(points){
+  const direction=points.slice(1).map(([x,z],i)=>{
+   const dx=x-points[i][0],dz=z-points[i][1],len=hypot(dx,dz)||1
+   return [-dz/len,dx/len]
+  })
+  const edge=points.map(([x,z,width],i)=>{
+   const a=direction[i-1]||direction[i],b=direction[i]||a
+   const s=width*.5/Math.max(.65,1+a[0]*b[0]+a[1]*b[1])
+   return [-1,1].map(k=>[x+k*s*(a[0]+b[0]),z+k*s*(a[1]+b[1])])
+  })
+  const out=[]
+  for(let i=1;i<edge.length;i++){
+   const from=edge[i-1],to=edge[i]
+   const n=Math.ceil(hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]))
+   let [a,b]=from
+   for(let j=1;j<=n;j++){
+    const [c,d]=from.map((p,k)=>p.map((x,m)=>x+(to[k][m]-x)*j/n))
+    out.push(a,b,c,c,b,d)
+    a=c;b=d
+   }
+  }
+  return out
+ }
+ // Near the bend, preserve the street video details on the workshops.
+ function eastAlign(streets,courts){
+  if(!streets?.gates?.some(([a])=>a[0]===399.265))return
+  streets.fronts.push(
+   [[497.3,-199.9],[505.889,-195.945]],
+   [[521.96,-193.905],[532.3,-194.5]],
+   [[548.2,-192.5],[551.5,-191.082]],
+   [[592.48,-194.957],[601.5,-202.15],[601.7,-185.827]],
+   [[601.5,-202.15],[608.47,-203.45]],
+   [[611.36,-203.94],[619.86,-205.15],[619.945,-188.201]],
+   [[619.86,-205.15],[625.2,-205.8]])
+  streets.gates.push([[608.47,-203.45],[611.36,-203.94]])
+  if(!courts?.pads)return
+  const drive=(nodes,kind=2)=>courts.pads.push([kind,0,yardStrip(nodes)])
+  // Keep the grass between the concrete wheel tracks.
+  for(const offset of [-.81,.81]){
+   drive([[443.24+offset,-202.8,.47],[443.03+offset,-195,.47],[442.8+offset,-188.83,.47]])
+   drive([[609.85+offset,-204.45,.51],[609.95+offset,-199.97,.51],[610.03+offset,-188,.51],[612.7+offset,-178.26,.51]])
+  }
+  drive([[493.1,-202.8,2.96],[493.2,-199.8,2.96],[492.6,-184,2.86],[493.6,-171,2.82]])
+  drive([[559.5,-190.78,2.86],[558.5,-185,2.8],[555.6,-181.1,2.61]])
+  drive([[480.7,-184.5,.88],[488,-184.4,.88],[491.2,-184,.88]],0)
+ }
+ function eastData(data){
+  // Only modify finishes and roof types. Keep the existing gable axes where possible.
+  for(const [id,rgb,axis,shape] of [
+   [968,[187,69,66]],[307,[182,100,80]],[510,[119,120,125]],
+   [941,[144,137,135],1,'gable'],[892,[168,67,72]],[607,[115,113,111]],
+   [680,[138,131,124]],[500,[108,109,114]],[596,[121,121,122]],
+   [370,[113,105,103],0,'gable'],[918,[158,87,81]],[397,[113,107,105]],
+   [465,[145,85,80]],[742,[146,97,87]],[579,[161,92,81]]]){
+   if(!data.forms[id])continue
+   data.roofRGB[id]=rgb
+   if(shape&&data.forms[id][0]===4)data.pitches[id]=[axis,shape,1]
+   data.observations[id]=[data.observations[id],'Гайова · панорама з повітря. Відтінок покрівлі орієнтовний.'].filter(Boolean).join(' • ')
+  }
+ }
+ function eastWall({index,i,at,base,top,bottom,distance,face,post,solid,point,detail,l}){
+  const plaster=[.925,.912,.865],slate=[.25,.244,.238],glass=[.158,.19,.205]
+  if(index===370&&i===3){
+   // Dark round attic vent in the orange gable, centred under the ridge.
+   detail('window',i,()=>{
+    for(const [r,d,c] of [[.355,.06,[.86,.53,.32]],[.269,.074,[.156,.103,.082]]]){
+     for(let j=0;j<16;j++){
+      point(at(.5,d),top+1.23,c,l)
+      for(const k of [j,j+1])point(at(.5+r*cos(k*PI/8)/distance,d),top+1.23+r*sin(k*PI/8),c,l)
+     }
+    }
+   })
+  }
+  if(index===941&&i===0||index===500&&i===2||index===918&&i===0){
+   const pane=(w,h,k,d,col)=>face(at(.5-w/distance,d),at(.5+w/distance,d),top+h,top+k,col,l)
+   detail('window',i,()=>{
+    pane(.53,.33,1.42,.056,plaster)
+    pane(.44,.41,1.34,.074,glass)
+    pane(.026,.41,1.34,.08,plaster)
+    pane(.58,.29,.36,.11,slate)
+   })
+  }
+  if(index===510||index===680||index===968||index===607||index===397||index===742||index===596){
+   const trim=index===968?[.58,.31,.225]:index===680?[.935,.752,.543]:plaster
+   face(at(0,.048),at(1,.048),bottom,base+.52,slate,l)
+   for(const t of [.016,.984])face(at(t-.013,.046),at(t+.013,.046),base+.52,top-.2,trim,l)
+   if(i===0||i===3)post(at(.97,.122),.044,base-.31,top-.11,slate)
+   solid(at(0,.125),at(1,.125),.063,top-.19,top-.09,slate)
+  }
+ }
+
+ // 39121–23. The garage is under the left window. The second gate
+ // leads past the right side of the house, not into the garage.
+ function westAlign(streets,courts){
+  if(!courts?.footways||!courts.offsets||!courts.pads)return
+  const pad=id=>courts.pads[courts.footways[id]]
+  if(pad(422)){
+   courts.offsets[422]=.26
+   pad(422)[2]=yardStrip([[172.25,-132.9,2.95],[174.37,-127.43,2.88]])
+  }
+  if(pad(295)&&pad(345)){
+   pad(295)[2]=yardStrip([[186.36,-140.94,2.88],[186.68,-140.34,2.85],[184.11,-137.11,2.75],[183.94,-133.28,2.8],[187.55,-125.61,2.8],[189.8,-122.33,3.1]])
+   pad(345)[2]=yardStrip([[189.8,-122.33,2.6],[192.81,-121.03,2.06]])
+  }
+  if(pad(551)){
+   const track=s=>yardStrip([[220.1+s,-157.04,.49],[220.83+s,-148.96,.49]])
+   pad(551)[2]=[...track(-.79),...track(.79)]
+  }
+  if(pad(386)&&!pad(891)){
+   const drive=yardStrip([[232.9,-161.6,3],[233.7,-158.8,3],[238.4,-142.2,2.94],[240.8,-134.48,3.1]])
+   courts.footways[891]=courts.pads.push([2,0,drive])-1
+  }
+ }
+ function westData(data){
+  const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[165,100,82],806:[179,92,70],551:[134,124,120],891:[96,112,116],386:[68,91,101]}
+  for(const [id,rgb] of Object.entries(colors))data.roofRGB[id]=rgb
+  data.localFloors[464]=2
+  // Bring the existing ridge to the street edge. Preserve the rear wings.
+  const wing=data.wings[551]
+  if(wing?.[0]===10&&wing[1].length===18){
+   const [a,b]=wing[1]
+   wing[1][14]=[(a[0]+b[0])/2,(a[1]+b[1])/2,5.098]
+  }
+  data.observations[422]+=' • Збільшення панорами Гайової. Гараж у цоколі ліворуч, окремий заїзд праворуч підтверджено.'
+ }
+ function westWall({index,i,at,base,top,bottom,distance,face,solid,post,point,ground,opening,finishOpening,l,roof}){
+  const garage=index===422&&i===3||index===891&&i===3
+  const front=index===551&&i===0
+  const dormer=index===386&&i===0||index===464&&i===2
+  if(!garage&&!front&&!dormer)return false
+  const pale=[.91,.91,.884],slate=[.245,.24,.25],glass=[.176,.221,.248]
+  const band=(t,r,d,y,k,c)=>face(at(t-r/distance,d),at(t+r/distance,d),y,k,c,l)
+  function pane(t,y,r=.69,h=1.34,d=.14){
+   opening('window',t,r,y,y+h)
+   band(t,r,d,y,y+h,pale)
+   band(t,r-.085,d+.02,y+.08,y+h-.08,glass)
+   band(t,.038,d+.04,y,y+h,pale)
+   band(t,r+.058,d+.05,y-.065,y,slate)
+   finishOpening()
+  }
+  if(garage){
+   const t=index===422?.26:.5,r=1.42,sill=ground(at(t,.24))+.055
+   if(index===422){
+    band(.5,distance/2,.055,bottom,base+1.05,[.44,.414,.402])
+    pane(.26,top-2.26);pane(.73,top-2.26);pane(.73,base+1.24,.65,1.15)
+   }
+   opening('gate',t,r,sill,sill+2.38)
+   band(t,r+.11,.09,sill-.23,sill+2.49,pale)
+   band(t,r,.12,sill-.23,sill+2.38,[.156,.128,.136])
+   for(let j=1;j<8;j++)band(t,r,.145,sill+j*.295,sill+j*.295+.022,slate)
+   band(t,.20,.16,sill+.79,sill+.845,[.61,.6,.57])
+   finishOpening()
+   return true
+  }
+  if(front){
+   band(.5,distance/2,.048,base+.43,top,pale)
+   for(const t of [0,1,.5])point(at(t,.052),t===.5?top+3.211:top,pale,l)
+   pane(.48,top+.37,.96,1.04)
+   band(.48,1.44,.197,top+.19,top+.27,slate)
+   return false
+  }
+  // White attic bay and projecting balcony on the two rear houses.
+  const h=top-.14,r=1.32/distance
+  solid(at(.5-r,.59),at(.5+r,.59),.68,h-.14,h,pale)
+  band(.5,1.32,.24,h,h+1.6,pale)
+  for(const s of [-1,1]){
+   const t=.5+s*r
+   post(at(t,1.18),.041,h,h+.86,slate)
+   for(const j of [0,1,2,2,1,3]){
+    const ridge=j%2===1
+    point(at(ridge?.5:t,j<2?.47:-1.5),h+(ridge?2.55:1.61),roof,.89)
+   }
+  }
+  for(const t of [.5-r,.5+r,.5])point(at(t,.26),h+(t===.5?2.55:1.6),pale,l)
+  pane(.5,h+.11,.83,1.36,.28)
+  for(let j=0;j<3;j++)band(.5,1.32,1.18,h+.23+j*.3,h+.265+j*.3,slate)
+  return false
+ }
+
+ // 39123–24, 38543 (31.5 s). Preserve the surveyed U and both gate posts.
+ const yellowFronts=new WeakSet(),yellowGates=new WeakSet()
+ function yellowData(data){
+  data.roofRGB[402]=[177,62,78]
+  data.observations[402]+=' • Панорама Гайової. Жовті крила довкола брукованого двору, світлий торець праворуч. Розміри парника орієнтовні.'
+ }
+ function yellowAlign(streets,courts){
+  const gate=streets?.gates.find(([p])=>p[0]===268.427&&p[1]===-163.77)
+  if(!gate)return
+  const [a,b]=gate
+  yellowGates.add(a)
+  for(const f of streets.fronts){
+   if(f[0][0]===a[0]&&f[0][1]===a[1])f[1]=[254.587,-160.277]
+   else if(f[0][0]===b[0]&&f[0][1]===b[1])f[1]=[290.764,-167.278]
+   else continue
+   // Gate and fence may share coordinates, but require distinct mesh keys.
+   f[0]=f[0].slice()
+   yellowFronts.add(f[0])
+  }
+  const pad=courts?.pads?.[courts.footways?.[402]]
+  if(!pad)return
+  // Paving flares inside the gate, following the two recesses of the house.
+  const pts=[]
+  function strip(a,b,c,d,n,m){
+   const mix=(p,q,t)=>p.map((x,i)=>x+(q[i]-x)*t)
+   const p=(x,y)=>mix(mix(a,b,x/n),mix(c,d,x/n),y/m)
+   for(let i=0;i<n;i++)for(let j=0;j<m;j++)
+    pts.push(p(i,j),p(i+1,j),p(i,j+1),p(i,j+1),p(i+1,j),p(i+1,j+1))
+  }
+  const l=[271.14,-154.35],r=[283,-154.65],u=[275.8,-149.4]
+  strip([268.63,-163.81],[271.8,-164.42],[270,-158.7],[275.7,-159.1],5,5)
+  strip([270,-158.7],[275.7,-159.1],l,r,8,4)
+  strip(l,r,[271.3,-149.2],[283.24,-149.72],9,5)
+  strip(u,[283.24,-149.72],[276,-145.8],[283.4,-146.1],6,3)
+  pad[0]=2;pad[2]=pts
+ }
+ function yellowFence(a,b,v,level){
+  const gate=yellowGates.has(a)
+  if(!gate&&!yellowFronts.has(a))return false
+  const {box,bar,quad,len,pos}=frame(a,b,0,v)
+  const h=x=>level(pos(x,0)),cap=[.79,.76,.7],brick=[.56,.31,.227]
+  const n=gate?2:Math.round(len/2.64)
+  for(let i=0;i<=n;i++){
+   const x=len*i/n,y=h(x)
+   if(!gate){
+    box(x,0,.158,.158,y-.25,y+1.58,brick)
+    box(x,0,.196,.196,y+1.58,y+1.67,cap)
+   }
+   if(!i)continue
+   const l=len*(i-1)/n,L=h(l)
+   const pt=(t,k)=>[l+(x-l)*t,L+(y-L)*t+k,0]
+   if(!gate){
+    quad(pt(0,-.33),pt(1,-.33),pt(1,.33),pt(0,.33),stone)
+    bar(pt(0,.33),pt(1,.33),.055,cap)
+    for(let j=0;j<16;j++){
+     const k=1.4-.095*sin(PI*j/16)
+     quad(pt(j/16,.33),pt((j+.84)/16,.33),pt((j+.84)/16,k),pt(j/16,k),[.36+.035*(j%2),.16,.157])
+    }
+   }else{
+    box(x-.025,0,.024,.036,y+.065,y+1.59,iron)
+    for(const k of [.12,.51,1.33])bar(pt(0,k),pt(1,k),.026,iron)
+    for(let j=0;j<12;j++){
+     const t=j/12,r=(j+1)/12,crest=s=>1.55+.2*sin(PI*(i-1+s)/2)
+     bar(pt(t,crest(t)),pt(r,crest(r)),.027,iron)
+     quad(pt(t,.12),pt(t+.017,.12),pt(t+.017,crest(t)),pt(t,crest(t)),iron)
+    }
+    for(const s of [.25,.75]){
+     const curl=t=>pt(s+.19*cos(t),.93+.34*sin(t))
+     for(let j=0;j<12;j++)bar(curl(j*PI/6),curl((j+1)*PI/6),.016,iron)
+    }
+   }
+  }
+  if(gate){
+   // Small arched garden tunnel to the right of the paved court.
+   const tunnel=frame([282.7,-159.6],[286.4,-162.7],0,v)
+   const y=level(tunnel.pos(1.9,0)),p=(t,j)=>[t,y+.13+1.43*sin(j*PI/8),1.23*cos(j*PI/8)]
+   for(let j=0;j<8;j++){
+    tunnel.quad(p(0,j),p(tunnel.len,j),p(tunnel.len,j+1),p(0,j+1),shade([.76,.802,.777],.73+.27*sin((j+.5)*PI/8)))
+    for(const t of [0,tunnel.len])tunnel.tri([t,y+.13,0],p(t,j),p(t,j+1),[.56,.61,.593])
+    for(let k=0;k<=4;k++)tunnel.bar(p(k*tunnel.len/4,j),p(k*tunnel.len/4,j+1),.023,stone)
+   }
+   for(const d of [-1.23,1.23])tunnel.box(tunnel.len/2,d,tunnel.len/2,.035,y-.6,y+.14,stone)
+  }
+  return true
+ }
+ function yellowWall({index,i,at,face,base,top,solid,ground,detail,l}){
+  if(index!==402)return
+  if(i===1)face(at(0,.025),at(1,.025),base+.43,top-.14,[.943,.911,.781],l)
+  if(i!==0&&i!==11)return
+  const wood=[.375,.192,.147]
+  for(const t of [.255,.745]){
+   detail('gate',i,()=>{
+    const low=ground(at(t,.15)),p=(s,d)=>at(t+s,d)
+    face(p(-.217,.062),p(.217,.062),low-.14,top-.37,wood,l)
+    for(let j=1;j<10;j++){
+     const s=-.217+.0434*j
+     face(p(s-.002,.079),p(s+.002,.079),low,top-.37,[.214,.118,.099],l)
+    }
+    solid(p(-.23,.1),p(.23,.1),.09,top-.38,top-.22,iron)
+   })
+  }
+  return true
+ }
+
+ // 39124–39126. Meadow and uphill courtyards. Coordinates from existing
+ // gate endpoints and walls; tracks and finishes are photographic estimates.
+ function middleAlign(streets,courts){
+  if(!streets?.gates?.some(([p])=>p[0]===299.972))return
+  // Span between the striped house and the light road face of the brick house.
+  // The gap in front of the shuttered garage is deliberate.
+  streets.fronts.push([[281.826,-179.605],[286.6,-179.48],[292.6,-179.58],[298.2,-179.8],[298.318,-182.796]],
+   [[358.629,-182.045],[362,-182.86],[365.184,-183.631]],
+   [[363.272,-156.781],[364.1,-169],[365.184,-183.631]],
+   [[315.606,-132.049],[314.9,-144.1],[316.32,-155.96]])
+  if(!courts?.pads)return
+  const strip=(kind,...rows)=>courts.pads.push([kind,0,yardStrip(rows)])
+  // The black gate serves the lower plot beside the brick house.
+  strip(3,[301.76,-183.47,2.65],[301.33,-185.6,2.58],[301.26,-190,2.53],[301.61,-198,2.48],[300.28,-202,2.18])
+  strip(3,[300.28,-202,1.04],[297,-201.27,1.04],[293.94,-203.35,1.04])
+  // Paved passage between the two outbuildings to the transverse facade.
+  strip(2,[336.56,-181.35,3.08],[336.62,-170.5,3.24],[336.81,-166.12,3.64],[337.2,-160.05,4.45])
+  // Keep two wheel tracks through the orchard beyond the blue-grey gable.
+  for(const x of [316.7,318.32])
+   strip(2,[x,-153.42,.47],[x+1,-136,.47],[x+2.38,-120.8,.47])
+ }
+ function middleData(data){
+  // Retain the surveyed footprints, custom 639 roof and road-side cladding.
+  for(const [id,rgb] of [[734,[122,106,99]],[623,[124,111,109]],[639,[117,76,86]],
+   [735,[145,123,112]],[961,[171,92,75]],[326,[76,86,107]],[796,[142,122,116]],
+   [902,[164,51,81]],[907,[107,96,91]],[529,[145,140,132]],[280,[105,98,104]]])
+   data.roofRGB[id]=rgb
+  data.pitches[326]=[0,'gable',1]
+  data.pitches[902]=[0,'gable',1]
+  data.pitches[907]=[0,'gable',1]
+  data.localFloors[796]=2
+  for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
+    [639,'З боку лугу видно цегляну стіну. Світлий фасад зі сторони вулиці збережено.'],
+    [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
+    [326,'Графітовий двосхилий дах. Світлий фронтон з вікном під коником.']])
+   data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')
+ }
+ function middleWall({index,i,at,base,top,bottom,distance,face,point,opening,finishOpening,l}){
+  const band=(u,v,h,k,d,c)=>face(at(u,d),at(v,d),h,k,c,l)
+  const chalk=[.935,.921,.895],glass=[.18,.231,.263]
+  if(index===734&&i===3){
+   // Only the end facing the meadow has dark boards.
+   const peak=top+.05+distance*.31
+   for(let j=0;j<32;j++){
+    const a=j/32,b=(j+1)/32
+    for(const [t,r] of [[a,0],[a,1],[b,1],[b,1],[b,0],[a,0]])
+     point(at(t,.046),r?top+.05+(peak-top-.05)*(1-Math.abs(t*2-1)):top-.16,[.282,.222,.193],l*(.85+j%4*.05))
+   }
+  }
+  if(index===639&&(i===0||i===3)){
+   band(.001,.999,base+.46,top-.205,.04,[.726,.421,.319])
+   for(let j=0;j<18;j++){
+    const h=base+.49+j*.155
+    band(.001,.999,h,h+.012,.047,[.782,.57,.458])
+   }
+  }
+  if(index===326&&i===3){
+   opening('window',.5,.5,top+.42,top+1.53)
+   band(.447,.553,top+.42,top+1.53,.05,chalk)
+   band(.456,.544,top+.51,top+1.44,.072,glass)
+   band(.497,.503,top+.51,top+1.44,.087,chalk)
+   finishOpening()
+  }
+  if(index!==796)return false
+  band(.001,.999,bottom,base+3.1,.052,[.399,.375,.359])
+  band(0,1,base+3.1,base+3.24,.08,chalk)
+  if(i!==0)return false
+  for(const t of [.24,.63]){
+   opening('door',t,1.19,base-.8,base+2.56)
+   band(t-.101,t+.101,base-.8,base+2.56,.089,[.25,.227,.218])
+   band(t-.09,t+.09,base-.8,base+2.43,.11,[.143,.138,.139])
+   finishOpening()
+  }
+  for(const t of [.235,.714]){
+   opening('window',t,.96,top-2.27,top-.84)
+   band(t-.081,t+.081,top-2.27,top-.84,.09,chalk)
+   band(t-.073,t+.073,top-2.18,top-.93,.115,glass)
+   band(t-.004,t+.004,top-2.18,top-.93,.126,chalk)
+   finishOpening()
+  }
+  return true
+ }
+
+ function panorama(data){
+  westData(data)
+  yellowData(data)
+  middleData(data)
+  eastData(data)
+ }
+ function panoramaWall(ctx){
+  return westWall(ctx)||yellowWall(ctx)||middleWall(ctx)||eastWall(ctx)
+ }
+ // Crown centres inferred from the panorama. Keep the long lawn west of 402 open.
+ trees.push([165,-110,6],[180,-132,4],[182,-101,7],[201,-111,5],[204,-122,5],
+  [212,-141,5],[209,-111,7],[229,-152,4],[246,-128,4],[257,-119,6],
+  [260,-158,4],[264,-156,5],[288,-158,4],[294,-146,7],[299,-135,6],[305,-128,5],
+  [323,-141,5],[332,-150,5],[341,-127,6],[346,-160,5],[359,-164,5],[356,-177,4],
+  [269,-202,5],[281,-205,5],[306,-202,7],
+  [393,-180,4],[410,-164,6],[424,-176,4],[432,-137,7],[447,-144,6],
+  [450,-160,4],[468,-153,6],[486,-145,6],[508,-149,5],[522,-173,5],[526,-143,6],
+  [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
+  [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
  function align(streets,courts){
   const move=([x,z])=>[x+start[0]-old[0],z+start[1]-old[1]]
   if(courts?.doors?.[740]===0&&courts.offsets[740]===.5){
@@ -530,6 +916,14 @@ globalThis.KutyHomes=(()=>{
    streets.gates.push(stableGate)
   }
   joinBrickYard(streets,courts)
+  westAlign(streets,courts)
+  yellowAlign(streets,courts)
+  middleAlign(streets,courts)
+  eastAlign(streets,courts)
+  if(streets.gates.some(([a])=>a[0]===268.427)){
+   streets.fronts.push([[235.62,-159.72],[254.587,-160.277]])
+   streets.gates.push([[230.6,-159.2],[235.62,-159.72]])
+  }
   for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
   streets.fronts.push(fieldEdge)
   line(streets.fronts,orchardLine)
@@ -923,5 +1317,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()

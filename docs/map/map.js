@@ -2907,6 +2907,7 @@ function detailBlock(items){
     KutyHomes.stableYard(v,level)
     continue
    }
+   if(window.KutyHomes?.yellowFence?.(a,b,v,level))continue
    if(window.KutyHomes?.brickFence?.(a,b,v,level))continue
    if(item.fence&&window.KutyHomes?.fieldFence?.(a,b,v,level))continue
    if(window.KutyHomes?.extra.has(a))continue
@@ -3968,6 +3969,7 @@ async function loadVillage(){
    const air=(i==='740'||i==='584'?'Гайова · Частина 1 · 00:17–00:30 · ':'Зйомка Кутів з повітря · 0:07–0:09 · Орієнтовно. ')+note
    data.observations[i]=[data.observations[i],air].filter(Boolean).join(' • ')
   }
+  window.KutyHomes?.panorama?.(data)
   data.observations[925]+=' • Гайова, Частина 1, 00:25–00:41. Торець за туями, на початку підпірної стінки. Навпроти, нижче дороги, є огороджений сад із джерелом. Паркан саду від останнього білого стовпа до кінця темної брами. Джерело та хід потічка до річки показані орієнтовно.'
   // No. 640. Keep the surveyed perimeter. Approximate the added bay
   // with a shallower continuation of the west slope under the same roof.
@@ -5989,6 +5991,9 @@ function buildVillage(only=-1,source=false){
    function finishOpening(){
     if(only>=0)openings.at(-1).end=(smallFace?closeFaces:v).length/21
    }
+   if(!edit&&form&&kutySurvey[index]&&window.KutyHomes?.panoramaWall?.({
+    index,i,at,base,top,bottom,distance,face,solid,post,link,point,ground,opening,finishOpening,detail,l,entries,walls,roof
+   }))continue
    for(const entry of entries){
     const atDoor=(u,v)=>at(entry+u/distance,v)
     const stoop=max(ground(atDoor(-.82,.9)),ground(atDoor(.82,.9)),ground(atDoor(0,.8)))
@@ -10244,6 +10249,7 @@ const localViews={...{"#haiova-915":[48.28,-42.45,0.5348,13.01,-0.34],"#haiova-2
  '#east-gardens':[835,-470,.41,185,-.85],
  '#school-fields':[-455,-132,-.2,195,-.84],
  '#mochylo-path':[284,265,-.55,71,-.8],
+ '#haiova-panorama':[286,-263,-.24,68,-.61],
  '#haiova-gardens':[445,-290,0,220,-.77],
  '#past-village':[55,-720,0,1170,-1.19],
  '#past-pond':[-92,-762,.01,115,-.54],

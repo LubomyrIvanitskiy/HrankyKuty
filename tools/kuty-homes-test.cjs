@@ -258,3 +258,27 @@ for(const [i,[p,q]] of [garageEntry,yardEntry].entries()){
  for(const [x,z] of points)assert.ok((z-p[1])*(q[0]-p[0])-(x-p[0])*(q[1]-p[1])>=-1e-7)
 }
 console.log('Haiova brick fence and separate garage and yard entrances OK')
+
+// Haiova panorama. Refining the roofs must not alter the ground survey.
+{
+ const data={forms:{370:[4,[[0,0],[1,0],[1,1],[0,1]]]},roofRGB:{},pitches:{},localFloors:{},wings:{},observations:{422:'',402:''}}
+ const before=JSON.stringify(data.forms)
+ KutyHomes.panorama(data)
+ assert.equal(JSON.stringify(data.forms),before)
+ assert.deepEqual(data.pitches[370],[0,'gable',1])
+ assert.equal(data.localFloors[796],2)
+ const yellow=[[268.427,-163.77],[272.001,-164.462]]
+ const roads={gates:[[[108.851,-77.916],[111.318,-80.592]],yellow,[[399.265,-200],[402,-200]]],fronts:[],aprons:[]}
+ const court={footways:{422:0,402:1},pads:[[2,0,[]],[2,0,[]]],offsets:{},doors:{}}
+ KutyHomes.align(roads,court)
+ assert.equal(court.offsets[422],.26)
+ assert.ok(roads.gates.some(([[x],[u]])=>x===608.47&&u===611.36))
+ for(const [,,points] of court.pads){
+  assert.ok(points.length&&points.length%3===0&&points.flat().every(Number.isFinite))
+  for(const [x,z] of points)if(z>=-202.7&&z<=-189&&x>608&&x<619)assert.ok(x>608.2&&x<611.4)
+ }
+ const fence=[]
+ assert.ok(KutyHomes.yellowFence(...yellow,fence,()=>0))
+ check(fence)
+}
+console.log('Haiova panorama, separate garage, tracks and courtyard gate OK')
