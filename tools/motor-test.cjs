@@ -87,3 +87,15 @@ for(const slope of [.1,.15])for(let v=10;v<=30;v+=2)for(const right of [true,fal
  }
 }
 console.log('body width, right-hand lanes and 44 cross-slope turns OK')
+{
+ const m=drive(),c=m.car
+ m.run(50,{gas:true})
+ assert(m.place(23.125,-15.5,1.23))
+ assert.deepEqual([c.x,c.z,c.a,c.speed,c.vx,c.vz],[23.125,-15.5,1.23,0,0,0])
+ const parked=JSON.stringify(c)
+ assert(!m.place(0,0,2,()=>true))
+ assert.equal(JSON.stringify(c),parked)
+ assert(m.place(0,0,-.65,(x,z)=>Math.hypot(x,z)<.6))
+ assert.equal(c.a,-.65)
+ assert(Math.hypot(c.x,c.z)<=6&&Math.hypot(c.x,c.z)>=.6)
+}

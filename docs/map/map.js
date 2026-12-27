@@ -2710,7 +2710,7 @@ async function loadLand(){
    for(let k=0;k<n;k++)schedule(x+dx*k/n,z+dz*k/n,{margin:[x+dx*k/n,z+dz*k/n,dx/n,dz/n]})
   }
   for(const path of land.fences)for(let j=1;j<path.length;j++)schedule(...path[j-1],{fence:[path[j-1],path[j]],finish:j===path.length-1,tone:floor(hash(floor(path[0][0]),floor(path[0][1]))*4)})
-  await greening;landReady=true;indexStreets();relight();clearMesh();prev=''
+  await greening;landReady=true;indexStreets();if(expanded){streetPick.hidden=!streetGroups.size;nextMap=0;placeHint()}relight();clearMesh();prev=''
  }finally{landPending=false}
 }
 function shed(p,t){return !t&&hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])*hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])<52}
@@ -6334,7 +6334,7 @@ let nextDriveMap=0
 function drawDriveMap(now,car){
  if(now<nextDriveMap)return
  nextDriveMap=now+90
- const c=drivePen,w=driveMini.width,s=w/370
+ const c=drivePen,w=driveMini.width,s=w/miniSpan
  c.fillStyle='#203f39';c.fillRect(0,0,w,w)
  c.save()
  c.translate(w/2,w/2)
@@ -6348,6 +6348,8 @@ function drawDriveMap(now,car){
   drawAtlasRoads(c)
  }
  c.restore()
+ if(miniKind)satellite(c,car.x,car.z,miniSpan)
+ scaleBar(c,w,miniSpan,true)
  c.save();c.translate(w/2,w/2);c.rotate(car.a)
  c.beginPath();c.moveTo(0,-24);c.lineTo(16,17);c.lineTo(0,10);c.lineTo(-16,17);c.closePath()
  c.lineJoin='round';c.lineWidth=6;c.strokeStyle='#102837';c.stroke();c.fillStyle='#53eaff';c.fill();c.restore()
@@ -6425,7 +6427,7 @@ streetPick.onchange=()=>{
  spanM=clamp(max(max(...xs)-min(...xs),max(...zs)-min(...zs))*1.22,192,768)
  recenter(cx,cz)
  pick=null;ui('go').disabled=true;ui('editPlace').disabled=true
- archiveLinks();streetPick.blur?.()
+ placeHint();streetPick.blur?.()
 }
 
 const photoYears=[['oldA',10],['oldB',239],['oldC',4756]]
@@ -6599,55 +6601,120 @@ function archiveLinks(){
   ui(link).href=photoCenter(id,release).url
  }
 }
-function mapMode(open){
- if(!open)ui("photoBox").hidden=true
- if(open===expanded)return
- if(open){panel.hidden=true;returnToFlight=!paused&&!hit&&!waiting;pause(true)}
- ui('editPlace').disabled=true;ui('builder').hidden=true;ui('tools').hidden=!open;drag=null;pick=null;ui('go').disabled=true
- streetPick.hidden=!open||!streetGroups.size;streetPick.value=""
- miniTouches.clear()
- if(open){spanM=location.hash==="#yards"&&!detached?3072:miniSpan;recenter(...miniCenter())}
- else if(detached){miniSpan=spanM;detached=[mapX,mapZ]}
- expanded=open;archiveLinks();navUI();radar.classList.toggle('wide',open);nextMap=0
- mapCanvas.width=mapCanvas.height=open?840:300
- if(!open&&returnToFlight)pause(false)
+const routeMap=ui('routeMap'),routeHint=ui('routeHint'),miniBase=ui('miniBase')
+const miniTouches=new Map(),miniCache=new Map()
+let miniSpan=480,miniKind='',paper=null
+ui('routeHeader').append(ui('closeMap'))
+ui('routeFilters').append(miniBase,streetPick)
+ui('routeSurface').append(radar)
+ui('routeButtons').append(ui('less'),ui('more'),ui('miniHome'),ui('go'))
+radar.setAttribute('aria-label','Вибрати точку на карті')
+ui('miniHome').title='Показати моє місце'
+ui('miniHome').setAttribute('aria-label','Показати моє місце')
+ui('more').setAttribute('aria-label','Наблизити')
+ui('less').setAttribute('aria-label','Віддалити')
+function mapOrigin(){
+ if(walk?.car)return [walk.motor.car.x,walk.motor.car.z]
+ return strolling||walk||!browse?[X-hx,Z-hz]:[pivotX-hx,pivotZ-hz]
 }
-radar.onclick=e=>{if(!expanded&&!e.detail)mapMode(true)}
+function streetName(x,z){
+ let name='',distance=Infinity
+ if(streets)for(const [i,[width,path]] of village.roads.entries()){
+  const label=streets.roads[i]?.[1]
+  if(!label||width<=0)continue
+  for(let j=1;j<path.length;j++){
+   const [a,b]=path[j-1],dx=path[j][0]-a,dz=path[j][1]-b
+   const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1))
+   const d=hypot(x-a-t*dx,z-b-t*dz)
+   if(d<distance){distance=d;name=label}
+  }
+ }
+ return distance<6?name:distance<160?'Поруч · '+name:'Поза вулицею'
+}
+function placeHint(){
+ const [x,z]=mapOrigin()
+ ui('routeLocation').textContent=(walk||strolling?'Ви тут · ':'Центр огляду · ')+streetName(x,z)
+ routeHint.textContent=pick?'Вибрано · '+streetName(...pick):'Торкніться карти, щоб вибрати точку'
+ ui('go').disabled=!pick
+ ui('driveLink').hidden=!walk?.car
+}
+function driveTarget(hash){
+ const m=/^#drive\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)$/.exec(hash)
+ if(!m||abs(+m[1])>1900||abs(+m[2])>1600||abs(+m[3])>360)return null
+ return [+m[1],+m[2],+m[3]*Math.PI/180,true]
+}
+function startDriveLink(){
+ const target=driveTarget(location.hash)
+ if(target)return startCar(...target)
+ return startCar(...village.roads[18][1][1])
+}
+ui('driveLink').onclick=async()=>{
+ if(!walk?.car)return
+ const [x,z]=pick||mapOrigin(),degrees=(walk.motor.car.a*180/Math.PI)%360
+ const url=new URL(location.href)
+ url.hash='drive/'+x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
+ if(!driveTarget(url.hash)){routeHint.textContent='Точка за межами зони водіння';return}
+ try{
+  await navigator.clipboard.writeText(url.href)
+  routeHint.textContent=pick?'Посилання на вибрану точку скопійовано':'Посилання на місце авто скопійовано'
+ }catch{window.prompt('Скопіюйте посилання на авто',url.href)}
+}
+function mapMode(open){
+ if(!open)ui('photoBox').hidden=true
+ if(open===expanded)return
+ if(open){
+  if(waiting||!village||cabinLoad)return
+  explore();stopStreet();clearCarInput();clearPad()
+  panel.hidden=true;returnToFlight=!paused&&!hit;pause(true)
+  openClimate(false);if(selectedSite)clearHouseSelection()
+  if(!periodBox.hidden)togglePeriod()
+  spanM=miniSpan;recenter(...mapOrigin())
+ }else miniSpan=spanM
+ drag=null;pick=null;miniTouches.clear()
+ streetPick.hidden=!open||!streetGroups.size;streetPick.value=''
+ expanded=open;navUI();radar.hidden=!open;radar.classList.toggle('wide',open)
+ nextMap=nextDriveMap=0
+ if(open){
+  mapCanvas.width=mapCanvas.height=960
+  placeHint();routeMap.showModal()
+ }else{
+  routeMap.close();prev='';last=stepClock=performance.now()
+  if(returnToFlight)pause(false)
+ }
+}
+ui('miniOpen').onclick=ui('mapOpen').onclick=()=>mapMode(true)
 ui('closeMap').onclick=()=>mapMode(false)
+routeMap.oncancel=e=>{e.preventDefault();mapMode(false)}
+routeMap.onkeydown=e=>{
+ if(e.target.tagName==='SELECT'||e.repeat&&e.code==='KeyM')return
+ if(e.code==='KeyM'||e.key==='Escape'){e.preventDefault();e.stopPropagation();mapMode(false)}
+ else if(['+','=','-'].includes(e.key)){e.preventDefault();zoomMap(e.key==='-'?2:.5)}
+}
 function recenter(a,b){
  const limit=1536-spanM/2
  mapX=clamp(a,-limit,limit);mapZ=280+clamp(b-280,-limit,limit);nextMap=0
+ ui('more').disabled=spanM<=48;ui('less').disabled=spanM>=3072
 }
 function zoomMap(k){
- spanM=clamp(spanM*k,96,3072);ui('editPlace').textContent=spanM>192?'Ближче':'Змінити';recenter(pick?pick[0]:mapX,pick?pick[1]:mapZ);archiveLinks()
+ spanM=clamp(spanM*k,48,3072)
+ recenter(pick?pick[0]:mapX,pick?pick[1]:mapZ)
 }
 ui('more').onclick=()=>zoomMap(.5)
 ui('less').onclick=()=>zoomMap(2)
-let miniSpan=910,detached=null,miniKind='',paper=null
-const miniTouches=new Map(),miniBase=ui('miniBase'),miniCache=new Map()
-function miniCenter(){return detached||[X-hx,Z-hz]}
-function viewport(){return expanded?[mapX,mapZ,spanM]:[...miniCenter(),miniSpan]}
+function viewport(){return [mapX,mapZ,spanM]}
 function changeView(x,z,m){
- const width=clamp(m,96,3072),lim=1536-width/2
- if(expanded){spanM=width;recenter(x,z);ui('past').hidden=true;ui('editPlace').textContent=spanM>192?'Ближче':'Змінити'}
- else{miniSpan=width;detached=[clamp(x,-lim,lim),280+clamp(z-280,-lim,lim)]}
- nextMap=0
+ spanM=clamp(m,48,3072);recenter(x,z)
 }
-ui('miniHome').onclick=()=>{detached=null;miniSpan=910;if(expanded)changeView(X-hx,Z-hz,910);nextMap=0}
-function earthURL(){
- const [x,z,m]=viewport()
- return 'https://earth.google.com/web/@'+(49.472+z/111180).toFixed(7)+','+(24.164+x/74100).toFixed(7)+',300a,'+Math.round(m*1.45)+'d,35y,0h,0t,0r'
+ui('miniHome').onclick=()=>{
+ streetPick.value='';pick=null;recenter(...mapOrigin());placeHint()
 }
 miniBase.onchange=()=>{
- const value=miniBase.value
- miniBase.blur()
- if(value==='earth'){miniBase.value=miniKind;window.open(earthURL(),'_blank','noopener,noreferrer');return}
- miniKind=value;paper=null;nextMap=0
- if(miniKind&&miniKind!=='sat'){
+ miniBase.blur();miniKind=miniBase.value;nextMap=nextDriveMap=0
+ if(miniKind&&!paper){
   const img=new Image()
-  img.onload=()=>{if(miniKind===value){paper=img;nextMap=0}}
-  img.onerror=()=>{if(miniKind===value){miniBase.value=miniKind='';nextMap=0}}
-  img.src='layers/'+value+'.webp'
+  img.onload=()=>{paper=img;nextMap=nextDriveMap=0}
+  img.onerror=()=>{if(miniKind){miniBase.value=miniKind='';routeHint.textContent='Не вдалося завантажити знімок';nextMap=0}}
+  img.src='../maps/layers/sat.webp'
  }
 }
 function pointerPair(){
@@ -6659,7 +6726,7 @@ function anchor(moved){
  drag={a,b,m,x,y,d,moved}
 }
 function magnify(start,x,y,k){
- const r=mapCanvas.getBoundingClientRect(),w=clamp(start.m*k,96,3072)
+ const r=mapCanvas.getBoundingClientRect(),w=clamp(start.m*k,48,3072)
  const u=r.left+r.width/2,v=r.top+r.height/2
  changeView(start.a+((start.x-u)*start.m-(x-u)*w)/r.width,start.b-((start.y-v)*start.m-(y-v)*w)/r.height,w)
 }
@@ -6669,7 +6736,7 @@ radar.onwheel=e=>{
  magnify({a,b,m,x,y},x,y,Math.exp(clamp(e.deltaY*(e.deltaMode?.05:.0018),-.6,.6)))
 }
 radar.onpointerdown=e=>{
- if(miniTouches.size>=2)return
+ if(miniTouches.size>=2||e.button!==0)return
  radar.setPointerCapture(e.pointerId)
  miniTouches.set(e.pointerId,[e.clientX,e.clientY]);anchor(miniTouches.size>1)
 }
@@ -6689,10 +6756,7 @@ function endMini(e,cancel){
  if(!expanded){mapMode(true);return}
  const r=mapCanvas.getBoundingClientRect()
  pick=[mapX+((e.clientX-r.left)/r.width-.5)*spanM,mapZ-((e.clientY-r.top)/r.height-.5)*spanM]
- ui('editPlace').disabled=false;ui('go').disabled=false;nextMap=0
- if(spanM>192)zoomMap(.25)
- archiveLinks()
- ui('editPlace').textContent=spanM>192?'Ближче':'Змінити'
+ nextMap=0;placeHint()
 }
 radar.onpointercancel=radar.onlostpointercapture=e=>endMini(e,true)
 radar.onpointerup=e=>endMini(e,false)
@@ -6706,51 +6770,74 @@ function miniPhoto(id,url){
  const im=miniCache.get(id)
  return im.complete&&im.naturalWidth?im:null
 }
-function satellite(cx,cz,span,sx,sy){
- const step=180/8192,dx=step*74100,dz=step*111180
- const a=204.164/step,b=40.528/step
- for(let x=floor(a+(cx-span/2)/dx);x<=floor(a+(cx+span/2)/dx);x++)
- for(let y=floor(b-(cz+span/2)/dz);y<=floor(b-(cz-span/2)/dz);y++){
-  const id='13-'+x+'-'+y
-  if(!included.has(id))continue
-  const im=miniPhoto(id,'sat/'+id+'.jpg')
-  if(im)pen.drawImage(im,sx((x-a)*dx),sy((b-y)*dz),dx*mapCanvas.width/span+1,dz*mapCanvas.width/span+1)
- }
- if(span>1150)return 'EOX · Sentinel-2'
- const {u,v}=photoCenter(-1,4756,[cx,cz]),w=mapCanvas.width
+function satellite(c,cx,cz,span){
+ const w=c.canvas.width,scale=w/span
+ if(paper)c.drawImage(paper,w/2+(-1800-cx)*scale,w/2-(1740-cz)*scale,3600*scale,3600*scale)
+ if(span>1150)return paper?'EOX · Sentinel-2':'Завантаження…'
+ const {u,v}=photoCenter(-1,4756,[cx,cz])
  const kx=33554432/360/74100,ky=33554432/360/111180/Math.cos((49.472+cz/111180)*Math.PI/180)
  let used=false
  for(let x=floor((u-span*kx/2)/256);x<=floor((u+span*kx/2)/256);x++)
  for(let y=floor((v-span*ky/2)/256);y<=floor((v+span*ky/2)/256);y++){
   const id='4756/17/'+y+'/'+x
   const im=miniPhoto(id,'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/'+id)
-  if(im){used=true;pen.drawImage(im,w/2+(256*x-u)*w/span/kx,w/2+(256*y-v)*w/span/ky,256*w/span/kx+1,256*w/span/ky+1)}
+  if(im){used=true;c.drawImage(im,w/2+(256*x-u)*w/span/kx,w/2+(256*y-v)*w/span/ky,256*w/span/kx+1,256*w/span/ky+1)}
  }
- return used?'Esri · 2016–18':'EOX · Sentinel-2'
+ return used?'Esri · 2016–18':paper?'EOX · Sentinel-2':'Завантаження…'
+}
+function blockedSite(x,z){
+ return lakeEdge(x,z)<.1||land?.water?.some(p=>withinRing(p,x,z))
+}
+function relocate(motor,x,z,heading){
+ if(!motor.place(x,z,heading,blockedSite))return false
+ return hypot(motor.car.x-x,motor.car.z-z)>.01?'Авто поруч · точка зайнята':'Готово'
 }
 ui('go').onclick=()=>{
  if(!pick)return
- const [a,b]=pick
- localViews['#yard']=[a,b-26,0,28,-.75]
- history.replaceState(null,'','#yard')
- start()
+ const [a,b]=pick,x=hx+a,z=hz+b
+ if(walk?.car){
+  const w=walk,c=w.motor.car
+  const result=relocate(w.motor,a,b,c.a)
+  if(!result){routeHint.textContent='Тут немає місця для авто. Виберіть іншу точку';return}
+  w.auto=false;w.choice=0;w.turn=0;w.pitch=.135;w.until=0
+  if(result!=='Готово'){w.message=result;w.until=performance.now()+3000}
+  if(w.chase)w.chase=chaseStart(c)
+  driveStep(0)
+ }else if(strolling||walk?.free){
+  if((strolling?solid(x,z):footBlocked(walk,x,z))||blockedSite(a,b)){
+   routeHint.textContent='Точка недоступна. Виберіть вільне місце';return
+  }
+  X=x;Z=z;Y=(strolling?walkSurface(x,z):surface(x,z))+1.68
+  if(walk?.free)Object.assign(walk,{dx:0,dz:0,vertical:0,grounded:true})
+  levelCamera()
+ }else{
+  if(walk)leaveWalk()
+  browse=true;pivotX=x;pivotZ=z;heightBias=0;navRange=clamp(navRange,24,80);placeEye()
+ }
+ mapMode(false)
 }
-ui('mapOn').onchange=()=>{if(!ui('mapOn').checked)mapMode(false);nextMap=0}
+function scaleBar(c,w,span,compact){
+ const metres=[1,2,5,10,20,50,100,200,500,1000].filter(n=>n<=span*.26).pop()||1
+ const x=compact?12:32,y=w-(compact?12:30),length=metres*w/span
+ c.save();c.font='bold '+(compact?25:30)+'px system-ui'
+ c.lineJoin='round';c.beginPath();c.moveTo(x,y-12);c.lineTo(x,y);c.lineTo(x+length,y);c.lineTo(x+length,y-12)
+ c.strokeStyle='#102630';c.lineWidth=compact?8:10;c.stroke();c.strokeText(metres+' м',x,y-19)
+ c.strokeStyle=c.fillStyle='#fff';c.lineWidth=compact?3:5;c.stroke();c.fillText(metres+' м',x,y-19);c.restore()
+}
 function drawMap(now){
  if(now<nextMap)return
- nextMap=now+90
- const x=X-hx,z=Z-hz
- radar.hidden=!ui('mapOn').checked||!landReady||abs(x)>1536||abs(z-280)>1536||waiting
- if(radar.hidden)return
- if(!atlas)drawAtlas()
- if(location.hash==='#yards'&&!openOnce){openOnce=true;mapMode(true)}
+ nextMap=Infinity
+ const [x,z]=mapOrigin()
+ if(landReady&&!atlas)drawAtlas()
  const [cx,cz,span]=viewport(),w=mapCanvas.width,s=w/span
  const sx=a=>w/2+(a-cx)*s,sy=b=>w/2-(b-cz)*s
  pen.fillStyle='#1a302d';pen.fillRect(0,0,w,w)
- pen.drawImage(atlas,sx(-1536),sy(1816),3072*s,3072*s)
- const credit=miniKind==='sat'?satellite(cx,cz,span,sx,sy):''
- if(paper)pen.drawImage(paper,sx(-1800),sy(1740),3600*s,3600*s)
- if(!miniKind&&expanded&&spanM<=768){
+ if(atlas)pen.drawImage(atlas,sx(-1536),sy(1816),3072*s,3072*s)
+ else{
+  pen.save();pen.setTransform(s,0,0,-s,sx(0),sy(0));drawAtlasRoads(pen);pen.restore()
+ }
+ const credit=miniKind?satellite(pen,cx,cz,span):'© OpenStreetMap contributors'
+ if(!miniKind&&landReady&&spanM<=768){
   pen.save();pen.setTransform(s,0,0,-s,sx(0),sy(0))
   function path(p){pen.beginPath();pen.moveTo(...p[0]);for(let j=1;j<p.length;j++)pen.lineTo(...p[j])}
   pen.lineWidth=.52;pen.strokeStyle='#abc29b'
@@ -6825,7 +6912,7 @@ function drawMap(now){
   pen.textAlign='center';pen.textBaseline='middle';pen.lineJoin='round';pen.lineWidth=5
   pen.strokeStyle='#102630';pen.strokeText(text,0,0);pen.fillStyle=color;pen.fillText(text,0,0);pen.restore()
  }
- if(!miniKind&&expanded&&streets&&spanM<=768){
+ if(streets&&spanM<=1400){
   const used=new Set(),labels=[]
   for(const [i,[width,p]] of village.roads.entries()){
    const [,name,bridge]=streets.roads[i]
@@ -6835,60 +6922,34 @@ function drawMap(now){
     const [ax,az]=p[j-1],[bx,bz]=p[j],dx=bx-ax,dz=bz-az
     const t=clamp(((cx-ax)*dx+(cz-az)*dz)/(dx*dx+dz*dz||1),.14,.86)
     const u=sx(ax+t*dx),v=sy(az+t*dz),d=hypot(u-w/2,v-w/2)
-    if(d<dist&&u>85&&v>170&&u<w-85&&v<w-85){
+    if(d<dist&&u>95&&v>70&&u<w-95&&v<w-95){
      let angle=Math.atan2(-dz,dx)
      if(abs(angle)>Math.PI/2)angle+=Math.PI
-     best=[u,v,angle];dist=d
+     best=[u+sin(angle)*56,v-cos(angle)*56,angle];dist=d
     }
    }
    if(!best||labels.some(([x,z])=>hypot(x-best[0],z-best[1])<125))continue
    labels.push(best);used.add(name)
-   caption(bridge?'Міст':name.replace(/вулиця ?/g,''),best[0],best[1]-17,24,best[2],bridge?'#91e4ff':'#fff5d3')
+   caption(bridge?'Міст':name.replace(/вулиця ?/g,''),best[0],best[1],32,best[2],bridge?'#91e4ff':'#fff5d3')
   }
  }
- if(!miniKind&&expanded&&spanM>768){
+ if(spanM>1400){
   for(const [name,a,b,angle] of [['Шкільна',-210,-557,-1.34],['Гайова',510,-236,.15],['Вишнева',-478,473,.38],['Лісна',-95,321,-1.1],['Озерна',-630,822,-1.35],['В. Стуса',-114,972,-.89],['Іловець',18,-709,-1.34],['Барвінок',-777,1585,0]]){
    caption(name,sx(a),sy(b),21,angle)
   }
  }
- if(walk?.tour)drawTourRoute(sx,sy)
- if(!miniKind&&guideOn&&!walk?.tour&&eraTime>=300&&eraTime!==today&&+overlay.value>0){
-  const seen=[]
-  for(const m of [chosenMemory(),...memorySites]){
-   if(!m||!shown(m,dates[slot()]))continue
-   const u=sx(m[2]),v=sy(m[3])
-   if(u<0||u>w||v<0||v>w||seen.some(([x,z])=>hypot(x-u,z-v)<(expanded?70:38)))continue
-   pen.beginPath();pen.arc(u,v,6,0,2*Math.PI);pen.fillStyle='#ffcb66';pen.fill()
-   if(expanded||m===chosenMemory())caption(Huts.schoolTitle(m,dates[slot()]),u,v-19,21,0,'#ffdf9c')
-   seen.push([u,v])
-  }
- }
- if(!miniKind&&guideOn&&!walk?.tour&&(eraTime===today||+overlay.value===0))for(const [name,a,b] of [['Мочило',259,364],['Пам’ятний знак',-45,-45],['Народний дім?',-77,-28],['Стара школа',-127.85,-155.05],['Нова школа',-89,-190],['Церква',226,156],['Стадіон',-338,-678],['Водонапірна вежа',-410,-86]]){
-  const u=sx(a),v=sy(b)
-  pen.beginPath();pen.arc(u,v,7,0,2*Math.PI);pen.fillStyle='#ffbc50';pen.fill()
-  if(expanded||hypot(u-w/2,v-w/2)>46)caption(name,u,v+(name==='Нова школа'?32:-21),expanded?25:23,0,'#ffdc89')
- }
- const story=location.hash.startsWith('#event-')?eventViews[location.hash.slice(7)]:null
- if(!miniKind&&guideOn&&Array.isArray(story)&&story[5]!=='Село загалом'){
-  const [,,a,b,scale,status]=story,exact=(status==='Будівля'||status==='Озеро')
-  pen.save();pen.strokeStyle='#ffe18f';pen.lineWidth=expanded?5:3
-  if(!exact)pen.setLineDash([8,6])
-  pen.beginPath();pen.arc(sx(a),sy(b),exact?Math.max(8,13*s):scale*.29*s,0,Math.PI*2);pen.stroke();pen.restore()
- }
- if(credit)caption(credit,w/2,w-18,expanded?18:21)
- const forward=orient([0,0,-1])
- if(hypot(forward[0],forward[2])>.03)course=Math.atan2(forward[0],forward[2])
+ scaleBar(pen,w,span,false)
+ caption(credit,w*.73,w-37,25)
+ course=walk?.car?walk.motor.car.a:bearing
  pen.save();pen.translate(sx(x),sy(z));pen.rotate(course)
  pen.beginPath();pen.moveTo(0,-23);pen.lineTo(15,16);pen.lineTo(0,9);pen.lineTo(-15,16);pen.closePath()
  pen.lineWidth=5;pen.strokeStyle='#102837';pen.stroke();pen.fillStyle='#53eaff';pen.fill();pen.restore()
  caption('Пн',w-31,26,23)
  if(expanded){
   if(pick){
-   pen.beginPath();pen.arc(sx(pick[0]),sy(pick[1]),span<=192?9:20,0,Math.PI*2)
-   pen.strokeStyle='#082c31';pen.lineWidth=6;pen.stroke();pen.strokeStyle='#88ffda';pen.lineWidth=3;pen.stroke()
+   pen.beginPath();pen.arc(sx(pick[0]),sy(pick[1]),21,0,Math.PI*2)
+   pen.strokeStyle='#082c31';pen.lineWidth=13;pen.stroke();pen.strokeStyle='#ffca64';pen.lineWidth=7;pen.stroke()
   }
-  caption(pick?(spanM>192?'Ще раз торкнись для наближення':browse?'Зміни подвір’я або перейди до точки':'Зміни подвір’я або лети сюди'):'Торкнись подвір’я, щоб наблизити',w/2,w-37,29)
-  caption(Math.round(span)+' м',85,35,26)
  }
 }
 
@@ -7084,7 +7145,7 @@ let renderCabin,cabinLoad
 const pedals=new Map(),carKeys=new Map(Object.entries({
  KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
 }))
-async function startCar(x=pivotX-hx,z=pivotZ-hz){
+async function startCar(x=pivotX-hx,z=pivotZ-hz,heading=bearing,here=false){
  if(cabinLoad||!village||eraTime!==today)return
  if(!renderCabin){
   cabinLoad=true
@@ -7098,7 +7159,7 @@ async function startCar(x=pivotX-hx,z=pivotZ-hz){
    houseTip('Не вдалося завантажити салон. Спробуйте ще раз.')
    return
   }finally{cabinLoad=false}
-  if(strolling||selectedSite||!periodBox.hidden)return
+  if((strolling&&!here)||selectedSite||!periodBox.hidden)return
  }
  if(!village||eraTime!==today)return
  const footprints=[]
@@ -7106,9 +7167,13 @@ async function startCar(x=pivotX-hx,z=pivotZ-hz){
  footprints.push(grpYard)
  const motor=VillageMotor.create({roads:village.roads,metadata:streets?.roads,footprints,
   terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})
- if(!motor.spawn(x,z,bearing))return
+ const result=here?relocate(motor,x,z,heading):motor.spawn(x,z,heading)
+ if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
+ if(strolling)leaveStreet()
  walk={car:true,motor,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
+ if(here&&result!=='Готово'){walk.message=result;walk.until=performance.now()+3000}
  browse=true;recovering=false;resetBody(0);release();clearCarInput();cameraUI(walk);navUI();driveStep(0)
+ await cameraButton.onclick()
 }
 function takeRoad(w){
  if(w.motor.car.overturned||w.motor.car.airTime>.08)return
@@ -7317,12 +7382,12 @@ for(const el of document.querySelectorAll('#drivePanel [data-action]')){
 }
 ui('carHere').onclick=ui('motorStart').onclick=()=>{
  if(!village||waiting)return
- const x=strolling?X:pivotX,z=strolling?Z:pivotZ
- if(strolling)leaveStreet()
+ const [x,z]=mapOrigin(),heading=bearing
+ if(strolling)stopStreet()
  if(selectedSite)clearHouseSelection()
  explore();openClimate(false);clearPad()
  if(!periodBox.hidden)togglePeriod()
- startCar(x-hx,z-hz)
+ startCar(x,z,heading,true)
 }
 ui('carExit').onclick=leaveWalk
 ui('resetCar').onclick=()=>{
@@ -7419,7 +7484,7 @@ function enterFoot(){
  }
  X=x;Z=z;Y=surface(X,Z)+1.68
  walk=w;tilt=.045;resetBody(bearing);recovering=false;pause(false)
- detached=null;nextMap=0;navUI()
+ nextMap=0;navUI()
 }
 function footStep(dt){
  const w=walk
@@ -7512,7 +7577,7 @@ function leaveWalk(){
  if(walk?.free&&location.hash==='#haiova-foot')history.replaceState(null,'','#hranky-kuty')
  clearTour()
  walk=null;fromEye(.56);navUI();prev=''
- if(location.hash.startsWith('#hayova/')||['#drive','#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')
+ if(location.hash.startsWith('#hayova/')||driveTarget(location.hash)||['#drive','#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')
 }
 ui('walkFree').onclick=leaveWalk
 ui('streetTour').onchange=()=>{const j=+ui('streetTour').value;j>=walkPaths.length?launchTour(j-walkPaths.length):walkRoute(j);ui('streetTour').blur?.()}
@@ -7562,14 +7627,15 @@ ui('modePick').onchange=()=>{
  const mode=ui('modePick').value
  ui('modePick').blur()
  if(!expanded&&!waiting){
-  if(mode==='fpv')chooseCamera(false)
+  if(mode==='car')ui('carHere').click()
+  else if(mode==='fpv')chooseCamera(false)
   else{
    if(walk)leaveWalk()
    if(!browse)chooseCamera(true)
    if(mode==='foot')enterFoot()
-   if(mode==='walk'||mode==='car'){
+   if(mode==='walk'){
     if(paused)pause(false)
-    ui(mode==='walk'?'walkHere':'carHere').click()
+    ui('walkHere').click()
    }
   }
  }
@@ -7589,7 +7655,7 @@ function navUI(){
  ui('walkHere').hidden=!village
  ui('explore').hidden=browse||expanded
  ui('gestureHint').hidden=!!walk||!browse||!navTip||expanded
- ui('go').textContent=browse?'До точки':'Летіти сюди'
+ ui('go').textContent=walk?.car?'Перенести авто':'Перейти сюди'
 }
 function levelCamera(){
  q.set([cos(bearing/2),0,-sin(bearing/2),0])
@@ -7619,7 +7685,7 @@ function fromEye(angle){
 }
 function chooseCamera(on){
  if(waiting||expanded||browse===on)return
- if(walk){clearTour();walk=null;if(location.hash.startsWith('#hayova/')||['#drive','#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
+ if(walk){clearTour();walk=null;if(location.hash.startsWith('#hayova/')||driveTarget(location.hash)||['#drive','#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
  fingers.clear();browse=on
  if(!on&&location.hash==='#explore')history.replaceState(null,'','#hranky-kuty')
  if(on)fromEye(max(.64,-(localView()?.[4]||0)))
@@ -9849,7 +9915,7 @@ async function start(){
  }else if(location.hash.startsWith('#hayova/')&&village){
   const [,distance,yaw,pitch]=location.hash.split('/')
   walkRoute(3,clamp(Number(distance)||0,0,295));walk.playing=false;walk.turn=Number(yaw)||0;walk.pitch=.045+clamp(Number(pitch)||0,-1.22,1.23);ui('walkPause').textContent='Іти';walkStep(0)
- }else if(location.hash==='#drive'&&village){startCar(...village.roads[18][1][1])}else if(location.hash==='#stroll'&&village){
+ }else if((location.hash==='#drive'||driveTarget(location.hash))&&village){startDriveLink()}else if(location.hash==='#stroll'&&village){
   walkRoute(0)
   const idx=walk.line.findIndex(p=>p[0]===-710.5)
   walk.at=idx>=0?walk.marks[idx]-28:0;walkStep(0)
@@ -10193,7 +10259,7 @@ async function choosePeriod(index){
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
-if(window.location.hash==='#drive'&&village){explore();queueMicrotask(()=>startCar(...village.roads[18][1][1]))}
+if((location.hash==='#drive'||driveTarget(location.hash))&&village){explore();queueMicrotask(startDriveLink)}
 if(window.location.hash==='#building-church'){
  explore();browse=true
  choosePeriod(workIndex)
@@ -10500,6 +10566,10 @@ ui('doorPlan').addEventListener('pointerup',previewHouse)
 ui('doorAuto').addEventListener('click',previewHouse)
 
 window.onkeydown=e=>{
+ if(expanded)return
+ if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!editCamera&&!choosing&&!document.querySelector('dialog[open]')&&!e.target.closest?.('input,select,textarea,[contenteditable]')){
+  e.preventDefault();mapMode(true);return
+ }
  if(walk?.car)return carKey(e)
  if(editCamera||choosing&&e.key==='Escape'){
   if(e.key==='Escape'){e.preventDefault();if(editCamera)finishBuilder();else clearHouseSelection()}
@@ -10619,7 +10689,9 @@ if(window.location.hash)readCardLink()
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})
 engine.runRenderLoop(()=>{
- try{advanceFlight();loop(performance.now());revealFlight();frameFailures=0
+ try{
+  if(expanded){drawMap(performance.now());return}
+  advanceFlight();loop(performance.now());revealFlight();frameFailures=0
   if(pendingCard?.ready)try{resolveCard()}catch(e){pendingCard=null;console.error(e);houseTip("Не вдалося відкрити картку.")}}
  catch(error){
   console.error(error)

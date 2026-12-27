@@ -102,6 +102,28 @@ globalThis.VillageMotor=(()=>{
    const {R,U,F}=c
    return ground(c.x+w.x*R[0]+w.z*F[0]-cg*U[0],c.z+w.x*R[2]+w.z*F[2]-cg*U[2])
   }
+  // Preserve the chosen heading. A nearby free centre is allowed only if
+  // the exact pose would overlap a building, water or an unsafe slope.
+  function place(x,z,a,blocked=()=>false){
+   const s=sin(a),b=cos(a)
+   function fits(u,v){
+    if(hit(u,v,a)||blocked(u,v))return false
+    const h=ground(u,v)
+    for(const w of wheels){
+     const px=u+w.x*b+w.z*s,pz=v-w.x*s+w.z*b
+     if(blocked(px,pz)||abs(ground(px,pz)-h)>.7)return false
+    }
+    return true
+   }
+   for(let i=0;i<=24;i++){
+    const n=i?max(12,4*i):1
+    for(let j=0;j<n;j++){
+     const t=a+j*2*Math.PI/n,u=x+.25*i*sin(t),v=z+.25*i*cos(t)
+     if(fits(u,v))return park({x:u,z:v,y:ground(u,v),a})
+    }
+   }
+   return false
+  }
   function spawn(x,z,facing){
    let best=Infinity,spot
    for(const e of segments){
@@ -117,7 +139,9 @@ globalThis.VillageMotor=(()=>{
      spot={x:px,z:pz,y:ground(px,pz),a};best=d;break
     }
    }
-   if(!spot)return false
+   return spot?park(spot):false
+  }
+  function park(spot){
    const s=sin(spot.a),b=cos(spot.a)
    Object.assign(car,spot,{R:[b,0,-s],U:[0,1,0],F:[s,0,b],vx:0,vz:0,vy:0,yaw:0,steer:0,
     speed:0,rollRate:0,pitchRate:0,spin:0,wheelRate:0,travel:[0,0,0,0],brake:false,clock:0,crash:0,airTime:0,contacts:4,overturned:false})
@@ -247,7 +271,7 @@ globalThis.VillageMotor=(()=>{
    car.clock+=clamp(delta,0,.18)
    while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
   }
-  return {car,spawn,advance,ground,contact,hit,cg,laneOffset}
+  return {car,spawn,place,advance,ground,contact,hit,cg,laneOffset}
  }
  return {create}
 })()
