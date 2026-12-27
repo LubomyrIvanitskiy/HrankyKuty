@@ -676,6 +676,12 @@ float microLight(vec3 n,float strength){
 }
 #endif
 uniform vec4 map0,map1,map2;
+// Project onto a gently curved cloud layer. A hard lower bound on elevation
+// repeats one strip of cloud all the way down to the horizon.
+vec2 cloudCoords(vec3 d){
+ float h=max(0.,d.y);
+ return d.xz*(2./(h+sqrt(h*h+.004)));
+}
 vec3 skyRadiance(vec3 d){
  vec3 base=mix(vec3(.8,.866,.9),vec3(.17,.445,.755),pow(clamp(d.y*1.3,0.,1.),.66));
 #ifdef DETAIL_MAPS
@@ -992,7 +998,7 @@ if(finishKind<-.9){
  if(sky>.5){
  col=mix(haze,skyRadiance(d),smoothstep(-.03,pastPass>.5?.2:.13,d.y));
  if(pastPass>.5){
-  vec2 cloudUV=d.xz/max(.075,d.y)*.008;
+  vec2 cloudUV=cloudCoords(d)*.008;
   float cloud=texture2D(grain,cloudUV).g*.65+texture2D(grain,cloudUV*2.3).r*.23+texture2D(grain,cloudUV*5.).b*.12;
   col=mix(col,vec3(.97,.951,.919),.27*smoothstep(.48,.78,cloud)*smoothstep(.035,.25,d.y));
  }
@@ -1356,8 +1362,10 @@ void main(){
   c=mix(c,mix(vec3(.99,.525,.285),vec3(.235,.247,.465),high),warm*.65);
   c+=glow*vec3(1.,.525,.21)*(.36*pow(toward,13.)+1.3*exp(-190.*solarDistance*solarDistance));
   if(overcast>.5){
-   vec2 uv=d.xz/max(.09,d.y)*.012;
+   vec2 uv=cloudCoords(d)*.012;
    float cloud=texture2D(grain,uv).g*.67+texture2D(grain,uv*2.7).r*.33;
+   // Atmospheric haze erases contrast before the cloud layer meets the land.
+   cloud=mix(.5,cloud,smoothstep(.025,.195,d.y));
    c=mix(c,horizon*(.64+.44*cloud),weather==2.?1.:.92);
   }
   c=mix(horizon,c,smoothstep(-.01,.145,d.y));
