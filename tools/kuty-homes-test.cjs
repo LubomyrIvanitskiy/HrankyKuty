@@ -292,3 +292,12 @@ console.log('Haiova brick fence and separate garage and yard entrances OK')
  check(fence)
 }
 console.log('Haiova panorama, separate garage, tracks and courtyard gate OK')
+
+{
+ const openings=[]
+ const ctx={index:295,i:2,distance:10,base:0,top:3.5,ground:()=>0,at:(t,d)=>[10*t,d],
+  opening:(kind,t)=>openings.push([kind,t]),finishOpening(){},face(){},solid(){},post(){}}
+ assert.equal(KutyHomes.panoramaWall(ctx),true)
+ assert.deepEqual(openings,[['window',.29],['window',.834],['door',.625]])
+ assert.ok(!KutyHomes.panoramaWall({...ctx,i:1}))
+}

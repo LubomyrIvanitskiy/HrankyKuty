@@ -33,7 +33,7 @@ const kutySurvey={"402":[[174,64,85],[239,215,148],1,"Довга жовта ха
 "422":[[119,73,81],[238,229,225],2,"Світлий високий фасад з темним нижнім прорізом біля прямого заїзду"],
 "345":[[103,99,104],[212,207,204],null,"Сірий щипець на осі заїзду праворуч від двоповерхової хати"],
 "464":[[170,69,67],[226,209,195],null,"Окрема висока хата з червоним дахом у глибині саду"],
-"295":[[167,96,78],[209,176,149],1,"Ліва з двох сусідніх рудих покрівель при дорозі"],
+"295":[[167,96,78],[222,213,196],1,"Ліва з двох рудих покрівель. Дерев’яний фронтон і димар. Прорізи приблизні за кадром 01:00."],
 "806":[[179,92,64],[228,219,202],null,"Правий з пари дахів, рудіший і ширший"],
 "926":[[121,110,105],null,null,"Ймовірний сірий схил позаду правої рудої покрівлі"],
 "576":[[117,105,99],null,null,"Вузький торець за парою рудих дахів поблизу світлого фронтону"],
@@ -6120,7 +6120,22 @@ function buildVillage(only=-1,source=false){
     continue
    }
    const scale=edit?.shape==='flat'||(fiveStoreyBlocks.has(index)&&mode==='auto')?0:index===425?.51:index===184?.205:index===175?.45:index===932?.92:index===400?.73:min(type===2?.61:.62,(type===1?3.4:4.55)/max(.01,...nodes.map(t=>t[2])))
-   if(index!==425&&index!==175&&index!==184&&index!==658&&index!==932&&index!==400&&!court&&!type&&!utility&&nodes.length>form[0]&&q>.19){
+   if(index===295&&!edit&&fitted){
+    const stack=mix(nodes[4],nodes[5],.53),h=top+.05+nodes[4][2]*scale
+    post(stack,.24,h-.53,h+.85,[.44,.237,.159])
+    post(stack,.305,h+.85,h+.99,[.36,.208,.153])
+    post(stack,.196,h+.99,h+1.01,[.121,.105,.093])
+    // Raised lower edges of the old clay tiles on the street slope.
+    smallFace=true
+    for(let row=0;row<14;row++){
+     const t=row/14,u=t+.012
+     const a=mix(nodes[2],nodes[5],t),b=mix(nodes[3],nodes[4],t)
+     const c=mix(nodes[2],nodes[5],u),d=mix(nodes[3],nodes[4],u)
+     for(const [pt,r] of [[a,t],[b,t],[c,u],[c,u],[b,t],[d,u]])
+      point(pt,top+.067+r*(h-top-.05),roof,.67)
+    }
+    smallFace=false
+   }else if(index!==425&&index!==175&&index!==184&&index!==658&&index!==932&&index!==400&&!court&&!type&&!utility&&nodes.length>form[0]&&q>.19){
     const peak=nodes.slice(form[0]).reduce((a,b)=>b[2]>a[2]?b:a).slice()
     const h=top+.05+peak[2]*scale
     if(fitted){
@@ -6135,9 +6150,9 @@ function buildVillage(only=-1,source=false){
    for(let j=0;j<tri.length;j+=3){
     const a=nodes[tri[j]],b=nodes[tri[j+1]],c=nodes[tri[j+2]]
     if(fitted&&style==='gable'&&j>=12){
-     if(index===482||index===400||index===669){
+     if(index===482||index===400||index===669||index===295&&!edit){
       for(let k=0;k<23;k++){
-       const col=index===669?[.48,.49,.485]:index===482?[.33,.62,.566]:[.34,.29,.25],shade=.74+.26*hash(k,index)
+       const col=index===295?[.456,.394,.334]:index===669?[.48,.49,.485]:index===482?[.33,.62,.566]:[.34,.29,.25],shade=.74+.26*hash(k,index)
        const e=t=>mix(a,b,t),peak=t=>top+.05+c[2]*scale*(1-abs(2*t-1))
        const u=k/23,w=(k+1)/23
        for(const [t,y] of [[u,top],[w,top],[w,peak(w)],[u,top],[w,peak(w)],[u,peak(u)]])point(e(t),y,col,shade)

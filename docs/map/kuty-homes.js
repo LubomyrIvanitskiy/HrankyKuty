@@ -565,7 +565,7 @@ globalThis.KutyHomes=(()=>{
   }
  }
  function westData(data){
-  const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[165,100,82],806:[179,92,70],551:[134,124,120],891:[96,112,116],386:[68,91,101]}
+  const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[147,97,76],806:[179,92,70],551:[134,124,120],891:[96,112,116],386:[68,91,101]}
   for(const [id,rgb] of Object.entries(colors))data.roofRGB[id]=rgb
   data.localFloors[464]=1
   data.observations[464]=[data.observations[464],'Один поверх під червоним дахом, вхід по центру під мансардним балконом. Форма ґанку орієнтовна.'].filter(Boolean).join(' • ')
@@ -580,6 +580,33 @@ globalThis.KutyHomes=(()=>{
   data.observations[422]+=' • Збільшення панорами Гайової. Гараж у цоколі ліворуч, окремий заїзд праворуч підтверджено.'
  }
  function westWall({index,i,at,base,top,bottom,distance,face,solid,post,point,ground,opening,finishOpening,l,roof}){
+  // 39133–35, final frame. Older tiled building beside the long drive.
+  if(index===295&&i===2){
+   const wood=[.26,.207,.175],lime=[.876,.843,.775],trim=[.51,.433,.351]
+   const panel=(t,r,d,y,k,c)=>face(at(t-r/distance,d),at(t+r/distance,d),y,k,c,l)
+   panel(.5,distance/2,.044,base+.42,top-.14,lime)
+   panel(.5,distance/2,.091,top-.16,top+.04,wood)
+   for(const t of [.018,.982])post(at(t,.125),.046,ground(at(t,.125)),top,trim)
+   // Small dark timber-framed openings either side of the entrance.
+   for(const t of [.29,.834]){
+    const r=t<.5?.51:.42,y=base+1.27
+    opening('window',t,r,y,y+1.13)
+    panel(t,r+.08,.09,y-.08,y+1.21,wood)
+    panel(t,r,.11,y,y+1.13,[.163,.165,.158])
+    panel(t,.025,.13,y,y+1.13,trim)
+    panel(t,r,.14,y+.75,y+.8,trim)
+    panel(t,r+.12,.16,y-.11,y-.04,trim)
+    finishOpening()
+   }
+   const t=.625,y=ground(at(t,.36))+.16
+   opening('door',t,.56,y,y+2.22)
+   panel(t,.64,.092,y,y+2.31,wood)
+   for(let j=0;j<8;j++)panel(t+(j-3.5)*.14/distance,.067,.115,y,y+2.2,shade(wood,.62+.05*(j%3)))
+   panel(t-.38/distance,.063,.14,y+.96,y+1.03,trim)
+   solid(at(t-.68/distance,.34),at(t+.68/distance,.34),.32,y-.38,y,trim)
+   finishOpening()
+   return true
+  }
   const garage=index===422&&i===3||index===891&&i===3
   const front=index===551&&i===0
   const dormer=index===386&&i===0||index===464&&i===2
