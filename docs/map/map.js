@@ -7086,7 +7086,7 @@ function driveStep(dt){
   w.pitch=.135+(w.pitch-.135)*Math.exp(-dt*5)
  }
  X=hx+car.x-.32*cos(car.a);Z=hz+car.z+.32*sin(car.a)
- Y=car.y+1.155+car.crash*.052*sin(performance.now()*.065)
+ Y=car.y+1.19+car.crash*.052*sin(performance.now()*.065)
  bearing=car.a+w.turn;tilt=w.pitch-car.pitch*cos(w.turn)-car.roll*sin(w.turn);levelCamera()
  const speed=Math.round(abs(car.speed)*3.6)
  const label=performance.now()<w.until?w.message:car.label||'На дорозі'

@@ -31,7 +31,7 @@ export async function createCabin(engine,BAB,g,restore){
   return mat3(k, v.z,-v.y, -v.z,k,v.x, v.y,-v.x,k)+h*mat3(axis*axis.x,axis*axis.y,axis*axis.z);
  }
  void main(){
-  vec3 q=p,N=n;
+  vec3 q=p,N=normalize(n);
   part=c.w;tex=uv;
   if(part==1.){
    vec3 hub=vec3(-.38,-.012405,.8231);
@@ -41,11 +41,14 @@ export async function createCabin(engine,BAB,g,restore){
    vec3 hub=vec3(-.38+(part==2.?0.:part==3.?-.13:.13),part==2.?.308:.313,.778);
    q=hub+rotation(part==2.?pose.w:part==3.?1.17:.8,vec3(0.,.984,-.177))*(q-hub);
   }else if(part==5.||part==6.)q.y+=.045*(part==5.?pedals.x:pedals.y);
-  vec3 eye=vec3(-.38,-.55,1.155);
+  bool mirror=part==7.||(abs(q.x)<.105&&q.y>.12&&q.y<.18&&q.z>1.15&&q.z<1.324);
+  if(mirror){q.z+=.152;q.x-=.176;}
+  else q.z+=max(q.z-1.02,0.)*.49;
+  vec3 eye=vec3(-.38,-.50,1.19);
   vec3 V=normalize(eye-q);
   float gloss=part==11.?.7:part==1.?.26:.1;
   float light=.36+.38*max(N.z,0.)+.34*max(dot(N,sun),0.);
-  float rim=pow(1.-abs(dot(N,V)),3.);
+  float rim=pow(max(0.,1.-abs(dot(N,V))),3.);
   tint=(c.rgb*light+gloss*(rim*.55+pow(max(dot(reflect(-sun,N),V),0.),22.)))*lens.z;
   if(part>=2.&&part<=4.)tint=c.rgb;
   q=(q-eye).xzy;
@@ -86,7 +89,7 @@ export async function createCabin(engine,BAB,g,restore){
    const width=Math.min(256,w),height=Math.min(72,h)
    draw(width,height)
    g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,rear)
-   g.copyTexImage2D(g.TEXTURE_2D,0,g.RGBA,0,0,width,height,0)
+   g.copyTexImage2D(g.TEXTURE_2D,0,g.RGB,0,0,width,height,0)
   },
   draw(car,turn,pitch,lx,ly,light,sun){
    engine.clear(null,false,true,false);engine.enableEffect(fx)

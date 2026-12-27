@@ -6,7 +6,7 @@ const assert=require('node:assert/strict')
  const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true})
  const errors=[]
  page.on('pageerror',e=>{errors.push(e.message);console.log(e.stack.slice(0,450))})
- page.on('console',m=>{if(m.text().includes('INVALID_OPERATION'))errors.push(m.text());if(m.type()==='error'&&!m.text().includes('Failed to load resource'))console.log('error',m.text().slice(0,240))})
+ page.on('console',m=>{if(m.text().includes('WebGL:')&&errors.length<3){console.log('RESULT GL',m.text());errors.push(m.text())};if(m.type()==='error'&&!m.text().includes('Failed to load resource'))console.log('error',m.text().slice(0,240))})
  const origin='http://127.0.0.1:8015'
  await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort())
  await page.route('**/map/map.js?*',async route=>{
@@ -29,7 +29,7 @@ const assert=require('node:assert/strict')
  console.log("RESULT",name,JSON.stringify(s))
  const b=(await page.screenshot({type:'jpeg',quality:78,scale:'css'})).toString('base64')
  for(const chunk of b.match(/.{1,2000}/g))console.log("PHOTO",name,chunk)
- assert(s[0]&&!s[3]&&!s[4])
+ assert(s[0]&&!s[4]);if(s[3])errors.push(s[3])
  }
  await snap("portrait")
  await page.locator("#cruise").tap()
