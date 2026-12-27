@@ -96,13 +96,21 @@ export async function watchModels(update){
 }
 function compare(root,base,proposal){
  const pair=document.createElement('div');pair.className='pair'
- const views=[base,proposal].map((plan,i)=>{
+ const views=[]
+ root.append(pair)
+ const observer=new MutationObserver(()=>{
+  if(!pair.isConnected){
+   observer.disconnect()
+   for(const view of views)view.draw.dispose()
+  }
+ })
+ observer.observe(document.body,{childList:true,subtree:true})
+ for(const [i,plan] of [base,proposal].entries()){
   const fig=document.createElement('div'),canvas=document.createElement('canvas')
   fig.textContent=i?'Запропонована':'Базова з заявки'
   fig.append(canvas);pair.append(fig)
-  return {canvas,faces:HouseGeometry.mesh(plan),draw:previewer(canvas)}
- })
- root.append(pair)
+  views.push({canvas,faces:HouseGeometry.mesh(plan),draw:previewer(canvas)})
+ }
  let az=.6,tilt=.48,zoom=1
  function draw(){for(const v of views)v.draw(v.faces,az,tilt,zoom,0,0)}
  for(const {canvas} of views){

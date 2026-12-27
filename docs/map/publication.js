@@ -185,7 +185,7 @@ function preview(row,key,status,trigger){
 }
 window.FamilyPublication={open,close,offer}
 
-import {reviewModels} from './models.js?v=2'
+import {reviewModels} from './models.js?v=3'
 async function review(){
  const {D,A,db,auth}=await connect(),root=$('requests'),note=$('reviewNote'),login=$('reviewLogin')
  let unsubscribe,version=0
