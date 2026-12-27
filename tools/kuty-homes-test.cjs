@@ -319,14 +319,18 @@ console.log('Haiova panorama, separate garage, tracks and courtyard gate OK')
 {
  const openings=[],steps=[]
  const ctx={index:295,i:2,distance:10,base:0,top:3.5,ground:()=>0,at:(t,d)=>[10*t,d],
-  opening:(kind,t,r,y)=>openings.push([kind,t,y]),finishOpening(){},face(){},solid:(a,b,r,low,y)=>steps.push({a,b,r,y}),post(){}}
+  opening:(kind,t,r,y)=>openings.push([kind,t,y]),finishOpening(){},face(){},solid:(a,b,r,low,y)=>steps.push({a,b,r,low,y}),post(){}}
  assert.equal(KutyHomes.panoramaWall(ctx),true)
  assert.deepEqual(openings.map(o=>o.slice(0,2)),[['window',.29],['window',.834],['door',.625]])
  assert.equal(steps.length,4)
  assert.equal(steps[0].y,openings[2][2])
  for(const [j,step] of steps.entries()){
   assert.ok(Math.abs(step.y-(4-j)*.17)<1e-8)
-  if(j)assert.ok(Math.abs(step.a[1]-step.r-steps[j-1].a[1]-steps[j-1].r)<1e-8)
+  assert.ok(Math.abs(step.a[1]-step.r-.02)<1e-8)
+  assert.ok(Math.abs(step.a[1]+step.r-(.94+.31*j))<1e-8)
+  assert.ok(Math.abs(step.a[0]-(6.25-.81-.31*j))<1e-8)
+  assert.ok(Math.abs(step.b[0]-(6.25+.81+.31*j))<1e-8)
+  if(j)assert.equal(step.y,steps[j-1].low)
  }
  assert.ok(!KutyHomes.panoramaWall({...ctx,i:1}))
 }

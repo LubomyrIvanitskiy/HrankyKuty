@@ -789,20 +789,21 @@ globalThis.KutyHomes=(()=>{
     finishOpening()
    }
    // The fence hides the lower treads. Estimate four rises from the yard.
-   const t=.625,half=.81/distance,depth=.31,landing=.94
+   const t=.625,depth=.31,landing=.94,half=j=>(.81+j*depth)/distance
    const toe=landing+3*depth
-   const grade=d=>Math.max(ground(at(t-half,d)),ground(at(t+half,d)))
-   const foot=grade(toe),y=Math.min(top-2.49,Math.max(foot+.68,grade(.15)+.42))
+   const grade=(d,r)=>Math.max(ground(at(t-r,d)),ground(at(t+r,d)))
+   const foot=grade(toe,half(3)),y=Math.min(top-2.49,Math.max(foot+.68,grade(.15,half(0))+.42))
    const rise=(y-foot)/4
    opening('door',t,.56,y,y+2.22)
    panel(t,.64,.092,y,y+2.31,wood)
    for(let j=0;j<8;j++)panel(t+(j-3.5)*.14/distance,.067,.115,y,y+2.2,shade(wood,.62+.05*(j%3)))
    panel(t-.38/distance,.063,.14,y+.96,y+1.03,trim)
    const concrete=[.62,.593,.55]
+   // 39142. Each tread wraps the front and both sides of the landing.
    for(let j=0;j<4;j++){
-    const front=landing+j*depth,back=j?front-depth:.02,d=(front+back)/2
-    const low=Math.min(ground(at(t-half,d)),ground(at(t+half,d)),foot)-.32
-    solid(at(t-half,d),at(t+half,d),(front-back)/2,low,y-j*rise,concrete)
+    const front=landing+j*depth,back=.02,d=(front+back)/2,r=half(j)
+    const low=j===3?bottom:y-(j+1)*rise
+    solid(at(t-r,d),at(t+r,d),(front-back)/2,low,y-j*rise,concrete)
    }
    finishOpening()
    return true
