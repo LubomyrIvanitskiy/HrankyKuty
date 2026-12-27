@@ -742,8 +742,8 @@ globalThis.KutyHomes=(()=>{
   if(data.forms[554]?.[0]===6){
    const [a,b,c]=data.forms[554][1]
    const d=[c[0]+a[0]-b[0],c[1]+a[1]-b[1],0]
-   data.forms[554]=pitchedRoof([4,[a,b,c,d]],0,'hip')
-   data.pitches[554]=[0,'hip',1]
+   data.forms[554]=pitchedRoof([4,[a,b,c,d]],0,'gable')
+   data.pitches[554]=[0,'gable',1]
    delete data.wings[554]
   }
  }
@@ -1251,18 +1251,45 @@ globalThis.KutyHomes=(()=>{
  const greenEntry=.38,greenDepth=1.49
  let greenLanding
  const orchardEntry=.5,orchardDepth=1.75
- // Continue the street-facing hip plane directly over the right-hand flight.
- function orchardRoof({at,base,top,v,roof}){
-  const {len,quad}=frame(at(0,0),at(1,0),base,v)
-  const x=len*orchardEntry,left=x-1.62,right=x+3.29
-  const pt=(x,d,h=0)=>[x,top-base+.05-.62*d+h,-d]
-  const edge=orchardDepth+.14
-  quad(pt(left,0),pt(right,0),pt(right,edge),pt(left,edge),roof,v,2)
-  quad(pt(left,0,-.12),pt(right,0,-.12),pt(right,edge,-.12),pt(left,edge,-.12),felt)
-  for(const x of [left,right])quad(pt(x,0),pt(x,edge),pt(x,edge,-.12),pt(x,0,-.12),roof)
-  quad(pt(left,edge),pt(right,edge),pt(right,edge,-.12),pt(left,edge,-.12),roof)
+ // 39156. One continuous street slope, including the covered stairs.
+ function orchardGable(outline,top,v,near,roof,walls){
+  const [a,,c,d]=outline
+  const {u,w}=frame(c,d,0)
+  const depth=(a[1]-d[1])*u-(a[0]-d[0])*w
+  const skew=((a[0]-d[0])*u+(a[1]-d[1])*w)/depth
+  const {len,tri,quad,box,bar}=frame(c,d,top+.05,v,skew)
+  const mid=depth/2,pitch=.62,over=.36
+  const left=len*orchardEntry-1.62,right=len*orchardEntry+3.29
+  const edge=-orchardDepth-.14
+  const pt=(x,z,h=0)=>[x,(mid-Math.abs(z-mid))*pitch+h,z]
+  const rim=(x,z,X,Z)=>quad(pt(x,z),pt(X,Z),pt(X,Z,-.12),pt(x,z,-.12),felt)
+  for(const x of [0,len]){
+   tri(pt(x,0),pt(x,mid),pt(x,depth),walls)
+   const outer=x?len+over:-over
+   rim(outer,-over,outer,mid)
+   rim(outer,mid,outer,depth+over)
+  }
+  for(const back of [false,true]){
+   const tint=shade(roof,back?.82:1)
+   const spans=back?[[-over,len+over,depth+over]]:[[-over,left,-over],[left,right,edge],[right,len+over,-over]]
+   for(const [l,r,z] of spans){
+    quad(pt(l,z),pt(r,z),pt(r,mid),pt(l,mid),tint,v,2)
+    quad(pt(l,z,-.12),pt(r,z,-.12),pt(r,mid,-.12),pt(l,mid,-.12),felt)
+    rim(l,z,r,z)
+   }
+   for(let j=1;j<=24;j++){
+    const row=back?depth+.32-j*.32:.32*j-1.92
+    if(back?row<=mid:row>=mid)break
+    const [l,r]=row< -over?[left,right]:[-over,len+over]
+    quad(pt(l,row,.014),pt(r,row,.014),pt(r,row+.027,.014),pt(l,row+.027,.014),shade(tint,.83),near,2)
+   }
+  }
+  for(const x of [left,right])rim(x,edge,x,-over)
+  bar(pt(-over,mid),pt(len+over,mid),.085,shade(roof,.84))
+  const y=mid*pitch
+  box(len*.44,mid,.2,.2,y-.32,y+.71,[.48,.31,.23])
+  box(len*.44,mid,.25,.25,y+.71,y+.81,stone)
  }
-
  let orchardWalk
  function panorama(data){
   const green=data.forms[806]?.[1]
@@ -1310,7 +1337,6 @@ globalThis.KutyHomes=(()=>{
    opening('door',orchardEntry,.58,.06,2.44)
    palePorch(at(0,0),at(1,0),base,bottom,v,closeFaces,1,orchardEntry,rise,orchardDepth)
    finishOpening()
-   orchardRoof(ctx)
    return true
   }
   return westWall(ctx)||yellowWall(ctx)||middleWall(ctx)||eastWall(ctx)
@@ -1825,5 +1851,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {orchardGable,filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()

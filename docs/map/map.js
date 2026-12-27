@@ -6055,6 +6055,11 @@ function buildVillage(only=-1,source=false){
    }
   }
   smallFace=false
+  if(index===554&&!edit&&form&&window.KutyHomes?.orchardGable){
+   previousHouse.customPlan=true
+   KutyHomes.orchardGable(outline,top,v,closeFaces,roof,walls)
+   continue
+  }
   const court=village.courtyards?.[index]
   if(court)for(let j=0;j<court.length;j++){
    const a=court[j],b=court[(j+1)%court.length]

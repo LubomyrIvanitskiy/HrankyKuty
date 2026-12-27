@@ -413,7 +413,7 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.equal(n,4)
  assert.equal(roof.length,6)
  assert.equal(data.wings[554],undefined)
- assert.deepEqual(data.pitches[554],[0,'hip',1])
+ assert.deepEqual(data.pitches[554],[0,'gable',1])
  const front=roof.slice(2,4)
  assert.ok(Math.abs(gap(...front)-gap(facade[0],facade[1]))<1e-6)
  const courts={doors:{554:2},offsets:{554:.5},footways:{554:0},pads:[[3,0,[]]]}
@@ -428,7 +428,17 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
   opening:(kind,x)=>{if(kind==='door')doors.push(x)},v,closeFaces,l:1})
  check(v);check(closeFaces)
  assert.deepEqual(doors,[t])
- assert.ok(v.some((x,i)=>i%7===0&&v[i+6]===2&&x>t*d+3.08&&v[i+2]<-1.75))
+ const tiles=[],rows=[]
+ KutyHomes.orchardGable([[d,10],[0,10],[0,0],[d,0]],3.5,tiles,rows,[.7,.42,.33],[.8,.8,.7])
+ check(tiles);check(rows)
+ const roofPoints=[]
+ for(let i=0;i<tiles.length;i+=7)if(tiles[i+6]===2){
+  const [x,y,z]=tiles.slice(i,i+3)
+  assert.ok(Math.abs(y-3.55-.62*(5-Math.abs(z-5)))<1e-6)
+  roofPoints.push([x,z])
+ }
+ assert.ok(roofPoints.some(([x,z])=>x>t*d+3.08&&z< -1.75))
+ for(const side of [-1,1])assert.ok(roofPoints.some(([x,z])=>z===5&&side*(x-d/2)>d/2))
  assert.ok(v.some((x,i)=>i%7===0&&v[i+3]===.242&&v[i+2]<-1.75))
  assert.ok(v.some((x,i)=>i%7===0&&x>t*d+3&&v[i+1]<-.6))
 }
