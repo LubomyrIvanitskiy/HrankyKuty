@@ -1315,6 +1315,15 @@ float sunlight(){
 
 uniform vec4 vehiclePos,vehicleDir;
 void main(){
+ // Crop strips only. Keep the line of sight clear when orbiting a car.
+ if(objects>1.5&&objects<2.5&&vehiclePos.w==1.&&
+    (abs(color.a-1.125)<.001||abs(color.a+8.)<.01)){
+  vec2 toCar=vehiclePos.xz;
+  float t=clamp(dot(ray.xz,toCar)/max(.001,dot(toCar,toCar)),0.,1.);
+  vec2 sideGap=ray.xz-t*toCar;
+  float width=mix(.42,1.48,t);
+  if(dot(sideGap,sideGap)<width*width)discard;
+ }
  renderVillage();
  if(vehiclePos.w>.5&&sky<.5){
   vec3 p=ray-vehiclePos.xyz;
@@ -3119,12 +3128,28 @@ function detailBlock(items){
        v.push(a[0],(e?b:y)-.08+r*H,a[1],e+.19*(side+1),.005+r*.488,(.59+.36*r+.14*q)*(side>0?1:.86),-8)
       }
      }
-    }else for(let m=0;m<6;m++){
-     const a=pos(j+m/6,0),h=level(a),f=.68+.25*hash(a[0],a[1])
-     for(const k of [-1,1])for(const r of [0,.34,.68]){
-      const c=[.29,.46,.12]
-      vert(a,h+r*H,c,.65);vert(pos(j+m/6+.06,k*.09),h+(r+.13)*H,c,.9)
-      vert(pos(j+m/6,k*.49),h+(r+.28)*H*f,c,1.24)
+    }else{
+     // Low sampler count: connected stems and folded blades, at most 36
+     // triangles per strip (the same budget as the old loose triangles).
+     const count=tall?3:4
+     for(let m=0;m<count;m++){
+      const seed=hash(floor(x*31)+m,floor(z*31)+j*7)
+      const a=pos(j+(m+.25+.5*seed)/count,(seed-.5)*.13)
+      const y0=level(a),height=H*(.74+.24*seed)
+      const leaf=(u,y,w,l)=>v.push(a[0]+u,y0+y,a[1]+w,.29*l,.44*l,.12*l,1.125)
+      const radius=tall?.032:.021
+      for(const [u,w] of [[radius,0],[0,radius]]){
+       leaf(-u,-.105,-w,.43);leaf(u,-.105,w,.58);leaf(0,height,0,1.17)
+      }
+      for(let k=0;k<(tall?5:3);k++){
+       const angle=seed*6.28+k*2.65,u=cos(angle),w=sin(angle)
+       const h=height*(.16+k*(tall?.15:.21)),reach=(tall?.49:.27)*(1-.08*k)
+       const width=tall?.045:.051,crest=h+reach*.47
+       const left=()=>leaf(u*reach*.47-w*width,crest,w*reach*.47+u*width,.87)
+       const right=()=>leaf(u*reach*.47+w*width,crest,w*reach*.47-u*width,1.04)
+       leaf(0,h,0,.59);left();right()
+       left();right();leaf(u*reach,h+reach*(.14+.21*seed),w*reach,1.13)
+      }
      }
     }
    }
