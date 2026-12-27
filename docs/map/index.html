@@ -111,7 +111,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script>document.write('<script defer onerror="mapFailed()" src="'+(classic?'babylon.js':'map-gl.js?v=1')+'"><\/script>')</script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata25"></script><script defer src="plan-bridge.js?v=hata25"></script><script defer onerror="mapFailed()" src="map.js?v=inside24"></script><link rel="stylesheet" href="houses.css?v=inside24"></head>
+<script>document.write('<script defer onerror="mapFailed()" src="'+(classic?'babylon.js':'map-gl.js?v=1')+'"><\/script>')</script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata25"></script><script defer src="plan-bridge.js?v=hata25"></script><script defer onerror="mapFailed()" src="map.js?v=info26"></script><link rel="stylesheet" href="houses.css?v=info26"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -138,9 +138,22 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 </label>
 </div></div>
 <div id="houseTools"><button id="cottageStatus" hidden aria-live="polite"></button>
-<button id="editHouse" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button><a id="churchDoor" href="church.html" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
+<dialog id="houseCard" aria-labelledby="cardName">
+<header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
+<main><canvas id="cardMap" width="720" height="280" aria-label="Розташування серед сусідніх будівель"></canvas><p id="cardStats"></p><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button></div><div id="cardPast"></div>
+<div id="houseHistory" style="margin:14px 0"></div><p id="cardInfo" style="margin-top:9px"></p>
+<details><summary>＋ Додати запис</summary><form id="cardForm">
+<div class="actions"><select id="cardKind" aria-label="Тип запису"><option>Нотатка</option><option>Історія</option><option>Фото</option><option>Документ</option><option>Аудіо</option></select><input id="cardDate" aria-label="Дата або рік" placeholder="Рік або дата" maxlength="40"></div>
+<input type="url" id="sourceURL" aria-label="Посилання на джерело" placeholder="Посилання на джерело (за бажанням)" maxlength="1500"><textarea id="cardText" rows="3" placeholder="Що відомо про цей будинок?" maxlength="6000"></textarea>
+<label>Фото, аудіо або документи<input type="file" id="cardFiles" multiple accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.odt"></label>
+<button class="mint" id="cardSave">Зберегти у себе</button>
+</form></details>
+<small>Записи й правки видно тільки в цьому браузері. Очищення даних сайту видалить їх.</small>
+<div id="modelOffer" style="margin:10px 0"></div><p id="cardStatus" role="status"></p>
+<div id="cardList"></div>
+</main></dialog><button hidden id="houseInfo" aria-label="Картка будівлі">ⓘ</button><button id="editHouse" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button><a id="churchDoor" href="church.html?v=26" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
 </div>
-<a id="churchWalk" href="church.html" hidden>Увійти в церкву →</a><div id="houseStatus" role="status" hidden></div>
+<a id="churchWalk" href="church.html?v=26" hidden>Увійти в церкву →</a><div id="houseStatus" role="status" hidden></div>
 <section id="builder" hidden role="dialog" aria-labelledby="edTitle">
 <div class="edrow"><strong id="edTitle">Редагувати хату</strong><button id="dismiss" aria-label="Закрити без збереження">✕</button></div>
 <div id="editScroll">
@@ -158,20 +171,7 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 </div>
 <div class="edrow"><p id="storageMsg"></p><button id="saveEdit">Зберегти</button></div>
 </section>
-<div hidden inert id="legacy"><dialog id="houseCard" aria-labelledby="cardName">
-<header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
-<main><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button><button id="cardPast">Архів знімків</button></div>
-<div id="houseHistory" style="margin:14px 0"></div><p id="cardInfo" style="margin-top:9px"></p>
-<form id="cardForm">
-<div class="actions"><select id="cardKind" aria-label="Тип запису"><option>Нотатка</option><option>Історія</option><option>Фото</option><option>Документ</option><option>Аудіо</option></select><input id="cardDate" aria-label="Дата або рік" placeholder="Рік або дата" maxlength="40"></div>
-<input type="url" id="sourceURL" aria-label="Посилання на джерело" placeholder="Посилання на джерело (за бажанням)" maxlength="1500"><textarea id="cardText" rows="3" placeholder="Що відомо про цей будинок?" maxlength="6000"></textarea>
-<label>Фото, аудіо або документи<input type="file" id="cardFiles" multiple accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.odt"></label>
-<button class="mint" id="cardSave">Зберегти у себе</button>
-</form>
-<small>Записи й правки видно тільки в цьому браузері. Очищення даних сайту видалить їх. Надсилання на розгляд — окрема дія.</small>
-<div id="modelOffer" style="margin:10px 0"></div><p id="cardStatus" role="status"></p>
-<div id="cardList"></div>
-</main></dialog>
+<div hidden inert id="legacy">
 
 
 <style>

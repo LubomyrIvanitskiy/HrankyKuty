@@ -70,10 +70,15 @@ for(const s of [-1,1]){
  const x=s*6.94
  box(lit,x,2.44,0,.05,2.98,1.92)
  for(let j=-16;j<=16;j++)box(lit,x,3.92,j*.058,.05,Math.sqrt(1-(j/17)**2)*1.84,.063)
- for(const z of [-.96,-.32,.32,.96])box(brass,x-s*.05,2.42,z,.056,3,.036)
+ for(const z of [-.96,-.17,.17,.96])box(brass,x-s*.05,2.42,z,.056,3,.036)
  for(const h of [1,1.68,3.43,3.92])box(brass,x-s*.06,h,0,.06,.044,2)
  box(ivory,x-s*.11,.92,0,.34,.15,2.34)
  for(let j=0;j<24;j++){let a=PI*(j+.5)/24;box(ivory,x-s*.07,3.92+sin(a),cos(a),.18,.14,.147,0).rotation.x=a}
+ for(const side of [-1,1]){
+  box(ivory,x-s*.08,2.44,side*1.06,.19,2.96,.13)
+  box(gold,x-s*.1,3.94,side*1.06,.22,.045,.26)
+  orb(brass,x-s*.105,4.08,side*1.06,.065,.12)
+ }
  box(oak,x-s*.09,1.23,2.35,.14,2.46,1.04)
  for(const z of [-2.35,1.53])pic('book',x-s*.1,2.02,z,.58,.73,s*PI/2)
 }
@@ -100,6 +105,17 @@ for(const s of [-1,1]){
 }
 // Carved screen, with separate relief and photographic inset panels.
 const Z=4.96
+// UVs on the front-facing panels use the front elevation as their common atlas.
+function inset(x,y,z,w,h,left,top,right,bottom){
+ const panel=pic('screen',x,y,z,w,h)
+ const uv=panel.getVerticesData(B.VertexBuffer.UVKind)
+ for(let i=0;i<uv.length;i+=2){
+  uv[i]=(left+uv[i]*(right-left))/1151
+  uv[i+1]=1-(bottom-uv[i+1]*(bottom-top))/1536
+ }
+ panel.setVerticesData(B.VertexBuffer.UVKind,uv)
+}
+
 for(let i=-3;i<=3;i++){
  const x=i*.91
  box(oak,x,.69,Z,.92,1.04,.29)
@@ -119,17 +135,29 @@ for(let i=-4;i<=3;i++){
  pic('trim',x,2.06,Z-.26,.135,1.58)
  for(const h of [.33,1.13,1.27,2.86,2.96])rod(gold,x,h,Z-.17,.1,.053)
 }
-pic('gates',0,1.94,Z-.18,.90,1.52)
+inset(0,1.57,Z-.18,.89,2.67,437,355,763,969)
+for(const s of [-1,1]){
+ inset(s*1.82,1.65,Z-.18,.82,2.82,...(s<0?[15,368,184,965]:[976,368,1149,965]))
+ for(const dx of [-.28,.28])rod(brass,s*1.82+dx,2.04,Z-.208,.018,1.08)
+ arch(gold,s*1.82,2.58,Z-.21,.28,.038,.045)
+}
+rod(gold,0,2.99,Z-.22,.022,.34);box(gold,0,3.04,Z-.22,.18,.03,.035)
 box(gold,0,1.53,Z-.195,.033,2.58,.05)
 for(const [r,h,k,d] of [[.58,2.92,oak,.16],[.65,2.92,gold,.04],[1.17,2.97,oak,.16],[1.09,2.97,gold,.04],[1.42,2.97,gold,.058],[1.79,3.33,oak,.38],[1.59,3.33,gold,.067],[2,3.33,gold,.06]])arch(k,0,h,Z,r,d,.33)
+for(let j=0;j<17;j++){
+ const a=PI*(j+.5)/17
+ arch(brass,.876*cos(a),2.95+.876*sin(a),Z-.074,.089,.016,.04,0,2*PI,12)
+ box(gold,.974*cos(a),2.95+.974*sin(a),Z-.078,.2,.018,.035,a)
+}
 for(let j=0;j<27;j++){
  const a=PI*(j+.5)/27
  orb(gold,1.28*cos(a),2.97+1.28*sin(a),Z-.1,.037,.069)
 }
 for(let j=0;j<9;j++){
  const a=PI*(j+.5)/9,x=1.79*cos(a),y=3.33+1.79*sin(a)
- orb(gold,x,y,Z-.18,.193)
- pic('round',x,y,Z-.38,.274,.274)
+ arch(gold,x,y,Z-.22,.176,.032,.074,0,2*PI,24)
+ const disc=loc(M.CreateDisc('',{radius:.164,tessellation:32},scene),'round',x,y,Z-.245)
+ for(const sign of [-1,1])orb(gold,x+sign*.204*cos(a),y+sign*.204*sin(a),Z-.235,.028,.044)
 }
 for(const s of [-1,1]){
  box(oak,s*1.91,3.45,Z,1.21,.7,.32)
@@ -163,10 +191,49 @@ for(const s of [-1,1]){
  candle(s*.41,1,2.76);rod(white,s*.78,1.12,2.52,.124,.25)
  for(let i=0;i<28;i++){
   const r=.2*Math.sqrt(i/28),a=i*2.4
-  orb(i%5?white:'#edc154',s*.78+r*cos(a),1.28+.15*cos(r*7),2.52+r*sin(a),.052)
+  box('#506535',s*.78+r*.5,1.23+.075*cos(r*7),2.52, .009,Math.hypot(r,.1+.15*cos(r*7)),.009,-Math.atan2(r,.1+.15*cos(r*7)),-a)
+  orb(i%5?white:'#edc154',s*.78+r*cos(a),1.28+.15*cos(r*7),2.52+r*sin(a),.034)
  }
 }
-rod(gold,0,1.44,2.93,.034,.95);box(gold,0,1.714,2.93,.36,.053,.065)
+// The altar cross, paired embroidered ribbons and raised frame.
+rod(brass,0,1.34,2.93,.019,.68);box(gold,0,1.57,2.93,.24,.032,.038)
+for(const s of [-1,1]){
+ box(gold,s*.247,1.035,2.4,.024,.02,.398)
+ box(gold,0,1.035,2.4+s*.191,.508,.02,.021)
+ inset(s*.068,1.351,2.886,.082,.31,522,804,572,963)
+ for(let j=0;j<12;j++){
+  const x=s*(.32+.017*sin(j*3.8)),z=2.22+j*.039
+  orb('#567040',x,1.037,z,.049,.025)
+  orb(white,x,1.071+.012*cos(j),z,.04,.034)
+ }
+}
+for(let i=0;i<19;i++){
+ const x=(i-9)*.033
+ orb(white,x,1.07+.015*cos(i),2.663+.018*sin(i*2),.043,.04)
+}
+const runner=new B.DynamicTexture('rushnyk',{width:1024,height:96},scene,true)
+const stitch=runner.getContext()
+stitch.fillStyle='#fffaf0';stitch.fillRect(0,0,1024,96)
+for(const y of [6,11,82,87]){
+ stitch.fillStyle='#95323a';stitch.fillRect(0,y,1024,2)
+}
+for(let i=0;i<16;i++){
+ const cx=i*64+32
+ for(let a=-7;a<=7;a++)for(let b=-7;b<=7;b++){
+  const x=Math.abs(a),y=Math.abs(b),d=x+y
+  if(d===7||d===4||x===y&&x<5||Math.min(x,y)===0&&d<4){
+   stitch.fillStyle=d===4?'#42241e':'#9c2732'
+   stitch.fillRect(cx+a*4,46+b*4,3,3)
+  }
+ }
+}
+runner.update()
+const clothEdge=pic('cloth',0,.837,2.067,2.09,.215)
+groups.get(clothEdge.material).pop()
+clothEdge.material=new B.StandardMaterial('embroidery',scene)
+clothEdge.material.diffuseTexture=runner
+clothEdge.material.specularColor=C.Black()
+
 rod(brass,0,6.27,.12,.023,2.42)
 for(const [n,r,y] of [[16,.93,3.91],[12,.64,4.43],[8,.38,4.94]]){
  rod(gold,0,y,.12,.087,.8);orb(brass,0,y,.12,.25,.19)
@@ -248,11 +315,21 @@ for(let j=-24;j<=24;j++){
   for(const h of [3.9,4.28])rod(walnut,x,h,edge,.042,.042)
  }
 }
+for(const s of [-1,1]){
+ const x=s*6.42
+ box(oak,x,.75,1.79,.69,.085,1.03)
+ box(ivory,x,.806,1.79,.72,.044,1.07)
+ for(const a of [-1,1])for(const b of [-1,1])rod(oak,x+.27*a,.37,1.79+.43*b,.036,.74)
+ rod(brass,s*5.84,1.57,3.07,.026,3.13)
+ box('#28633e',s*5.84,2.14,3.07,.49,1.49,.035)
+ box(gold,s*5.84,2.21,3.04,.044,.55,.025)
+ box(gold,s*5.84,2.31,3.04,.29,.045,.025)
+}
 for(const [m,list] of groups){
  const batch=list.filter(o=>!o.isDisposed())
  if(batch.length>1)B.Mesh.MergeMeshes(batch,true,true)
 }
-const places=[[0,-7.7,0,-.18],[0,-2.6,0,-.16],[.04,1.43,0,-.29],[.47,-.58,-.49,-1.32],[.86,-6.52,-.08,.19]]
+const places=[[0,-7.7,0,-.18],[0,-2.6,0,-.16],[.04,-.38,0,-.16],[.47,-.58,-.49,-1.32],[.86,-6.52,-.08,.19]]
 places.push([.15,-7.7,-1.44,-.13])
 let upstairs=false,travel=null
 const stairsButton=el('stairs')
