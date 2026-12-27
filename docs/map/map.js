@@ -686,6 +686,9 @@ void main(){
  if(sky>0.5){ray=front+side*p.x/lens.x+up*(p.y-eyeShift)/lens.y;gl_Position=vec4(p.xy,1.,1.);}
 }`
 const fragmentSource=`
+#ifdef GL_OES_standard_derivatives
+#extension GL_OES_standard_derivatives : enable
+#endif
 precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
@@ -730,7 +733,7 @@ vec3 paint(vec3 base,vec4 img,vec2 uv){
  vec3 lit=pow(clamp(img.rgb/max(.01,img.a),0.,1.),vec3(.82))*(.63+.60*color.a);
  return mix(base,lit,opacity*img.a);
 }
-void main(){
+void renderVillage(){
  if(objects>.5){
   if(objects==2.25){gl_FragColor=vec4(texture2D(photo0,color.rg).rgb*color.b,1.);return;}
   if(color.a<-.4795&&color.a>-.4805){
@@ -1282,11 +1285,80 @@ if(finishKind<-.9){
  }
  }
  gl_FragColor=vec4(sky>.5?col:drapeScan(col),1.);
- }`
+ }
+// x = season (-1 disables the effect), y = weather, z = daylight, w = golden hour.
+uniform vec4 atmosphere;
+void main(){
+ renderVillage();
+ if(atmosphere.x<0.)return;
+ float season=atmosphere.x,weather=atmosphere.y,day=atmosphere.z;
+ float overcast=step(.5,weather),warm=atmosphere.w*(1.-.8*overcast);
+ vec3 d=normalize(ray);
+ float toward=max(0.,dot(d,normalize(lightDir)));
+ float glow=warm*(.24+.76*toward*toward);
+ vec3 horizon=mix(vec3(.105,.155,.262),vec3(.815,.884,.91),day);
+ horizon=mix(horizon,vec3(1.,.555,.298),glow);
+ horizon=mix(horizon,vec3(.68,.745,.79)*(.23+.77*day),overcast*.86);
+ vec3 c=gl_FragColor.rgb;
+ if(sky>.5){
+  float high=smoothstep(.0,.72,d.y);
+  vec3 night=mix(horizon,vec3(.029,.045,.13),high);
+  vec2 st=d.xz/(1.+abs(d.y))*310.;
+  float star=fract(52.982*fract(dot(floor(st),vec2(.06711,.00584))));
+  night+=smoothstep(.996,1.,star)*(1.-smoothstep(.02,.34,length(fract(st)-.5)))*high;
+  c=mix(night,c,day);
+  c=mix(c,mix(vec3(.99,.525,.285),vec3(.235,.247,.465),high),warm*.65);
+  c+=glow*vec3(1.,.525,.21)*(.36*pow(toward,13.)+1.3*pow(toward,380.));
+  if(overcast>.5){
+   vec2 uv=d.xz/max(.09,d.y)*.012;
+   float cloud=texture2D(grain,uv).g*.67+texture2D(grain,uv*2.7).r*.33;
+   c=mix(c,horizon*(.64+.44*cloud),weather==2.?1.:.92);
+  }
+  c=mix(horizon,c,smoothstep(-.01,.145,d.y));
+ }else{
+  float dist=length(ray);
+  float value=dot(c,vec3(.27,.62,.11));
+  bool ground=objects<.5;
+  bool tree=objects>.5&&(objects<1.5||color.a< -4.);
+  float green=smoothstep(.006,.09,c.g-max(c.r*.87,c.b));
+  if(tree||ground){
+   if(season==0.)c+=green*vec3(.07,.114,.025);
+   if(season==2.)c=mix(c,vec3(1.55,.79,.26)*value,green*(tree?.97:.64));
+  }
+  if(season==3.||weather==3.){
+   float top=ground?1.:0.;
+#ifdef GL_OES_standard_derivatives
+   vec3 n=cross(dFdx(ray),dFdy(ray));
+   top=smoothstep(.23,.69,abs(n.y)*inversesqrt(max(dot(n,n),1.e-16)));
+#endif
+   float noise=texture2D(grain,(ray.xz+district.xy)*.021).g;
+   if(season==3.){
+    float snow=tree?.48+.32*noise:top*(.74+.24*noise);
+    c=mix(c,vec3(.86,.92,1.)*(.61+.71*value),snow);
+   }
+   if(weather==3.)c=mix(c*.81,horizon,top*(.06+.27*noise)*pow(1.-abs(d.y),3.));
+  }
+  c=mix(c,vec3(value),overcast*.31);
+  c*=mix(vec3(.222,.326,.535),vec3(1.),day)*(1.-overcast*.18);
+  c+=vec3(.011,.023,.055)*(1.-day);
+  c=mix(c,c*vec3(1.29,.83,.59)+vec3(.042,.012,.023),warm);
+  if(objects>1.5&&objects<2.5&&abs(color.a-1.5)<.03){
+   vec2 house=floor((ray.xz+district.xy)/16.);
+   float lit=step(.32,fract(dot(house,vec2(.618,.382))));
+   c=mix(c,vec3(1.,.68,.31),lit*(1.-day)*.94);
+  }
+  float density=weather==2.?.0065:weather==3.?.0019:weather==4.?.0027:.00024*overcast;
+  density+=warm*.0013;
+  float fog=1.-exp(-dist*density);
+  c=mix(c,horizon,min(.94,fog));
+ }
+ gl_FragColor.rgb=c;
+}
+`
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,rich?'#define DETAIL_MAPS':'')
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -2140,17 +2212,73 @@ const shadeTex=g.createTexture(),shadeActive=loc('shaded'),sunLoc=loc('lightDir'
 g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
 g.texImage2D(g.TEXTURE_2D,0,g.ALPHA,1,1,0,g.ALPHA,g.UNSIGNED_BYTE,new Uint8Array(1))
 g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);fx.setInt(loc('shadeMap'),6)
-let sunX=.98,sunZ=.47
+// Time of day is independent of the historical year on the timeline.
+const compactGPU=matchMedia('(pointer:coarse)').matches
+const skyDefaults={enabled:true,season:1,minutes:960,weather:0}
+const climate={...skyDefaults}
+const climateKey='hranky.atmosphere.1'
+try{
+ const saved=JSON.parse(localStorage.getItem(climateKey))
+ if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
+ for(const [key,max] of [['season',3],['minutes',1430],['weather',4]])
+  if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
+}catch{}
+const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
+const calmMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let rainId=0
+function precipitation(){
+ cancelAnimationFrame(rainId)
+ const snow=climate.weather===4
+ rainLayer.hidden=!climate.enabled||climate.weather<3||document.hidden
+ if(rainLayer.hidden){rainLayer.width=1;rainLayer.height=1;return}
+ const scale=Math.min(1,Math.sqrt(540000/(innerWidth*innerHeight)))
+ const w=rainLayer.width=Math.round(innerWidth*scale),h=rainLayer.height=Math.round(innerHeight*scale)
+ const ctx=rainLayer.getContext('2d')
+ const count=Math.min(compactGPU?136:280,Math.ceil(w*h/(snow?2600:1800)))
+ const drops=Array.from({length:count},()=>[Math.random()*w,Math.random()*h,.3+.7*Math.random()])
+ let last=-100
+ function draw(now){
+  if(!calmMotion.matches)rainId=requestAnimationFrame(draw)
+  if(now-last<1000/(compactGPU?24:36))return
+  last=now
+  const t=now*.001
+  ctx.clearRect(0,0,w,h)
+  ctx.strokeStyle=snow?'#f4faff':'#c4e4f9'
+  ctx.lineCap='round'
+  for(const [a,b,z] of drops){
+   const y=(b+t*z*(snow?72:690))%(h+26)-13
+   const x=(a+w+t*z*(snow?14:92)+(snow?Math.sin(t*1.45+b)*10:0))%w
+   ctx.globalAlpha=z*(snow?.86:.53)
+   ctx.lineWidth=snow?3.6*z:.65+z*.55
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(snow?.2:2*z),y+(snow?.4:15*z));ctx.stroke()
+  }
+ }
+ draw(0)
+}
+window.addEventListener('resize',precipitation)
+document.addEventListener('visibilitychange',precipitation)
+calmMotion.addEventListener('change',precipitation)
+function sunPosition(){
+ if(!climate.enabled)return [.98,.47,1,0]
+ // Approximate solar path at the village latitude for four representative dates.
+ const lat=49.5*Math.PI/180,dec=[10,21,-9,-21][climate.season]*Math.PI/180
+ const hour=(climate.minutes-780)*Math.PI/720
+ const y=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(hour)
+ const height=Math.max(.32,y)
+ return [Math.sin(hour)*Math.cos(dec)/height,(Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(hour))/height,
+  clamp((y+.14)/.36,0,1),clamp(1-Math.abs(y-.055)*3.5,0,1)]
+}
+let sunX,sunZ
 function relight(){
- const mode=ui('sun').value||'evening'
- ;[sunX,sunZ]=mode==='morning'?[-1.31,.63]:mode==='noon'?[.02,.42]:[.98,.47]
+ ;[sunX,sunZ]=sunPosition()
  fx.setFloat3(sunLoc,-sunX,1,-sunZ)
  fx.setFloat(shadeActive,0)
- if(mode==='off'||!landReady)return
+ if(!landReady)return
  const bitmap=document.createElement('canvas')
- bitmap.width=bitmap.height=2048
+ const ratio=compactGPU?.5:1
+ bitmap.width=bitmap.height=2048*ratio
  const ctx=bitmap.getContext('2d')
- ctx.setTransform(2/3,0,0,2/3,1024,850)
+ ctx.setTransform(2/3*ratio,0,0,2/3*ratio,1024*ratio,850*ratio)
  function polygon(p){
   ctx.beginPath()
   for(const [x,z] of p)ctx.lineTo(x,z)
@@ -2221,11 +2349,6 @@ function relight(){
  g.texImage2D(g.TEXTURE_2D,0,g.ALPHA,g.ALPHA,g.UNSIGNED_BYTE,bitmap)
  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
  g.generateMipmap(g.TEXTURE_2D);fx.setFloat(shadeActive,1)
-}
-ui('sun').onchange=()=>{
- relight();clearMesh()
- for(const t of tiles.values())freeBuffer(t.b)
- tiles.clear();prev=''
 }
 relight()
 
@@ -5734,7 +5857,7 @@ let prev='',last=performance.now()
 const lensMenu=ui('fpvLens')
 try{const saved=localStorage.getItem('fpv.fov');if(['85°','95°','110°','123°'].includes(saved))lensMenu.value=saved}catch{}
 lensMenu.onchange=()=>{prev='';try{localStorage.setItem('fpv.fov',lensMenu.value)}catch{}}
-let quality=matchMedia("(pointer:coarse)").matches?.75:1,fps=0,frames=0,elapsed=0,fastWindows=0
+let quality=compactGPU?.75:1,fps=0,frames=0,elapsed=0,fastWindows=0
 distanceInfo()
 function measure(delta){
  if(paused||waiting||hit||delta<=0||delta>.5){frames=elapsed=0;return}
@@ -7046,7 +7169,7 @@ try{
  engine.enableEffect(fx)
 }catch{finalFx=null}
 function finishFrame(w,h){
- if(!enhance.checked||quality<.8||!finalFx?.isReady())return
+ if(!enhance.checked||quality<.8||!finalFx?.isReady()||(compactGPU&&last-lastMotion<240))return
  if(!frameTex)frameTex=g.createTexture()
  if(!frameTex)return
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,frameTex)
@@ -8663,14 +8786,15 @@ function blendPast(w,h,alpha){
 let lastCamera='',lastMotion=0
 const sceneYear=i=>dates[i]<-8000?-8000:dates[i]>=2009?0:({1748:1739,1820:1789,1842:1827,1868:1861}[dates[i]]||dates[i]||0)
 function loop(now){
- if(window.PlanBridge?.active){last=now;return}
+ if(document.hidden||window.PlanBridge?.active){last=now;return}
  const locked=comparing||!panel.hidden||Huts.dialog.open
  const delta=(now-last)/1000;if(!locked)measure(delta);let dt=clamp(delta,0,.18);last=now
  let scale=quality*min(devicePixelRatio,1.3,Math.sqrt(820000/(innerWidth*innerHeight)))
  const pose=[X,Y,Z,bearing,tilt,eraTime,innerWidth,innerHeight].join('/')
  if(pose!==lastCamera){lastMotion=now;lastCamera=pose}
+ if(compactGPU&&now-lastMotion<240)scale=min(scale,1,Math.sqrt(390000/(innerWidth*innerHeight)))
  if(eraTime!==today&&browse&&now-lastMotion>240){
-  scale=min(devicePixelRatio,2.5,Math.sqrt(1650000/(innerWidth*innerHeight)))
+  scale=min(devicePixelRatio,compactGPU?1.5:2.5,Math.sqrt((compactGPU?760000:1650000)/(innerWidth*innerHeight)))
  }
  let W=floor(view.clientWidth*scale),H=floor(view.clientHeight*scale)
  if(view.width!=W||view.height!=H){engine.setSize(W,H);engine.setViewport(screenPort,W,H)}
@@ -8688,13 +8812,16 @@ function loop(now){
  const shiftAngle=strolling?.48*Math.tanh(tilt/.48):0
  const camera=browse?shiftAngle-tilt:angle*Math.PI/180+shake
  const F=orient([0,sin(camera),-cos(camera)]),R=orient([1,0,0]),B=orient([0,cos(camera),sin(camera)])
- let state=[scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
+ let state=[compactGPU&&now-lastMotion<240,scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
 
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
- if(animate)state+='|'+floor(now*.025)
+ if(animate&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
  if(state===prev)return
  engine.enableEffect(fx)
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
+ const [sx,sz,daylight,warm]=sunPosition()
+ fx.setFloat3(sunLoc,-sx,1,-sz)
+ fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
  prev=state
  positionMaps(now)
@@ -9339,7 +9466,52 @@ function togglePeriod(){
  periodBox.hidden=!periodBox.hidden
  clockBtn.setAttribute('aria-expanded',String(!periodBox.hidden))
 }
-clockBtn.onclick=togglePeriod
+function openClimate(open){
+ skyPanel.hidden=!open
+ skyButton.setAttribute('aria-expanded',String(open))
+}
+skyButton.onclick=()=>{explore();openClimate(skyPanel.hidden)}
+ui('closeSky').onclick=()=>{openClimate(false);skyButton.focus()}
+document.addEventListener('pointerdown',e=>{
+ if(!skyPanel.hidden&&!skyPanel.contains(e.target)&&!skyButton.contains(e.target))openClimate(false)
+},true)
+skyPanel.onkeydown=e=>{
+ e.stopPropagation()
+ if(e.key==='Escape'){openClimate(false);skyButton.focus()}
+}
+function displayClimate(){
+ ui('skyEnabled').checked=climate.enabled
+ for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
+  b.setAttribute('aria-pressed',String(+b.dataset[key]===climate[key]))
+ ui('hour').value=climate.minutes
+ ui('hourLabel').value=[Math.floor(climate.minutes/60),climate.minutes%60].map(n=>String(n).padStart(2,'0')).join(':')
+ ui('hour').setAttribute('aria-valuetext',ui('hourLabel').value)
+}
+function applyClimate(){
+ displayClimate()
+ precipitation()
+ try{localStorage.setItem(climateKey,JSON.stringify(climate))}catch{}
+ // Rebuild baked lighting only on release, never on every slider tick.
+ const [x,z]=sunPosition()
+ if(x!==sunX||z!==sunZ){
+  engine.enableEffect(fx)
+  relight();clearMesh()
+  for(const t of tiles.values())freeBuffer(t.b)
+  tiles.clear()
+  for(const o of epochs.values()){freeBuffer(o.b);g.deleteTexture(o.tex)}
+  epochs.clear();epoch=null
+ }
+ prev=''
+}
+ui('skyEnabled').onchange=e=>{climate.enabled=e.target.checked;applyClimate()}
+ui('resetSky').onclick=()=>{Object.assign(climate,skyDefaults);applyClimate()}
+ui('hour').oninput=e=>{climate.minutes=+e.target.value;displayClimate();prev=''}
+ui('hour').onchange=applyClimate
+for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
+ b.onclick=()=>{climate[key]=+b.dataset[key];applyClimate()}
+displayClimate()
+precipitation()
+clockBtn.onclick=()=>{openClimate(false);togglePeriod()}
 ui('constructionPhotos').onclick=()=>{togglePeriod();openHouse(185,true)}
 slider.oninput=()=>choosePeriod(+slider.value)
 ui('earlier').onclick=()=>choosePeriod(+slider.value-1)
