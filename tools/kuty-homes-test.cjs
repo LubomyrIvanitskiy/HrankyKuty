@@ -390,3 +390,20 @@ function crown(entry){
 assert.ok(Math.abs(crown(yardEntry))<1e-6)
 assert.ok(crown(adjacentGate)>.05)
 assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
+// 39148. The house uphill of the stable has a right-hand side entrance.
+{
+ const facade=[[179.2,-93.5],[167.9,-89.1],[163.3,-100],[166,-101.1],[165.1,-103.4],[173.6,-106.8]]
+ KutyHomes.panorama({forms:{554:[6,facade]},roofRGB:{},pitches:{},localFloors:{},wings:{},observations:{}})
+ const courts={doors:{554:2},offsets:{554:.5},footways:{554:0},pads:[[3,0,[]]]}
+ KutyHomes.align(null,courts)
+ assert.equal(courts.doors[554],4)
+ const d=gap(...facade.slice(4)),t=courts.offsets[554]
+ sideEntry(facade.slice(4),courts.pads[0][2],(t-.5)*d+1.4,.72)
+ const v=[],closeFaces=[],doors=[]
+ KutyHomes.panoramaWall({index:554,i:4,base:0,bottom:-2.6,ground:()=>-1,
+  at:(t,r)=>[t*d,-r],distance:d,face:()=>{},finishOpening:()=>{},
+  opening:(kind,x)=>{if(kind==='door')doors.push(x)},v,closeFaces,l:1})
+ check(v);check(closeFaces)
+ assert.deepEqual(doors,[t])
+ assert.ok(v.some((x,i)=>i%7===0&&x>t*d+3&&v[i+1]<-.6))
+}

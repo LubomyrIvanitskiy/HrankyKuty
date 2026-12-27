@@ -121,7 +121,7 @@ globalThis.KutyHomes=(()=>{
     if(i===1){
      windowAt(len*.5,.08,1.02,2.36,true)
      for(const t of [.174,.826])windowAt(len*t,.94,1.51,1.47)
-     grayPorch(p[1],p[2],base,bottom,v,near)
+     palePorch(p[1],p[2],base,bottom,v,near)
     }
     if(i===0)windowAt(len*.77,.94,1.32,1.47)
     return
@@ -197,10 +197,10 @@ globalThis.KutyHomes=(()=>{
    for(const z of [d,D])quad([x,H,z],[0,H,z],[0,H+.44,z],[x,H+.09,z],felt)
   }
  }
- // 39145. The existing approach passes the left end of the glazed porch.
- function grayPorch(a,b,base,bottom,v,near){
+ // 39145 and 39148. The two glazed porches have opposite side entrances.
+ function palePorch(a,b,base,bottom,v,near,side=-1,t=.5,rise=.18){
   const {len,box,quad}=frame(a,b,base,v)
-  const c=len/2,left=c-1.4,right=c+1.4
+  const c=len*t,door=c+side*1.4,windowEdge=c-side*1.4
   const frost=[.79,.803,.809],glass=[.242,.293,.332],slate=[.343,.348,.363]
   box(c,-.72,1.4,.72,bottom-base,.06,stone)
   box(c,-.72,1.4,.72,.06,2.76,frost)
@@ -208,12 +208,12 @@ globalThis.KutyHomes=(()=>{
   for(let j=-2;j<=2;j++)box(c+j*.63,-1.54,.034,.029,.99,2.64,white)
   for(const y of [1,2.23,2.63])box(c,-1.54,1.31,.031,y-.035,y+.035,white)
   box(c,-1.52,1.37,.12,.91,.98,frost,near)
-  box(right+.018,-.72,.022,.55,1.02,2.61,glass)
-  box(right+.05,-.72,.02,.03,1,2.63,white)
-  box(left-.026,-.72,.03,.55,.06,2.44,white)
-  box(left-.063,-.72,.018,.48,.09,2.38,felt)
-  box(left-.092,-.72,.014,.39,1.05,2.27,glass)
-  for(let j=0;j<6;j++)box(left-.14-j*.28,-.72,.14,.7,bottom-base,.06-j*.18,[.59,.57,.54])
+  box(windowEdge-side*.018,-.72,.022,.55,1.02,2.61,glass)
+  box(windowEdge-side*.05,-.72,.02,.03,1,2.63,white)
+  box(door+side*.026,-.72,.03,.55,.06,2.44,white)
+  box(door+side*.063,-.72,.018,.48,.09,2.38,felt)
+  box(door+side*.092,-.72,.014,.39,1.05,2.27,glass)
+  for(let j=0;j<6;j++)box(door+side*(.14+j*.28),-.72,.14,.7,bottom-base,.06-j*rise,[.59,.57,.54])
   const sheet=(x,z,h=0)=>[c+x,3.23+.25*z+h,z]
   const A=sheet(-1.57,0),B=sheet(1.57,0),C=sheet(1.57,-1.7),D=sheet(-1.57,-1.7)
   quad(A,B,C,D,slate,v,2)
@@ -1182,7 +1182,17 @@ globalThis.KutyHomes=(()=>{
   return true
  }
 
+ // The recessed left bay contributes to the full facade width.
+ const orchardEntry=.36
+ let orchardWalk
  function panorama(data){
+  const outline=data.forms[554]?.[1]
+  if(outline){
+   const {pos,len}=frame(outline[4],outline[5],0)
+   const x=len*orchardEntry+1.4
+   orchardWalk=[pos(x,-.72),pos(x+2.18,-.72),pos(x+2.18,-2.36),
+    [166.1,-111.1],yardPoint(4.55,9.48)]
+  }
   data.roofRGB[925]=[181,112,89]
   westData(data)
   yellowData(data)
@@ -1190,6 +1200,25 @@ globalThis.KutyHomes=(()=>{
   eastData(data)
  }
  function panoramaWall(ctx){
+  if(ctx.index===554&&(ctx.i===2||ctx.i===4)){
+   const {i,at,base,bottom,ground,v,closeFaces,opening,finishOpening,distance,face,l}=ctx
+   const t=i===2?.5:.805
+   const pane=(r,d,y,h,color)=>face(at(t-r/distance,d),at(t+r/distance,d),base+y,base+h,color,l)
+   opening('window',t,.79,1,2.52)
+   pane(.79,.04,1,2.52,white)
+   pane(.72,.06,1.07,2.45,[.219,.255,.283])
+   pane(.032,.08,1,2.52,white)
+   pane(.86,.1,.94,1,stone)
+   finishOpening()
+   if(i===4){
+    const foot=at(orchardEntry+3.08/distance,.72)
+    const rise=Math.max(.12,Math.min(.22,(base+.06-ground(foot))/6))
+    opening('door',orchardEntry,.58,.06,2.44)
+    palePorch(at(0,0),at(1,0),base,bottom,v,closeFaces,1,orchardEntry,rise)
+    finishOpening()
+   }
+   return true
+  }
   return westWall(ctx)||yellowWall(ctx)||middleWall(ctx)||eastWall(ctx)
  }
  // Crown centres inferred from the panorama. Keep the long lawn west of 402 open.
@@ -1223,6 +1252,12 @@ globalThis.KutyHomes=(()=>{
    const pad=courts.pads[courts.footways[553]]
    courts.offsets[553]=.5
    if(pad)pad[2]=yardStrip([...grayApproach,[138.58,-105.73],[135.7365,-107.071]].map(p=>[...p,.98]))
+  }
+  if(orchardWalk&&courts?.doors?.[554]===2){
+   courts.doors[554]=4
+   courts.offsets[554]=orchardEntry
+   const pad=courts.pads[courts.footways[554]]
+   if(pad)pad[2]=yardStrip(orchardWalk.map(p=>[...p,1.06]))
   }
   // Match the two leaves at the verge, narrowing to the existing stall door.
   const stablePad=courts?.pads?.[courts.footways?.[262]]

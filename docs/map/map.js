@@ -5985,7 +5985,7 @@ function buildVillage(only=-1,source=false){
     if(only>=0)openings.at(-1).end=(smallFace?closeFaces:v).length/21
    }
    if(!edit&&form&&kutySurvey[index]&&window.KutyHomes?.panoramaWall?.({
-    index,i,at,base,top,bottom,distance,face,solid,post,link,point,ground,opening,finishOpening,detail,l,entries,walls,roof
+    index,i,at,base,top,bottom,distance,face,solid,post,link,point,ground,opening,finishOpening,detail,l,entries,walls,roof,v,closeFaces
    }))continue
    for(const entry of entries){
     const atDoor=(u,v)=>at(entry+u/distance,v)
