@@ -551,6 +551,10 @@ globalThis.KutyHomes=(()=>{
    pad(295)[2]=yardStrip([[186.36,-140.94,2.88],[186.68,-140.34,2.85],[184.11,-137.11,2.75],[183.94,-133.28,2.8],[187.55,-125.61,2.8],[189.8,-122.33,3.1]])
    pad(345)[2]=yardStrip([[189.8,-122.33,2.6],[192.81,-121.03,2.06]])
   }
+  if(pad(464)&&courts.doors?.[464]===2){
+   courts.offsets[464]=.5
+   pad(464)[2]=yardStrip([[204.48,-103.9,1.95],[204.14,-105.4,2.24],[203.63,-106.8,2.38]])
+  }
   if(pad(551)){
    const track=s=>yardStrip([[220.1+s,-157.04,.49],[220.83+s,-148.96,.49]])
    pad(551)[2]=[...track(-.79),...track(.79)]
@@ -563,7 +567,8 @@ globalThis.KutyHomes=(()=>{
  function westData(data){
   const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[165,100,82],806:[179,92,70],551:[134,124,120],891:[96,112,116],386:[68,91,101]}
   for(const [id,rgb] of Object.entries(colors))data.roofRGB[id]=rgb
-  data.localFloors[464]=2
+  data.localFloors[464]=1
+  data.observations[464]=[data.observations[464],'Один поверх під червоним дахом, вхід по центру під мансардним балконом. Форма ґанку орієнтовна.'].filter(Boolean).join(' • ')
   data.localFloors[386]=1
   data.observations[386]=[data.observations[386],'Один поверх і мансарда. Півкруглий ґанок із балконом над входом.'].filter(Boolean).join(' • ')
   // Bring the existing ridge to the street edge. Preserve the rear wings.
@@ -610,70 +615,56 @@ globalThis.KutyHomes=(()=>{
    band(.48,1.44,.197,top+.19,top+.27,slate)
    return false
   }
-  // 39129. The balcony is the canopy over the rounded entry.
-  if(index===386){
-   const p=(x,z)=>at(.5+x/distance,z),stone=[.67,.64,.6],h=top-.08
-   const arc=(radius,j)=>p(radius*Math.sin(j*PI/16),radius*Math.cos(j*PI/16))
-   function slab(radius,y,k,c){
-    for(let j=-8;j<8;j++){
-     const a=arc(radius,j),b=arc(radius,j+1)
-     face(a,b,y,k,c,.83+.12*cos(j*PI/16))
-     for(const u of [p(0,0),a,b])point(u,k,c,1)
-     for(const u of [p(0,0),b,a])point(u,y,c,.56)
-    }
-   }
-   const sill=base+.46
-   for(let j=2;j>=0;j--)slab(1.91+j*.29,j===2?bottom:sill-(j+1)*.15,sill-j*.15,j?stone:pale)
-   for(const s of [-1,1]){
-    const foot=p(s*1.36,1.03)
-    post(foot,.126,sill,h-.18,pale)
-    post(foot,.18,sill,sill+.24,stone)
-    post(foot,.17,h-.36,h-.18,pale)
-    pane(.5+s*.29,base+1.24,.73,1.41)
-   }
-   opening('door',.5,.62,sill,sill+2.22)
-   band(.5,.65,.12,sill,sill+2.25,slate)
-   band(.5,.55,.15,sill,sill+2.16,[.24,.169,.136])
-   band(.5,.38,.16,sill+.97,sill+2,glass)
-   finishOpening()
-   slab(1.94,h-.19,h,pale)
+  // 39129 and 39131. Rounded entrance on 386, shallow clipped corners on 464.
+  const p=(x,z)=>at(.5+x/distance,z),stone=[.67,.64,.6],h=top-.08
+  const arc=(radius,j)=>{
+   if(index===386)return p(radius*sin(j*PI/16),radius*cos(j*PI/16))
+   const t=Math.abs(j)
+   return p(radius*Math.sign(j)*Math.min(1,t*.19),radius*(t<=4?.91:t===5?.74:(8-t)*.24))
+  }
+  function slab(radius,y,k,c){
    for(let j=-8;j<8;j++){
-    const a=arc(1.86,j),b=arc(1.86,j+1)
-    post(a,.022,h,h+.93,slate)
-    for(const y of [.14,.51,.91])solid(a,b,.025,h+y,h+y+.044,slate)
+    const a=arc(radius,j),b=arc(radius,j+1)
+    face(a,b,y,k,c,.83+.12*cos(j*PI/16))
+    for(const u of [p(0,0),a,b])point(u,k,c,1)
+    for(const u of [p(0,0),b,a])point(u,y,c,.56)
    }
-   post(arc(1.86,8),.022,h,h+.93,slate)
-   // Gabled dormer with glazed double doors onto the balcony.
-   band(.5,1.42,.29,h,h+2.22,pale)
-   for(const x of [-1.42,1.42,0])point(p(x,.29),h+(x?2.22:3.22),pale,l)
-   for(const s of [-1,1]){
-    face(p(s*1.42,.29),p(s*1.42,-2.2),h,h+2.22,pale,.77)
-    for(const [x,z] of [[1,.48],[0,.48],[1,-2.35],[1,-2.35],[0,.48],[0,-3.3]])
-     point(p(s*x*1.55,z),h+(x?2.16:3.28),roof,s<0?.84:1.07)
-   }
-   opening('door',.5,.88,h,h+2.14)
-   band(.5,.88,.32,h,h+2.14,pale)
-   band(.5,.8,.35,h+.09,h+2.06,glass)
-   band(.5,.04,.37,h,h+2.13,pale)
-   finishOpening()
-   return true
   }
-  // White attic bay and projecting balcony on 464.
-  const h=top-.14,r=1.32/distance
-  solid(at(.5-r,.59),at(.5+r,.59),.68,h-.14,h,pale)
-  band(.5,1.32,.24,h,h+1.6,pale)
+  const sill=base+.46
+  for(let j=2;j>=0;j--)slab(1.91+j*.29,j===2?bottom:sill-(j+1)*.15,sill-j*.15,j?stone:pale)
   for(const s of [-1,1]){
-   const t=.5+s*r
-   post(at(t,1.18),.041,h,h+.86,slate)
-   for(const j of [0,1,2,2,1,3]){
-    const ridge=j%2===1
-    point(at(ridge?.5:t,j<2?.47:-1.5),h+(ridge?2.55:1.61),roof,.89)
-   }
+   const foot=p(s*1.36,1.03)
+   post(foot,.126,sill,h-.18,pale)
+   post(foot,.18,sill,sill+.24,stone)
+   post(foot,.17,h-.36,h-.18,pale)
+   pane(.5+s*.29,base+1.24,.73,1.41)
   }
-  for(const t of [.5-r,.5+r,.5])point(at(t,.26),h+(t===.5?2.55:1.6),pale,l)
-  pane(.5,h+.11,.83,1.36,.28)
-  for(let j=0;j<3;j++)band(.5,1.32,1.18,h+.23+j*.3,h+.265+j*.3,slate)
-  return false
+  opening('door',.5,.62,sill,sill+2.22)
+  band(.5,.65,.12,sill,sill+2.25,slate)
+  band(.5,.55,.15,sill,sill+2.16,[.24,.169,.136])
+  band(.5,.38,.16,sill+.97,sill+2,glass)
+  finishOpening()
+  slab(1.94,h-.19,h,pale)
+  for(let j=-8;j<8;j++){
+   const a=arc(1.86,j),b=arc(1.86,j+1)
+   post(a,.022,h,h+.93,slate)
+   for(const y of [.14,.51,.91])solid(a,b,.025,h+y,h+y+.044,slate)
+  }
+  post(arc(1.86,8),.022,h,h+.93,slate)
+  // Gabled dormer with glazed double doors onto the balcony.
+  band(.5,1.42,.29,h,h+2.22,pale)
+  for(const x of [-1.42,1.42,0])point(p(x,.29),h+(x?2.22:3.22),pale,l)
+  for(const s of [-1,1]){
+   face(p(s*1.42,.29),p(s*1.42,index===464?-3.65:-2.2),h,h+2.22,pale,.77)
+   for(const [x,z] of [[1,.48],[0,.48],[1,-2.35],[1,-2.35],[0,.48],[0,-3.3]])
+    point(p(s*x*1.55,index===464&&z<0?z*1.62:z),h+(x?2.16:3.28),roof,s<0?.84:1.07)
+  }
+  opening('door',.5,.88,h,h+2.14)
+  band(.5,.88,.32,h,h+2.14,pale)
+  band(.5,.8,.35,h+.09,h+2.06,glass)
+  band(.5,.04,.37,h,h+2.13,pale)
+  finishOpening()
+  return true
  }
 
  // 39123–24, 38543 (31.5 s). Preserve the surveyed U and both gate posts.
