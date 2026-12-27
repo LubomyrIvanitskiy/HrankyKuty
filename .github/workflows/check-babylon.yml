@@ -1,0 +1,24 @@
+name: Babylon smoke test
+on:
+  push:
+    branches: [check-babylon-houses]
+permissions:
+  contents: read
+jobs:
+  webgl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render map and house with the project's Babylon build
+        run: |
+          cp babylon-test.html docs/
+          python3 -m http.server 8015 --bind 127.0.0.1 --directory docs >/dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server"' EXIT
+          sleep 1
+          google-chrome --headless --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-dev-shm-usage --virtual-time-budget=60000 --dump-dom http://127.0.0.1:8015/babylon-test.html > "$RUNNER_TEMP/check.html"
+          sed -n '/<pre id="result"/,/<\/pre>/p' "$RUNNER_TEMP/check.html" | head -c 2000
+          grep -q 'data-success="true"' "$RUNNER_TEMP/check.html"

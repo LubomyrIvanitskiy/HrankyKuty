@@ -607,7 +607,7 @@ async function jpeg(image,key){
  image.addEventListener('error',free,{once:true})
  image.src=url
 }
-const BAB=window.MapGL||window.BABYLON
+const BAB=window.BABYLON
 if(!BAB)throw Error('Babylon.js')
 const engine=new BAB.Engine(view,false,{alpha:false,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
 const g=view.getContext('webgl')
@@ -634,6 +634,10 @@ void main(){
   finishUV.yz=vec2(floor((c.a-64.)/64.),mod(c.a,64.))/30.-1.;color.a=2.;
  }else if(objects>1.5&&objects<2.5&&c.a>=6.){finishUV.x=c.a-6.;color.a=1.;}
  hollow=max(0.,-c.r);color.r=max(0.,c.r);
+ if(c.a<-.4595&&c.a>-.4855){
+  finishUV=mod(floor(c.b/vec3(65536.,256.,1.)),256.)/255.;
+  color.rg=c.rg;color.b=floor(-1000.*c.a-459.5);color.a=-.48;
+ }
  ray=p+offset;
  if(c.a< -10.){
   float r=-10.-c.a;
@@ -688,6 +692,7 @@ uniform float sky,objects,clockTime,nostalgia,hasSky;
 uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district;
 uniform sampler2D photo0,photo1,photo2;
 uniform float atlasMix,plainTerrain;
+${HouseGeometry.coatShader}
 vec3 drapeScan(vec3 groundColor){
  if(atlasMix<=0.)return groundColor;
  vec2 localXZ=ray.xz+district.xy;
@@ -728,6 +733,12 @@ vec3 paint(vec3 base,vec4 img,vec2 uv){
 void main(){
  if(objects>.5){
   if(objects==2.25){gl_FragColor=vec4(texture2D(photo0,color.rg).rgb*color.b,1.);return;}
+  if(color.a<-.4795&&color.a>-.4805){
+   float distanceToEye=length(ray);
+   vec3 painted=houseSurface(finishUV,floor(color.b+.5),color.rg);
+   painted=mix(painted,finishUV,smoothstep(24.,105.,distanceToEye));
+   gl_FragColor=vec4(mix(painted,vec3(.76,.81,.81),1.-exp(-distanceToEye*.00048)),1.);return;
+  }
   if(pastPass>.5&&color.a< -10.){
    vec2 delta=2.*color.rg-1.;
    vec3 speck=texture2D(grain,color.rg*.115).rgb;
