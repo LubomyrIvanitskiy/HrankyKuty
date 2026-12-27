@@ -23,6 +23,9 @@ const assert=require('node:assert/strict')
    const sync=()=>gl.readPixels(370,320,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
    view(data,.41,.56,1.3)
    if(fn===previewer)await BABYLON.Engine.LastCreatedEngine.scenes[0].whenReadyAsync()
+   let renders=0
+   const shadow=fn===previewer?BABYLON.Engine.LastCreatedEngine.scenes[0].customRenderTargets[0]:null
+   shadow?.onBeforeRenderObservable.add(()=>renders++)
    const picks=[],times=[]
    for(let i=0;i<18;i++){
     let t=performance.now()
@@ -41,7 +44,14 @@ const assert=require('node:assert/strict')
    if(colors<15)throw Error('blank canvas')
    const t=performance.now()
    for(let i=0;i<250;i++)view.pick(180+i%40,160+i%20)
-   copies.push({picks,colors,msPerPick:(performance.now()-t)/250,medianFrame:times.sort((a,b)=>a-b)[7]})
+   const elapsed=(performance.now()-t)/250
+   let depthPixels=0
+   if(shadow){
+    const depths=await shadow.readPixels()
+    for(let i=0;i<depths.length;i+=4)if(depths[i]!==255)depthPixels++
+    if(!depthPixels||renders>1)throw Error('shadow pass '+[depthPixels,renders])
+   }
+   copies.push({picks,colors,depthPixels,renders,msPerPick:elapsed,medianFrame:times.sort((a,b)=>a-b)[7]})
    view.dispose?.();el.remove()
   }
   const delta=Math.max(...copies[0].picks.map((p,i)=>Math.hypot(...p.map((v,j)=>copies[1].picks[i][j]-v))))
@@ -54,12 +64,37 @@ const assert=require('node:assert/strict')
  await page.evaluate(()=>location.hash='house-893')
  await page.getByText('Хата №893',{exact:true}).first().waitFor({timeout:40000})
  console.log('house 893 loaded')
+ await page.locator('#building summary').click()
  await page.locator('#cardModel').click({timeout:25000})
  const frame=page.frameLocator('dialog iframe')
  await frame.locator('#scene').waitFor({timeout:30000})
  const child=page.frames().find(f=>f.url().includes('house-editor'))
  await child.waitForFunction(()=>typeof render==='function'&&render.pick,{},{timeout:20000})
  console.log('house 893 editor',await child.evaluate(()=>({parts:model.parts.length,faces:faces.length,point:render.pick(scene.clientWidth/2,scene.clientHeight/2)?.point})))
+ console.log('drag',await child.evaluate(()=>{
+  const p=model.parts.findIndex(p=>p.opening?.kind==='door')
+  if(p<0)throw Error('door')
+  usePart(p);refresh()
+  const at=model.parts[p].opening.at
+  Array.from(document.querySelectorAll('#props button')).find(el=>el.textContent==='5 см →').click()
+  const shift=model.parts[p].opening.at-at
+  document.getElementById('undo').click()
+  if(Math.abs(shift)<.001||model.parts[p].opening.at!==at)throw Error('door move')
+  return shift
+ }))
+ await page.goto(origin+'/map/review.html')
+ console.log('review',await page.evaluate(async()=>{
+  const pair=document.createElement('div')
+  document.body.appendChild(pair)
+  const faces=HouseGeometry.mesh(HouseModel.create())
+  const views=[1,2].map(i=>{
+   const c=document.createElement('canvas');pair.append(c)
+   const draw=previewer(c);draw(faces,.5,.3,1);return draw
+  })
+  const count=BABYLON.Engine.Instances.length
+  views.forEach(draw=>draw.dispose())
+  return [count,BABYLON.Engine.Instances.length]
+ }))
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

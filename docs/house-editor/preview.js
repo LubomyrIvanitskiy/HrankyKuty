@@ -46,10 +46,10 @@ function previewer(canvas){
     shadow+=step(d.r+d.g/255.+.0065,lightPos.z)/9.;
    }
   }
+  if(mat<-.5){gl_FragColor=vec4(vec3(.923,.923,.882)*(1.-.19*shadow),1.);return;}
   vec2 uv=abs(n.z)>.65?p.xy:vec2(p.x+p.y,p.z);
   float noise=grain(floor(uv*165.))-.5;
   vec3 color=mat>9.5?houseSurface(c,floor(mat-9.5),localUV):c;
-  if(mat<-.5){gl_FragColor=vec4(vec3(.923,.923,.882)*(1.-.19*shadow),1.);return;}
   if(mat==1.)color*=.97+.12*grain(floor(uv*vec2(2.63,7.4)));
   if(mat==2.)color*=.97+.055*sin(uv.y*220.+sin(uv.x*5.+uv.y*22.)*2.);
   if(mat==3.)color*=.97+.07*grain(floor(uv*vec2(4.,3.23)));
@@ -145,7 +145,15 @@ function previewer(canvas){
   let index=0
   for(let first=0;first<faces.length;first+=21845)
    batch(index++,faces,first,Math.min(21845,faces.length-first))
-  const g=[[-4,-4],[4,-4],[4,4],[-4,4]].map(([x,y])=>[center[0]+x*span,center[1]+y*span,lo[2]-.005])
+  // The rest of the ground has exactly the clear colour. Limit the shadow
+  // receiver to the projected footprint, including the filter border.
+  const h=lo[2]-.005,pad=span/256
+  let left=lo[0],right=hi[0],bottom=lo[1],top=hi[1]
+  for(const face of faces)for(const [x,y,z] of face.points){
+   right=Math.max(right,x+.53*(z-h))
+   bottom=Math.min(bottom,y-.38*(z-h))
+  }
+  const g=[[left-pad,bottom-pad,h],[right+pad,bottom-pad,h],[right+pad,top+pad,h],[left-pad,top+pad,h]]
   batch(index++,[{points:[g[0],g[1],g[2]],color:'#ffffff'},{points:[g[0],g[2],g[3]],color:'#ffffff'}],0,2,true)
   while(batches.length>index)batches.pop().dispose()
   shadow.resetRefreshCounter()

@@ -25,4 +25,7 @@ jobs:
           server=$!
           trap 'kill "$server"' EXIT
           sleep 1
+          wc -c docs/map/babylon.js
+          gzip -c docs/map/babylon.js | wc -c
+          git grep -Il "map-gl.js" -- docs || true
           node benchmark.cjs
