@@ -393,14 +393,24 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
 // 39148. The house uphill of the stable has a right-hand side entrance.
 {
  const facade=[[179.2,-93.5],[167.9,-89.1],[163.3,-100],[166,-101.1],[165.1,-103.4],[173.6,-106.8]]
- KutyHomes.panorama({forms:{554:[6,facade]},roofRGB:{},pitches:{},localFloors:{},wings:{},observations:{}})
+ const data={houses:village.houses,forms:{554:[6,facade]},roofRGB:{},pitches:{},localFloors:{},wings:{554:[6,facade]},observations:{}}
+ KutyHomes.rectangle(data,pitched)
+ KutyHomes.panorama(data)
+ const [n,roof]=data.forms[554]
+ assert.equal(n,4)
+ assert.equal(roof.length,6)
+ assert.equal(data.wings[554],undefined)
+ assert.deepEqual(data.pitches[554],[0,'hip',1])
+ const front=roof.slice(2,4)
+ assert.ok(Math.abs(gap(...front)-gap(facade[0],facade[1]))<1e-6)
  const courts={doors:{554:2},offsets:{554:.5},footways:{554:0},pads:[[3,0,[]]]}
  KutyHomes.align(null,courts)
- assert.equal(courts.doors[554],4)
- const d=gap(...facade.slice(4)),t=courts.offsets[554]
- sideEntry(facade.slice(4),courts.pads[0][2],(t-.5)*d+1.4,.72)
+ assert.equal(courts.doors[554],2)
+ const d=gap(...front),t=courts.offsets[554]
+ assert.equal(t,.5)
+ sideEntry(front,courts.pads[0][2],1.4,1.23)
  const v=[],closeFaces=[],doors=[]
- KutyHomes.panoramaWall({index:554,i:4,base:0,bottom:-2.6,ground:()=>-1,
+ KutyHomes.panoramaWall({index:554,i:2,base:0,bottom:-2.6,ground:()=>-1,
   at:(t,r)=>[t*d,-r],distance:d,face:()=>{},finishOpening:()=>{},
   opening:(kind,x)=>{if(kind==='door')doors.push(x)},v,closeFaces,l:1})
  check(v);check(closeFaces)
