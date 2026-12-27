@@ -3804,7 +3804,7 @@ function clearMesh(){
  shadowRevision++
  for(const t of nearbyDetail.values())freeBuffer(t.b)
  nearbyDetail.clear()
- if(localMesh){freeBuffer(localMesh.b);freeBuffer(localMesh.relief)}
+ if(localMesh){freeBuffer(localMesh.b);freeBuffer(localMesh.relief);freeBuffer(localMesh.wires)}
  localMesh=null
 }
 async function loadVillage(){
@@ -3931,7 +3931,7 @@ function buildVillage(only=-1,source=false){
   draw()
   if(buffer.length/21>first)fixtures.push({kind,wall,near:buffer===closeFaces,first,end:buffer.length/21,key})
  }
- const reliefVerts=[]
+ const wires=[],reliefVerts=[]
  let v=[];const closeFaces=[];let roofSurface=false,smallFace=false
  const ground=([x,z])=>surface(x+hx,z+hz)
  function point(p,h,c,l=1){(smallFace?closeFaces:v).push(p[0],h,p[1],c[0]*l,c[1]*l,c[2]*l,roofSurface?2:1)}
@@ -4188,7 +4188,7 @@ function buildVillage(only=-1,source=false){
     if(!i)continue
     const a=poles[i-1],b=ground(a)
     const wire=t=>{const [x,z]=mix(a,p,t);return [x+.34,z,b+(y-b)*t+h-2.28*t*(1-t)]}
-    for(let j=0;j<10;j++)link(wire(j/10),wire((j+1)/10),.016,darkIron)
+    addWire(wires,wire,.016)
    }
   }
   for(let j=0;j<=10;j++){
@@ -4259,7 +4259,7 @@ function buildVillage(only=-1,source=false){
    }
    for(let s of [-3.75,0,3.75]){
     const wire=t=>[a[0]+(b[0]-a[0])*t+dx*s,a[1]+(b[1]-a[1])*t+dz*s,ground(a)*(1-t)+ground(b)*t+(s?19.3:22.12)-min(6,d*.026)*4*t*(1-t)]
-    for(let j=0;j<10;j++)link(wire(j/10),wire((j+1)/10),.039,darkIron)
+    addWire(wires,wire,.039)
    }
   }
   for(const [u,w,kind] of streets.info){
@@ -6031,7 +6031,71 @@ function buildVillage(only=-1,source=false){
  }
  flat.set(flags,cursor)
  prev=''
- localMesh={relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,baseEnd};clearGroves()
+ localMesh={wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,baseEnd};clearGroves()
+}
+// One continuous strip per conductor. Adjacent triangles share the projected
+// tangent at each sample, including on the sagging sections of long spans.
+function addWire(out,curve,radius){
+ const points=Array.from({length:11},(_,i)=>curve(i/10))
+ function vertex(i,sign){
+  const [x,z,y]=points[i],a=points[max(i-1,0)],b=points[min(i+1,10)]
+  out.push(x,y,z,b[0]-a[0],b[2]-a[2],b[1]-a[1],sign*radius)
+ }
+ for(let i=0;i<10;i++){
+  vertex(i,-1);vertex(i,1);vertex(i+1,-1)
+  vertex(i+1,-1);vertex(i,1);vertex(i+1,1)
+ }
+}
+let wireFx
+function drawWires(W,H,day,warm){
+ if(!localMesh?.wireCount||hypot(X-hx,Z-hz)>3300)return
+ if(!wireFx)wireFx=engine.createEffect({vertexSource:`
+  attribute vec3 p;
+  attribute vec4 c;
+  uniform vec3 offset,side,up,front,lens;
+  uniform vec2 pixel;
+  uniform float mist;
+  varying mediump vec3 edge;
+  void main(){
+   vec3 ray=p+offset;
+   float z=dot(ray,front);
+   vec2 xy=vec2(dot(ray,side),dot(ray,up));
+   vec2 tangent=z*vec2(dot(c.xyz,side),dot(c.xyz,up))-xy*dot(c.xyz,front);
+   vec2 normal=vec2(-tangent.y,tangent.x)*inversesqrt(max(dot(tangent,tangent),1.e-10));
+   float radius=abs(c.w)*lens.y/(pixel.y*max(.12,z));
+   float width=max(radius,.5);
+   float limit=width+.65;
+   float dist=length(ray);
+   float fade=(1.-smoothstep(240.,650.,dist))*exp(-mist*dist);
+   // Increase support for subpixel lines, attenuate coverage instead of
+   // snapping to opaque pixels. Interpolate screen distances linearly.
+   float coverage=min(1.,radius*2.+.16*fade)*fade;
+   float across=sign(c.w)*limit;
+   edge=vec3(across*z,width*z,coverage);
+   vec2 clip=xy*lens.xy+vec2(0.,lens.z*z)+normal*across*pixel*z;
+   gl_Position=vec4(clip,z*1.000001-.24,z);
+  }`,fragmentSource:`
+  precision mediump float;
+  varying mediump vec3 edge;
+  uniform float light;
+  void main(){
+   float d=(abs(edge.x)-edge.y)*gl_FragCoord.w;
+   float alpha=(1.-smoothstep(-.65,.65,d))*edge.z;
+   gl_FragColor=vec4(vec3(.165,.18,.19)*light,alpha);
+  }`},['p','c'],['offset','side','up','front','lens','pixel','mist','light'],[],'',null,restoreSceneProgram)
+ if(!wireFx.isReady()){prev='';return}
+ const {F,R,B,lx,ly,shift}=cardLens
+ const weather=climate.enabled?climate.weather:0
+ engine.enableEffect(wireFx)
+ wireFx.setFloat3('offset',hx-X,-Y,hz-Z)
+ wireFx.setFloat3('side',...R);wireFx.setFloat3('up',...B);wireFx.setFloat3('front',...F)
+ wireFx.setFloat3('lens',lx,ly,shift);wireFx.setFloat2('pixel',2/W,2/H)
+ wireFx.setFloat('mist',climate.enabled?([0,.00024,.0065,.0019,.0027][weather]||0)+warm*(weather?.00026:.0013):0)
+ wireFx.setFloat('light',climate.enabled?.19+.81*day:1)
+ engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE)
+ engine.bindBuffersDirectly(localMesh.wires,null,layout,28,wireFx)
+ triangles(0,localMesh.wireCount)
+ engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.enableEffect(fx)
 }
 function drawVillage(showFlags){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
@@ -9263,6 +9327,7 @@ function loop(now){
  drawVillage(cleanToday||eraTime===today)
  if(clearance<(drawDistance.value==='long'?950:450)&&(localMesh||abs(X-hx)>1536||abs(Z-hz-280)>1536))drawGroves()
  if(!leafless&&clearance<34)drawGrass()
+ drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
  }
  const index=floor(eraTime/100),fraction=eraTime%100/100

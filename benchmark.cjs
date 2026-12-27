@@ -12,55 +12,30 @@ const assert=require('node:assert/strict')
  await page.route('**/map/map.js?*',async route=>{
  const response=await route.fetch()
  const body=(await response.text()).replace('function stepOnFoot(){',`
- window.life={
-   choose:year=>choosePeriod(periods.findIndex(p=>p.year===year)),
-   ready:y=>dates[slot()]===y&&!!epochs.get(y)?.details.length,
-   keys:y=>epochs.get(y).details.map(h=>h.key),
-   openEditor,openHouse,closeCard,
-   data:key=>houseEdit(key)?.plan?.timeline,
-   check:()=>{const ids=new Set();for(const [k,e] of epochs)for(const h of e.details){const id=HouseTime.identity(h.key).versionId;if(ids.has(id))throw Error('duplicate '+id);ids.add(id)}return ids.size}
+ window.inspectWire=()=>[wireFx?.isReady(),wireFx?.getCompilationError(),g.getError(),localMesh?.wireCount,streets?.power.length,view.width,view.height]
+ window.placeWire=(d)=>{
+  const [a,b]=streets.power.slice().sort(([a,b],[c,e])=>hypot(e[0]-c[0],e[1]-c[1])-hypot(a[0]-b[0],a[1]-b[1]))[0]
+  const len=hypot(a[0]-b[0],a[1]-b[1])
+  pivotX=hx+(a[0]+b[0])/2;pivotZ=hz+(a[1]+b[1])/2
+  bearing=Math.atan2(a[1]-b[1],b[0]-a[0]);tilt=0;navRange=d;placeEye()
+  Y=max(surface(X,Z)+2.2,(surface(hx+a[0],hz+a[1])+surface(hx+b[0],hz+b[1]))/2+11)
+  prev=''
  }
  function stepOnFoot(){`)
  await route.fulfill({response,body})
  })
  await page.goto(origin+'/map/#grp',{waitUntil:'domcontentloaded',timeout:75000})
  await page.waitForSelector('body.ready',{timeout:80000})
- async function choose(y){
-  await page.evaluate(y=>life.choose(y),y)
-  await page.waitForFunction(y=>life.ready(y),y,{timeout:25000})
-  console.log('loaded',y,await page.evaluate(()=>life.check()))
-  return page.evaluate(y=>life.keys(y),y)
+ await page.waitForTimeout(2600)
+ for(const d of [55,215,490]){
+  await page.evaluate(d=>placeWire(d),d)
+  await page.waitForTimeout(1900)
+  const a=await page.evaluate(()=>inspectWire())
+  console.log('WIRE',d,JSON.stringify(a))
+  assert(a[0]&&!a[1]&&a[2]===0&&a[3]===60*(12+3*a[4]))
+  const img=(await page.screenshot({type:'jpeg',quality:94,scale:'css',clip:{x:0,y:235,width:390,height:310}})).toString('base64')
+  for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
  }
- const a=await choose(1868)
- const index=a.findIndex(k=>k.startsWith('past-1868-1861-'))
- assert(index>=0)
- await page.evaluate(i=>life.openEditor(i),index)
- const f=page.frameLocator('iframe[src*="house-editor"]')
- await f.locator('#title').filter({hasText:'1868'}).waitFor()
- if(await f.locator('body.folded').count())await f.locator('#drawer').click()
- await f.locator('#timeBox summary').click()
- for(const [field,val] of [['buildingId','b893'],['yardId','y893'],['built','1840'],['source','Перевірка']]){
-  await f.locator('#life-'+field).fill(val)
-  await f.locator('#life-'+field).press('Tab')
- }
- await f.locator('#save').click()
- await page.waitForFunction(k=>life.data(k)?.built===1840,a[index])
- const b=await choose(1861)
- assert.equal(b[index],a[index].replace('1868','1861'))
- assert(!await page.evaluate(k=>life.data(k),b[index]))
- await choose(1868)
- const t=await page.evaluate(k=>life.data(k),a[index])
- assert.equal(t.buildingId,'b893')
- assert.equal(t.source,'Перевірка')
- await page.evaluate(i=>life.openHouse(i),index)
- assert(await page.locator('#houseHistory a[href="#house-893"]').count())
- await page.evaluate(()=>life.closeCard())
- await choose(1898)
- await page.evaluate(()=>life.choose(0))
- await page.waitForTimeout(2000)
- await page.evaluate(()=>life.openHouse(892))
- assert(await page.locator('#houseHistory a[href^="#card-past:1868:"]').count())
  assert.deepEqual(errors,[])
- console.log('period save and modern links passed')
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
