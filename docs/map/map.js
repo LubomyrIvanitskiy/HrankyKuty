@@ -2904,6 +2904,7 @@ function houseHit(px,py,anchor){
 function clearCardURLs(){for(const url of cardURLs.splice(0))URL.revokeObjectURL(url)}
 const card=ui('houseCard')
 function endCard(){
+ clearLinkedCard(card)
  window.FamilyPublication?.close()
  ui('family').replaceChildren();ui('familyDialog').replaceChildren()
  cardEpoch++;clearCardURLs()
@@ -3137,9 +3138,54 @@ function churchAlbum(){
   periodBox.hidden=false;clockBtn.setAttribute('aria-expanded','true')
  }
 }
+// Only public identifiers travel in a link. Do not copy the sender's query,
+// drafts, photos, sign-in state or current camera into it.
+function shareBar(root,hash,title){
+ const url=new URL('./',window.location.href)
+ url.hash=hash
+ const bar=document.createElement('div')
+ bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px'
+ const share=cardNode(bar,'button','Поділитися'),copy=cardNode(bar,'button','Копіювати')
+ share.className='mint'
+ copy.setAttribute('aria-label','Копіювати посилання')
+ for(const button of [share,copy]){
+  button.type='button'
+  button.style.cssText='flex:1;min-height:42px;font:600 14px system-ui;border-radius:12px;border:1px solid #bbc8bc;padding:8px;cursor:pointer'
+ }
+ share.style.background='#17493f';share.style.color='white'
+ copy.style.background='#fffdf7';copy.style.color='#17493f'
+ const notice=cardNode(bar,'div')
+ notice.setAttribute('role','status');notice.style.cssText='flex-basis:100%;font:14px system-ui;color:#17493f'
+ notice.hidden=true
+ copy.onclick=async()=>{
+  notice.hidden=false
+  try{
+   await navigator.clipboard.writeText(url.href)
+   notice.textContent='Посилання скопійовано'
+  }catch{
+   notice.textContent='Скопіюйте посилання вручну'
+   const input=cardNode(notice,'input')
+   input.readOnly=true;input.value=url.href;input.style.width='100%'
+   input.setAttribute('aria-label','Посилання на картку')
+   input.onfocus=()=>input.select();input.focus();input.select()
+  }
+ }
+ share.onclick=async()=>{
+  try{await navigator.share({title:'Гранки-Кути · '+title,url:url.href})}
+  catch(e){if(e.name!=='AbortError')copy.onclick()}
+ }
+ root.prepend(bar)
+ return bar
+}
+let cardBar
+function shareHouse(){
+ cardBar?.remove()
+ const hash=typeof cardId==='number'?(cardId===185?'church-card':'house-'+(cardId+1)):'card-'+encodeURIComponent(cardId)
+ cardBar=shareBar(card.querySelector('main'),hash,ui('cardName').textContent)
+}
 let cardSite
 function openHouse(i,forceChurch=false){
- const old=eraTime!==today&&!forceChurch&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(year)?.details:shells
+ const old=eraTime!==today&&!forceChurch&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(sceneYear(slot()))?.details:shells
  const h=houses?.[i]||(!old&&i===185?{center:[226,156]}:null)
  if(!h)return
  clearHouseSelection()
@@ -3196,6 +3242,7 @@ function openHouse(i,forceChurch=false){
  for(const a of links.children){a.target='_blank';a.rel='noopener noreferrer'}
  ui('cardModel').textContent=church?'Увійти в церкву':'Редагувати хату'
  ui('cardForm').reset();ui('cardForm').parentElement.open=false;ui('cardText').rows=3;cardStatus('')
+ shareHouse()
  card.showModal();card.scrollTop=0;window.FamilyPublication?.open(cardId);cardRefresh()
 }
 ui('mapCard').onclick=()=>openHouse(selectedRoof(...pick))
@@ -8581,6 +8628,7 @@ function blendPast(w,h,alpha){
 }
 
 let lastCamera='',lastMotion=0
+const sceneYear=i=>dates[i]<-8000?-8000:dates[i]>=2009?0:({1748:1739,1820:1789,1842:1827,1868:1861}[dates[i]]||dates[i]||0)
 function loop(now){
  if(window.PlanBridge?.active){last=now;return}
  const locked=comparing||!panel.hidden||Huts.dialog.open
@@ -8692,7 +8740,6 @@ function loop(now){
  drawCap(F,H*lens*.5)
  }
  const index=floor(eraTime/100),fraction=eraTime%100/100
- const sceneYear=i=>dates[i]<-8000?-8000:dates[i]>=2009?0:({1748:1739,1820:1789,1842:1827,1868:1861}[dates[i]]||dates[i]||0)
  const first=scan3.enabled?0:sceneYear(index),second=scan3.enabled?0:sceneYear(index+1)
  const opacity=scan3.enabled?1-scan3.today:+overlay.value/100
  const compareToday=!!first||scan3.enabled
@@ -9481,10 +9528,75 @@ import('./models.js?v=1').then(api=>api.watchModels((plans,id)=>{
  },120)
 })).catch(()=>console.warn('Немає зв’язку з чергою 3D-моделей.'))
 engine.setViewport(screenPort,view.width,view.height)
+// Resolve against the loaded scene, never against a transient array index
+// from a different historical reconstruction.
+const sharePattern=/^#(?:church-card|house-([1-9]\d{0,5})|card-past:(-?\d+):(past-[\w.-]+)|stone-card|survey-card-(-?\d+)-(\d+)-(\d+))$/
+let pendingCard,linkedDialog
+function clearLinkedCard(dialog){
+ if(linkedDialog!==dialog)return
+ linkedDialog=null
+ if(sharePattern.test(decodeURIComponent(window.location.hash)))history.replaceState(history.state,'',window.location.pathname+window.location.search)
+}
+for(const dialog of [stoneDialog,Huts.dialog])dialog.addEventListener('close',()=>{if(!dialog.open){dialog.style.removeProperty('display');clearLinkedCard(dialog)}})
+shareBar(stoneDialog,'stone-card','Напис на хресті · 1848')
+const showSite=Huts.show
+Huts.show=(i,year,source,carried)=>{
+ showSite(i,year,source,carried)
+ Huts.dialog.style.setProperty('display','block','important')
+ shareBar(Huts.dialog.querySelector('section'),'survey-card-'+year+'-'+source+'-'+i,Huts.dialog.querySelector('b').textContent)
+}
+async function readCardLink(){
+ pendingCard=linkedDialog=null
+ if(card.open)closeCard()
+ for(const dialog of [stoneDialog,Huts.dialog])if(dialog.open)dialog.close()
+ let match
+ try{match=decodeURIComponent(window.location.hash).match(sharePattern)}catch{return}
+ if(!match)return
+ const [hash,number,era,key,survey,source,site]=match
+ const year=Number(era||survey||0)
+ const index=periods.findIndex(p=>p.year===year)
+ if(index<0)return houseTip('Період картки недоступний.')
+ if(strolling)leaveStreet()
+ explore();browse=true
+ const task=pendingCard={hash,number,year,key,source,site,ready:false}
+ await choosePeriod(index)
+ if(task!==pendingCard)return
+ if(dates[slot()]!==year){pendingCard=null;return}
+ task.ready=true;task.until=performance.now()+30000;prev=''
+}
+function resolveCard(){
+ const task=pendingCard
+ if(!task?.ready||!sceneShown)return
+ const {hash,number,year,key,source,site}=task
+ if(dates[slot()]!==year||card.open){pendingCard=null;return}
+ if(performance.now()>task.until){pendingCard=null;houseTip('Картка не завантажилася. Оновіть сторінку.');return}
+ if(hash==='#stone-card'){
+  pendingCard=null;linkedDialog=stoneDialog;readButton.click();return
+ }
+ const past=year?epochs.get(sceneYear(slot())):null
+ if(year?!past:hash!=='#church-card'&&!localMesh)return
+ pendingCard=null
+ if(site!=null){
+  if(!past.huts.some(([, ,i,s])=>i===Number(site)&&s===Number(source)))return houseTip('Позначки немає на карті цього року.')
+  linkedDialog=Huts.dialog
+  Huts.show(Number(site),year,Number(source),Number(source)!==sheetOf(year))
+  return
+ }
+ const id=year?past.details.findIndex(h=>h.key===key):number?Number(number)-1:185
+ const h=year?past.details[id]:shells[id]
+ if(!h&&(year||id!==185))return houseTip('Цю картку не знайдено.')
+ const [x,z]=year?[h.x,h.z]:h?.center||[226,156]
+ pivotX=hx+x;pivotZ=hz+z;tilt=.55;navRange=42;heightBias=0;placeEye()
+ linkedDialog=card
+ openHouse(id,!year&&id===185)
+}
+window.addEventListener('hashchange',readCardLink)
+if(window.location.hash)readCardLink()
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})
 engine.runRenderLoop(()=>{
- try{advanceFlight();loop(performance.now());revealFlight();frameFailures=0}
+ try{advanceFlight();loop(performance.now());revealFlight();frameFailures=0
+  if(pendingCard?.ready)try{resolveCard()}catch(e){pendingCard=null;console.error(e);houseTip("Не вдалося відкрити картку.")}}
  catch(error){
   console.error(error)
   prev=''
