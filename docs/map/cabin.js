@@ -1,105 +1,108 @@
-// Driver's eye coordinates, +Z forward. One static Babylon buffer, with
-// steering and gauge pivots animated in the vertex shader.
-globalThis.createCabin=function(engine,BAB,restore){
- const data=[]
- let joint=0
- const ink=0x10161b,trim=0x293239,chrome=0x8d9691,leather=0x312820
- function polygon(col,...p){
-  for(let i=2;i<p.length;i++)for(const q of [p[0],p[i-1],p[i]])
-   data.push(...q,(col>>16)/255,((col>>8)&255)/255,(col&255)/255,joint)
+// CC0 Hatch79 by mcfletch, https://github.com/mcfletch/blender-vehicles
+// Cockpit cut, wheel, trim and paint adapted for this map. Blender axes in metres.
+// Our GLB has one indexed primitive, one packed dial atlas and a _PART channel.
+export async function createCabin(engine,BAB,g,restore){
+ const response=await fetch(new URL('retro.glb?v=1',import.meta.url))
+ if(!response.ok)throw Error('GLB '+response.status)
+ const bytes=await response.arrayBuffer(),view=new DataView(bytes)
+ const length=view.getUint32(12,true),start=28+length
+ const model=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,length)))
+ const [vertices,indices,picture]=model.bufferViews
+ const atlas=await createImageBitmap(new Blob([new Uint8Array(bytes,start+picture.byteOffset,picture.byteLength)],{type:'image/png'}))
+ const src=new Uint8Array(bytes,start,vertices.byteLength)
+ const floats=new Float32Array(bytes,start,vertices.byteLength/4)
+ const data=new Float32Array(src.length/24*12)
+ for(let p=0,i=0;p<src.length;p+=24){
+  for(let j=0;j<3;j++)data[i++]=floats[p/4+j]
+  for(let j=0;j<3;j++)data[i++]=(src[p+12+j]<<24>>24)/127
+  for(let j=0;j<3;j++)data[i++]=src[p+16+j]/255
+  data[i++]=src[p+15]
+  for(let j=0;j<2;j++)data[i++]=view.getUint16(start+p+20+j*2,true)/65535
  }
- function rect(c,x,y,z,w,h){
-  polygon(c,[x-w/2,y,z],[x+w/2,y,z],[x+w/2,y+h,z],[x-w/2,y+h,z])
- }
- function circle(c,x,y,z,r,inner=0,depth=0){
-  const n=r>.1?64:36
-  const p=(i,R,d)=>[x+R*Math.cos(i*2*Math.PI/n),y+R*Math.sin(i*2*Math.PI/n),z+d]
-  for(let i=0;i<n;i++){
-   if(inner)polygon(c,p(i,r,0),p(i+1,r,0),p(i+1,inner,depth),p(i,inner,depth))
-   else polygon(c,p(i,r,0),p(i+1,r,0),[x,y,z])
-  }
- }
- // Painted bonnet, folded edges, windscreen posts, sun visors and doors.
- polygon(0x9a4533,[-.54,-.37,.95],[1.25,-.37,.95],[1.18,-.49,2.17],[-.48,-.49,2.17])
- for(const a of [-.38,1.04])polygon(0xd47a55,[a,-.36,1],[a+.025,-.36,1],[a,-.475,2.15])
- for(const x of [-.54,1.23]){
-  const t=x<0?1:-1
-  polygon(0x373b3e,[x,-.48,1.04],[x+.085*t,-.48,1.04],[x+.12*t,.35,.42],[x,.35,.42])
-  polygon(ink,[x,-.57,-1.3],[x,-.57,1.04],[x,-.26,1.04],[x,-.24,-1.3])
-  polygon(trim,[x,-.25,-1.3],[x,-.26,1.04],[x+.06*t,-.27,1.04],[x+.06*t,-.27,-1.3])
-  polygon(0x393536,[x,.35,-.22],[x,.35,.44],[x+.12*t,.35,.44],[x+.12*t,.35,-.22])
- }
- polygon(0x403c37,[-.55,.35,-1],[1.24,.35,-1],[1.24,.35,.46],[-.55,.35,.46])
- rect(ink,.34,.145,.53,.254,.078);rect(0x52646a,.34,.151,.529,.237,.067)
- rect(0x364448,.34,.151,.527,.237,.026)
- rect(ink,.34,.22,.54,.024,.14)
- // Dashboard pad, walnut fascia, ventilation slots.
- polygon(trim,[-.55,-.37,1.08],[1.24,-.37,1.08],[1.24,-.32,.61],[-.55,-.32,.61])
- rect(ink,.34,-1.3,.61,1.79,.98)
- rect(0x5b3926,.34,-.487,.608,1.77,.14)
- rect(chrome,.34,-.349,.607,1.77,.004)
- for(const x of [-.325,.323,.54,.977]){
-  rect(0x161818,x,-.452,.606,.157,.084)
-  for(let j=0;j<6;j++)rect(0x50575a,x,-.441+j*.012,.605,.144,.003)
- }
- // Instrument binnacle and three dials.
- polygon(0x171e22,[-.27,-.355,.597],[-.205,-.197,.597],[.205,-.197,.597],[.27,-.355,.597],[.27,-.51,.597],[-.27,-.51,.597])
- polygon(0x394247,[-.205,-.197,.597],[.205,-.197,.597],[.196,-.262,.82],[-.196,-.262,.82])
- for(const x of [0,-.137,.137]){
-  const r=x?.052:.078,y=-.303
-  circle(chrome,x,y,.592,r+.005);circle(0x090f13,x,y,.59,r)
-  joint=4
-  for(let i=0;i<=32;i++){
-   const t=-2.33+i*.1456,mark=(a,d)=>[x+Math.sin(t+a)*r*d,y+Math.cos(t+a)*r*d,.588]
-   const k=i%4?.86:.73
-   polygon(i>27?0xff845a:0xf9eac4,mark(-.019,.94),mark(.019,.94),mark(.019,k),mark(-.019,k))
-  }
-  joint=x?0:2
-  polygon(0xff642f,[x-.004,y-.006,.581],[x+.004,y-.006,.581],[x+(x?.025:0),y+r*.84,.581])
-  joint=0;circle(0x61686a,x,y,.578,.008)
- }
- // Wheel centre and spokes rotate around the driver's column.
- joint=1
- const cy=-.356
- circle(ink,0,cy,.482,.177,.141)
- circle(0x534238,0,cy,.478,.174,.169)
- circle(leather,0,cy,.475,.169,.148)
- circle(0x85634c,0,cy,.472,.152,.15)
- for(const t of [-1.43,1.43,0]){
-  const p=(u,d)=>[u*Math.cos(t)+d*Math.sin(t),cy+u*Math.sin(t)-d*Math.cos(t),.47]
-  polygon(0x181e22,p(-.038,0),p(.038,0),p(.013,.16),p(-.013,.16))
-  polygon(0x899092,p(-.02,.04),p(.02,.04),p(.006,.144),p(-.006,.144))
- }
- circle(0x444949,0,cy,.466,.062)
- circle(0x181d20,0,cy,.462,.056)
- circle(0xc7b086,0,cy,.46,.024,.021)
- polygon(0xd0b489,[-.015,cy-.009,.458],[0,cy+.012,.458],[.015,cy-.009,.458],[0,cy,.458])
- const buffer=engine.createVertexBuffer(new Float32Array(data))
+ const vb=engine.createVertexBuffer(data)
+ const ib=engine.createIndexBuffer(new Uint16Array(bytes,start+indices.byteOffset,indices.byteLength/2))
  const fx=engine.createEffect({vertexSource:`
- attribute vec3 p;attribute vec4 c;
- uniform vec4 pose;uniform vec3 lens;
- varying vec3 tint;
+ attribute vec3 p,n;attribute vec4 c;attribute vec2 uv;
+ uniform vec4 pose;uniform vec3 lens,sun;uniform vec2 pedals;
+ varying vec3 tint;varying vec2 tex;varying float part;
+ mat3 rotation(float a,vec3 axis){
+  float s=sin(a),k=cos(a),h=1.-k;
+  vec3 v=axis*s;
+  return mat3(k, v.z,-v.y, -v.z,k,v.x, v.y,-v.x,k)+h*mat3(axis*axis.x,axis*axis.y,axis*axis.z);
+ }
  void main(){
-  vec3 q=p;
-  float t=c.a==1.?pose.z:(c.a==2.?pose.w:0.);
-  float h=c.a==1.?.356:.303;
-  q.xy=mat2(cos(t),-sin(t),sin(t),cos(t))*(q.xy+vec2(0.,h))-vec2(0.,h);
+  vec3 q=p,N=normalize(n);
+  part=c.w;tex=uv;
+  if(part==1.){
+   vec3 hub=vec3(-.38,-.012405,.8231);
+   mat3 spin=rotation(pose.z,vec3(0.,.866025,-.5));
+   q=hub+spin*(q-hub);N=spin*N;
+  }else if(part>=2.&&part<=4.){
+   vec3 hub=vec3(-.38+(part==2.?0.:part==3.?-.13:.13),part==2.?.308:.313,.778);
+   q=hub+rotation(part==2.?pose.w:part==3.?1.17:.8,vec3(0.,.984,-.177))*(q-hub);
+  }else if(part==5.||part==6.)q.y+=.045*(part==5.?pedals.x:pedals.y);
+  bool mirror=part==7.||(abs(q.x)<.105&&q.y>.12&&q.y<.18&&q.z>1.15&&q.z<1.324);
+  if(mirror){q.z+=.152;q.x-=.176;}
+  else q.z+=max(q.z-1.02,0.)*.49;
+  vec3 eye=vec3(-.38,-.50,1.19);
+  vec3 V=normalize(eye-q);
+  float gloss=part==11.?.7:part==1.?.26:.1;
+  float light=.36+.38*max(N.z,0.)+.34*max(dot(N,sun),0.);
+  float rim=pow(max(0.,1.-abs(dot(N,V))),3.);
+  tint=(c.rgb*light+gloss*(rim*.55+pow(max(dot(reflect(-sun,N),V),0.),22.)))*lens.z;
+  if(part>=2.&&part<=4.)tint=c.rgb;
+  q=(q-eye).xzy;
   q.xz=mat2(cos(pose.x),sin(pose.x),-sin(pose.x),cos(pose.x))*q.xz;
   q.yz=mat2(cos(pose.y),-sin(pose.y),sin(pose.y),cos(pose.y))*q.yz;
-  gl_Position=vec4(q.xy*lens.xy,q.z-.12,q.z);
-  tint=c.rgb*(c.a>=2.?1.:lens.z);
+  gl_Position=vec4(q.xy*lens.xy,q.z-.07,q.z);
  }`,fragmentSource:`
- precision mediump float;varying vec3 tint;
- void main(){gl_FragColor=vec4(tint,1.);}
- `},['p','c'],['pose','lens'],[],'',null,restore)
+ precision mediump float;
+ varying vec3 tint;varying vec2 tex;varying float part;
+ uniform sampler2D meters,rear;
+ void main(){
+  vec3 col=tint;
+  if(part>9.5&&part<10.5)col=texture2D(meters,vec2(tex.x,1.-tex.y)).rgb;
+  if(part>6.5&&part<9.5){
+   float x=part<7.5?.24+.52*tex.x:part<8.5?.25*tex.x:.75+.25*tex.x;
+   col=texture2D(rear,vec2(1.-x,tex.y)).rgb*vec3(.82,.92,.97)+.04;
+  }
+  gl_FragColor=vec4(col,1.);
+ }`},['p','n','c','uv'],['pose','lens','sun','pedals','meters','rear'],[],'',null,restore)
+ await new Promise((ok,fail)=>{fx.onErrorObservable.add(()=>fail(Error(fx.getCompilationError())));fx.executeWhenCompiled(ok)})
  restore()
- return (car,turn,pitch,lx,ly,light)=>{
-  if(!fx.isReady())return
-  engine.clear(null,false,true,false);engine.enableEffect(fx)
-  fx.setFloat4('pose',turn,pitch,car.steer*1.94,-2.33+Math.min(1,Math.abs(car.speed)*3.6/140)*4.66)
-  fx.setFloat3('lens',lx,ly,.42+.58*light)
-  engine.bindBuffersDirectly(buffer,null,[3,4],28,fx)
-  engine.drawArraysType(BAB.Constants.MATERIAL_TriangleFillMode,0,data.length/7)
-  restore()
+ function texture(){
+  const t=g.createTexture()
+  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,t)
+  for(const p of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,p,g.CLAMP_TO_EDGE)
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR)
+  return t
+ }
+ const meters=texture()
+ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,atlas);atlas.close()
+ g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
+ const rear=texture()
+ let next=0
+ return {
+  reflect(now,w,h,draw){
+   if(now<next)return
+   next=now+130
+   const width=Math.min(256,w),height=Math.min(72,h)
+   draw(width,height)
+   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,rear)
+   g.copyTexImage2D(g.TEXTURE_2D,0,g.RGB,0,0,width,height,0)
+  },
+  draw(car,turn,pitch,lx,ly,light,sun){
+   engine.clear(null,false,true,false);engine.enableEffect(fx)
+   fx.setFloat4('pose',turn,pitch,car.steer*2.35,Math.min(1,Math.abs(car.speed)*3.6/200)*4.71239)
+   fx.setFloat3('lens',lx,ly,.24+.76*light)
+   const a=Math.sin(car.a),b=Math.cos(car.a)
+   fx.setFloat3('sun',sun[0]*b-sun[2]*a,sun[0]*a+sun[2]*b,sun[1])
+   fx.setFloat2('pedals',+!!car.stopping,+!!car.powered)
+   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,rear);fx.setInt('rear',6)
+   g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,meters);fx.setInt('meters',7)
+   engine.bindBuffersDirectly(vb,ib,[3,3,4,2],48,fx)
+   engine.drawElementsType(BAB.Constants.MATERIAL_TriangleFillMode,0,indices.byteLength/2)
+   restore()
+  }
  }
 }
