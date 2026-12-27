@@ -104,39 +104,57 @@ globalThis.VillageMotor=(()=>{
   }
   // Preserve the chosen heading. A nearby free centre is allowed only if
   // the exact pose would overlap a building, water or an unsafe slope.
-  function place(x,z,a,blocked=()=>false){
+  function fits(u,v,a,blocked){
+   if(!blocked)return !hit(u,v,a)
    const s=sin(a),b=cos(a)
-   function fits(u,v){
-    if(hit(u,v,a)||blocked(u,v))return false
-    const h=ground(u,v)
-    for(const w of wheels){
-     const px=u+w.x*b+w.z*s,pz=v-w.x*s+w.z*b
-     if(blocked(px,pz)||abs(ground(px,pz)-h)>.7)return false
-    }
-    return true
+   if(hit(u,v,a)||blocked(u,v))return false
+   const h=ground(u,v)
+   for(const w of wheels){
+    const px=u+w.x*b+w.z*s,pz=v-w.x*s+w.z*b
+    if(blocked(px,pz)||abs(ground(px,pz)-h)>.7)return false
    }
+   return true
+  }
+  function place(x,z,a,blocked=()=>false){
    for(let i=0;i<=24;i++){
     const n=i?max(12,4*i):1
     for(let j=0;j<n;j++){
      const t=a+j*2*Math.PI/n,u=x+.25*i*sin(t),v=z+.25*i*cos(t)
-     if(fits(u,v))return park({x:u,z:v,y:ground(u,v),a})
+     if(fits(u,v,a,blocked))return park({x:u,z:v,y:ground(u,v),a})
     }
    }
    return false
   }
-  function spawn(x,z,facing){
+  function spawn(x,z,facing,blocked){
    let best=Infinity,spot
    for(const e of segments){
-    const t=project(x,z,e),d=distance2(x,z,e,t)
-    if(d>=best)continue
-    const u=e.x+e.dx*t,v=e.z+e.dz*t
+    const t=project(x,z,e)
+    if(distance2(x,z,e,t)>=best)continue
     let a=atan2(e.dx,e.dz)
     if(cos(a-facing)<0)a+=Math.PI
     const offset=laneOffset(2*e.r)
-    for(const shift of [offset,offset*.5,0]){
-     const px=u+shift*cos(a),pz=v-shift*sin(a)
-     if(hit(px,pz,a))continue
-     spot={x:px,z:pz,y:ground(px,pz),a};best=d;break
+    const waterTest=blocked&&e.bridge?()=>false:blocked
+    function tryPoint(p){
+     const d=distance2(x,z,e,p)
+     if(d>=best)return true
+     const u=e.x+e.dx*p,v=e.z+e.dz*p
+     for(const shift of [offset,offset*.5,0]){
+      const px=u+shift*cos(a),pz=v-shift*sin(a)
+      if(!fits(px,pz,a,waterTest))continue
+      spot={x:px,z:pz,y:ground(px,pz),a};best=d
+      return true
+     }
+     return false
+    }
+    if(tryPoint(t)||!blocked)continue
+    // A blocked projection does not disqualify the entire street. Search
+    // outwards along this segment until the best known distance is exceeded.
+    const length=Math.sqrt(e.l2)
+    for(const sign of [-1,1]){
+     const limit=(sign<0?t:1-t)*length
+     for(let j=0;j<limit;j++){
+      if(tryPoint(t+sign*min(j+1,limit)/length))break
+     }
     }
    }
    return spot?park(spot):false

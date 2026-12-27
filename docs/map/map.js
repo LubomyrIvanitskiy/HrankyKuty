@@ -7383,7 +7383,7 @@ let renderCabin,cabinLoad
 const pedals=new Map(),carKeys=new Map(Object.entries({
  KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
 }))
-async function startCar(x=pivotX-hx,z=pivotZ-hz,heading=bearing,here=false){
+async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  const year=dates[slot()]
  if(cabinLoad||!village||!transportYear(year,'drive'))return
  if(navigator.userActivation?.isActive)globalThis.DriveSound?.arm()
@@ -7409,7 +7409,7 @@ async function startCar(x=pivotX-hx,z=pivotZ-hz,heading=bearing,here=false){
  const motor=VillageMotor.create({roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
   terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})
  if(scene)motor.wet=scene.wet
- const result=here?relocate(motor,x,z,heading):motor.spawn(x,z,heading)
+ const result=here?relocate(motor,x,z,heading):motor.spawn(x,z,heading,motor.wet||blockedSite)
  if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
  if(strolling)leaveStreet()
  walk={car:true,motor,scene,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
@@ -7635,13 +7635,16 @@ ui('wagonStart').onclick=()=>mount(true)
 ui('carHere').onclick=ui('motorStart').onclick=()=>mount(false)
 function mount(wagon){
  if(!village||waiting)return
- const [x,z]=mapOrigin(),heading=bearing
+ // Capture the vertical projection before camera changes or asynchronous loading.
+ // A tilted view's orbit pivot can be hundreds of metres ahead of the camera.
+ const fromAbove=!wagon&&!strolling&&!walk
+ const [x,z]=fromAbove?[X-hx,Z-hz]:mapOrigin(),heading=bearing
  if(strolling)stopStreet()
  if(selectedSite)clearHouseSelection()
  explore();openClimate(false);clearPad()
  if(!periodBox.hidden)togglePeriod()
  if(wagon)startWagon(x,z,heading)
- else startCar(x,z,heading,true)
+ else startCar(x,z,heading,!fromAbove)
 }
 ui('carExit').onclick=leaveWalk
 ui('resetCar').onclick=()=>{
