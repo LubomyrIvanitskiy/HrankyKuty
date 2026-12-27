@@ -121,6 +121,16 @@ function previewer(canvas){
   gl.uniform4f(loc('rot'),s,c,t,u);gl.uniform2f(loc('size'),2*scale/W,2*scale/H)
   gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.923,.923,.882,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT)
   gl.drawArrays(gl.TRIANGLES,0,faces.length*3+6)
+  // Keep a picked surface point at the same screen position during orbit and zoom.
+  draw.anchor=(x,y)=>{
+   const hit=draw.pick(x,y)
+   if(!hit)return null
+   const [a,b,z]=hit.point.map((v,i)=>v-center[i])
+   return (angle,pitch,magnification)=>{
+    const k=scale*magnification/zoom,sn=Math.sin(angle),cs=Math.cos(angle)
+    return [x-W/2-(a*cs-b*sn)*k,y-H/2-((a*sn+b*cs)*Math.sin(pitch)-z*Math.cos(pitch))*k]
+   }
+  }
   draw.project=p=>{
    const x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2],r=s*x+c*y
    return [px+W/2+(x*c-y*s)*scale,py+H/2+(r*t-z*u)*scale,r*u+z*t]

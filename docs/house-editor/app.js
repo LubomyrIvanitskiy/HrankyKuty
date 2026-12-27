@@ -46,16 +46,19 @@ function hint(){
   $('tip').textContent='Торкніться поверхні · точка дотику — центр '+what
   return
  }
+ if(three&&document.body.classList.contains('folded')){
+  $('tip').textContent='Один палець — зсув · два — поворот, нахил і масштаб';return
+ }
  if(three&&mode==='parts'&&model.parts?.[partId]?.mount&&!vertices){
   $('tip').textContent='Тягніть по площині · «Перенести» для іншої поверхні';return
  }
  const o=mode==='parts'&&model.parts?.[partId]?.opening
  if(mode==='floor'){$('tip').textContent='Вибрано '+(level+1)+'-й поверх із '+model.floors.length;return}
  if(model.exact&&!three){$('tip').textContent='Тягніть двері чи вікно вздовж стіни';return}
- if(mode==='parts'&&!vertices&&!o){$('tip').textContent='Торкніться поверхні · двома пальцями рухайте камеру';return}
+ if(mode==='parts'&&!vertices&&!o){$('tip').textContent='Один палець — зсув · два — поворот, нахил і масштаб';return}
  if(o&&!vertices){$('tip').textContent=o.kind==='door'?'Тягніть двері вздовж стіни':'Тягніть вікно вздовж стіни або вгору й униз';return}
  if(model.exact&&model.parts.some(p=>p.opening)&&partId===0){$('tip').textContent='Тягніть вікно чи двері · двома пальцями рухайте камеру';return}
- $('tip').textContent=mode==='parts'&&model.parts?.[partId]?.kind==='mesh'?'Тягніть червону точку по '+ 'XYZ'[dimension]+' · торкніться грані для вибору':three?(['window','door','balcony'].includes(mode)&&index<0?'Торкніться стіни для розміщення':'Торкніться деталі · тягніть тло для обертання'):({
+ $('tip').textContent=mode==='parts'&&model.parts?.[partId]?.kind==='mesh'?'Тягніть червону точку по '+ 'XYZ'[dimension]+' · торкніться грані для вибору':three?(['window','door','balcony'].includes(mode)&&index<0?'Торкніться стіни для розміщення':'Тягніть для зсуву · два пальці для обертання'):({
  pick:index<0?'Торкніться стіни або потягніть за кут':hole<0?'Потягніть кінці стіни, щоб змінити план':'Посуньте отвір уздовж стіни',
  wall:start?'Вкажіть кінець стіни':'Проведіть стіну або вкажіть дві точки',
  window:'Торкніться стіни, де буде вікно',door:'Торкніться стіни, де будуть двері',
@@ -390,10 +393,12 @@ function draw(){
  }
  sheet.innerHTML=html
 }
-function changeZoom(k){
+const limitZoom=v=>Math.min(24,Math.max(.3,v))
+const limitTilt=v=>Math.max(.08,Math.min(Math.PI/2,v))
+function changeZoom(k,x=0,y=0){
  if(three){
-  const next=Math.min(5,Math.max(.3,zoom*k))
-  panX*=next/zoom;panY*=next/zoom;zoom=next
+  const next=limitZoom(zoom*k)
+  panX=x+(panX-x)*next/zoom;panY=y+(panY-y)*next/zoom;zoom=next
  }
  else{
   if(camera.s*k>650&&k>1||camera.s*k<1&&k<1)return
@@ -544,9 +549,11 @@ function selectFace(obj,open=true){
 function beginScene(e){
  if(!render?.pick)return
  const r=scene.getBoundingClientRect()
- startVertex(e.clientX-r.left,e.clientY-r.top)
+ if(!placement&&!document.body.classList.contains('folded'))startVertex(e.clientX-r.left,e.clientY-r.top)
  const obj=drag.hit=render.pick(e.clientX-r.left,e.clientY-r.top)
- if(placement)return
+ if(placement||document.body.classList.contains('folded'))return
+ // An unselected opening is a pan target until the user taps to select it.
+ if(obj?.kind==='part'&&(mode!=='parts'||partId!==obj.index))return
  const assembly=obj?.kind==='part'&&model.parts?.[obj.index]
  if(assembly?.mount&&!vertices){
   const slideMount=Mounts.drag(assembly,render.project)
@@ -568,12 +575,13 @@ function beginScene(e){
    if(partId!==obj.index){partId=obj.index;faceId=obj.face;vertices=false;hint()}
    const along=o.kind==='window'?dx/x:(dx*x+dy*y)/(x*x+y*y)
    const stop=G.moveOpening(model,assembly,at+along,low+(Math.abs(up)>2?(dy-along*y)/up:0))
-   $('tip').textContent=stop==='edge'?'Край стіни':stop?'Зайнято · тягніть далі або поміняйте місцями':'Двома пальцями рухайте камеру'
+   $('tip').textContent=stop==='edge'?'Край стіни':stop?'Зайнято · тягніть далі або поміняйте місцями':'Тягніть тло для зсуву камери'
    faces=null
   }
   return
  }
  if(!obj||obj.hole==null&&obj.kind!=='balcony')return
+ if(obj.level!==level||index!==obj.index||(obj.kind==='balcony'?mode!=='balcony':hole!==obj.hole))return
  const {a,b,w}=M.edges(model.floors[obj.level])[obj.index]
  const p=render.project([...a,0]),q=render.project([...b,0])
  const x=q[0]-p[0],y=q[1]-p[1],sq=x*x+y*y
@@ -618,14 +626,23 @@ function sceneTap(hit){
 function setPanel(open){
  document.body.classList.toggle('folded',!open)
  $('drawer').setAttribute('aria-expanded',String(open))
+ if(model)hint()
 }
 $('drawer').onclick=()=>setPanel(document.body.classList.contains('folded'))
 new ResizeObserver(()=>{camera=null;draw()}).observe(document.querySelector('main'))
 
+function orbitButton(e){
+ return three&&e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
+}
 function down(e){
- if(drag||e.button!==0)return
+ if(drag)return
  e.currentTarget.setPointerCapture(e.pointerId)
- drag={id:e.pointerId,x:e.clientX,y:e.clientY,az,tilt,cam:{...camera}}
+ drag={id:e.pointerId,x:e.clientX,y:e.clientY,az,tilt,panX,panY,cam:{...camera}}
+ if(orbitButton(e)){
+  drag.orbit=true
+  drag.anchor=render?.anchor(scene.clientWidth/2,scene.clientHeight/2)
+  return
+ }
  if(three){beginScene(e);return}
  if(model.exact){beginPlanOpening(e);return}
  if(!three&&mode==='wall')drag.line=magnet(local(e))
@@ -656,7 +673,11 @@ function move(e){
  if(drag.assembly)drag.assembly(dx,dy)
  else if(drag.vertex)drag.vertex(dx,dy)
  else if(three&&drag.slide)slide(dx,dy)
- else if(three){az=drag.az+dx*.012;tilt=Math.max(.08,Math.min(1.55,drag.tilt+dy*.01))}
+ else if(three&&drag.orbit){
+  az=drag.az+dx*.005;tilt=limitTilt(drag.tilt+dy*2.65/scene.clientHeight)
+  if(drag.anchor)[panX,panY]=drag.anchor(az,tilt,zoom)
+ }
+ else if(three){panX=drag.panX+dx;panY=drag.panY+dy}
  else if(drag.deck!=null){
   mode='balcony';hole=-1;index=drag.deck
   const {a,b,w}=selected(),B=w.balcony,r=B.width/(2*M.length(a,b))
@@ -673,26 +694,28 @@ function move(e){
  }else{camera.x=drag.cam.x+dx;camera.y=drag.cam.y+dy}
  draw()
 }
+scene.oncontextmenu=e=>e.preventDefault()
 for(const el of [sheet,scene]){
  const fingers=new Map()
  let gesture
  function pair(){
   const [a,b]=fingers.values(),r=el.getBoundingClientRect()
-  return {x:(a[0]+b[0])/2-r.left,y:(a[1]+b[1])/2-r.top,d:Math.max(10,M.length(a,b))}
+  return {x:(a[0]+b[0])/2-r.left,y:(a[1]+b[1])/2-r.top,d:Math.max(14,M.length(a,b)),angle:Math.atan2(b[1]-a[1],b[0]-a[0])}
  }
  function startPair(){
   const r=el.getBoundingClientRect()
   gesture={...pair(),scale:three?zoom:camera.s,ox:three?r.width/2+panX:camera.x,oy:three?r.height/2+panY:camera.y,az,tilt}
+  if(three)gesture.anchor=render?.anchor(gesture.x,gesture.y)
  }
  el.onpointerdown=e=>{
-  if(e.button!==0||fingers.size>=2)return
+  if((e.button!==0&&!orbitButton(e))||fingers.size>=2)return
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(fingers.size===1){down(e);return}
   el.setPointerCapture(e.pointerId)
   const first=drag
   drag=null
   if(first?.before){model=first.before.model;level=first.before.level;faces=null;properties();hint()}
-  if(first){az=first.az;tilt=first.tilt}
+  if(first&&!three){az=first.az;tilt=first.tilt}
   draw();startPair()
  }
  el.onpointermove=e=>{
@@ -700,18 +723,33 @@ for(const el of [sheet,scene]){
   fingers.set(e.pointerId,[e.clientX,e.clientY])
   if(fingers.size<2){move(e);return}
   const p=pair(),g=gesture
-  const scale=Math.min(three?5:650,Math.max(three?.3:.1,g.scale*p.d/g.d))
-  const factor=scale/g.scale,x=p.x+(g.ox-g.x)*factor,y=p.y+(g.oy-g.y)*factor
   if(three){
-   zoom=scale;panX=x-el.clientWidth/2;panY=y-el.clientHeight/2
-  }else Object.assign(camera,{s:scale,x,y})
+   zoom=limitZoom(g.scale*p.d/g.d)
+   az=g.az+p.angle-g.angle
+   tilt=limitTilt(g.tilt+(p.y-g.y)*2.65/el.clientHeight)
+   if(g.anchor)[panX,panY]=g.anchor(az,tilt,zoom)
+   else{
+    panX=g.x+(g.ox-g.x)*zoom/g.scale-el.clientWidth/2
+    panY=g.y+(g.oy-g.y)*zoom/g.scale-el.clientHeight/2
+   }
+  }else{
+   const scale=Math.min(650,Math.max(.1,g.scale*p.d/g.d)),factor=scale/g.scale
+   Object.assign(camera,{s:scale,x:p.x+(g.ox-g.x)*factor,y:p.y+(g.oy-g.y)*factor})
+  }
   draw()
  }
  el.onpointerup=e=>{
-  fingers.delete(e.pointerId)
+  if(!fingers.delete(e.pointerId))return
+  if(three&&fingers.size===1&&!drag){
+   // Resume panning after a pinch without selecting or dragging a part on release.
+   const [[id,[x,y]]]=fingers
+   drag={id,x,y,panX,panY,az,tilt,moved:true}
+   return
+  }
   if(!drag||e.pointerId!==drag.id)return
   const d=drag;drag=null
   if(three){
+   if(d.orbit)return
    if(!d.moved)sceneTap(d.hit)
    else if(d.assembly){usePart(d.hit.index,d.hit.face);$('props').parentElement.scrollTop=0;commit(d.before)}
    else if(d.vertex)commit(d.before)
@@ -730,8 +768,14 @@ for(const el of [sheet,scene]){
   else if(d.line){start??=d.line;tap(local(e))}
   else if(d.before)commit(d.before)
  }
- el.onpointercancel=e=>{if(!fingers.delete(e.pointerId))return;if(drag?.before)restore(drag.before);drag=null}
- el.onwheel=e=>{e.preventDefault();changeZoom(e.deltaY>0?.9:1.1)}
+ el.onpointercancel=el.onlostpointercapture=e=>{if(!fingers.delete(e.pointerId))return;if(drag?.before)restore(drag.before);drag=null}
+ el.onwheel=e=>{
+  e.preventDefault()
+  if(!three)return changeZoom(e.deltaY>0?.9:1.1)
+  const r=el.getBoundingClientRect()
+  const delta=Math.max(-.65,Math.min(.65,e.deltaY*(e.deltaMode?.04:.0015)))
+  changeZoom(Math.exp(-delta),e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)
+ }
 }
 window.onresize=()=>{camera=null;draw()}
 window.onkeydown=e=>{
