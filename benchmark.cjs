@@ -36,6 +36,8 @@ const assert=require('node:assert/strict')
  assert(index>=0)
  await page.evaluate(i=>life.openEditor(i),index)
  const f=page.frameLocator('iframe[src*="house-editor"]')
+ await f.locator('#title').filter({hasText:'1868'}).waitFor()
+ if(await f.locator('body.folded').count())await f.locator('#drawer').click()
  await f.locator('#timeBox summary').click()
  for(const [field,val] of [['buildingId','b893'],['yardId','y893'],['built','1840'],['source','Перевірка']]){
   await f.locator('#life-'+field).fill(val)
