@@ -218,6 +218,99 @@ globalThis.HouseGeometry=(()=>{
    return p
   })
  }
+ // Generate the overhang from the visible roof, leaving the survey mesh intact.
+ function roofEdges(p){
+  if(p?.kind!=='mesh')return []
+  const tagged=[],slopes=[],flat=[],near=new Set(p.near)
+  for(let i=0;i<p.colors.length;i++){
+   if(near.has(i)||p.paint[i]==='hide')continue
+   const ids=p.indices.slice(3*i,3*i+3),[a,b,c]=ids.map(id=>p.points[id])
+   const u=b.map((x,k)=>x-a[k]),v=c.map((x,k)=>x-a[k])
+   const area=u[0]*v[1]-u[1]*v[0]
+   if(Math.abs(area)<1e-5)continue
+   const sx=(u[2]*v[1]-v[2]*u[1])/area,sy=(u[0]*v[2]-v[0]*u[2])/area
+   const pitch=Math.hypot(sx,sy),tag=p.ink[12*i+3]
+   if(pitch>4)continue
+   const list=tag>=64||tag===2||tag===4?tagged:pitch>.01?slopes:flat
+   list.push({i,ids,sx,sy,area:Math.abs(area),high:Math.max(a[2],b[2],c[2])})
+  }
+  // Older, hand-built houses have no roof tags. Ignore small canopies and floors.
+  let faces=tagged
+  if(!faces.length){
+   faces=slopes.some(f=>f.area>1)?slopes:flat
+   const top=faces.reduce((z,f)=>f.area>.5?Math.max(z,f.high):z,-Infinity)
+   faces=faces.filter(f=>f.high>=top-.25)
+  }
+  const edges=new Map()
+  for(const f of faces)for(let k=0;k<3;k++){
+   const a=f.ids[k],b=f.ids[(k+1)%3],key=Math.min(a,b)+'/'+Math.max(a,b)
+   if(edges.has(key)){edges.set(key,null);continue}
+   const A=p.points[a],B=p.points[b],C=p.points[f.ids[(k+2)%3]]
+   const dx=B[0]-A[0],dy=B[1]-A[1],length=Math.hypot(dx,dy)
+   if(length<.001)continue
+   const sign=Math.sign(dx*(C[1]-A[1])-dy*(C[0]-A[0]))
+   const x=sign*dy/length,y=-sign*dx/length
+   const side=Math.abs(x)>Math.abs(y)?x>0?'right':'left':y>0?'front':'back'
+   edges.set(key,{a,b,x,y,side,f})
+  }
+  return [...edges.values()].filter(Boolean)
+ }
+ function overhang(out,p,o){
+  const edges=roofEdges(p),joins=new Map()
+  check(edges.length>0&&edges.length<=1500)
+  for(const e of edges)for(const id of [e.a,e.b]){
+   if(!joins.has(id))joins.set(id,[])
+   joins.get(id).push(e)
+  }
+  // Intersect offset edge lines in plan, then continue each slope in its own plane.
+  function extend(e,id){
+   const w=o[e.side],pair=joins.get(id)
+   let dx=e.x*w,dy=e.y*w
+   if(pair.length===2){
+    const n=pair[0]===e?pair[1]:pair[0],det=e.x*n.y-e.y*n.x
+    if(Math.abs(det)>.15){
+     const x=(w*n.y-o[n.side]*e.y)/det,y=(o[n.side]*e.x-w*n.x)/det
+     if(Math.hypot(x,y)<=3*Math.max(w,o[n.side])){dx=x;dy=y}
+    }
+   }
+   const [x,y,z]=p.points[id]
+   return [x+dx,y+dy,z+dx*e.f.sx+dy*e.f.sy]
+  }
+  const target={kind:'eaves',level:0}
+  function quad(a,b,c,d,color,coat,src){
+   for(const points of [[a,b,c],[a,c,d]]){
+    const face={points,color,target,material:'plain',roof:src!=null}
+    if(coat!=null)coatFace(face,coat,color)
+    else if(src!=null&&p.ink.length&&!p.paint[src])face.raw=Array(3).fill(p.ink.slice(12*src,12*src+4)).flat()
+    out.push(face)
+   }
+  }
+  const lower=([x,y,z])=>[x,y,z-o.thickness]
+  for(const e of edges){
+   const a=p.points[e.a],b=p.points[e.b],A=extend(e,e.a),B=extend(e,e.b),i=e.f.i
+   const coat=p.coats?.[i],color=p.paint[i]||(coat!=null?finishes[coat][1]:p.colors[i])
+   if(o[e.side]>0){
+    quad(a,b,B,A,color,coat,i)
+    quad(lower(a),lower(A),lower(B),lower(b),o.tint,o.soffit)
+    quad(A,B,lower(B),lower(A),o.tint,o.soffit)
+    if(o.gutters&&Math.abs(A[2]-B[2])<.02){
+     const lip=([x,y,z],r,h)=>[x+r*e.x,y+r*e.y,z-h]
+     for(const [r,h,s,k] of [[0,.03,.035,.1],[.035,.1,.105,.1],[.105,.1,.14,.02]])
+      quad(lip(A,r,h),lip(B,r,h),lip(B,s,k),lip(A,s,k),'#556565',24)
+    }
+   }
+   // Close exposed ends at a zero-width side or unequal hip heights.
+   for(const [id,q,Q] of [[e.a,a,A],[e.b,b,B]]){
+    const pair=joins.get(id),other=pair.find(n=>n!==e)
+    if(!other||pair.length!==2||!o[other.side]){
+     if(o[e.side])quad(q,Q,lower(Q),lower(q),o.tint,o.soffit)
+    }else if(o[e.side]&&Q[2]>extend(other,id)[2]+.001){
+     const R=extend(other,id)
+     quad(q,Q,lower(R),lower(q),o.tint,o.soffit)
+    }
+   }
+  }
+ }
  function mesh(m,cut=null,foundation=.18){
   const out=m.exact?[]:M.mesh(m,cut,foundation)
   if(cut!==null&&!m.exact)return out
@@ -236,6 +329,7 @@ globalThis.HouseGeometry=(()=>{
      material:raw?.[3]===-3?'wood':'plain',target:{...target,face:i}})
    }
   }
+  if(m.exact&&m.overhang)overhang(out,m.parts[0],m.overhang)
   for(const f of out){
    if(f.target.kind!=='part')continue
    const p=m.parts[f.target.index],mat=Number(p.skin)
@@ -502,6 +596,14 @@ globalThis.HouseGeometry=(()=>{
    }
   }
   M.validate(m)
+  if(m.overhang!=null){
+   const o=m.overhang
+   check(m.exact&&[o.front,o.back,o.left,o.right].every(v=>Number.isFinite(v)&&v>=0&&v<=1.5))
+   check(Number.isFinite(o.thickness)&&o.thickness>=.02&&o.thickness<=.5&&[0,3,13,24].includes(o.soffit))
+   check(typeof o.tint==='string'&&hex.test(o.tint)&&typeof o.gutters==='boolean'&&typeof o.equal==='boolean')
+   const count=roofEdges(m.parts[0]).length
+   check(count>0&&count<=1500)
+  }
   check(!m.parts||Array.isArray(m.parts))
   if(m.customRoof)check(!m.exact&&m.parts?.some(p=>p.roof&&p.kind==="mesh"))
   check([m.eaves??0,m.plinth??0].every(x=>Number.isFinite(x)&&x>=0&&x<=5))
@@ -548,5 +650,5 @@ globalThis.HouseGeometry=(()=>{
   check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
   validate(doc.model);return doc.model
  }
- return {finishes,labels,coatShader,changeFloor,mappedHeight,restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+ return {roofEdges,finishes,labels,coatShader,changeFloor,mappedHeight,restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
 })()

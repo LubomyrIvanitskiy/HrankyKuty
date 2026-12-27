@@ -54,6 +54,7 @@ function hint(){
  }
  const o=mode==='parts'&&model.parts?.[partId]?.opening
  if(mode==='floor'){$('tip').textContent='Вибрано '+(level+1)+'-й поверх із '+model.floors.length;return}
+ if(model.exact&&mode==='roof'){$('tip').textContent='Звис вимірюється по горизонталі від краю даху';return}
  if(model.exact&&!three){$('tip').textContent='Тягніть двері чи вікно вздовж стіни';return}
  if(mode==='parts'&&!vertices&&!o){$('tip').textContent='Один палець — зсув · два — поворот, нахил і масштаб';return}
  if(o&&!vertices){$('tip').textContent=o.kind==='door'?'Тягніть двері вздовж стіни':'Тягніть вікно вздовж стіни або вгору й униз';return}
@@ -110,7 +111,7 @@ function restore(s){
  placement=null
  model=s.model;level=s.level;clear()
  partId=s.partId??0;faceId=s.faceId??0;vertices=!!s.vertices
- if(s.mode==='parts')mode='parts'
+ if(s.mode==='parts'||s.mode==='roof')mode=s.mode
  refresh(true)
 }
 function commit(before){
@@ -185,7 +186,7 @@ $('tools').onclick=e=>{
  refresh()
 }
 function refresh(fit=false){
- if(model.exact){cut=false;if(mode!=='floor')mode='parts'}
+ if(model.exact){cut=false;if(mode!=='floor'&&!(three&&mode==='roof'))mode='parts'}
  $('stopPlacement').hidden=!placement
  $('save').disabled=!!placement||submitting
  $('offerModel').hidden=!reviewHouse||!!placement||!three
@@ -198,7 +199,7 @@ function refresh(fit=false){
  $('meshMode').classList.toggle('active',vertices)
  $('meshMode').textContent=(vertices?'☑ ':'☐ ')+'Трикутники'
  if(mode==='parts')cut=false
- for(const b of $('tools').children)b.hidden=!!model.exact&&!(['parts','floor'].includes(b.dataset.tool)||three&&['window','door','balcony'].includes(b.dataset.tool))
+ for(const b of $('tools').children)b.hidden=!!model.exact&&!(['parts','floor'].includes(b.dataset.tool)||three&&['window','door','balcony','roof'].includes(b.dataset.tool))
  $('level').hidden=!!model.exact&&mode!=='floor'&&(three||model.floors.length===1)
  $('add').hidden=!!model.exact&&mode!=='floor'
  $('add').disabled=!!placement||model.floors.length>=10
@@ -286,6 +287,38 @@ function properties(){
  }
  if(mode==='parts')workshop(out,heading,field,action,choose,openingControls)
  else if(mode==='roof'){
+  if(model.exact){
+   heading('Дах · Звиси')
+   const o=model.overhang
+   if(!o){
+    const n=G.roofEdges(model.parts[0]).length
+    if(!n||n>1500){out.textContent='Не вдалося визначити контур даху цієї моделі.';return}
+    action('＋ Додати звиси 50 см',()=>{
+     model.overhang={front:.5,back:.5,left:.5,right:.5,equal:true,thickness:.15,soffit:3,tint:'#af825b',gutters:false}
+    })
+    out.lastElementChild.style.gridColumn='1 / -1'
+   }else{
+    const sides={front:'Передній',back:'Задній',left:'Лівий',right:'Правий'}
+    function uniform(v){for(const key in sides)o[key]=v}
+    if(o.equal){
+     field('З усіх боків, м',{get width(){return o.front},set width(v){uniform(v)}},'width',0,1.5,.01)
+     action('Окремо для кожного боку',()=>o.equal=false)
+    }else{
+     for(const [k,label] of Object.entries(sides))field(label+' звис, м',o,k,0,1.5,.01)
+     action('Однаковий звис з усіх боків',()=>{uniform(o.front);o.equal=true})
+     out.lastElementChild.style.gridColumn='1 / -1'
+    }
+    field('Товщина, м',o,'thickness',.02,.5,.01)
+    field('Колір підшивки',o,'tint')
+    choose('Підшивка',{lining:String(o.soffit)},'lining',{0:'Гладка',3:'Дошки',13:'Штукатурка',24:'Бляха'},'3',v=>{
+     o.soffit=Number(v);o.tint=G.finishes[o.soffit][1]
+    })
+    action(o.gutters?'Зняти ринви':'＋ Ринви',()=>o.gutters=!o.gutters)
+    action('Прибрати звиси',()=>delete model.overhang,true)
+   }
+   out.parentElement.scrollTop=prevTitle==='Дах'?prevScroll:0
+   return
+  }
   roofOptions(action)
   if(model.customRoof){heading('Дах за точками');return}
   heading(model.rise?'Двосхилий дах':'Плаский дах')
@@ -637,6 +670,7 @@ function slide(dx,dy){
 }
 function sceneTap(hit){
  if(placement)return placeOnSurface(hit)
+ if(hit?.kind==='eaves'){clear();mode='roof';setPanel(true);refresh();return}
  if(hit?.kind==='part'){
   const keep=vertices
   usePart(hit.index,hit.face||0);vertices=keep

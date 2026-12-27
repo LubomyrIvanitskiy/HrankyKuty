@@ -1,5 +1,19 @@
 import {firebaseConfig} from '../dialect/community-config.js'
 const $=id=>document.getElementById(id)
+const home=$('home')
+if(home){
+ const nav=document.createElement('nav')
+ home.replaceWith(nav)
+ home.removeAttribute('id')
+ nav.id='home'
+ nav.style.cssText='display:flex;padding:0;font-size:clamp(12px,3.5vw,15px)'
+ nav.append(home)
+ const desk=add(nav,'a','Редактор')
+ desk.href='review.html#models'
+ desk.setAttribute('aria-label','Кабінет редактора')
+ for(const a of [home,desk])a.style.cssText='padding:13px 10px;color:inherit;text-decoration:none'
+ desk.style.borderLeft='1px solid #ffffff55'
+}
 const kinds={story:'Історія хати',person:'Мешканці',photo:'Родинний альбом'}
 function add(root,tag,label,cls){
  const el=document.createElement(tag)
@@ -184,7 +198,7 @@ async function review(){
  }
  A.onAuthStateChanged(auth,async user=>{
   const v=++version
-  unsubscribe?.();root.replaceChildren();$('filters').hidden=true
+  unsubscribe?.();root.replaceChildren();$('filters').hidden=true;$('decisionResult').hidden=true
   const signed=user&&!user.isAnonymous
   login.textContent=signed?'Вийти':'Вхід редактора через Google'
   note.textContent=signed?'Перевіряємо права…':'Увійдіть з обліковим записом редактора «Аливо́».'
@@ -238,8 +252,16 @@ async function review(){
      }
     },()=>{note.textContent='Черга недоступна. Перевірте правила Firestore.'})
    }
-   if(location.hash==='#models')$('queue').value='models'
+   const queues=['models','family']
+   $('queue').value=location.hash==='#family'?'family':'models'
+   for(const id of queues)$(id).onclick=()=>{
+    $('queue').value=id
+    history.replaceState(null,'','#'+id)
+    $('queue').onchange()
+   }
    $('queue').onchange=()=>{
+    for(const id of queues)$(id).setAttribute('aria-pressed',String(id===$('queue').value))
+    $('decisionResult').hidden=true
     $('reviewFilter').value='pending'
     $('reviewFilter').options[1].textContent=$('queue').value==='models'?'Схвалені й архів':'Опубліковані'
     list()

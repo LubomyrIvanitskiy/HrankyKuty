@@ -1,5 +1,5 @@
 <!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Заявки · Редактор</title>
+<meta name="robots" content="noindex"><title>Кабінет редактора · Гранки-Кути</title>
 <style>
 body{margin:24px auto;max-width:640px;padding:0 18px 48px;background:#faf7ee;color:#173e36;font:16px/1.5 system-ui}
 h1,h2{font:normal 32px Georgia,serif;margin:16px 0}h2{font-size:24px;margin:0}a{color:#973e26}
@@ -16,8 +16,16 @@ p{white-space:pre-wrap}img{max-width:100%;max-height:66vh;margin:10px auto}#filt
 .status:not(:empty),#decisionResult.error{color:#8d341f;background:#fff1e9;padding:10px;border-radius:8px}
 #decisionResult.success{font-weight:600}
 button:disabled{opacity:.62}
+nav{display:flex;gap:18px}
+#queues{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:16px 0}
+#queues>*{display:grid;place-items:center;padding:12px 3px;text-align:center;font-size:clamp(13px,3.6vw,16px);font-weight:600}
+#queues a{border:1px solid #cbcebf;border-radius:10px;text-decoration:none}
+#queues [aria-pressed=true]{background:#16473f;color:white}
+#reviewFilter{width:100%}
 </style>
-<a href="./">← До карти</a><h1>Заявки на публікацію</h1><button id="reviewLogin" disabled>Вхід редактора через Google</button>
-<div id="filters" hidden><select id="queue" aria-label="Черга"><option value="family">Родинні записи</option><option value="models">3D-моделі хат</option></select> <select id="reviewFilter" aria-label="Статус заявки"><option value="pending">На розгляді</option><option value="approved">Опубліковані</option><option value="rejected">Відхилені</option></select></div>
+<nav><a href="../">Головна</a><a href="./">3D-карта</a></nav><h1>Кабінет редактора</h1><button id="reviewLogin" disabled>Вхід редактора через Google</button>
+<div id="filters" hidden><nav id="queues" aria-label="Заявки">
+<button id="models">3D-моделі хат</button><button id="family">Родинні записи</button><a href="../dialect/#pending">Словник ↗</a>
+</nav><select hidden id="queue" aria-label="Черга"><option value="family">Родинні записи</option><option value="models">3D-моделі хат</option></select> <select id="reviewFilter" aria-label="Статус заявки"><option value="pending">На розгляді</option><option value="approved">Опубліковані</option><option value="rejected">Відхилені</option></select></div>
 <p id="reviewNote" role="status">Підключення…</p><div id="decisionResult" role="status" hidden></div><div id="requests"></div>
-<script src="../house-editor/model.js?v=hata29"></script><script src="../house-editor/geometry.js?v=hata29"></script><script src="../house-editor/preview.js?v=hata29"></script><script type="module" src="publication.js?v=review31"></script></html>
+<script src="../house-editor/model.js?v=hata30"></script><script src="../house-editor/geometry.js?v=hata30"></script><script src="../house-editor/preview.js?v=hata30"></script><script type="module" src="publication.js?v=review32"></script></html>
