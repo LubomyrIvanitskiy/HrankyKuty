@@ -11,7 +11,7 @@ const assert=require('node:assert/strict')
  await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort())
  await page.route('**/map/map.js?*',async route=>{
  const response=await route.fetch()
- const body=(await response.text()).replace('function stepOnFoot(){','window.look=(b,t)=>{bearing=b;tilt=t;levelCamera();prev=""};window.testView=(x,z,b,t,r)=>{pivotX=hx+x;pivotZ=hz+z;bearing=b;tilt=t;navRange=r;placeEye();prev=""};window.info=()=>[shadowKey,depthFx.getCompilationError(),g.getError(),window.count,shadowTarget?.width,starCount,starTime,starFx?.getCompilationError(),ui("venus").textContent,ui("dipper").textContent,nearbyDetail.size];function stepOnFoot(){').replace('shadowKey=key','window.count=(window.count||0)+1;shadowKey=key')
+ const body=(await response.text()).replace('function stepOnFoot(){','window.look=(b,t)=>{X=hx+463;Z=hz-211;Y=walkSurface(X,Z)+1.68;bearing=b;tilt=t;levelCamera();prev=""};window.testView=(x,z,b,t,r)=>{pivotX=hx+x;pivotZ=hz+z;bearing=b;tilt=t;navRange=r;placeEye();prev=""};window.info=()=>[shadowKey,depthFx.getCompilationError(),g.getError(),window.count,shadowTarget?.width,starCount,starTime,starFx?.getCompilationError(),ui("venus").textContent,ui("dipper").textContent,nearbyDetail.size];function stepOnFoot(){').replace('shadowKey=key','window.count=(window.count||0)+1;shadowKey=key')
  await route.fulfill({response,body})
  })
  await page.goto(origin+'/map/#grp',{waitUntil:'domcontentloaded',timeout:75000})
@@ -39,16 +39,17 @@ const assert=require('node:assert/strict')
   }
  }
  await page.evaluate(()=>document.querySelector('#street').click())
- for(const m of [0,240,1160]){
+ for(const m of [0,240,390]){
   await page.evaluate(m=>{
    const e=document.querySelector('#hour');e.value=m;e.dispatchEvent(new Event('input'))
-   const n=document.querySelector(m===1160?'#venus':'#dipper').textContent.match(/(\d+)°.*↑(\d+)°/)
+   const n=document.querySelector(m===390?'#venus':'#dipper').textContent.match(/(\d+)°.*↑(\d+)°/)
    window.look(n?+n[1]*Math.PI/180:0,n?-n[2]*Math.PI/180:-.67)
   },m)
   await page.waitForTimeout(2300)
   const data=await page.evaluate(()=>window.info())
   console.log('season',m,JSON.stringify(data))
   await snap()
+  if(m===390)assert(data[8].includes('138°')&&data[8].includes('18°'))
   assert(data[5]>1000&&data[6]===4320+m&&data[2]===0)
  }
  await page.evaluate(()=>document.querySelector('#skyEnabled').click())

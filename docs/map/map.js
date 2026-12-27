@@ -2487,15 +2487,15 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
     gl_Position=vec4(dot(p,side)*lens.x,dot(p,up)*lens.y+lens.z*z,0.,z);
     float power=clamp((6.-c.a)/6.,0.,1.75);
     float fade=smoothstep(.01,.19,p.y)*smoothstep(.0,.20,twilight+.029*(power-1.));
-    gl_PointSize=max(1.65,(1.85+3.1*power+2.*max(0.,power-1.))*density);
-    tint=vec4(c.rgb,fade*(.19+.98*power));
+    gl_PointSize=max(1.65,(2.25+3.5*power+2.6*max(0.,power-1.))*density);
+    tint=vec4(c.rgb,fade*(.245+1.16*power));
    }`,fragmentSource:`
    precision mediump float;
    varying vec4 tint;
    void main(){
     vec2 q=gl_PointCoord-.5;
     float r=dot(q,q);
-    gl_FragColor=vec4(tint.rgb,min(1.,tint.a*(exp(-23.*r)+.16*exp(-10.*r))));
+    gl_FragColor=vec4(tint.rgb,min(1.,tint.a*(exp(-18.*r)+.19*exp(-10.*r))));
    }`},['p','c'],['side','up','front','lens','twilight','density'],[],'',null,restoreSceneProgram)
   engine.enableEffect(fx)
  }
