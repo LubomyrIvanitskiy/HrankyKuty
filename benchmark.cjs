@@ -12,42 +12,32 @@ const assert=require('node:assert/strict')
  await page.route('**/map/map.js?*',async route=>{
  const response=await route.fetch()
  const body=(await response.text()).replace('function stepOnFoot(){',`
- window.carTest=()=>[walk?.car,walk?.auto,walk?.motor.car.speed,walk?.motor.car.steer,g.getError(),frameFailures]
+ window.testEra=()=>{
+ const n=periods.findIndex(p=>p.year===1898)
+ slider.value=n;slider.dispatchEvent(new Event('input'))
+ return n
+ }
+ window.focusHut=()=>{
+ const h=epochs.get(1898)?.details.find(h=>h.style)
+ if(!h)return false
+ pivotX=hx+h.x;pivotZ=hz+h.z;tilt=1.5;navRange=25;heightBias=0;placeEye();return true
+ }
  function stepOnFoot(){`)
  await route.fulfill({response,body})
  })
- await page.goto(origin+'/map/#drive',{waitUntil:'domcontentloaded',timeout:75000})
+ await page.goto(origin+'/map/',{waitUntil:'domcontentloaded',timeout:75000})
  await page.waitForSelector('body.ready',{timeout:80000})
- const snap=async label=>{
-  await page.waitForTimeout(2200)
-  const state=await page.evaluate(()=>carTest())
-  console.log('WIRE',label,JSON.stringify(state))
-  const img=(await page.screenshot({type:'jpeg',quality:90,scale:'css'})).toString('base64')
-  for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
-  return state
- }
- const start=await snap('start')
- assert(start[0]&&start[4]===0&&!start[5])
- await page.locator('#gasCar').hover();await page.mouse.down()
- await page.waitForTimeout(1600)
- const moving=await page.evaluate(()=>carTest())
- console.log('RESULT acceleration',JSON.stringify(moving))
- assert(moving[2]>0)
- await page.mouse.up()
- await page.locator('#resetCar').tap()
- await page.locator('#cruise').tap()
- await page.locator('#leftCar').tap()
- const auto=await snap('auto')
- assert(auto[1]&&auto[2]>0)
- await page.keyboard.down('Space')
- await page.waitForTimeout(500)
- assert(!(await page.evaluate(()=>carTest()))[1])
- await page.keyboard.up('Space')
- await page.locator('#carExit').tap()
- await page.locator('#motorStart').tap()
- await page.setViewportSize({width:844,height:390})
- const land=await snap('restart')
- assert(land[0]&&!land[5])
+ await page.locator('#clockBtn').tap()
+ assert(await page.evaluate(()=>testEra())>0)
+ await page.waitForFunction(()=>focusHut(),null,{timeout:25000})
+ await page.waitForTimeout(3400)
+ await page.touchscreen.tap(195,422)
+ console.log('RESULT tap',await page.locator('#editHouse').textContent(),await page.locator('#period').isVisible())
+ assert(await page.locator('#period').isVisible())
+ await page.locator('#editHouse').tap({timeout:10000})
+ const title=page.frameLocator('#houseTools iframe').locator('#title')
+ await title.filter({hasText:'1898'}).waitFor({timeout:18000})
+ console.log('RESULT editor',await title.textContent())
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
