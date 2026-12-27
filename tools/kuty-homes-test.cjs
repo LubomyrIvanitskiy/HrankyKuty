@@ -408,13 +408,15 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.equal(courts.doors[554],2)
  const d=gap(...front),t=courts.offsets[554]
  assert.equal(t,.5)
- sideEntry(front,courts.pads[0][2],1.4,1.23)
+ sideEntry(front,courts.pads[0][2],1.4,.875)
  const v=[],closeFaces=[],doors=[]
- KutyHomes.panoramaWall({index:554,i:2,base:0,bottom:-2.6,ground:()=>-1,
+ KutyHomes.panoramaWall({index:554,i:2,base:0,top:3.5,roof:[.7,.42,.33],bottom:-2.6,ground:()=>-1,
   at:(t,r)=>[t*d,-r],distance:d,face:()=>{},finishOpening:()=>{},
   opening:(kind,x)=>{if(kind==='door')doors.push(x)},v,closeFaces,l:1})
  check(v);check(closeFaces)
  assert.deepEqual(doors,[t])
+ assert.ok(v.some((x,i)=>i%7===0&&v[i+6]===2&&x>t*d+3.08&&v[i+2]<-1.75))
+ assert.ok(v.some((x,i)=>i%7===0&&v[i+3]===.242&&v[i+2]<-1.75))
  assert.ok(v.some((x,i)=>i%7===0&&x>t*d+3&&v[i+1]<-.6))
 }
 // 39150. Garage stays on the road face. The raised door opens on wall 1.

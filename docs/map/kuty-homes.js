@@ -241,22 +241,32 @@ globalThis.KutyHomes=(()=>{
  }
  // 39145 and 39148. The two glazed porches have opposite side entrances.
  function palePorch(a,b,base,bottom,v,near,side=-1,t=.5,rise=.18,depth=1.44){
-  const half=depth/2,edge=-depth-.26
-  const {len,box,quad}=frame(a,b,base,v)
+  const covered=side===1,half=depth/2,edge=-depth-.26
+  const head=covered?2.19:2.61
+  const {len,box,quad,bar}=frame(a,b,base,v)
   const c=len*t,door=c+side*1.4,windowEdge=c-side*1.4
   const frost=[.79,.803,.809],glass=[.242,.293,.332],slate=[.343,.348,.363]
   box(c,-half,1.4,half,bottom-base,.06,stone)
-  box(c,-half,1.4,half,.06,2.76,frost)
-  box(c,-depth-.04,1.28,.045,1.02,2.61,glass)
-  for(let j=-2;j<=2;j++)box(c+j*.63,-depth-.10,.034,.029,.99,2.64,white)
-  for(const y of [1,2.23,2.63])box(c,-depth-.10,1.31,.031,y-.035,y+.035,white)
+  box(c,-half,1.4,half,.06,covered?2.33:2.76,frost)
+  box(c,-depth-.04,1.28,.045,1.02,head,glass)
+  for(let j=-2;j<=2;j++)box(c+j*.63,-depth-.10,.034,.029,.99,head+.03,white)
+  for(const y of [1,head-.38,head+.02])box(c,-depth-.10,1.31,.031,y-.035,y+.035,white)
   box(c,-depth-.08,1.37,.12,.91,.98,frost,near)
-  box(windowEdge-side*.018,-half,.022,.55,1.02,2.61,glass)
-  box(windowEdge-side*.05,-half,.02,.03,1,2.63,white)
+  box(windowEdge-side*.018,-half,.022,.55,1.02,head,glass)
+  box(windowEdge-side*.05,-half,.02,.03,1,head+.02,white)
   box(door+side*.026,-half,.03,.55,.06,2.44,white)
   box(door+side*.063,-half,.018,.48,.09,2.38,felt)
   box(door+side*.092,-half,.014,.39,1.05,2.27,glass)
   for(let j=0;j<6;j++)box(door+side*(.14+j*.28),-half,.14,.7,bottom-base,.06-j*rise,[.59,.57,.54])
+  if(covered){
+   // The enclosed porch and the outside steps share the same roof plane.
+   for(const x of [door,windowEdge])
+    quad([x,2.33,0],[x,3.43,0],[x,3.43-.62*depth,-depth],[x,2.33,-depth],frost)
+   const z=-depth+.07
+   bar([door,.94,z],[door+1.68,.94-5*rise,z],.034,iron)
+   for(let j=0;j<6;j++)box(door+.14+j*.28,z,.02,.02,.06-j*rise,.94-(j+.5)*5*rise/6,iron)
+   return
+  }
   const sheet=(x,z,h=0)=>[c+x,3.23+.36*z/depth+h,z]
   const A=sheet(-1.57,0),B=sheet(1.57,0),C=sheet(1.57,edge),D=sheet(-1.57,edge)
   quad(A,B,C,D,slate,v,2)
@@ -1234,7 +1244,19 @@ globalThis.KutyHomes=(()=>{
   return true
  }
 
- const orchardEntry=.5,orchardDepth=2.46
+ const orchardEntry=.5,orchardDepth=1.75
+ // Continue the street-facing hip plane directly over the right-hand flight.
+ function orchardRoof({at,base,top,v,roof}){
+  const {len,quad}=frame(at(0,0),at(1,0),base,v)
+  const x=len*orchardEntry,left=x-1.62,right=x+3.29
+  const pt=(x,d,h=0)=>[x,top-base+.05-.62*d+h,-d]
+  const edge=orchardDepth+.14
+  quad(pt(left,0),pt(right,0),pt(right,edge),pt(left,edge),roof,v,2)
+  quad(pt(left,0,-.12),pt(right,0,-.12),pt(right,edge,-.12),pt(left,edge,-.12),felt)
+  for(const x of [left,right])quad(pt(x,0),pt(x,edge),pt(x,edge,-.12),pt(x,0,-.12),roof)
+  quad(pt(left,edge),pt(right,edge),pt(right,edge,-.12),pt(left,edge,-.12),roof)
+ }
+
  let orchardWalk
  function panorama(data){
   const outline=data.forms[554]?.[1]
@@ -1267,6 +1289,7 @@ globalThis.KutyHomes=(()=>{
    opening('door',orchardEntry,.58,.06,2.44)
    palePorch(at(0,0),at(1,0),base,bottom,v,closeFaces,1,orchardEntry,rise,orchardDepth)
    finishOpening()
+   orchardRoof(ctx)
    return true
   }
   return westWall(ctx)||yellowWall(ctx)||middleWall(ctx)||eastWall(ctx)
