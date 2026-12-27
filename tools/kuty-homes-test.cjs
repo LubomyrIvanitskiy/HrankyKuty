@@ -361,3 +361,22 @@ console.log('Haiova panorama, separate garage, tracks and courtyard gate OK')
  assert.equal(KutyHomes.filmFence([209.1,-153.8],[215.147,-137.257],[],level),false)
 }
 console.log('Haiova part 2: green gate, brick piers, mesh, timber and ironwork OK')
+// Compare the rail at mid-leaf with the chord joining jamb and centre.
+function crown(entry){
+ const [a,b]=entry,mesh=[],length=gap(a,b)
+ KutyHomes.brickFence(a,b,mesh,()=>0)
+ function top(t){
+  let y=0
+  for(let i=0;i<mesh.length;i+=7){
+   const u=((mesh[i]-a[0])*(b[0]-a[0])+(mesh[i+2]-a[1])*(b[1]-a[1]))/length**2
+   if(Math.abs(u-t)<.001)y=Math.max(y,mesh[i+1])
+  }
+  assert.ok(y>1.5)
+  return y
+ }
+ // Each leaf has 13 bays. Sample three equally spaced pickets.
+ return top(7/26)-(top(2/26)+top(12/26))/2
+}
+assert.ok(Math.abs(crown(yardEntry))<1e-6)
+assert.ok(crown(adjacentGate)>.05)
+assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)

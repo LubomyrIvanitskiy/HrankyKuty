@@ -442,7 +442,7 @@ globalThis.KutyHomes=(()=>{
   const kind=brickRuns.get(a)
   if(!kind)return false
   const {len,pos,box,bar,quad}=frame(a,b,0,v)
-  const metal=[.158,.146,.143],clay=[.495,.365,.278],cap=[.34,.315,.29]
+  const metal=[.158,.146,.143],clay=[.345,.35,.36],cap=[.445,.45,.455]
   const ground=t=>level(pos(t,0))
   function pier(t){
    const h=ground(t)
@@ -463,14 +463,14 @@ globalThis.KutyHomes=(()=>{
      for(let j=0;j<width+.25;j+=.5){
       const start=Math.max(0,j-(row%2)*.25),end=Math.min(width,j+.48-(row%2)*.25)
       if(end>start)box(x+(start+end)/2,0,(end-start)/2,.16,y+row*.18,y+row*.18+.164,
-       shade([.246,.23,.216],.95+.14*cos(j*7+row)))
+       shade([.284,.292,.306],.95+.14*cos(j*7+row)))
      }
     }
     box(x+width/2,0,width/2,.175,y+.71,y+.79,cap)
     const boards=Math.ceil(width/.15)
     for(let j=0;j<boards;j++)box(x+width*(j+.5)/boards,0,width*.48/boards,.042,y+.79,y+1.62,[.22,.155,.14])
     const h=ground(x+width)
-    box(x+width,0,.17,.17,h-.3,y+1.78,[.32,.302,.283])
+    box(x+width,0,.17,.17,h-.3,y+1.78,clay)
     box(x+width,0,.205,.205,y+1.78,y+1.86,cap)
    }
    return true
@@ -495,11 +495,19 @@ globalThis.KutyHomes=(()=>{
    }
    const h=t=>L+(R-L)*(t-l)/(r-l)
    const low=t=>gate?h(t)+.09:Math.max(L,R)+.69
-   const high=t=>h(t)+1.61+((kind==='yard'||kind==='neighbour')?.27*sin(PI*t/len):.085*sin(PI*(t-l)/(r-l)))
+   // Частина 2, 00:00. Straight rake on the left, curved crown on the right.
+   const high=t=>{
+    const u=2*t/len-1
+    if(kind==='yard')return h(t)+1.56+.49*(1-Math.abs(u))
+    if(kind==='neighbour')return h(t)+1.56+.42*(1-u*u)
+    return h(t)+1.61+.085*sin(PI*(t-l)/(r-l))
+   }
    const pt=(t,y)=>[t,y,0]
    bar(pt(l,low(l)),pt(r,low(r)),.029,metal)
    if(gate){
     for(const t of [l+.024,r-.024])box(t,0,.023,.032,low(t),high(t),metal)
+    if(kind==='yard'||kind==='neighbour')
+     for(const y of [.52,1.42])bar([l,L+y,.016],[r,R+y,.016],.018,metal)
     const band=kind==='garage'?.95:.32
     quad(pt(l,low(l)),pt(r,low(r)),pt(r,h(r)+band),pt(l,h(l)+band),metal)
    }
@@ -537,7 +545,7 @@ globalThis.KutyHomes=(()=>{
   return true
  }
  // Approximate video landmarks, not surveyed utility coordinates.
- const haiovaPoles=[at(-3.8,-3.39),at(12.9,-3.39),[141,-115.55],[166.2,-133.15],[193,-147.66]]
+ const haiovaPoles=[at(-3.8,-3.39),at(12.9,-3.39),[141,-115.55],[166.2,-133.15],[189.75,-145.65]]
  const spring=at(21.15,-20.6)
  const trees=[[16,-15,5],[21,-14,5],[25,-12,8],[17,-19,5],[24,-19,5],
   [17,-23,5],[26,-22,5],[25,-26,4],[19,-25,5],[19.3,-2.02,6],[36,2.2,7],[49,2,6]].map(([t,d,h])=>[...at(t,d).map(Math.round),h])

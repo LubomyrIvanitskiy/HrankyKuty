@@ -1565,7 +1565,14 @@ async function greenLayer(){
 function cutDepth(u,v){
  if(!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
  const x=floor(u),y=floor(v)
- return interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218
+ const depth=interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218
+ // Haiova, Частина 2, 00:00. Uncut shoulder on the house side only.
+ if(depth&&u>175&&u<197&&v> -155&&v< -130){
+  const dx=u-187.2
+  const side=v+148.9+dx*(dx<0?15.5/27.2:11.5/29.6)
+  return depth*(1-smooth(min((u-175)/3,(197-u)/3,side/2,(9-side)/2)))
+ }
+ return depth
 }
 
 
@@ -4375,7 +4382,8 @@ function buildVillage(only=-1,source=false){
    post(p,.112,y-.36,y+7.32,concrete)
    post(p,.119,y-.13,y+1.22,[.79,.77,.71])
    if(i===2||i===4){
-    const foot=arm(1.32)
+    // The brace beside the grey wall runs back along the verge.
+    const foot=i===4?[p[0]-2.31,p[1]+1.02]:arm(1.32)
     link([...foot,ground(foot)-.2],[...p,y+6.04],.104,concrete)
    }
    for(const h of [6.52,7.07]){
