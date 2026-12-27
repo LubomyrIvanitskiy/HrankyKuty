@@ -42,7 +42,7 @@ function hint(){
  clearTimeout(timer);$('tip').className=''
  if(placement){
   const {operation,kind}=placement
-  const what=operation==='copy'?'копії':kind==='window'?'вікна':'дверей'
+  const what=operation==='copy'?'копії':kind==='balcony'?'балкона':kind==='window'?'вікна':'дверей'
   $('tip').textContent='Торкніться поверхні · точка дотику — центр '+what
   return
  }
@@ -66,7 +66,38 @@ function hint(){
  floor:'Кожен поверх має власний план',roof:'Перейдіть у 3D, щоб оглянути дах'
  })[mode]
 }
+let reviewHouse,submitting=false
+function reviewMessage(msg){
+ $('receipt').textContent=msg
+ $('tip').textContent=msg
+}
+const modelAPI=()=>import('../map/models.js?v=1')
+function offerModel(){
+ if(!reviewHouse||submitting||placement)return
+ if(JSON.stringify(model)===JSON.stringify(original))return reviewMessage("Спершу внесіть зміни в модель.")
+ confirmAction('Надіслати 3D-модель редактору? Після схвалення її побачать усі. Кнопка «Зберегти» окремо зберігає вашу копію.',async()=>{
+  submitting=true
+  $('submitModel').disabled=$('offerModel').disabled=$('save').disabled=true
+  reviewMessage('Надсилаємо модель…')
+  try{
+   const copy=structuredClone(model)
+   await (await modelAPI()).sendModel(reviewHouse,original,copy)
+   reviewMessage('Заявка на розгляді. Збережіть локальну копію.')
+  }catch(e){
+   reviewMessage(e.code==='permission-denied'?'Перевірте правила Firestore. Між заявками має минути хвилина.':
+    /^(Після стиснення|Оновіть браузер|Неприпустима)/.test(e.message)?e.message:'Не вдалося надіслати. Перевірте інтернет і вхід у Firebase.')
+  }finally{
+   submitting=false;$('submitModel').disabled=$('offerModel').disabled=false;$('save').disabled=!!placement
+  }
+ })
+}
+$('offerModel').onclick=$('submitModel').onclick=offerModel
 function load(data){
+ reviewHouse=embedded&&data.original.exact?data.house:null
+ $('submitModel').hidden=!reviewHouse
+ if(reviewHouse)modelAPI().then(api=>api.lastDecision(reviewHouse)).then(msg=>{
+  if(msg&&!submitting&&!$('receipt').textContent)$('receipt').textContent=msg
+ }).catch(()=>{})
  vertices=false;partId=faceId=0;original=data.original;model=structuredClone(data.model||original);saved=JSON.stringify(model)
  if(model.exact)three=true
  $('title').textContent=data.title||'Моя хата'
@@ -112,7 +143,7 @@ $('save').onclick=()=>{
   else{localStorage.setItem(key,JSON.stringify(model));saved=JSON.stringify(model);$('tip').textContent='План збережено в цьому браузері'}
  }catch(e){error(e.message)}
 }
-$('reset').onclick=()=>confirmAction('Прибрати локальні зміни цієї хати й повернути модель з базової карти?',()=>{
+$('reset').onclick=()=>confirmAction('Прибрати локальні зміни цієї хати? На карті буде видно схвалену версію або оригінал.',()=>{
  if(embedded)send('reset')
  else{localStorage.removeItem(key);past=[];future=[];level=0;clear();load({original})}
 })
@@ -139,7 +170,7 @@ $('add').onclick=()=>changeFloor(false)
 $('stopPlacement').onclick=cancelPlacement
 $('tools').onclick=e=>{
  const btn=e.target.closest('button');if(!btn)return
- if(three&&['window','door'].includes(btn.dataset.tool)){
+ if(three&&['window','door','balcony'].includes(btn.dataset.tool)){
   if(placement?.kind===btn.dataset.tool)return cancelPlacement()
   return startPlacement(btn.dataset.tool)
  }
@@ -156,7 +187,8 @@ $('tools').onclick=e=>{
 function refresh(fit=false){
  if(model.exact){cut=false;if(mode!=='floor')mode='parts'}
  $('stopPlacement').hidden=!placement
- $('save').disabled=!!placement
+ $('save').disabled=!!placement||submitting
+ $('offerModel').hidden=!reviewHouse||!!placement||!three
  $('drawer').disabled=!!placement
  $('meshMode').disabled=!!placement
  $('cut').disabled=!!placement
@@ -166,7 +198,7 @@ function refresh(fit=false){
  $('meshMode').classList.toggle('active',vertices)
  $('meshMode').textContent=(vertices?'☑ ':'☐ ')+'Трикутники'
  if(mode==='parts')cut=false
- for(const b of $('tools').children)b.hidden=!!model.exact&&!(['parts','floor'].includes(b.dataset.tool)||three&&['window','door'].includes(b.dataset.tool))
+ for(const b of $('tools').children)b.hidden=!!model.exact&&!(['parts','floor'].includes(b.dataset.tool)||three&&['window','door','balcony'].includes(b.dataset.tool))
  $('level').hidden=!!model.exact&&mode!=='floor'&&(three||model.floors.length===1)
  $('add').hidden=!!model.exact&&mode!=='floor'
  $('add').disabled=!!placement||model.floors.length>=10

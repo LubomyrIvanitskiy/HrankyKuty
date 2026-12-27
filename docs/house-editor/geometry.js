@@ -516,7 +516,8 @@ globalThis.HouseGeometry=(()=>{
     if(p.mount){
      const {origin,x,y,n,settings:h}=p.mount
      check(!p.opening&&point(origin)&&[x,y,n].every(a=>point(a)&&Math.abs(Math.hypot(...a)-1)<.001))
-     check(h&&['window','door'].includes(h.kind)&&[h.width,h.height].every(v=>Number.isFinite(v)&&v>0&&v<1000)&&hex.test(h.frame)&&hex.test(h.color))
+     if(h?.kind==='balcony')check([h.width,h.depth,h.height,h.thickness,h.postHeight].every(v=>Number.isFinite(v)&&v>0&&v<=60)&&hex.test(h.floorColor)&&hex.test(h.color)&&['none','metal','glass','solid','wood'].includes(h.rail))
+     else check(h&&['window','door'].includes(h.kind)&&[h.width,h.height].every(v=>Number.isFinite(v)&&v>0&&v<1000)&&hex.test(h.frame)&&hex.test(h.color))
     }
     if(p.survey){
      check(p.survey.kind==='mesh'&&!p.survey.survey&&p.survey.opening&&p.design&&hex.test(p.design.color)&&hex.test(p.design.frame))

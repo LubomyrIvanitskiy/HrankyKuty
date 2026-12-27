@@ -171,6 +171,7 @@ function preview(row,key,status,trigger){
 }
 window.FamilyPublication={open,close,offer}
 
+import {reviewModels} from './models.js?v=1'
 async function review(){
  const {D,A,db,auth}=await connect(),root=$('requests'),note=$('reviewNote'),login=$('reviewLogin')
  let unsubscribe,version=0
@@ -196,6 +197,10 @@ async function review(){
    const list=()=>{
     unsubscribe?.();root.replaceChildren();note.textContent='Завантажуємо…'
     const state=$('reviewFilter').value
+    if($('queue').value==='models'){
+     unsubscribe=reviewModels({D,db,root,note,state,add,button,label:houseLabel})
+     return
+    }
     unsubscribe=D.onSnapshot(D.query(D.collection(db,'familyRequests'),D.where('status','==',state)),{includeMetadataChanges:true},snap=>{
      if(version!==v||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return
      root.replaceChildren()
@@ -233,7 +238,13 @@ async function review(){
      }
     },()=>{note.textContent='Черга недоступна. Перевірте правила Firestore.'})
    }
-   $('reviewFilter').onchange=list;list()
+   if(location.hash==='#models')$('queue').value='models'
+   $('queue').onchange=()=>{
+    $('reviewFilter').value='pending'
+    $('reviewFilter').options[1].textContent=$('queue').value==='models'?'Схвалені й архів':'Опубліковані'
+    list()
+   }
+   $('reviewFilter').onchange=list;$('queue').onchange()
   }catch{note.textContent='Не вдалося перевірити доступ до Firestore.'}
  })
 }

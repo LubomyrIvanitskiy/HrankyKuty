@@ -1,12 +1,12 @@
 <!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Моя хата · Планувальник</title><link rel="stylesheet" href="style.css?v=hata28"></head>
+<title>Моя хата · Планувальник</title><link rel="stylesheet" href="style.css?v=hata29"></head>
 <body class="folded">
 <header><button id="close" aria-label="Закрити">×</button><strong id="title">Моя хата</strong><button id="undo" aria-label="Скасувати дію">↶</button><button id="redo" aria-label="Повторити">↷</button><button id="save">Зберегти</button></header>
 <nav><button id="meshMode" role="switch" aria-checked="false" hidden>Трикутники</button><select id="level" aria-label="Поверх"></select><button id="add" title="Копіювати поверх" aria-label="Додати поверх">＋</button><div class="tabs"><button id="plan">План</button><button id="view">3D</button></div></nav>
 <main><svg id="sheet"></svg><canvas hidden id="scene"></canvas><svg id="wire"></svg>
 <div id="zoom"><button id="plus">+</button><button id="minus">−</button><button id="fit" aria-label="Весь план">⊡</button></div>
-<button hidden id="stopPlacement">Скасувати</button><button hidden id="cut">Без даху</button><span id="scale"></span><output id="tip"></output></main>
+<button hidden id="offerModel" aria-label="Надіслати модель на розгляд">На розгляд</button><button hidden id="stopPlacement">Скасувати</button><button hidden id="cut">Без даху</button><span id="scale"></span><output id="tip"></output></main>
 <div id="tools"></div>
-<section><button id="drawer" aria-expanded="false"><span id="caption"></span><span class="adjust">Налаштувати</span></button><div id="props"></div><footer>Ви редагуєте копію в цьому браузері. Базова модель залишається без змін. <button id="reset">Відновити оригінал</button></footer></section>
+<section><button id="drawer" aria-expanded="false"><span id="caption"></span><span class="adjust">Налаштувати</span></button><div id="props"></div><footer><button hidden id="submitModel">Запропонувати до публікації</button><div id="receipt" role="status"></div>Ви редагуєте копію в цьому браузері. Базова модель залишається без змін. <button id="reset">Відновити оригінал</button></footer></section>
 <dialog><p></p><form method="dialog"><button value="cancel">Назад</button><button value="yes">Підтвердити</button></form></dialog>
-<script src="model.js?v=hata28"></script><script src="geometry.js?v=hata28"></script><script src="workshop.js?v=hata28"></script><script src="preview.js?v=hata28"></script><script src="mounts.js?v=hata28"></script><script src="app.js?v=hata28"></script></body></html>
+<script src="model.js?v=hata29"></script><script src="geometry.js?v=hata29"></script><script src="workshop.js?v=hata29"></script><script src="preview.js?v=hata29"></script><script src="mounts.js?v=hata29"></script><script src="balconies.js?v=hata29"></script><script src="app.js?v=hata29"></script></body></html>

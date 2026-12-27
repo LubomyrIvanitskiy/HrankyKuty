@@ -86,7 +86,7 @@ const Mounts=(()=>{
    p.points=points.map(move);f.origin=move(origin)
   }
  }
- return {frame,defaults,build,relocate,change,drag}
+ return {mappedFrame,frame,defaults,build,relocate,change,drag}
 })()
 
 let placement=null
@@ -109,7 +109,7 @@ function placeOnSurface(hit){
   const src=source?.part!=null?model.parts[source.part]:null
   const holes=source?.wall!=null?M.edges(model.floors[source.level])[source.wall].w.holes:null
   const h=holes?holes[source.hole]:null
-  const p=src?Mounts.relocate(model,src,f):Mounts.build(f,h||Mounts.defaults(kind))
+  const p=src?Mounts.relocate(model,src,f):kind==='balcony'?Balconies.build(f):Mounts.build(f,h||Mounts.defaults(kind))
   placement=null
   if(operation==='move'&&src){
    model.parts[source.part]=p;usePart(source.part)
@@ -127,7 +127,7 @@ function mountActions(out,kind,source,remove){
   const b=document.createElement('button')
   b.textContent=label
   if(op==='delete')b.className='danger'
-  b.onclick=()=>op==='delete'?confirmAction(kind==='door'?'Видалити двері?':'Видалити вікно?',()=>edit(remove)):startPlacement(kind,op,source)
+  b.onclick=()=>op==='delete'?confirmAction(kind==='balcony'?'Видалити балкон?':kind==='door'?'Видалити двері?':'Видалити вікно?',()=>edit(remove)):startPlacement(kind,op,source)
   bar.append(b)
  }
  out.append(bar)

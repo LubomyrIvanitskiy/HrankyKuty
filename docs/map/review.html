@@ -1,5 +1,5 @@
 <!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>Родинні сторінки · Редактор</title>
+<meta name="robots" content="noindex"><title>Заявки · Редактор</title>
 <style>
 body{margin:24px auto;max-width:640px;padding:0 18px 48px;background:#faf7ee;color:#173e36;font:16px/1.5 system-ui}
 h1,h2{font:normal 32px Georgia,serif;margin:16px 0}h2{font-size:24px;margin:0}a{color:#973e26}
@@ -8,8 +8,9 @@ button,select{padding:11px;border:1px solid #cbcebf;border-radius:10px;color:inh
 section{border-block-start:1px solid #cecabb;padding:18px 0;overflow-wrap:anywhere}
 article{margin:12px 0}small,strong,img{display:block}small{color:#715743}
 p{white-space:pre-wrap}img{max-width:100%;max-height:66vh;margin:10px auto}#filters{margin-top:15px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}.pair canvas{display:block;width:100%;height:clamp(170px,47vw,300px);touch-action:none;border-radius:10px;background:#edeee0}section button{margin:4px 2px;font-size:14px}
 </style>
-<a href="./">← До карти</a><h1>Родинні сторінки</h1><button id="reviewLogin" disabled>Вхід редактора через Google</button>
-<div id="filters" hidden><select id="reviewFilter" aria-label="Статус заявки"><option value="pending">На розгляді</option><option value="approved">Опубліковані</option><option value="rejected">Відхилені</option></select></div>
+<a href="./">← До карти</a><h1>Заявки на публікацію</h1><button id="reviewLogin" disabled>Вхід редактора через Google</button>
+<div id="filters" hidden><select id="queue" aria-label="Черга"><option value="family">Родинні записи</option><option value="models">3D-моделі хат</option></select> <select id="reviewFilter" aria-label="Статус заявки"><option value="pending">На розгляді</option><option value="approved">Опубліковані</option><option value="rejected">Відхилені</option></select></div>
 <p id="reviewNote" role="status">Підключення…</p><div id="requests"></div>
-<script type="module" src="publication.js?v=family29"></script></html>
+<script src="../house-editor/model.js?v=hata29"></script><script src="../house-editor/geometry.js?v=hata29"></script><script src="../house-editor/preview.js?v=hata29"></script><script type="module" src="publication.js?v=review30"></script></html>

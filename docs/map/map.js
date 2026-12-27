@@ -3156,7 +3156,7 @@ function openHouse(i,forceChurch=false){
   for(const a of box.querySelectorAll('a'))if(!a.getAttribute('href').startsWith('https:'))a.remove()
   box.querySelector('button')?.remove()
  }
- const plan=old?custom.houses[h.key]?.plan:houseEdit(i)?.plan
+ const plan=old?houseEdit(h.key)?.plan:houseEdit(i)?.plan
  const points=old||church?null:houseOutline(i)
  const center=old?[h.x,h.z]:h.center
  const [x,z]=center
@@ -4299,17 +4299,17 @@ function buildVillage(only=-1,source=false){
   if(only>=0&&only!==index)continue
   const joined=index===48||index===220
   const continuousRoof=joined&&[48,220].every(id=>{
-   const e=houseEdit(id)
+   const e=source?null:houseEdit(id)
    return (!e?.floors||e.floors===5)&&(!e?.shape||e.shape==='auto')
   })
   const cityBlock=fiveStoreyBlocks.has(index)||joined
   const form=village.forms?.[index]
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
-  const edit=source?approvedModels[index]:houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
+  const edit=source?null:houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
   const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
   const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
   const walls=edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
-  const roof=rgbAt(index).map(v=>v/255)
+  const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
   const outline=form?form[1].slice(0,form[0]):p
   captureHouse();previousHouse={start:v.length,cx:x,cz:z,index,base}
@@ -7507,7 +7507,7 @@ function cottageWorld({x,z,c,s}){
  return ([u,w])=>[x+c*u-s*w,z-s*u-c*w]
 }
 function cottageData(h){
- const v=[],plan=custom.houses[h.key]?.plan
+ const v=[],plan=houseEdit(h.key)?.plan
  if(plan)PlanBridge.emit(plan,cottageWorld(h),h.y,v,v)
  else cottageVertices(v,h)
  return v
@@ -7619,7 +7619,7 @@ function buildPast(year){
   if(v.length===start)return
   const key='past-'+year+'-'+id,sourceMesh=new Float32Array(v.slice(start))
   const h={x,z,cx:x,cz:z,y,c,s,scale:l/5,depth:r,key,index:epoch.details.length,start:start/7,sourceMesh}
-  const plan=custom.houses[key]?.plan
+  const plan=houseEdit(key)?.plan
   if(plan){v.length=start;PlanBridge.emit(plan,cottageWorld(h),y,v,v)}
   h.count=(v.length-start)/7;h.r=0
   for(let n=start;n<v.length;n+=7)h.r=max(h.r,hypot(v[n]-x,v[n+2]-z)+.1)
@@ -7785,7 +7785,7 @@ if(settlement){
  const offset=v.length/7
  const key='past-'+year+'-'+source+'-'+i
  const detail={x,z,cx:x,cz:z,y,c,s,type,scale,key,index:epoch.details.length,r:0,start:offset}
- const plan=custom.houses[key]?.plan
+ const plan=houseEdit(key)?.plan
  if(plan)PlanBridge.emit(plan,cottageWorld(detail),y,v,v)
  else cottageVertices(v,detail)
  detail.count=v.length/7-offset
@@ -9220,7 +9220,7 @@ function openCottage(id){
  original.parts=[HouseGeometry.fromBuffers('Давня хата',[[v,false]],(a,b,d)=>[c*(a-x)-s*(d-z),-s*(a-x)-c*(d-z),b-y])]
  original.exact=true;original.version=2
  clearHouseSelection()
- PlanBridge.show('Хата · '+(year<0?-year+' до н. е.':year),original,custom.houses[key]?.plan,plan=>{
+ PlanBridge.show('Хата · '+(year<0?-year+' до н. е.':year),original,houseEdit(key)?.plan,plan=>{
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[key]={plan}
   else delete next.houses[key]
@@ -9229,8 +9229,8 @@ function openCottage(id){
   const old=epochs.get(year)
   if(old){freeBuffer(old.b);g.deleteTexture(old.tex);epochs.delete(year)}
   epoch=null;prev=''
-  houseTip(plan?'Збережено для '+year+' року в цьому браузері.':'Початкову модель відновлено.')
- })
+  houseTip(plan?'Збережено для '+year+' року в цьому браузері.':'Локальні зміни прибрано.')
+ },key)
 }
 function openEditor(id){
  if(eraTime!==today)return openCottage(id)
@@ -9239,13 +9239,13 @@ function openEditor(id){
  if(!shell)return houseTip('Торкніться ближче до середини даху.',true)
  const points=houseOutline(id)
  const local=houseEdit(id),type=village.houses[id][1]
- const levels=local?.floors||village.localFloors?.[id]||village.levels?.[id]||(type===3?5:type===1?2:type===2?3:1)
- const door=local?.door||(courts?.doors?.[id]!=null?[courts.doors[id],courts.offsets[id]]:null)
- const original=PlanBridge.create(points,levels,asHex(local?.wall||schoolWalls[id]||kutySurvey[id]?.[1]||[202,192,171]),asHex(rgbAt(id)),door,local?.shape)
+ const levels=village.localFloors?.[id]||village.levels?.[id]||(type===3?5:type===1?2:type===2?3:1)
+ const door=(courts?.doors?.[id]!=null?[courts.doors[id],courts.offsets[id]]:null)
+ const original=PlanBridge.create(points,levels,asHex(schoolWalls[id]||kutySurvey[id]?.[1]||[202,192,171]),asHex(schoolRoofs[id]||village.roofRGB[id]),door)
  let draft=local?.plan
  const migrate=draft?.exact&&draft.parts?.[0]?.name==='Хата'&&!draft.parts.some(p=>p.opening)
- if(!draft||migrate){
-  const {v,closeFaces,base,openings}=buildVillage(id,migrate)
+ {
+  const {v,closeFaces,base,openings}=buildVillage(id,true)
   const {local:toPlan}=PlanBridge.frame(points)
   if(v.length){
    original.parts=[HouseGeometry.fromBuffers('Хата',[[v,false],[closeFaces,true]],(x,y,z)=>[...toPlan([x,z]),y-base])]
@@ -9253,6 +9253,16 @@ function openEditor(id){
    const raw=original.parts[0]
    const groups=openings.map(o=>({...o,first:o.first+(o.near?v.length/21:0),end:o.end+(o.near?v.length/21:0)}))
    HouseGeometry.groupOpenings(original,groups)
+   if(!draft&&local){
+    // Retain legacy local changes as the working copy, never as the review baseline.
+    const legacy=buildVillage(id,false)
+    if(legacy.v.length){
+     draft=PlanBridge.create(points,local.floors||levels,asHex(local.wall||schoolWalls[id]||[202,192,171]),asHex(rgbAt(id)),local.door||door,local.shape)
+     draft.exact=true;draft.version=2
+     draft.parts=[HouseGeometry.fromBuffers('Хата',[[legacy.v,false],[legacy.closeFaces,true]],(x,y,z)=>[...toPlan([x,z]),y-legacy.base])]
+     HouseGeometry.groupOpenings(draft,legacy.openings.map(o=>({...o,first:o.first+(o.near?legacy.v.length/21:0),end:o.end+(o.near?legacy.v.length/21:0)})))
+    }
+   }
    if(migrate){
     const old=draft.parts[0]
     if(old.indices.length===raw.indices.length&&old.indices.every((n,i)=>n===raw.indices[i])){
@@ -9269,8 +9279,8 @@ function openEditor(id){
   else delete next.houses[id]
   try{localStorage.setItem(localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
   custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
-  houseTip(plan?'План збережено в цьому браузері.':'Початкову модель відновлено.')
- })
+  houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
+ },String(id))
 }
 function leaveEditor(){
  clearTimeout(previewTimer)
@@ -9329,6 +9339,22 @@ window.onkeydown=e=>{
 
 
 
+// Published models are an overlay. Local drafts take precedence and never alter source data.
+let publicationTimer,refreshHistory=false
+import('./models.js?v=1').then(api=>api.watchModels((plans,id)=>{
+ const plan=plans.get(id)
+ if(plan)approvedModels[id]=PlanBridge.legacy(plan)
+ else delete approvedModels[id]
+ refreshHistory ||= id.startsWith('past-')
+ clearTimeout(publicationTimer)
+ publicationTimer=setTimeout(()=>{
+  if(refreshHistory){
+   for(const o of epochs.values()){freeBuffer(o.b);g.deleteTexture(o.tex)}
+   epochs.clear();epoch=null;refreshHistory=false
+  }
+  clearMesh();relight();atlas=null;nextMap=0;prev=''
+ },120)
+})).catch(()=>console.warn('Немає зв’язку з чергою 3D-моделей.'))
 engine.setViewport(screenPort,view.width,view.height)
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})

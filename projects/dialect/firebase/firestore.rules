@@ -115,5 +115,60 @@ service cloud.firestore {
       allow delete: if admin()
         && getAfter(/databases/$(database)/documents/familyRequests/$(id)).data.status == 'rejected';
     }
+    // House models. Source geometry stays in Git. Proposals are immutable except for moderation.
+    function modelHouse(h) {
+      return h is string && h.matches('([0-9]{1,7}|past-[A-Za-z0-9_.-]{1,145})');
+    }
+    function modelId(id) {
+      return id is string && id.matches('[a-zA-Z0-9]{20}');
+    }
+    match /modelLimits/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['at','entry'])
+        && request.resource.data.at == request.time && modelId(request.resource.data.entry)
+        && (resource == null || request.time >= resource.data.at + duration.value(60,'s'))
+        && !exists(/databases/$(database)/documents/modelRequests/$(request.resource.data.entry))
+        && getAfter(/databases/$(database)/documents/modelRequests/$(request.resource.data.entry)).data.uid == uid;
+    }
+    match /modelRequests/{id} {
+      function limited() {
+        let stamp = getAfter(/databases/$(database)/documents/modelLimits/$(request.auth.uid)).data;
+        return stamp.entry == id && stamp.at == request.time;
+      }
+      function proposal(d) {
+        return d.keys().hasOnly(['uid','house','created','status','reason','base','payload'])
+          && d.uid == request.auth.uid && modelHouse(d.house)
+          && d.created == request.time && d.status == 'pending' && d.reason == ''
+          && d.base is bytes && d.payload is bytes
+          && d.base.size() > 0 && d.payload.size() > 0
+          && d.base.size() + d.payload.size() <= 921600;
+      }
+      function decision(d) {
+        return d.diff(resource.data).affectedKeys().hasOnly(['status','reason'])
+          && resource.data.status == 'pending'
+          && ((d.status == 'rejected' && d.reason is string && d.reason.size() <= 400
+              && d.reason.matches('(?s).*[^[:space:]].*'))
+            || (d.status == 'approved' && d.reason == ''
+              && getAfter(/databases/$(database)/documents/modelPublished/$(d.house)).data.entry == id));
+      }
+      allow get: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow list: if admin();
+      allow create: if request.auth != null && modelId(id) && proposal(request.resource.data) && limited();
+      allow update: if admin() && decision(request.resource.data);
+    }
+    // Only a reviewed version can be public. Older versions remain available to editors.
+    match /modelPublished/{house} {
+      function matchesApproval(d) {
+        let proposalDoc = getAfter(/databases/$(database)/documents/modelRequests/$(d.entry)).data;
+        return proposalDoc.status == 'approved' && proposalDoc.house == house
+          && d.payload == proposalDoc.payload;
+      }
+      allow read: if true;
+      allow create, update: if admin() && modelHouse(house)
+        && request.resource.data.keys().hasOnly(['entry','payload','published'])
+        && modelId(request.resource.data.entry) && request.resource.data.published == request.time
+        && matchesApproval(request.resource.data);
+      allow delete: if admin();
+    }
   }
 }

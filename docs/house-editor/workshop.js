@@ -68,12 +68,14 @@ function workshop(out,heading,field,action,choose,openingControls){
  if(p){
   if((p.mount||p.opening)&&!vertices){
    const kind=p.mount?.settings.kind||p.opening.kind
-   heading(kind==='door'?'Двері':'Вікно')
+   heading(kind==='balcony'?'Балкон':kind==='door'?'Двері':'Вікно')
+   if(kind==='door')action('＋ Додати балкон',()=>addPart(Balconies.underDoor(model,p)))
    mountActions(out,kind,{part:partId},()=>{
     parts.splice(partId,1)
     if(parts.length)usePart(0)
     else clear()
    })
+   if(kind==='balcony'){Balconies.controls(p,field,choose,action);return}
    if(p.mount){
     const controls={kind}
     for(const k of ['width','height','style','frame','color','porch']){
