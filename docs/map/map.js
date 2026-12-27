@@ -685,7 +685,7 @@ void main(){
  if(sky>0.5){ray=front+side*p.x/lens.x+up*(p.y-eyeShift)/lens.y;gl_Position=vec4(p.xy,1.,1.);}
 }`
 const fragmentSource=`
-#ifdef GL_OES_standard_derivatives
+#ifdef HAS_DERIVATIVES
 #extension GL_OES_standard_derivatives : enable
 #endif
 precision highp float;
@@ -1288,6 +1288,7 @@ if(finishKind<-.9){
  }
 // x = season (-1 disables the effect), y = weather, z = daylight, w = golden hour.
 uniform vec4 atmosphere,lunar,moonInfo;
+uniform vec3 moonPrime,moonEast,moonPole;
 uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
 float blocked(vec2 uv,float depth){
  vec2 rg=texture2D(shadeMap,uv).rg;
@@ -1302,7 +1303,7 @@ float sunlight(){
  if(edge>=1.||abs(z)>=250.)return 1.;
  float texel=sunParams.x*2.*sunParams.y;
  float bias=texel*.65+.025;
-#ifdef GL_OES_standard_derivatives
+#ifdef HAS_DERIVATIVES
  vec3 n=cross(dFdx(ray),dFdy(ray));
  float slope=abs(dot(n,lightDir))*inversesqrt(max(1.e-18,dot(n,n)));
  bias+=texel*min(3.,1.15*(1.-slope)/max(slope,.18));
@@ -1354,8 +1355,13 @@ void main(){
     float phase=1.-2.*lunar.w;
     vec3 toSun=lunar.xyz*phase+tangent*sqrt(max(0.,1.-phase*phase)/max(.000001,dot(tangent,tangent)));
     float lit=smoothstep(-.045,.055,dot(normal,toSun));
-    float mare=texture2D(grain,uv.xy*.14+uv.z*.085).r;
-    vec3 tint=mix(vec3(1.,.73,.44),vec3(.95,.964,1.),smoothstep(0.,.23,d.y))*(.82+.23*mare);
+    // During the sky pass the depth texture unit carries the LROC mosaic.
+    vec3 face=normalize(normal);
+    float longitude=atan(dot(face,moonEast),dot(face,moonPrime));
+    float latitude=asin(clamp(dot(face,moonPole),-1.,1.));
+    float mare=texture2D(shadeMap,vec2(.5+.15915494*longitude,.5-.31830989*latitude)).r;
+    float relief=(.31+.73*mare)*(.72+.28*sqrt(max(0.,dot(face,toSun))));
+    vec3 tint=mix(vec3(1.,.69,.41),vec3(1.,.975,.87),smoothstep(0.,.32,d.y))*relief;
     float mask=air*(1.-smoothstep(.86,1.07,rr))*moonInfo.y;
     c=mix(c,vec3(.064,.079,.115),mask*(1.-smoothstep(-.14,0.,solarDir.y))*.71*smoothstep(.002,.06,lunar.w));
     c=mix(c,tint,mask*lit*(1.-.45*day)*smoothstep(.0004,.008,lunar.w));
@@ -1375,9 +1381,18 @@ void main(){
   }
   if(season==3.||weather==3.){
    float top=ground?1.:0.;
-#ifdef GL_OES_standard_derivatives
+   bool roof=objects==2.&&((color.a>1.9&&color.a<2.1)||color.a>3.5);
+   vec3 snowNormal=vec3(0.,1.,0.);
+   if(roof){
+    float slope=sqrt(max(0.,1.-dot(finishUV.yz,finishUV.yz)));
+    snowNormal=color.a>3.5?normalize(color.rgb*2.-1.):vec3(finishUV.y,slope,finishUV.z);
+    top=smoothstep(.24,.76,abs(snowNormal.y));
+   }
+#ifdef HAS_DERIVATIVES
    vec3 n=cross(dFdx(ray),dFdy(ray));
-   top=smoothstep(.23,.69,abs(n.y)*inversesqrt(max(dot(n,n),1.e-16)));
+   snowNormal=n*inversesqrt(max(dot(n,n),1.e-16));
+   if(snowNormal.y<0.)snowNormal=-snowNormal;
+   top=smoothstep(.26,.76,snowNormal.y);
 #endif
    float noise=texture2D(grain,(ray.xz+district.xy)*.021).g;
    if(season==3.){
@@ -1393,9 +1408,11 @@ void main(){
     }else{
      bool road=(color.a>.48&&color.a<.60)||(color.a>2.16&&color.a<2.46);
      if(road)cover*=.14+.38*smoothstep(.44,.8,drift);
-     if(color.a>2.5||objects>2.5)cover=0.;
+     if((color.a>2.5&&color.a<3.5)||objects>2.5)cover=0.;
+     if(roof)cover=top*smoothstep(.07,.42,drift+.16*top);
     }
     float lit=smoothstep(.1,.54,value);
+    if(roof)lit=.39+.61*max(0.,dot(snowNormal,lightDir));
     vec3 snow=mix(vec3(.45,.56,.70),vec3(.95,.96,.96),lit)*(.91+.15*drift);
     c=mix(c,snow,cover*.93);
    }
@@ -1423,8 +1440,8 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
-const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,rich?'#define DETAIL_MAPS':'')
+const uniforms=['moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
  fx.executeWhenCompiled(()=>{clearTimeout(timer);yes()})
@@ -2320,6 +2337,17 @@ const grpPoint=(u,d)=>[457+u,-234+d]
 const grpYard=[grpPoint(-2.35,-1.9),grpPoint(2.35,-1.9),grpPoint(2.35,1.9),grpPoint(-2.35,1.9)]
 // A Babylon depth pass over the same interleaved buffers as the visible world.
 // Unit 6 holds packed orthographic depth today and historical land use in the past.
+// NASA SVS CGI Moon Kit, LROC WAC / NASA GSFC / ASU, Ernie Wright.
+// https://svs.gsfc.nasa.gov/4720 — reduced to 256x128 luminance for phones.
+const lunarMap=g.createTexture(),lunarImage=new Image()
+lunarImage.onload=()=>{
+ g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,lunarMap)
+ g.texImage2D(g.TEXTURE_2D,0,g.LUMINANCE,g.LUMINANCE,g.UNSIGNED_BYTE,lunarImage)
+ g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
+ g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
+ g.generateMipmap(g.TEXTURE_2D);prev=''
+}
+lunarImage.src='lroc.jpg'
 const sunLoc=loc('lightDir')
 const depthFx=engine.createEffect({vertexSource:`
 attribute vec3 p;
@@ -2493,7 +2521,7 @@ function drawNight(F,R,B,lx,ly,shift,up,scale){
     float fade=smoothstep(.01,.19,p.y)*smoothstep(.0,.20,twilight+.029*(power-1.));
     gl_PointSize=max(1.65,(2.25+3.5*power+2.6*max(0.,power-1.))*density);
     float separation=1.-dot(p,moon.xyz);
-    fade*=smoothstep(.00016,.00025,separation)*(1.-.83*moon.w*exp(-separation*35.));
+    fade*=smoothstep(.00028,.00038,separation)*(1.-.83*moon.w*exp(-separation*35.));
     tint=vec4(c.rgb,fade*(.245+1.16*power));
    }`,fragmentSource:`
    precision mediump float;
@@ -9090,8 +9118,11 @@ function loop(now){
  const light=night?moon.dir:[east,up,north]
  const strength=transmission*(night?.48*moonlight:.56)
  fx.setFloat3(sunLoc,...light)
+ fx.setFloat3('moonPrime',...moon.prime)
+ fx.setFloat3('moonEast',...moon.east)
+ fx.setFloat3('moonPole',...moon.pole)
  fx.setFloat4('lunar',...moon.dir,litFraction)
- fx.setFloat4('moonInfo',.0175*.00257/moon.distance,transmission,moonlight*(.14+.86*transmission),0)
+ fx.setFloat4('moonInfo',.024*.00257/moon.distance,transmission,moonlight*(.14+.86*transmission),0)
  fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
@@ -9126,8 +9157,9 @@ function loop(now){
  fx.setFloat('geoStage',relief?(eraTime<=100?eraTime/100:eraTime<=200?1+.0072*(eraTime-100):Math.min(2,1.72+.0028*(eraTime-200))):2)
  if(year||scan3.enabled&&!cleanToday)fx.setFloat('shaded',0)
  else shadowPass(...light,ground,F,W,H,strength,climate.weather?1.52:.65)
- g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,epoch?epoch.tex:shadeTex)
+ g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,lunarMap)
  engine.clear(null,false,true,false);engine.setDepthBuffer(false);fx.setFloat(U.sky,1);bind(skybuf);triangles(0,3)
+ g.bindTexture(g.TEXTURE_2D,epoch?epoch.tex:shadeTex)
  drawNight(F,R,B,lens*H/W,lens,shift,up,scale)
  engine.setDepthBuffer(true);fx.setFloat(U.sky,0)
  // Terrain only. Borrow the distant imagery slot on 8/16-sampler devices.
