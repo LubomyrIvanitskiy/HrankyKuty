@@ -5012,7 +5012,7 @@ function buildVillage(only=-1,source=false){
    roofSurface=false
    continue
   }
-  if((index===740||index===584||index===925)&&!edit&&window.KutyHomes){
+  if((index===740||index===584||index===925||index===553||index===790)&&!edit&&window.KutyHomes){
    previousHouse.customPlan=true
    KutyHomes.house(index,outline,base,bottom,v,closeFaces,wallLight,only>=0?openings:null)
    continue
@@ -7780,6 +7780,8 @@ function footBlocked(w,X1,Z1){
  if(abs(X1)>1.949*mx||abs(Z1)>1.449*mz)return true
  if(eraTime<atDate(2009)&&+overlay.value>0)return false
  const x=X1-hx,z=Z1-hz
+ const well=window.KutyHomes?.well
+ if(well&&!houseYear()&&hypot(x-well[0],z-well[1])<1.06)return true
  for(const box of w.walls){
   if(x<box.x0||x>box.x1||z<box.z0||z>box.z1)continue
   const pts=box.pts

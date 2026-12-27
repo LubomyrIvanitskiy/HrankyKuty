@@ -140,3 +140,35 @@ for(const [x,z] of access.pads[1][2])assert.ok(original.some(([a,b],i)=>{
  return (c-a)*(z-b)-(d-b)*(x-a)>0
 }))
 console.log('Original footprint, gable, facade and path to gate OK')
+// 00:37–41. Original road-facing corners, ridge along each long facade.
+const nextForms={
+ 553:[4,[[144.2,-97.1,0],[152.5,-100,0],[155.9,-90.5,0],[147.6,-87.6,0]]],
+ 790:[4,[[152.3,-116.1,0],[156.5,-103.5,0],[150.2,-101.5,0],[146,-114.1,0]]]
+}
+Object.assign(village.forms,structuredClone(nextForms))
+KutyHomes.rectangle(village,pitched)
+for(const id of [553,790]){
+ const [n,nodes]=village.forms[id],corners=nodes.slice(0,n)
+ assert.deepEqual(corners,nextForms[id][1])
+ const shell=[],detail=[],openings=[]
+ KutyHomes.house(id,corners,270,268,shell,detail,()=>1,openings)
+ check(shell);check(detail)
+ for(const [x,z] of corners)assert.ok(shell.some((p,i)=>i%7===0&&hypot(p-x,shell[i+2]-z)<1e-6))
+ if(id===553)assert.equal(openings.filter(o=>o.wall===0&&o.kind==='window').length,2)
+}
+const next={gates:[[[108.851,-77.916],[111.318,-80.592]],[[126.102,-96.623],[128.57,-99.299]],[[134.503,-105.733],[136.97,-108.409]]],
+ fronts:[[[129.22,-100.004],[130.083,-100.94]],[[134.503,-105.733],[130.245,-101.116]],[[136.97,-108.409],[140.058,-111.757]]],aprons:[]}
+KutyHomes.align(next,null)
+const run=next.fronts.find(f=>f.length===6)
+assert.equal(next.fronts.length,5)
+assert.ok(hypot(...run[0].map((x,i)=>x-next.gates[1][1][i]))<1e-6)
+assert.ok(hypot(...run.at(-1).map((x,i)=>x-next.gates[2][0][i]))<1e-6)
+for(let j=1;j<run.length;j++){
+ const dx=run[j][0]-run[j-1][0],dz=run[j][1]-run[j-1][1]
+ assert.ok(dx*u+dz*w>1.6&&Math.abs(dz*u-dx*w)<.9)
+}
+const blocked=eval('('+src.slice(src.indexOf('function footBlocked('),src.indexOf('\n}',src.indexOf('function footBlocked('))+2)+')')
+const window=globalThis,abs=Math.abs,hx=0,hz=0,mx=1000,mz=1000,eraTime=1,atDate=()=>0,houseYear=()=>0
+assert.ok(blocked({walls:[]},...KutyHomes.well))
+assert.ok(!blocked({walls:[]},KutyHomes.well[0]+2,KutyHomes.well[1]))
+console.log('Next courtyard: original corners, continuous fence and well collision OK')
