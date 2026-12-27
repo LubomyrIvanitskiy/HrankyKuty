@@ -2783,12 +2783,13 @@ async function loadLand(){
    const [f,r]=await Promise.all([fetch('yardcrowns.bin',{cache:'no-cache'}),fetch('canopy-width.bin',{cache:'no-cache'}).then(v=>v.arrayBuffer()).catch(()=>null)])
    if(f.ok){
     const prior=new Int16Array(await f.arrayBuffer())
-    canopy=new Int16Array(prior.length+lugTrees.length*3)
-    canopy.set(prior);canopy.set(lugTrees.flat(),prior.length)
+    const additions=lugTrees.concat(window.KutyHomes?.trees||[])
+    canopy=new Int16Array(prior.length+additions.length*3)
+    canopy.set(prior);canopy.set(additions.flat(),prior.length)
     widths=r?.byteLength===prior.length/3?new Uint8Array(canopy.length/3):null
     if(widths){
      widths.set(new Uint8Array(r))
-     lugTrees.forEach((p,i)=>widths[prior.length/3+i]=Math.round(p[2]*3.6))
+     additions.forEach((p,i)=>widths[prior.length/3+i]=Math.round(p[2]*3.6))
     }
     for(let i=0;i<canopy.length;i+=3){
      const a=hx+canopy[i],b=hz+canopy[i+1],x=floor(a/96)*96,z=floor(b/96)*96,k=x+','+z
@@ -2899,8 +2900,12 @@ function detailBlock(items){
    }
 
    // 38540, 00:17–31. Keep the gate aligned with the third driveway.
+   if(window.KutyHomes?.extra.has(a))continue
    if(window.KutyHomes?.frontage(a)){
-    if(item.gate)KutyHomes.yard(v,level,leafless?bareTree:null)
+    if(item.gate){
+     KutyHomes.yard(v,level,leafless?bareTree:null)
+     KutyHomes.roadside(v,level)
+    }
     continue
    }
    if((a[0]===108.851||a[0]===111.318)&&a[1]<-77&&a[1]>-81){
@@ -3953,6 +3958,7 @@ async function loadVillage(){
    const air=(i==='740'||i==='584'?'Гайова · Частина 1 · 00:17–00:30 · ':'Зйомка Кутів з повітря · 0:07–0:09 · Орієнтовно. ')+note
    data.observations[i]=[data.observations[i],air].filter(Boolean).join(' • ')
   }
+  data.observations[925]+=' • Гайова, Частина 1, 00:31–00:41. Навпроти, нижче дороги, є огороджений сад із джерелом. Межі саду орієнтовні.'
   // No. 640. Keep the surveyed perimeter. Approximate the added bay
   // with a shallower continuation of the west slope under the same roof.
   const corners=data.forms[639][1].slice(0,4)

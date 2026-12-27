@@ -40,13 +40,13 @@ const [a,b]=streets.gates[0],p=outlines[740],openings=[]
 KutyHomes.house(740,p,273,270,[],[],()=>1,openings)
 const door=openings.find(o=>o.kind==='door')
 assert.ok(door.t<.3&&door.t===courts.offsets[740])
-assert.ok(streets.fronts.every(f=>KutyHomes.frontage(f[0])))
+assert.ok(streets.fronts.slice(0,2).every(f=>KutyHomes.frontage(f[0])))
 const [x,z]=courts.pads[0][2][0]
-assert.ok(Math.hypot(x-a[0],z-a[1])<4)
+assert.ok(Math.abs(Math.hypot(x-a[0],z-a[1])-6.35)<.25)
 const l=Math.hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/l,w=(b[1]-a[1])/l
 const rise=(t,d)=>KutyHomes.hill(a[0]+u*t-w*d,a[1]+w*t+u*d)
 assert.equal(rise(1.8,0),0)
-assert.ok(rise(13.55,-6)>1&&rise(13.55,0)>1.5)
+assert.ok(rise(13.55,-3.56)>1&&rise(13.55,0)>1.25)
 assert.equal(rise(48,0),0)
 const slope=[]
 KutyHomes.yard(slope,([x,z])=>271+KutyHomes.hill(x,z))
@@ -58,3 +58,19 @@ for(let i=0;i<slope.length;i+=7){
 }
 assert.equal(steps.size,5*12*2)
 console.log('Offset garage, shared gate, road rise and five stepped bays OK')
+const roadEdge=4.2
+const verge=roadEdge+(a[1]+75.24)*u-(a[0]-106.384)*w
+assert.ok(verge>1&&verge<1.5)
+const garden=streets.fronts.at(-1)
+assert.deepEqual(garden[0],garden.at(-1))
+assert.ok(garden.every(p=>KutyHomes.extra.has(p)))
+assert.ok(KutyHomes.trees.length>=10)
+const vergeMesh=[]
+KutyHomes.roadside(vergeMesh,p=>level(p)+KutyHomes.hill(...p))
+check(vergeMesh)
+for(let i=0;i<vergeMesh.length;i+=7){
+ const station=(vergeMesh[i+2]+75.24)*u-(vergeMesh[i]-106.384)*w
+ assert.ok(Math.abs(station+6.5)>3,'fence in roadway')
+}
+assert.ok(vergeMesh.length/21<6500)
+console.log('Verge, closed orchard, wall and road clearance OK')

@@ -146,17 +146,26 @@ globalThis.KutyHomes=(()=>{
  const garageFraction=.26
  const old=[108.851,-77.916],end=[111.318,-80.592]
  const start=[2*old[0]-end[0],2*old[1]-end[1]]
- const {u,w,len:span}=frame(start,old,0)
+ const {u,w,pos:at,len:span}=frame(start,old,0)
  const wicket=span+1.25,limit=2*span+6.28
  const posts=[span-6.28,0,span,wicket,...Array.from({length:5},(_,i)=>wicket+(limit-wicket)*(i+1)/5)]
  const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
+ // 00:31–00:41. The road axis is d = -6.5 and the pavement is 4.6 m wide.
+ const curb=-2.94,gateLeft=at(0,curb),gateRight=at(span,curb)
+ const orchardLine=[[18,-9.98],[26,-10.12],[34,-9.94],[42,-10.16],[43,-23],[46,-39],[33,-44],[21,-42],[17,-27],[18,-9.98]]
+ const trees=[[20,-15,5],[26,-14,5],[32,-12,8],[37,-14,6],[40,-18,5],
+  [22,-20,5],[27,-22,5],[37,-24,4],[23,-26,5],[29,-29,5],[34,-32,4],
+  [25,-34,5],[40,-34,6],[31,-38,5],[16,1,8]].map(([t,d,h])=>[...at(t,d).map(Math.round),h])
+ const extra=new WeakSet()
  function hill(x,z){
   const a=x-start[0],b=z-start[1],t=u*a+w*b,d=u*b-w*a
   // Estimated from the five level runs. Keep the garage landing clear,
   // taper across the verge, and blend back into the DEM beyond the crest.
   const rise=ease((t-2.8)/13.5)*(1-ease((t-17)/30))
-  const bank=ease((d+4.4)/4.2)*(1-ease((d-.4)/3.6))
-  return rise*(1.34+.47*bank)*ease((d+19)/10)*(1-ease((d-2)/6))
+  const bank=ease((d+4.25)/1.85)*(1-ease((d-.4)/3.6))
+  const terrace=ease((t-13)/2)*(1-ease((t-23)/5))*ease((d+3.65)/1.8)*(1-ease((d-.1)/3))
+  const driveway=ease((t-14.9)/1.6)*(1-ease((t-19.7)/1.65))
+  return terrace*.43*(1-driveway)+rise*(1.34+.47*bank)*ease((d+19)/10)*(1-ease((d-2)/6))
  }
  function align(streets,courts){
   const move=([x,z])=>[x+start[0]-old[0],z+start[1]-old[1]]
@@ -168,20 +177,102 @@ globalThis.KutyHomes=(()=>{
   if(!streets)return
   const gate=streets.gates.find(([[x,z]])=>x===old[0]&&z===old[1])
   if(!gate)return
-  gate[0]=start;gate[1]=old
+  gate[0]=gateLeft;gate[1]=gateRight
   for(const f of streets.fronts){
    const [x,z]=f[0]
-   if(x===old[0]&&z===old[1])f[0]=start
-   if(x===end[0]&&z===end[1])f[0]=old
+   if(x===old[0]&&z===old[1]){f[0]=gateLeft;f[1]=at(posts[0],curb)}
+   if(x===end[0]&&z===end[1]){f[0]=gateRight;f[1]=at(limit,curb)}
   }
+  // Reuse both recorded gate positions along the street. Move the fence line
+  // across the verge in the plan view too. Custom spans are drawn once below.
+  function line(list,points){
+   const path=points.map(p=>at(...p))
+   for(const p of path)extra.add(p)
+   list.push(path)
+  }
+  streets.fronts=streets.fronts.filter(([[x,z]])=>!(x===116.599&&z===-83.884||x===126.102&&z===-96.623))
+  for(const g of streets.gates){
+   const [x,z]=g[0]
+   if(x===117.664&&z===-85.039||x===126.102&&z===-96.623){
+    const t=x===117.664?15.58:29.1
+    g[0]=at(t,curb);g[1]=at(t+span,curb);extra.add(g[0])
+   }
+  }
+  line(streets.fronts,[[limit,curb],[15.58,curb]])
+  line(streets.fronts,[[15.58+span,curb],[29.1,curb]])
+  line(streets.fronts,[[29.1+span,curb],[33.7,0]])
+  line(streets.fronts,orchardLine)
   for(const pad of streets.aprons)if(pad[0][0]===108.71&&pad[0][1]===-82.41){
    for(let i=0;i<pad.length;i++)pad[i]=move(pad[i])
   }
  }
- function frontage(p){return p===start||p===old}
+ function frontage(p){return p===gateLeft||p===gateRight}
+ function roadside(v,level){
+  const {box,bar,quad}=frame(start,old,0,v)
+  const grey=[.58,.576,.54],dark=[.213,.205,.186],silver=[.717,.73,.712]
+  // Low rendered concrete retaining wall and iron bars. Break the wall at the entrances.
+  function railing(a,b,gate,light,base){
+   const n=gate?2:Math.ceil((b-a)/2.44),c=light?silver:dark
+   const point=(t,h)=>[t,level(at(t,curb))+h,curb]
+   for(let j=0;j<=n;j++){
+    const t=a+(b-a)*j/n,y=point(t,0)[1],r=gate&&j===1?.029:.06
+    box(t,curb,r,r,y+(r<.05?.05:-.27),y+1.59,c)
+    if(!j)continue
+    const l=t-(b-a)/n
+    if(base){
+     const wall=(lo,hi,d,col)=>quad(...[[l,lo],[t,lo],[t,hi],[l,hi]].map(([x,h])=>[x,point(x,h)[1],curb+d]),col)
+     wall(-.53,.51,-.136,[.778,.766,.713]);wall(-.53,.51,.136,grey)
+     wall(.49,.55,-.152,grey)
+     quad(...[[l,-.152],[t,-.152],[t,.152],[l,.152]].map(([x,d])=>[x,point(x,.55)[1],curb+d]),silver)
+     for(const x of [l,t])quad([x,point(x,-.5)[1],curb-.136],[x,point(x,-.5)[1],curb+.136],[x,point(x,.55)[1],curb+.136],[x,point(x,.55)[1],curb-.136],grey)
+    }
+    for(const h of [base?.58:.14,1.22,1.48])bar(point(l,h),point(t,h),.027,c)
+    if(gate&&light)bar(point(l,j===1?1.56:1.31),point(t,j===1?1.31:1.56),.031,c)
+    const count=Math.ceil((t-l)/(light?.29:.151))
+    for(let k=1;k<count;k++){
+     const x=l+(t-l)*k/count,h=point(x,0)[1]
+     quad([x-.015,h+(base?.54:.12),curb],[x+.015,h+(base?.54:.12),curb],[x+.015,h+1.5,curb],[x-.015,h+1.5,curb],c)
+    }
+   }
+  }
+  railing(limit,15.58,false,false,true)
+  railing(15.58,15.58+span,true,false,false)
+  railing(15.58+span,24.2,false,false,true)
+  railing(24.2,29.1,false,false,false)
+  railing(29.1,29.1+span,true,true,false)
+  const endPost=29.1+span
+  for(const k of [.14,.75,1.48])bar([endPost,level(at(endPost,curb))+k,curb],[33.7,level(at(33.7,0))+k,0],.027,silver)
+  // The orchard descends away from the road. Space the concrete posts on the
+  // actual ground, using a lighter wire detail on the distant boundaries.
+  for(let i=1;i<orchardLine.length;i++){
+   const [a,b]=orchardLine[i-1],[x,z]=orchardLine[i],n=Math.ceil(hypot(x-a,z-b)/2.85)
+   let prev
+   for(let j=0;j<=n;j++){
+    const t=a+(x-a)*j/n,d=b+(z-b)*j/n,y=level(at(t,d))
+    if(j<n)box(t,d,.062,.062,y-.31,y+1.43,grey)
+    if(j){
+     const [p,q,h]=prev
+     for(const k of [.16,.69,1.26])bar([p,h+k,q],[t,y+k,d],.016,dark)
+     const count=i<=3?13:5
+     for(let m=0;m<count;m++){
+      const point=(s,k)=>[p+(t-p)*s,h+(y-h)*s+k,q+(d-q)*s]
+      const l=m/count,r=(m+1)/count
+      if(i<=3){
+       for(let row=0;row<5;row++){
+        const lo=.16+.22*row,hi=lo+.22
+        quad(point(l,lo),point(r,hi),point(r,hi+.019),point(l,lo+.019),dark)
+        quad(point(l,hi),point(r,lo),point(r,lo+.019),point(l,hi+.019),dark)
+       }
+      }else quad(point(l,.16),point(l+.027,.16),point(l+.027,1.26),point(l,1.26),dark)
+     }
+    }
+    prev=[t,d,y]
+   }
+  }
+ }
  // One near-field mesh in place of the two default fence panels and gate.
  function yard(v,level,winterTree){
-  const {len,pos,quad,tri,bar,box}=frame(start,old,0,v)
+  const {len,pos,quad,tri,bar,box}=frame(gateLeft,gateRight,0,v)
   const ground=(x,z=0)=>level(pos(x,z))
   // Level lintels and courses, with a deeper footing on the downhill end.
   const landing=Math.max(ground(0),ground(span),ground(wicket))
@@ -224,20 +315,20 @@ globalThis.KutyHomes=(()=>{
    }
   }
   // Steel canopy over the garage. Open ribs, no opaque roof.
-  const top=ground(1.82)+2.92
-  for(const z of [.23,1.54,2.96]){
+  const top=ground(1.82)+3.03
+  for(const z of [.23,2.05,3.91,5.87]){
    for(const x of [-.52,4.2])box(x,z,.039,.039,ground(x,z)-.18,top,iron)
    const rib=x=>[x,top+.42*sin(PI*(x+.52)/4.72),z]
    for(let j=0;j<10;j++)bar(rib(-.52+.472*j),rib(-.52+.472*(j+1)),.034,iron)
   }
   for(let j=0;j<=6;j++){
    const x=-.52+4.72*j/6,h=top+.42*sin(PI*j/6)
-   bar([x,h,.23],[x,h,3.1],.031,iron)
+   bar([x,h,.23],[x,h,5.94],.031,iron)
   }
   for(let j=0;j<7;j++){
    const a=len*j/7,b=a+len/7
    const p=(x,z)=>[x,ground(x,z)+.057,z]
-   quad(p(a,.02),p(b,.02),p(b,3.04),p(a,3.04),shade(stone,1.22+.035*(j%2)))
+   for(let k=0;k<6;k++)quad(p(a,k),p(b,k),p(b,k+1),p(a,k+1),shade(stone,1.22+.035*(j%2)))
   }
   // Tapered evergreens by the wicket and lower orchard crowns uphill.
   function crown(x,z,y,r,h,seed,conifer){
@@ -253,11 +344,11 @@ globalThis.KutyHomes=(()=>{
    }
   }
   for(let i=0;i<7;i++){
-   const x=5.62+i*1.18,z=1.27+.12*sin(4*i),y=ground(x,z)
+   const x=5.62+i*1.18,z=1.62+.12*sin(4*i),y=ground(x,z)
    box(x,z,.083,.083,y-.24,y+1.1,felt)
    crown(x,z,y+.36,.98,3.62+.33*sin(i*3.88),i,true)
   }
-  for(const [t,z,r,h] of [[-10.2,3.2,1.38,3.58],[-15.76,5.6,2.19,7.2],[-12.8,8.75,1.48,3.2]]){
+  for(const [t,z,r,h] of [[-10.2,6.14,1.38,3.58],[-15.76,8.54,2.19,7.2],[-12.8,11.69,1.48,3.2]]){
    const x=t+span,y=ground(x,z)
    if(winterTree){winterTree(v,...pos(x,z),y,h,r,Math.abs(sin(x)));continue}
    box(x,z,.104,.107,y-.3,y+h*.46,felt)
@@ -268,10 +359,10 @@ globalThis.KutyHomes=(()=>{
    }
   }
   for(let i=0;i<8;i++){
-   const x=span-6.79-i*.99,z=.86+.69*sin(i*5)
+   const x=span-6.79-i*.99,z=3.8+.69*sin(i*5)
    if(winterTree){winterTree(v,...pos(x,z),ground(x,z),1.3,.8,i/8,true);continue}
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {house,yard,hill,align,frontage}
+ return {house,yard,hill,align,frontage,roadside,extra,trees}
 })()
