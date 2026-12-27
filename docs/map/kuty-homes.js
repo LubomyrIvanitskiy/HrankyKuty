@@ -241,6 +241,99 @@ globalThis.KutyHomes=(()=>{
  // opposite the last visible yards. Keep each span in its own scenery tile.
  const fieldEdge=[at(...orchardLine[3]),[126,-111.15],[130.78,-116.72],
   [144.4,-126.48],[158.12,-136.55],[173.4,-145.16],[185.72,-152.35],[201,-158.12]]
+ // Haiova, Частина 1, 00:56–59.8. The two existing aprons serve
+ // the garage and the yard respectively. Keep their entrance positions.
+ const brickRuns=new WeakMap()
+ // The old courtyard pads extend onto the road. Keep the inside triangles
+ // and let the two existing street aprons cover the outside of the gates.
+ function trimEntrance(pad,a,b){
+  if(!pad)return
+  const {u,w}=frame(a,b,0),out=[],pts=pad[2]
+  const depth=([x,z])=>(z-a[1])*u-(x-a[0])*w
+  for(let i=0;i<pts.length;i+=3){
+   const polygon=[]
+   for(let j=0;j<3;j++){
+    const p=pts[i+j],q=pts[i+(j+1)%3],d=depth(p),e=depth(q)
+    if(d>=0)polygon.push(p)
+    if(d*e<0)polygon.push(p.map((x,k)=>x+(q[k]-x)*d/(d-e)))
+   }
+   for(let j=2;j<polygon.length;j++)out.push(polygon[0],polygon[j-1],polygon[j])
+  }
+  if(out.length)pad[2]=out
+ }
+ function joinBrickYard(streets,courts){
+  const entrance=x=>streets.gates.find(([a])=>a[0]===x)
+  const garage=entrance(170.669),yard=entrance(184.779)
+  const tail=streets.fronts.find(([a])=>a[0]===187.942&&a[1]===-141.841)
+  if(!garage||!yard||!tail)return
+  if(courts?.footways){
+   trimEntrance(courts.pads[courts.footways[422]],...garage)
+   trimEntrance(courts.pads[courts.footways[295]],...yard)
+  }
+  brickRuns.set(garage[0],'garage')
+  brickRuns.set(yard[0],'yard')
+  const spans=[[ironEnd,garage[0]],[garage[1],yard[0]],[yard[1],tail[1]]]
+  const replaced=new Set([169.114,175.919,181.673,187.942])
+  streets.fronts=streets.fronts.filter(([[x,z]])=>!(replaced.has(x)&&z< -130&&z> -143))
+  for(const span of spans){
+   brickRuns.set(span[0],'wall')
+   streets.fronts.push(span)
+  }
+ }
+ function brickFence(a,b,v,level){
+  const kind=brickRuns.get(a)
+  if(!kind)return false
+  const {len,pos,box,bar,quad}=frame(a,b,0,v)
+  const metal=[.158,.146,.143],clay=[.495,.365,.278],cap=[.34,.315,.29]
+  const ground=t=>level(pos(t,0))
+  function pier(t){
+   const h=ground(t)
+   box(t,0,.165,.165,h-.3,h+1.89,clay)
+   for(let i=1;i<16;i++){
+    const y=h+i*.117
+    quad([t-.165,y,-.167],[t+.165,y,-.167],[t+.165,y+.009,-.167],[t-.165,y+.009,-.167],cap)
+   }
+   box(t,0,.2,.2,h+1.89,h+1.96,cap)
+  }
+  const gate=kind!=='wall',n=gate?2:Math.round(len/2.65)
+  if(!gate&&a!==ironEnd)pier(0)
+  for(let i=0;i<n;i++){
+   const l=len*i/n,r=len*(i+1)/n,L=ground(l),R=ground(r)
+   if(!gate){
+    pier(r)
+    box((l+r)/2,0,(r-l)/2,.115,Math.min(L,R)-.33,Math.max(L,R)+.58,cap)
+    for(let row=0;row<6;row++){
+     const y=Math.max(L,R)+.09+row*.08
+     for(let x=l-(row%2)*.145;x<r;x+=.29){
+      const p=Math.max(l,x),q=Math.min(r,x+.281)
+      if(q<=p)continue
+      const color=shade(clay,.92+.09*sin(x*21+row))
+      quad([p,y,-.12],[q,y,-.12],[q,y+.073,-.12],[p,y+.073,-.12],color)
+     }
+    }
+    box((l+r)/2,0,(r-l)/2,.14,Math.max(L,R)+.58,Math.max(L,R)+.64,cap)
+   }
+   const h=t=>L+(R-L)*(t-l)/(r-l)
+   const low=t=>gate?h(t)+.09:Math.max(L,R)+.69
+   const high=t=>h(t)+1.61+(kind==='yard'?.27*sin(PI*t/len):.085*sin(PI*(t-l)/(r-l)))
+   const pt=(t,y)=>[t,y,0]
+   bar(pt(l,low(l)),pt(r,low(r)),.029,metal)
+   if(gate){
+    for(const t of [l+.024,r-.024])box(t,0,.023,.032,low(t),high(t),metal)
+    const band=kind==='garage'?.95:.32
+    quad(pt(l,low(l)),pt(r,low(r)),pt(r,h(r)+band),pt(l,h(l)+band),metal)
+   }
+   const count=Math.ceil((r-l)/.142)
+   for(let j=1;j<=count;j++){
+    const x=l+(r-l)*j/count,p=x-(r-l)/count
+    bar(pt(p,high(p)),pt(x,high(x)),.021,metal)
+    if(j===count)continue
+    const top=high(x)+.098
+    quad(pt(x-.012,low(x)),pt(x+.012,low(x)),pt(x+.012,top),pt(x-.012,top),metal)
+   }
+  }
+  return true
+ }
  const fieldStarts=new WeakSet()
  function fieldFence(a,b,v,level){
   if(!fieldStarts.has(a))return false
@@ -436,6 +529,7 @@ globalThis.KutyHomes=(()=>{
    extra.add(stableGate[0])
    streets.gates.push(stableGate)
   }
+  joinBrickYard(streets,courts)
   for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
   streets.fronts.push(fieldEdge)
   line(streets.fronts,orchardLine)
@@ -829,5 +923,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()

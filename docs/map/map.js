@@ -2907,6 +2907,7 @@ function detailBlock(items){
     KutyHomes.stableYard(v,level)
     continue
    }
+   if(window.KutyHomes?.brickFence?.(a,b,v,level))continue
    if(item.fence&&window.KutyHomes?.fieldFence?.(a,b,v,level))continue
    if(window.KutyHomes?.extra.has(a))continue
    if(window.KutyHomes?.frontage(a)){

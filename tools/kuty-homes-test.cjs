@@ -241,3 +241,20 @@ for(let j=0;j<fieldMesh.length;j+=7){
 assert.equal(KutyHomes.haiovaPoles.length,5)
 for(const pole of KutyHomes.haiovaPoles)assert.ok(shoulder(pole)>2.7&&shoulder(pole)<4)
 console.log('Haiova orchard join, right verge and pole clearance OK')
+const garageEntry=[[170.669,-131.999],[173.832,-133.801]]
+const yardEntry=[[184.779,-140.039],[187.942,-141.841]]
+const brickStreet={gates:[[[108.851,-77.916],[111.318,-80.592]],garageEntry,yardEntry],
+ fronts:[[[169.114,-131.113],[165.213,-128.889]],[[187.942,-141.841],[193.398,-144.951]]],aprons:[]}
+const brickCourts={footways:{422:0,295:1},pads:[garageEntry,yardEntry].map(([p,q])=>[2,0,[p,[q[0],q[1]+2],[q[0],q[1]-2]]])}
+KutyHomes.align(brickStreet,brickCourts)
+const brickMesh=[]
+const brickParts=[...brickStreet.fronts,...brickStreet.gates].filter(([a,b])=>KutyHomes.brickFence(a,b,brickMesh,level))
+assert.equal(brickParts.length,5)
+check(brickMesh)
+for(const [i,[p,q]] of [garageEntry,yardEntry].entries()){
+ assert.ok(brickParts.some(([,b])=>b===p)&&brickParts.some(([a])=>a===q))
+ const points=brickCourts.pads[i][2]
+ assert.equal(points.length,3)
+ for(const [x,z] of points)assert.ok((z-p[1])*(q[0]-p[0])-(x-p[0])*(q[1]-p[1])>=-1e-7)
+}
+console.log('Haiova brick fence and separate garage and yard entrances OK')
