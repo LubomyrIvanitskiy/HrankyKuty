@@ -4,7 +4,7 @@
 #editHouse{font:600 14px system-ui;display:flex;align-items:center;gap:7px;min-height:42px;cursor:pointer;padding:8px 14px}
 #editHouse[aria-pressed=true]{background:#a1eedb;color:#123930}
 #houseStatus{left:50%;transform:translateX(-50%);bottom:calc(36px + env(safe-area-inset-bottom));max-width:90vw;width:max-content;text-align:center;padding:10px 16px;pointer-events:none}
-body:not(.ready) #houseTools,.onFoot #houseTools,body:has(#period:not([hidden])) #houseTools,body.picking #timeline,body.picking #street,body.picking #home,body.editing :is(#houseTools,#timeline,#street,#home),#builder [hidden],#builder[hidden]{display:none!important}
+body:not(.ready) #houseTools,.onFoot #houseTools,body.picking #timeline,body.picking #street,body.picking #home,body.editing :is(#houseTools,#timeline,#street,#home),#builder [hidden],#builder[hidden]{display:none!important}
 body.picking #houseTools{top:max(16px,env(safe-area-inset-top))}
 body.picking #view{cursor:crosshair}
 #builder{inset:auto 0 0;margin:auto;width:min(100%,460px);max-height:49dvh;display:flex;flex-direction:column;padding:0 15px env(safe-area-inset-bottom);background:#faf6eb;color:#173e36;border-radius:20px 20px 0 0;box-shadow:0 -3px 22px #001e243d;touch-action:pan-y}
