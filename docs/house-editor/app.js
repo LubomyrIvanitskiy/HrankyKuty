@@ -328,6 +328,7 @@ function properties(){
     const n=G.roofEdges(model.parts[0]).length
     if(!n||n>1500){out.textContent='Не вдалося визначити контур даху цієї моделі.';return}
     action('＋ Додати звиси 50 см',()=>{
+     delete model.noAutoEaves
      model.overhang={front:.5,back:.5,left:.5,right:.5,equal:true,thickness:.15,soffit:3,tint:'#af825b',gutters:false}
     })
     out.lastElementChild.style.gridColumn='1 / -1'
@@ -348,7 +349,7 @@ function properties(){
      o.soffit=Number(v);o.tint=G.finishes[o.soffit][1]
     })
     action(o.gutters?'Зняти ринви':'＋ Ринви',()=>o.gutters=!o.gutters)
-    action('Прибрати звиси',()=>delete model.overhang,true)
+    action('Прибрати звиси',()=>{delete model.overhang;model.noAutoEaves=true},true)
    }
    out.parentElement.scrollTop=prevTitle==='Дах'?prevScroll:0
    return

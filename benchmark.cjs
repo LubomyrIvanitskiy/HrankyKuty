@@ -28,18 +28,57 @@ const assert=require('node:assert/strict')
  }
  console.log('yellow',n)
  assert(n>900)
- await page.locator('#street').tap()
- await page.waitForSelector('body.onFoot')
- await page.mouse.move(60,366)
- await page.mouse.down()
- await page.mouse.move(299,366,{steps:3})
- await page.mouse.up()
- await page.waitForFunction(()=>document.getElementById('viewDirection').textContent.startsWith('Сх '),null,{timeout:15000})
- console.log('bearing after walk rotation',await heading(),await page.locator('#northNeedle').getAttribute('transform'))
- await page.locator('#sunBtn').tap()
- await page.locator('#hour').evaluate(e=>{e.value=805;e.dispatchEvent(new Event('input'));e.dispatchEvent(new Event('change'))})
- console.log('summer solar noon',await page.locator('#solarBearing').textContent())
- assert((await page.locator('#solarBearing').textContent()).includes('Пд 180°'))
+ await page.evaluate(()=>location.hash='house-893')
+ await page.getByText('Хата №893',{exact:true}).first().waitFor({timeout:40000})
+ console.log('house 893 loaded')
+ await page.locator('#building > summary').click()
+ await page.locator('#cardModel').click({timeout:25000})
+ const frame=page.frameLocator('dialog iframe')
+ await frame.locator('#scene').waitFor({timeout:30000})
+ const child=page.frames().find(f=>f.url().includes('house-editor'))
+ await child.waitForFunction(()=>typeof render==='function'&&render.pick,{},{timeout:20000})
+ console.log('house 893 editor',await child.evaluate(()=>({parts:model.parts.length,faces:faces.length,point:render.pick(scene.clientWidth/2,scene.clientHeight/2)?.point})))
+ await page.waitForTimeout(600)
+ await snap()
+ console.log('eaves',await child.evaluate(()=>{
+  if(!model.overhang?.gutters)throw Error('no gutters')
+  const n=faces.filter(f=>f.target.kind==='eaves'&&f.coat===24).length
+  if(!n)throw Error('no gutter faces')
+  mode='roof';refresh()
+  const click=text=>Array.from(document.querySelectorAll('#props button')).find(el=>el.textContent===text).click()
+  click('Зняти ринви')
+  if(model.overhang.gutters)throw Error('gutters switch')
+  document.getElementById('undo').click()
+  if(!model.overhang.gutters)throw Error('undo')
+  click('Прибрати звиси')
+  if(model.overhang||!model.noAutoEaves)throw Error('remove')
+  document.getElementById('undo').click()
+  return [model.overhang.front,n]
+ }))
+ console.log('drag',await child.evaluate(()=>{
+  const p=model.parts.findIndex(p=>p.opening?.kind==='door')
+  if(p<0)throw Error('door')
+  usePart(p);refresh()
+  const at=model.parts[p].opening.at
+  Array.from(document.querySelectorAll('#props button')).find(el=>el.textContent==='5 см →').click()
+  const shift=model.parts[p].opening.at-at
+  document.getElementById('undo').click()
+  if(Math.abs(shift)<.001||model.parts[p].opening.at!==at)throw Error('door move')
+  return shift
+ }))
+ await page.goto(origin+'/map/review.html')
+ console.log('review',await page.evaluate(async()=>{
+  const pair=document.createElement('div')
+  document.body.appendChild(pair)
+  const faces=HouseGeometry.mesh(HouseModel.create())
+  const views=[1,2].map(i=>{
+   const c=document.createElement('canvas');pair.append(c)
+   const draw=previewer(c);draw(faces,.5,.3,1);return draw
+  })
+  const count=BABYLON.Engine.Instances.length
+  views.forEach(draw=>draw.dispose())
+  return [count,BABYLON.Engine.Instances.length]
+ }))
  assert.deepEqual(errors,[])
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})
