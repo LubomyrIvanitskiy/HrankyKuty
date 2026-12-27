@@ -788,19 +788,53 @@ globalThis.KutyHomes=(()=>{
   }
   if(gate){
    // Small arched garden tunnel to the right of the paved court.
-   const tunnel=frame([282.7,-159.6],[286.4,-162.7],0,v)
-   const y=level(tunnel.pos(1.9,0)),p=(t,j)=>[t,y+.13+1.43*sin(j*PI/8),1.23*cos(j*PI/8)]
+   const tunnel=frame([283.45,-158.12],[283.18,-164.58],0,v)
+   const y=level(tunnel.pos(tunnel.len/2,0)),p=(t,j)=>[t,y+.13+1.43*sin(j*PI/8),1.23*cos(j*PI/8)]
    for(let j=0;j<8;j++){
     tunnel.quad(p(0,j),p(tunnel.len,j),p(tunnel.len,j+1),p(0,j+1),shade([.76,.802,.777],.73+.27*sin((j+.5)*PI/8)))
     for(const t of [0,tunnel.len])tunnel.tri([t,y+.13,0],p(t,j),p(t,j+1),[.56,.61,.593])
-    for(let k=0;k<=4;k++)tunnel.bar(p(k*tunnel.len/4,j),p(k*tunnel.len/4,j+1),.023,stone)
+    for(let k=0;k<=6;k++)tunnel.bar(p(k*tunnel.len/6,j),p(k*tunnel.len/6,j+1),.023,stone)
    }
    for(const d of [-1.23,1.23])tunnel.box(tunnel.len/2,d,tunnel.len/2,.035,y-.6,y+.14,stone)
   }
   return true
  }
- function yellowWall({index,i,at,face,base,top,solid,ground,detail,l}){
+ function yellowWall({index,i,at,face,base,top,solid,ground,detail,l,bottom,distance,post,point,link,roof,walls,opening,finishOpening}){
   if(index!==402)return
+  if(i===7){
+   // 39138. Enclosed porch projecting from the left wing. Keep the
+   // courtyard entrance on wall 9 and the original wall outline.
+   const p=(x,d)=>at(.5+x/distance,d),r=1.52,d=1.78
+   const panel=(x,w,z,y,h,c)=>face(p(x-w,z),p(x+w,z),y,h,c,l)
+   const cream=[.98,.899,.684],trim=[.52,.366,.256],glass=[.21,.255,.25]
+   for(const side of [-1,1]){
+    const a=p(side*r,0),b=p(side*r,d)
+    face(a,b,bottom,base+.46,stone,.81)
+    face(a,b,base+.46,top,walls,side<0?.83:.93)
+    post(b,.066,base+.46,top,cream)
+   }
+   panel(0,r,d,bottom,base+.46,stone)
+   panel(0,r,d,base+.46,top,walls)
+   function windowBay(x,w,z,n){
+    opening('window',.5+x/distance,w,base+1.12,base+2.57)
+    panel(x,w+.09,z+.02,base+1.04,base+2.66,cream)
+    panel(x,w,z+.04,base+1.12,base+2.57,trim)
+    const span=2*w/n
+    for(let j=0;j<n;j++)panel(x-w+(j+.5)*span,span/2-.042,z+.06,base+1.18,base+2.51,glass)
+    panel(x,w+.13,z+.1,base+1.01,base+1.09,cream)
+    finishOpening()
+   }
+   windowBay(0,1.04,d,3)
+   for(const x of [-3.26,3.26])windowBay(x,.72,.04,2)
+   for(const x of [-r,r,0])point(p(x,d),top+(x?0:1.18),walls,l)
+   // Extend both pitches back until they meet the existing roof.
+   for(const side of [-1,1]){
+    for(const [x,z] of [[1,2.04],[0,2.04],[1,-.44],[1,-.44],[0,2.04],[0,-2.22]])
+     point(p(side*x*1.76,z),top+(x?-.1:1.3),roof,side<0?.88:1.07)
+    link([...p(0,2.04),top+1.28],[...p(side*1.76,2.04),top-.12],.058,trim)
+   }
+   return true
+  }
   if(i===1)face(at(0,.025),at(1,.025),base+.43,top-.14,[.943,.911,.781],l)
   if(i!==0&&i!==11)return
   const wood=[.375,.192,.147]
@@ -913,7 +947,7 @@ globalThis.KutyHomes=(()=>{
  // Crown centres inferred from the panorama. Keep the long lawn west of 402 open.
  trees.push([165,-110,6],[180,-132,4],[182,-101,7],[201,-111,5],[204,-122,5],
   [212,-141,5],[209,-111,7],[229,-152,4],[246,-128,4],[257,-119,6],
-  [260,-158,4],[264,-156,5],[288,-158,4],[294,-146,7],[299,-135,6],[305,-128,5],
+  [260,-158,4],[262,-159,3],[288,-158,4],[294,-146,7],[299,-135,6],[305,-128,5],
   [323,-141,5],[332,-150,5],[341,-127,6],[346,-160,5],[359,-164,5],[356,-177,4],
   [269,-202,5],[281,-205,5],[306,-202,7],
   [393,-180,4],[410,-164,6],[424,-176,4],[432,-137,7],[447,-144,6],

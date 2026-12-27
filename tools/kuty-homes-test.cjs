@@ -290,6 +290,17 @@ console.log('Haiova brick fence and separate garage and yard entrances OK')
  const fence=[]
  assert.ok(KutyHomes.yellowFence(...yellow,fence,()=>0))
  check(fence)
+ // The garden tunnel runs from the house towards the street.
+ const tunnel=[]
+ for(let j=0;j<fence.length;j+=7)if(fence[j]>280)tunnel.push([fence[j],fence[j+2]])
+ const extent=k=>Math.max(...tunnel.map(p=>p[k]))-Math.min(...tunnel.map(p=>p[k]))
+ assert.ok(extent(1)>6&&extent(0)<3)
+ const windows=[],peaks=[]
+ assert.equal(KutyHomes.panoramaWall({index:402,i:7,base:0,top:3.5,bottom:-1,distance:9.8,
+  at:(t,d)=>[t,d],post(){},face(){},link(){},finishOpening(){},walls:[1,1,1],
+  point:([t,d],y)=>peaks.push([t,d,y]),opening:(kind,t)=>windows.push([kind,t])}),true)
+ assert.equal(windows.length,3)
+ assert.ok(peaks.some(([t,d,y])=>t===.5&&d>1.7&&y>4.5))
 }
 console.log('Haiova panorama, separate garage, tracks and courtyard gate OK')
 
