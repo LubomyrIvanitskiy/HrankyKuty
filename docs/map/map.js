@@ -1294,8 +1294,16 @@ float sunlight(){
  return 1.-shaded*.25*shade*(1.-smoothstep(.78,1.,edge));
 }
 
+uniform vec4 vehiclePos,vehicleDir;
 void main(){
  renderVillage();
+ if(vehiclePos.w>.5&&sky<.5){
+  vec3 p=ray-vehiclePos.xyz;
+  vec2 road=vec2(dot(p.xz,vec2(vehicleDir.z,-vehicleDir.x)),dot(p.xz,vehicleDir.xz));
+  vec2 outside=max(abs(road)-vec2(.61,1.57),0.);
+  float shade=(1.-smoothstep(0.,.54,length(outside)))*(1.-smoothstep(.75,2.4,abs(p.y)));
+  gl_FragColor.rgb*=1.-.46*shade;
+ }
  if(atmosphere.x<0.)return;
  float season=atmosphere.x,weather=atmosphere.y,day=atmosphere.z;
  float overcast=step(.5,weather),warm=atmosphere.w*(1.-.8*overcast);
@@ -1423,13 +1431,22 @@ void main(){
   float fog=1.-exp(-dist*density);
   c=mix(c,horizon,min(.94,fog));
  }
+ if(vehicleDir.w>.01&&sky<.5){
+  vec3 p=ray-vehiclePos.xyz;
+  float along=dot(p,vehicleDir.xyz);
+  float across=abs(p.x*vehicleDir.z-p.z*vehicleDir.x);
+  float beam=smoothstep(1.45,3.,along)*(1.-smoothstep(10.,34.,along))
+   *(1.-smoothstep(.08,.32,abs(across-.54)/max(1.,along)))
+   *(1.-smoothstep(.7,2.5,abs(p.y-along*vehicleDir.y+.4)));
+  c+=vec3(.48,.403,.245)*beam*vehicleDir.w;
+ }
  gl_FragColor.rgb=c;
 }
 `
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -6991,6 +7008,78 @@ function alongWalk(s){
  const t=(s-marks[k-1])/(marks[k]-marks[k-1]||1)
  return line[k-1].map((v,i)=>v+(line[k][i]-v)*t)
 }
+let exterior,exteriorLoad
+const cameraButton=ui('carCamera')
+function cameraUI(w){
+ const outside=!!w.chase
+ cameraButton.setAttribute('aria-pressed',String(outside))
+ cameraButton.setAttribute('aria-busy',String(!!w.cameraBusy))
+ cameraButton.title=outside?'Вид із салону (C)':'Камера позаду (C)'
+ cameraButton.setAttribute('aria-label',cameraButton.title)
+}
+function chaseStart(car){
+ return {heading:car.a,orbit:0,elevation:.36,delay:0,distance:0}
+}
+cameraButton.onclick=async()=>{
+ const w=walk
+ if(!w?.car||w.cameraBusy)return
+ if(w.chase)w.chase=null
+ else{
+  if(!exterior){
+   w.cameraBusy=true;cameraUI(w)
+   try{
+    exteriorLoad??=import('./hatch.js?v=1').then(m=>m.createHatch(engine,BAB,restoreSceneProgram))
+    exterior=await exteriorLoad
+   }catch(err){
+    exteriorLoad=null;console.error(err)
+    w.message='Камера недоступна. Повторіть';w.until=performance.now()+3500
+    return
+   }finally{
+    w.cameraBusy=false
+    if(walk===w)cameraUI(w)
+   }
+   if(walk!==w)return
+  }
+  w.chase=chaseStart(w.motor.car)
+ }
+ w.turn=0;w.pitch=.135
+ cameraUI(w);driveStep(0);prev=''
+}
+function followCar(w,dt){
+ const c=w.motor.car,k=w.chase
+ // Keep the horizon level. Ignore transient heading flips during a tumble.
+ if(c.U[1]>.55&&abs(c.F[1])<.78)k.heading+=angleDiff(c.a-k.heading)*(1-Math.exp(-dt*6))
+ if(!fingers.size){
+  k.delay=max(0,k.delay-dt)
+  if(!k.delay){
+   k.orbit*=Math.exp(-dt*3.6)
+   k.elevation=.36+(k.elevation-.36)*Math.exp(-dt*4)
+  }
+ }
+ bearing=k.heading+k.orbit
+ const s=sin(bearing),b=cos(bearing)
+ const aspect=innerWidth/innerHeight
+ const base=aspect<1?max(6.9,3.25/aspect):max(6.15,aspect*3.15)
+ const distance=base+min(1.25,hypot(c.vx,c.vz)*.042)
+ const horizontal=distance*cos(k.elevation)
+ let reach=horizontal
+ // Shorten the boom before it passes through a house.
+ for(let d=1;d<horizontal;d+=.4){
+  if(w.motor.contact(c.x-d*s,c.z-d*b,.23)){reach=max(.8,d-.5);break}
+ }
+ k.distance=k.distance?min(reach,k.distance+(reach-k.distance)*(1-Math.exp(-dt*5))):reach
+ const r=k.distance
+ X=hx+c.x-r*s;Z=hz+c.z-r*b
+ const target=c.y+w.motor.cg+.25
+ let height=target+distance*sin(k.elevation)+max(0,3.4-r)
+ for(let i=1;i<=6;i++){
+  const t=i/6
+  height=max(height,target+(surface(hx+c.x-r*s*t,hz+c.z-r*b*t)+.38-target)/t)
+ }
+ Y=height
+ tilt=Math.atan2(Y-target,r)-min(.16,.18/aspect)*min(1,r/4)
+ levelCamera()
+}
 let renderCabin,cabinLoad
 const pedals=new Map(),carKeys=new Map(Object.entries({
  KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
@@ -7019,7 +7108,7 @@ async function startCar(x=pivotX-hx,z=pivotZ-hz){
   terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})
  if(!motor.spawn(x,z,bearing))return
  walk={car:true,motor,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
- browse=true;recovering=false;resetBody(0);release();clearCarInput();navUI();driveStep(0)
+ browse=true;recovering=false;resetBody(0);release();clearCarInput();cameraUI(walk);navUI();driveStep(0)
 }
 function takeRoad(w){
  if(w.motor.car.overturned||w.motor.car.airTime>.08)return
@@ -7162,18 +7251,21 @@ function driveStep(dt){
   w.motor.advance(dt,input,grip)
   w.speed=car.speed
  }
- if(!fingers.size){
-  w.turn*=Math.exp(-dt*5)
-  w.pitch=.135+(w.pitch-.135)*Math.exp(-dt*5)
+ if(w.chase)followCar(w,dt)
+ else{
+  if(!fingers.size){
+   w.turn*=Math.exp(-dt*5)
+   w.pitch=.135+(w.pitch-.135)*Math.exp(-dt*5)
+  }
+  // Rotate the seat offset with the shell, including when resting on the roof.
+  const eye=1.19-w.motor.cg+car.crash*.052*sin(performance.now()*.065)
+  X=hx+car.x-.38*car.R[0]+eye*car.U[0]
+  Y=car.y+w.motor.cg-.38*car.R[1]+eye*car.U[1]
+  Z=hz+car.z-.38*car.R[2]+eye*car.U[2]
+  bearing=car.a+w.turn;tilt=w.pitch;levelCamera()
  }
- // Rotate the seat offset with the shell, including when resting on the roof.
- const eye=1.19-w.motor.cg+car.crash*.052*sin(performance.now()*.065)
- X=hx+car.x-.38*car.R[0]+eye*car.U[0]
- Y=car.y+w.motor.cg-.38*car.R[1]+eye*car.U[1]
- Z=hz+car.z-.38*car.R[2]+eye*car.U[2]
- bearing=car.a+w.turn;tilt=w.pitch;levelCamera()
  const speed=Math.round(hypot(car.vx,car.vz)*3.6)
- const label=car.airTime>.1?'У повітрі':car.overturned?'На дорогу ↻':performance.now()<w.until?w.message:car.label||'На дорозі'
+ const label=w.cameraBusy?'Завантаження авто…':car.airTime>.1?'У повітрі':car.overturned?'На дорогу ↻':performance.now()<w.until?w.message:car.label||'На дорозі'
  if(w.label!==label){ui('driveInfo').textContent=label;w.label=label}
  const value=(car.speed<-.15?'R  ':'')+speed
  if(w.reading!==value){ui('limitCar').textContent=value;w.reading=value}
@@ -7202,10 +7294,11 @@ function carInput(id,action){
 }
 function carKey(e){
  if(e.code==='Escape'){leaveWalk();return}
- if(!carKeys.has(e.code)&&!['KeyR','KeyP'].includes(e.code))return
+ if(!carKeys.has(e.code)&&!['KeyR','KeyP','KeyC'].includes(e.code))return
  e.preventDefault()
  if(e.repeat)return
  if(e.code==='KeyR')ui('resetCar').click()
+ else if(e.code==='KeyC')cameraButton.click()
  else if(e.code==='KeyP')ui('cruise').click()
  else carInput(e.code,carKeys.get(e.code))
 }
@@ -7236,7 +7329,8 @@ ui('resetCar').onclick=()=>{
  if(!walk?.car)return
  const w=walk,c=w.motor.car
  clearCarInput();pause(false)
- w.motor.spawn(c.x,c.z,c.a);w.auto=false;w.choice=0;w.turn=0;w.pitch=.135
+ w.motor.spawn(c.x,c.z,c.a);if(w.chase)w.chase=chaseStart(c)
+ w.auto=false;w.choice=0;w.turn=0;w.pitch=.135
  driveStep(0)
 }
 ui('cruise').onclick=()=>{
@@ -7606,6 +7700,12 @@ view.onpointermove=e=>{
  const a=gesture()
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
  const b=gesture()
+ if(walk?.chase){
+  const k=walk.chase
+  k.orbit=angleDiff(k.orbit-(b.x-a.x)*5/innerWidth)
+  k.elevation=clamp(k.elevation+(b.y-a.y)*2.4/innerHeight,.08,1.24)
+  k.delay=1.7;followCar(walk,0);prev='';return
+ }
  if(walk){
   walk.returning=false;walk.turn-=(b.x-a.x)*3.15/innerWidth
   walk.pitch=clamp(walk.pitch-(b.y-a.y)*2.3/innerHeight,walk.car?-.32:-1.23,walk.car?.98:1.32)
@@ -9454,7 +9554,7 @@ function loop(now){
  const shiftAngle=strolling?.48*Math.tanh(tilt/.48):0
  const camera=browse?shiftAngle-tilt:angle*Math.PI/180+shake
  const F=orient([0,sin(camera),-cos(camera)]),R=orient([1,0,0]),B=orient([0,cos(camera),sin(camera)])
- if(walk?.car){
+ if(walk?.car&&!walk.chase){
   const car=walk.motor.car,ct=cos(walk.turn),st=sin(walk.turn)
   const cp=cos(walk.pitch),sp=sin(walk.pitch)
   for(let i=0;i<3;i++){
@@ -9469,6 +9569,10 @@ function loop(now){
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
  if(walk?.car)state+='|'+F.join(',')+'|'+R.join(',')
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
+ if(walk?.chase){
+  const c=walk.motor.car
+  state+='|'+[c.spin,c.brake,c.stopping,...c.F,...c.U].join(',')
+ }
  if(state===prev)return
  engine.enableEffect(fx)
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
@@ -9497,11 +9601,18 @@ function loop(now){
  const meters=Math.round(Y)+' м'
  if(alt.textContent!==meters)alt.textContent=meters
  if(generation%45===0)nearby(X,Z)
+ if(walk?.car){
+  const c=walk.motor.car
+  fx.setFloat4('vehiclePos',hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z,walk.chase?1:0)
+  fx.setFloat4('vehicleDir',...c.F,climate.enabled&&c.U[1]>.5?clamp((.7-daylight)*2):0)
+ }else{
+  fx.setFloat4('vehiclePos',0,0,0,0);fx.setFloat4('vehicleDir',0,0,0,0)
+ }
  fx.setFloat3(U.front,...F);fx.setFloat3(U.side,...R);fx.setFloat3(U.up,...B)
  fx.setFloat(showBounds,parcelReady&&ui("bounds").checked?1:0);fx.setFloat2(groundUV,X%512,Z%512);fx.setFloat3(district,X-hx,Z-hz,Y)
  const fov=walk?.car?0:strolling?86:walk?85:browse?0:(parseInt(lensMenu.value,10)||110)
  // Share a rectilinear projection with the cabin. Cap horizontal FOV at 100°.
- const lens=walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
+ const lens=walk?.chase?max(1.34,W/H*1.15):walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
  cardLens={F,R,B,lx:lens*H/W,ly:lens,shift}
@@ -9587,7 +9698,10 @@ function loop(now){
  visibleRoofs=roofs
  memoryLabels(F,R,B,lens)
 
- if(walk?.car){
+ if(walk?.chase){
+  const c=walk.motor.car
+  exterior.draw(c,[hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light,walk.motor.cg)
+ }else if(walk?.car){
   renderCabin.draw(walk.motor.car,walk.turn,walk.pitch,lens*H/W,lens,climate.enabled?daylight:1,light)
  }
  finishFrame(W,H)

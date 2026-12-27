@@ -120,7 +120,7 @@ globalThis.VillageMotor=(()=>{
    if(!spot)return false
    const s=sin(spot.a),b=cos(spot.a)
    Object.assign(car,spot,{R:[b,0,-s],U:[0,1,0],F:[s,0,b],vx:0,vz:0,vy:0,yaw:0,steer:0,
-    speed:0,rollRate:0,pitchRate:0,spin:0,brake:false,clock:0,crash:0,airTime:0,contacts:4,overturned:false})
+    speed:0,rollRate:0,pitchRate:0,spin:0,wheelRate:0,travel:[0,0,0,0],brake:false,clock:0,crash:0,airTime:0,contacts:4,overturned:false})
    const {R,U,F}=car
    const heights=wheels.map(w=>wheelHeight(car,w))
    rotate(F,U,Math.atan((heights[1]+heights[3]-heights[0]-heights[2])/(4*half)))
@@ -134,10 +134,11 @@ globalThis.VillageMotor=(()=>{
    const {R,U,F}=c
    let load=0,pitch=0,roll=0
    c.contacts=0
-   for(const w of wheels){
+   for(const [i,w] of wheels.entries()){
     const h=wheelHeight(c,w),dh=clamp((h-w.h)/dt,-16,16)
     w.h=h
     const compression=h-c.y-cg*(1-U[1])-w.x*R[1]-w.z*F[1]
+    c.travel[i]=clamp(compression,-.115,.095)
     if(compression<-.13||U[1]<.18)continue
     const p=w.z*U[1]+cg*F[1],r=w.x*U[1]+cg*R[1]
     const rate=dh-c.vy-p*c.pitchRate-r*c.rollRate
@@ -236,7 +237,10 @@ globalThis.VillageMotor=(()=>{
    const scraping=bodyContact(c,dt)
    c.overturned=U[1]<.28
    c.airTime=load||scraping?0:c.airTime+dt
-   c.speed=c.vx*sin(c.a)+c.vz*cos(c.a);c.spin+=dt*c.speed/.34
+   c.speed=c.vx*sin(c.a)+c.vz*cos(c.a)
+   if(load)c.wheelRate=c.speed/.295
+   else c.wheelRate*=exp(-dt*(c.brake?12:.16))
+   c.spin+=dt*c.wheelRate
    c.label=e?.name||(e?e.dirt?'Ґрунтова дорога':'Дорога':'Бездоріжжя')
   }
   function advance(delta,input,weather=1){
