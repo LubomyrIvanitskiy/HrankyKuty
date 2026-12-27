@@ -239,25 +239,26 @@ globalThis.KutyHomes=(()=>{
    for(const z of [d,D])quad([x,H,z],[0,H,z],[0,H+.44,z],[x,H+.09,z],felt)
   }
  }
- // 39145 and 39148. The two glazed porches have opposite side entrances.
- function palePorch(a,b,base,bottom,v,near,side=-1,t=.5,rise=.18,depth=1.44){
-  const covered=side===1,half=depth/2,edge=-depth-.26
+ // Glazed porches, including the wide white frames at 00:05 in part 2.
+ function palePorch(a,b,base,bottom,v,near,side=-1,t=.5,rise=.18,depth=1.44,wide=false){
+  const r=wide?2.06:1.4,panes=wide?8:4
+  const covered=side===1&&!wide,half=depth/2,edge=-depth-.26
   const head=covered?2.19:2.61
   const {len,box,quad,bar}=frame(a,b,base,v)
-  const c=len*t,door=c+side*1.4,windowEdge=c-side*1.4
+  const c=len*t,door=c+side*r,windowEdge=c-side*r
   const frost=[.79,.803,.809],glass=[.242,.293,.332],slate=[.343,.348,.363]
-  box(c,-half,1.4,half,bottom-base,.06,stone)
-  box(c,-half,1.4,half,.06,covered?2.33:2.76,frost)
-  box(c,-depth-.04,1.28,.045,1.02,head,glass)
-  for(let j=-2;j<=2;j++)box(c+j*.63,-depth-.10,.034,.029,.99,head+.03,white)
-  for(const y of [1,head-.38,head+.02])box(c,-depth-.10,1.31,.031,y-.035,y+.035,white)
-  box(c,-depth-.08,1.37,.12,.91,.98,frost,near)
+  box(c,-half,r,half,bottom-base,.06,stone)
+  box(c,-half,r,half,.06,covered?2.33:2.76,frost)
+  box(c,-depth-.04,r-.12,.045,1.02,head,glass)
+  for(let j=0;j<=panes;j++)box(c+(2*j/panes-1)*(r-.14),-depth-.10,.034,.029,.99,head+.03,white)
+  for(const y of [1,head-.38,head+.02])box(c,-depth-.10,r-.09,.031,y-.035,y+.035,white)
+  box(c,-depth-.08,r-.03,.12,.91,.98,frost,near)
   box(windowEdge-side*.018,-half,.022,.55,1.02,head,glass)
   box(windowEdge-side*.05,-half,.02,.03,1,head+.02,white)
   box(door+side*.026,-half,.03,.55,.06,2.44,white)
   box(door+side*.063,-half,.018,.48,.09,2.38,felt)
   box(door+side*.092,-half,.014,.39,1.05,2.27,glass)
-  for(let j=0;j<6;j++)box(door+side*(.14+j*.28),-half,.14,.7,bottom-base,.06-j*rise,[.59,.57,.54])
+  for(let j=0;j<(wide?8:6);j++)box(door+side*(.14+j*.28),-half,.14,.7,bottom-base,.06-j*rise,[.59,.57,.54])
   if(covered){
    // The enclosed porch and the outside steps share the same roof plane.
    for(const x of [door,windowEdge])
@@ -267,13 +268,13 @@ globalThis.KutyHomes=(()=>{
    for(let j=0;j<6;j++)box(door+.14+j*.28,z,.02,.02,.06-j*rise,.94-(j+.5)*5*rise/6,iron)
    return
   }
-  const sheet=(x,z,h=0)=>[c+x,3.23+.36*z/depth+h,z]
-  const A=sheet(-1.57,0),B=sheet(1.57,0),C=sheet(1.57,edge),D=sheet(-1.57,edge)
+  const e=r+.17,sheet=(x,z,h=0)=>[c+x,3.23+.36*z/depth+h,z]
+  const A=sheet(-e,0),B=sheet(e,0),C=sheet(e,edge),D=sheet(-e,edge)
   quad(A,B,C,D,slate,v,2)
-  quad(D,C,sheet(1.57,edge,-.12),sheet(-1.57,edge,-.12),white)
-  for(const x of [-1.4,1.4])quad(sheet(x,0),sheet(x,-depth),[c+x,2.75,-depth],[c+x,2.75,0],frost)
+  quad(D,C,sheet(e,edge,-.12),sheet(-e,edge,-.12),white)
+  for(const x of [-r,r])quad(sheet(x,0),sheet(x,-depth),[c+x,2.75,-depth],[c+x,2.75,0],frost)
   for(let j=-3;j<=3;j++){
-   const x=j*.45
+   const x=j*(r-.05)/3
    quad(sheet(x,0,.016),sheet(x+.026,0,.016),sheet(x+.026,edge,.016),sheet(x,edge,.016),stone,near,2)
   }
  }
@@ -409,7 +410,10 @@ globalThis.KutyHomes=(()=>{
   add(right,[209.1,-153.8],'green')
   streets.aprons.push(yardStrip([[202.27,-150.925,3.48],[201.2,-153.65,3.48]]))
   const inside=courts?.pads?.[courts.footways?.[806]]
-  if(inside)trimEntrance(inside,left,right)
+  if(inside&&greenLanding&&courts.doors?.[806]===3){
+   courts.offsets[806]=greenEntry
+   inside[2]=yardStrip([...greenLanding,[202.27,-150.925]].map(p=>[...p,1.04]))
+  }else if(inside)trimEntrance(inside,left,right)
   // 00:35–44. Pale facade behind iron railings on the meadow side.
   // Keep the small wicket before the old cottage clear of the solid panels.
   if(gate(299.972)){
@@ -1244,6 +1248,8 @@ globalThis.KutyHomes=(()=>{
   return true
  }
 
+ const greenEntry=.38,greenDepth=1.49
+ let greenLanding
  const orchardEntry=.5,orchardDepth=1.75
  // Continue the street-facing hip plane directly over the right-hand flight.
  function orchardRoof({at,base,top,v,roof}){
@@ -1259,6 +1265,12 @@ globalThis.KutyHomes=(()=>{
 
  let orchardWalk
  function panorama(data){
+  const green=data.forms[806]?.[1]
+  if(green){
+   const {pos,len}=frame(green[3],green[4],0)
+   const toe=len*greenEntry+2.06+8*.28
+   greenLanding=[pos(toe-.08,-greenDepth/2),pos(toe+.55,-greenDepth/2),pos(toe+.55,-1.63)]
+  }
   const outline=data.forms[554]?.[1]
   if(outline){
    const {pos,len}=frame(outline[2],outline[3],0)
@@ -1273,9 +1285,10 @@ globalThis.KutyHomes=(()=>{
   eastData(data)
  }
  function panoramaWall(ctx){
-  if(ctx.index===554&&ctx.i===2){
+  const green=ctx.index===806&&ctx.i===3
+  if(green||ctx.index===554&&ctx.i===2){
    const {at,base,bottom,ground,v,closeFaces,opening,finishOpening,distance,face,l}=ctx
-   for(const t of [.195,.805]){
+   for(const t of green?[.104,.865]:[.195,.805]){
     const pane=(r,d,y,h,color)=>face(at(t-r/distance,d),at(t+r/distance,d),base+y,base+h,color,l)
     opening('window',t,.79,1,2.52)
     pane(.79,.04,1,2.52,white)
@@ -1283,6 +1296,14 @@ globalThis.KutyHomes=(()=>{
     pane(.032,.08,1,2.52,white)
     pane(.86,.1,.94,1,stone)
     finishOpening()
+   }
+   if(green){
+    const foot=at(greenEntry+(2.06+8*.28)/distance,greenDepth/2)
+    const rise=Math.max(.12,Math.min(.22,(base+.06-ground(foot))/8))
+    opening('door',greenEntry,.58,.06,2.44)
+    palePorch(at(0,0),at(1,0),base,bottom,v,closeFaces,1,greenEntry,rise,greenDepth,true)
+    finishOpening()
+    return true
    }
    const foot=at(orchardEntry+3.08/distance,orchardDepth/2)
    const rise=Math.max(.12,Math.min(.22,(base+.06-ground(foot))/6))

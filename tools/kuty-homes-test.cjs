@@ -358,8 +358,21 @@ console.log('Haiova panorama, separate garage, tracks and courtyard gate OK')
  const street={gates:[[[108.851,-77.916],[111.318,-80.592]],[[222,-157.6],[218.2,-156.5]],
   [[268.427,-163.77],[272.001,-164.462]],[[299.972,-183.116],[303.545,-183.808]],
   [[348.987,-179.713],[352.525,-180.569]]],fronts:[],aprons:[]}
- KutyHomes.align(street)
+ const front=[[195.4,-144.8],[206.5,-149.7]]
+ const data={forms:{806:[6,[null,null,null,...front]]},roofRGB:{},pitches:{},localFloors:{},wings:{},observations:{}}
+ KutyHomes.panorama(data)
+ const access={doors:{806:3},offsets:{806:.76},footways:{806:0},pads:[[3,0,[]]]}
+ KutyHomes.align(street,access)
+ const d=gap(...front),v=[],closeFaces=[],doors=[]
+ assert.ok(KutyHomes.panoramaWall({index:806,i:3,base:0,bottom:-3,ground:()=>-1.4,
+  at:(t,r)=>[t*d,-r],distance:d,face:()=>{},finishOpening:()=>{},
+  opening:(kind,x)=>{if(kind==='door')doors.push(x)},v,closeFaces,l:1}))
+ check(v);check(closeFaces)
+ assert.deepEqual(doors,[access.offsets[806]])
+ const walk=access.pads[0][2]
+ sideEntry(front,walk,(doors[0]-.5)*d+2.06+8*.28-.08,.745)
  const gate=street.gates.find(([a])=>a[0]===200.39)
+ for(const j of [0,1])assert.ok(Math.abs(walk.at(-4)[j]+walk.at(-1)[j]-gate[0][j]-gate[1][j])<1e-6)
  assert.ok(gate)
  for(const [i,p] of gate.entries())assert.ok(street.fronts.some(f=>f[1-i][0]===p[0]&&f[1-i][1]===p[1]))
  for(const [a,b] of [gate,[[218.2,-156.5],[209.1,-153.8]],[[235.62,-159.72],[254.587,-160.277]],
