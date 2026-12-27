@@ -33,7 +33,7 @@ assert.ok(summer.length>winter.length&&bare===11)
 assert.ok(summer.length/21<4000)
 console.log('Kuty: two footprints, editable windows, gate and seasonal planting OK')
 const old=[108.851,-77.916],end=[111.318,-80.592]
-const streets={fronts:[[old,[104.593,-73.299]],[end,[115.576,-85.208]]],gates:[[old,end]],aprons:[[[108.71,-82.41]]]}
+const streets={fronts:[[old,[104.593,-73.299]],[end,[115.576,-85.208]]],gates:[[old,end],[[117.664,-85.039],[120.131,-87.715]],[[126.102,-96.623],[129.22,-100.0]]],aprons:[[[108.71,-82.41]]]}
 const courts={doors:{740:0},offsets:{740:.5},footways:{740:0},pads:[[3,0,[[112.1,-76.75]]]]}
 KutyHomes.align(streets,courts)
 const [a,b]=streets.gates[0],p=outlines[740],openings=[]
@@ -90,3 +90,24 @@ for(let i=0;i<vergeMesh.length;i+=7){
 }
 assert.ok(surface.length&&Math.max(...surface)===Math.min(...surface))
 console.log('Spring is inside the marked orchard with a level water surface')
+// Measure along the road, independently of the two different verge depths.
+const station=([x,z])=>u*(x-a[0])+w*(z-a[1])
+const wall=streets.fronts[2],darkGate=streets.gates[1]
+assert.deepEqual(wall[0],streets.fronts[1][1])
+assert.deepEqual(wall[1],darkGate[0])
+assert.ok(station(wall[1])-station(wall[0])>7)
+assert.ok(Math.abs(station(garden[0])-station(wall[0]))<1e-6)
+assert.ok(Math.abs(station(garden[3])-station(darkGate[1]))<1e-6)
+assert.deepEqual(KutyHomes.brook[0].slice(0,2),KutyHomes.spring)
+assert.deepEqual(KutyHomes.brook.at(-1).slice(0,2),[84,-148.7])
+for(const [i,[x,z,h]] of KutyHomes.brook.entries()){
+ if(i)assert.ok(h<KutyHomes.brook[i-1][2])
+ assert.ok(KutyHomes.bed(x,z,269)<h)
+}
+assert.equal(KutyHomes.bed(104,-140,269),269)
+const village={houses:{925:[[[121,-92.1],[123.9,-84.1],[135.9,-88.5],[132.9,-96.5]]]},forms:{},wings:{925:[]},pitches:{}}
+KutyHomes.rectangle(village,form=>form)
+assert.equal(village.forms[925][0],4)
+assert.equal(village.wings[925],undefined)
+assert.deepEqual(village.pitches[925],[0,'gable',1])
+console.log('Garden limits, retaining wall, downhill channel and rectangular roof OK')

@@ -1616,6 +1616,7 @@ function height(x,z,uncut=false){
  }
  let h=elevation(y)-(uncut?0:cutDepth(dx,dz))
  if(dx>89&&dx<145&&dz> -126&&dz< -68&&window.KutyHomes)h+=KutyHomes.hill(dx,dz)
+ if(!uncut&&dx>81&&dx<112&&dz> -152&&dz< -101&&window.KutyHomes)h=KutyHomes.bed(dx,dz,h)
  if(!uncut&&dx>645&&dx<810&&dz>=-251&&dz<=740)h=Huts.ravineSection(dx,dz,h)
  if(!uncut&&dx>161&&dx<273&&dz> -302&&dz< -225)return lugRelief(dx,dz,h)
  const w=min(2048-abs(dx),dz+1776,3600-dz)
@@ -2251,7 +2252,7 @@ function tufts(x,z){
   const a=x+i,b=z+j,id=(b+1256)*3072+a+1536
   if(b> -118&&b<12&&abs(a-459+.024*b)<10)continue
   if(lakeEdge(a,b)<1)continue
-  if(a>=111&&a<=114&&b>=-114&&b<=-111&&window.KutyHomes&&hypot(a+.5-KutyHomes.spring[0],b+.5-KutyHomes.spring[1])<1.48)continue
+  if(a>=81&&a<=112&&b>=-152&&b<=-101&&window.KutyHomes&&lugDist(a+.5,b+.5,KutyHomes.brook)<1.15)continue
   if(a>=452&&a<=457&&b>=-207&&b<=-201)continue
   if(a< -1536||a>=1536||b< -1256||b>=1816||!(grassBits[id>>3]&(128>>(id&7))))continue
   const index=4*(floor((b+1256)/3)*1024+floor((a+1536)/3))
@@ -3940,6 +3941,7 @@ async function loadVillage(){
   // Sheptytskoho 15-A: two mapped sections share a single residential roof.
   data.levels[220]=data.levels[48]=5
   data.houses[220][1]=3
+  window.KutyHomes?.rectangle(data,pitchedRoof)
   village=data;PlanBridge.prepareRoofs(data,omittedBuildings)
   const baseRGB=data.roofRGB
 
@@ -3959,7 +3961,7 @@ async function loadVillage(){
    const air=(i==='740'||i==='584'?'Гайова · Частина 1 · 00:17–00:30 · ':'Зйомка Кутів з повітря · 0:07–0:09 · Орієнтовно. ')+note
    data.observations[i]=[data.observations[i],air].filter(Boolean).join(' • ')
   }
-  data.observations[925]+=' • Гайова, Частина 1, 00:31–00:41. Навпроти, нижче дороги, є огороджений сад із джерелом. Межі саду й положення джерела орієнтовні.'
+  data.observations[925]+=' • Гайова, Частина 1, 00:31–00:41. Навпроти, нижче дороги, є огороджений сад із джерелом. Паркан саду від останнього білого стовпа до кінця темної брами. Джерело та хід потічка до річки показані орієнтовно.'
   // No. 640. Keep the surveyed perimeter. Approximate the added bay
   // with a shallower continuation of the west slope under the same roof.
   const corners=data.forms[639][1].slice(0,4)
@@ -7138,6 +7140,9 @@ function drawMap(now){
   }
  }
  if(globalThis.KutyHomes&&span<=384&&!houseYear()){
+  pen.save();pen.beginPath()
+  for(const [x,z] of KutyHomes.brook)pen.lineTo(sx(x),sy(z))
+  pen.lineWidth=max(2,.42*s);pen.strokeStyle='#59bde1';pen.stroke();pen.restore()
   const [u,v]=KutyHomes.spring,a=sx(u),b=sy(v)
   if(a>0&&a<w&&b>0&&b<w){
    pen.save()

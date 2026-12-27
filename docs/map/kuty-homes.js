@@ -154,12 +154,71 @@ globalThis.KutyHomes=(()=>{
  const curb=-2.94,gateLeft=at(0,curb),gateRight=at(span,curb)
  // 39098, 27.1 px/m. Tie the front to the surveyed road shoulder. The
  // three red marks indicate the side and rear boundaries, not parcel corners.
- const orchardLine=[[19.7,-9.98],[26,-10.12],[34,-9.94],[43.8,-10.16],
-  [44.4,-18.7],[44.6,-26.3],[33,-29.6],[22,-27.3],[19.4,-16.5],[19.7,-9.98]]
- const spring=at(31.8,-20.6)
- const trees=[[21,-15,5],[26,-14,5],[32,-12,8],[37,-14,6],[40,-18,5],
-  [23,-20,5],[27,-22,5],[37,-24,4],[24,-25,5],[30,-26,5],[41,-23,5],
-  [16,1,8]].map(([t,d,h])=>[...at(t,d).map(Math.round),h])
+ // Opposite corners line up across the road at the last white pillar
+ // and the far leaf of the dark gate, before the separate silver entrance.
+ const gateFrom=21.8,gateTo=26.25
+ const orchardLine=[[limit,-9.98],[17.8,-10.12],[22,-9.94],[gateTo,-10.16],
+  [27.4,-18.7],[29.1,-27.3],[22,-29.6],[15.4,-27.3],[13.3,-16.5],[limit,-9.98]]
+ const spring=at(21.15,-20.6)
+ const trees=[[16,-15,5],[21,-14,5],[25,-12,8],[17,-19,5],[24,-19,5],
+  [17,-23,5],[26,-22,5],[25,-26,4],[19,-25,5],[16,1,8]].map(([t,d,h])=>[...at(t,d).map(Math.round),h])
+ // Estimated corridor through the mapped crowns. End on the surveyed river vertex.
+ // Third coordinate is the descending waterline in the valley height datum.
+ const brook=[[...spring,269.11],[106,-109,268.83],[106.7,-112,268.62],
+  [106.4,-115.2,268.48],[107.8,-119.6,268.26],[108.5,-123.5,268.1],
+  [107.2,-127.4,267.94],[104.3,-130.9,267.87],[102,-134,267.83],
+  [99.3,-136.1,267.81],[96.8,-139.4,267.78],[93.3,-140.8,267.75],
+  [90.4,-144.1,267.72],[87,-145.8,267.69],[84,-148.7,267.63]]
+ function bed(x,z,h){
+  let distance=2.45,water=h
+  for(let i=1;i<brook.length;i++){
+   const [a,b,y]=brook[i-1],[c,d,k]=brook[i]
+   const dx=c-a,dz=d-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)))
+   const r=hypot(x-a-t*dx,z-b-t*dz)
+   if(r<distance){distance=r;water=y+t*(k-y)}
+  }
+  const weight=1-ease((distance-.65)/1.8)
+  return h+weight*(water-.105-h)
+ }
+ function stream(v,level){
+  const {quad,tri}=frame([0,0],[1,0],0,v)
+  let last
+  for(let i=1;i<brook.length;i++){
+   const [x,z,h]=brook[i-1],[X,Z,H]=brook[i],dx=X-x,dz=Z-z,l=hypot(dx,dz),n=Math.ceil(l/.52)
+   for(let j=i===1?0:1;j<=n;j++){
+    const t=j/n,a=x+t*dx,b=z+t*dz,y=h+t*(H-h),r=.205+.034*sin(i*3+j*.42)
+    const edge=(d,k)=>[a-dz*d/l,k,b+dx*d/l]
+    const row=[edge(-r,y),edge(r,y)]
+    for(const sign of [-1,1]){
+     const lip=i===1?ease((j-1)/2):1,bank=edge(sign*(r+.19),y-.12+.178*lip),toe=edge(sign*.89,0)
+     toe[1]=level([toe[0],toe[2]])-.026-.12*(1-lip)
+     row.push(bank,toe)
+     if((j+2*i+(sign+1))%5===1){
+      const [u,k,w]=bank
+      for(let m=0;m<5;m++){
+       const f=m*2.4+i
+       tri([u-.024,k-.021,w],[u+.024,k-.021,w],[u+.13*cos(f),k+.23+.1*sin(f),w+.12*sin(f)],[.235,.342,.157])
+      }
+     }
+    }
+    if(last){
+     quad(last[0],last[1],row[1],row[0],[.195,.372,.389])
+     for(const [a,b] of [[0,2],[1,4]]){
+      quad(last[a],row[a],row[b],last[b],[.258,.248,.183])
+      quad(last[b],row[b],row[b+1],last[b+1],[.287,.337,.174])
+     }
+    }
+    last=row
+   }
+  }
+ }
+ function rectangle(data,pitchedRoof){
+  // Preserve the original four outer corners of No. 926 and its long ridge.
+  const p=data.houses[925][0],corners=[0,3,2,1].map(i=>[...p[i],0])
+  data.forms[925]=pitchedRoof([4,corners],0,'gable')
+  data.pitches[925]=[0,'gable',1]
+  delete data.wings[925]
+ }
  const extra=new WeakSet()
  function hill(x,z){
   const a=x-start[0],b=z-start[1],t=u*a+w*b,d=u*b-w*a
@@ -168,7 +227,7 @@ globalThis.KutyHomes=(()=>{
   const rise=ease((t-2.8)/13.5)*(1-ease((t-17)/30))
   const bank=ease((d+4.25)/1.85)*(1-ease((d-.4)/3.6))
   const terrace=ease((t-13)/2)*(1-ease((t-23)/5))*ease((d+3.65)/1.8)*(1-ease((d-.1)/3))
-  const driveway=ease((t-14.9)/1.6)*(1-ease((t-19.7)/1.65))
+  const driveway=ease((t-gateFrom+1.5)/1.5)*(1-ease((t-gateTo)/1.5))
   return terrace*.43*(1-driveway)+rise*(1.34+.47*bank)*ease((d+19)/10)*(1-ease((d-2)/6))
  }
  function align(streets,courts){
@@ -177,6 +236,24 @@ globalThis.KutyHomes=(()=>{
    courts.offsets[740]=garageFraction
    const pad=courts.pads[courts.footways[740]]
    if(pad)pad[2]=pad[2].map(move)
+  }
+  // Re-route the two approach meshes around the filled corner.
+  function path(nodes,r){
+   const pts=[]
+   for(let i=1;i<nodes.length;i++){
+    const [x,z]=nodes[i-1],[X,Z]=nodes[i],dx=X-x,dz=Z-z,l=hypot(dx,dz),n=Math.ceil(l)
+    const pt=(j,s)=>at(x+dx*j/n-s*r*dz/l,z+dz*j/n+s*r*dx/l)
+    for(let j=0;j<n;j++)pts.push(pt(j,-1),pt(j+1,-1),pt(j,1),pt(j,1),pt(j+1,-1),pt(j+1,1))
+   }
+   return pts
+  }
+  const entry=(gateFrom+gateTo)/2
+  if(courts?.doors?.[925]===4){
+   courts.doors[925]=3
+   courts.offsets[925]=.5
+   const pad=id=>courts.pads[courts.footways[id]]
+   if(pad(925))pad(925)[2]=path([[20.35,3.12],[19.48,2.66],[20.65,-1.65],[entry,curb]],.6)
+   if(pad(684))pad(684)[2]=path([[16.1,12.9],[17.65,7.8],[19.48,2.66]],.68)
   }
   if(!streets)return
   const gate=streets.gates.find(([[x,z]])=>x===old[0]&&z===old[1])
@@ -198,14 +275,16 @@ globalThis.KutyHomes=(()=>{
   for(const g of streets.gates){
    const [x,z]=g[0]
    if(x===117.664&&z===-85.039||x===126.102&&z===-96.623){
-    const t=x===117.664?15.58:29.1
-    g[0]=at(t,curb);g[1]=at(t+span,curb);extra.add(g[0])
+    const t=x===117.664?gateFrom:29.1
+    g[0]=at(t,curb);g[1]=at(x===117.664?gateTo:t+span,curb);extra.add(g[0])
    }
   }
-  line(streets.fronts,[[limit,curb],[15.58,curb]])
-  line(streets.fronts,[[15.58+span,curb],[29.1,curb]])
+  line(streets.fronts,[[limit,curb],[gateFrom,curb]])
+  line(streets.fronts,[[gateTo,curb],[29.1,curb]])
   line(streets.fronts,[[29.1+span,curb],[33.7,0]])
   line(streets.fronts,orchardLine)
+  const index=streets.aprons.findIndex(p=>p[0][0]===116.4&&p[0][1]===-90.57)
+  if(index>=0)streets.aprons[index]=path([[entry,-4.22],[entry,curb+.42]],(gateTo-gateFrom)/2-.12)
   for(const pad of streets.aprons)if(pad[0][0]===108.71&&pad[0][1]===-82.41){
    for(let i=0;i<pad.length;i++)pad[i]=move(pad[i])
   }
@@ -221,7 +300,7 @@ globalThis.KutyHomes=(()=>{
    const angle=i*PI*2/count,r=.79+.09*sin(3*angle)+.065*cos(7*angle)
    return [r*cos(angle),r*.76*sin(angle)]
   })
-  const y=Math.max(...rim.map(p=>bed(...p)),bed(0,0))+.035
+  const y=brook[0][2]+.009
   for(let k=0;k<3;k++)for(let j=0;j<9;j++){
    const angle=j*.24+k*.36,r=.09+.062*k
    const arc=(a,d)=>[.16+d*cos(a),y+.007,.09+d*sin(a)]
@@ -235,6 +314,7 @@ globalThis.KutyHomes=(()=>{
    const tint=.87+.12*cos(i*.54)
    tri([0,y,0],point(i,.62,y),point(j,.62,y),[.19,.355,.365])
    quad(point(i,.62,y),a,b,point(j,.62,y),shade([.245,.391,.356],.97+.035*cos(i*.54)))
+   if(i>=16&&i<=19)continue // open outlet to the brook
    quad(a,b,d,c,shade([.241,.218,.165],tint))
    const edge=k=>{const p=bank(k,1.82);p[1]-=.024;return p}
    quad(c,d,edge(j),edge(i),shade([.315,.31,.199],tint))
@@ -253,6 +333,7 @@ globalThis.KutyHomes=(()=>{
  }
  function roadside(v,level){
   drawSpring(v,level)
+  stream(v,level)
   const {box,bar,quad}=frame(start,old,0,v)
   const grey=[.58,.576,.54],dark=[.213,.205,.186],silver=[.717,.73,.712]
   // Low rendered concrete retaining wall and iron bars. Break the wall at the entrances.
@@ -272,6 +353,10 @@ globalThis.KutyHomes=(()=>{
      for(const x of [l,t])quad([x,point(x,-.5)[1],curb-.136],[x,point(x,-.5)[1],curb+.136],[x,point(x,.55)[1],curb+.136],[x,point(x,.55)[1],curb-.136],grey)
     }
     for(const h of [base?.58:.14,1.22,1.48])bar(point(l,h),point(t,h),.027,c)
+    if(gate&&!light){
+     for(let k=0;k<4;k++)quad(point(l,.075+.081*k),point(t,.075+.081*k),point(t,.151+.081*k),point(l,.151+.081*k),shade(dark,.82+.06*k))
+     bar(point(l,.43),point(t,.43),.033,dark)
+    }
     if(gate&&light)bar(point(l,j===1?1.56:1.31),point(t,j===1?1.31:1.56),.031,c)
     const count=Math.ceil((t-l)/(light?.29:.151))
     for(let k=1;k<count;k++){
@@ -280,10 +365,9 @@ globalThis.KutyHomes=(()=>{
     }
    }
   }
-  railing(limit,15.58,false,false,true)
-  railing(15.58,15.58+span,true,false,false)
-  railing(15.58+span,24.2,false,false,true)
-  railing(24.2,29.1,false,false,false)
+  railing(limit,gateFrom,false,false,true)
+  railing(gateFrom,gateTo,true,false,false)
+  railing(gateTo,29.1,false,false,false)
   railing(29.1,29.1+span,true,true,false)
   const endPost=29.1+span
   for(const k of [.14,.75,1.48])bar([endPost,level(at(endPost,curb))+k,curb],[33.7,level(at(33.7,0))+k,0],.027,silver)
@@ -409,5 +493,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {house,yard,hill,align,frontage,roadside,extra,trees,spring}
+ return {house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()
