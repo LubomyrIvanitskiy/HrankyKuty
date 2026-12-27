@@ -90,3 +90,14 @@ body.editing #builder{height:49dvh}
 #familyDialog .familyError{color:#972f20}
 #familyDialog .familyError:empty{display:none}
 #familyDialog .familyFrame img{max-height:59dvh;object-fit:contain}
+#houseCard .buildPhotos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+#houseCard .buildPhotos button{border:0;overflow:hidden;padding:0}
+#houseCard .buildPhotos button:first-child{grid-column:span 2;grid-row:span 2}
+#houseCard .rotated{position:relative;width:100%;aspect-ratio:4/3;overflow:hidden}
+#houseCard .rotated img{position:absolute;left:50%;top:50%;width:75%;height:133.334%;object-fit:contain;margin:0;border-radius:0;transform:translate(-50%,-50%) rotate(-90deg)}
+#familyDialog:has(.rotated){width:min(92vw,920px);padding:12px;box-sizing:border-box}
+#familyDialog:has(.rotated) .rotated{max-width:80dvh;margin:auto}
+#timeline #constructionPhotos{width:100%;height:36px;font:600 14px system-ui;color:#c7f3dd} #churchAlbum h4{margin-top:12px}
+#houseCard .rotated img[src="build/aisle.webp"]{width:100%;height:100%;transform:translate(-50%,-50%)}
+#houseCard .buildPhotos img[src="build/aisle.webp"]{object-fit:cover}
+#familyDialog .rotated:has(img[src="build/aisle.webp"]){aspect-ratio:3/4;max-width:44dvh}

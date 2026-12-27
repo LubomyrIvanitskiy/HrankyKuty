@@ -280,8 +280,8 @@ Huts.persists=m=>!!m&&((!!m[6]&&!['foundation','border','oldchurch','roadcross']
 Huts.satellite=y=>[1989,1991,1992,2004,2005].includes(y)
 // Local recollection applies to the field, not to the neighbouring street.
 Huts.templeField=(x,z)=>Math.abs(x-226)<27&&Math.abs(z-151)<31
-Huts.templeLabel=y=>y>=1989&&y<2004?'Поле майбутньої церкви':y===2004?'Місце цегляного храму':y===2005?'Будова храму · умовно':'Церква Архистратига Михаїла'
-Huts.templeNote=y=>y===2004?'3 березня 2004 · реєстрація громади. Дерев’яну капличку показано умовно. Вона передувала цегляному храму.':y===2005?'2005–08 · біля дерев’яної каплички будують цегляний храм. Етап умовний. Мешканець згадує, як дитиною допомагав на будові, а бабуся збирала пожертви по селах.':y===1991?'На Гайовій ще поле. 17 вересня в Берездівцях зареєстрували статути двох громад. Рішення № 495.':y===1992?'За спогадом, тут було поле. Родина ходила на літургію на цвинтар у Берездівцях. Точні роки відправ невідомі.':y>=1989&&y<2004?'За спогадом мешканця, у 1990-х тут було поле. Межі приблизні.':y===2009?'21 листопада 2009 · освячення храму. Дерев’яна капличка залишається поруч. Вигляд храму відтворено за пізнішими матеріалами.':''
+Huts.templeLabel=y=>y>=1989&&y<2004?'Поле майбутньої церкви':y===2004?'Місце цегляного храму':y===2005?'Будівництво храму':'Церква Архистратига Михаїла'
+Huts.templeNote=y=>y===2004?'3 березня 2004 · реєстрація громади. Дерев’яну капличку показано умовно. Вона передувала цегляному храму.':y===2005?'2005–08 · біля дерев’яної каплички будують цегляний храм. Два етапи відтворено за фотографіями. Дати знімків невідомі. Мешканець згадує, як дитиною допомагав на будові, а бабуся збирала пожертви по селах.':y===1991?'На Гайовій ще поле. 17 вересня в Берездівцях зареєстрували статути двох громад. Рішення № 495.':y===1992?'За спогадом, тут було поле. Родина ходила на літургію на цвинтар у Берездівцях. Точні роки відправ невідомі.':y>=1989&&y<2004?'За спогадом мешканця, у 1990-х тут було поле. Межі приблизні.':y===2009?'21 листопада 2009 · освячення храму. Дерев’яна капличка залишається поруч. Вигляд храму відтворено за пізнішими матеріалами.':''
 Huts.templeTimeline=(list,dates,dateNames,evidence,refs)=>{
  const church=list.find(m=>m[0]==='church')
  church[8]='mykhailo.html'
@@ -2909,8 +2909,8 @@ function closeCard(){card.close();endCard()}
 ui('closeCard').onclick=closeCard
 card.oncancel=e=>{e.preventDefault();closeCard()}
 function finishBuilder(){ui('builder').hidden=true;leaveEditor();if(directEditor){if(expanded)pick=shells[cardId]?.center||pick;endCard()}}
-ui('cardModel').onclick=()=>{const id=cardSite;closeCard();openEditor(id)}
-ui('houseInfo').onclick=()=>{if(selectedSite&&selectedSite.time===eraTime)openHouse(selectedSite.id)}
+ui('cardModel').onclick=()=>{const id=cardSite;const church=cardId===185;closeCard();if(church)window.location.href='church.html?v=26';else openEditor(id)}
+ui('houseInfo').onclick=()=>{if(selectedSite&&selectedSite.time===eraTime)openHouse(selectedSite.church?185:selectedSite.id)}
 card.addEventListener('keydown',e=>e.stopPropagation())
 let journal
 function journalOp(mode,operation){
@@ -3091,40 +3091,81 @@ function draftHistory(key){
  ui('cardForm').scrollIntoView({block:'nearest'})
 }
 
+const buildingPhotos=[
+ ['vault','Цегляні стіни, відкриті ребра склепіння й дерев’яна капличка праворуч.'],
+ ['front','Над входом уже вимурували фронтон із вузьким арковим вікном.'],
+ ['aisle','Бічний арковий проріз і перші листи бляхи на даху.'],
+ ['fields','Вигляд із будови на поля та садиби.'],
+ ['town','На риштуванні. За полями видно багатоповерхівки.']
+]
+function buildingPhoto(root,i){
+ const [file,caption]=buildingPhotos[i],box=cardNode(root,'div'),img=cardNode(box,'img')
+ box.className='rotated';img.alt=caption;img.src='build/'+file+'.webp'
+}
+function showBuildingPhoto(i){
+ const dlg=ui('familyDialog');dlg.replaceChildren()
+ const title=cardNode(dlg,'h4','Будівництво · '+(i+1)+' з 5');title.id='familyTitle'
+ buildingPhoto(dlg,i)
+ cardNode(dlg,'p',buildingPhotos[i][1])
+ const bar=cardNode(dlg,'div');bar.className='familyBar'
+ cardNode(bar,'button','←').onclick=()=>showBuildingPhoto((i+4)%5)
+ cardNode(bar,'button','Закрити').onclick=()=>dlg.close()
+ cardNode(bar,'button','→').onclick=()=>showBuildingPhoto((i+1)%5)
+ if(!dlg.open)dlg.showModal()
+}
+function churchAlbum(){
+ const section=ui('churchAlbum');section.replaceChildren()
+ cardNode(section,'h4','Як будували церкву')
+ cardNode(section,'p','Церква Архистратига Михаїла · Гайова')
+ const enter=cardNode(section,'button','Увійти в церкву →');enter.className='mint';enter.onclick=()=>ui('cardModel').click()
+ const grid=cardNode(section,'div');grid.className='buildPhotos'
+ buildingPhotos.forEach((_,i)=>buildingPhoto(cardNode(grid,'button'),i))
+ Array.from(grid.children).forEach((b,i)=>b.onclick=()=>showBuildingPhoto(i))
+ cardNode(section,'small','Будівництво · близько 2004–2009. Точні дати світлин невідомі.')
+ cardNode(section,'h4','Оглянути в 3D')
+ const bar=cardNode(section,'div');bar.className='actions'
+ for(const [i,label] of ['Склепіння','Покрівля','Сьогодні'].entries())cardNode(bar,'button',label).onclick=()=>{
+  closeCard();explore();browse=true
+  choosePeriod(periods.findIndex(p=>i===2?p.year===0:p.phase===i+1))
+  pivotX=hx+226;pivotZ=hz+156;bearing=1.02;tilt=.48;navRange=23;heightBias=0;placeEye()
+  periodBox.hidden=false;clockBtn.setAttribute('aria-expanded','true')
+ }
+}
 let cardSite
-function openHouse(i){
- const old=eraTime!==today,year=dates[slot()],houses=old?epochs.get(year)?.details:shells
- const h=houses?.[i]
+function openHouse(i,forceChurch=false){
+ const old=eraTime!==today&&!forceChurch&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(year)?.details:shells
+ const h=houses?.[i]||(!old&&i===185?{center:[226,156]}:null)
  if(!h)return
  clearHouseSelection()
  cardSite=i;cardId=old?'past:'+year+':'+h.key:i
  cardResume=!paused;pause(true);notice.hidden=true
  const church=!old&&i===185
  const publicPlace=!old&&[185,186,187,194,659,805].includes(i+1)
+ ui('churchAlbum').hidden=!church;ui('churchAlbum').replaceChildren();if(church)churchAlbum()
  ui('family').hidden=publicPlace
  ui('family').replaceChildren()
- ui('building').open=publicPlace
+ ui('building').open=publicPlace&&!church
  ui('building').parentNode.insertBefore(ui('building'),publicPlace?ui('memories'):ui('familyDialog'))
  card.querySelector('header small').textContent=publicPlace?'ГРАНКИ-КУТИ · МОЯ ЗБІРКА':'ГРАНКИ-КУТИ · РОДИННА СТОРІНКА'
  ui('cardName').textContent=old?'Хата · '+dateNames[slot()]:church?'Церква':(publicPlace?'Будівля №':'Хата №')+(i+1)
  const box=ui('houseHistory');box.replaceChildren()
- if(!old){
+ if(!old&&!church){
   showHistory(i)
   for(const a of box.querySelectorAll('a'))if(!a.getAttribute('href').startsWith('https:'))a.remove()
   box.querySelector('button')?.remove()
  }
  const plan=old?custom.houses[h.key]?.plan:houseEdit(i)?.plan
- const points=old?null:houseOutline(i)
+ const points=old||church?null:houseOutline(i)
  const center=old?[h.x,h.z]:h.center
  const [x,z]=center
  const area=points?Math.abs(HouseModel.area(points)):0
- const t=old?null:village.houses[i][1]
- const count=plan?.floors.length||(old?1:houseEdit(i)?.floors||village.localFloors?.[i]||village.levels?.[i]||(t===3?5:t===1?2:t===2?3:1))
- ui('cardInfo').textContent=old?'Приблизне розташування за реконструкцією цього періоду.':village.observations?.[i]||''
+ const t=old||church?null:village.houses[i][1]
+ const count=plan?.floors.length||(old||church?1:houseEdit(i)?.floors||village.localFloors?.[i]||village.levels?.[i]||(t===3?5:t===1?2:t===2?3:1))
+ ui('cardInfo').textContent=church?'':old?'Приблизне розташування за реконструкцією цього періоду.':village.observations?.[i]||''
  ui('cardStats').textContent=church?'':(area?'Площа забудови ≈ '+Math.round(area)+' м² · ':'')+'Поверхів у моделі — '+count
  const canvas=ui('cardMap'),ctx=canvas.getContext('2d')
  ctx.fillStyle='#eee9d9';ctx.fillRect(0,0,720,280)
- const scale=old?3:Math.min(4,92/Math.max(1,...points.map(([a,b])=>Math.hypot(a-x,b-z))))
+ const scale=old||church?3:Math.min(4,92/Math.max(1,...points.map(([a,b])=>Math.hypot(a-x,b-z))))
  function footprint(q,j){
   if(!q)return
   const [u,v]=old?[q.x,q.z]:q.center
@@ -3133,7 +3174,7 @@ function openHouse(i){
   if(old){
    ctx.save();ctx.translate(360+(u-x)*scale,140-(v-z)*scale);ctx.rotate(Math.atan2(q.s,q.c))
    ctx.rect(-5*q.scale*scale,-(q.depth||2.8)*scale,10*q.scale*scale,2*(q.depth||2.8)*scale);ctx.restore()
-  }else for(const [a,b] of houseOutline(j))ctx.lineTo(360+(a-x)*scale,140-(b-z)*scale)
+  }else for(const [a,b] of (church&&!village?[[217,152],[235,152],[235,160],[217,160]]:houseOutline(j)))ctx.lineTo(360+(a-x)*scale,140-(b-z)*scale)
   ctx.closePath();ctx.fillStyle=j===i?'#ac4728':'#a4b2a0';ctx.fill()
   ctx.strokeStyle=j===i?'#783421':'#718571';ctx.lineWidth=2;ctx.stroke()
  }
@@ -3143,7 +3184,7 @@ function openHouse(i){
  const links=ui('cardPast');links.replaceChildren()
  const link=cardNode(links,'a','На карті ↗')
  link.href='https://www.openstreetmap.org/#map=19/'+(49.472+z/111180).toFixed(6)+'/'+(24.164+x/74100).toFixed(6)
- if(!old&&village.forms?.[i]){
+ if(!old&&village?.forms?.[i]){
   for(const [label,r] of [['2009',10],['2015',239],['2016–18',4756]])cardNode(links,'a',label+' ↗').href=photoCenter(i,r,center).url
  }
  for(const a of links.children){a.target='_blank';a.rel='noopener noreferrer'}
@@ -8006,22 +8047,84 @@ function furnishVillage(base){
    box(a,0,d-D-.1,.95,2.7,.12,wood)
   }
   if(kind==='templeWork'){
-   // One illustrative construction stage. Match the modern nave and transept.
    stroke([x-11,z],[x+11,z],10,1)
-   const stone=[.57,.54,.48],brick=[.65,.34,.21]
-   for(const side of [-1,1]){
-    for(const end of [-1,1]){
-     box(6.25*end,-1,4*side,2.85,1.45,.38,stone)
-     box(6.25*end,.45,4*side,2.85,.85,.28,brick)
-     for(const offset of [-1.86,1.86])box(6.25*end+offset,1.3,4*side,.93,2,.28,brick)
-     box(3.65*side,-1,5.55*end,.3,4.3,1.55,brick)
-     box(9*side,-1,2.62*end,.32,4.3,1.42,brick)
+   const brick=[.73,.475,.286],trim=[.84,.59,.36],metal=[.33,.405,.445],beam=[.62,.48,.31]
+   const roofed=templePhase===2
+   // Horizontal coordinate u runs along each wall. Cut a true semicircular
+   // opening with a soffit and recessed brick surrounds on the outside.
+   function wall(axis,at,center,half,height,r,spring,door=false,base=-1){
+    const sign=Math.sign(at),tint=shade(brick,axis===0?.89:1)
+    const U=(u,h,depth=0)=>axis===0?P(at+sign*depth,h,center+u):P(center+u,h,at+sign*depth)
+    const part=(u,b,l,h,d,w,col)=>axis===0?box(at+sign*d,b,center+u,w,h,l,col):box(center+u,b,at+sign*d,l,h,w,col)
+    for(const s of [-1,1]){
+     part(s*(half+r)/2,base,(half-r)/2,height-base,0,.19,tint)
+     part(s*(r+.085),Math.max(0,base),.085,spring-Math.max(0,base),.22,.06,trim)
     }
-    box(0,-1,7*side,3.9,2.35,.32,stone)
-    for(const u of [-2.6,2.6])box(u,1.35,7*side,1.22,1.95,.3,brick)
-    for(const u of [-8,-4,0,4,8])box(u,-1,8*side,.09,5.6,.09,wood)
-    box(0,2.1,8*side,8.4,.13,.52,wood)
+    if(!door)part(0,-1,r,2.38,0,.19,tint)
+    const arc=(i,R,d)=>U(R*cos(i*Math.PI/22),spring+R*sin(i*Math.PI/22),d)
+    for(let i=0;i<22;i++){
+     for(const d of [-.19,.19]){
+      const a=arc(i,r,d),b=arc(i+1,r,d)
+      face(tint,a,b,[b[0],y+height,b[2]],[a[0],y+height,a[2]])
+     }
+     face(shade(brick,.52),arc(i,r,-.19),arc(i,r,.19),arc(i+1,r,.19),arc(i+1,r,-.19))
+     face(shade(trim,i%2?.9:1),arc(i,r,.28),arc(i+1,r,.28),arc(i+1,r+.17,.28),arc(i,r+.17,.28))
+    }
+    part(0,height-.14,half+.06,.14,0,.25,trim)
+    if(!door)face([.12,.091,.074],U(-r,1.38,-.17),U(r,1.38,-.17),U(r,spring,-.17),U(-r,spring,-.17))
    }
+   wall(0,-9,0,4,6.24,1.35,2.78,true)
+   wall(0,9,0,4,6.24,.77,4.14)
+   for(const s of [-1,1]){
+    wall(1,7*s,0,3.81,6.24,.84,4.13)
+    for(const end of [-1,1]){
+     wall(1,4*s,6.32*end,2.68,5.87,.64,3.51)
+     wall(0,3.71*end,5.51*s,1.52,6.24,.54,3.7)
+     if(roofed){
+      const q=(u,v)=>P(end*u,6.95-(v-3.7)*.73,s*v)
+      face(metal,q(3.67,3.7),q(9.12,3.7),q(9.12,4.5),q(3.67,4.5))
+      for(let k=4;k<=9;k++)face(shade(metal,.72),q(k,3.7),q(k+.055,3.7),q(k+.055,4.5),q(k,4.5))
+     }
+    }
+   }
+   // Projecting entrance, with receding archivolts.
+   for(let j=0;j<3;j++){
+    const r=1.38+j*.23,u=-9.33-j*.13
+    for(const s of [-1,1])box(u,0,s*(r+.105),.36,2.78,.115,shade(trim,1-.09*j))
+    for(let i=0;i<32;i++){
+     const A=(k,R,X)=>P(X,2.78+sin(k*Math.PI/32)*R,cos(k*Math.PI/32)*R)
+     face(shade(trim,i%2?.94:1),A(i,r,u-.36),A(i+1,r,u-.36),A(i+1,r+.23,u-.36),A(i,r+.23,u-.36))
+     face(shade(brick,.63),A(i,r,u-.36),A(i+1,r,u-.36),A(i+1,r,u+.36),A(i,r,u+.36))
+    }
+   }
+   if(roofed){
+    for(const end of [-1,1]){
+     wall(0,9*end,0,1.6,8.36,.51,7.38,true,6.24)
+     // Only the upper gable should span the opening on this storey.
+     for(let k=0;k<12;k++){
+      const u=1.6+k*.2
+      for(const s of [-1,1])box(9*end,6.24,s*(u+.1),.19,(12-k)*.176,.102,brick)
+     }
+     for(const s of [-1,1]){
+      const q=(a,d)=>P(end*a,8.62-d*.548,s*d)
+      face(shade(metal,s>0?.78:1),q(3.6,0),q(9.29,0),q(9.29,4.25),q(3.6,4.25))
+     }
+    }
+   }
+   for(let k=-8;k<=8;k+=2){
+    if(roofed&&Math.abs(k)>3)continue
+    for(let j=0;j<20;j++){
+     const q=(n,u)=>P(k+u,6.24+2.37*sin(n*Math.PI/20),3.91*cos(n*Math.PI/20))
+     face(beam,q(j,-.085),q(j,.085),q(j+1,.085),q(j+1,-.085))
+     face(wood,q(j,-.085),q(j+1,-.085),q(j+1,-.085).map((a,i)=>i===1?a-.15:a),q(j,-.085).map((a,i)=>i===1?a-.15:a))
+    }
+   }
+   for(const s of [-1,1])for(let k=-3;k<=3;k++){
+    box(k,6.15,s*3.65,.062,3.6+cos(k*9)*.44,.062,wood)
+    box(s*3.57,6.15,k,.06,3.32+sin(k)*.54,.06,wood)
+   }
+   for(const s of [-1,1])box(0,8.16,s*3.65,3.73,.13,.065,beam)
+   box(-5,0,-8.5,.082,3.84,.082,wood);box(-5,2.85,-8.5,.76,.14,.082,wood)
    return
   }
   if(kind==='roadcross'){
@@ -8302,7 +8405,12 @@ function furnishVillage(base){
   const [[x,z],[u,w]]=waterK.bridges
   if(!rigid){stroke([x-7,z-13],[x,z],2.8,2);stroke([x,z],[u,w],2.8,2)}
  }
- if(year===2005)historicBuilding(226,156,'templeWork',.016)
+ if(year===2005){
+  const start=v.length
+  historicBuilding(226,156,'templeWork',.016)
+  rememberHouse(start,226,156,ground(226,156),cos(.016),-sin(.016),9,7,'church-build')
+  epoch.details.at(-1).construction=true
+ }
  for(const m of active)if(m[6]){
   const angle=m[0]==='krupahome'?.03:m[0]==='lugmill'?.24:m[6]==='mill'?(Huts.wheelAngles[m[0]]??0):m[0]==='brickworks'?-.134:m[0]==='grain'?.08:m[0]==='manor'?0:-.18
   const start=v.length
@@ -8901,7 +9009,7 @@ function stepOnFoot(){
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
- if(stoneDialog.open)return
+ if(stoneDialog.open||!sceneShown&&window.location.hash==='#building-church')return
  if(strolling){stepOnFoot();return}
  const now=performance.now()
  if(sceneShown && (document.body.classList.contains('explore')||matchMedia('(prefers-reduced-motion: reduce)').matches))return
@@ -8925,6 +9033,10 @@ function revealFlight(){
 }
 // Only offer distinct 3D periods. Recent photo dates share the present-day model.
 const periods=dates.map((year,i)=>({year,i,label:dateNames[i]})).filter(p=>p.year<2009)
+let templePhase=1
+const workIndex=periods.findIndex(p=>p.year===2005)
+const workPeriod=periods[workIndex]
+periods.splice(workIndex,1,{...workPeriod,label:'2005–08 · Склепіння',phase:1},{...workPeriod,label:'2005–08 · Покрівля',phase:2})
 const slider=ui('scrub'),clockBtn=ui('clockBtn'),periodBox=ui('period')
 slider.max=periods.length-1
 const presentMix=ui('presentMix')
@@ -8941,7 +9053,14 @@ let periodRequest=0
 const cottageStatus=ui('cottageStatus')
 async function choosePeriod(index){
  const request=++periodRequest
- const {i,label,year}=periods[index]
+ const {i,label,year,phase}=periods[index]
+ ui('constructionPhotos').hidden=!phase
+ if(phase&&phase!==templePhase){
+  templePhase=phase
+  const old=epochs.get(2005)
+  if(old){freeBuffer(old.b);g.deleteTexture(old.tex);epochs.delete(2005)}
+  epoch=null;prev=''
+ }
  const historicHomes=year>=1739&&year<1894
  cottageStatus.hidden=true
  cottageStatus.onclick=null
@@ -8984,6 +9103,12 @@ async function choosePeriod(index){
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
+if(window.location.hash==='#building-church'){
+ explore();browse=true
+ choosePeriod(workIndex)
+ pivotX=hx+226;pivotZ=hz+156;bearing=1.02;tilt=.48;navRange=23;heightBias=0;placeEye()
+ periodBox.hidden=false;clockBtn.setAttribute('aria-expanded','true')
+}
 const landmarkView=['#churchgate','#wayside','#hall-cross','#shop'].includes(window.location.hash)
 if(landmarkView){
  explore()
@@ -9016,6 +9141,7 @@ function togglePeriod(){
  clockBtn.setAttribute('aria-expanded',String(!periodBox.hidden))
 }
 clockBtn.onclick=togglePeriod
+ui('constructionPhotos').onclick=()=>{togglePeriod();openHouse(185,true)}
 slider.oninput=()=>choosePeriod(+slider.value)
 ui('earlier').onclick=()=>choosePeriod(+slider.value-1)
 ui('later').onclick=()=>choosePeriod(+slider.value+1)
@@ -9057,10 +9183,14 @@ function positionHouse(){
 function selectHouse(id,anchor){
  clearHouseSelection()
  if(id<0||anchor.length!==3)return
- const church=eraTime===today&&id===185
+ const church=eraTime===today?id===185:!!epochs.get(dates[slot()])?.details[id]?.construction
  selectedSite={id,anchor,church,time:eraTime};choosing=true
  ui('houseInfo').hidden=ui('housePin').hidden=false
- if(church)ui('churchDoor').hidden=false
+ if(church){
+  const door=ui('churchDoor')
+  door.hidden=false;door.textContent=eraTime===today?'Увійти в церкву →':'Фото будівництва'
+  door.onclick=eraTime===today?null:e=>{e.preventDefault();openHouse(185)}
+ }
  else{
   const label=eraTime===today?'Хата №'+(id+1):'Хата · '+dateNames[slot()]
   houseButton.querySelector('span').textContent=label

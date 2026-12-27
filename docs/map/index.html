@@ -111,7 +111,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script>document.write('<script defer onerror="mapFailed()" src="'+(classic?'babylon.js':'map-gl.js?v=1')+'"><\/script>')</script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata25"></script><script defer src="plan-bridge.js?v=hata25"></script><script defer src="family.js?v=family27"></script><script defer onerror="mapFailed()" src="map.js?v=family27"></script><link rel="stylesheet" href="houses.css?v=family27"></head>
+<script>document.write('<script defer onerror="mapFailed()" src="'+(classic?'babylon.js':'map-gl.js?v=1')+'"><\/script>')</script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata25"></script><script defer src="plan-bridge.js?v=hata25"></script><script defer src="family.js?v=temple28"></script><script defer onerror="mapFailed()" src="map.js?v=temple28"></script><link rel="stylesheet" href="houses.css?v=temple28"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -132,6 +132,7 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <output id="stamp" for="scrub"></output>
 <button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
 <input id="scrub" type="range" min="0" step="1" aria-label="Період на карті">
+<button hidden id="constructionPhotos">Фото будівництва ↗</button>
 <label id="compareRow" hidden>
 <span>Прозорість минулого <output id="presentShare" for="presentMix"></output></span>
 <input id="presentMix" type="range" min="0" max="100" step="1" value="0" aria-label="Прозорість минулого">
@@ -141,7 +142,7 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
 <main>
-<div id="family"></div>
+<div id="churchAlbum" hidden></div><div id="family"></div>
 <div id="memories"><h4>Спогади й документи</h4>
 <details><summary>＋ Додати спогад чи документ</summary><form id="cardForm">
 <div class="actions"><select id="cardKind" aria-label="Тип запису"><option>Нотатка</option><option>Історія</option><option>Фото</option><option>Документ</option><option>Аудіо</option></select><input id="cardDate" aria-label="Дата або рік" placeholder="Рік або дата" maxlength="40"></div>
