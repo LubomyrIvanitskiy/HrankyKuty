@@ -704,6 +704,13 @@ void renderVillage(){
   if(color.a<-.4795&&color.a>-.4805){
    float distanceToEye=length(ray);
    vec3 painted=houseSurface(finishUV,floor(color.b+.5),color.rg);
+   if(pastPass>.5&&abs(color.b-1.)<.1){
+    // Filter thin straw fibres at a distance while keeping the courses legible.
+    float bundles=texture2D(grain,color.rg*vec2(.14,.008)).g;
+    float lip=groove(color.g*2.4+.14*bundles,.18);
+    vec3 straw=finishUV*(.84+.31*bundles-.14*lip);
+    painted=mix(painted,straw,smoothstep(1.,9.,distanceToEye));
+   }
    painted=mix(painted,finishUV,smoothstep(24.,105.,distanceToEye));
    gl_FragColor=vec4(mix(painted,vec3(.76,.81,.81),1.-exp(-distanceToEye*.00048)),1.);return;
   }
@@ -8558,7 +8565,7 @@ if(!sat){
  if(plan)for(let n=offset*7;n<v.length;n+=7)detail.r=max(detail.r,hypot(v[n]-x,v[n+2]-z))
  epoch.details.push(detail)
  epoch.blocks.push([x,z,c,s,l+.22,3.02])
- if(!settlement)for(const a of [-1,1])tree(x+9*a,z-6,i+121)
+ if(!settlement)for(const a of [-1,1])tree(x+9*a*c-6*s,z-9*a*s-6*c,i+121)
  epoch.entries.push([x+s*9,z+c*9,ang+Math.PI])
  for(let j=-6;j<=6;j++){
   const t=abs(j)/6,half=l*(.54+.62*t),h=5.35-t*2.9

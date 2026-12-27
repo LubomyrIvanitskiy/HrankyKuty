@@ -46,11 +46,14 @@ globalThis.VillageHomes=(()=>{
   group(names[kind])
   box(0,0,-1.45,10.14,5.74,1.84,stone,4)
   box(0,0,.38,10,5.6,e-.35,wall,clay?2:wood?25:8)
-  box(0,0,.32,10.28,5.87,.13,clay?'#996546':wood?dark:'#c79f7b',wood?17:4)
-  box(0,0,e-.22,10.06,5.66,.22,wood?dark:brick?'#833f2b':'#c1ad88')
-  if(clay){
-   box(0,-2.98,-.48,10.3,.52,.84,'#b78b65',13)
-   box(0,-2.98,.35,10.34,.56,.08,'#e4cda1')
+  box(0,0,.29,10.28,5.87,.10,clay?'#996546':wood?dark:'#c79f7b',wood?17:4)
+  box(0,0,e-.32,10.06,5.66,.32,wood?dark:brick?'#833f2b':'#c1ad88')
+  const door=variant===0?-.68:variant===1?.42:1.22
+  if(clay&&!gallery){
+   for(const [a,b] of [[-5.15,door-.88],[door+.88,5.15]]){
+    box((a+b)/2,-2.98,-.48,b-a,.52,.84,'#b78b65',13)
+    box((a+b)/2,-2.98,.35,b-a+.04,.56,.08,'#e4cda1')
+   }
   }
   for(const a of [-1,1])for(const b of [-1,1]){
    if(wood){
@@ -88,7 +91,6 @@ globalThis.VillageHomes=(()=>{
     for(const y of [.09,h-.14])rect(x,y,.41,.065,.117,'#293d36')
    }
   }
-  const door=variant===0?-.68:variant===1?.42:1.22
   for(const u of variant===2?[-3.55,-1.45,3.56]:[-3.11,2.98])windowAt(0,u,variant!==1)
   for(const side of [-1,1])windowAt(side,variant===2?-.75:0,false)
   for(const x of [-2.74,2.74])windowAt(2,x,false)
@@ -140,9 +142,9 @@ globalThis.VillageHomes=(()=>{
     face(roof,cover,[L*a,-D,e],[L*a,3.43,e],[R*a,0,peak])
     face('#86633e',straw?1:0,[L*a,-D,e],[L*a,3.43,e],[L*a,3.43,e-lip],[L*a,-D,e-lip])
     face(dark,0,[L*a,-D,e-lip],[L*a,3.43,e-lip],[5*a,2.8,e],[5*a,-2.8,e])
-    if(straw)for(const y of [-D,3.43])for(let j=0;j<8;j++){
-     const t=j/8
-     box(a*(L+(R-L)*t),y*(1-t),e+(peak-e)*t-.06,.39,.36,.24,'#a58150',1)
+    if(straw)for(const y of [-D,3.43])for(let j=0;j<10;j++){
+     const t=j/10
+     box(a*(L+(R-L)*t),y*(1-t),e+(peak-e)*t-.12,.38,.44,.26,'#a58150',1)
     }
    }
   }

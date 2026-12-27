@@ -29,7 +29,7 @@ const assert=require('node:assert/strict')
   placeEye();Y=h.y+4.25;prev=''
   return [h.key,h.style.name,h.style.variant,all.length,choices.length,h.count,g.getError(),h.index]
  }
- window.editHome=openCottage
+ window.editHome=openCottage;window.dismissHome=closeCard
  function stepOnFoot(){`)
  await route.fulfill({response,body})
  })
@@ -45,6 +45,11 @@ const assert=require('node:assert/strict')
    await page.waitForTimeout(1750)
    const img=(await page.screenshot({type:'jpeg',quality:94,scale:'css',clip:{x:0,y:235,width:390,height:362}})).toString('base64')
    for(const m of img.match(/.{1,2000}/g))console.log('PHOTO',m)
+   const key=r[0]
+   await page.evaluate(({year,key})=>{window.location.hash='card-past:'+year+':'+key},{year,key})
+   await page.locator('#cardInfo').filter({hasText:r[1]}).waitFor({state:'attached',timeout:12000})
+   await page.evaluate(()=>dismissHome())
+   console.log('RESULT link',key)
    if(kind===2){
     await page.evaluate(i=>editHome(i),r[7])
     await page.frameLocator('iframe[src*="house-editor"]').locator('#title').filter({hasText:'1898'}).waitFor()
