@@ -654,7 +654,7 @@ const fragmentSource=`
 precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
-uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
+uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
 float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
 uniform float atlasMix,plainTerrain;
@@ -1035,6 +1035,25 @@ if(finishKind<-.9){
   meadow*=mix(sunTint,vec3(.38,.455,.55),smoothstep(.035,.86,m.g));
   float tracks=1.-smoothstep(.025,.095,abs(m.b-.72+.045*(soil.g-.5)));
   meadow*=1.-.19*tracks*(1.-smoothstep(55.,210.,length(ray)));
+  if(laneCenter.z>0.){
+   vec2 uv=(pt-laneCenter.xy)*laneCenter.z+.5;
+   vec2 mask=texture2D(parcelMap,uv).rg;
+   float nearFade=1.-smoothstep(26.,39.,length(ray));
+   float d=(1.-mask.r)*3.5;
+   float track=abs(d-.855+.085*(soil.r-.5));
+   float verge=1.-smoothstep(1.52,2.42,d+.47*(wild-.5));
+   float rut=1.-smoothstep(.056,.217,track+.033*(n-.5));
+   float median=(1.-smoothstep(.17,.66,d))*(.43+.55*tufts);
+   float trail=smoothstep(.45,.82,mask.g+.12*(n-.5));
+   vec3 earth=mix(vec3(.49,.359,.231),vec3(.747,.599,.403),.21+.64*soil.r);
+   vec3 berm=mix(vec3(.26,.351,.138),vec3(.605,.559,.295),wild);
+   vec3 road=mix(berm,earth,verge*(1.-median));
+   road*=1.-.36*rut+.09*(1.-smoothstep(.0,.071,abs(track-.225)));
+   road=mix(road,earth*.915,trail*smoothstep(1.,2.,d));
+   float worn=max(1.-smoothstep(2.04,3.3,d),trail);
+   float cover=nearFade*worn*(1.-smoothstep(.47,.79,m.r));
+   meadow=mix(meadow,road*color.a*(.62+.48*n+.25*soil.g)*(1.-.54*m.g),cover);
+  }
   float wave=texture2D(grain,pt*vec2(.017,.085)+clockTime*.011).g;
   vec3 water=mix(vec3(.11,.31,.32),vec3(.65,.8,.83),pow(1.-abs(normalize(ray).y),3.))*(.79+.41*wave);
   float edge=m.r+.14*(n-.5)+.1*(f-.5);
@@ -1451,7 +1470,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -2240,6 +2259,64 @@ function tufts(x,z){
  }
  return {b:verts.length?buf(verts):null,n:verts.length/7}
 }
+// Reuse texture unit 5 only while drawing a historical terrain pass.
+// Meshes and the wheel-track mask follow the viewer, not the selected date.
+const nearLand={scene:null,tiles:new Map(),texture:null}
+function resetNearLand(){
+ for(const q of nearLand.tiles.values())if(q.b)freeBuffer(q.b)
+ nearLand.tiles.clear();nearLand.scene=null
+}
+function prepareNearLand(scene,clearance){
+ const cache=nearLand,x=X-hx,z=Z-hz
+ if(cache.scene!==scene)resetNearLand()
+ if(!scene?.lanes||clearance>68){
+  fx.setFloat3('laneCenter',0,0,0)
+  return
+ }
+ const {size,span}=PeriodLand
+ const cx=16*Math.round(x/16),cz=16*Math.round(z/16)
+ const T=g.TEXTURE_2D
+ g.activeTexture(g.TEXTURE0+5)
+ if(!cache.texture){
+  cache.texture=g.createTexture()
+  cache.bytes=new Uint8Array(size*size*4)
+  g.bindTexture(T,cache.texture)
+  g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR)
+  g.texParameteri(T,g.TEXTURE_MAG_FILTER,g.LINEAR)
+  g.texParameteri(T,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE)
+  g.texParameteri(T,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
+ }else g.bindTexture(T,cache.texture)
+ if(cache.scene!==scene||cache.cx!==cx||cache.cz!==cz){
+  scene.lanes.mask(cx,cz,cache.bytes)
+  g.texImage2D(T,0,g.RGBA,size,size,0,g.RGBA,g.UNSIGNED_BYTE,cache.bytes)
+  Object.assign(cache,{cx,cz,scene})
+ }
+ fx.setFloat3('laneCenter',cx,cz,1/span)
+}
+function nearGrass(scene,clearance){
+ if(leafless||clearance>36||nearLand.scene!==scene)return
+ const x=floor((X-hx)/16),z=floor((Z-hz)/16)
+ const tiles=nearLand.tiles,r=compactGPU||quality<.8?1:2
+ for(const [key,t] of tiles)if(abs(t.x-x)>r||abs(t.z-z)>r){
+  if(t.b)freeBuffer(t.b)
+  tiles.delete(key)
+ }
+ const ground=(x,z)=>surface(hx+x,hz+z)
+ const wet=(x,z)=>surveyWater(scene,x,z)
+ for(let a=x-r;a<=x+r;a++)for(let b=z-r;b<=z+r;b++){
+  const key=a+b*4096
+  let q=tiles.get(key)
+  if(!q){
+   const boxes=scene.blocks.filter(([u,w,c,s,L,D])=>abs(u-a*16-8)<9+L+D&&abs(w-b*16-8)<9+L+D)
+   const occupied=(u,w)=>boxes.some(([x,z,c,s,l,d])=>abs((u-x)*c-(w-z)*s)<l+.12&&abs((u-x)*s+(w-z)*c)<d+.12)
+   const v=PeriodLand.patch(a*16,b*16,scene.lanes,ground,hash,wet,occupied)
+   q={x:a,z:b,b:v.length?buf(v):null,n:v.length/7}
+   tiles.set(key,q)
+  }
+  if(q.b){bind(q.b);triangles(0,q.n)}
+ }
+}
+
 function drawGrass(){
  if(!grassBits||!ecology||!ui('fine').checked)return
  const x=X-hx,z=Z-hz
@@ -3875,6 +3952,7 @@ function stairY(t){
 }
 function walkSurface(x,z){
  const h=surface(x,z),a=x-hx+45,b=z-hz+45
+ if(streetScene?.lanes&&!streetWalls)return streetScene.lanes.surface(x-hx,z-hz,h)
  if(!streetWalls||hypot(a,b)>8.5)return h
  const u=.57*a+.822*b,t=-.822*a+.57*b
  return max(h,moundY(u,t),abs(u)<.86&&t>0&&t<8.34?stairY(t):h)
@@ -7147,6 +7225,7 @@ function periodTarget(hash){
  if(target)return {kind:m[1],index,target}
 }
 function surveyWater(scene,x,z){
+ if(scene.lanes?.bridge(x,z))return false
  const i=ixPast(x,z)>>>2
  return !!(scene.flood?.[i>>3]&(1<<(i&7)))
 }
@@ -7156,7 +7235,7 @@ function oldRoads(year){
   [[l,r],[-l,r],[-l,-r],[l,-r]].map(([a,b])=>[x+c*a+s*b,z-s*a+c*b]))
  const roads=scene.paths.map(line=>[4,line])
  const wet=(x,z)=>surveyWater(scene,x,z)
- return {year,roads,footprints,wet}
+ return {year,roads,footprints,wet,lanes:scene.lanes}
 }
 let wagonModule,wagonRenderer
 async function startWagon(x,z,heading){
@@ -7170,7 +7249,7 @@ async function startWagon(x,z,heading){
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
   const scene=oldRoads(year)
-  const terrain=(a,b)=>surface(hx+a,hz+b)
+  const terrain=(a,b)=>scene.lanes.surface(a,b,surface(hx+a,hz+b))
   const {contact}=VillageMotor.create({...scene,terrain,roadHeight:terrain})
   const motor=wagonModule.createTeam({...scene,terrain,contact,sound:wagonModule.sound})
   if(!motor.place(x,z,heading)){
@@ -8831,6 +8910,7 @@ function buildPast(period){
  const mill=active.find(m=>m[0]==='lugmill')
  if(mill)active[active.indexOf(mill)]=[...mill.slice(0,2),...works.mill,...mill.slice(4)]
  epoch={huts:[],blocks:[],entries:[],details:[],paths:ancient?[]:sheet.roads}
+ if(period>=1739&&!sat)epoch.lanes=PeriodLand.network(epoch.paths)
  function stroke([x,z],[a,b],r,c){
   const dx=a-x,dz=b-z
   for(let j=floor(min(z,b)-r);j<=max(z,b)+r;j++)for(let i=floor(min(x,a)-r);i<=max(x,a)+r;i++){
@@ -9028,13 +9108,14 @@ function buildPast(period){
    tree(x,z,id,kind)
   }
  }
+ const spacing=sheet.wood?.length&&!sat?11:16
  for(const patch of reconstruction.wood||[]){
   const mx=patch.map(p=>p[0]),mz=patch.map(p=>p[1])
-  for(let a=Math.min(...mx);a<Math.max(...mx);a+=16)for(let b=Math.min(...mz);b<Math.max(...mz);b+=16){
-   const x=a+hash(a,b)*14,z=b+hash(b,a)*14
+  for(let a=Math.min(...mx);a<Math.max(...mx);a+=spacing)for(let b=Math.min(...mz);b<Math.max(...mz);b+=spacing){
+   const x=a+hash(a,b)*(spacing-2),z=b+hash(b,a)*(spacing-2)
    let inside=false
    patch.forEach(([u,w],j)=>{const [p,q]=patch[(j+1)%patch.length];if((w>z)!==(q>z)&&x<(p-u)*(z-w)/(q-w)+u)inside=!inside})
-   if(inside&&!sites.some(([u,w])=>hypot(x-u,z-w)<10))tree(x,z,Math.round(a+b))
+   if(inside&&!sites.some(([u,w])=>hypot(x-u,z-w)<10))tree(x,z,spacing===11?Math.round(a*127+b):Math.round(a+b),spacing===11?1:0)
   }
  }
  // Retain the original sign and bearing. A path may differ by a few metres
@@ -9116,6 +9197,26 @@ if(!sat){
   rememberHouse(start,x,z,y,c,s,l,r,source+'-'+i)
   for(const a of [-1,1])tree(x+9*a,z-6,i+121)
  })
+// Access marks are illustrative. Skip customised layouts with unknown doors.
+ const lanes=epoch.lanes
+ if(lanes)for(const h of epoch.details){
+  if(!h.style||houseEdit(h.key)?.plan)continue
+  const u=[-.68,.42,1.22][h.style.variant]*h.scale
+  const P=(l,d)=>[h.x+h.c*l+h.s*d,h.z-h.s*l+h.c*d]
+  const nearby=epoch.blocks.filter(([x,z])=>abs(x-h.x)<72&&abs(z-h.z)<72)
+  const blocked=(x,z)=>{
+   const k=ixPast(x,z)
+   return !k||data[k]>50||crowded(x,z)||nearby.some(([a,b,c,s,L,D])=>
+    abs((x-a)*c-(z-b)*s)<L+.24&&abs((x-a)*s+(z-b)*c)<D+.24)
+  }
+  const path=PeriodLand.approach(lanes,P(u,3.56),[h.s,h.c],blocked)
+  for(let j=1;j<path.length;j++)stroke(path[j-1],path[j],1.17,2)
+  for(let a=-4;a<=4;a++)for(let b=3;b<9;b++){
+   if(a*a/18+(b-5)**2/10>1)continue
+   const [x,z]=P(a,b),k=ixPast(x,z)
+   if(!blocked(x,z)&&!data[k+2])data[k+3]=192
+  }
+ }
 // Approximate mapped enclosures and garden belts, not cadastral boundaries.
 // Traced in layers/roadfit.webp and layers/1861.webp (crop origin 505,480).
 // The road, stream and house masks take priority over all inferred details.
@@ -9171,21 +9272,28 @@ function furnishVillage(base){
  }
  function face(col,...ps){for(let j=2;j<ps.length;j++)for(const p of [ps[0],ps[j-1],ps[j]])v.push(...p,...col,1)}
  const point=([x,z],dy=0)=>[x,ground(x,z)+dy,z]
+ const posts=new Set()
  function fence(a,b){
   const n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/3.5)
   let last=null
   for(let j=0;j<=n;j++){
    const p=a.map((q,i)=>q+(b[i]-q)*j/n)
-   if(!clear(p)||yards.some(y=>{const [u,w]=y.P(0,12);return hypot(u-p[0],w-p[1])<3})){last=null;continue}
+   if(!clear(p)||lanes.distance(...p,true)<1.4||lanes.distance(...p)<2.6||yards.some(y=>{const [u,w]=y.P(0,12);return hypot(u-p[0],w-p[1])<3})){last=null;continue}
    if(last){
-    const color=[.43,.313,.18]
-    for(let j=0;j<4;j++){
-     const a=.24*j+.04,b=a+.19
-     face(j%2?color:[.325,.227,.143],point(last,a),point(p,a),point(p,b),point(last,b))
+    const mid=[(p[0]+last[0])/2,(p[1]+last[1])/2]
+    if(lanes.distance(...mid,true)<1.15||lanes.distance(...mid)<2.2){last=p;continue}
+    const seed=Math.round(p[0]*83+p[1]*179)
+    const high=1.12+.13*hash(seed,5)
+    for(const a of [last,p]){
+     const key=Math.round(10*a[0])+','+Math.round(10*a[1])
+     if(posts.has(key))continue
+     posts.add(key)
+     PeriodLand.timber(v,point(a,-.16),point(a,high),.066,.066,[.31,.215,.13])
     }
-    face([.63,.48,.27],point(last,1.03),point(p,1.03),point(p,1.16),point(last,1.16))
-    const [x,z]=p,h=ground(x,z)
-    face([.26,.16,.095],[x-.1,h,z-.09],[x+.1,h,z+.09],[x+.1,h+1.42,z+.09],[x-.1,h+1.42,z-.09])
+    for(let j=0;j<4;j++){
+     const a=.23+j*.236,d=.055*(hash(seed,j)-.5)
+     PeriodLand.timber(v,point(last,a),point(p,a+d),.034,.078,[.39+.09*hash(seed,j),.29,.173])
+    }
     stroke(last,p,1.55,1)
    }
    last=p
@@ -9228,13 +9336,6 @@ function furnishVillage(base){
  }
  for(const {x,z,id,P,lot,c,s} of yards){
   const side=hash(id,37)<.5?1:-1
-  // Footpath ends at the first road, water crossing or neighbouring building.
-  let last=P(0,3)
-  for(let w=4;w<=55;w++){
-   const p=P(0,w),k=ixPast(...p)
-   if(!k||data[k]>25||data[k+2]>65||w>9&&!clear(p))break
-   stroke(last,p,1.65,2);last=p
-  }
   // A compact earthen court between the house, gate and outbuilding.
   for(let u=-8;u<=8;u++)for(let w=2;w<10;w++){
    const p=P(u,w),k=ixPast(...p)
@@ -9327,6 +9428,18 @@ function furnishVillage(base){
   }
   if(kind==='crossing'){
    const h=Math.max(0,ground(x+4*c,z+4*s)-y,ground(x-4*c,z-4*s)-y)+.23
+   // Use only the two crossings already recorded in waterK.bridges.
+   epoch.lanes.decks.push({x,z,c,s,top:y+h})
+   for(const sign of [-1,1]){
+    const at=(d,t)=>{const [a,,b]=P(sign*d,0,t);return [a,ground(a,b)-.015,b]}
+    for(let i=0;i<12;i++){
+     const t=-1.86+i*.31
+     face(shade(wood,.85+.1*hash(i,125)),P(sign*4.24,h,t),P(sign*4.24,h,t+.31),at(6.25,t+.31),at(6.25,t))
+    }
+    for(const d of [-1.68,1.68]){
+     PeriodLand.timber(v,P(sign*3.93,h+.14,d),P(sign*.07,h+.76,d),.044,.047,wood)
+    }
+   }
    for(let j=-12;j<=12;j++)box(j*.34,h-.19,0,.162,.19,1.86,shade(wood,.96+.09*cos(j*3)))
    for(const side of [-1,1]){
     box(0,h-.5,side*1.58,4.3,.35,.14,shade(wood,.7))
@@ -9888,6 +10001,7 @@ function loop(now){
  if(paperAlpha){g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,scan3.texture)}
  // Skip subpixel detail at altitude and during high-speed flight.
  const clearance=Y-ground
+ prepareNearLand(epoch,clearance)
  let step=quality<.8&&clearance>60?16:8
  while(step<32&&clearance>step*150)step*=2
  if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
@@ -9915,7 +10029,8 @@ function loop(now){
  if(generation%45===1)getCover(X,Z)
  ui('credits').hidden=hypot(X-hx,Z-hz)>3300
  if(epoch){
-  if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.n);fx.setFloat(objects,0)}
+  if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.n);nearGrass(epoch,clearance);fx.setFloat(objects,0)}
+  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   epoch=null;return
  }
@@ -10425,7 +10540,7 @@ async function choosePeriod(index){
  }
  slider.value=index
  slider.setAttribute('aria-valuetext',label)
- ui('stamp').textContent=label+(year>=1739&&year<1989?' · Двори умовні':'')
+ ui('stamp').textContent=label+(year>=1739&&year<1989?' · Двори й стежки умовні':'')
  ui('earlier').disabled=index===0
  ui('later').disabled=index===periods.length-1
  clockBtn.setAttribute('aria-label','Час · '+label)

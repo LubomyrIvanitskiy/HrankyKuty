@@ -1,0 +1,41 @@
+const assert=require('node:assert/strict')
+require('../docs/map/period-land.js')
+const {network,approach,patch,timber,size,span}=PeriodLand
+const net=network([[[-200,0],[0,0],[0,0],[200,0]],[[30,30],[80,80]]])
+assert.equal(net.distance(-21,2),2)
+assert.ok(Math.abs(net.distance(47,48)-Math.SQRT1_2)<1e-6)
+assert.equal(net.surface(4,5,230),230)
+assert.ok(net.surface(0,0,230)>net.surface(0,.855,230))
+assert.equal(net.surface(0,-.855,230),net.surface(0,.855,230))
+const door=[-12,12]
+assert.deepEqual(approach(net,door,[0,1],()=>false),[])
+assert.deepEqual(approach(net,door,[0,-1],(x,z)=>z>5&&z<7),[])
+assert.equal(net.distance(-12,6,true),5)
+assert.deepEqual(approach(net,door,[0,-1],()=>false).at(-1),[-12,0])
+assert.ok(net.distance(-12,6,true)<1e-9)
+const bytes=new Uint8Array(size*size*4)
+for(const cx of [0,-16,16]){
+ net.mask(cx,0,bytes)
+ const read=(x,z,c)=>bytes[4*(Math.floor((x-cx)*size/span+size/2)+size*Math.floor(z*size/span+size/2))+c]
+ assert.ok(read(-3,0,0)>246)
+ assert.ok(read(-12,6,1)>232)
+ assert.equal(read(-8,6,1),0)
+ assert.equal(read(-8,6,0),0)
+}
+assert.equal(net.bridge(0,0),undefined)
+net.decks.push({x:0,z:0,c:0,s:1,top:231})
+assert.equal(net.surface(1,4,230),231)
+assert.equal(net.surface(1,5.25,230),230.5)
+assert.equal(net.surface(1,6.25,230),230)
+assert.equal(net.bridge(1.9,0),undefined)
+const boards=[]
+timber(boards,[0,0,0],[0,1,0],.05,.05,[.3,.2,.1])
+timber(boards,[0,1,0],[3,1.2,1],.05,.1,[.3,.2,.1])
+assert.ok(boards.length>0&&boards.length%21===0&&boards.every(Number.isFinite))
+const rand=(a,b)=>((Math.imul(a,1597334677)^Math.imul(b,3812015801))>>>0)/4294967296
+const grass=(wet=()=>false,inside=()=>false)=>patch(-16,0,net,()=>230,rand,wet,inside)
+assert.ok(grass().length>0&&grass().every(Number.isFinite))
+assert.deepEqual(grass(),grass())
+assert.deepEqual(grass(()=>true),[])
+assert.deepEqual(grass(undefined,()=>true),[])
+console.log('Survey tracks, path clearance, bridge height, timber, seeded vegetation OK')
