@@ -275,6 +275,11 @@ globalThis.KutyHomes=(()=>{
   const spans=[[ironEnd,garage[0]],[garage[1],yard[0]],[yard[1],tail[1]]]
   const replaced=new Set([169.114,175.919,181.673,187.942])
   streets.fronts=streets.fronts.filter(([[x,z]])=>!(replaced.has(x)&&z< -130&&z> -143))
+  // 39137. Both drives belong to 422. Follow the outside of the second
+  // gate past 295 and 345 to the existing garden fence in land.json.
+  // Copy the corner so the brick finish stays on the road frontage.
+  streets.fronts.push([yard[1].slice(),[187.84,-139.38],[185.82,-136.62],[188.14,-130.68],
+   [188.89,-119.4],[190.569,-104.068]])
   for(const span of spans){
    brickRuns.set(span[0],'wall')
    streets.fronts.push(span)
@@ -447,7 +452,7 @@ globalThis.KutyHomes=(()=>{
   return terrace*.43*(1-driveway)+rise*(1.34+.47*bank)*ease((d+19)/10)*(1-ease((d-2)/6))
  }
  // 39120–39128. Strips share mitered cross sections and follow terrain at metre intervals.
- function yardStrip(points){
+ function yardStrip(points,entrance){
   const direction=points.slice(1).map(([x,z],i)=>{
    const dx=x-points[i][0],dz=z-points[i][1],len=hypot(dx,dz)||1
    return [-dz/len,dx/len]
@@ -458,6 +463,7 @@ globalThis.KutyHomes=(()=>{
    return [-1,1].map(k=>[x+k*s*(a[0]+b[0]),z+k*s*(a[1]+b[1])])
   })
   const out=[]
+  if(entrance)edge[0]=entrance
   for(let i=1;i<edge.length;i++){
    const from=edge[i-1],to=edge[i]
    const n=Math.ceil(hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]))
@@ -548,8 +554,12 @@ globalThis.KutyHomes=(()=>{
    pad(422)[2]=yardStrip([[172.25,-132.9,2.95],[174.37,-127.43,2.88]])
   }
   if(pad(295)&&pad(345)){
-   pad(295)[2]=yardStrip([[186.36,-140.94,2.88],[186.68,-140.34,2.85],[184.11,-137.11,2.75],[183.94,-133.28,2.8],[187.55,-125.61,2.8],[189.8,-122.33,3.1]])
-   pad(345)[2]=yardStrip([[189.8,-122.33,2.6],[192.81,-121.03,2.06]])
+   // Keep the through drive and the neighbours' path on opposite sides.
+   pad(295)[2]=yardStrip([[186.36,-140.94,2.66],[185.64,-139.05,2.42],[184.76,-138.43,2.36],
+    [183.73,-136.4,2.66],[184.64,-132.7,2.72],[187.18,-123.6,2.58],
+    [187.55,-120.28,2.16],[188.02,-116.75,1.98]],[[187.73,-141.72],[184.99,-140.16]])
+   pad(345)[2]=yardStrip([[193.08,-120.23,1.25],[192.46,-124.8,1.25],
+    [190.32,-128.45,1.14],[188.99,-130.53,.94]])
   }
   if(pad(464)&&courts.doors?.[464]===2){
    courts.offsets[464]=.5
@@ -598,12 +608,22 @@ globalThis.KutyHomes=(()=>{
     panel(t,r+.12,.16,y-.11,y-.04,trim)
     finishOpening()
    }
-   const t=.625,y=ground(at(t,.36))+.16
+   // The fence hides the lower treads. Estimate four rises from the yard.
+   const t=.625,half=.81/distance,depth=.31,landing=.94
+   const toe=landing+3*depth
+   const grade=d=>Math.max(ground(at(t-half,d)),ground(at(t+half,d)))
+   const foot=grade(toe),y=Math.min(top-2.49,Math.max(foot+.68,grade(.15)+.42))
+   const rise=(y-foot)/4
    opening('door',t,.56,y,y+2.22)
    panel(t,.64,.092,y,y+2.31,wood)
    for(let j=0;j<8;j++)panel(t+(j-3.5)*.14/distance,.067,.115,y,y+2.2,shade(wood,.62+.05*(j%3)))
    panel(t-.38/distance,.063,.14,y+.96,y+1.03,trim)
-   solid(at(t-.68/distance,.34),at(t+.68/distance,.34),.32,y-.38,y,trim)
+   const concrete=[.62,.593,.55]
+   for(let j=0;j<4;j++){
+    const front=landing+j*depth,back=j?front-depth:.02,d=(front+back)/2
+    const low=Math.min(ground(at(t-half,d)),ground(at(t+half,d)),foot)-.32
+    solid(at(t-half,d),at(t+half,d),(front-back)/2,low,y-j*rise,concrete)
+   }
    finishOpening()
    return true
   }
