@@ -3144,25 +3144,35 @@ function shareBar(root,hash,title){
  const url=new URL('./',window.location.href)
  url.hash=hash
  const bar=document.createElement('div')
- bar.style.cssText='display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 12px'
- const share=cardNode(bar,'button','Поділитися'),copy=cardNode(bar,'button','Копіювати')
- share.className='mint'
- copy.setAttribute('aria-label','Копіювати посилання')
- for(const button of [share,copy]){
-  button.type='button'
-  button.style.cssText='flex:1;min-height:42px;font:600 14px system-ui;border-radius:12px;border:1px solid #bbc8bc;padding:8px;cursor:pointer'
+ bar.style.cssText='display:flex;align-items:center;gap:4px;justify-content:flex-end'
+ const svg=shape=>'<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+shape+'</svg>'
+ const sheets=svg('<rect x="8.5" y="8.5" width="12.5" height="13" rx="2.5"/><path d="M15.5 5V4.5A2 2 0 0 0 13.5 2.5h-9A2 2 0 0 0 2.5 4.5v9a2 2 0 0 0 2 2H5"/>')
+ function icon(label,shape){
+  const b=cardNode(bar,'button')
+  b.type='button';b.title=label;b.setAttribute('aria-label',label)
+  b.style.cssText='display:grid;place-items:center;width:44px;height:44px;border-radius:50%;padding:0;border:1px solid #d3cdbd;background:#fffef9;color:#17493f;cursor:pointer'
+  b.innerHTML=shape
+  return b
  }
- share.style.background='#17493f';share.style.color='white'
- copy.style.background='#fffdf7';copy.style.color='#17493f'
+ const share=icon('Поділитися',svg('<circle cx="5" cy="12" r="3"/><circle cx="18.5" cy="5" r="3"/><circle cx="18.5" cy="19" r="3"/><path d="M7.7 10.6l8.1-4.2M7.7 13.4l8.1 4.2"/>'))
+ const copy=icon('Копіювати посилання',sheets)
  const notice=cardNode(bar,'div')
- notice.setAttribute('role','status');notice.style.cssText='flex-basis:100%;font:14px system-ui;color:#17493f'
- notice.hidden=true
+ notice.setAttribute('role','status')
+ const quiet='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'
+ notice.style.cssText=quiet
+ let timer
  copy.onclick=async()=>{
-  notice.hidden=false
+  clearTimeout(timer)
+  notice.style.cssText=quiet
+  notice.textContent=''
   try{
    await navigator.clipboard.writeText(url.href)
+   copy.innerHTML=svg('<path stroke-width="2.5" d="M4 12l5 5L20 6"/>')
+   copy.style.background='#e0efdf'
    notice.textContent='Посилання скопійовано'
+   timer=setTimeout(()=>{copy.innerHTML=sheets;copy.style.background='#fffef9';notice.textContent=''},1600)
   }catch{
+   notice.style.cssText='position:absolute;inset:100% 0 auto;background:#fcf9ef;padding:12px;font-size:14px;color:#17493f;z-index:2'
    notice.textContent='Скопіюйте посилання вручну'
    const input=cardNode(notice,'input')
    input.readOnly=true;input.value=url.href;input.style.width='100%'
@@ -3174,14 +3184,26 @@ function shareBar(root,hash,title){
   try{await navigator.share({title:'Гранки-Кути · '+title,url:url.href})}
   catch(e){if(e.name!=='AbortError')copy.onclick()}
  }
- root.prepend(bar)
+ if(root===card.querySelector('header')){
+  root.style.display='grid'
+  root.style.gridTemplateColumns='minmax(0,1fr) auto 44px'
+  root.style.gap='4px'
+  root.querySelector('div').style.display='contents'
+  root.querySelector('small').style.gridColumn='1 / -1'
+  ui('cardName').style.fontSize='clamp(20px,6vw,27px)'
+  ui('closeCard').style.height='44px'
+  root.insertBefore(bar,ui('closeCard'))
+ }else{
+  bar.style.position='relative'
+  root.prepend(bar)
+ }
  return bar
 }
 let cardBar
 function shareHouse(){
  cardBar?.remove()
  const hash=typeof cardId==='number'?(cardId===185?'church-card':'house-'+(cardId+1)):'card-'+encodeURIComponent(cardId)
- cardBar=shareBar(card.querySelector('main'),hash,ui('cardName').textContent)
+ cardBar=shareBar(card.querySelector('header'),hash,ui('cardName').textContent)
 }
 let cardSite
 function openHouse(i,forceChurch=false){
