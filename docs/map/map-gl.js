@@ -2,6 +2,28 @@
 // The original engine remains available in compatibility mode.
 window.MapGL=(()=>{
  const Constants={MATERIAL_TriangleFillMode:4,MATERIAL_PointListDrawMode:0,ALPHA_COMBINE:1,ALPHA_DISABLE:0}
+ // Extend only the village pass. Other passes keep their original vertex layout.
+ let surfaceMaterials=false
+ function surfacePass(vertexSource,fragmentSource){
+  const anchor=' ray=p+offset;',start='vec3 drapeScan(vec3 groundColor)',houses='  if(pastPass>.5&&color.a< -10.){'
+  if(!globalThis.HouseGeometry?.coatShader||!vertexSource.includes(anchor)||
+     !fragmentSource.includes(start)||!fragmentSource.includes(houses))return {vertexSource,fragmentSource}
+  // Interleaved xyz, uv, packed RGB and a material tag in the unused (-.49,-.45) band.
+  vertexSource=vertexSource.replace(anchor,` if(c.a<-.4595&&c.a>-.4855){
+  finishUV=mod(floor(c.b/vec3(65536.,256.,1.)),256.)/255.;
+  color.rg=c.rg;color.b=floor(-1000.*c.a-459.5);color.a=-.48;
+ }
+`+anchor)
+  fragmentSource=fragmentSource.replace(start,HouseGeometry.coatShader+'\n'+start).replace(houses,`  if(color.a<-.4795&&color.a>-.4805){
+   float distanceToEye=length(ray);
+   vec3 painted=houseSurface(finishUV,floor(color.b+.5),color.rg);
+   painted=mix(painted,finishUV,smoothstep(24.,105.,distanceToEye));
+   gl_FragColor=vec4(mix(painted,vec3(.76,.81,.81),1.-exp(-distanceToEye*.00048)),1.);return;
+  }
+`+houses)
+  surfaceMaterials=true
+  return {vertexSource,fragmentSource}
+ }
  class Engine{
   constructor(canvas,aa,options){
    const gl=this.gl=canvas.getContext('webgl',{alpha:false,antialias:aa,stencil:false,preserveDrawingBuffer:false})
@@ -11,6 +33,7 @@ window.MapGL=(()=>{
   }
   getCaps(){return {maxTexturesImageUnits:this.gl.getParameter(this.gl.MAX_TEXTURE_IMAGE_UNITS)}}
   createEffect({vertexSource,fragmentSource},attributes,uniforms,samplers,defines){
+   ;({vertexSource,fragmentSource}=surfacePass(vertexSource,fragmentSource))
    const gl=this.gl,program=gl.createProgram()
    for(const [type,source] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragmentSource]]){
     const shader=gl.createShader(type)
@@ -82,5 +105,5 @@ window.MapGL=(()=>{
   }
   stopRenderLoop(){cancelAnimationFrame(this.frame)}
  }
- return {Engine,Constants,Viewport:class{}}
+ return {Engine,Constants,Viewport:class{},get surfaceMaterials(){return surfaceMaterials}}
 })()

@@ -61,9 +61,14 @@ function load(data){
  $('close').hidden=!embedded
  refresh(true)
 }
-const state=()=>structuredClone({model,level})
+const state=()=>structuredClone({model,level,partId,faceId,vertices,mode})
 function clear(){index=hole=-1;start=null;mode='pick'}
-function restore(s){partId=faceId=0;vertices=false;model=s.model;level=s.level;clear();refresh(true)}
+function restore(s){
+ model=s.model;level=s.level;clear()
+ partId=s.partId??0;faceId=s.faceId??0;vertices=!!s.vertices
+ if(s.mode==='parts')mode='parts'
+ refresh(true)
+}
 function commit(before){
  try{G.validate(model)}catch(e){restore(before);error(e.message);return}
  if(JSON.stringify(before.model)!==JSON.stringify(model)){

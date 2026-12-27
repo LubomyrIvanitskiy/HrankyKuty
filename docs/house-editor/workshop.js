@@ -44,6 +44,27 @@ function workshop(out,heading,field,action,choose,openingControls){
   subtitle(title)
   for(let i=0;i<3;i++)field('XYZ'[i],a,i,min,max,.01)
  }
+ function surfaceControls(faces){
+  if(!faces.length)return
+  const current=p.coats?.[faceId]
+  const options={auto:'Як у деталі',...Object.fromEntries(G.labels.map((label,i)=>['m'+i,label]))}
+  choose('Матеріал поверхні',{coat:current==null?'auto':'m'+current},'coat',options,'auto',value=>{
+   for(const i of faces){
+    if(value==='auto'){if(p.coats)delete p.coats[i];if(p.paint)delete p.paint[i]}
+    else (p.coats??={})[i]=Number(value.slice(1))
+   }
+  })
+  const material=current??Number(p.skin||0)
+  field('Колір поверхні',{
+   get c(){return p.paint?.[faceId]||(material?G.finishes[material][1]:p.colors?.[faceId]||p.color)},
+   set c(v){for(const i of faces){
+    if(p.coats?.[i]==null)(p.coats??={})[i]=Number(p.skin||0)
+    ;(p.paint??={})[i]=v
+   }}
+  },'c')
+  if(faces.some(i=>p.paint?.[i]))action('Відновити колір',()=>{for(const i of faces)delete p.paint[i]})
+  if(faces.some(i=>p.coats?.[i]!=null||p.paint?.[i]))action('Скинути покриття',()=>{for(const i of faces){if(p.paint)delete p.paint[i];if(p.coats)delete p.coats[i]}})
+ }
  if(p){
   if(!p.opening||vertices)choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
   if(p.opening&&!vertices){
@@ -55,6 +76,7 @@ function workshop(out,heading,field,action,choose,openingControls){
      G.restyle(model,p,{[key]:value});faceId=corner=0
     }})
    }
+   if(three)surfaceControls(surfacePatch(p,faceId).faces)
    openingControls(controls,true,true)
    const [u,v]=p.opening.axis
    const projected=three?u*Math.cos(az)-v*Math.sin(az):u
@@ -83,7 +105,12 @@ function workshop(out,heading,field,action,choose,openingControls){
    return
   }
   if(model.exact&&!three)return
-  choose('Фактура деталі',p,'skin',{'0':'Власний колір','1':'Стріха','2':'Побілка','3':'Дошки','4':'Камінь'},'0')
+  if(!vertices&&three){
+   const mesh=p.kind==='mesh'?p:G.bake(p)
+   if(faceId>=mesh.colors.length)faceId=0
+   surfaceControls(surfacePatch(mesh,faceId).faces)
+  }
+  choose('Фактура всієї деталі',p,'skin',{'0':'Власний колір','1':'Стріха','2':'Побілка','3':'Дошки','4':'Камінь'},'0')
   if(p.kind==='mesh'){
    if(!vertices){
     const patch=surfacePatch(p,faceId)
@@ -93,8 +120,6 @@ function workshop(out,heading,field,action,choose,openingControls){
      field('Висота, м',{get n(){return d[2]-a[2]},set n(v){d[2]=c[2]=a[2]+v}},'n',.01,500,.01)
      for(let i=0;i<3;i++)field('XYZ'[i]+' · м',{get n(){return a[i]},set n(v){const delta=v-a[i];for(const q of p.points)q[i]+=delta}},'n',-500,500,.01)
     }
-    if(patch.faces.length)field('Колір поверхні',{get c(){return p.paint[faceId]||p.colors[faceId]},set c(v){for(const i of patch.faces)p.paint[i]=v}},'c')
-    if(patch.faces.length)action('Відновити колір',()=>{for(const i of patch.faces)delete p.paint[i]})
    }else{
    faceId=Math.min(Math.max(0,faceId),p.colors.length-1)
    field('Грань із '+p.colors.length,{get n(){return faceId+1},set n(v){faceId=Math.round(v)-1}},'n',1,p.colors.length,1)
@@ -102,7 +127,8 @@ function workshop(out,heading,field,action,choose,openingControls){
    choose('Вершина',{corner:String(corner)},'corner',ids.map((id,i)=>'ABC'[i]+' · №'+(id+1)),'0',i=>corner=+i)
    choose('Тягнути по',{dim:String(dimension)},'dim',['X','Y','Z ↑'],'2',i=>dimension=+i)
    xyz(p.points[ids[corner]],'Координати вершини, м')
-   field('Колір грані',{get c(){return p.paint[faceId]==='hide'?p.colors[faceId]:p.paint[faceId]||p.colors[faceId]},set c(v){p.paint[faceId]=v}},'c')
+   if(p.paint[faceId]!=='hide')surfaceControls([faceId])
+   else field('Колір грані',{get c(){return p.paint[faceId]==='hide'?p.colors[faceId]:p.paint[faceId]||p.colors[faceId]},set c(v){p.paint[faceId]=v}},'c')
    action('Злам грані',()=>{G.divide(p,faceId);corner=2})
    action('Повернути ABC',()=>{
     const i=3*faceId
@@ -179,9 +205,10 @@ function workshop(out,heading,field,action,choose,openingControls){
 }
 function wire(){
  const el=$('wire');el.replaceChildren()
- const p=model.parts?.[partId]
- if(mode!=='parts'||p?.kind!=='mesh'||!render?.project)return
- if(p.opening&&!vertices){
+ const part=model.parts?.[partId]
+ if(mode!=='parts'||!part||!render?.project)return
+ const p=part.kind==='mesh'?part:G.bake(part)
+ if(p.opening&&!vertices&&!three){
   const pts=p.points.map(render.project)
   const xs=pts.map(v=>v[0]),ys=pts.map(v=>v[1]),x=Math.min(...xs),y=Math.min(...ys)
   el.innerHTML='<rect x="'+(x-3)+'" y="'+(y-3)+'" width="'+(Math.max(...xs)-x+6)+'" height="'+(Math.max(...ys)-y+6)+'" rx="4" stroke="#17694e" stroke-width="2" fill="#17694e11"/>'

@@ -5,12 +5,85 @@ globalThis.HouseGeometry=(()=>{
  const point=p=>Array.isArray(p)&&p.length===3&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<10000)
  function check(ok){if(!ok)throw Error('Перевірте координати, розміри та грані моделі')}
  const palette=['#aa8652','#e7daba','#92603c','#82776b','#764527','#683832','#606d73']
+ // Stable numeric IDs are stored in .hata files. Zero explicitly removes texture.
+ const finishes=[
+  ['Гладка','#c4bbae'],['Стріха','#bc945c'],['Побілка','#f2e6cb'],['Дошки','#ae7547'],['Камінь','#958675'],
+  ['Шифер','#858e97'],['Дахівка (черепиця)','#bf5333'],['Фальцева бляха','#588285'],['Цегла','#b95d40'],
+  ['Профнастил','#627988'],['Металочерепиця','#823b34'],['Бітумна черепиця','#545352'],['Ґонт','#896343'],
+  ['Штукатурка','#e1ceb0'],['Сайдинг','#b1c5bf'],['Бетон','#aaa9a3'],['Газоблок','#cecac0'],['Брус','#a4683b'],
+  ['Гіпсокартон','#e6dfce'],['Плитка','#b4c7c7'],['Ламінат','#cea675'],['Скло','#739db0'],['Дерев’яна підлога','#c69663'],
+  ['Лицева цегла','#ce884f'],['Листова бляха','#a2adb2'],['Зруб','#97603b']
+ ]
+ const labels=finishes.map(f=>f[0])
+ function copyFinish(src,i,dst,j){
+  if(src.paint?.[i])dst.paint[j]=src.paint[i]
+  if(src.coats?.[i]!=null)(dst.coats??={})[j]=src.coats[i]
+ }
+ // Project in local metres along the ridge and down the slope.
+ function coatFace(f,id,color){
+  const [a,b,c]=f.points,u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i])
+  const n=u.map((_,i)=>u[(i+1)%3]*v[(i+2)%3]-u[(i+2)%3]*v[(i+1)%3])
+  const len=Math.hypot(...n)||1,h=Math.hypot(n[0],n[1])
+  const sign=(Math.abs(n[0])>Math.abs(n[1])?n[0]:n[1])<0?-1:1
+  const [nx,ny,nz]=n.map(x=>sign*x/len),r=h/len
+  f.uv=f.points.map(([x,y,z])=>r<.0001?[x,y]:[(ny*x-nx*y)/r,z*r-nz*(nx*x+ny*y)/r])
+  f.light=.69+.35*Math.abs(-.445*nx+.319*ny+.84*nz)+.055*Math.abs(nz)
+  f.color=color||finishes[id][1];f.coat=id;f.raw=null
+ }
+ // Shared by the village and the editor. Keep patterns continuous across triangles.
+ const coatShader=`
+ float surfaceHash(vec2 p){
+  vec3 a=fract(p.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);
+ }
+ float groove(float x,float w){return 1.-smoothstep(0.,w,abs(fract(x+.5)-.5));}
+ vec3 houseSurface(vec3 base,float k,vec2 q){
+  float x=q.x,y=q.y,noise=surfaceHash(floor(q*95.))-.5;
+  float f=1.,seam=0.;
+  if(k==1.)f=.97+.32*(surfaceHash(floor(q*vec2(160.,2.)))-.5)-.18*groove(y*2.4+noise*.07,.13);
+  else if(k==2.||k==13.||k==15.||k==18.){
+   f=1.+noise*(k==13.?.22:.08);
+   if(k==15.)f+=.13*(surfaceHash(floor(q*6.))-.5)-.12*groove(x*.7,.01);
+   if(k==18.)f-=.09*groove(x/1.2,.01);
+  }else if(k==3.||k==17.||k==20.||k==22.||k==25.){
+   vec2 w=k==3.?q.yx:q;
+   float row=w.y*(k==25.?3.8:k==17.?5.:6.);
+   f=1.+.16*(surfaceHash(vec2(floor(row),1.))-.5)+.06*sin(row*37.+sin(w.x*5.+row*4.)*2.)-.35*groove(row,.085);
+   if(k==25.)f-=.21*cos(row*6.283);
+   if(k==20.)f-=.23*groove(w.x*.8+floor(row)*.37,.018);
+  }else if(k==5.||k==9.){
+   float t=x*(k==5.?6.67:5.);
+   f=1.+(k==5.?.23*sin(t*6.283):.24*clamp(sin(t*6.283)*3.,-1.,1.))-.16*groove(y*.67,.025);
+  }else if(k==6.||k==10.){
+   float r=y*3.15,t=x*4.6+(k==6.?.5*mod(floor(r),2.):0.);
+   f=1.09-.16*fract(r)-.15*cos(t*6.283)-.34*groove(r,.12)-.24*groove(t,.09);
+   if(k==6.)f+=.17*(surfaceHash(floor(vec2(t,r)))-.5);
+  }else if(k==7.||k==24.){
+   float t=x/ .56;
+   f=1.+.07*sin(t*3.14)+.05*noise;
+   if(k==7.)f+=.34*groove(t-.046,.048)-.47*groove(t,.055);
+   else f-=.12*max(groove(x,.014),groove(y*.5,.008));
+  }else if(k==14.)f=1.08-.15*fract(y*5.)-.34*groove(y*5.,.105);
+  else if(k==21.)return mix(base,vec3(.87,.95,1.),.19+.14*sin(x*.9+y*2.));
+  else if(k>0.){
+   vec2 g=q*vec2(3.84,11.76);
+   if(k==4.)g=q*vec2(2.2,4.)+.05*noise;
+   if(k==16.)g=q*vec2(1.67,4.);
+   if(k==19.)g=q*3.;
+   if(k==11.||k==12.)g=q*vec2(k==11.?3.:6.,4.5);
+   if(k!=19.)g.x+=.5*mod(floor(g.y),2.);
+   f=1.+(k==23.?.08:.26)*(surfaceHash(floor(g))-.5)+noise*.07;
+   seam=max(groove(g.x,.065),groove(g.y,k==8.||k==23.?.16:.09));
+   if(k==8.||k==23.||k==16.||k==19.)return mix(base*f,vec3(.79,.76,.69),seam*.78);
+   f-=.38*seam;
+  }
+  return base*f;
+ }`
  function shade(a){
   if(a[3]<0)return palette[-a[3]-1]||'#977850'
   return '#'+a.slice(0,3).map(v=>Math.max(0,Math.min(255,Math.round(v*255))).toString(16).padStart(2,'0')).join('')
  }
  function surface(name){
-  return {kind:'mesh',name,points:[],indices:[],colors:[],paint:{},ink:[],near:[]}
+  return {kind:'mesh',name,points:[],indices:[],colors:[],paint:{},coats:{},ink:[],near:[]}
  }
  function builder(part){
   const ids=new Map(part.points.map((p,i)=>[p.join(','),i]))
@@ -73,7 +146,9 @@ globalThis.HouseGeometry=(()=>{
  }
  function bake(part){
   const result=surface('Деталь');if(part.skin)result.skin=part.skin
-  shape(part,builder(result));return result
+  shape(part,builder(result))
+  for(let i=0;i<result.colors.length;i++)copyFinish(part,i,result,i)
+  return result
  }
  function roof(m,kind){
   const part=surface('Дах'),add=builder(part),f=m.floors.at(-1)
@@ -121,7 +196,7 @@ globalThis.HouseGeometry=(()=>{
     const offset=k?part.colors.length:j
     part.indices.splice(offset*3,3,...v)
     part.colors[offset]=part.colors[j]
-    if(part.paint[j])part.paint[offset]=part.paint[j]
+    copyFinish(part,j,part,offset)
     if(k&&part.near.includes(j))part.near.push(offset)
     if(ink.length){
      const attrs=v.flatMap(i=>i===id?[0,1,2,3].map(d=>selected.reduce((s,a)=>s+ink[4*t.indexOf(a)+d],0)/selected.length):ink.slice(t.indexOf(i)*4,t.indexOf(i)*4+4))
@@ -149,7 +224,8 @@ globalThis.HouseGeometry=(()=>{
   for(const [index,p] of (m.parts||[]).entries()){
    const target={kind:'part',index,level:0}
    if(p.kind!=='mesh'){
-    shape(p,(points,color)=>out.push({points,color,target,material:p.kind==='block'?'plaster':'wood'}));continue
+    let face=0
+    shape(p,(points,color)=>out.push({points,color,target:{...target,face:face++},material:p.kind==='block'?'plaster':'wood'}));continue
    }
    const near=new Set(p.near)
    for(let i=0;i<p.colors.length;i++){
@@ -163,7 +239,9 @@ globalThis.HouseGeometry=(()=>{
   for(const f of out){
    if(f.target.kind!=='part')continue
    const p=m.parts[f.target.index],mat=Number(p.skin)
-   if(!mat||p.paint?.[f.target.face])continue
+   const i=f.target.face,coat=p.coats?.[i]
+   if(coat!=null){coatFace(f,coat,p.paint?.[i]);continue}
+   if(!mat||p.paint?.[i])continue
    const [a,b,c]=f.points,u=b.map((v,i)=>v-a[i]),v=c.map((n,i)=>n-a[i])
    const nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0]
    const l=Math.hypot(nx,ny,nz)||1
@@ -180,7 +258,7 @@ globalThis.HouseGeometry=(()=>{
   const taken=new Set(),parts=[wall],outline=m.floors[0].points
   function copy(dst,add,j){
    const tri=src.indices.slice(j*3,j*3+3).map(i=>src.points[i].slice())
-   if(src.paint[j])dst.paint[dst.colors.length]=src.paint[j]
+   copyFinish(src,j,dst,dst.colors.length)
    add(tri,src.colors[j],src.ink.length?[0,1,2].map(i=>src.ink.slice(j*12+i*4,j*12+i*4+4)):null,near.has(j))
   }
   for(const {wall:i,kind,t,half,low,high,ceiling,first,end} of groups){
@@ -223,7 +301,7 @@ globalThis.HouseGeometry=(()=>{
     const shift=o.at-orig.at+(porch?0:t*(width/(2*orig.half)-1))
     return [a+u*shift,b+v*shift,o.low+(z-orig.low)*(porch?1:height/(orig.high-orig.low))]
    })
-   if(saved.paint[i])next.paint[next.colors.length]=saved.paint[i]
+   copyFinish(saved,i,next,next.colors.length)
    add(points,saved.colors[i],saved.ink.length?[0,1,2].map(j=>saved.ink.slice(i*12+j*4,i*12+j*4+4)):null,originalNear.has(i))
   }
   if(opts.style!=='original'||(!win&&opts.porch!=='original')){
@@ -342,7 +420,7 @@ globalThis.HouseGeometry=(()=>{
     if(max>top)poly=clipZ(poly,top,false)
     for(let j=2;j<poly.length;j++){
      const face=[poly[0],poly[j-1],poly[j]]
-     if(p.paint[i])next.paint[next.colors.length]=p.paint[i]
+     copyFinish(p,i,next,next.colors.length)
      add(face.map(([x,y,z])=>[x,y,z+dz]),p.colors[i],p.ink.length?face.map(a=>a.slice(3)):null,near.has(i))
     }
    }
@@ -428,6 +506,10 @@ globalThis.HouseGeometry=(()=>{
   check([m.eaves??0,m.plinth??0].every(x=>Number.isFinite(x)&&x>=0&&x<=5))
   let budget=0,visible=false
   for(const p of m.parts||[]){
+   const limit=p.kind==='mesh'?p.colors.length:(p.kind==='log'?44:12)*200
+   if(p.kind!=='mesh'&&p.paint!=null)check(Object.values(p.paint).every(c=>hex.test(c)))
+    if(p.coats!==undefined)check(p.coats&&typeof p.coats==='object'&&!Array.isArray(p.coats)&&
+     Object.entries(p.coats).every(([i,id])=>String(+i)===i&&Number.isInteger(+i)&&i>=0&&i<limit&&Number.isInteger(id)&&id>=0&&id<finishes.length))
    check(!p.skin||['0','1','2','3','4'].includes(p.skin))
    if(p.kind==='mesh'){
     if(p.survey){
@@ -459,5 +541,5 @@ globalThis.HouseGeometry=(()=>{
   check(doc.format==='hranky.hata'&&doc.version===2&&doc.units==='m')
   validate(doc.model);return doc.model
  }
- return {changeFloor,mappedHeight,restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
+ return {finishes,labels,coatShader,changeFloor,mappedHeight,restyle,edgeMove,swapTarget,swap,moveOpening,groupOpenings,timbers,surface,builder,fromBuffers,primitive,bake,roof,divide,mesh,validate,encode,decode}
 })()

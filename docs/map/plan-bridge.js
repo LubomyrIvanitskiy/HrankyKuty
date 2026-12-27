@@ -33,7 +33,7 @@ globalThis.PlanBridge=(()=>{
   const dlg=document.createElement('dialog'),app=document.createElement('iframe')
   dlg.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#fcf9ef'
   app.style.cssText='display:block;width:100%;height:100%;border:0'
-  app.title=title;app.src='../house-editor/?v=hata25'
+  app.title=title;app.src='../house-editor/?v=hata26'
   dlg.append(app)
   function done(){
    active=false;window.removeEventListener('message',receive);dlg.close();dlg.remove()
@@ -66,6 +66,12 @@ globalThis.PlanBridge=(()=>{
    const layers=[[],[]]
    for(const f of HouseGeometry.mesh(plan,null,2)){
     const dst=layers[+!!f.near], [a,b,c]=f.points
+    if(f.coat!=null&&globalThis.MapGL?.surfaceMaterials){
+     // Same seven floats per vertex as other map meshes. Unpack RGB before interpolation.
+     const rgb=M.rgb(f.color).reduce((v,n)=>v*256+Math.min(255,Math.round(n*f.light)),0)
+     f.points.forEach((p,i)=>dst.push(...p,...f.uv[i],rgb,-.46-.001*f.coat))
+     continue
+    }
     const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)
     const light=f.roof?.91:!l||b[2]===c[2]&&a[2]===c[2]?1:.72+.25*Math.abs(dx/l)
     const col=f.raw||[...M.rgb(f.color).map(n=>n*light/255),f.roof?2:1]

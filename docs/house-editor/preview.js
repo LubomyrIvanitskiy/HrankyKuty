@@ -12,6 +12,7 @@ function previewer(canvas){
  shader(gl.VERTEX_SHADER,`
  attribute vec3 pos,col,normal;
  attribute float kind;
+ attribute vec2 coords;
  uniform vec3 center;
  uniform vec4 rot;
  uniform vec2 size,pan;
@@ -19,6 +20,7 @@ function previewer(canvas){
  uniform bool depthPass;
  varying vec3 c,p,n,lightPos;
  varying float mat;
+ varying vec2 localUV;
  void main(){
   vec3 q=pos-center;
   float r=q.x*rot.x+q.y*rot.y;
@@ -26,15 +28,17 @@ function previewer(canvas){
   view.xy+=pan;
   vec3 sun=vec3(q.x+.53*q.z,q.y-.38*q.z,-q.z)/span;
   gl_Position=vec4(depthPass?sun:view,1.);
-  p=pos;c=col;n=normal;mat=kind;lightPos=sun*.5+.5;
+  p=pos;c=col;n=normal;mat=kind;localUV=coords;lightPos=sun*.5+.5;
  }`)
  shader(gl.FRAGMENT_SHADER,`
  precision highp float;
  varying vec3 c,p,n,lightPos;
  varying float mat;
+ varying vec2 localUV;
  uniform bool depthPass;
  uniform sampler2D depthMap;
  uniform float base;
+ ${HouseGeometry.coatShader}
  float grain(vec2 q){vec3 a=fract(q.xyx*vec3(.1031,.103,.0973));a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  void main(){
   if(depthPass){
@@ -50,7 +54,7 @@ function previewer(canvas){
   }
   vec2 uv=abs(n.z)>.65?p.xy:vec2(p.x+p.y,p.z);
   float noise=grain(floor(uv*165.))-.5;
-  vec3 color=c;
+  vec3 color=mat>9.5?houseSurface(c,floor(mat-9.5),localUV):c;
   if(mat<-.5){gl_FragColor=vec4(vec3(.923,.923,.882)*(1.-.19*shadow),1.);return;}
   if(mat==1.)color*=.97+.12*grain(floor(uv*vec2(2.63,7.4)));
   if(mat==2.)color*=.97+.055*sin(uv.y*220.+sin(uv.x*5.+uv.y*22.)*2.);
@@ -67,9 +71,9 @@ function previewer(canvas){
  gl.useProgram(program)
  const loc=k=>gl.getUniformLocation(program,k)
  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer())
- for(const [i,key] of ['pos','col','normal','kind'].entries()){
+ for(const [i,key] of ['pos','col','normal','kind','coords'].entries()){
   const a=gl.getAttribLocation(program,key)
-  gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,i===3?1:3,gl.FLOAT,false,40,i*12)
+  gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,[3,3,3,1,2][i],gl.FLOAT,false,48,[0,12,24,36,40][i])
  }
  const fb=gl.createFramebuffer(),tex=gl.createTexture(),depth=gl.createRenderbuffer()
  gl.bindFramebuffer(gl.FRAMEBUFFER,fb);gl.bindTexture(gl.TEXTURE_2D,tex)
@@ -84,15 +88,15 @@ function previewer(canvas){
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x)
   for(const f of faces)for(const p of f.points)p.forEach((x,i)=>{lo[i]=Math.min(lo[i],x);hi[i]=Math.max(hi[i],x)})
   center=HouseModel.mix(lo,hi,.5);span=Math.hypot(...hi.map((x,i)=>x-lo[i]))
-  const data=new Float32Array((faces.length+2)*30)
+  const data=new Float32Array((faces.length+2)*36)
   let cursor=0
-  function add(points,color,kind){
+  function add(points,color,kind,uv){
    const [a,b,c]=points,u=b.map((x,i)=>x-a[i]),v=c.map((x,i)=>x-a[i])
    const n=u.map((_,i)=>u[(i+1)%3]*v[(i+2)%3]-u[(i+2)%3]*v[(i+1)%3]),len=Math.hypot(...n)||1
    const attrs=[...HouseModel.rgb(color).map(x=>x/255),...n.map(x=>x/len),kind]
-   for(const p of points){data.set(p,cursor);data.set(attrs,cursor+3);cursor+=10}
+   for(let i=0;i<3;i++){data.set(points[i],cursor);data.set(attrs,cursor+3);if(uv)data.set(uv[i],cursor+10);cursor+=12}
   }
-  for(const f of faces)add(f.points,f.color,({brick:1,wood:2,tile:3,glass:4})[f.material]||0)
+  for(const f of faces)add(f.points,f.color,f.coat!=null?10+f.coat:({brick:1,wood:2,tile:3,glass:4})[f.material]||0,f.uv)
   const g=[[-4,-4],[4,-4],[4,4],[-4,4]].map(([x,y])=>[center[0]+x*span,center[1]+y*span,lo[2]-.005])
   add([g[0],g[1],g[2]],'#ffffff',-1);add([g[0],g[2],g[3]],'#ffffff',-1)
   gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW)
