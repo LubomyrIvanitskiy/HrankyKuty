@@ -267,6 +267,14 @@ console.log('Haiova brick fence and separate garage and yard entrances OK')
  assert.equal(JSON.stringify(data.forms),before)
  assert.deepEqual(data.pitches[370],[0,'gable',1])
  assert.equal(data.localFloors[796],2)
+ assert.equal(data.localFloors[386],1)
+ const facade=[],doors=[]
+ assert.ok(KutyHomes.panoramaWall({index:386,i:0,base:0,top:3.5,bottom:-1,distance:10,
+  at:(t,z)=>[10*t,z],point:(p,y)=>facade.push([...p,y]),opening:(kind,t,r,y)=>{if(kind==="door")doors.push([t,y])},
+  finishOpening(){},post(){},solid(){},face(){}}))
+ assert.deepEqual(doors,[[.5,.46],[.5,3.42]])
+ assert.ok(facade.flat().every(Number.isFinite))
+ assert.ok(facade.some(([x,z,y])=>x===5&&z===1.94&&y===3.42))
  const yellow=[[268.427,-163.77],[272.001,-164.462]]
  const roads={gates:[[[108.851,-77.916],[111.318,-80.592]],yellow,[[399.265,-200],[402,-200]]],fronts:[],aprons:[]}
  const court={footways:{422:0,402:1},pads:[[2,0,[]],[2,0,[]]],offsets:{},doors:{}}

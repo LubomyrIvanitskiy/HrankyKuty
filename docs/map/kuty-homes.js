@@ -564,6 +564,8 @@ globalThis.KutyHomes=(()=>{
   const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[165,100,82],806:[179,92,70],551:[134,124,120],891:[96,112,116],386:[68,91,101]}
   for(const [id,rgb] of Object.entries(colors))data.roofRGB[id]=rgb
   data.localFloors[464]=2
+  data.localFloors[386]=1
+  data.observations[386]=[data.observations[386],'Один поверх і мансарда. Півкруглий ґанок із балконом над входом.'].filter(Boolean).join(' • ')
   // Bring the existing ridge to the street edge. Preserve the rear wings.
   const wing=data.wings[551]
   if(wing?.[0]===10&&wing[1].length===18){
@@ -608,7 +610,55 @@ globalThis.KutyHomes=(()=>{
    band(.48,1.44,.197,top+.19,top+.27,slate)
    return false
   }
-  // White attic bay and projecting balcony on the two rear houses.
+  // 39129. The balcony is the canopy over the rounded entry.
+  if(index===386){
+   const p=(x,z)=>at(.5+x/distance,z),stone=[.67,.64,.6],h=top-.08
+   const arc=(radius,j)=>p(radius*Math.sin(j*PI/16),radius*Math.cos(j*PI/16))
+   function slab(radius,y,k,c){
+    for(let j=-8;j<8;j++){
+     const a=arc(radius,j),b=arc(radius,j+1)
+     face(a,b,y,k,c,.83+.12*cos(j*PI/16))
+     for(const u of [p(0,0),a,b])point(u,k,c,1)
+     for(const u of [p(0,0),b,a])point(u,y,c,.56)
+    }
+   }
+   const sill=base+.46
+   for(let j=2;j>=0;j--)slab(1.91+j*.29,j===2?bottom:sill-(j+1)*.15,sill-j*.15,j?stone:pale)
+   for(const s of [-1,1]){
+    const foot=p(s*1.36,1.03)
+    post(foot,.126,sill,h-.18,pale)
+    post(foot,.18,sill,sill+.24,stone)
+    post(foot,.17,h-.36,h-.18,pale)
+    pane(.5+s*.29,base+1.24,.73,1.41)
+   }
+   opening('door',.5,.62,sill,sill+2.22)
+   band(.5,.65,.12,sill,sill+2.25,slate)
+   band(.5,.55,.15,sill,sill+2.16,[.24,.169,.136])
+   band(.5,.38,.16,sill+.97,sill+2,glass)
+   finishOpening()
+   slab(1.94,h-.19,h,pale)
+   for(let j=-8;j<8;j++){
+    const a=arc(1.86,j),b=arc(1.86,j+1)
+    post(a,.022,h,h+.93,slate)
+    for(const y of [.14,.51,.91])solid(a,b,.025,h+y,h+y+.044,slate)
+   }
+   post(arc(1.86,8),.022,h,h+.93,slate)
+   // Gabled dormer with glazed double doors onto the balcony.
+   band(.5,1.42,.29,h,h+2.22,pale)
+   for(const x of [-1.42,1.42,0])point(p(x,.29),h+(x?2.22:3.22),pale,l)
+   for(const s of [-1,1]){
+    face(p(s*1.42,.29),p(s*1.42,-2.2),h,h+2.22,pale,.77)
+    for(const [x,z] of [[1,.48],[0,.48],[1,-2.35],[1,-2.35],[0,.48],[0,-3.3]])
+     point(p(s*x*1.55,z),h+(x?2.16:3.28),roof,s<0?.84:1.07)
+   }
+   opening('door',.5,.88,h,h+2.14)
+   band(.5,.88,.32,h,h+2.14,pale)
+   band(.5,.8,.35,h+.09,h+2.06,glass)
+   band(.5,.04,.37,h,h+2.13,pale)
+   finishOpening()
+   return true
+  }
+  // White attic bay and projecting balcony on 464.
   const h=top-.14,r=1.32/distance
   solid(at(.5-r,.59),at(.5+r,.59),.68,h-.14,h,pale)
   band(.5,1.32,.24,h,h+1.6,pale)
