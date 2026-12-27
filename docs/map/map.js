@@ -10417,13 +10417,26 @@ showStage('Малюємо перший кадр…')
 const streetButton=ui('street'),stickPad=ui('joystick'),held=new Set()
 let strolling=false,streetScene=null,streetWalls=null,lookId=null,stickId=null
 let stickRight=0,stickForward=0,turnX=0,turnY=0,stepClock=0,stride=0
+const runButton=ui('runStreet')
+let runToggle=false
+function running(){return runToggle||held.has('ShiftLeft')||held.has('ShiftRight')}
+function showRun(){runButton.setAttribute('aria-pressed',String(running()))}
+runButton.onclick=()=>{
+ if(!strolling)return
+ runToggle=!runToggle
+ showRun()
+}
 function clearStick(){
  stickId=null;stickRight=stickForward=0;stickPad.firstElementChild.style.transform=''
 }
-function stopStreet(){clearStick();lookId=null;held.clear()}
+function stopStreet(){
+ clearStick();lookId=null;held.clear();runToggle=false;showRun()
+}
 window.addEventListener('blur',stopStreet)
 document.addEventListener('visibilitychange',stopStreet)
-window.addEventListener('keyup',e=>held.delete(e.code))
+window.addEventListener('keyup',e=>{
+ if(held.delete(e.code)&&e.key==='Shift')showRun()
+})
 function solid(x,z){
  const a=x-hx,b=z-hz
  if(abs(a)>1900||abs(b)>1600)return true
@@ -10506,11 +10519,16 @@ function stepOnFoot(){
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
- const k=dt*2.9/max(1,hypot(f,r)),a=X+k*(f*sin(bearing)+r*cos(bearing)),b=Z+k*(f*cos(bearing)-r*sin(bearing))
- if(!solid(a,Z))X=a
- if(!solid(X,b))Z=b
- const moving=hypot(f,r)>.04
- if(moving)stride+=dt*10
+ const fast=running(),speed=fast?5.8:2.9
+ const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
+ const k=dt*speed/(steps*max(1,hypot(f,r)))
+ const dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
+ for(let i=0;i<steps;i++){
+  if(!solid(X+dx,Z))X+=dx
+  if(!solid(X,Z+dz))Z+=dz
+ }
+ const distance=hypot(X-x,Z-z),moving=distance>.001
+ if(moving)stride+=distance*(fast?15:10)/speed
  const target=walkSurface(X,Z)+1.68+(moving?.032*sin(stride):0)
  Y=abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
 }
@@ -10921,6 +10939,7 @@ window.onkeydown=e=>{
  if(e.target===houseButton&&(e.key==='Enter'||e.key===' '))return
  if(strolling&&!ui('timeline').contains(e.target)){
   if(e.key==='Escape'){leaveStreet();return}
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight'){held.add(e.code);showRun();return}
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();held.add(e.code);return}
   return
  }
