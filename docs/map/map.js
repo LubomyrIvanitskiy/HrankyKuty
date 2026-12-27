@@ -3658,6 +3658,10 @@ function buildVillage(only=-1,source=false){
  const openings=[]
  // Keep the render buffers intact. Only the editor needs the ranges of
  // custom-built details that do not use the standard opening generator.
+ // Preserve the source colours used by the editor. Map lighting follows the sun,
+ // while the shadow displacement points in the opposite direction.
+ const light=only<0?sunPosition().slice(4):null
+ const wallLight=(x,z)=>.72+.30*max(0,light?x*light[0]+z*light[2]:-x*.84+z*.53)
  const fixtures=[]
  function detail(kind,wall,draw,key){
   if(only<0)return draw()
@@ -4757,7 +4761,7 @@ function buildVillage(only=-1,source=false){
   for(let i=0;i<outline.length;i++){
    const a=outline[i],b=outline[(i+1)%outline.length],distance=hypot(b[0]-a[0],b[1]-a[1])||1
    const ox=(b[1]-a[1])/distance,oz=(a[0]-b[0])/distance
-   const l=form ? .72+.30*max(0,-ox*.84+oz*.53):[.89,1,.79,.68][i]
+   const l=form ? wallLight(ox,oz):[.89,1,.79,.68][i]
    if(continuousRoof&&i===0)continue
    if(cityBlock)smallFace=false
    if(!utility&&type===0){
@@ -5645,7 +5649,7 @@ function buildVillage(only=-1,source=false){
     for(let j=0;j<tri.length;j+=3){
      const a=nodes[tri[j]],b=nodes[tri[j+1]],c=nodes[tri[j+2]]
      const side=style==='gable'&&j>=12
-     const dx=b[0]-a[0],dz=b[1]-a[1],l=.92+.19*(dz*sunX-dx*sunZ)/(hypot(dx,dz)||1)
+     const dx=b[0]-a[0],dz=b[1]-a[1],l=.92+.19*(light?dz*light[0]-dx*light[2]:dz*sunX-dx*sunZ)/(hypot(dx,dz)||1)
      for(const u of [a,b,c])point(u,top+.052+max(0,u[2]*.59+rise),side?walls:col,l)
     }
    }
@@ -5692,20 +5696,22 @@ function buildVillage(only=-1,source=false){
       }
       continue
      }
-     const light=.72+.30*max(0,((a[1]-b[1])*.84+(a[0]-b[0])*.53)/(hypot(a[1]-b[1],a[0]-b[0])||1))
-     for(const u of [a,b,c])v.push(u[0],top+.05+u[2]*scale,u[1],walls[0]*light,walls[1]*light,walls[2]*light,1.2)
+     const len=hypot(b[0]-a[0],b[1]-a[1])||1
+     const lit=light?wallLight((b[1]-a[1])/len,(a[0]-b[0])/len):.72+.30*max(0,((a[1]-b[1])*.84+(a[0]-b[0])*.53)/len)
+     for(const u of [a,b,c])v.push(u[0],top+.05+u[2]*scale,u[1],walls[0]*lit,walls[1]*lit,walls[2]*lit,1.2)
      continue
     }
     const nx=((b[1]-a[1])*(c[2]-a[2])-(b[2]-a[2])*(c[1]-a[1]))*scale
     const nz=((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]))*scale
     const ny=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
-    const l=.62+.61*max(0,(nx*sunX+ny+nz*sunZ)/hypot(1,sunX,sunZ)/(hypot(nx,ny,nz)||1))
+    const exposure=light?(ny<0?-1:1)*(nx*light[0]+ny*light[1]+nz*light[2]):(nx*sunX+ny+nz*sunZ)/hypot(1,sunX,sunZ)
+    const l=.62+.61*max(0,exposure/(hypot(nx,ny,nz)||1))
     if(type===2){
      const f=(ny<0?-.5:.5)/(hypot(nx,ny,nz)||1)
-     for(const u of [a,b,c])v.push(u[0],top+.05+u[2]*scale,u[1],.5-nx*f,.5+ny*f,.5-nz*f,4)
+     for(const u of [a,b,c])v.push(u[0],top+.05+u[2]*scale,u[1],.5+(light?nx:-nx)*f,.5+ny*f,.5+(light?nz:-nz)*f,4)
     }else{
      const f=(ny<0?-1:1)/(hypot(nx,ny,nz)||1)
-     const tag=64+Math.round(30*(1-nx*f))*64+Math.round(30*(1-nz*f))
+     const tag=64+Math.round(30*(1+(light?nx:-nx)*f))*64+Math.round(30*(1+(light?nz:-nz)*f))
      for(const u of [a,b,c])v.push(u[0],top+.05+u[2]*scale,u[1],roof[0]*l,roof[1]*l,roof[2]*l,tag)
     }
    }
@@ -8894,7 +8900,7 @@ function loop(now){
  engine.enableEffect(fx)
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
  const [,,daylight,warm,east,up,north]=sunPosition()
- if(!skyPanel.hidden)showHeading()
+ showHeading(F,R)
  fx.setFloat3(sunLoc,east,max(.001,up),north)
  fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
@@ -9551,7 +9557,6 @@ function togglePeriod(){
  clockBtn.setAttribute('aria-expanded',String(!periodBox.hidden))
 }
 function openClimate(open){
- if(open)showHeading()
  skyPanel.hidden=!open
  skyButton.setAttribute('aria-expanded',String(open))
 }
@@ -9568,15 +9573,23 @@ function compassLabel(degrees){
  const a=(Math.round(degrees)+360)%360
  return ['Пн','ПнСх','Сх','ПдСх','Пд','ПдЗх','Зх','ПнЗх'][Math.round(a/45)%8]+' '+a+'°'
 }
-function showHeading(){
- const label='Погляд '+compassLabel(bearing*180/Math.PI)
- if(ui('cameraBearing').textContent!==label)ui('cameraBearing').textContent=label
+let lastHeading=-1
+function showHeading(front,right){
+ // The same east/north basis as the projected satellite tiles. At nadir use screen right.
+ const yaw=hypot(front[0],front[2])>.01?Math.atan2(front[0],front[2]):Math.atan2(-right[2],right[0])
+ const angle=(Math.round(yaw*180/Math.PI)+360)%360
+ if(angle===lastHeading)return
+ lastHeading=angle
+ const label=compassLabel(angle)
+ ui('northNeedle').setAttribute('transform','rotate('+-angle+' 16 16)')
+ ui('viewDirection').textContent=label
+ ui('cameraBearing').textContent='Погляд '+label
+ ui('mapCompass').setAttribute('aria-label','Камера дивиться на '+label+'. Червона стрілка показує північ.')
 }
 function displayClimate(){
  const [az,el]=solarAngles(climate.season,climate.minutes)
  ui('solarDate').textContent=['20 березня','21 червня','23 вересня','21 грудня'][climate.season]+' · Київський час'
  ui('solarBearing').textContent=el<0?'Сонце за обрієм':'Сонце '+compassLabel(az)+' · ↑'+Math.round(el)+'°'
- showHeading()
  ui('skyEnabled').checked=climate.enabled
  for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
   b.setAttribute('aria-pressed',String(+b.dataset[key]===climate[key]))

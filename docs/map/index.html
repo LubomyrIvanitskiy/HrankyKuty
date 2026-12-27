@@ -21,6 +21,9 @@ small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
 body:not(.ready) #timeline,#timeline [hidden]{display:none}
+#mapCompass{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border-radius:20px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 2px 7px #071b2638;pointer-events:none;font:600 12px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
+#mapCompass svg{width:27px;height:27px}
+#timeline:has(#climate:not([hidden])) #mapCompass{display:none}
 #timeline button{display:grid;place-items:center;width:46px;height:46px;flex:none;border:0;background:none;color:inherit;border-radius:50%;cursor:pointer;padding:0}
 #timeline button:disabled{opacity:.35}
 #timeline button:active{background:#ffffff22}
@@ -143,7 +146,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata33"></script><script defer src="plan-bridge.js?v=hata33"></script><script type="module" src="publication.js?v=family29"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="map.js?v=grp1"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=hata33"></script><script defer src="plan-bridge.js?v=hata33"></script><script type="module" src="publication.js?v=family29"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="map.js?v=compass1"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -158,6 +161,11 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <p>На пам’ять про скасування панщини за цісаря Фердинанда. Обриси літер відтворено з відеокадру.</p>
 <button id="closeStone">Закрити</button></dialog>
 <div id="timeline">
+<div id="mapCompass" role="img" aria-label="Компас">
+<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#10252f" stroke="#b6cece"/>
+<path d="M1 16h3m24 0h3M16 1v3m0 24v3" stroke="#b6cece" stroke-width="1.5"/>
+<g id="northNeedle"><path fill="#ff675b" d="M16 2l5 14H11Z"/><path fill="#edf5ef" d="M16 30l5-14H11Z"/><circle cx="16" cy="16" r="2" fill="#12333d"/></g></svg>
+<span id="viewDirection"></span></div>
 <button id="sunBtn" aria-label="Пора року, час доби й погода" aria-expanded="false" aria-controls="climate">
 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
 </button>
