@@ -3349,14 +3349,16 @@ ui('doorAuto').onclick=()=>{chosenDoor=null;planDoor()}
 let cardLens=null,cardTap=null,cardId=-1,cardResume=false,directEditor=false,cardEpoch=0
 let selectedSite=null
 const shells=[],cardURLs=[]
+// At 100% present the renderer draws modern shells even on an older date.
+function houseYear(){return +overlay.value===0?0:sceneYear(slot())}
 function houseHit(px,py,anchor){
- if(sceneYear(slot())&&+overlay.value===0)return -1
+ const year=houseYear()
  if(!cardLens)return -1
  const {F,R,B,lx,ly}=cardLens
  const [dx,dy,dz]=F.map((v,k)=>v+px*R[k]/lx+(py-cardLens.shift)*B[k]/ly)
  const x=X-hx,y=Y,z=Z-hz
  let best=3500,id=-1
- for(const house of (!sceneYear(slot())?shells:epochs.get(sceneYear(slot()))?.details||[])){
+ for(const house of (!year?shells:epochs.get(year)?.details||[])){
   if(!house)continue
   const {cx,cz,r,index}=house
   if(abs((cx-x)*dz-(cz-z)*dx)>r*hypot(dx,dz))continue
@@ -3392,8 +3394,13 @@ function closeCard(){card.close();endCard()}
 ui('closeCard').onclick=closeCard
 card.oncancel=e=>{e.preventDefault();closeCard()}
 function finishBuilder(){ui('builder').hidden=true;leaveEditor();if(directEditor){if(expanded)pick=shells[cardId]?.center||pick;endCard()}}
-ui('cardModel').onclick=()=>{const id=cardSite;const church=cardId===185;closeCard();if(church)window.location.href='church.html?v=26';else openEditor(id)}
-ui('houseInfo').onclick=()=>{if(selectedSite&&selectedSite.time===eraTime)openHouse(selectedSite.church?185:selectedSite.id)}
+ui('cardModel').onclick=()=>{
+ const id=cardSite,church=cardId===185,year=typeof cardId==='number'?0:sceneYear(slot())
+ closeCard()
+ if(church)window.location.href='church.html?v=26'
+ else openEditor(id,year)
+}
+ui('houseInfo').onclick=()=>{if(selectedSite&&selectedSite.time===eraTime)openHouse(selectedSite.church?185:selectedSite.id,!selectedSite.year)}
 card.addEventListener('keydown',e=>e.stopPropagation())
 let journal
 function journalOp(mode,operation){
@@ -3713,8 +3720,8 @@ function showBuildingTime(box,key,plan){
  }
  cardNode(section,'p','Коди за картою умовні. Відомі дати й зв’язки можна уточнити в редакторі хати.')
 }
-function openHouse(i,forceChurch=false){
- const old=!!sceneYear(slot())&&!forceChurch&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(sceneYear(slot()))?.details:shells
+function openHouse(i,forceModern=false){
+ const old=!!sceneYear(slot())&&!forceModern&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(sceneYear(slot()))?.details:shells
  const h=houses?.[i]||(!old&&i===185?{center:[226,156]}:null)
  if(!h)return
  clearHouseSelection()
@@ -7998,19 +8005,28 @@ function gesture(){
 
 
 
+function canPickHouse(){
+ // Backgrounding the tab pauses simulation, but the visible roofs are still selectable.
+ return browse&&!walk&&!strolling&&!expanded&&!waiting&&!hit&&!comparing&&panel.hidden&&
+  !help.open&&!Huts.dialog.open&&!editCamera&&!window.PlanBridge?.active&&!card.open
+}
 view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
  else{mapDragged=true;cardTap=null}
- cardTap=!walk?.car&&!walk?.free&&e.currentTarget===view&&panel.hidden&&!strolling&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!expanded&&!waiting&&!paused&&!help.open&&!hit?{id:e.pointerId,x:e.clientX,y:e.clientY}:null
- if(cardTap&&!browse)view.setPointerCapture(e.pointerId)
+ cardTap=canPickHouse()&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!e.shiftKey?
+  {id:e.pointerId,x:e.clientX,y:e.clientY,limit:e.pointerType==='touch'?10:5,time:eraTime,year:houseYear()}:null
  const orbit=!!editCamera||e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
  if(!canMoveMap()||fingers.size>=2||(e.button>0&&!orbit))return
  e.preventDefault();(e.currentTarget||view).setPointerCapture(e.pointerId)
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,orbit})
 }
 view.onpointermove=e=>{
- if(cardTap&&hypot(e.clientX-cardTap.x,e.clientY-cardTap.y)>8)cardTap=null
+ if(cardTap&&e.pointerId===cardTap.id){
+  // Don't move the camera underneath a finger during a tap.
+  if(hypot(e.clientX-cardTap.x,e.clientY-cardTap.y)<=cardTap.limit)return
+  cardTap=null;mapDragged=true
+ }
  if(!canMoveMap()||!fingers.has(e.pointerId))return
  if(fingerStart&&hypot(e.clientX-fingerStart[0],e.clientY-fingerStart[1])>6){mapDragged=true;cardTap=null}
  const pointer=fingers.get(e.pointerId)
@@ -8060,14 +8076,15 @@ view.onpointercancel=view.onlostpointercapture=e=>{fingers.delete(e.pointerId);c
 view.onpointerup=e=>{
  const tap=cardTap
  fingers.delete(e.pointerId);cardTap=null
- if(!tap||tap.id!==e.pointerId||mapDragged||hypot(tap.x-e.clientX,tap.y-e.clientY)>7)return
+ if(!tap||tap.id!==e.pointerId||mapDragged||hypot(tap.x-e.clientX,tap.y-e.clientY)>tap.limit)return
+ if(!canPickHouse()||eraTime!==tap.time||houseYear()!==tap.year)return
  const r=view.getBoundingClientRect()
  const anchor=[]
- const pickAt=(dx,dy)=>houseHit(2*(e.clientX+dx-r.left)/r.width-1,1-2*(e.clientY+dy-r.top)/r.height,anchor)
+ const pickAt=(dx,dy)=>houseHit(2*(tap.x+dx-r.left)/r.width-1,1-2*(tap.y+dy-r.top)/r.height,anchor)
  let id=pickAt(0,0)
  // A fingertip can land a few CSS pixels outside a tiny roof.
  if(id<0&&e.pointerType==='touch'){
-  for(const [dx,dy] of [[0,3],[0,-3],[3,0],[-3,0]]){
+  for(const [dx,dy] of [[0,3],[0,-3],[3,0],[-3,0],[4,4],[-4,4],[4,-4],[-4,-4]]){
    id=pickAt(dx,dy)
    if(id>=0)break
   }
@@ -10533,7 +10550,7 @@ slider.max=periods.length-1
 const presentMix=ui('presentMix')
 function mixPresent(){
  const percent=+presentMix.value
- if(percent===100&&selectedSite)clearHouseSelection()
+ if(selectedSite&&(percent===100)!==(+overlay.value===0))clearHouseSelection()
  overlay.value=100-percent
  ui('presentShare').textContent=percent===100?'Сьогодні':percent+'%'
  presentMix.setAttribute('aria-valuetext',percent+'% сьогодення')
@@ -10742,7 +10759,7 @@ function clearHouseSelection(){
 }
 function positionHouse(){
  if(!selectedSite)return
- if(selectedSite.time!==eraTime||strolling)return clearHouseSelection()
+ if(selectedSite.time!==eraTime||selectedSite.year!==houseYear()||strolling||walk)return clearHouseSelection()
  const {F,R,B,lx,ly,shift}=cardLens
  const [x,y,z]=selectedSite.anchor
  const project=v=>(x+hx-X)*v[0]+(y-Y)*v[1]+(z+hz-Z)*v[2]
@@ -10764,26 +10781,26 @@ function positionHouse(){
 function selectHouse(id,anchor){
  clearHouseSelection()
  if(id<0||anchor.length!==3)return
- const church=!sceneYear(slot())?id===185:!!epochs.get(sceneYear(slot()))?.details[id]?.construction
- selectedSite={id,anchor,church,time:eraTime};choosing=true
+ const year=houseYear(),church=!year?id===185:!!epochs.get(year)?.details[id]?.construction
+ selectedSite={id,anchor,church,year,time:eraTime};choosing=true
  ui('houseInfo').hidden=ui('housePin').hidden=false
  if(church){
   const door=ui('churchDoor')
-  door.hidden=false;door.textContent=eraTime===today?'Увійти в церкву →':'Фото будівництва'
-  door.onclick=eraTime===today?null:e=>{e.preventDefault();openHouse(185)}
+  door.hidden=false;door.textContent=!year?'Увійти в церкву →':'Фото будівництва'
+  door.onclick=!year?null:e=>{e.preventDefault();openHouse(185)}
  }
  else{
-  const label=!sceneYear(slot())?'Хата №'+(id+1):'Хата · '+dateNames[slot()]
-  houseButton.querySelector('span').textContent=label
+  const label=!year?'Хата №'+(id+1):'Хата · '+dateNames[slot()]
+  houseButton.querySelector('span').textContent=innerWidth<360?'Редагувати хату':'Редагувати · '+label
   houseButton.setAttribute('aria-label','Редагувати · '+label)
   houseButton.hidden=false
  }
  positionHouse()
 }
 houseButton.onclick=()=>{
- if(!selectedSite||selectedSite.time!==eraTime||selectedSite.church)return
+ if(!selectedSite||!canPickHouse()||selectedSite.time!==eraTime||selectedSite.year!==houseYear()||selectedSite.church)return
  if(!window.PlanBridge||!window.HouseModel)return houseTip('Планувальник не завантажився. Оновіть карту.')
- openEditor(selectedSite.id)
+ openEditor(selectedSite.id,selectedSite.year)
 }
 function houseOutline(id){
  const f=village.forms?.[id]
@@ -10806,8 +10823,8 @@ function openCottage(id){
   houseTip(plan?'Збережено для '+year+' року в цьому браузері.':'Локальні зміни прибрано.')
  },key)
 }
-function openEditor(id){
- if(sceneYear(slot()))return openCottage(id)
+function openEditor(id,year){
+ if(year)return openCottage(id)
  if(id===185){window.location.href='church.html';return}
  const shell=shells[id]
  if(!shell)return houseTip('Торкніться ближче до середини даху.',true)
