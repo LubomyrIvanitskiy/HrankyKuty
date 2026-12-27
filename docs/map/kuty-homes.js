@@ -39,7 +39,7 @@ globalThis.KutyHomes=(()=>{
   const skew=(a*dx+b*dz)/(a*dz-b*dx)
   const {len:L,u,w,quad,tri,bar,box}=frame(p[0],p[1],base,v,skew)
   const H=stable?2.84:barn?3.36:cottage?3.58:big?5.05:neighbor?3.86:2.86,S=stable?.34:barn?.24:cottage?.56:big?1.16:neighbor?.52:-.15,D=(a*dz-b*dx)/L
-  const plaster=stable?[.566,.379,.273]:barn?[.705,.683,.625]:cottage?[.625,.608,.584]:big?[.906,.906,.916]:neighbor?[.727,.689,.638]:[.824,.799,.738],roof=stable?[.306,.279,.248]:barn?[.476,.306,.225]:cottage?[.355,.345,.348]:big?[.29,.286,.30]:neighbor?[.37,.272,.236]:[.263,.242,.222]
+  const plaster=stable?[.566,.379,.273]:barn?[.705,.683,.625]:cottage?[.625,.608,.584]:big?[.906,.906,.916]:neighbor?[.791,.61,.517]:[.824,.799,.738],roof=stable?[.306,.279,.248]:barn?[.476,.306,.225]:cottage?[.355,.345,.348]:big?[.29,.286,.30]:neighbor?[.709,.439,.348]:[.263,.242,.222]
   const front=light(w,-u)
   // Trace the actual survey polygon, including the stepped garden-side return of No. 585.
   const local=p.map(([x,z])=>[(x-p[0][0])*u+(z-p[0][1])*w,(z-p[0][1])*u-(x-p[0][0])*w])
@@ -119,8 +119,9 @@ globalThis.KutyHomes=(()=>{
    }
    if(cottage){
     if(i===1){
-     windowAt(len*.24,-.1,1.02,2.36,true)
-     for(const t of [.51,.805])windowAt(len*t,.94,1.51,1.47)
+     windowAt(len*.5,.08,1.02,2.36,true)
+     for(const t of [.174,.826])windowAt(len*t,.94,1.51,1.47)
+     grayPorch(p[1],p[2],base,bottom,v,near)
     }
     if(i===0)windowAt(len*.77,.94,1.32,1.47)
     return
@@ -128,10 +129,10 @@ globalThis.KutyHomes=(()=>{
    if(neighbor){
     if(i===0)for(const t of [.37,.61])windowAt(len*t,.81,1.07,1.94)
     if(i===1){
-     for(const t of [.19,.46])windowAt(len*t,.88,1.38,1.54)
+     for(const t of [.19,.81])windowAt(len*t,.88,1.38,1.54)
      windowAt(len*entrance,-.23,1.14,2.49,true)
      plane(0,len,H-.15,H-.04,.17,shade(white,.8),near)
-     for(let j=1;j<=3;j++)box(L+.16*j,len*entrance,.094,.77,-.94,-.21-.135*j,stone,near)
+     glassPorch(p[1],p[2],base,bottom,v,near)
     }
     return
    }
@@ -139,7 +140,7 @@ globalThis.KutyHomes=(()=>{
    if(!big&&i===3)for(const t of [.28,.72])windowAt(len*t,.51,1.18,1.45)
   }
   for(let i=0;i<p.length;i++)wall(i)
-  const M=L/2,R=stable?1.73:barn?2.36:cottage?3.04:big?4.25:neighbor?3.23:2.43,hip=big?2.2:neighbor?1.18:0,over=big?.57:.36
+  const M=L/2,R=stable?1.73:barn?2.36:cottage?3.04:big?4.25:neighbor?2.71:2.43,hip=big?2.2:neighbor?1.18:0,over=big?.57:.36
   const peak=H+R,y=x=>peak-Math.abs(x-M)*R/M
   for(const d of [0,D]){
    const c=shade(big?plaster:felt,d? .77:front)
@@ -194,6 +195,33 @@ globalThis.KutyHomes=(()=>{
    quad([x-.32,H+.025,d-.2],[x-.32,H+.025,D+.29],[.12,H+.44,D+.29],[.12,H+.44,d-.2],roof,v,2)
    quad([x,H,d],[x,H,D],[x,H+.1,D],[x,H+.1,d],felt)
    for(const z of [d,D])quad([x,H,z],[0,H,z],[0,H+.44,z],[x,H+.09,z],felt)
+  }
+ }
+ // 39145. The existing approach passes the left end of the glazed porch.
+ function grayPorch(a,b,base,bottom,v,near){
+  const {len,box,quad}=frame(a,b,base,v)
+  const c=len/2,left=c-1.4,right=c+1.4
+  const frost=[.79,.803,.809],glass=[.242,.293,.332],slate=[.343,.348,.363]
+  box(c,-.72,1.4,.72,bottom-base,.06,stone)
+  box(c,-.72,1.4,.72,.06,2.76,frost)
+  box(c,-1.48,1.28,.045,1.02,2.61,glass)
+  for(let j=-2;j<=2;j++)box(c+j*.63,-1.54,.034,.029,.99,2.64,white)
+  for(const y of [1,2.23,2.63])box(c,-1.54,1.31,.031,y-.035,y+.035,white)
+  box(c,-1.52,1.37,.12,.91,.98,frost,near)
+  box(right+.018,-.72,.022,.55,1.02,2.61,glass)
+  box(right+.05,-.72,.02,.03,1,2.63,white)
+  box(left-.026,-.72,.03,.55,.06,2.44,white)
+  box(left-.063,-.72,.018,.48,.09,2.38,felt)
+  box(left-.092,-.72,.014,.39,1.05,2.27,glass)
+  for(let j=0;j<6;j++)box(left-.14-j*.28,-.72,.14,.7,bottom-base,.06-j*.18,[.59,.57,.54])
+  const sheet=(x,z,h=0)=>[c+x,3.23+.25*z+h,z]
+  const A=sheet(-1.57,0),B=sheet(1.57,0),C=sheet(1.57,-1.7),D=sheet(-1.57,-1.7)
+  quad(A,B,C,D,slate,v,2)
+  quad(D,C,sheet(1.57,-1.7,-.12),sheet(-1.57,-1.7,-.12),white)
+  for(const x of [-1.4,1.4])quad(sheet(x,0),sheet(x,-1.44),[c+x,2.75,-1.44],[c+x,2.75,0],frost)
+  for(let j=-3;j<=3;j++){
+   const x=j*.45
+   quad(sheet(x,0,.016),sheet(x+.026,0,.016),sheet(x+.026,-1.7,.016),sheet(x,-1.7,.016),stone,near,2)
   }
  }
  // 00:26–00:31. The garage lines up with the left window, one gate span
@@ -599,22 +627,52 @@ globalThis.KutyHomes=(()=>{
    }
   }
  }
- // Wall 0 faces the road. Keep the doorway at the same fraction of that wall.
- const entrance=.826
+ // 39145. Glazed porch on the long elevation, entry from the right.
+ const entrance=.5,porchRadius=1.73,porchDepth=1.68
+ function glassPorch(a,b,base,bottom,v,near){
+  const {len,box,quad,bar}=frame(a,b,base,v)
+  const m=len*entrance,r=porchRadius,d=porchDepth,f=m+r
+  const wood=[.437,.277,.217],panel=[.702,.493,.407],glass=[.312,.361,.392]
+  box(m,-d/2,r,d/2,bottom-base,.13,stone)
+  box(m,-d/2,r,d/2,.13,.93,panel)
+  box(m,-d/2,r,d/2,.93,2.52,glass)
+  for(const h of [.23,.45,.67,.89,2.14,2.5])
+   box(m,-d/2,r+.025,d/2+.024,h,h+.061,wood)
+  for(let i=0;i<=5;i++)box(m-r+2*r*i/5,-d,.041,.037,.9,2.57,wood)
+  for(const z of [-d,-d/2,0])box(m-r,z,.04,.041,.9,2.56,wood)
+  box(f+.03,-d/2,.051,.56,.12,2.44,wood)
+  box(f+.088,-d/2,.014,.447,.99,2.31,glass)
+  box(f+.12,-d/2+.38,.035,.043,.92,1.02,iron,near)
+  for(let i=0;i<4;i++)box(f+.22+i*.29,-d/2,.146,.67,bottom-base,.13-.17*i,stone)
+  // Shallow sheet-metal slope tucked under the existing eave.
+  const pt=(x,z)=>[m+x,3.22+.29*z,z]
+  const e=r+.21,k=-d-.21
+  quad(pt(-e,0),pt(e,0),pt(e,k),pt(-e,k),[.49,.49,.487],v,2)
+  for(let i=0;i<=8;i++)bar(pt(-e+i*e/4,0),pt(-e+i*e/4,k),.018,stone,near)
+  box(m,k,e,.045,2.55,2.69,wood)
+  for(const x of [-r,r])quad(pt(x,0),pt(x,-d),[m+x,2.52,-d],[m+x,2.52,0],panel)
+  quad(pt(-r,-d),pt(r,-d),[f,2.52,-d],[m-r,2.52,-d],panel)
+ }
+ let grayApproach
  let doorstep
  function rectangle(data,pitchedRoof){
   // Keep all four original hranky.json corners, reversing only the winding
   // for the facade and roof builder. The gate does not determine the footprint.
   const [a,b,c,d]=data.houses[925][0]
   const outline=[a,d,c,b].map(([x,z])=>[x,z,0])
-  const x=a[0]+(d[0]-a[0])*entrance-start[0],z=a[1]+(d[1]-a[1])*entrance-start[1]
-  doorstep=[x*u+z*w,z*u-x*w]
+  const front=frame(a,d,0),side=front.len*entrance+porchRadius
+  doorstep=[front.pos(side,-porchDepth/2),front.pos(side+1.64,-porchDepth/2),
+   front.pos(side+1.64,-2.64),front.pos(side-.17,-2.94)]
   const [,nodes,faces]=pitchedRoof([4,outline],1,'half')
   data.forms[925]=[4,[...outline,...nodes.slice(4)],faces.map(i=>i<4?(i+1)%4:i)]
   // Use the same ridge direction in the overview and the street mesh.
   for(const id of [553,790,262]){
    const form=data.forms[id]
    if(!form||form[0]!==4)continue
+   if(id===553){
+    const {pos,len}=frame(form[1][0],form[1][1],0)
+    grayApproach=[pos(len/2-1.4,-.72),pos(len/2-3.48,-.72),pos(len/2-3.48,-2.4)]
+   }
    const axis=id===262?1:0
    const [,nodes,faces]=pitchedRoof(form,axis,'gable')
    data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
@@ -1125,6 +1183,7 @@ globalThis.KutyHomes=(()=>{
  }
 
  function panorama(data){
+  data.roofRGB[925]=[181,112,89]
   westData(data)
   yellowData(data)
   middleData(data)
@@ -1160,6 +1219,11 @@ globalThis.KutyHomes=(()=>{
    }
    return pts
   }
+  if(grayApproach&&courts?.doors?.[553]===0&&courts.offsets[553]===.24){
+   const pad=courts.pads[courts.footways[553]]
+   courts.offsets[553]=.5
+   if(pad)pad[2]=yardStrip([...grayApproach,[138.58,-105.73],[135.7365,-107.071]].map(p=>[...p,.98]))
+  }
   // Match the two leaves at the verge, narrowing to the existing stall door.
   const stablePad=courts?.pads?.[courts.footways?.[262]]
   if(stablePad){
@@ -1182,7 +1246,7 @@ globalThis.KutyHomes=(()=>{
    courts.doors[925]=0
    courts.offsets[925]=entrance
    const pad=id=>courts.pads[courts.footways[id]]
-   if(pad(925)&&doorstep)pad(925)[2]=path([doorstep,[entry,curb]],.6)
+   if(pad(925)&&doorstep)pad(925)[2]=yardStrip([...doorstep,at(entry,curb)].map(p=>[...p,.98]))
    if(pad(684))pad(684)[2]=path([[16.1,12.9],[15.4,9.25],[12.65,9.25],[12.65,-1.46],[entry,-1.46]],.43)
   }
   if(!streets)return

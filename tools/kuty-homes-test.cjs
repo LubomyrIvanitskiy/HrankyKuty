@@ -129,10 +129,16 @@ assert.equal(frontDoor.wall,access.doors[925])
 assert.equal(frontDoor.t,access.offsets[925])
 for(const [x,z] of original)assert.ok(shell.some((v,i)=>i%7===0&&hypot(v-x,shell[i+2]-z)<1e-6))
 const walk=access.pads[0][2]
+function sideEntry([a,b],walk,along,out){
+ const len=hypot(b[0]-a[0],b[1]-a[1]),u=(b[0]-a[0])/len,w=(b[1]-a[1])/len
+ const x=(walk[0][0]+walk[1][0]-a[0]-b[0])/2,z=(walk[0][1]+walk[1][1]-a[1]-b[1])/2
+ assert.ok(Math.abs(x*u+z*w-along)<1e-6)
+ assert.ok(Math.abs(x*w-z*u-out)<1e-6)
+}
+assert.equal(frontDoor.t,.5)
+sideEntry(points,walk,1.73,.84)
 for(const j of [0,1]){
- const door=points[0][j]+frontDoor.t*(points[1][j]-points[0][j])
- assert.ok(Math.abs((walk[0][j]+walk[2][j])/2-door)<1e-6)
- assert.ok(Math.abs((walk.at(-5)[j]+walk.at(-1)[j]-darkGate[0][j]-darkGate[1][j])/2)<1e-6)
+ assert.ok(Math.abs((walk.at(-4)[j]+walk.at(-1)[j]-darkGate[0][j]-darkGate[1][j])/2)<1e-6)
 }
 // The path to the rear yard must stay outside all four walls.
 for(const [x,z] of access.pads[1][2])assert.ok(original.some(([a,b],i)=>{
@@ -156,6 +162,10 @@ for(const id of [553,790]){
  for(const [x,z] of corners)assert.ok(shell.some((p,i)=>i%7===0&&hypot(p-x,shell[i+2]-z)<1e-6))
  if(id===553)assert.equal(openings.filter(o=>o.wall===0&&o.kind==='window').length,2)
 }
+const grayAccess={doors:{553:0},offsets:{553:.24},footways:{553:0},pads:[[3,0,[]]]}
+KutyHomes.align(null,grayAccess)
+assert.equal(grayAccess.offsets[553],.5)
+sideEntry(nextForms[553][1],grayAccess.pads[0][2],-1.4,.72)
 const next={gates:[[[108.851,-77.916],[111.318,-80.592]],[[126.102,-96.623],[128.57,-99.299]],[[134.503,-105.733],[136.97,-108.409]]],
  fronts:[[[129.22,-100.004],[130.083,-100.94]],[[134.503,-105.733],[130.245,-101.116]],[[136.97,-108.409],[140.058,-111.757]]],aprons:[]}
 KutyHomes.align(next,null)
