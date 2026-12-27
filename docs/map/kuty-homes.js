@@ -30,7 +30,7 @@ globalThis.KutyHomes=(()=>{
   return {len,u,w,pos,quad,tri,bar,box}
  }
  function house(index,p,base,bottom,v,near,light,openings){
-  const big=index===740,neighbor=index===925,cottage=index===553,barn=index===790,rotate=neighbor||cottage||barn
+  const stable=index===262,big=index===740,neighbor=index===925,cottage=index===553,barn=index===790,rotate=neighbor||cottage||barn
   // Model from the gable visible behind the thuja row. Keep the editor's
   // survey wall order (road first), even though the gable is wall 3.
   if(rotate)p=[p[3],p[0],p[1],p[2]]
@@ -38,8 +38,8 @@ globalThis.KutyHomes=(()=>{
   const a=p[1][0]-p[0][0],b=p[1][1]-p[0][1],dx=p[2][0]-p[1][0],dz=p[2][1]-p[1][1]
   const skew=(a*dx+b*dz)/(a*dz-b*dx)
   const {len:L,u,w,quad,tri,bar,box}=frame(p[0],p[1],base,v,skew)
-  const H=barn?3.36:cottage?3.58:big?5.05:neighbor?3.86:2.86,S=barn?.24:cottage?.56:big?1.16:neighbor?.52:-.15,D=(a*dz-b*dx)/L
-  const plaster=barn?[.705,.683,.625]:cottage?[.625,.608,.584]:big?[.906,.906,.916]:neighbor?[.727,.689,.638]:[.824,.799,.738],roof=barn?[.476,.306,.225]:cottage?[.355,.345,.348]:big?[.29,.286,.30]:neighbor?[.37,.272,.236]:[.263,.242,.222]
+  const H=stable?2.84:barn?3.36:cottage?3.58:big?5.05:neighbor?3.86:2.86,S=stable?.34:barn?.24:cottage?.56:big?1.16:neighbor?.52:-.15,D=(a*dz-b*dx)/L
+  const plaster=stable?[.566,.379,.273]:barn?[.705,.683,.625]:cottage?[.625,.608,.584]:big?[.906,.906,.916]:neighbor?[.727,.689,.638]:[.824,.799,.738],roof=stable?[.306,.279,.248]:barn?[.476,.306,.225]:cottage?[.355,.345,.348]:big?[.29,.286,.30]:neighbor?[.37,.272,.236]:[.263,.242,.222]
   const front=light(w,-u)
   // Trace the actual survey polygon, including the stepped garden-side return of No. 585.
   const local=p.map(([x,z])=>[(x-p[0][0])*u+(z-p[0][1])*w,(z-p[0][1])*u-(x-p[0][0])*w])
@@ -87,6 +87,20 @@ globalThis.KutyHomes=(()=>{
     windowAt(len-3.32,-.66,1.25,1.19)
    }
    // 00:37–41. The long side of the outbuilding overlooks the yard.
+   if(stable){
+    if(i===3){
+     // Yard elevation at 00:48. Timber below the eaves, small high openings.
+     plane(0,len,2.07,H,.028,shade(felt,l))
+     for(let j=0;j<60;j++)plane(len*j/60,len*(j+.96)/60,2.12,H,.049,shade([.295,.247,.198],l*(.94+.1*cos(j*1.7))),near)
+     for(const t of [.16,.32,.68,.84]){
+      const x=t*len
+      plane(x-.54,x+.54,1.68,2.27,.061,iron)
+      plane(x-.46,x+.46,1.74,2.19,.074,[.101,.098,.087])
+     }
+     windowAt(len*.5,-.14,1.68,2.19,true)
+    }
+    return
+   }
    if(barn){
     if(i===3){
      for(const t of [.235,.716]){
@@ -125,7 +139,7 @@ globalThis.KutyHomes=(()=>{
    if(!big&&i===3)for(const t of [.28,.72])windowAt(len*t,.51,1.18,1.45)
   }
   for(let i=0;i<p.length;i++)wall(i)
-  const M=L/2,R=barn?2.36:cottage?3.04:big?4.25:neighbor?3.23:2.43,hip=big?2.2:neighbor?1.18:0,over=big?.57:.36
+  const M=L/2,R=stable?1.73:barn?2.36:cottage?3.04:big?4.25:neighbor?3.23:2.43,hip=big?2.2:neighbor?1.18:0,over=big?.57:.36
   const peak=H+R,y=x=>peak-Math.abs(x-M)*R/M
   for(const d of [0,D]){
    const c=shade(big?plaster:felt,d? .77:front)
@@ -175,7 +189,7 @@ globalThis.KutyHomes=(()=>{
   }else if(cottage){
    box(M-.7,D*.64,.28,.25,peak-.88,peak+.48,stone)
    box(M-.7,D*.64,.33,.3,peak+.48,peak+.59,felt)
-  }else if(!rotate){
+  }else if(!rotate&&!stable){
    const [x,d]=local[4]
    quad([x-.32,H+.025,d-.2],[x-.32,H+.025,D+.29],[.12,H+.44,D+.29],[.12,H+.44,d-.2],roof,v,2)
    quad([x,H,d],[x,H,D],[x,H+.1,D],[x,H+.1,d],felt)
@@ -207,6 +221,9 @@ globalThis.KutyHomes=(()=>{
   return [29.1+span+(left[0]-29.1-span)*t,curb+(left[1]-curb)*ease(t)]
  })
  const well=at(39.7,5.1)
+ // 00:42–49. The green double gate follows the light gate around the bend.
+ const greenA=[150.708,-118.588],greenB=[153.65,-120.731],stoneEnd=[156.4,-122.73],ironEnd=[165.213,-128.889]
+ const bend=[145.633,-114.889]
  const orchardLine=[[limit,-9.98],[17.8,-10.12],[22,-9.94],[gateTo,-10.16],
   [27.4,-18.7],[29.1,-27.3],[22,-29.6],[15.4,-27.3],[13.3,-16.5],[limit,-9.98]]
  const spring=at(21.15,-20.6)
@@ -275,16 +292,18 @@ globalThis.KutyHomes=(()=>{
   const [,nodes,faces]=pitchedRoof([4,outline],1,'half')
   data.forms[925]=[4,[...outline,...nodes.slice(4)],faces.map(i=>i<4?(i+1)%4:i)]
   // Use the same ridge direction in the overview and the street mesh.
-  for(const id of [553,790]){
+  for(const id of [553,790,262]){
    const form=data.forms[id]
    if(!form||form[0]!==4)continue
-   data.forms[id]=pitchedRoof(form,0,'gable')
-   data.pitches[id]=[0,'gable',1]
+   const axis=id===262?1:0
+   const [,nodes,faces]=pitchedRoof(form,axis,'gable')
+   data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
+   data.pitches[id]=[axis,'gable',1]
   }
   data.pitches[925]=[1,'half',1]
   delete data.wings[925]
  }
- const extra=new WeakSet()
+ const extra=new WeakSet(),stableGates=new WeakSet()
  function hill(x,z){
   const a=x-start[0],b=z-start[1],t=u*a+w*b,d=u*b-w*a
   // Estimated from the five level runs. Keep the garage landing clear,
@@ -350,6 +369,13 @@ globalThis.KutyHomes=(()=>{
   line(streets.fronts,[[gateTo,curb],[29.1,curb]])
   line(streets.fronts,transition)
   line(streets.fronts,[right,last])
+  const greenGate=streets.gates.find(([[x,z]])=>x===greenA[0]&&z===greenA[1])
+  if(greenGate){
+   stableGates.add(greenGate[0])
+   streets.fronts=streets.fronts.filter(([[x,z]])=>!(x===150.708&&z===-118.588||x===147.522&&z===-116.266||x===153.65&&z===-120.731))
+   line(streets.fronts,[last,local(bend),local(greenA)])
+   line(streets.fronts,[local(greenB),local(stoneEnd),local(ironEnd)])
+  }
   line(streets.fronts,orchardLine)
   const index=streets.aprons.findIndex(p=>p[0][0]===116.4&&p[0][1]===-90.57)
   if(index>=0)streets.aprons[index]=path([[entry,-4.22],[entry,curb+.42]],(gateTo-gateFrom)/2-.12)
@@ -421,6 +447,105 @@ globalThis.KutyHomes=(()=>{
    bar(edge(i),[0,2.79,0],.027,cap)
   }
  }
+ // Positions estimated from the 10 m scale and neighbouring roof centres.
+ const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
+ function blockedYard(x,z){
+  if(hypot(x-well[0],z-well[1])<1.06||hypot(x-stableWell[0],z-stableWell[1])<1.07)return true
+  const dx=x-cellar[0],dz=z-cellar[1]
+  return Math.abs(.8*dx-.6*dz)<1.49&&Math.abs(.6*dx+.8*dz)<1.69
+ }
+ function stableYard(v,level){
+  const green=[.117,.248,.203],metal=[.172,.167,.147],limestone=[.649,.61,.543]
+  function fence(a,b,n,solid,masonry){
+   const {len,pos,box,quad,bar}=frame(a,b,0,v)
+   const point=(x,y)=>[x,level(pos(x,0))+y,0]
+   for(let j=0;j<=n;j++){
+    const x=len*j/n,y=point(x,0)[1]
+    if(masonry){
+     box(x,0,.153,.158,y-.24,y+1.79,limestone)
+     for(let k=1;k<8;k++)box(x,0,.158,.162,y+k*.22,y+k*.22+.014,stone)
+     box(x,0,.201,.201,y+1.79,y+1.88,stone)
+    }else box(x,0,.044,.044,y-.18,y+(solid?1.76:1.37),solid?green:metal)
+    if(!j)continue
+    const l=len*(j-1)/n
+    const sheet=(a,b,h,k,c)=>quad(point(a,h),point(b,h),point(b,k),point(a,k),c)
+    if(solid){
+     for(let k=0;k<14;k++)sheet(l+(x-l)*k/14,l+(x-l)*(k+1)/14,.056,1.73,shade(green,k%2?.94:1.03))
+     for(const h of [.09,1.71])bar(point(l,h),point(x,h),.034,shade(green,.74))
+    }else{
+     const h=masonry?1.59:1.25
+     if(masonry)sheet(l,x,-.29,.35,limestone)
+     for(const k of [masonry?.4:.21,h-.14])bar(point(l,k),point(x,k),.024,metal)
+     const count=Math.ceil((x-l)/.141)
+     for(let i=1;i<count;i++){
+      const t=l+(x-l)*i/count
+      sheet(t-.015,t+.015,masonry?.34:.09,h,metal)
+     }
+    }
+   }
+  }
+  fence(at(...last),bend,3,false,false)
+  fence(bend,greenA,2,true,false)
+  fence(greenA,greenB,2,true,false)
+  fence(greenB,stoneEnd,2,false,true)
+  // The stone piers stop at the previous plot. Thin, worn bars beyond.
+  {
+   const {pos,bar,quad,box,len}=frame(stoneEnd,ironEnd,0,v)
+   const rust=[.218,.177,.144]
+   const pt=(x,h)=>[x,level(pos(x,0))+h,0]
+   for(let j=0;j<4;j++){
+    const a=j*len/4,b=(j+1)*len/4,y=pt(b,0)[1]
+    box(b,0,.038,.038,y-.23,y+1.24+.055*sin(j*3),rust)
+    for(const h of [.22,.91])bar(pt(a,h),pt(b,h-.034),.022,metal)
+    for(let i=1;i<13;i++){
+     const x=a+(b-a)*i/13,t=x+.047*sin(42*x),h=1.08+.061*cos(x*12)
+     quad(pt(x-.012,.066),pt(x+.012,.066),pt(t+.012,h),pt(t-.012,h),shade(rust,.84+.16*sin(i)))
+    }
+   }
+  }
+  const brick=[.829,.812,.751],wood=[.322,.25,.18]
+  function yardFrame(p){return frame(p,[p[0]+.8,p[1]-.6],level(p),v)}
+  {
+   const {quad,tri,box,bar}=yardFrame(stableWell)
+   box(0,0,.61,.58,-.47,.83,brick)
+   box(0,0,.67,.64,.83,.92,stone)
+   box(0,0,.49,.48,.92,.94,iron)
+   for(const side of [-1,1]){
+    const x=side*.88
+    box(side*.58,0,.056,.065,.86,1.67,wood)
+    quad([x,1.16,-.82],[x,1.16,.82],[0,2.14,.82],[0,2.14,-.82],[.355,.343,.217])
+    bar([x,1.16,-.82],[x,1.16,.82],.043,wood)
+    const d=side*.74
+    tri([-.8,1.16,d],[.8,1.16,d],[0,2.1,d],wood)
+   }
+   bar([0,2.14,-.84],[0,2.14,.84],.043,metal)
+  }
+  {
+   const {quad,box}=yardFrame(cellar)
+   const mortar=[.591,.573,.519]
+   box(0,0,1.22,1.37,-.63,1.24,mortar)
+   // Stagger the joints on the exposed front and west return.
+   for(let j=0;j<9;j++){
+    const y=j*.16-.17
+    for(let k=0;k<9;k++){
+     const x=k*.36-(j%2)*.18
+     const c=shade(brick,.89+.06*cos(3*k+j))
+     for(const side of [false,true]){
+      const l=side?2.74:2.44,a=Math.max(0,x),b=Math.min(l,x+.348)
+      if(a>=b)continue
+      const p=(t,h)=>side?[-1.225,h,t-1.37]:[t-1.22,h,-1.375]
+      quad(p(a,y),p(b,y),p(b,y+.147),p(a,y+.147),side?shade(c,.83):c)
+     }
+    }
+   }
+   box(0,-1.41,.51,.037,-.28,1.22,wood)
+   for(let i=0;i<8;i++)box(-.42+.12*i,-1.46,.056,.016,-.24,1.15,shade(brick,.78+.04*sin(i)))
+   box(0,0,1.37,1.53,1.24,1.36,felt)
+   for(const s of [-1,1])quad([s*1.26,1.25,-.32],[s*1.26,1.25,1.45],[s*1.91,-.52,2.39],[s*1.64,-.52,-.72],[.32,.345,.204])
+   quad([-1.26,1.25,1.45],[1.26,1.25,1.45],[1.91,-.52,2.39],[-1.91,-.52,2.39],[.29,.32,.181])
+  }
+ }
+
  function roadside(v,level){
   drawSpring(v,level)
   stream(v,level)
@@ -614,5 +739,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {well,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()

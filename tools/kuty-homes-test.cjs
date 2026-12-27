@@ -172,3 +172,31 @@ const window=globalThis,abs=Math.abs,hx=0,hz=0,mx=1000,mz=1000,eraTime=1,atDate=
 assert.ok(blocked({walls:[]},...KutyHomes.well))
 assert.ok(!blocked({walls:[]},KutyHomes.well[0]+2,KutyHomes.well[1]))
 console.log('Next courtyard: original corners, continuous fence and well collision OK')
+// 00:42–49. The last masonry post belongs to the green gate, before the well.
+const stable=[[163.9,-125,0],[168,-127,0],[174.7,-114.3,0],[170.6,-112.2,0]]
+village.forms[262]=[4,stable]
+KutyHomes.rectangle(village,pitched)
+const [,roofNodes,roofFaces]=village.forms[262]
+assert.deepEqual(roofNodes.slice(0,4),stable)
+assert.ok(roofFaces.every(i=>roofNodes[i]))
+assert.ok(Math.abs(roofNodes[5][1]-roofNodes[4][1])>12)
+const stableShell=[],stableDetail=[]
+KutyHomes.house(262,stable,270,268,stableShell,stableDetail,()=>1)
+check(stableShell);check(stableDetail)
+const enclosure={fronts:[[[153.65,-120.731],[158.726,-124.429]]],
+ gates:[[[108.851,-77.916],[111.318,-80.592]],[[150.708,-118.588],[153.65,-120.731]]],aprons:[]}
+KutyHomes.align(enclosure,null)
+assert.ok(KutyHomes.stableGates.has(enclosure.gates[1][0]))
+const boundary=enclosure.fronts.find(f=>hypot(f[0][0]-153.65,f[0][1]+120.731)<1e-6)
+assert.equal(boundary.length,3)
+const along=([x,z])=>.808*(x-boundary[1][0])-.589*(z-boundary[1][1])
+for(const point of [KutyHomes.stableWell,KutyHomes.cellar]){
+ assert.ok(along(point)>0&&along(point)<along(boundary[2]))
+ assert.ok(blocked({walls:[]},...point))
+}
+const yardMesh=[]
+KutyHomes.stableYard(yardMesh,level)
+check(yardMesh)
+assert.ok(yardMesh.length/21<1600)
+assert.ok(!blocked({walls:[]},157.8,-131.8))
+console.log('Stable footprint, stone boundary, well and cellar OK')
