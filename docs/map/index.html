@@ -48,6 +48,7 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #climate #weather button{height:61px;font-size:12px;align-content:center;gap:4px}
 #climate button[aria-pressed=true]{background:#ffe1a4;color:#172f35}
 #climate label{margin:14px 4px 0;color:#d6e8e5;font-size:14px}
+#nightGuide{font:13px/1.6 system-ui;color:#ffe5a0;margin:0 3px 10px}
 #climate #solarInfo{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px;color:#d6e8e5;font:13px system-ui;font-variant-numeric:tabular-nums;margin:0 3px 12px}
 #climate:has(#skyEnabled:not(:checked)) #solarInfo{display:none}
 #solarBearing{color:#ffe1a4}
@@ -146,7 +147,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="plan-bridge.js?v=drain1"></script><script type="module" src="publication.js?v=family29"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="map.js?v=shadow1"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="plan-bridge.js?v=drain1"></script><script type="module" src="publication.js?v=family29"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=1"></script><script defer onerror="mapFailed()" src="map.js?v=skydepth1"></script><link rel="stylesheet" href="houses.css?v=family29"></head>
 <body>
 <picture id="poster" aria-hidden="true">
   <source media="(orientation:portrait)" srcset="portrait.jpg">
@@ -175,6 +176,7 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 <label for="hour"><span id="solarDate">Київський час</span> <output id="hourLabel" for="hour"></output></label>
 <input id="hour" aria-label="Київський час" type="range" min="0" max="1439" step="1" value="960">
 <div id="solarInfo"><span id="solarBearing"></span><span id="cameraBearing"></span></div>
+<aside id="nightGuide" hidden><span id="dipper"></span><br><span id="venus"></span></aside>
 <div role="group" aria-label="Погода" id="weather"><button data-weather="0"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Ясно</button><button data-weather="1"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18a4.5 4.5 0 0 1-.5-9 6.5 6.5 0 0 1 12.5 1 4 4 0 0 1 0 8Z"/></svg>Хмарно</button><button data-weather="2"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h14M6 10h15M2 14h14M7 18h13"/></svg>Туман</button><button data-weather="3"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 3.6 3.6 0 0 1 1 7H5m3 3-1 3m6-3-1 4m6-4-1 3"/></svg>Дощ</button><button data-weather="4"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-.4L7 6m10 12-1-3.6 4-.4M4 14l4 .4L7 18M17 6l-1 3.6 4 .4"/></svg>Сніг</button></div>
 </section>
 <button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>

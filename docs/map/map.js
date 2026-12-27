@@ -1329,9 +1329,6 @@ void main(){
  if(sky>.5){
   float high=smoothstep(.0,.72,d.y);
   vec3 night=mix(horizon,vec3(.029,.045,.13),high);
-  vec2 st=d.xz/(1.+abs(d.y))*310.;
-  float star=fract(52.982*fract(dot(floor(st),vec2(.06711,.00584))));
-  night+=smoothstep(.996,1.,star)*(1.-smoothstep(.02,.34,length(fract(st)-.5)))*high;
   c=mix(night,c,day);
   c=mix(c,mix(vec3(.99,.525,.285),vec3(.235,.247,.465),high),warm*.65);
   c+=glow*vec3(1.,.525,.21)*(.36*pow(toward,13.)+1.3*pow(toward,380.));
@@ -2237,7 +2234,7 @@ function drawGroves(){
    const items=far&&crowns.get(x+','+z)
    if(far&&!items)continue
    t=far?distantGrove(x,z,items):grove(x,z);t.x=x;t.z=z;t.far=far;groves.set(k,t)
-   if(!far&&t.b){shadowRevision++;prev=''}
+   if(!far&&t.b)casterAdded(x+48-hx,z+48-hz,48)
   }
   t.used=generation
   if(t.b){bind(t.b);fx.setFloat3(U.offset,x-X,-Y,z-Z);triangles(0,t.n)}
@@ -2332,6 +2329,10 @@ void main(){
 engine.enableEffect(fx)
 let shadowRevision=0,shadowKey='',shadowTarget=null,shadeTex=ecologyTexture
 const clearSun=new BAB.Color4(1,1,1,1)
+let sunArea=null
+function casterAdded(x,z,half){
+ if(!sunArea||sunArea(x,z,half)){shadowRevision++;prev=''}
+}
 function sunPass(east,up,north,ground,F,W,H){
  fx.setFloat('shaded',0)
  const altitude=Y-ground
@@ -2364,10 +2365,11 @@ function sunPass(east,up,north,ground,F,W,H){
   depthFx.setFloat3('rightAxis',...right);depthFx.setFloat3('upAxis',...vertical)
   depthFx.setFloat('radius',radius)
   if(rich)depthFx.setInt('leaves',15)
-  const reach=radius*1.42+min(95,22/up)
+  const reach=radius*1.42+min(85,17/up)
   function nearby(x,z,half){
    return hypot(max(0,abs(x-cx)-half),max(0,abs(z-cz)-half))<reach
   }
+  sunArea=nearby
   const use=b=>engine.bindBuffersDirectly(b,null,layout,28,depthFx)
   depthFx.setFloat3('translation',-cx,-cy,-cz)
   use(localMesh.b)
@@ -2440,6 +2442,88 @@ window.addEventListener('resize',precipitation)
 document.addEventListener('visibilitychange',precipitation)
 calmMotion.addEventListener('change',precipitation)
 // JPL Horizons azimuth is clockwise from geographic north. Interpolate across 360°.
+// J2000 catalogue -> equator of date -> horizon (east, up, north).
+// Only the time slider changes the vertex data. Camera motion changes uniforms.
+function skyCoordinates(season,minutes){
+ const rad=Math.PI/180,lat=49.46865*rad,day=nightSky.days[season]
+ const sidereal=(day.lst+minutes*360.985647366/1440)*rad
+ const C=cos(sidereal),S=sin(sidereal),a=sin(lat),b=cos(lat)
+ function direction(ra,dec,star){
+  const x=cos(dec*rad)*cos(ra*rad),y=cos(dec*rad)*sin(ra*rad),z=sin(dec*rad)
+  const m=day.rotation
+  const u=star?x*m[0]+y*m[3]+z*m[6]:x
+  const v=star?x*m[1]+y*m[4]+z*m[7]:y
+  const w=star?x*m[2]+y*m[5]+z*m[8]:z
+  const meridian=C*u+S*v
+  return [C*v-S*u,b*meridian+a*w,b*w-a*meridian]
+ }
+ const i=floor(minutes/120)*3,t=minutes%120/120
+ const planets=day.planets.map(track=>{
+  const lerp=j=>track[i+j]+t*(track[i+j+3]-track[i+j])
+  const ra=track[i]+t*((track[i+3]-track[i]+540)%360-180)
+  return [...direction(ra,lerp(1),false),lerp(2)]
+ })
+ return {direction,planets}
+}
+function skyGuide(){
+ const {planets,direction}=skyCoordinates(climate.season,climate.minutes)
+ const label=([x,y,z])=>y<=0?'за обрієм':compassLabel(Math.atan2(x,z)*180/Math.PI)+' · ↑'+Math.round(Math.asin(y)*180/Math.PI)+'°'
+ // Megrez joins the bowl and handle.
+ ui('dipper').textContent='Велика Ведмедиця · '+label(direction(183.86,57.03,true))
+ ui('venus').textContent='Венера · '+label(planets[1])
+}
+let starBuffer=null,starFx=null,starTime=-1,starCount=0
+function drawNight(F,R,B,lx,ly,shift,up,scale){
+ if(!climate.enabled||climate.weather||up>0)return
+ if(!starFx){
+  starFx=engine.createEffect({vertexSource:`
+   attribute vec3 p;
+   attribute vec4 c;
+   uniform vec3 side,up,front,lens;
+   uniform float density,twilight;
+   varying vec4 tint;
+   void main(){
+    float z=dot(p,front);
+    gl_Position=vec4(dot(p,side)*lens.x,dot(p,up)*lens.y+lens.z*z,0.,z);
+    float power=clamp((6.-c.a)/6.,0.,1.75);
+    float fade=smoothstep(.01,.19,p.y)*smoothstep(.0,.20,twilight+.029*(power-1.));
+    gl_PointSize=max(1.65,(1.85+3.1*power+2.*max(0.,power-1.))*density);
+    tint=vec4(c.rgb,fade*(.19+.98*power));
+   }`,fragmentSource:`
+   precision mediump float;
+   varying vec4 tint;
+   void main(){
+    vec2 q=gl_PointCoord-.5;
+    float r=dot(q,q);
+    gl_FragColor=vec4(tint.rgb,min(1.,tint.a*(exp(-23.*r)+.16*exp(-10.*r))));
+   }`},['p','c'],['side','up','front','lens','twilight','density'],[],'',null,restoreSceneProgram)
+  engine.enableEffect(fx)
+ }
+ if(!starFx.isReady()){prev='';return}
+ const key=climate.season*1440+climate.minutes
+ if(key!==starTime){
+  const {direction,planets}=skyCoordinates(climate.season,climate.minutes)
+  const s=nightSky.stars,points=[]
+  for(let i=0;i<s.length;i+=4){
+   const p=direction(s[i]/100,s[i+1]/100,true)
+   if(p[1]<=0)continue
+   const warm=clamp((s[i+3]+22)/190)
+   points.push(...p,.74+.26*min(1,warm*2.5),.87+.12*sin(warm*4),1-.5*warm,s[i+2]/100)
+  }
+  const colors=[[1,.9,.77],[1,.97,.9],[1,.57,.35],[1,.89,.74],[1,.84,.59]]
+  planets.forEach(([x,y,z,mag],i)=>{if(y>0)points.push(x,y,z,...colors[i],mag)})
+  if(!starBuffer)starBuffer=engine.createDynamicVertexBuffer(new Float32Array(7*(s.length/4+5)))
+  engine.updateDynamicVertexBuffer(starBuffer,new Float32Array(points))
+  starCount=points.length/7;starTime=key
+ }
+ engine.enableEffect(starFx)
+ starFx.setFloat3('side',...R);starFx.setFloat3('up',...B);starFx.setFloat3('front',...F)
+ starFx.setFloat3('lens',lx,ly,shift);starFx.setFloat('twilight',-up);starFx.setFloat('density',max(.93,scale))
+ engine.setAlphaMode(BAB.Constants.ALPHA_ADD)
+ engine.bindBuffersDirectly(starBuffer,null,layout,28,starFx)
+ engine.drawArraysType(BAB.Constants.MATERIAL_PointListDrawMode,0,starCount)
+ engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.enableEffect(fx)
+}
 function solarAngles(season,minutes){
  const samples=solarTracks[season],i=2*Math.floor(minutes/10),t=(minutes%10)/10
  const delta=(samples[i+2]-samples[i]+540000)%360000-180000
@@ -3004,7 +3088,7 @@ function drawClose(){
    if(builds>=2){prev='';continue}
    t=detailBlock(items);t.cx=(a+.5)*120;t.cz=(b+.5)*120
    nearbyDetail.set(id,t);builds++
-   if(t.n){shadowRevision++;prev=''}
+   if(t.n)casterAdded(t.cx,t.cz,60)
   }
   t.used=generation
   if(t.n){bind(t.b);triangles(0,t.n)}
@@ -9023,6 +9107,7 @@ function loop(now){
  else sunPass(east,up,north,ground,F,W,H)
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,epoch?epoch.tex:shadeTex)
  engine.clear(null,false,true,false);engine.setDepthBuffer(false);fx.setFloat(U.sky,1);bind(skybuf);triangles(0,3)
+ drawNight(F,R,B,lens*H/W,lens,shift,up,scale)
  engine.setDepthBuffer(true);fx.setFloat(U.sky,0)
  // Terrain only. Borrow the distant imagery slot on 8/16-sampler devices.
  const plain=scan3.enabled&&!cleanToday&&!year
@@ -9675,8 +9760,10 @@ function showHeading(front,right){
 }
 function displayClimate(){
  const [az,el]=solarAngles(climate.season,climate.minutes)
- ui('solarDate').textContent=['20 березня','21 червня','23 вересня','21 грудня'][climate.season]+' · Київський час'
+ ui('solarDate').textContent=['20 березня','21 червня','23 вересня','21 грудня'][climate.season]+' 2026 · Київський час'
  ui('solarBearing').textContent=el<0?'Сонце за обрієм':'Сонце '+compassLabel(az)+' · ↑'+Math.round(el)+'°'
+ ui('nightGuide').hidden=!climate.enabled||el>=0||climate.weather!==0
+ if(!ui('nightGuide').hidden)skyGuide()
  ui('skyEnabled').checked=climate.enabled
  for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
   b.setAttribute('aria-pressed',String(+b.dataset[key]===climate[key]))
@@ -9688,7 +9775,7 @@ function applyClimate(){
  displayClimate()
  precipitation()
  try{localStorage.setItem(climateKey,JSON.stringify(climate))}catch{}
- // Rebuild baked lighting only on release, never on every slider tick.
+ // Real-time depth follows input. Refresh static facade colours on release.
  const [x,z]=sunPosition()
  const winter=climate.enabled&&climate.season===3
  if(x!==sunX||z!==sunZ||winter!==leafless){
