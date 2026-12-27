@@ -127,8 +127,84 @@ function mountActions(out,kind,source,remove){
   const b=document.createElement('button')
   b.textContent=label
   if(op==='delete')b.className='danger'
-  b.onclick=()=>op==='delete'?confirmAction(kind==='balcony'?'Видалити балкон?':kind==='door'?'Видалити двері?':'Видалити вікно?',()=>edit(remove)):startPlacement(kind,op,source)
+  b.onclick=()=>op==='delete'?confirmAction(kind==='gate'?'Видалити ворота?':kind==='balcony'?'Видалити балкон?':kind==='door'?'Видалити двері?':'Видалити вікно?',()=>edit(remove)):startPlacement(kind,op,source)
   bar.append(b)
  }
  out.append(bar)
+}
+
+// Surveyed details are still ordinary mesh parts. Match geometry, not colour,
+// so old repainted copies work and already moved or deleted parts stay put.
+const fixtureNames={window:'Вікно',door:'Двері',gate:'Ворота',balcony:'Балкон'}
+let detailRanges=[]
+function separateDetails(m,reference,ranges){
+ const src=m.parts?.[0],ref=reference.parts?.[0]
+ if(!ranges.length||!m.exact||src?.kind!=='mesh'||ref?.kind!=='mesh'||src.mount||src.opening)return
+ const groups=new Map(),taken=new Map(),near=new Set(src.near)
+ const point=(p,j)=>p.points[p.indices[j]]
+ function same(start,first,count){
+  if(start+count>src.colors.length||first+count>ref.colors.length)return false
+  for(let k=0;k<count*3;k++){
+   const a=point(src,start*3+k),b=point(ref,first*3+k)
+   if(!a.every((v,i)=>Math.abs(v-b[i])<.0001))return false
+  }
+  return true
+ }
+ for(const r of ranges){
+  let first=r.first
+  if(!same(first,r.first,r.count)){
+   first=src.colors.findIndex((_,i)=>same(i,r.first,r.count))
+   if(first<0)continue
+  }
+  const key=r.key||r
+  if(!groups.has(key))groups.set(key,{kind:r.kind,wall:r.wall,ids:[]})
+  const g=groups.get(key)
+  for(let i=first;i<first+r.count;i++)if(!taken.has(i)){g.ids.push(i);taken.set(i,g)}
+ }
+ if(!taken.size||taken.size===src.colors.length)return
+ function copy(name,ids){
+  const p=G.surface(name),add=G.builder(p)
+  if(src.skin)p.skin=src.skin
+  for(const i of ids){
+   const j=p.colors.length
+   if(src.paint[i])p.paint[j]=src.paint[i]
+   if(src.coats?.[i]!=null)p.coats[j]=src.coats[i]
+   add([0,1,2].map(k=>point(src,i*3+k).slice()),src.colors[i],
+    src.ink.length?[0,1,2].map(k=>src.ink.slice(i*12+k*4,i*12+k*4+4)):null,near.has(i))
+  }
+  return p
+ }
+ const outline=m.floors[0].points
+ for(const {kind,wall,ids} of groups.values()){
+  if(!ids.length)continue
+  const p=copy(fixtureNames[kind],ids)
+  let a=outline[wall],b=outline[(wall+1)%outline.length]
+  if(!a){
+   // Detached gates, shop fronts and courtyard windows have their own axes.
+   let best=0
+   for(let j=0;j<p.indices.length;j+=3)for(let k=0;k<3;k++){
+    const u=point(p,j+k),v=point(p,j+(k+1)%3),l=Math.hypot(u[0]-v[0],u[1]-v[1])
+    if(l>best){a=u;b=v;best=l}
+   }
+  }
+  const length=Math.hypot(b[0]-a[0],b[1]-a[1])||1
+  const x=[(b[0]-a[0])/length,(b[1]-a[1])/length,0],y=[0,0,1],n=[-x[1],x[0],0]
+  const extent=axis=>{
+   const values=p.points.map(q=>q.reduce((s,v,i)=>s+v*axis[i],0))
+   return [Math.min(...values),Math.max(...values)]
+  }
+  const [lo,hi]=extent(x),[base,top]=extent(y),[back,front]=extent(n)
+  const offset=wall==null?back:a[0]*n[0]+a[1]*n[1]
+  const origin=x.map((v,i)=>v*(lo+hi)/2+n[i]*offset+y[i]*(top+base)/2)
+  const settings={...Mounts.defaults(kind==='gate'?'door':kind),width:hi-lo,height:top-base}
+  if(kind==='balcony')Object.assign(settings,{rail:'metal',thickness:.16,postHeight:1,depth:Math.max(.01,front-back),floorColor:'#aaaaaa'})
+  p.mount={origin,x,y,n,settings}
+  p.fixture=kind
+  m.parts.push(p)
+ }
+ m.parts[0]=copy(src.name,src.colors.map((_,i)=>i).filter(i=>!taken.has(i)))
+}
+function shiftFixture(p,axis,distance){
+ const f=p.mount,delta=f[axis].map(v=>v*distance)
+ for(const q of [f.origin,...p.points])for(let i=0;i<3;i++)q[i]+=delta[i]
 }

@@ -348,7 +348,7 @@ Huts.reconstruction=(sets,base,fit)=>{
 // Local account: the timber chapel preceded the brick church and survives.
 // Footprint 759 is provisional. Share vertices across historical and modern scenes.
 Huts.timberPlan=[[224.7,132.8],[238.1,129.9],[240.1,138.5],[235.6,139.5],[235,137.1],[223,139.8],[222.1,136.1],[225.3,135.4],[224.7,132.8]]
-Huts.timberMesh=(v,y)=>{
+Huts.timberMesh=(v,y,detail=(_,wall,draw)=>draw())=>{
  const P=(a,b,d)=>[231.93+.977*a+.212*d,y+b,134.28-.212*a+.977*d]
  const tint=(c,t)=>c.map(x=>x*t)
  function face(c,...p){for(let j=2;j<p.length;j++)for(const a of [p[0],p[j-1],p[j]])v.push(...a,...c,1)}
@@ -394,11 +394,14 @@ Huts.timberMesh=(v,y)=>{
  lean(2.35,L,2.1,5.56,3.82,2.13)
  lean(-8.9,-6.83,-.52,3.14,2.93,2.08)
  for(const x of [-1.39,1.63]){
+  detail('window',null,()=>{
   box(x,1.14,-3.166,.51,1.2,.046,trim)
   box(x,1.22,-3.22,.435,1.04,.015,glass)
   box(x,1.21,-3.245,.024,1.07,.016,trim)
   box(x,1.73,-3.245,.44,.04,.016,trim)
+  })
  }
+ detail('door',null,()=>{
  box(-3.97,.05,-3.185,.77,2.31,.065,trim)
  for(const x of [-4.15,-3.79]){
   box(x,.88,-3.26,.139,1.25,.015,glass)
@@ -406,6 +409,7 @@ Huts.timberMesh=(v,y)=>{
  }
  box(-3.97,2.42,-3.46,.96,.083,.34,roof)
  box(-3.97,-.38,-3.47,.83,.5,.36,stone)
+ })
  const cx=.7
  box(cx,4.8,0,.51,1.12,.51,tin)
  const profile=[[.63,5.9],[.77,6.06],[.79,6.25],[.71,6.47],[.51,6.72],[.19,6.99],[.075,7.13]]
@@ -3407,6 +3411,15 @@ stoneImage.src='wayside.webp'
 
 function buildVillage(only=-1,source=false){
  const openings=[]
+ // Keep the render buffers intact. Only the editor needs the ranges of
+ // custom-built details that do not use the standard opening generator.
+ const fixtures=[]
+ function detail(kind,wall,draw,key){
+  if(only<0)return draw()
+  const buffer=smallFace?closeFaces:v,first=buffer.length/21
+  draw()
+  if(buffer.length/21>first)fixtures.push({kind,wall,near:buffer===closeFaces,first,end:buffer.length/21,key})
+ }
  const reliefVerts=[]
  let v=[];const closeFaces=[];let roofSurface=false,smallFace=false
  const ground=([x,z])=>surface(x+hx,z+hz)
@@ -4344,6 +4357,7 @@ function buildVillage(only=-1,source=false){
    box(0,-5.15,14.6,.22,5.94,6.055,cement)
    box(0,.045,13.5,.09,2.61,2.85,[.68,.65,.61])
    for(const u of [-3.65,3.67]){
+    detail('window',null,()=>{
     box(u,.035,1.93,.08,.37,2.47,white)
     for(const s of [-1,1]){
      const x=u+s*.44
@@ -4353,7 +4367,9 @@ function buildVillage(only=-1,source=false){
      for(const h of [.94,1.46])box(x,.116,.79,.024,h,h+.018,cement)
     }
     box(u,.133,2.04,.29,.32,.4,cement)
+    })
    }
+   detail('door',null,()=>{
    box(.98,.063,2.23,.14,0,2.56,white)
    box(.98,.15,.99,.06,.02,2.44,cement)
    box(.98,.19,.82,.035,.69,2.35,[.19,.224,.246])
@@ -4362,6 +4378,7 @@ function buildVillage(only=-1,source=false){
    box(1.78,.146,.22,.03,1.73,1.91,[.42,.57,.72])
    box(.98,.46,2.43,.91,-.58,.025,cement)
    box(.98,1.04,2.57,.35,-.65,-.12,cement)
+   })
    box(-1.34,.24,.91,.44,2.16,2.77,[.76,.753,.73])
    for(let j=0;j<15;j++)box(-1.7+j*.033,.47,.021,.03,2.22,2.71,dark)
    // Keep the corrugated fence visible with the building, even before detail tiles load.
@@ -4386,7 +4403,7 @@ function buildVillage(only=-1,source=false){
    }
    continue
   }
-  if(index===758&&!edit){Huts.timberMesh(v,ground([231.93,134.28]));continue}
+  if(index===758&&!edit){Huts.timberMesh(v,ground([231.93,134.28]),detail);continue}
   if(index===186&&!edit){
    // Modern damaged brickworks. The imagery supports only a rough footprint.
    const loc=(u,w)=>[122+.991*u+.133*w,412-.133*u+.991*w]
@@ -4490,8 +4507,10 @@ function buildVillage(only=-1,source=false){
      solid(at(0,.11),at(1,.11),.048,top-.085,top,[.75,.75,.73])
     }
     if(index===961&&i===0){
+     detail('window',i,()=>{
      band(.447,.553,H-.54,H-.17,.046,[.345,.267,.20])
      band(.46,.54,H-.495,H-.213,.051,[.139,.128,.121])
+     })
     }
     if(index===358&&i===1){
      const c=at(.5,.34),h=top-.57
@@ -4502,16 +4521,20 @@ function buildVillage(only=-1,source=false){
      }
     }
     if(index===576&&i===2){
+     detail('gate',i,()=>{
      band(.137,.863,.03,2.31,.07,[.34,.32,.30])
      band(.157,.843,.05,2.22,.08,[.17,.16,.15])
      band(.495,.505,.05,2.22,.09,[.29,.27,.24])
+     })
      continue
     }
     if(index===804&&i===1){
      for(const u of [.13,.27,.41,.55,.69,.83]){
+      detail('window',i,()=>{
       band(u-.022,u+.022,.98,2.49,.055,[.92,.90,.84])
       band(u-.018,u+.018,1.045,2.42,.066,[.19,.209,.214])
       band(u-.001,u+.001,1.045,2.42,.075,cream)
+      })
      }
      continue
     }
@@ -4523,17 +4546,21 @@ function buildVillage(only=-1,source=false){
     rect(.5,distance/2,bottom-base,1.25,[.335,.339,.353],.026)
     rect(.5,distance/2,1.24,1.34,[.71,.69,.68],.053)
     for(const u of [.27,.73]){
+     detail('window',i,()=>{
      rect(u,.84,1.9,3.51,reveal,.047)
      rect(u,.74,1.99,3.42,white,.058)
      rect(u,.67,2.06,3.35,glass,.079)
      rect(u,.036,2,3.4,white,.095)
      rect(u,.85,1.9,1.97,grey,.126)
+     })
     }
     for(const u of [.434,.566]){
+     detail('window',i,()=>{
      rect(u,.478,4.78,6.14,reveal,.08)
      rect(u,.399,4.86,6.06,white,.101)
      rect(u,.326,4.93,5.99,glass,.126)
      rect(u,.454,4.79,4.85,grey,.146)
+     })
     }
     const pipe=at(.012,.133)
     post(pipe,.052,ground(pipe)-.03,top+.035,darkIron)
@@ -4550,7 +4577,9 @@ function buildVillage(only=-1,source=false){
     }
    }
    if(index===654&&i===0&&!edit){
+    detail('gate',i,()=>{
     for(let j=0;j<28;j++)face(at(.075,.055),at(.925,.055),j?base+j*.086:bottom,base+(j+1)*.086,[.711,.481,.298],l*(j%2?.91:1))
+    })
     continue
    }
 
@@ -4559,10 +4588,12 @@ function buildVillage(only=-1,source=false){
     const strip=(a,b,y,k,d,c)=>face(at(a,d),at(b,d),y,k,c,l)
     strip(.005,.995,base+.82,base+2.38,.019,[.638,.632,.611])
     strip(.005,.995,base+2.49,base+2.56,.029,[.976,.968,.931])
+    detail('window',i,()=>{
     strip(.456,.544,top+.49,top+1.34,.065,[.415,.359,.311])
     strip(.469,.531,top+.58,top+1.25,.082,[.193,.212,.225])
     strip(.448,.552,top+.445,top+.51,.115,grey)
     strip(.448,.552,top+1.32,top+1.39,.117,grey)
+    })
     const c=at(.685,.33),height=top+1.075
     for(let k=0;k<18;k++)for(const j of [null,k,k+1]){
      const a=j*Math.PI/9,r=j===null?0:.39
@@ -4585,8 +4616,10 @@ function buildVillage(only=-1,source=false){
 
    // 38541 43.8–46.8. Horizontal ironwork on the red garage doors.
    if(index===766&&i===3&&!edit){
+    detail('gate',i,()=>{
     face(at(.464,.106),at(.536,.106),base+1.33,base+1.39,darkIron,l)
     face(at(.501,.11),at(.516,.11),base+1.24,base+1.37,darkIron,l)
+    }, 'garage')
    }
    if(index===941&&i===0&&!edit){
     face(at(.001,.009),at(.999,.009),base+.52,top,[.945,.933,.93],l)
@@ -4613,6 +4646,7 @@ function buildVillage(only=-1,source=false){
    }
    if(form&&!edit&&index===686&&i===4&&top-base>5.35){
     const whiteRail=[.949,.933,.887], canopy=[.18,.185,.21],deck=base+3.06
+    detail('balcony',i,()=>{
     solid(at(.085,.68),at(.915,.68),.68,deck-.2,deck,whiteRail)
     solid(at(.085,1.31),at(.915,1.31),.065,deck+.86,deck+.97,whiteRail)
     for(let j=0;j<=24;j++){
@@ -4631,6 +4665,7 @@ function buildVillage(only=-1,source=false){
      for(const [p,k] of [[a,y],[b,y],[c,h],[c,h],[b,y],[d,h]])point(p,k,canopy)
      link([...b,y],[...d,h],.045,canopy)
     }
+    })
    }
 
    // 38548 at 9.5 s. Three dark glazed bays, retaining the mapped doorway.
@@ -4642,11 +4677,13 @@ function buildVillage(only=-1,source=false){
     for(let j=0;j<3;j++){
      const u=.294+j*.219,v=u+.19
      if(door>u-.1&&door<v+.1)continue
+     detail('window',i,()=>{
      section(u,v,.19,.94,h,rail)
      section(u+.008,v-.008,.204,1.02,h-.07,glass)
      for(let k=1;k<5;k++)section(u+.038*k-.002,u+.038*k+.002,.217,1,h,rail)
      section(u,v,.22,h-.35,h-.30,rail)
      solid(at(u,.13),at(v,.13),.105,base+.89,base+.97,grey)
+     })
     }
     for(const [u,d] of [[.24,0],[.97,0],[.24,.71],[.97,0],[.97,.71],[.24,.71]])
      point(at(u,d),base+h+.25-d*.30,roof,.83)
@@ -4655,6 +4692,7 @@ function buildVillage(only=-1,source=false){
    // 38548 at 23 s. Dark metal balcony on the side of the yellow house.
    if(index===950&&form&&!edit&&oz<-.9&&distance>10&&top-base>5.7){
     const iron=[.169,.164,.153],y=base+3.37
+    detail('balcony',i,()=>{
     solid(at(.31,.55),at(.61,.55),.55,y-.17,y,grey)
     for(let k=0;k<=15;k++)post(at(.31+.02*k,1.05),.023,y,y+.91,iron)
     for(const u of [.31,.61]){
@@ -4662,6 +4700,7 @@ function buildVillage(only=-1,source=false){
      solid(at(u,0),at(u,1.05),.04,y+.89,y+.95,iron)
     }
     solid(at(.31,1.05),at(.61,1.05),.04,y+.89,y+.95,iron)
+    })
    }
 
    if(index===383&&!edit){
@@ -4671,14 +4710,18 @@ function buildVillage(only=-1,source=false){
     if(i<2){
      const trim=[.98,.976,.96]
      for(const u of i?[.27,.73]:[.47]){
+      detail('window',i,()=>{
       panel(u,.76,1.96,3.43,trim,.05)
       panel(u,.68,2.05,3.35,[.225,.264,.297],.07)
       panel(u,.036,2,3.4,trim,.084)
       panel(u,.81,1.93,2.01,[.56,.565,.58],.12)
+      })
      }
      if(i===1){
+      detail('window',i,()=>{
       panel(.5,.4,4.86,5.87,trim,.08)
       panel(.5,.33,4.93,5.8,[.18,.19,.22],.1)
+      })
      }
      continue
     }
@@ -4687,15 +4730,19 @@ function buildVillage(only=-1,source=false){
     const atV=(u,d)=>at(u/distance,d),timber=[.277,.213,.17],glass=[.32,.346,.359]
     const band=(u,v,d,y,h,c)=>face(atV(u,d),atV(v,d),base+y,base+h,c,1)
     band(0,distance,.03,bottom-base,.5,grey)
+    detail('window',i,()=>{
     band(6.95,8.6,.08,.94,2.7,timber);band(7.05,8.5,.1,1.04,2.6,glass)
     for(const x of [7.51,7.99])band(x,x+.056,.13,1,2.15,timber)
     band(7,8.56,.14,2.1,2.19,timber)
+    })
     band(1,5.4,1.54,bottom-base,3.15,timber)
     band(1,5.4,1.58,bottom-base,.96,walls)
     for(let k=0;k<6;k++){
      const u=1.11+k*.707
+     detail('window',i,()=>{
      band(u,u+.633,1.58,1.02,2.43,glass)
      band(u,u+.633,1.58,2.52,2.92,[.41,.41,.39])
+     })
     }
     for(const x of [1,5.4]){
      face(atV(x,0),atV(x,1.54),bottom,base+3.15,timber,.87)
@@ -4710,6 +4757,7 @@ function buildVillage(only=-1,source=false){
     const rect=(u,w,y,Y,d,col)=>face(at((u-w/2)/distance,d),at((u+w/2)/distance,d),base+y,base+Y,col,l)
     const pt=(u,d,h)=>[...at(u/distance,d),base+h]
     const pane=(u,y=1.16,h=1.38,w=1.03)=>{
+     detail('window',i,()=>{
      rect(u,w+.2,y-.08,y+h+.12,.056,mill?frame:wood)
      rect(u,w,y,y+h,.082,mill?[.385,.305,.212]:[.44,.51,.54])
      rect(u,.055,y,y+h,.105,wood)
@@ -4717,11 +4765,13 @@ function buildVillage(only=-1,source=false){
       const p=t=>pt(u+(t-4)*.168,.125,y+h+.34-.013*(t-4)**2)
       link(p(j),p(j+1),.049,frame)
      }
+     })
     }
     link(pt(0,.13,top-base),pt(distance,.13,top-base),.088,wood)
     if(mill){
      if(i===2){
       pane(4.3);pane(9.2)
+      detail('gate',i,()=>{
       rect(13.46,3.29,-.48,3.27,.09,wood)
       rect(13.46,3.7,3.31,3.42,.12,darkIron)
       for(const sign of [-1,1]){
@@ -4729,11 +4779,14 @@ function buildVillage(only=-1,source=false){
        for(const h of [.18,1.6,3.12])rect(u,1.55,h,h+.095,.136,[.32,.28,.236])
        for(const h of [.23,1.65])link(pt(u-.74*sign,.156,h),pt(u+.74*sign,.156,h+1.38),.06,[.32,.28,.23])
       }
+      })
      }
      if(i===4){
       pane(1.23);pane(6.55)
+      detail('door',i,()=>{
       rect(9.61,1.4,-.28,2.84,.09,frame);rect(9.61,1.19,-.28,2.72,.12,wood)
       rect(9.61,1.51,.03,.21,.4,grey)
+      })
       const tin=[.255,.247,.225]
       for(let j=0;j<3;j++){
        const u=.24+5.26*j,p=at(u/distance,5.26),h=ground(p)
@@ -4758,10 +4811,14 @@ function buildVillage(only=-1,source=false){
       if(!edit?.shape||edit.shape==='auto')pane(distance/2,4.13,.98,.86)
      }
      if(i===2){
+      detail('gate',i,()=>{
       rect(8.27,6.02,-.23,2.79,.071,grey)
       rect(8.27,5.79,-.2,2.66,.085,[.79,.785,.747])
       rect(8.27,.072,-.21,2.67,.099,grey)
+      })
+      detail('door',i,()=>{
       rect(3.42,1.1,-.25,2.44,.08,wood)
+      })
      }
     }
     if(i===1||i===2)post(at(.01,.125),.058,base-.1,top,wood)
@@ -4769,20 +4826,26 @@ function buildVillage(only=-1,source=false){
    }
    if(index===297&&i===0&&!edit?.door){
     face(at(0,.036),at(1,.036),bottom,base+.43,[.52,.50,.46],l)
+    detail('window',i,()=>{
     face(at(.11,.08),at(.196,.08),base+1.06,base+1.61,[.26,.26,.235],l)
+    })
     continue
    }
    if(index===297&&i===1&&!edit?.door){
     const t=.145,h=ground(at(t,.42))+.15
     face(at(0,.036),at(1,.036),bottom,base+.43,[.52,.50,.46],l)
+    detail('door',i,()=>{
     face(at(t-.046,.08),at(t+.046,.08),h-.09,h+2.17,[.31,.29,.26],l)
     face(at(t-.039,.1),at(t+.039,.1),h,h+2.09,[.64,.457,.326],l)
     face(at(t+.022,.13),at(t+.035,.13),h+.96,h+1.01,darkIron,l)
     solid(at(t-.057,.39),at(t+.057,.39),.38,h-.48,h,grey)
+    })
     for(const u of [.5,.833]){
+     detail('window',i,()=>{
      face(at(u-.06,.08),at(u+.06,.08),base+1.12,base+2.62,cream,l)
      face(at(u-.052,.1),at(u+.052,.1),base+1.2,base+2.54,[.18,.25,.29],l)
      face(at(u-.003,.12),at(u+.003,.12),base+1.2,base+2.54,cream,l)
+     })
     }
     continue
    }
@@ -4799,15 +4862,24 @@ function buildVillage(only=-1,source=false){
     post(at(.025,.14),.062,base+.6,top,grey)
     link([...at(.025,.14),base+.62],[...at(.025,.67),base+.18],.072,grey)
     const pane=(t,y,w,h)=>{
+     detail('window',i,()=>{
      wall(t,w,y,y+h,.083,frame);wall(t,w-.068,y+.065,y+h-.065,.1,glass)
      wall(t,.036,y,y+h,.12,frame)
+     })
     }
     if(i===0){
      const P=(u,w)=>at(u/distance,w)
+     detail('door',i,()=>{
      wall(.84,.65,.06,2.41,.08,[.38,.26,.17]);wall(.84,.57,.1,2.32,.12,[.18,.15,.13])
+     })
      pane(.62,4.08,.97,1.63);pane(.79,4.08,.51,1.63)
+     detail('window',i,()=>{
      wall(.4,.55,1.49,2.04,.1,black)
+     })
+     detail('door',i,()=>{
      wall(.195,.59,3.16,5.53,.11,black)
+     })
+     detail('balcony',i,()=>{
      solid(P(1.14,.85),P(3.03,.85),.89,base+2.98,base+3.17,grey)
      for(let k=0;k<17;k++){
       const y=base+3.17-(k+1)*.183
@@ -4832,6 +4904,7 @@ function buildVillage(only=-1,source=false){
       }
      }
      for(const h of [3,3.7])link([...P(1.12,1.78),base+h],[...P(7.32,1.78),base+h],.028,black)
+     })
      const green=[.145,.412,.329]
      for(const u of [1,9.95])post(P(u,3.24),.039,ground(P(u,3.24)),base+2.91,green)
      link([...P(1,3.24),base+2.91],[...P(9.95,3.24),base+2.91],.042,green)
@@ -4864,8 +4937,10 @@ function buildVillage(only=-1,source=false){
       post(p,.071,h+1.23,h+1.36,[.74,.08,.12])
      }
     }else if(i===1){
+     detail('window',i,()=>{
      wall(.24,1.47,3.25,5.88,.1,[.185,.16,.14])
      wall(.24,1.48,3.25,4.07,.12,[.52,.31,.235])
+     })
      pane(.76,4.09,.92,1.62)
     }else for(const t of [.26,.71])pane(t,4.08,.86,1.6)
     if(i===3)for(let j=0;j<36;j++){
@@ -4882,6 +4957,7 @@ function buildVillage(only=-1,source=false){
    }
    if(index===869&&i===2&&!edit){
     const arc=(t,h)=>at(.5+1.09*t/distance,h)
+    detail('window',i,()=>{
     face(arc(-1,.11),arc(1,.11),base+1.24,base+2.44,[.21,.27,.31],.9)
     for(let j=0;j<16;j++){
      const arch=(t,r)=>[...arc(cos(t*Math.PI/16)*r,.12),base+2.44+sin(t*Math.PI/16)*r]
@@ -4891,6 +4967,7 @@ function buildVillage(only=-1,source=false){
     }
     face(arc(-.036,.16),arc(.036,.16),base+1.24,base+3.5,cream,1)
     face(arc(-1,.16),arc(1,.16),base+2.41,base+2.49,cream,1)
+    })
     continue
    }
    if(index===658&&i===3&&!edit?.door){
@@ -4904,20 +4981,24 @@ function buildVillage(only=-1,source=false){
      const q=loc(sign*8.94,.2)
      post(q,.061,ground(q)+.14,top,[.43,.18,.16])
      for(const v of [3.54,6.53]){
+      detail('window',i,()=>{
       block(sign*v,.93,.072,1.04,3.36,trim)
       block(sign*v,.85,.09,1.1,3.31,white)
       block(sign*v,.77,.116,1.18,3.24,glass)
       block(sign*v,.035,.14,1.18,2.72,white)
       block(sign*v,.79,.14,2.72,2.8,white)
+      })
      }
      const col=loc(sign*1.88,1.37)
      post(col,.153,base+.4,base+3.46,[.88,.755,.64])
      for(const y of [.43,3.28])post(col,.216,base+y,base+y+.17,cream)
     }
+    detail('door',i,()=>{
     block(0,1.48,.072,.43,3.21,white)
     block(0,1.35,.105,.5,3.1,glass)
     for(const u of [-.91,0,.91])block(u,.04,.13,.5,3.1,white)
     block(0,1.35,.14,2.69,2.78,white)
+    })
     solid(loc(-2.3,.89),loc(2.3,.89),.89,base+3.43,base+3.63,trim)
     solid(loc(-2.36,.9),loc(2.36,.9),.93,base+3.62,base+3.7,cream)
     solid(loc(-2.36,.85),loc(2.36,.85),.85,base-.54,base+.49,cream)
@@ -4946,28 +5027,42 @@ function buildVillage(only=-1,source=false){
      }
     }
     if(i===0){
+     detail('window',i,()=>{
      if(!edit){patch(.10,.178,.103,.94,1.93,[.15,.23,.25]);patch(.10,.015,.12,.94,1.93,grey)}
+     })
+     detail('gate',i,()=>{
      patch(.5,1.45,.1,-.24,2.37,[.39,.51,.68])
      for(let j=-8;j<=8;j++)patch(.5+j*.16/distance,.009,.12,-.24,2.37,[.32,.42,.57])
      for(const t of [.48,.52])patch(t,.037,.16,1.02,1.22,darkIron)
      patch(.5,.18,.18,1.18,1.23,darkIron)
      patch(.5,.112,.19,2.46,2.64,cream)
      patch(.5,.025,.14,-.24,2.37,darkIron)
+     })
+     detail('door',i,()=>{
      patch(.5,.5,.11,2.88,5.08,[.33,.24,.17])
      patch(.5,.41,.14,2.9,4.99,[.61,.51,.38])
      for(const y of [3.08,4.43,4.88])patch(.5,.4,.16,y,y+.06,[.45,.35,.25])
+     })
      if(!edit?.shape||edit.shape==='auto'){
+      detail('window',i,()=>{
       patch(.5,.35,.11,6.79,7.46,[.38,.27,.2])
       patch(.5,.29,.13,6.83,7.41,[.15,.21,.24])
+      })
      }
     }else if(i===1){
      for(const t of [.19,.42,.65]){
+      detail('window',i,()=>{
       patch(t,.44,.1,4.52,5.69,[.28,.21,.18])
       patch(t,.38,.13,4.59,5.62,[.21,.24,.24])
       patch(t,.022,.15,4.59,5.62,[.41,.32,.26])
+      })
      }
+     detail('window',i,()=>{
      patch(.28,.45,.1,.9,1.92,darkIron)
+     })
+     detail('door',i,()=>{
      patch(.8,.56,.1,-.12,2.31,[.18,.3,.44])
+     })
     }
     continue
    }
@@ -4987,8 +5082,10 @@ function buildVillage(only=-1,source=false){
    }
    // The garage and adjoining gable are visible together beside the known gate.
    if(index===766&&i===3&&!edit?.door){
+    detail('gate',i,()=>{
     for(let j=0;j<20;j++)face(at(.065+.0435*j,.066),at(.065+.0435*(j+1),.066),bottom,base+2.47,[.541,.228,.198],j%2?l:l*.88)
     face(at(.495,.082),at(.505,.082),bottom,base+2.47,darkIron,l)
+    }, 'garage')
     continue
    }
    // 38541, 43.9–46.9 s. Roadside gable and two stone-faced gate piers.
@@ -5016,12 +5113,14 @@ function buildVillage(only=-1,source=false){
       }
      }
     }
+    detail('gate',null,()=>{
     for(let j=0;j<2;j++){
      const a=mix(A,B,.047+j*.454),b=mix(A,B,.497+j*.454)
      const h=ground(a),k=ground(b)
      for(const [p,y] of [[a,h],[b,k],[b,k+.164],[a,h],[a,h+.164],[b,k+.164]])point(p,y+.049,darkIron)
     }
     face([442.18,-202.825],[442.58,-202.816],ground(A)+.72,ground(A)+1.18,[.204,.207,.202],1)
+    })
    }
 
    // Haiova, eastbound 38542 and return 38539. Keep all existing entry walls.
@@ -5045,21 +5144,27 @@ function buildVillage(only=-1,source=false){
      if(index===273){
       for(let k=0;k<32;k++)strip(k/32,(k+1)/32,bottom,top,k%3?[.477,.446,.41]:[.417,.39,.365])
       const r=.89/distance
+      detail('window',i,()=>{
       strip(.5-r,.5+r,base+1,base+2.59,lime,.061)
       strip(.5-r+.012,.5+r-.012,base+1.09,base+2.51,[.265,.285,.3],.074)
       for(const u of [.5-r/3,.5+r/3])strip(u-.004,u+.004,base+1.09,base+2.51,lime,.083)
       strip(.5-r,.5+r,base+2.08,base+2.14,lime,.083)
+      })
      }else if(index===359){
       strip(0,1,bottom,top,lime)
+      detail('window',i,()=>{
       strip(.415,.585,base+1.15,base+2.36,dark,.055)
+      })
      }else{
       strip(0,1,bottom,top,[.535,.532,.51])
       for(let y=base+.29;y<top-.02;y+=.29)strip(0,1,y,y+.014,[.444,.44,.42],.047)
       if(index===590)strip(.115,.885,top-1.03,top-.08,dark,.064)
       if(index===454||index===453)strip(0,1,top-(index===454?.42:.12),top,dark,.063)
       if(index===408)for(const t of [.41,.72]){
+       detail('window',i,()=>{
        strip(t-.045,t+.045,base+1.64,base+2.39,lime,.063)
        strip(t-.039,t+.039,base+1.72,base+2.31,[.176,.19,.207],.079)
+       })
       }
      }
      strip(0,1,bottom,base+.36,[.39,.384,.367],.057)
@@ -5068,7 +5173,9 @@ function buildVillage(only=-1,source=false){
    }
 
    if(index===482&&i===3&&!edit?.door){
+    detail('gate',i,()=>{
     face(at(.04,.12),at(.96,.12),bottom,base+2.1,[.32,.2,.17],l)
+    })
     continue
    }
    if(index===892&&!edit){
@@ -5078,8 +5185,10 @@ function buildVillage(only=-1,source=false){
     for(const h of [1.29,3.26,3.39])face(at(0,.049),at(1,.049),base+h,base+h+.041,cream,l)
     if(distance>8){
      for(const t of [.23,.73]){
+      detail('window',i,()=>{
       face(at(t-.049,.07),at(t+.049,.07),top-.85,top-.26,[.42,.24,.16],l)
       face(at(t-.042,.085),at(t+.042,.085),top-.79,top-.33,[.101,.112,.118],l)
+      })
      }
     }
     if(i===5){
@@ -5091,7 +5200,9 @@ function buildVillage(only=-1,source=false){
    if(index===892&&i===5){
     // Street elevation. Balcony dimensions estimated from the family photos.
     const white=[.91,.92,.90],rail=[.22,.255,.26],deck=base+.86
+    detail('balcony',i,()=>{
     solid(at(.545,.65),at(.945,.65),.65,deck-.16,deck,grey)
+    }, 'deck')
     if(!edit?.door||edit.door[0]!==5){
      face(at(.753,.086),at(.834,.086),deck,base+3.18,white,l)
      face(at(.761,.102),at(.826,.102),deck+.12,base+3.08,[.20,.29,.32],l)
@@ -5104,8 +5215,10 @@ function buildVillage(only=-1,source=false){
      }
      for(const h of [.11,1.01])link([...at(u,v),deck+h],[...at(w,d),deck+h],.031,rail)
     }
+    detail('balcony',i,()=>{
     fence(.55,1.25,.94,1.25,30)
     for(const t of [.55,.94])fence(t,.05,t,1.25,8)
+    }, 'deck')
     const center=at(.89,1.39)
     for(let j=0;j<20;j++)for(const t of [null,j,j+1]){
      const a=t*Math.PI/10,r=t===null?0:.39
@@ -5117,8 +5230,10 @@ function buildVillage(only=-1,source=false){
    if(utility){
     if(i===(village.fronts[index]??0)){
      const k=min(.44,1.38/distance)
+     detail('gate',i,()=>{
      face(at(.5-k,.1),at(.5+k,.1),base-.3,base+2.19,[.23,.21,.18],l)
      face(at(.49,.14),at(.51,.14),base-.3,base+2.19,[.41,.37,.31],l)
+     })
     }
     continue
    }
@@ -5226,7 +5341,9 @@ function buildVillage(only=-1,source=false){
    const count=max(1,floor(hypot(a[0]-b[0],a[1]-b[1])/3.9))
    for(let k=0;k<count;k++)for(let f=0;f<levels;f++){
     const child=t=>mix(mix(a,b,t),center,.008)
+    detail('window',null,()=>{
     face(child((k+.2)/count),child((k+.76)/count),base+1+3.05*f,base+2.45+3.05*f,[.13,.21,.23],.86)
+    })
    }
   }
   if(continuousRoof){
@@ -5321,7 +5438,7 @@ function buildVillage(only=-1,source=false){
    continue
   }
  }
- if(only>=0)return {v,closeFaces,openings,base:previousHouse?.base}
+ if(only>=0)return {v,closeFaces,openings,fixtures,base:previousHouse?.base}
  captureHouse()
  // Illustrative period cars occupy open driveway space only.
  if(summer){
@@ -9243,9 +9360,10 @@ function openEditor(id){
  const door=(courts?.doors?.[id]!=null?[courts.doors[id],courts.offsets[id]]:null)
  const original=PlanBridge.create(points,levels,asHex(schoolWalls[id]||kutySurvey[id]?.[1]||[202,192,171]),asHex(schoolRoofs[id]||village.roofRGB[id]),door)
  let draft=local?.plan
+ let details=[]
  const migrate=draft?.exact&&draft.parts?.[0]?.name==='Хата'&&!draft.parts.some(p=>p.opening)
  {
-  const {v,closeFaces,base,openings}=buildVillage(id,true)
+  const {v,closeFaces,base,openings,fixtures}=buildVillage(id,true)
   const {local:toPlan}=PlanBridge.frame(points)
   if(v.length){
    original.parts=[HouseGeometry.fromBuffers('Хата',[[v,false],[closeFaces,true]],(x,y,z)=>[...toPlan([x,z]),y-base])]
@@ -9253,6 +9371,13 @@ function openEditor(id){
    const raw=original.parts[0]
    const groups=openings.map(o=>({...o,first:o.first+(o.near?v.length/21:0),end:o.end+(o.near?v.length/21:0)}))
    HouseGeometry.groupOpenings(original,groups)
+   // Opening triangles now live in separate parts. Rebase the remaining
+   // ranges onto the facade without changing the review baseline.
+   details=fixtures.map(({first,end,near,...meta})=>{
+    const start=first+(near?v.length/21:0)
+    const removed=groups.reduce((n,g)=>n+(g.end<=start?g.end-g.first:0),0)
+    return {...meta,first:start-removed,count:end-first}
+   })
    if(!draft&&local){
     // Retain legacy local changes as the working copy, never as the review baseline.
     const legacy=buildVillage(id,false)
@@ -9280,7 +9405,7 @@ function openEditor(id){
   try{localStorage.setItem(localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
   custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
   houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
- },String(id))
+ },String(id),details)
 }
 function leaveEditor(){
  clearTimeout(previewTimer)

@@ -28,12 +28,12 @@ globalThis.PlanBridge=(()=>{
   }
   return m
  }
- function show(title,original,model,save,house){
+ function show(title,original,model,save,house,details=[]){
   if(active)return
   const dlg=document.createElement('dialog'),app=document.createElement('iframe')
   dlg.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#fcf9ef'
   app.style.cssText='display:block;width:100%;height:100%;border:0'
-  app.title=title;app.src='../house-editor/?v=hata30'
+  app.title=title;app.src='../house-editor/?v=hata32'
   dlg.append(app)
   function done(){
    active=false;window.removeEventListener('message',receive);dlg.close();dlg.remove()
@@ -43,7 +43,7 @@ globalThis.PlanBridge=(()=>{
    if(e.source!==app.contentWindow||e.origin!==location.origin)return
    const {type,data}=e.data||{}
    const reply=(type,data)=>e.source.postMessage({type,data},location.origin)
-   if(type==='ready'){reply('load',{title,original,model,house});app.focus()}
+   if(type==='ready'){reply('load',{title,original,model,house,details});app.focus()}
    if(type==='close')done()
    if(type==='save'||type==='reset'){
     try{

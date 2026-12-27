@@ -1,6 +1,6 @@
 'use strict'
 const G=HouseGeometry
-let vertices=false
+let vertices=false,pickedPanels=null
 let partId=0,faceId=0,corner=0,dimension=2
 const names={block:'Блок',beam:'Балка',post:'Стовп',log:'Колода',mesh:'Поверхня'}
 function usePart(i,face=0){
@@ -66,10 +66,31 @@ function workshop(out,heading,field,action,choose,openingControls){
   if(faces.some(i=>p.coats?.[i]!=null||p.paint?.[i]))action('Скинути покриття',()=>{for(const i of faces){if(p.paint)delete p.paint[i];if(p.coats)delete p.coats[i]}})
  }
  if(p){
+  if(pickedPanels){
+   heading('Виділено граней · '+pickedPanels.size)
+   for(const [kind,label] of Object.entries(fixtureNames))button(label,()=>{
+    if(!pickedPanels.size||pickedPanels.size>=p.colors.length)return error('Виберіть частину фасаду')
+    edit(()=>{
+     const ranges=[...pickedPanels].map(first=>({first,count:1,kind,wall:null,key:'selection'}))
+     const length=model.parts.length
+     separateDetails(model,model,ranges)
+     if(model.parts.length===length)throw Error('Не вдалося відокремити деталь')
+     usePart(length)
+    })
+   })
+   button('Скасувати',()=>{pickedPanels=null;refresh()})
+   return
+  }
   if((p.mount||p.opening)&&!vertices){
    const kind=p.mount?.settings.kind||p.opening.kind
    heading(kind==='balcony'?'Балкон':kind==='door'?'Двері':'Вікно')
-   if(kind==='door'&&p.opening){
+   if(p.mount){
+    const f=p.mount,side=f.x[0]*Math.cos(az)-f.x[1]*Math.sin(az)<0?-1:1
+    if(p.fixture)heading(fixtureNames[p.fixture]||p.name)
+    for(const [text,axis,d] of [['← 5 см','x',-side],['5 см →','x',side],['↑ 5 см','y',1],['↓ 5 см','y',-1]])
+     action(text,()=>shiftFixture(p,axis,.05*d))
+   }
+   if(p.opening){
     const o=p.opening,[u,v]=o.axis
     const right=(three?u*Math.cos(az)-v*Math.sin(az):u)<0?-1:1
     for(const dir of [-1,1])button(dir<0?'← 5 см':'5 см →',()=>{
@@ -78,12 +99,17 @@ function workshop(out,heading,field,action,choose,openingControls){
      if(Math.abs(o.at-at)<.0001)error('Немає місця. Виберіть «Перенести» або поміняйте місцями з вікном.')
     })
    }
-   if(kind==='door')action('＋ Додати балкон',()=>addPart(Balconies.underDoor(model,p)))
-   mountActions(out,kind,{part:partId},()=>{
+   if(kind==='door'&&p.fixture!=='gate')action('＋ Додати балкон',()=>addPart(Balconies.underDoor(model,p)))
+   mountActions(out,p.fixture||kind,{part:partId},()=>{
     parts.splice(partId,1)
     if(parts.length)usePart(0)
     else clear()
    })
+   if(p.fixture){
+    surfaceControls(surfacePatch(p,faceId).faces)
+    choose('Деталь',{part:String(partId)},'part',Object.fromEntries(parts.map((q,i)=>[i,(i+1)+' · '+label(q)])),'0',i=>usePart(+i))
+    return
+   }
    if(kind==='balcony'){Balconies.controls(p,field,choose,action);return}
    if(p.mount){
     const controls={kind}
@@ -137,6 +163,12 @@ function workshop(out,heading,field,action,choose,openingControls){
    return
   }
   if(model.exact&&!three)return
+  if(model.exact&&three&&partId===0&&p.kind==='mesh'&&!vertices){
+   button('Відокремити деталь',()=>{
+    pickedPanels=new Set(surfacePatch(p,faceId).faces)
+    refresh()
+   })
+  }
   if(!vertices&&three){
    const mesh=p.kind==='mesh'?p:G.bake(p)
    if(faceId>=mesh.colors.length)faceId=0
@@ -240,6 +272,11 @@ function wire(){
  const part=model.parts?.[partId]
  if(mode!=='parts'||!part||!render?.project)return
  const p=part.kind==='mesh'?part:G.bake(part)
+ if(pickedPanels){
+  const xy=i=>render.project(p.points[i]).slice(0,2).join(',')
+  el.innerHTML='<path fill="#17694e55" stroke="#17694e" d="'+[...pickedPanels].map(j=>'M'+p.indices.slice(3*j,3*j+3).map(xy).join('L')+'Z').join('')+'"/>'
+  return
+ }
  if((p.opening||p.mount)&&!vertices){
   const pts=p.points.map(render.project)
   const xs=pts.map(v=>v[0]),ys=pts.map(v=>v[1]),x=Math.min(...xs),y=Math.min(...ys)

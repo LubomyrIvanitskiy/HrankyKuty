@@ -40,9 +40,10 @@ function error(msg){
 }
 function hint(){
  clearTimeout(timer);$('tip').className=''
+ if(pickedPanels){$('tip').textContent='Торкніться частин деталі · ще раз, щоб зняти вибір';return}
  if(placement){
   const {operation,kind}=placement
-  const what=operation==='copy'?'копії':kind==='balcony'?'балкона':kind==='window'?'вікна':'дверей'
+  const what=operation==='copy'?'копії':kind==='gate'?'воріт':kind==='balcony'?'балкона':kind==='window'?'вікна':'дверей'
   $('tip').textContent='Торкніться поверхні · точка дотику — центр '+what
   return
  }
@@ -76,6 +77,7 @@ const modelAPI=()=>import('../map/models.js?v=1')
 function offerModel(){
  if(!reviewHouse||submitting||placement)return
  const base=structuredClone(original)
+ separateDetails(base,original,detailRanges)
  splitBalconyDoor(base)
  if(JSON.stringify(model)===JSON.stringify(base))return reviewMessage("Спершу внесіть зміни в модель.")
  confirmAction('Надіслати 3D-модель редактору? Після схвалення її побачать усі. Кнопка «Зберегти» окремо зберігає вашу копію.',async()=>{
@@ -127,6 +129,8 @@ function load(data){
  }).catch(()=>{})
  vertices=false;partId=faceId=0;original=data.original
  model=structuredClone(data.model||original)
+ detailRanges=data.details||[]
+ separateDetails(model,original,detailRanges)
  splitBalconyDoor(model)
  saved=JSON.stringify(model)
  if(model.exact)three=true
@@ -135,7 +139,7 @@ function load(data){
  refresh(true)
 }
 const state=()=>structuredClone({model,level,partId,faceId,vertices,mode})
-function clear(){index=hole=-1;start=null;mode='pick'}
+function clear(){pickedPanels=null;index=hole=-1;start=null;mode='pick'}
 function restore(s){
  placement=null
  model=s.model;level=s.level;clear()
@@ -215,6 +219,7 @@ $('tools').onclick=e=>{
  refresh()
 }
 function refresh(fit=false){
+ if(mode!=='parts'||partId!==0||vertices||placement||!three)pickedPanels=null
  if(model.exact){cut=false;if(mode!=='floor'&&!(three&&mode==='roof'))mode='parts'}
  $('stopPlacement').hidden=!placement
  $('save').disabled=!!placement||submitting
@@ -699,6 +704,13 @@ function slide(dx,dy){
 }
 function sceneTap(hit){
  if(placement)return placeOnSurface(hit)
+ if(pickedPanels){
+  if(hit?.kind!=='part'||hit.index!==0)return error('Виберіть поверхню тієї самої хати')
+  const ids=surfacePatch(model.parts[0],hit.face).faces
+  const remove=pickedPanels.has(hit.face)
+  for(const id of ids)remove?pickedPanels.delete(id):pickedPanels.add(id)
+  refresh();return
+ }
  if(hit?.kind==='eaves'){clear();mode='roof';setPanel(true);refresh();return}
  if(hit?.kind==='part'){
   const keep=vertices
