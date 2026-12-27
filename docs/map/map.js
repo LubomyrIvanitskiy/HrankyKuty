@@ -2900,6 +2900,7 @@ function houseHit(px,py,anchor){
 function clearCardURLs(){for(const url of cardURLs.splice(0))URL.revokeObjectURL(url)}
 const card=ui('houseCard')
 function endCard(){
+ ui('family').replaceChildren();ui('familyDialog').replaceChildren()
  cardEpoch++;clearCardURLs()
  if(cardResume&&!expanded&&!waiting)pause(false)
  cardResume=false;directEditor=false;cardId=-1
@@ -2920,7 +2921,7 @@ function journalOp(mode,operation){
  })
  return journal.then(db=>new Promise((ok,no)=>{
   const tx=db.transaction('entries',mode),req=operation(tx.objectStore('entries'))
-  tx.oncomplete=()=>ok(req.result);tx.onabort=()=>no(tx.error)
+  tx.oncomplete=()=>ok(req?.result);tx.onabort=()=>no(tx.error)
  }))
 }
 function cardNode(root,tag,label){
@@ -2932,9 +2933,11 @@ async function cardRefresh(){
  clearCardURLs()
  const list=ui('cardList');list.replaceChildren()
  try{
-  const rows=await journalOp('readonly',s=>s.index('house').getAll(cardId))
+  const all=await journalOp('readonly',s=>s.index('house').getAll(cardId))
   if(epoch!==cardEpoch)return
-  cardNode(list,'h4',rows.length?'Мої записи · '+rows.length:'Записів ще немає').style.marginTop='15px'
+  const rows=all.filter(r=>!r.family)
+  if(!ui('family').hidden)FamilyPage.render({house:cardId,all,journalOp,cardRefresh,cardURLs})
+  if(rows.length)cardNode(list,'h4','Мої записи · '+rows.length)
   for(const row of rows.reverse()){
    const el=cardNode(list,'article')
    cardNode(el,'strong',row.kind+' · '+(row.date||new Date(row.time).toLocaleDateString('uk-UA')))
@@ -3097,7 +3100,13 @@ function openHouse(i){
  cardSite=i;cardId=old?'past:'+year+':'+h.key:i
  cardResume=!paused;pause(true);notice.hidden=true
  const church=!old&&i===185
- ui('cardName').textContent=old?'Хата · '+dateNames[slot()]:church?'Церква':'Будівля №'+(i+1)
+ const publicPlace=!old&&[185,186,187,194,659,805].includes(i+1)
+ ui('family').hidden=publicPlace
+ ui('family').replaceChildren()
+ ui('building').open=publicPlace
+ ui('building').parentNode.insertBefore(ui('building'),publicPlace?ui('memories'):ui('familyDialog'))
+ card.querySelector('header small').textContent=publicPlace?'ГРАНКИ-КУТИ · МОЯ ЗБІРКА':'ГРАНКИ-КУТИ · РОДИННА СТОРІНКА'
+ ui('cardName').textContent=old?'Хата · '+dateNames[slot()]:church?'Церква':(publicPlace?'Будівля №':'Хата №')+(i+1)
  const box=ui('houseHistory');box.replaceChildren()
  if(!old){
   showHistory(i)
