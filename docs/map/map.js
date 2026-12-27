@@ -6643,21 +6643,36 @@ function driveTarget(hash){
  if(!m||abs(+m[1])>1900||abs(+m[2])>1600||abs(+m[3])>360)return null
  return [+m[1],+m[2],+m[3]*Math.PI/180,true]
 }
+function isDriveLink(){
+ const hash=window.location.hash
+ return hash==='#drive'||!!driveTarget(hash)
+}
 function startDriveLink(){
- const target=driveTarget(location.hash)
+ const target=driveTarget(window.location.hash)
  if(target)return startCar(...target)
  return startCar(...village.roads[18][1][1])
 }
 ui('driveLink').onclick=async()=>{
  if(!walk?.car)return
  const [x,z]=pick||mapOrigin(),degrees=(walk.motor.car.a*180/Math.PI)%360
- const url=new URL(location.href)
+ const url=new URL(window.location.href)
  url.hash='drive/'+x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
  if(!driveTarget(url.hash)){routeHint.textContent='Точка за межами зони водіння';return}
+ const selected=pick
+ const done=selected?'Посилання на вибрану точку скопійовано':'Посилання на місце авто скопійовано'
  try{
   await navigator.clipboard.writeText(url.href)
-  routeHint.textContent=pick?'Посилання на вибрану точку скопійовано':'Посилання на місце авто скопійовано'
- }catch{window.prompt('Скопіюйте посилання на авто',url.href)}
+  if(expanded&&pick===selected)routeHint.textContent=done
+ }catch{
+  if(!expanded||pick!==selected)return
+  const field=document.createElement('input')
+  field.type='text';field.readOnly=true;field.value=url.href
+  field.setAttribute('aria-label','Посилання на авто')
+  field.onclick=()=>field.select()
+  routeHint.replaceChildren('Утримуйте адресу й виберіть «Копіювати»',field)
+  field.focus();field.select()
+  try{if(document.execCommand('copy'))routeHint.textContent=done}catch{}
+ }
 }
 function mapMode(open){
  if(!open)ui('photoBox').hidden=true
@@ -7577,7 +7592,7 @@ function leaveWalk(){
  if(walk?.free&&location.hash==='#haiova-foot')history.replaceState(null,'','#hranky-kuty')
  clearTour()
  walk=null;fromEye(.56);navUI();prev=''
- if(location.hash.startsWith('#hayova/')||driveTarget(location.hash)||['#drive','#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')
+ if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')
 }
 ui('walkFree').onclick=leaveWalk
 ui('streetTour').onchange=()=>{const j=+ui('streetTour').value;j>=walkPaths.length?launchTour(j-walkPaths.length):walkRoute(j);ui('streetTour').blur?.()}
@@ -7685,7 +7700,7 @@ function fromEye(angle){
 }
 function chooseCamera(on){
  if(waiting||expanded||browse===on)return
- if(walk){clearTour();walk=null;if(location.hash.startsWith('#hayova/')||driveTarget(location.hash)||['#drive','#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
+ if(walk){clearTour();walk=null;if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
  fingers.clear();browse=on
  if(!on&&location.hash==='#explore')history.replaceState(null,'','#hranky-kuty')
  if(on)fromEye(max(.64,-(localView()?.[4]||0)))
@@ -9915,7 +9930,7 @@ async function start(){
  }else if(location.hash.startsWith('#hayova/')&&village){
   const [,distance,yaw,pitch]=location.hash.split('/')
   walkRoute(3,clamp(Number(distance)||0,0,295));walk.playing=false;walk.turn=Number(yaw)||0;walk.pitch=.045+clamp(Number(pitch)||0,-1.22,1.23);ui('walkPause').textContent='Іти';walkStep(0)
- }else if((location.hash==='#drive'||driveTarget(location.hash))&&village){startDriveLink()}else if(location.hash==='#stroll'&&village){
+ }else if(location.hash==='#stroll'&&village){
   walkRoute(0)
   const idx=walk.line.findIndex(p=>p[0]===-710.5)
   walk.at=idx>=0?walk.marks[idx]-28:0;walkStep(0)
@@ -10259,7 +10274,7 @@ async function choosePeriod(index){
  streetButton.hidden=year!==0&&(year<1739||year>=1894)
 }
 choosePeriod(periods.length-1)
-if((location.hash==='#drive'||driveTarget(location.hash))&&village){explore();queueMicrotask(startDriveLink)}
+if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
 if(window.location.hash==='#building-church'){
  explore();browse=true
  choosePeriod(workIndex)
