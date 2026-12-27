@@ -589,10 +589,9 @@ function loadCottages(){
  })()
  return cottageTask
 }
-loadCottages()
 
 const location={hash:'',search:''}
-const resources={"base.bin":["terrain.bin",0,3816197],"valley.bin":["terrain.bin",3816197,513978],"8-1-full.bin":["terrain.bin",4330175,448783],"8-2-full.bin":["terrain.bin",4778958,347481],"forest/4-1.bin":["terrain.bin",5126439,288616],"forest/4-0.bin":["terrain.bin",5415055,285758],"pond-bed.bin":["terrain.bin",5700813,82763],"gatecuts.bin":["terrain.bin",5783576,231078],"ecology.bin":["terrain.bin",6014654,1130889],"yardrushes.bin":["terrain.bin",7145543,192108],"soil.bin":["village.bin",0,1048576],"parcels.bin":["village.bin",1048576,127798],"land-fit.bin":["village.bin",1176374,270465],"garden-land.json":["village.bin",1446839,83325],"frontages.json":["village.bin",1530164,314074],"approaches.json":["village.bin",1844238,848169],"cultivation.json":["village.bin",2692407,373179],"yardcrowns.bin":["village.bin",3065586,170274],"canopy-width.bin":["village.bin",3235860,28379],"cupola.bin":["village.bin",3264239,62748],"hranky.json":["village.bin",3326987,510710],"roof-diff.json":["village.bin",3837697,21104],"cloudlight.bin":["village.bin",3858801,644641],"babylon/asphalt_02_diff.jpg":["textures.bin",0,97131],"babylon/asphalt_02_nor_gl.jpg":["textures.bin",97131,102723],"babylon/leafy_grass_diff.jpg":["textures.bin",199854,94407],"babylon/leafy_grass_nor_gl.jpg":["textures.bin",294261,113587],"babylon/plastered_wall_02_diff.jpg":["textures.bin",407848,12415],"babylon/plastered_wall_02_nor_gl.jpg":["textures.bin",420263,50755],"sat/11-2308-467.jpg":["textures.bin",471018,11962],"sat/11-2308-468.jpg":["textures.bin",482980,9488],"sat/11-2308-469.jpg":["textures.bin",492468,8399],"sat/11-2309-467.jpg":["textures.bin",500867,11813],"sat/11-2309-468.jpg":["textures.bin",512680,9251],"sat/11-2309-469.jpg":["textures.bin",521931,8532],"sat/11-2310-467.jpg":["textures.bin",530463,11277],"sat/11-2310-468.jpg":["textures.bin",541740,10762],"sat/11-2310-469.jpg":["textures.bin",552502,10056],"sat/11-2321-460.jpg":["textures.bin",562558,11525],"sat/11-2321-461.jpg":["textures.bin",574083,12108],"sat/11-2321-462.jpg":["textures.bin",586191,10888],"sat/11-2321-470.jpg":["textures.bin",597079,10239],"sat/11-2321-471.jpg":["textures.bin",607318,10602],"sat/11-2321-472.jpg":["textures.bin",617920,9879],"sat/11-2322-460.jpg":["textures.bin",627799,8265],"sat/11-2322-461.jpg":["textures.bin",636064,13394],"sat/11-2322-462.jpg":["textures.bin",649458,12480],"sat/11-2322-470.jpg":["textures.bin",661938,9239],"sat/11-2322-471.jpg":["textures.bin",671177,10763],"sat/11-2322-472.jpg":["textures.bin",681940,9587],"sat/11-2322-474.jpg":["textures.bin",691527,11195],"sat/11-2322-475.jpg":["textures.bin",702722,9958],"sat/11-2322-476.jpg":["textures.bin",712680,8968],"sat/11-2323-460.jpg":["textures.bin",721648,11157],"sat/11-2323-461.jpg":["textures.bin",732805,11546],"sat/11-2323-462.jpg":["textures.bin",744351,10489],"sat/11-2323-470.jpg":["textures.bin",754840,10507],"sat/11-2323-471.jpg":["textures.bin",765347,9279],"sat/11-2323-472.jpg":["textures.bin",774626,10586],"sat/11-2323-474.jpg":["textures.bin",785212,9722],"sat/11-2323-475.jpg":["textures.bin",794934,10795],"sat/11-2323-476.jpg":["textures.bin",805729,10763],"sat/11-2324-474.jpg":["textures.bin",816492,10939],"sat/11-2324-475.jpg":["textures.bin",827431,10253],"sat/11-2324-476.jpg":["textures.bin",837684,11588],"sat/11-2325-474.jpg":["textures.bin",849272,12546],"sat/11-2325-475.jpg":["textures.bin",861818,9832],"sat/11-2325-476.jpg":["textures.bin",871650,10342],"sat/11-2325-477.jpg":["textures.bin",881992,10430],"sat/11-2326-471.jpg":["textures.bin",892422,11555],"sat/11-2326-472.jpg":["textures.bin",903977,9054],"sat/11-2326-473.jpg":["textures.bin",913031,10931],"sat/11-2326-474.jpg":["textures.bin",923962,12865],"sat/11-2326-475.jpg":["textures.bin",936827,9707],"sat/11-2326-476.jpg":["textures.bin",946534,9255],"sat/11-2326-477.jpg":["textures.bin",955789,9764],"sat/11-2327-471.jpg":["textures.bin",965553,10420],"sat/11-2327-472.jpg":["textures.bin",975973,11967],"sat/11-2327-473.jpg":["textures.bin",987940,10564],"sat/11-2327-475.jpg":["textures.bin",998504,8176],"sat/11-2327-476.jpg":["textures.bin",1006680,10912],"sat/11-2327-477.jpg":["textures.bin",1017592,10166],"sat/11-2327-478.jpg":["textures.bin",1027758,12821],"sat/11-2328-471.jpg":["textures.bin",1040579,11801],"sat/11-2328-472.jpg":["textures.bin",1052380,10657],"sat/11-2328-473.jpg":["textures.bin",1063037,10448],"sat/11-2328-476.jpg":["textures.bin",1073485,11282],"sat/11-2328-477.jpg":["textures.bin",1084767,9617],"sat/11-2328-478.jpg":["textures.bin",1094384,11219],"sat/11-2329-476.jpg":["textures.bin",1105603,12743],"sat/11-2329-477.jpg":["textures.bin",1118346,10601],"sat/11-2329-478.jpg":["textures.bin",1128947,9979],"sat/13-9237-1872.jpg":["textures.bin",1138926,6798],"sat/13-9237-1873.jpg":["textures.bin",1145724,7335],"sat/13-9237-1874.jpg":["textures.bin",1153059,8449],"sat/13-9238-1872.jpg":["textures.bin",1161508,7218],"sat/13-9238-1873.jpg":["textures.bin",1168726,7402],"sat/13-9238-1874.jpg":["textures.bin",1176128,7415],"sat/13-9239-1872.jpg":["textures.bin",1183543,7170],"sat/13-9239-1873.jpg":["textures.bin",1190713,6517],"sat/13-9239-1874.jpg":["textures.bin",1197230,6785],"sat/13-9288-1885.jpg":["textures.bin",1204015,7865],"sat/13-9288-1886.jpg":["textures.bin",1211880,7475],"sat/13-9288-1887.jpg":["textures.bin",1219355,7083],"sat/13-9289-1885.jpg":["textures.bin",1226438,6972],"sat/13-9289-1886.jpg":["textures.bin",1233410,9344],"sat/13-9289-1887.jpg":["textures.bin",1242754,8010],"sat/13-9290-1843.jpg":["textures.bin",1250764,6497],"sat/13-9290-1844.jpg":["textures.bin",1257261,13941],"sat/13-9290-1845.jpg":["textures.bin",1271202,9372],"sat/13-9290-1885.jpg":["textures.bin",1280574,6284],"sat/13-9290-1886.jpg":["textures.bin",1286858,8077],"sat/13-9290-1887.jpg":["textures.bin",1294935,8303],"sat/13-9291-1843.jpg":["textures.bin",1303238,8328],"sat/13-9291-1844.jpg":["textures.bin",1311566,12571],"sat/13-9291-1845.jpg":["textures.bin",1324137,9978],"sat/13-9292-1843.jpg":["textures.bin",1334115,9579],"sat/13-9292-1844.jpg":["textures.bin",1343694,8738],"sat/13-9292-1845.jpg":["textures.bin",1352432,8722],"sat/13-9293-1900.jpg":["textures.bin",1361154,8264],"sat/13-9293-1901.jpg":["textures.bin",1369418,7626],"sat/13-9293-1902.jpg":["textures.bin",1377044,6855],"sat/13-9294-1900.jpg":["textures.bin",1383899,8963],"sat/13-9294-1901.jpg":["textures.bin",1392862,8264],"sat/13-9294-1902.jpg":["textures.bin",1401126,8356],"sat/13-9295-1900.jpg":["textures.bin",1409482,9378],"sat/13-9295-1901.jpg":["textures.bin",1418860,8247],"sat/13-9295-1902.jpg":["textures.bin",1427107,8481],"sat/13-9302-1902.jpg":["textures.bin",1435588,7123],"sat/13-9302-1903.jpg":["textures.bin",1442711,7726],"sat/13-9302-1904.jpg":["textures.bin",1450437,9329],"sat/13-9303-1902.jpg":["textures.bin",1459766,6290],"sat/13-9303-1903.jpg":["textures.bin",1466056,9093],"sat/13-9303-1904.jpg":["textures.bin",1475149,8499],"sat/13-9304-1902.jpg":["textures.bin",1483648,5443],"sat/13-9304-1903.jpg":["textures.bin",1489091,7983],"sat/13-9304-1904.jpg":["textures.bin",1497074,8068],"sat/13-9305-1903.jpg":["textures.bin",1505142,6633],"sat/13-9305-1904.jpg":["textures.bin",1511775,7543],"sat/13-9305-1905.jpg":["textures.bin",1519318,7615],"sat/13-9306-1903.jpg":["textures.bin",1526933,6893],"sat/13-9306-1904.jpg":["textures.bin",1533826,8308],"sat/13-9306-1905.jpg":["textures.bin",1542134,7294],"sat/13-9307-1903.jpg":["textures.bin",1549428,6541],"sat/13-9307-1904.jpg":["textures.bin",1555969,9546],"sat/13-9307-1905.jpg":["textures.bin",1565515,7060],"sat/13-9308-1890.jpg":["textures.bin",1572575,9120],"sat/13-9308-1891.jpg":["textures.bin",1581695,11039],"sat/13-9308-1892.jpg":["textures.bin",1592734,6767],"sat/13-9309-1890.jpg":["textures.bin",1599501,11298],"sat/13-9309-1891.jpg":["textures.bin",1610799,11236],"sat/13-9309-1892.jpg":["textures.bin",1622035,7725],"sat/13-9310-1890.jpg":["textures.bin",1629760,9723],"sat/13-9310-1891.jpg":["textures.bin",1639483,9636],"sat/13-9310-1892.jpg":["textures.bin",1649119,8558],"sat/13-9311-1908.jpg":["textures.bin",1657677,7308],"sat/13-9311-1909.jpg":["textures.bin",1664985,7780],"sat/13-9311-1910.jpg":["textures.bin",1672765,6743],"sat/13-9312-1908.jpg":["textures.bin",1679508,9043],"sat/13-9312-1909.jpg":["textures.bin",1688551,8799],"sat/13-9312-1910.jpg":["textures.bin",1697350,7146],"sat/13-9313-1908.jpg":["textures.bin",1704496,8569],"sat/13-9313-1909.jpg":["textures.bin",1713065,7420],"sat/13-9313-1910.jpg":["textures.bin",1720485,6458],"sat/8-287-56.jpg":["textures.bin",1726943,15374],"sat/8-287-57.jpg":["textures.bin",1742317,14182],"sat/8-287-58.jpg":["textures.bin",1756499,13547],"sat/8-287-59.jpg":["textures.bin",1770046,15511],"sat/8-287-60.jpg":["textures.bin",1785557,15207],"sat/8-287-61.jpg":["textures.bin",1800764,13616],"sat/8-288-56.jpg":["textures.bin",1814380,15078],"sat/8-288-57.jpg":["textures.bin",1829458,13541],"sat/8-288-58.jpg":["textures.bin",1842999,12293],"sat/8-288-59.jpg":["textures.bin",1855292,14097],"sat/8-288-60.jpg":["textures.bin",1869389,14193],"sat/8-288-61.jpg":["textures.bin",1883582,13599],"sat/8-289-56.jpg":["textures.bin",1897181,15496],"sat/8-289-57.jpg":["textures.bin",1912677,14284],"sat/8-289-58.jpg":["textures.bin",1926961,13035],"sat/8-289-59.jpg":["textures.bin",1939996,12691],"sat/8-289-60.jpg":["textures.bin",1952687,12940],"sat/8-289-61.jpg":["textures.bin",1965627,13571],"sat/8-290-56.jpg":["textures.bin",1979198,15157],"sat/8-290-57.jpg":["textures.bin",1994355,14266],"sat/8-290-58.jpg":["textures.bin",2008621,13317],"sat/8-290-59.jpg":["textures.bin",2021938,12760],"sat/8-290-60.jpg":["textures.bin",2034698,13051],"sat/8-290-61.jpg":["textures.bin",2047749,13428],"sat/8-291-56.jpg":["textures.bin",2061177,15138],"sat/8-291-57.jpg":["textures.bin",2076315,14496],"sat/8-291-58.jpg":["textures.bin",2090811,15388],"sat/8-291-59.jpg":["textures.bin",2106199,14177],"sat/8-291-60.jpg":["textures.bin",2120376,16258],"sat/8-291-61.jpg":["textures.bin",2136634,13796],"sat/8-292-56.jpg":["textures.bin",2150430,15386],"sat/8-292-57.jpg":["textures.bin",2165816,15077],"sat/8-292-58.jpg":["textures.bin",2180893,16845],"sat/8-292-59.jpg":["textures.bin",2197738,14816],"sat/8-292-60.jpg":["textures.bin",2212554,14652],"sat/8-292-61.jpg":["textures.bin",2227206,13706]}
+const resources={"base.bin":["terrain-core.bin",0,282492],"valley.bin":["terrain-core.bin",364041,513978],"8-1-full.bin":["terrain-core.bin",878019,448783],"8-2-full.bin":["terrain-core.bin",1326802,347481],"forest/4-1.bin":["terrain-core.bin",1674283,288616],"forest/4-0.bin":["terrain-core.bin",1962899,285758],"pond-bed.bin":["terrain-core.bin",2248657,82763],"gatecuts.bin":["terrain-core.bin",2331420,231078],"ecology.bin":["terrain-core.bin",2562498,1130889],"yardrushes.bin":["terrain-core.bin",3693387,192108],"soil.bin":["village-light.bin",0,1048576],"parcels.bin":["village-core.bin",0,127798],"land-fit.bin":["village-core.bin",127798,270465],"garden-land.json":["village-core.bin",398263,83325],"frontages.json":["village-core.bin",481588,314074],"approaches.json":["village-core.bin",795662,848169],"cultivation.json":["village-core.bin",1643831,373179],"yardcrowns.bin":["village-core.bin",2017010,170274],"canopy-width.bin":["village-core.bin",2187284,28379],"cupola.bin":["village-core.bin",2215663,62748],"hranky.json":["village-core.bin",2278411,510710],"roof-diff.json":["village-core.bin",2789121,21104],"cloudlight.bin":["village-light.bin",1048576,644641],"babylon/asphalt_02_diff.jpg":["textures.bin",0,97131],"babylon/asphalt_02_nor_gl.jpg":["textures.bin",97131,102723],"babylon/leafy_grass_diff.jpg":["textures.bin",199854,94407],"babylon/leafy_grass_nor_gl.jpg":["textures.bin",294261,113587],"babylon/plastered_wall_02_diff.jpg":["textures.bin",407848,12415],"babylon/plastered_wall_02_nor_gl.jpg":["textures.bin",420263,50755],"sat/11-2308-467.jpg":["textures.bin",471018,11962],"sat/11-2308-468.jpg":["textures.bin",482980,9488],"sat/11-2308-469.jpg":["textures.bin",492468,8399],"sat/11-2309-467.jpg":["textures.bin",500867,11813],"sat/11-2309-468.jpg":["textures.bin",512680,9251],"sat/11-2309-469.jpg":["textures.bin",521931,8532],"sat/11-2310-467.jpg":["textures.bin",530463,11277],"sat/11-2310-468.jpg":["textures.bin",541740,10762],"sat/11-2310-469.jpg":["textures.bin",552502,10056],"sat/11-2321-460.jpg":["textures.bin",562558,11525],"sat/11-2321-461.jpg":["textures.bin",574083,12108],"sat/11-2321-462.jpg":["textures.bin",586191,10888],"sat/11-2321-470.jpg":["textures.bin",597079,10239],"sat/11-2321-471.jpg":["textures.bin",607318,10602],"sat/11-2321-472.jpg":["textures.bin",617920,9879],"sat/11-2322-460.jpg":["textures.bin",627799,8265],"sat/11-2322-461.jpg":["textures.bin",636064,13394],"sat/11-2322-462.jpg":["textures.bin",649458,12480],"sat/11-2322-470.jpg":["textures.bin",661938,9239],"sat/11-2322-471.jpg":["textures.bin",671177,10763],"sat/11-2322-472.jpg":["textures.bin",681940,9587],"sat/11-2322-474.jpg":["textures.bin",691527,11195],"sat/11-2322-475.jpg":["textures.bin",702722,9958],"sat/11-2322-476.jpg":["textures.bin",712680,8968],"sat/11-2323-460.jpg":["textures.bin",721648,11157],"sat/11-2323-461.jpg":["textures.bin",732805,11546],"sat/11-2323-462.jpg":["textures.bin",744351,10489],"sat/11-2323-470.jpg":["textures.bin",754840,10507],"sat/11-2323-471.jpg":["textures.bin",765347,9279],"sat/11-2323-472.jpg":["textures.bin",774626,10586],"sat/11-2323-474.jpg":["textures.bin",785212,9722],"sat/11-2323-475.jpg":["textures.bin",794934,10795],"sat/11-2323-476.jpg":["textures.bin",805729,10763],"sat/11-2324-474.jpg":["textures.bin",816492,10939],"sat/11-2324-475.jpg":["textures.bin",827431,10253],"sat/11-2324-476.jpg":["textures.bin",837684,11588],"sat/11-2325-474.jpg":["textures.bin",849272,12546],"sat/11-2325-475.jpg":["textures.bin",861818,9832],"sat/11-2325-476.jpg":["textures.bin",871650,10342],"sat/11-2325-477.jpg":["textures.bin",881992,10430],"sat/11-2326-471.jpg":["textures.bin",892422,11555],"sat/11-2326-472.jpg":["textures.bin",903977,9054],"sat/11-2326-473.jpg":["textures.bin",913031,10931],"sat/11-2326-474.jpg":["textures.bin",923962,12865],"sat/11-2326-475.jpg":["textures.bin",936827,9707],"sat/11-2326-476.jpg":["textures.bin",946534,9255],"sat/11-2326-477.jpg":["textures.bin",955789,9764],"sat/11-2327-471.jpg":["textures.bin",965553,10420],"sat/11-2327-472.jpg":["textures.bin",975973,11967],"sat/11-2327-473.jpg":["textures.bin",987940,10564],"sat/11-2327-475.jpg":["textures.bin",998504,8176],"sat/11-2327-476.jpg":["textures.bin",1006680,10912],"sat/11-2327-477.jpg":["textures.bin",1017592,10166],"sat/11-2327-478.jpg":["textures.bin",1027758,12821],"sat/11-2328-471.jpg":["textures.bin",1040579,11801],"sat/11-2328-472.jpg":["textures.bin",1052380,10657],"sat/11-2328-473.jpg":["textures.bin",1063037,10448],"sat/11-2328-476.jpg":["textures.bin",1073485,11282],"sat/11-2328-477.jpg":["textures.bin",1084767,9617],"sat/11-2328-478.jpg":["textures.bin",1094384,11219],"sat/11-2329-476.jpg":["textures.bin",1105603,12743],"sat/11-2329-477.jpg":["textures.bin",1118346,10601],"sat/11-2329-478.jpg":["textures.bin",1128947,9979],"sat/13-9237-1872.jpg":["textures.bin",1138926,6798],"sat/13-9237-1873.jpg":["textures.bin",1145724,7335],"sat/13-9237-1874.jpg":["textures.bin",1153059,8449],"sat/13-9238-1872.jpg":["textures.bin",1161508,7218],"sat/13-9238-1873.jpg":["textures.bin",1168726,7402],"sat/13-9238-1874.jpg":["textures.bin",1176128,7415],"sat/13-9239-1872.jpg":["textures.bin",1183543,7170],"sat/13-9239-1873.jpg":["textures.bin",1190713,6517],"sat/13-9239-1874.jpg":["textures.bin",1197230,6785],"sat/13-9288-1885.jpg":["textures.bin",1204015,7865],"sat/13-9288-1886.jpg":["textures.bin",1211880,7475],"sat/13-9288-1887.jpg":["textures.bin",1219355,7083],"sat/13-9289-1885.jpg":["textures.bin",1226438,6972],"sat/13-9289-1886.jpg":["textures.bin",1233410,9344],"sat/13-9289-1887.jpg":["textures.bin",1242754,8010],"sat/13-9290-1843.jpg":["textures.bin",1250764,6497],"sat/13-9290-1844.jpg":["textures.bin",1257261,13941],"sat/13-9290-1845.jpg":["textures.bin",1271202,9372],"sat/13-9290-1885.jpg":["textures.bin",1280574,6284],"sat/13-9290-1886.jpg":["textures.bin",1286858,8077],"sat/13-9290-1887.jpg":["textures.bin",1294935,8303],"sat/13-9291-1843.jpg":["textures.bin",1303238,8328],"sat/13-9291-1844.jpg":["textures.bin",1311566,12571],"sat/13-9291-1845.jpg":["textures.bin",1324137,9978],"sat/13-9292-1843.jpg":["textures.bin",1334115,9579],"sat/13-9292-1844.jpg":["textures.bin",1343694,8738],"sat/13-9292-1845.jpg":["textures.bin",1352432,8722],"sat/13-9293-1900.jpg":["textures.bin",1361154,8264],"sat/13-9293-1901.jpg":["textures.bin",1369418,7626],"sat/13-9293-1902.jpg":["textures.bin",1377044,6855],"sat/13-9294-1900.jpg":["textures.bin",1383899,8963],"sat/13-9294-1901.jpg":["textures.bin",1392862,8264],"sat/13-9294-1902.jpg":["textures.bin",1401126,8356],"sat/13-9295-1900.jpg":["textures.bin",1409482,9378],"sat/13-9295-1901.jpg":["textures.bin",1418860,8247],"sat/13-9295-1902.jpg":["textures.bin",1427107,8481],"sat/13-9302-1902.jpg":["textures.bin",1435588,7123],"sat/13-9302-1903.jpg":["textures.bin",1442711,7726],"sat/13-9302-1904.jpg":["textures.bin",1450437,9329],"sat/13-9303-1902.jpg":["textures.bin",1459766,6290],"sat/13-9303-1903.jpg":["textures.bin",1466056,9093],"sat/13-9303-1904.jpg":["textures.bin",1475149,8499],"sat/13-9304-1902.jpg":["textures.bin",1483648,5443],"sat/13-9304-1903.jpg":["textures.bin",1489091,7983],"sat/13-9304-1904.jpg":["textures.bin",1497074,8068],"sat/13-9305-1903.jpg":["textures.bin",1505142,6633],"sat/13-9305-1904.jpg":["textures.bin",1511775,7543],"sat/13-9305-1905.jpg":["textures.bin",1519318,7615],"sat/13-9306-1903.jpg":["textures.bin",1526933,6893],"sat/13-9306-1904.jpg":["textures.bin",1533826,8308],"sat/13-9306-1905.jpg":["textures.bin",1542134,7294],"sat/13-9307-1903.jpg":["textures.bin",1549428,6541],"sat/13-9307-1904.jpg":["textures.bin",1555969,9546],"sat/13-9307-1905.jpg":["textures.bin",1565515,7060],"sat/13-9308-1890.jpg":["textures.bin",1572575,9120],"sat/13-9308-1891.jpg":["textures.bin",1581695,11039],"sat/13-9308-1892.jpg":["textures.bin",1592734,6767],"sat/13-9309-1890.jpg":["textures.bin",1599501,11298],"sat/13-9309-1891.jpg":["textures.bin",1610799,11236],"sat/13-9309-1892.jpg":["textures.bin",1622035,7725],"sat/13-9310-1890.jpg":["textures.bin",1629760,9723],"sat/13-9310-1891.jpg":["textures.bin",1639483,9636],"sat/13-9310-1892.jpg":["textures.bin",1649119,8558],"sat/13-9311-1908.jpg":["textures.bin",1657677,7308],"sat/13-9311-1909.jpg":["textures.bin",1664985,7780],"sat/13-9311-1910.jpg":["textures.bin",1672765,6743],"sat/13-9312-1908.jpg":["textures.bin",1679508,9043],"sat/13-9312-1909.jpg":["textures.bin",1688551,8799],"sat/13-9312-1910.jpg":["textures.bin",1697350,7146],"sat/13-9313-1908.jpg":["textures.bin",1704496,8569],"sat/13-9313-1909.jpg":["textures.bin",1713065,7420],"sat/13-9313-1910.jpg":["textures.bin",1720485,6458],"sat/8-287-56.jpg":["textures.bin",1726943,15374],"sat/8-287-57.jpg":["textures.bin",1742317,14182],"sat/8-287-58.jpg":["textures.bin",1756499,13547],"sat/8-287-59.jpg":["textures.bin",1770046,15511],"sat/8-287-60.jpg":["textures.bin",1785557,15207],"sat/8-287-61.jpg":["textures.bin",1800764,13616],"sat/8-288-56.jpg":["textures.bin",1814380,15078],"sat/8-288-57.jpg":["textures.bin",1829458,13541],"sat/8-288-58.jpg":["textures.bin",1842999,12293],"sat/8-288-59.jpg":["textures.bin",1855292,14097],"sat/8-288-60.jpg":["textures.bin",1869389,14193],"sat/8-288-61.jpg":["textures.bin",1883582,13599],"sat/8-289-56.jpg":["textures.bin",1897181,15496],"sat/8-289-57.jpg":["textures.bin",1912677,14284],"sat/8-289-58.jpg":["textures.bin",1926961,13035],"sat/8-289-59.jpg":["textures.bin",1939996,12691],"sat/8-289-60.jpg":["textures.bin",1952687,12940],"sat/8-289-61.jpg":["textures.bin",1965627,13571],"sat/8-290-56.jpg":["textures.bin",1979198,15157],"sat/8-290-57.jpg":["textures.bin",1994355,14266],"sat/8-290-58.jpg":["textures.bin",2008621,13317],"sat/8-290-59.jpg":["textures.bin",2021938,12760],"sat/8-290-60.jpg":["textures.bin",2034698,13051],"sat/8-290-61.jpg":["textures.bin",2047749,13428],"sat/8-291-56.jpg":["textures.bin",2061177,15138],"sat/8-291-57.jpg":["textures.bin",2076315,14496],"sat/8-291-58.jpg":["textures.bin",2090811,15388],"sat/8-291-59.jpg":["textures.bin",2106199,14177],"sat/8-291-60.jpg":["textures.bin",2120376,16258],"sat/8-291-61.jpg":["textures.bin",2136634,13796],"sat/8-292-56.jpg":["textures.bin",2150430,15386],"sat/8-292-57.jpg":["textures.bin",2165816,15077],"sat/8-292-58.jpg":["textures.bin",2180893,16845],"sat/8-292-59.jpg":["textures.bin",2197738,14816],"sat/8-292-60.jpg":["textures.bin",2212554,14652],"sat/8-292-61.jpg":["textures.bin",2227206,13706],"district.bin":["terrain-core.bin",282492,81549]}
 async function bytes(key){
  const [name,offset,length]=resources[key]
  return new Uint8Array(await bundles[name],offset,length)
@@ -692,7 +691,8 @@ const fragmentSource=`
 precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
-uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district;
+uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
+float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
 uniform float atlasMix,plainTerrain;
 ${HouseGeometry.coatShader}
@@ -1017,7 +1017,7 @@ if(finishKind<-.9){
   gl_FragColor=vec4(shade,1.);return;
  }
  vec3 d=normalize(ray);
- float l=max(0.,dot(d,normalize(lightDir)));
+ float l=clamp(dot(d,solarDir),0.,1.);
  vec3 haze=mix(vec3(.81,.884,.91),vec3(1.,.855,.678),pow(l,6.));
  vec3 col;
  if(sky>.5){
@@ -1027,7 +1027,7 @@ if(finishKind<-.9){
   float cloud=texture2D(grain,cloudUV).g*.65+texture2D(grain,cloudUV*2.3).r*.23+texture2D(grain,cloudUV*5.).b*.12;
   col=mix(col,vec3(.97,.951,.919),.27*smoothstep(.48,.78,cloud)*smoothstep(.035,.25,d.y));
  }
- col+=vec3(1.,.86,.62)*(.36*pow(l,80.)+.73*smoothstep(.99974,.99985,l));
+ col+=vec3(1.,.86,.62)*.24*pow(l,80.);
  }else{
  if(plainTerrain>.5){
   vec3 base=vec3(.65,.68,.57)*clamp(.40+.65*color.a,.48,1.15);
@@ -1071,6 +1071,7 @@ if(finishKind<-.9){
   float edge=m.r+.14*(n-.5)+.1*(f-.5);
   meadow=mix(meadow,vec3(.43,.4,.217)*(.75+n*.45),smoothstep(.65,.84,edge));
   vec3 land=mix(meadow,water,smoothstep(.84,.91,edge));
+  snowRetention=(1.-smoothstep(.80,.91,edge))*(1.-.68*smoothstep(.35,.7,m.b));
   if(geoStage<2.){
    float salt=smoothstep(.33,1.,geoStage)*(1.-smoothstep(1.,1.145,geoStage));
    float dep=finishUV.x+.28*(n-.5)+1.2*(f-.5);
@@ -1148,6 +1149,7 @@ if(finishKind<-.9){
  vec2 landUV=(ray.xz+district.xy)/3072.+vec2(.5,.4150390625);
  if(min(landUV.x,landUV.y)>0.&&max(landUV.x,landUV.y)<1.){
   vec4 m=texture2D(landMap,landUV);
+  snowRetention=(1.-smoothstep(.15,.7,m.b))*(1.-.78*smoothstep(.14,.65,m.a));
   float cover=m.g;
   float stripe=.5+.5*sin(dot(ray.xz+district.xy,vec2(1.32,.55)));
   if(cover>.05){
@@ -1294,7 +1296,7 @@ void main(){
  float season=atmosphere.x,weather=atmosphere.y,day=atmosphere.z;
  float overcast=step(.5,weather),warm=atmosphere.w*(1.-.8*overcast);
  vec3 d=normalize(ray);
- float toward=max(0.,dot(d,normalize(lightDir)));
+ float toward=clamp(dot(d,solarDir),0.,1.);
  float glow=warm*(.24+.76*toward*toward);
  vec3 horizon=mix(vec3(.105,.155,.262),vec3(.815,.884,.91),day);
  horizon=mix(horizon,vec3(1.,.555,.298),glow);
@@ -1315,6 +1317,8 @@ void main(){
    c=mix(c,horizon*(.64+.44*cloud),weather==2.?1.:.92);
   }
   c=mix(horizon,c,smoothstep(-.01,.145,d.y));
+  float disc=smoothstep(.99987,.999955,toward)*smoothstep(-.006,.004,d.y);
+  c=mix(c,vec3(1.,.98,.86)-vec3(0.,.21,.37)*warm,disc*(1.-overcast));
  }else{
   float dist=length(ray);
   float value=dot(c,vec3(.27,.62,.11));
@@ -1333,8 +1337,23 @@ void main(){
 #endif
    float noise=texture2D(grain,(ray.xz+district.xy)*.021).g;
    if(season==3.){
-    float snow=tree?.48+.32*noise:top*(.74+.24*noise);
-    c=mix(c,vec3(.86,.92,1.)*(.61+.71*value),snow);
+    vec2 world=ray.xz+district.xy;
+    float fleck=texture2D(grain,world*.15).r;
+    float drift=.67*noise+.33*fleck;
+    float cover=top*smoothstep(.11,.52,drift+.22*top)*snowRetention;
+    if(tree){
+     c=mix(c,vec3(.94,.88,.79)*value,.82);
+     cover=smoothstep(.42,.83,drift+value*.26)*(.24+.32*top);
+    }else if(ground){
+     c=mix(c,vec3(1.04,.97,.91)*value,.78*green);
+    }else{
+     bool road=(color.a>.48&&color.a<.60)||(color.a>2.16&&color.a<2.46);
+     if(road)cover*=.14+.38*smoothstep(.44,.8,drift);
+     if(color.a>2.5||objects>2.5)cover=0.;
+    }
+    float lit=smoothstep(.1,.54,value);
+    vec3 snow=mix(vec3(.45,.56,.70),vec3(.95,.96,.96),lit)*(.91+.15*drift);
+    c=mix(c,snow,cover*.93);
    }
    if(weather==3.)c=mix(c*.81,horizon,top*(.06+.27*noise)*pow(1.-abs(d.y),3.));
   }
@@ -1358,7 +1377,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,rich?'#define DETAIL_MAPS':'')
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -1387,7 +1406,9 @@ async function decode(name,w,h){
  for(let i=0;i<n;i++)data[i]=(i%w?data[i-1]:0)+bytes[i]+(bytes[i+n]<<8)
  return data
 }
-const base=await decode('base',2400,1800)
+const [base,districtHeights,valley]=await Promise.all([
+ decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
+])
 function interp(a,w,i,u,v){return (1-v)*(a[i]*(1-u)+a[i+1]*u)+v*(a[i+w]*(1-u)+a[i+1+w]*u)}
 let drains=null,ecology=null,riverBed=null,grassBits=null
 const ecologyTexture=g.createTexture()
@@ -1437,7 +1458,7 @@ function cutDepth(u,v){
  return interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218
 }
 
-const valley=await decode('valley',1025,1345).catch(()=>null)
+
 function elevation(h){return h}
 // Visible water only, estimated from the supplied Google Earth image (100 m scale).
 const mochylo=[[244, 354], [244, 361], [246, 366], [246, 371], [250, 375], [255, 376], [259, 379], [263, 378], [265, 373], [271, 371], [272, 367], [275, 363], [273, 358], [269, 354], [265, 353], [258, 352], [251, 353]],mochyloLevel=300.34
@@ -1502,8 +1523,14 @@ function regional(x,z){
  }
  return (1-t+j)*((1-r+i)*value(i,j)+(r-i)*value(i+1,j))+(t-j)*((1-r+i)*value(i,j+1)+(r-i)*value(i+1,j+1))
  }
- const i=floor(u/6),j=floor(v/6)
- return interp(base,2400,i+2400*j,u/6-i,v/6-j)
+ // Full source resolution around the village, coarser samples at the horizon.
+ const dx=u/6-1098,dz=v/6-184,edge=min(dx,dz,400-dx,266-dz)
+ const i=floor(dx),j=floor(dz)
+ const local=edge>0?interp(districtHeights,401,i+401*j,dx-i,dz-j):0
+ if(edge>=8)return local
+ const a0=min(598.9999,u/24),b0=min(448.9999,v/24)
+ const far=interp(base,600,floor(a0)+600*floor(b0),a0-floor(a0),b0-floor(b0))
+ return edge>0?far+(local-far)*smooth(edge/8):far
 }
 function nearby(x,z){
  const u=8+4*x/mx,v=6-4*z/mz,jobs=[]
@@ -2259,14 +2286,17 @@ window.addEventListener('resize',precipitation)
 document.addEventListener('visibilitychange',precipitation)
 calmMotion.addEventListener('change',precipitation)
 function sunPosition(){
- if(!climate.enabled)return [.98,.47,1,0]
- // Approximate solar path at the village latitude for four representative dates.
- const lat=49.5*Math.PI/180,dec=[10,21,-9,-21][climate.season]*Math.PI/180
- const hour=(climate.minutes-780)*Math.PI/720
- const y=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(hour)
- const height=Math.max(.32,y)
- return [Math.sin(hour)*Math.cos(dec)/height,(Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(hour))/height,
-  clamp((y+.14)/.36,0,1),clamp(1-Math.abs(y-.055)*3.5,0,1)]
+ // X east, Y up, Z north. Representative dates in April, July, October and January.
+ const season=climate.enabled?climate.season:1
+ const lat=49.46865*Math.PI/180,dec=[9.5,21.5,-9.5,-21.2][season]*Math.PI/180
+ const noon=720+4*((season===3?30:45)-24.1603)-[0,-6,14,-9][season]
+ const hour=((climate.enabled?climate.minutes:960)-noon)*Math.PI/720
+ const east=-Math.sin(hour)*Math.cos(dec)
+ const up=Math.sin(lat)*Math.sin(dec)+Math.cos(lat)*Math.cos(dec)*Math.cos(hour)
+ const north=Math.cos(lat)*Math.sin(dec)-Math.sin(lat)*Math.cos(dec)*Math.cos(hour)
+ // Limit projected shadow length only. The solar disc follows the unit vector.
+ const h=Math.max(.32,up)
+ return [-east/h,-north/h,clamp((up+.12)/.34),clamp(1-Math.abs(up-.055)*3.5),east,up,north]
 }
 let sunX,sunZ
 function relight(){
@@ -8815,12 +8845,13 @@ function loop(now){
  let state=[compactGPU&&now-lastMotion<240,scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
 
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
- if(animate&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
+ if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
  if(state===prev)return
  engine.enableEffect(fx)
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
- const [sx,sz,daylight,warm]=sunPosition()
+ const [sx,sz,daylight,warm,east,up,north]=sunPosition()
  fx.setFloat3(sunLoc,-sx,1,-sz)
+ fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
  prev=state
@@ -9355,6 +9386,7 @@ function revealFlight(){
  if(landmarkView&&landPending&&!localMesh)return
  if(sceneShown)return
  sceneShown=true
+ startDetails()
  if(!bootFailed)document.body.classList.add('ready')
 }
 // Only offer distinct 3D periods. Recent photo dates share the present-day model.
