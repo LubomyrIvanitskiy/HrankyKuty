@@ -12,13 +12,17 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 5
+          sparse-checkout: |
+            docs/map
+            docs/house-editor
+            docs/dialect
       - name: Render map and house with the project's Babylon build
         run: |
-          cp babylon-test.html docs/
+          git show 3d86c0263b80244e2e525312b59a7bdce6d646a7:docs/house-editor/preview.js | sed "s/function previewer(/function previousPreview(/" > docs/previous.js
+          npm install --ignore-scripts --no-audit --no-fund --no-save playwright-core@1.56.1
           python3 -m http.server 8015 --bind 127.0.0.1 --directory docs >/dev/null 2>&1 &
           server=$!
           trap 'kill "$server"' EXIT
           sleep 1
-          google-chrome --headless --enable-unsafe-swiftshader --use-gl=angle --use-angle=swiftshader --disable-dev-shm-usage --virtual-time-budget=60000 --dump-dom http://127.0.0.1:8015/babylon-test.html > "$RUNNER_TEMP/check.html"
-          sed -n '/<pre id="result"/,/<\/pre>/p' "$RUNNER_TEMP/check.html" | head -c 2000
-          grep -q 'data-success="true"' "$RUNNER_TEMP/check.html"
+          node benchmark.cjs
