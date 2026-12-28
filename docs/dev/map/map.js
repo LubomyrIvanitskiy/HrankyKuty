@@ -3776,6 +3776,62 @@ async function cardRefresh(){
   }
  }catch{if(epoch===cardEpoch)cardStatus('Браузер не надав доступу до локального сховища.')}
 }
+// Temporarily dismiss the dialog without running endCard or resetting inputs.
+let photoPose=null,photoURL='',aiming=null
+function resetPhotoPose(){
+ photoPose=null;photoURL=''
+ ui('cameraReplay').hidden=true
+ ui('cameraSummary').textContent='Наведіть камеру карти так, як на фото.'
+ ui('clearCamera').hidden=true
+}
+function updateCameraReadout(){
+ const pose=cardLens&&PhotoCamera.read(cardLens)
+ const text=pose?PhotoCamera.label(pose):'Очікуємо на карту…'
+ if(ui('cameraLive').textContent!==text)ui('cameraLive').textContent=text
+ ui('saveCamera').disabled=!pose
+}
+ui('clearCamera').onclick=resetPhotoPose
+ui('setCamera').onclick=()=>{
+ if(aiming||!card.open)return
+ aiming={scroll:card.scrollTop,expanded,walking:strolling,period:!periodBox.hidden}
+ card.close()
+ if(expanded)mapMode(false)
+ if(!periodBox.hidden)togglePeriod()
+ explore();pause(false);clearHouseSelection()
+ document.body.classList.add('aiming')
+ ui('cameraPick').hidden=false
+ updateCameraReadout()
+ view.focus({preventScroll:true})
+}
+function finishAim(save){
+ if(!aiming)return
+ if(save){
+  const pose=cardLens&&PhotoCamera.read(cardLens)
+  if(!pose)return
+  photoPose=pose
+  const url=new URL('./',window.location.href)
+  url.hash=strolling?PhotoCamera.footHash(displayYear,pose[0],pose[2],pose[4],-pose[5]*Math.PI/180)
+   :PhotoCamera.aerialHash(displayYear,pose,navRange)
+  photoURL=(strolling?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
+  ui('cameraReplay').href=photoURL
+  ui('cameraReplay').hidden=!photoURL
+  ui('cameraSummary').textContent=PhotoCamera.label(pose)
+  ui('clearCamera').hidden=false
+ }
+ const prior=aiming
+ aiming=null
+ document.body.classList.remove('aiming')
+ ui('cameraPick').hidden=true
+ if(strolling&&!prior.walking)leaveStreet()
+ if(prior.period&&periodBox.hidden)togglePeriod()
+ if(prior.expanded)mapMode(true)
+ pause(true);notice.hidden=true
+ card.showModal()
+ ui('setCamera').focus({preventScroll:true})
+ card.scrollTop=prior.scroll
+}
+ui('saveCamera').onclick=()=>finishAim(true)
+ui('cancelCamera').onclick=()=>finishAim(false)
 ui('photoYear').max=new Date().getFullYear()
 ui('photoForm').onsubmit=async e=>{
  e.preventDefault()
@@ -3784,12 +3840,12 @@ ui('photoForm').onsubmit=async e=>{
  if(!BuildingHistory.validYear(year)||!file?.type.startsWith('image/')){result.textContent='Виберіть фото та перевірте рік.';return}
  const title='Реконструкція · '+ui('photoAnchor').textContent
  const date=(ui('photoApprox').checked?'бл. ':'')+year
- const text=[ui('photoView').value.trim(),ui('photoComment').value.trim()].filter(Boolean).join('\n')
+ const text=[photoPose?'Камера карти · '+PhotoCamera.label(photoPose):'',ui('photoView').value.trim(),ui('photoComment').value.trim()].filter(Boolean).join('\n')
  button.disabled=true
  try{
-  const key=await journalOp('readwrite',s=>s.add({house:id,kind:'Фото',reconstruction:true,title,date,text,files:[file],time:Date.now()}))
+  const key=await journalOp('readwrite',s=>s.add({house:id,kind:'Фото',reconstruction:true,title,date,text,from:PhotoCamera.encode(photoPose),source:photoURL,files:[file],time:Date.now()}))
   if(id!==cardId)return
-  ui('photoForm').reset();ui('photoPlace').open=false
+  resetPhotoPose();ui('photoForm').reset();ui('photoPlace').open=false
   await cardRefresh()
   if(id!==cardId)return
   const entry=ui('cardList').querySelector('[data-photo="'+key+'"]')
@@ -4068,6 +4124,7 @@ function showBuildingTime(box,key,plan){
  cardNode(section,'p','Коди за картою умовні. Відомі дати й зв’язки можна уточнити в редакторі хати.')
 }
 function openHouse(i,forceModern=false){
+ if(aiming)return
  const old=!!sceneYear(slot())&&!forceModern&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(sceneYear(slot()))?.details:shells
  const h=houses?.[i]||(!old&&i===185?{center:[226,156]}:null)
  if(!h)return
@@ -4134,7 +4191,7 @@ function openHouse(i,forceModern=false){
  }
  for(const a of links.children){a.target='_blank';a.rel='noopener noreferrer'}
  ui('cardModel').textContent=church?'Увійти в церкву':'Редагувати хату'
- ui('photoForm').reset();ui('photoPlace').open=false;ui('photoResult').textContent=''
+ resetPhotoPose();ui('photoForm').reset();ui('photoPlace').open=false;ui('photoResult').textContent=''
  ui('photoYear').value=displayYear||''
  ui('photoAnchor').textContent=(h.version?'Будівля №'+(h.version.id+1):old?'Зріз '+displayYear+' · '+h.key:'Будівля №'+(i+1))+' · X '+x.toFixed(1)+' · Z '+z.toFixed(1)
  versionPanel(i,old,h)
@@ -7317,7 +7374,7 @@ ui('driveLink').onclick=async()=>{
  const point=x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
  const year=displayYear
  const prefix=year?year+'/':''
- url.hash=driving?(walk.wagon?'wagon/':'drive/')+prefix+point:'foot/'+prefix+point+'/'+tilt.toFixed(6)
+ url.hash=driving?(walk.wagon?'wagon/':'drive/')+prefix+point:PhotoCamera.footHash(year,x,z,degrees,tilt)
  const valid=year?periodTarget(url.hash):driving?driveTarget(url.hash):footTarget(url.hash)
  if(walk?.wagon&&pick&&!walk.motor.canPlace(x,z,walk.motor.car.a)){
   routeHint.textContent='Тут тісно для запрягу. Виберіть вільне місце';return
@@ -8632,7 +8689,7 @@ function gesture(){
 
 function canPickHouse(){
  // Backgrounding the tab pauses simulation, but the visible roofs are still selectable.
- return browse&&!walk&&!strolling&&!expanded&&!waiting&&!hit&&!comparing&&panel.hidden&&
+ return !aiming&&browse&&!walk&&!strolling&&!expanded&&!waiting&&!hit&&!comparing&&panel.hidden&&
   !help.open&&!Huts.dialog.open&&!editCamera&&!window.PlanBridge?.active&&!card.open
 }
 view.onpointerdown=e=>{
@@ -10712,7 +10769,8 @@ function loop(now){
  const lens=walk?.chase?max(1.34,W/H*1.15):walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
- cardLens={F,R,B,lx:lens*H/W,ly:lens,shift}
+ cardLens={F,R,B,lx:lens*H/W,ly:lens,shift,x:X-hx,y:Y,z:Z-hz,above:Y-ground}
+ if(aiming)updateCameraReadout()
  if(selectedSite)positionHouse()
  const nearChurch=strolling&&eraTime===today&&hypot(X-hx-226,Z-hz-156)<48
  if(ui('churchWalk').hidden===nearChurch)ui('churchWalk').hidden=!nearChurch
@@ -11280,7 +11338,7 @@ function stepOnFoot(){
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
- if(stoneDialog.open||!sceneShown&&(houseView()||window.location.hash==='#building-church'||window.location.hash==='#grp'))return
+ if(stoneDialog.open||!sceneShown&&(aerial||houseView()||window.location.hash==='#building-church'||window.location.hash==='#grp'))return
  if(walk?.car)return
  if(strolling){stepOnFoot();return}
  const now=performance.now()
@@ -11384,6 +11442,17 @@ if(footLink&&village){
  streetButton.click()
  if(strolling)tilt=footLink.tilt
  else placeEye()
+}
+const aerial=PhotoCamera.aerialTarget(window.location.hash)
+if(aerial&&village){
+ explore();browse=true
+ const index=periods.findIndex(p=>p.year===aerial.year)
+ if(index>=0)choosePeriod(index)
+ bearing=aerial.az*Math.PI/180;tilt=-aerial.pitch*Math.PI/180;navRange=aerial.range
+ pivotX=hx+aerial.x+sin(bearing)*navRange*cos(tilt)
+ pivotZ=hz+aerial.z+cos(bearing)*navRange*cos(tilt)
+ heightBias=(aerial.y-surface(pivotX,pivotZ)-navRange*sin(tilt))/min(1,navRange/240)
+ placeEye()
 }
 if(window.location.hash==='#building-church'){
  explore();browse=true
@@ -11788,6 +11857,10 @@ ui('doorPlan').addEventListener('pointerup',previewHouse)
 ui('doorAuto').addEventListener('click',previewHouse)
 
 window.onkeydown=e=>{
+ if(aiming){
+  if(e.key==='Escape'){e.preventDefault();finishAim(false);return}
+  if(e.code==='KeyM'||ui('cameraPick').contains(e.target))return
+ }
  if(expanded)return
  if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!editCamera&&!choosing&&!document.querySelector('dialog[open]')&&!e.target.closest?.('input,select,textarea,[contenteditable]')){
   e.preventDefault();mapMode(true);return

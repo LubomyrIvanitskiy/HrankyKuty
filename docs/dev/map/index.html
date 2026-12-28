@@ -16,7 +16,7 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#routeMap,#mapOpen,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#runStreet,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
+#legacy,body>:not(#cameraPick,#routeMap,#mapOpen,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#runStreet,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
@@ -66,6 +66,20 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #timeline :focus-visible{outline:2px solid #97efdc}
 #timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;margin-bottom:17px}
 #period{width:min(420px,100vw - 84px);padding:3px 7px 5px 0}
+#cameraForm{display:grid;gap:8px;background:#e7eee5;border-radius:12px;padding:12px}
+#cameraSummary,#cameraLive{white-space:pre-line;font-variant-numeric:tabular-nums;display:block}
+#houseCard #setCamera{color:#125548;border-color:#508073}
+#cameraForm [hidden],#cameraPick[hidden]{display:none!important}
+body.aiming :is(#home,#timeline,#motorStart,#wagonStart,#mapOpen,#readStone,#churchWalk,#houseStatus,#miniOpen){display:none!important}
+#cameraPick{position:fixed;inset:0;pointer-events:none;z-index:15;font:600 14px/1.4 system-ui;color:white;text-align:center}
+.aimMark{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #102935,0 1px 8px #10293588;display:grid;place-items:center}
+.aimMark:after{content:"";width:5px;height:5px;background:#99f5d9;border-radius:50%;box-shadow:0 0 0 1px #102935}
+.aimActions{pointer-events:auto;display:flex;position:absolute;left:10px;top:max(16px,env(safe-area-inset-top));gap:5px}
+.aimActions button{padding:0 12px;min-height:46px;font:inherit;border:1px solid #ffffff55;border-radius:24px;color:white;background:#102935ef}
+#saveCamera{background:#9ef4db;color:#102935}
+.aimReadout{position:absolute;left:50%;top:calc(max(16px,env(safe-area-inset-top)) + 56px);transform:translateX(-50%);width:max-content;max-width:94vw;padding:8px 14px;border-radius:16px;background:#102935e8}
+#cameraLive{font:13px/1.45 system-ui;color:#acf4de}
+@media(max-height:450px){.aimReadout{top:auto;bottom:8px;font-size:12px}.aimReadout>div{display:none}}
 #houseCard .datedForm{display:grid;gap:10px;margin:8px 0 14px}
 #houseCard .datedForm label{display:block}
 #houseCard .datedForm :is(input,textarea){box-sizing:border-box}
@@ -171,7 +185,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life2"></script><script defer src="plan-bridge.js?v=time3"></script><script defer src="world-time.js?v=2"></script><script defer src="building-history.js?v=1"></script><script type="module" src="photo-request.js?v=2"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time3"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life2"></script><script defer src="plan-bridge.js?v=time3"></script><script defer src="world-time.js?v=2"></script><script defer src="photo-camera.js?v=1"></script><script defer src="building-history.js?v=1"></script><script type="module" src="photo-request.js?v=2"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time4"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -321,6 +335,11 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
 <input id="scrub" type="range" min="0" step="1" aria-label="Період на карті">
 </div></div>
+<div id="cameraPick" hidden>
+<div class="aimMark" aria-hidden="true"></div>
+<div class="aimActions"><button type="button" id="cancelCamera">Скасувати</button><button type="button" id="saveCamera">Готово</button></div>
+<div class="aimReadout"><div>Наведіть приціл на об’єкт</div><output id="cameraLive"></output></div>
+</div>
 <div id="houseTools">
 <dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
@@ -330,7 +349,14 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <strong id="photoAnchor"></strong>
 <label>Рік знімка<input id="photoYear" type="number" min="1739" inputmode="numeric" required></label>
 <label><input type="checkbox" id="photoApprox" style="width:auto"> Орієнтовно</label>
-<label>Місце та напрямок зйомки<input id="photoView" maxlength="350" placeholder="Наприклад, з вулиці на східний фасад"></label>
+<div id="cameraForm">
+<strong>Місце й напрямок зйомки</strong>
+<output id="cameraSummary" aria-live="polite">Наведіть камеру карти так, як на фото.</output>
+<a id="cameraReplay" hidden target="_blank" rel="noopener noreferrer">Відкрити ракурс ↗</a>
+<button type="button" id="setCamera">Встановити за камерою</button>
+<button type="button" id="clearCamera" hidden>Прибрати ракурс</button>
+</div>
+<label>Уточнення місця (необов’язково)<input id="photoView" maxlength="350" placeholder="Наприклад, від старої брами"></label>
 <label>Що було інакше?<textarea rows="2" maxlength="1800" id="photoComment" placeholder="Дах, вікна, паркан, прибудова…"></textarea></label>
 <label>Фотографія<input id="photoInput" type="file" accept="image/*" required></label>
 <small>Спочатку фото збережеться на цьому пристрої. У «Моїх записах» можна перевірити його та надіслати редактору. Після схвалення фото й опис будуть публічними.</small>

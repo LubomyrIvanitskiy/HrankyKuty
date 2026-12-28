@@ -1,5 +1,5 @@
 import {firebaseConfig} from '../dialect/community-config.js'
-import {pack,upload} from './transfer.mjs?v=1'
+import {pack,upload} from './transfer.mjs?v=2'
 const el=id=>document.getElementById(id)
 const login=el('login'),refresh=el('refresh'),note=el('note'),list=el('list')
 let generation=0,controller
@@ -32,6 +32,11 @@ function render(row,id,ctx){
  img.src='data:image/jpeg;base64,'+p.image.toBase64()
  add(item,'p',p.title.replace(/^Реконструкція · /,''))
  if(p.text)add(item,'p',p.text,'notes')
+ const base=new URL('./',location.href).href
+ if(typeof p.source==='string'&&p.source.startsWith(base)&&/^#(?:foot|camera)\/[-0-9./]+$/.test(p.source.slice(base.length))){
+  const link=add(item,'a','Відкрити ракурс ↗')
+  link.href=p.source;link.target='_blank';link.rel='noopener noreferrer'
+ }
  const key='dev.hk.transfer.'+user.uid+'.'+id
  let receipt
  try{receipt=JSON.parse(localStorage.getItem(key))}catch{}
