@@ -489,6 +489,14 @@ globalThis.KutyHomes=(()=>{
     path[2].push(...yardStrip([[...onLine(320.45),1.2],[321,-172.4,1.15],[323.76,-170.22,1.15],[323.65,-168.58,1.15]],[right,pier]))
    }
   }
+  // Part 2, 00:58–60. One shared entrance between the two street gables.
+  add([334.2,-178.4],[338.9,-179.5],'court958',true)
+  const paving=courts?.pads?.find(([k,,p])=>k===2&&Math.abs(p[0]?.[0]-338.1)<.02&&Math.abs(p[0][1]+181.36)<.02)
+  if(paving){
+   paving[2]=yardStrip([[336.56,-181.35,3.08],[336.55,-178.95,4.1],[336.51,-174,4.32],
+    [336.51,-167.6,4.06],[336.7,-165.35,4.38],[337.3,-163.7,8.6],[337.3,-159.76,8.6]])
+   paving[2].push(...yardStrip([[331.2,-180.25,5.55],[331.2,-178.32,5.55]]))
+  }
   if(gate(348.987)){
    add([348.044,-179.485],[348.987,-179.713],'slats',true)
    add([370.373,-184.886],[371.288,-185.107],'slats',true)
@@ -516,6 +524,51 @@ globalThis.KutyHomes=(()=>{
    spec={kind,entry:[218.2,230.6,260.849,317.149,348.987,371.288].includes(x)}
   }
   const {kind,entry}=spec,{len,pos,tri,quad,box,bar}=frame(a,b,0,v)
+  if(kind==='court958'){
+   const y=level(pos(len/2,0)),gold=[.91,.718,.287],brick=[.884,.66,.387],mid=len/2
+   for(const sign of [-1,1]){
+    const x=mid+sign*(mid-.39)
+    box(x+sign*.29,0,.14,.085,y-.12,y+1.74,[.54,.326,.183])
+    box(x,0,.181,.181,y-.2,y+1.88,[.56,.389,.24])
+    for(let j=0;j<20;j++){
+     const h=y-.12+j*.1
+     box(x,0,.19,.19,h,h+.091,shade(brick,.94+.03*(j%3)))
+     if(j%2)box(x,-.191,.006,.003,h,h+.091,stone)
+    }
+    box(x,0,.224,.224,y+1.88,y+1.93,felt)
+    for(let j=0;j<4;j++){
+     const corner=k=>[x+.218*cos(PI*k/2+.785)*1.41,y+1.93,.308*sin(PI*k/2+.785)]
+     tri(corner(j),corner(j+1),[x,y+2.05,0],shade([.39,.22,.18],.75+j*.077))
+    }
+    if(sign<0){
+     box(x,-.236,.122,.054,y+1.08,y+1.46,iron)
+     box(x,-.295,.102,.018,y+1.385,y+1.41,stone)
+     box(x,-.296,.013,.01,y+1.16,y+1.18,gold)
+    }
+    const w=mid-.6,X=t=>mid+sign*(.015+t*(w-.015))
+    const edge=t=>[X(t),y+1.77+.184*cos(1.42*PI*t),0]
+    for(let j=0;j<=10;j++){
+     const t=j/10,r=j%5?.011:.025
+     box(X(t),0,r,r,y+.055,edge(t)[1],iron)
+     if(j===10)break
+     bar(edge(t),edge(t+.1),.023,iron)
+     for(const h of [.075,.276])bar([X(t),y+h,0],[X(t+.1),y+.351-h,0],.011,iron)
+    }
+    for(const h of [.065,.28,1.02])box((X(0)+X(1))/2,0,w/2,.023,y+h-.016,y+h+.016,iron)
+    for(const t of [.18,.79])for(const dir of [-1,1]){
+     const curl=k=>{
+      const ang=k*.49,r=.205-.011*k
+      return [X(t)+dir*(.103+r*sin(ang)),y+.61-r*cos(ang)+k*.014,-.042]
+     }
+     for(let j=0;j<12;j++)bar(curl(j),curl(j+1),.013,iron)
+     for(const j of [3,11]){
+      const [u,h,d]=curl(j)
+      quad([u-.066,h,d],[u,h+.05,d-.021],[u+.066,h+.046,d],[u,h-.032,d-.021],gold)
+     }
+    }
+   }
+   return true
+  }
   if(kind==='pickets327'||kind==='drive327'||kind==='walk327'){
    const walk=kind==='walk327',drive=kind==='drive327'
    const boards=[.218,.202,.19],cap=[.185,.185,.19]
@@ -2109,7 +2162,64 @@ globalThis.KutyHomes=(()=>{
   middleData(data)
   eastData(data)
  }
+ // Courtyard doors, in footprint order. Side door positions estimated from the drive.
+ const courtDoors={654:[1,.62],280:[2,.18],957:[2,.5]}
+ function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
+  const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
+  const p=(x,d)=>at(t+x/distance,d)
+  const panel=(u,r,d,y,h,c)=>face(at(u-r/distance,d),at(u+r/distance,d),base+y,base+h,c,l)
+  face(at(0,.033),at(1,.033),bottom,base+.4,[.596,.57,.547],l)
+  for(const u of rear?[.16,.31,.71,.86]:index===280?[.57,.695]:[.28,.85]){
+   const r=rear?.53:.62
+   opening('window',u,r,base+.96,base+2.32)
+   panel(u,r,.06,.96,2.32,wood)
+   panel(u,r-.071,.074,1.03,2.25,glass)
+   panel(u,.026,.087,1,2.29,white)
+   solid(at(u-(r+.06)/distance,.103),at(u+(r+.06)/distance,.103),.078,base+.905,base+.96,white)
+   finishOpening()
+  }
+  const sill=rear?.45:.16
+  opening('door',t,.558,base+sill,base+2.28)
+  panel(t,.558,.072,sill,2.28,iron)
+  panel(t,.493,.081,sill+.01,2.225,wood)
+  panel(t,.358,.092,1.29,2.07,glass)
+  panel(t+.38/distance,.063,.114,1.11,1.15,[.874,.724,.42])
+  finishOpening()
+  if(!rear){
+   solid(p(-.66,.21),p(.66,.21),.22,bottom,base+.165,stone)
+   return true
+  }
+  // Covered porch with two posts and broad steps facing the gate.
+  for(let j=0;j<3;j++)
+   solid(p(-1.38+j*.07,j?1.53+(j-1)*.3:.69),p(1.38-j*.07,.69+j*.3),j?.15:.69,bottom,base+.45-j*.15,stone)
+  for(const sign of [-1,1]){
+   const x=sign*2.72
+   solid(p(x-1.17,1.62),p(x+1.17,1.62),.51,bottom,base+.117,white)
+   solid(p(x-1.1,1.62),p(x+1.1,1.62),.435,base+.117,base+.133,felt)
+   for(let j=-1;j<=1;j++){
+    const u=x+j*.72,h=j?.49:.66
+    const leaf=(k,r,y)=>[p(u+r*cos(k*PI/4),1.62+r*sin(k*PI/4)),base+y]
+    for(let k=0;k<8;k++){
+     const a=leaf(k,.36,.34),b=leaf(k+1,.36,.34),c=leaf(k,.21,h),d=leaf(k+1,.21,h)
+     for(const [v,y] of [leaf(k,0,.1),a,b,a,b,c,c,b,d,c,d,leaf(k,0,h+.062)])
+      point(v,y,[.247,.41,.138],.92+.16*cos(k+j))
+    }
+   }
+  }
+  const eave=Math.min(top-.12,base+2.55),peak=eave+.79
+  for(const side of [-1,1]){
+   const x=side*1.11
+   solid(p(x-.067,1.18),p(x+.067,1.18),.067,base+.45,eave,wood)
+   const a=p(0,0),b=p(side*1.53,0),c=p(side*1.53,1.64),d=p(0,1.64)
+   for(const v of [a,b,c,a,c,d])point(v,v===a||v===d?peak:eave,shade(felt,1.35),side>0?.84:1)
+   for(const v of [d,c,p(0,1.64)])point(v,v===d?peak:eave,white,l)
+   face(d,c,eave-.082,eave,wood,l)
+   face(b,c,eave-.09,eave,wood,l)
+  }
+  return true
+ }
  function panoramaWall(ctx){
+  if(courtDoors[ctx.index]?.[0]===ctx.i)return courtWall(ctx)
   if(ctx.index===961||ctx.index===741)return cottageWall(ctx)
   if(ctx.index===902&&ctx.i===2)return middleWall(ctx)
   if(ctx.index===806&&(ctx.i===2||ctx.i===4)){
@@ -2174,9 +2284,11 @@ globalThis.KutyHomes=(()=>{
   [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
   [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
  function align(streets,courts){
-  if(courts?.doors?.[654]===3){
-   delete courts.doors[654]
-   delete courts.offsets[654]
+  if(courts?.doors&&courts.offsets){
+   for(const [index,[wall,t]] of Object.entries(courtDoors)){
+    courts.doors[index]=wall
+    courts.offsets[index]=t
+   }
   }
   stripedAccess(courts)
   if(courts?.doors?.[734]===0)courts.offsets[734]=barnDoor
