@@ -2857,7 +2857,7 @@ globalThis.KutyHomes=(()=>{
   return true
  }
  // Part 3, 00:39–46. End walls face the street, doors open onto the drive.
- function terraceYard({index,i,at,base,top,bottom,distance,face,solid,ground,opening,finishOpening,l,v}){
+ function terraceYard({index,i,at,base,top,bottom,distance,face,solid,ground,opening,finishOpening,l,v,outline,loggia}){
   const lime=[.95,.935,.89],glass=[.235,.284,.311],oak=[.343,.194,.126],rail=[.24,.139,.096]
   const panel=(t,w,d,h,k,c)=>face(at(t-w/distance,d),at(t+w/distance,d),base+h,base+k,c,l)
   const {box,quad,tri}=frame(at(0,0),at(1,0),base,v)
@@ -2875,11 +2875,11 @@ globalThis.KutyHomes=(()=>{
    solid(at(t-r/distance,.135),at(t+r/distance,.135),.081,base+y-.093,base+y-.02,lime)
    finishOpening()
   }
-  function door(t,y){
+  function door(t,y,inset=0){
    opening('door',t,.49,base+y,base+y+2.09)
-   panel(t,.565,.066,y,y+2.17,oak)
-   panel(t,.496,.082,y,y+2.08,rail)
-   panel(t,.39,.093,y+.89,y+1.97,glass)
+   panel(t,.565,.066-inset,y,y+2.17,oak)
+   panel(t,.496,.082-inset,y,y+2.08,rail)
+   panel(t,.39,.093-inset,y+.89,y+1.97,glass)
    finishOpening()
   }
   face(at(0,.022),at(1,.022),bottom,base+.5,stone,l)
@@ -2904,23 +2904,33 @@ globalThis.KutyHomes=(()=>{
    else pane(.5,.49,6.88,.94)
    return true
   }
-  const end=distance-.14,start=end-3.15
   solid(at(0,.08),at(1,.08),.08,base+3.18,base+3.31,[.71,.684,.65])
   door(.19,ground(at(.19,.3))-base)
   pane(.49,.84,.97,1.65)
   for(const t of [.16,.365,.57])pane(t,.49,4.06,.94,true)
-  door(.84,3.32)
-  // Projecting deck, side returns and timber balusters.
-  box((start+end)/2,-.94,1.61,.96,3.1,3.32,oak)
-  for(const x of [start,end]){
-   box(x,-1.78,.091,.091,ground(at(x/distance,1.78))-base-.23,6.12,rail)
-   for(const h of [3.41,4.29])box(x,-.9,.055,.9,h,h+.085,oak)
-   for(let j=1;j<13;j++)box(x,-j*.137,.026,.029,3.46,4.3,oak)
+  // Recess both faces into the house, following the surveyed side wall.
+  const {width,depth,deck}=loggia,ceiling=top-base
+  const [a,b,c]=outline
+  const side=hypot(c[0]-b[0],c[1]-b[1])
+  const skew=((c[0]-b[0])*(b[0]-a[0])+(c[1]-b[1])*(b[1]-a[1]))/(side*distance)
+  const back=depth*Math.sqrt(1-skew*skew)
+  // Use the facade frame with depth positive towards the interior.
+  const porch=frame(a,b,base,v,skew*depth/back)
+  const start=distance-width,mid=start+width/2
+  const slab=(y,col)=>porch.quad([start,y,0],[distance,y,0],[distance,y,back],[start,y,back],col)
+  slab(deck,[.46,.397,.33]);slab(ceiling,[.49,.45,.41])
+  porch.quad([start,deck,0],[start,deck,back],[start,ceiling,back],[start,ceiling,0],shade(lime,.64))
+  porch.quad([start,deck,back],[distance,deck,back],[distance,ceiling,back],[start,ceiling,back],shade(lime,.75))
+  door((mid+skew*depth)/distance,deck,back)
+  const timber=porch.box,edge=distance-.09
+  for(const [x,z] of [[start+.08,.09],[edge,.09],[edge,back-.08]])
+   timber(x,z,.069,.069,deck,4.39,rail)
+  for(const h of [3.41,4.29]){
+   timber(mid,.09,width/2-.02,.053,h,h+.085,rail)
+   timber(edge,back/2,.053,back/2-.02,h,h+.085,rail)
   }
-  for(const h of [3.41,4.29])box((start+end)/2,-1.79,1.61,.065,h,h+.085,rail)
-  for(let j=1;j<23;j++)box(start+3.15*j/23,-1.79,.035,.036,3.46,4.3,j%2?oak:rail)
-  box((start+end)/2,-1.78,1.65,.105,5.94,6.11,oak)
-  quad([start-.17,6.51,0],[end+.17,6.51,0],[end+.17,6.1,-2.08],[start-.17,6.1,-2.08],stone)
+  for(let j=1;j<22;j++)timber(start+.08+(width-.17)*j/22,.09,.033,.032,3.49,4.3,j%2?oak:rail)
+  for(let j=1;j<12;j++)timber(edge,.09+(back-.17)*j/12,.032,.033,3.49,4.3,j%2?oak:rail)
   return true
  }
  function panoramaWall(ctx){

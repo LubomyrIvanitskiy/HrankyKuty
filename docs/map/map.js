@@ -5309,7 +5309,15 @@ function buildVillage(only=-1,source=false){
     if(KutyHomes.panoramaWall({index,i,at,base,top,bottom,distance,face,solid,link,point,opening,finishOpening,l}))continue
    }
    smallFace=false // A preceding window must never send the next wall to the detail layer.
-   if(!utility&&type===0){
+   // The front and right walls meet at an open loggia on the upper floor.
+   const loggia=index===941&&i<2&&form&&!edit&&kutySurvey[index]&&window.KutyHomes?.panoramaWall?{width:3.2,depth:1.85,deck:3.32}:null
+   if(loggia){
+    const span=i===0?loggia.width:loggia.depth
+    const color=i===0?[.945,.933,.93]:walls
+    face(a,b,bottom,base+loggia.deck,color,l)
+    const jamb=at(i===0?1-span/distance:span/distance,0)
+    face(i===0?a:jamb,i===0?jamb:b,base+loggia.deck,top,color,l)
+   }else if(!utility&&type===0){
     const tag=abs(b[0]-a[0])>=abs(b[1]-a[1])?1.2:1.3
     for(const [pt,level] of [[a,bottom],[b,bottom],[b,top],[a,bottom],[b,top],[a,top]])
      v.push(pt[0],level,pt[1],walls[0]*l*1.04,walls[1]*l*1.07,walls[2]*l*1.14,tag)
@@ -5425,10 +5433,6 @@ function buildVillage(only=-1,source=false){
     face(at(.501,.11),at(.516,.11),base+1.24,base+1.37,darkIron,l)
     }, 'garage')
    }
-   if(index===941&&i===0&&!edit){
-    face(at(.001,.009),at(.999,.009),base+.52,top,[.945,.933,.93],l)
-   }
-
    // Second pass, eastern Haiova. Leave entrances and windows on their original walls.
    if(form&&!edit&&((index===500&&i===3)||(index===484&&i===0)||(index===370&&(i===3||i===0))||(index===759&&i===0))){
     const coat=(u,v,y,h,col,d=.011)=>face(at(u,d),at(v,d),y,h,col,l)
@@ -6095,7 +6099,7 @@ function buildVillage(only=-1,source=false){
     if(only>=0)openings.at(-1).end=(smallFace?closeFaces:v).length/21
    }
    if(!edit&&form&&kutySurvey[index]&&window.KutyHomes?.panoramaWall?.({
-    index,i,at,base,top,bottom,distance,face,solid,post,link,point,ground,opening,finishOpening,detail,l,entries,walls,roof,v,closeFaces
+    index,i,at,base,top,bottom,distance,face,solid,post,link,point,ground,opening,finishOpening,detail,l,entries,walls,roof,v,closeFaces,outline,loggia
    }))continue
    for(const entry of entries){
     const atDoor=(u,v)=>at(entry+u/distance,v)
