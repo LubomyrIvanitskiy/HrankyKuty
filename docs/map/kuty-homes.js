@@ -2324,14 +2324,15 @@ globalThis.KutyHomes=(()=>{
    const p=(x,z,h=0)=>[397.7+.963*x+.282*z,-184.4-.269*x+.96*z,h]
    const nodes=[p(0,0),p(8.93,0),p(8.93,6),p(6,6),p(6,10.62),p(0,10.62),
     p(0,3,3),p(8.93,3,3),p(3,3,3),p(3,10.62,3),p(0,6)]
-   const faces=[0,1,7,0,7,6,7,2,3,7,3,8,6,8,10,10,8,9,10,9,5,8,3,4,8,4,9,
+   // Split both sides of the ridge at node 8 so the trim pass sees no exposed seam.
+   const faces=[0,1,7,0,7,8,0,8,6,7,2,3,7,3,8,6,8,10,10,8,9,10,9,5,8,3,4,8,4,9,
     0,6,10,1,2,7,4,5,9]
    data.forms[307]=data.wings[307]=[6,nodes,faces]
    delete data.pitches[307]
   }
  }
  // Courtyard doors, in footprint order. Side door positions estimated from the drive.
- const courtDoors={307:[3,.67],654:[1,.85],280:[2,.18],957:[2,.5]}
+ const courtDoors={307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
  function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
   const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
   const p=(x,d)=>at(t+x/distance,d)
@@ -2585,11 +2586,12 @@ globalThis.KutyHomes=(()=>{
   return true
  }
  // Haiova 308, part 3, 00:19–23. The street faces the raised cellar.
- function brick308({i,at,post,point,link,distance,base,bottom,face,solid,ground,opening,finishOpening,l}){
+ function brick308({i,at,post,point,distance,base,bottom,face,solid,ground,opening,finishOpening,l}){
+  const sill=base-.5
   const lime=[.86,.791,.679],block=[.635,.599,.553],glass=[.255,.288,.306],wood=[.32,.236,.19]
-  const band=(a,b,d,h,k,col)=>face(at(a,d),at(b,d),base+h,base+k,col,l)
+  const band=(a,b,d,h,k,col)=>face(at(a,d),at(b,d),sill+h,sill+k,col,l)
   const panel=(t,r,d,h,k,col)=>band(t-r/distance,t+r/distance,d,h,k,col)
-  face(at(0,.047),at(1,.047),bottom,base+1.53,block,l)
+  face(at(0,.047),at(1,.047),bottom,sill+1.53,block,l)
   for(let j=-3;j<5;j++){
    const h=j*.3
    band(0,1,.051,h,h+.014,[.53,.51,.48])
@@ -2601,13 +2603,13 @@ globalThis.KutyHomes=(()=>{
   for(const h of [1.71,1.86,3.96])band(0,1,.059,h,h+.044,[.61,.324,.23])
   for(const t of [.012,.988])panel(t,.087,.065,1.52,4.36,lime)
   for(const t of [[.24,.76],[.42],[],[],[.28,.72],[.31,.71]][i]){
-   opening('window',t,.73,base+2.03,base+3.72)
+   opening('window',t,.73,sill+2.03,sill+3.72)
    panel(t,.79,.078,1.96,3.79,lime)
    panel(t,.73,.09,2.01,3.74,white)
    panel(t,.655,.102,2.09,3.66,glass)
    for(const dx of [-.224,.224])panel(t+dx/distance,.032,.115,2.08,3.68,white)
    panel(t,.68,.119,3.23,3.3,white)
-   solid(at(t-.85/distance,.141),at(t+.85/distance,.141),.091,base+1.92,base+2.01,white)
+   solid(at(t-.85/distance,.141),at(t+.85/distance,.141),.091,sill+1.92,sill+2.01,white)
    finishOpening()
   }
   if(i===0){
@@ -2620,24 +2622,21 @@ globalThis.KutyHomes=(()=>{
   }
   if(i===3){
    const t=courtDoors[307][1],p=(x,d)=>at(t+x/distance,d)
-   const floor=base+1.53,foot=ground(p(-2.16,.8))
-   opening('door',t,.5,floor,base+3.65)
-   panel(t,.56,.085,1.53,3.72,lime)
-   panel(t,.49,.105,1.53,3.65,wood)
-   panel(t,.36,.12,2.66,3.51,glass)
+   // Two front rises measured at the toe, independent of the street-side cellar.
+   const foot=ground(p(0,1.53)),floor=foot+.32
+   const h=floor-base,cap=h+2.32
+   opening('door',t,.5,floor,floor+2.08)
+   panel(t,.56,.085,h,h+2.14,lime)
+   panel(t,.49,.105,h,h+2.08,wood)
+   panel(t,.36,.12,h+1.08,h+1.95,glass)
    finishOpening()
-   solid(p(-.76,.78),p(.88,.78),.78,bottom,floor,block)
-   const n=Math.max(1,Math.ceil((floor-foot)/.18)),run=1.4/n
-   for(let j=0;j<n;j++){
-    const x=-2.16+j*run,y=foot+(floor-foot)*(j+1)/n
-    solid(p(x,.8),p(x+run,.8),.69,bottom,y-.04,block)
-    solid(p(x,.8),p(x+run,.8),.7,y-.04,y,lime)
-   }
-   for(const x of [-.73,.84])post(p(x,1.47),.05,floor,base+3.86,wood)
-   link([...p(-2.16,1.47),foot+.88],[...p(-.73,1.47),floor+.88],.036,wood)
-   post(p(-2.16,1.47),.036,foot,foot+.88,wood)
-   for(const h of [.46,.88])link([...p(-.73,1.47),floor+h],[...p(.84,1.47),floor+h],.036,wood)
-   for(const [x,d] of [[-1,0],[1,0],[1,1.73],[-1,0],[1,1.73],[-1,1.73]])point(p(x,d),base+4.24-d*.25,felt,l)
+   solid(p(-.82,.59),p(.82,.59),.59,bottom,floor-.04,block)
+   solid(p(-.84,.59),p(.84,.59),.59,floor-.04,floor,lime)
+   solid(p(-.69,1.355),p(.69,1.355),.175,bottom,foot+.12,block)
+   solid(p(-.71,1.355),p(.71,1.355),.175,foot+.12,foot+.16,lime)
+   for(const x of [-.76,.76])post(p(x,1.09),.05,floor,base+cap+.08,wood)
+   for(const [x,d] of [[-1,0],[1,0],[1,1.39],[-1,0],[1,1.39],[-1,1.39]])point(p(x,d),base+cap+.29-d*.2,felt,l)
+   face(p(-1,1.39),p(1,1.39),base+cap-.065,base+cap+.014,wood,l)
   }
   return true
  }
@@ -2759,7 +2758,7 @@ globalThis.KutyHomes=(()=>{
   const walk308=courts?.pads?.[courts.footways?.[307]]
   if(walk308){
    walk308[2]=yardStrip([[403.97,-193.01,1.03],[404.51,-190.82,1.06],[402.35,-185.72,1.07]])
-   courts.pads.push([3,0,yardStrip([[406.35,-193.59,3.34],[407.27,-190,3.12],[407.92,-187.04,1.6],[409.46,-181.46,1.38],[406.3,-180.33,1.05],[405.43,-180.05,1.02]])])
+   courts.pads.push([3,0,yardStrip([[406.35,-193.59,3.34],[407.27,-190,3.12],[407.92,-187.04,1.6],[409.46,-181.46,1.38],[407.81,-180.1,1.05],[407.42,-179.19,1.02]])])
   }
   const fieldWalk=courts?.pads?.[courts.footways?.[845]]
   if(fieldWalk)fieldWalk[2]=yardStrip([[401.5,-129.5,2.14],[401.46,-131.7,4.2],[400.03,-133.52,3.3],[398.65,-135.24,2.65],[398.65,-137.75,2.44],[397.24,-141.28,2.28],[397.34,-142.98,1.82]])
