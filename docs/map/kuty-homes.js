@@ -427,7 +427,7 @@ globalThis.KutyHomes=(()=>{
     add(post,right,'iron',true)
     add(right,b,'iron')
     streets.aprons=streets.aprons.filter(([[x,z]])=>!(x===275.84&&z===-175.24||x===262.97&&z===-175.04))
-    streets.aprons.push(yardStrip([[...mid,4.8],[mid[0]+1.06,mid[1]+4.2,4.8]],[right,left]))
+    streets.aprons.push(yardStrip([[...mid,4.8],[mid[0]+.18,mid[1]+.92,4.8]],[right,left]))
     const yard=courts?.pads?.[courts.footways?.[734]]
     if(yard){
      trimEntrance(yard,b,a)
@@ -477,7 +477,7 @@ globalThis.KutyHomes=(()=>{
    const kind=x===209.1&&u===218.2||x===218.2&&u===222||x===222&&u<=230.6||x===223.4&&u===230.6?'brick':
     x===230.6&&u===235.62||x===235.62&&u===254.587?'mesh':
     x===254.684||x===260.849||x===265.59||x===310.984||x===317.149||x===321.082?'iron':
-    x>=281.826&&u<=298.2&&a[1]<-177?'gold':
+    x>=281.826&&u<=298.2&&a[1]<-175?'gold':
     x===345.634||x===348.987||x===352.525||x===358.629||x===362?'slats':
     x===365.184||x===371.288||x===374.826?'slats':null
    if(!kind)return false
@@ -1438,9 +1438,11 @@ globalThis.KutyHomes=(()=>{
   data.houses[623][0]=[[11,0],[11,10.8],[-9,10.8],[-9,0]].map(p=>stripPos(...p))
   data.localFloors[623]=1
  }
+ // Road width 4.6 m. Keep an estimated 85 cm verge outside the asphalt.
+ const haiovaSlope=23.9/123.5
+ const fencePoint=x=>[x,-160.4-(x-216.8)*haiovaSlope-3.15*hypot(1,haiovaSlope)]
  function stripedFront(){
-  const a=[254.684,-172.773],b=[281.826,-179.605]
-  const at=x=>[x,a[1]+(x-a[0])*(b[1]-a[1])/(b[0]-a[0])]
+  const at=fencePoint,a=at(254.684),b=at(281.826)
   const left=at(262),post=at(265.574),right=at(266.741)
   const center=(p,q)=>at((p[0]+q[0])/2)
   return {a,b,left,post,right,mid:center(left,right),walk:center(post,right),drive:center(left,post)}
@@ -1563,11 +1565,11 @@ globalThis.KutyHomes=(()=>{
  function middleAlign(streets,courts){
   if(!streets?.gates?.some(([p])=>p[0]===299.972))return
   // Pedestrian access to the gable end. The road wall has windows only.
-  const wicket=[[283.76,-179.55],[284.96,-179.52]]
+  const wicket=[fencePoint(283.76),fencePoint(284.96)]
   streets.gates.push(wicket)
   filmRuns.set(wicket[0],{kind:'gold',entry:true})
-  streets.fronts.push([[281.826,-179.605],wicket[0]],
-   [wicket[1],[286.6,-179.48],[292.6,-179.58],[295.4,-179.68],[298.2,-179.8],[298.318,-182.796]],
+  streets.fronts.push([fencePoint(281.826),wicket[0]],
+   [wicket[1],...[286.6,292.6,295.4,298.2].map(fencePoint),[298.318,-182.796]],
    [[358.629,-182.045],[362,-182.86],[365.184,-183.631]],
    [[363.272,-156.781],[364.1,-169],[365.184,-183.631]],
    [[315.606,-132.049],[314.9,-144.1],[316.32,-155.96]])
@@ -1577,7 +1579,7 @@ globalThis.KutyHomes=(()=>{
    courts.doors[639]=3
    courts.offsets[639]=entry640/crossDepth
   }
-  strip(2,[284.36,-179.54,1.12],[284.41,-182.48,1.12],[285.06,-182.96,1.12],[286.84,-182.94,1.12])
+  strip(2,[...fencePoint(284.36),1.12],[284.41,-182.48,1.12],[285.06,-182.96,1.12],[286.84,-182.94,1.12])
   // The black gate serves the lower plot beside the brick house.
   strip(3,[301.76,-183.47,2.65],[301.33,-185.6,2.58],[301.26,-190,2.53],[301.61,-198,2.48],[300.28,-202,2.18])
   strip(3,[300.28,-202,1.04],[297,-201.27,1.04],[293.94,-203.35,1.04])

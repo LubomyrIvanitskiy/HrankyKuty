@@ -1567,6 +1567,12 @@ function cutDepth(u,v){
  if(!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
  const x=floor(u),y=floor(v)
  const depth=interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218
+ // Haiova, Частина 2, 00:34. Keep the house-side verge level
+ // through the two frontages. Fade into the ditch beyond the gates.
+ if(depth&&u>243&&u<304&&v> -186&&v< -164){
+  const side=-160.4-(u-216.8)*23.9/123.5-v
+  return depth*(1-smooth(min((u-243)/5,(304-u)/4,side/.6,(9-side)/1.5)))
+ }
  // Haiova, Частина 2, 00:00. Uncut shoulder on the house side only.
  if(depth&&u>175&&u<197&&v> -155&&v< -130){
   const dx=u-187.2
