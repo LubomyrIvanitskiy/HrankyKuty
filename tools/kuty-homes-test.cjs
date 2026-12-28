@@ -478,38 +478,26 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  })))
  assert.ok(gap(walk.at(-1),[225.4,-137.55])<1.2)
 }
-// The recessed corners of #402 must not produce additional roof ridges.
+// 39164.png. Check the two roof outlines in the same Earth view.
 {
- const v=[],near=[],outline=[[24.23,-6.35],[24.24,-14.86],[31.35,-14.92],[31.34,0],[0,0],[-.02,-12.01],[2.58,-11.99],[2.53,-15.1],[12.34,-15.13],[12.29,-10.02],[16.8,-10.01],[16.83,-6.4]]
+ const field=[[317.6,-108.9,0],[318.3,-95.3,0],[308.7,-94.9,0],[308.1,-108.4,0]]
+ const data={houses:{925:village.houses[925]},forms:{402:[12,[]],902:[4,field]},pitches:{},wings:{},roofRGB:{},localFloors:{},observations:{402:''}}
+ KutyHomes.rectangle(data,pitched)
+ KutyHomes.panorama(data)
+ const pixel=([x,z])=>[11.85*(.986*(x-259)-.165*(z+139)),1079-11.85*(.165*(x-259)+.986*(z+139))]
+ const outline=data.forms[402][1]
+ for(const [i,x,y] of [[0,306,1115],[1,331,1231],[2,407,1210],[3,378,1018],[7,15,1239],[8,146,1231]])
+  assert.ok(gap(pixel(outline[i]),[x,y])<8)
+ const v=[],near=[]
  KutyHomes.yellowRoof(outline,3.5,v,near,[.69,.24,.31],[.92,.84,.58])
  check(v);check(near)
- const peaks=new Set()
- for(let i=0;i<v.length;i+=21){
-  const face=[0,7,14].map(k=>v.slice(i+k,i+k+7))
-  if(v[i+6]!==2||!face.some(([x])=>x<12.34))continue
-  for(const [x,y,z] of face){
-   assert.ok(Math.abs(y-(3.55+3.8*(1-Math.abs(z+7.56)/7.56)))<1e-6)
-   if(y>7)peaks.add(x)
-  }
- }
- assert.deepEqual([...peaks].sort((a,b)=>a-b),[2.36,12.34])
-}
-{
- const data={houses:{925:village.houses[925],902:[[],0]},forms:{902:[4,[]]},pitches:{},wings:{}}
- KutyHomes.rectangle(data,pitched)
- const [, [a,b,c,d,m,n]]=data.forms[902]
- assert.deepEqual(data.pitches[902],[1,'gable',1])
- assert.ok(m[0]-n[0]>13 && Math.abs(m[1]-n[1])<1)
- assert.deepEqual(data.houses[902][0],[a,d,c,b].map(p=>p.slice(0,2)))
- const access={doors:{902:3},offsets:{902:.76}}
- KutyHomes.align({fronts:[],gates:[],aprons:[]},access)
- const door=d.map((v,i)=>v+(a[i]-v)*access.offsets[902])
- assert.ok(gap(door,[315.32,-108.78])<.03)
-}
-{
- const pts=[[24.23,-6.35],[24.24,-14.86],[31.35,-14.92],[31.34,0],[0,0],[0,-12],[2.58,-12],[2.53,-15.1],[12.34,-15.13],[12.29,-10.02],[16.8,-10.01],[16.83,-6.4]]
- const data={forms:{402:[12,pts]},roofRGB:{},pitches:{},localFloors:{},wings:{},observations:{402:''}}
- KutyHomes.panorama(data)
- assert.deepEqual(pts[6],[0,-15.12,0])
+ const axis=new Set()
+ for(let i=0;i<v.length;i+=7)if(v[i+6]===2&&v[i+1]>7)
+  axis.add(v[i].toFixed(3))
+ assert.equal(axis.size,2)
+ const pts=data.forms[902][1]
+ assert.deepEqual(pts.slice(0,4),field)
+ assert.ok(gap(pts[0],pts[1])>13 && gap(pts[0],pts[3])<10)
+ assert.ok(pts[4][0]-pts[5][0]>9 && Math.abs(pts[4][1]-pts[5][1])<1)
  assert.equal(KutyHomes.panoramaWall({index:902,i:2,opening(){assert.fail('blank west wall')}}),true)
 }

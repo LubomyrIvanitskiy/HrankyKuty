@@ -722,13 +722,7 @@ globalThis.KutyHomes=(()=>{
    front.pos(side+1.64,-2.64),front.pos(side-.17,-2.94)]
   const [,nodes,faces]=pitchedRoof([4,outline],1,'half')
   data.forms[925]=[4,[...outline,...nodes.slice(4)],faces.map(i=>i<4?(i+1)%4:i)]
-  // House at the field edge. Keep wall 3 on the approach and turn
-  // the long side across the two outbuildings. The west end is a gable.
-  if(data.forms[902]?.[0]===4){
-   const corners=[[319.63,-109],[320.13,-99.45],[306.57,-98.74],[306.07,-108.29]]
-   data.houses[902][0]=[corners[0],corners[3],corners[2],corners[1]]
-   data.forms[902]=[4,corners.map(p=>[...p,0])]
-  }
+  // 39164: retain the 9.5 x 13.6 m field house, with a transverse ridge.
   // Use the same ridge direction in the overview and the street mesh.
   for(const id of [553,790,262,902]){
    const form=data.forms[id]
@@ -1047,61 +1041,81 @@ globalThis.KutyHomes=(()=>{
 
  // 39123–24, 38543 (31.5 s). Preserve the surveyed U and both gate posts.
  const yellowFronts=new WeakSet(),yellowGates=new WeakSet()
- // 39160–61. Use the back wall as the axis. Clip the upper part of the
- // west gable. The two lower wings share a diagonal valley.
+ // 39164, Earth scale 20 m / 237 px. The west house is about 6°
+ // off the axis of the rear garages. Coordinates start at its NW corner.
+ const houseWidth=11.2,ridge=7.1,turn=.10,cs=cos(turn),sn=sin(turn)
+ const court=24.8,len=31.8,depth=17.35,low=3.35,rear=houseWidth*sn
+ const joinX=d=>(houseWidth-sn*d)/cs
+ const yardLocal=(x,d)=>[cs*x+sn*d,sn*x-cs*d]
+ const yellowOrigin=[259.5,-138.4]
+ const world=([x,z])=>[yellowOrigin[0]+cs*x+sn*z,yellowOrigin[1]-sn*x+cs*z]
+ const frontD=rear+2*low
+ const plan=[yardLocal(court,frontD),yardLocal(court,depth),yardLocal(len,depth),
+  yardLocal(len,rear),[houseWidth,0],[0,0],[0,-11],[0,-2*ridge],[houseWidth,-2*ridge],
+  yardLocal(joinX(frontD),frontD),yardLocal(15.3,frontD),yardLocal(16.8,frontD)]
+ // Split the straight wall at the entry without a second return.
  function yellowRoof(outline,top,v,near,roof,walls){
-  const {len,quad,tri,bar,box}=frame(outline[4],outline[3],top+.05,v)
-  const house=12.34,returnEnd=16.83,court=24.23,end=(court+len)/2
-  const ridge=7.56,low=3.2,rise=3.8,h=2.22
-  const p=(x,d,y=0)=>[x,y,-d]
+  const {quad,tri,bar,box}=frame(outline[7],outline[8],top+.05,v)
+  const end=(court+len)/2,rise=3.8,h=2.22
+  const p=(x,d,y=0)=>[x,y,2*ridge-d]
   const tile=(a,b,c,d,f)=>quad(a,b,c,d,shade(roof,f),v,2)
   function rim(a,b){
    const down=([x,y,z])=>[x,y-.14,z]
    quad(a,b,down(b),down(a),shade(roof,.64))
   }
   const clip=2.36,shoulder=rise*(1-clip/ridge)
-  const A=p(clip,ridge,rise),B=p(house,ridge,rise)
+  const A=p(clip,ridge,rise),B=p(houseWidth,ridge,rise)
   const left=p(0,ridge-clip,shoulder),right=p(0,ridge+clip,shoulder)
   for(const d of [0,2*ridge]){
-   const a=p(0,d),b=p(house,d),k=d?right:left
+   const a=p(0,d),b=p(houseWidth,d),k=d?right:left
    tile(a,b,B,k,d?1.05:.79)
    tri(k,B,A,shade(roof,d?1.05:.79),v,2)
    rim(a,b);rim(a,k)
    for(let j=1;j<23;j++){
     const z=d+(ridge-d)*j/23,y=rise*j/23+.015
     const x=Math.max(0,clip-Math.abs(z-ridge)+.04)
-    quad(p(x,z,y),p(house,z,y),p(house,z+.032,y),p(x,z+.032,y),shade(roof,d?.9:.69),near,2)
+    quad(p(x,z,y),p(houseWidth,z,y),p(houseWidth,z+.032,y),p(x,z+.032,y),shade(roof,d?.9:.69),near,2)
    }
   }
   quad(p(0,0),left,right,p(0,2*ridge),shade(walls,.97))
   tri(left,A,right,shade(roof,.91),v,2)
   rim(left,right)
-  const back=p(house,0),front=p(house,2*ridge)
+  const back=p(houseWidth,0),front=p(houseWidth,2*ridge)
   tri(back,B,front,shade(walls,.86))
   rim(back,B);rim(B,front)
   bar(A,B,.076,shade(roof,.83))
-  box(6.25,-ridge,.23,.23,rise-.4,rise+.61,stone)
-  box(6.25,-ridge,.28,.28,rise+.61,rise+.7,felt)
-  const joint=p(end,low,h),valley=p(court,2*low),corner=p(len,0)
-  const start=p(house,low,h),step=p(returnEnd,low,h)
-  tri(p(house,0),start,p(house,10.04),shade(walls,.83))
-  tile(p(house,0),corner,joint,start,.76)
-  tile(start,step,p(returnEnd,10.04),p(house,10.04),1.02)
-  tile(step,joint,valley,p(returnEnd,2*low),1.02)
-  tri(step,p(returnEnd,2*low),p(returnEnd,10.04),shade(walls,.84))
-  const apex=p(end,14.92,h),a=p(court,14.92),b=p(len,14.92)
+  box(6.25,ridge,.23,.23,rise-.4,rise+.61,stone)
+  box(6.25,ridge,.28,.28,rise+.61,rise+.7,felt)
+  const q=(x,d,y=0)=>{
+   const [u,z]=yardLocal(x,d)
+   return p(u,-z,y)
+  }
+  const joint=q(end,rear+low,h),valley=q(court,frontD),corner=q(len,rear)
+  const start=q(joinX(rear+low),rear+low,h)
+  const a0=q(joinX(rear),rear),a1=q(joinX(frontD),frontD)
+  tri(a0,start,a1,shade(walls,.83))
+  tile(a0,corner,joint,start,.76)
+  tile(start,joint,valley,a1,1.02)
+  // Short cross gable above the yard entrance (street view 00:32).
+  const doorX=(joinX(frontD)+15.3)/2
+  const tip=q(doorX,frontD+1.15,1.18),root=q(doorX,frontD-1.84,1.18)
+  for(const side of [-1,1]){
+   const x=doorX+side*1.93
+   tile(q(x,frontD+1.15),tip,root,q(x,frontD-.08),side<0?.86:1.06)
+   rim(q(x,frontD+1.15),tip)
+  }
+  tri(q(doorX-1.93,frontD+1.15),tip,q(doorX+1.93,frontD+1.15),shade(roof,.83))
+  const apex=q(end,depth,h),a=q(court,depth),b=q(len,depth)
   tile(joint,apex,a,valley,.84)
   tile(joint,apex,b,corner,1.08)
   tri(a,apex,b,[.943,.911,.781])
-  for(const [l,r] of [[a,apex],[apex,b],[a,valley],[corner,b],[valley,p(returnEnd,2*low)],[p(returnEnd,10.04),p(house,10.04)],[p(house,0),corner]])rim(l,r)
+  for(const [l,r] of [[a,apex],[apex,b],[a,valley],[corner,b],[valley,a1],[a0,corner]])rim(l,r)
   for(const [l,r] of [[start,joint],[joint,apex],[joint,corner]])bar(l,r,.067,shade(roof,.84))
  }
  function yellowData(data){
-  // Close the west corner up to the porch facade. Keep wall indices
-  // stable for the courtyard doors and the path.
   if(data.forms[402]?.[0]===12){
-   const pts=data.forms[402][1],{pos}=frame(pts[4],pts[3],0)
-   pts[6]=[...pos(0,-15.12),0]
+   const pts=data.forms[402][1]
+   plan.forEach((pt,i)=>{pts[i]=[...world(pt),0]})
   }
   data.roofRGB[402]=[177,62,78]
   data.observations[402]+=' • Панорама Гайової. Жовті крила довкола брукованого двору, світлий торець праворуч. Розміри парника орієнтовні.'
@@ -1129,11 +1143,10 @@ globalThis.KutyHomes=(()=>{
    for(let i=0;i<n;i++)for(let j=0;j<m;j++)
     pts.push(p(i,j),p(i+1,j),p(i,j+1),p(i,j+1),p(i+1,j),p(i+1,j+1))
   }
-  const l=[271.14,-154.35],r=[283,-154.65],u=[275.8,-149.4]
-  strip([268.63,-163.81],[271.8,-164.42],[270,-158.7],[275.7,-159.1],5,5)
-  strip([270,-158.7],[275.7,-159.1],l,r,8,4)
-  strip(l,r,[271.3,-149.2],[283.24,-149.72],9,5)
-  strip(u,[283.24,-149.72],[276,-145.8],[283.4,-146.1],6,3)
+  const l=world(plan[8]),r=world(plan[1])
+  strip([268.63,-163.81],[271.8,-164.42],[269,-158.7],[275.7,-159.1],5,5)
+  strip([269,-158.7],[275.7,-159.1],l,r,8,4)
+  strip(l,r,world(plan[9]),world(plan[0]),10,7)
   pad[0]=2;pad[2]=pts
  }
  function yellowFence(a,b,v,level){
@@ -1187,11 +1200,25 @@ globalThis.KutyHomes=(()=>{
  }
  function yellowWall({index,i,at,face,base,top,solid,ground,detail,l,bottom,distance,post,point,link,roof,walls,opening,finishOpening}){
   if(index!==402)return
-  if(i===6)return true
+  if(i>=4&&i<=6){
+   if(i===5){
+    const pane=(x,y,w,h)=>{
+     const t=x/distance
+     opening('window',t,w,y,y+h)
+     for(const [r,d,c] of [[w+.07,.03,white],[w,.06,[.21,.255,.25]],[.028,.08,white]])
+      face(at(t-r/distance,d),at(t+r/distance,d),y,y+h,c,l)
+     finishOpening()
+    }
+    pane(5.05,base+1.05,.65,1.48)
+    pane(9.36,base+1.05,.65,1.48)
+    pane(ridge,top+.72,.34,.85)
+   }
+   return true
+  }
   if(i===7){
    // 39138. Enclosed porch projecting from the left wing. Keep the
    // courtyard entrance on wall 9 in its original position.
-   const p=(x,d)=>at(.5+x/distance,d),r=1.52,d=1.78
+   const p=(x,d)=>at(.5+x/distance,d),r=1.83,d=2.74
    const panel=(x,w,z,y,h,c)=>face(p(x-w,z),p(x+w,z),y,h,c,l)
    const cream=[.98,.899,.684],trim=[.52,.366,.256],glass=[.21,.255,.25]
    for(const side of [-1,1]){
@@ -1216,12 +1243,27 @@ globalThis.KutyHomes=(()=>{
    for(const x of [-r,r,0])point(p(x,d),top+(x?0:1.18),walls,l)
    // Extend both pitches back until they meet the existing roof.
    for(const side of [-1,1]){
-    for(const [x,z] of [[1,2.04],[0,2.04],[1,-.44],[1,-.44],[0,2.04],[0,-2.85]])
-     point(p(side*x*1.76,z),top+(x?-.1:1.3),roof,side<0?.88:1.07)
-    link([...p(0,2.04),top+1.28],[...p(side*1.76,2.04),top-.12],.058,trim)
+    for(const [x,z] of [[1,2.98],[0,2.98],[1,-.44],[1,-.44],[0,2.98],[0,-2.85]])
+     point(p(side*x*2.04,z),top+(x?-.1:1.3),roof,side<0?.88:1.07)
+    link([...p(0,2.98),top+1.28],[...p(side*2.04,2.98),top-.12],.058,trim)
    }
    return true
   }
+  if(i===9){
+   const timber=[.64,.355,.19]
+   for(const side of [0,1]){
+    const t=side?.91:.09
+    face(at(t,0),at(t,1.05),bottom,top,timber,side?.82:.92)
+   }
+   face(at(.09,1.05),at(.91,1.05),bottom,top,timber,l)
+   opening('door',.5,.58,base+.12,base+2.39)
+   face(at(.37,1.08),at(.63,1.08),base+.12,base+2.39,[.32,.18,.115],l)
+   face(at(.41,1.10),at(.59,1.10),base+1.24,base+2.24,[.35,.42,.45],l)
+   solid(at(.32,1.32),at(.68,1.32),.24,bottom,base+.12,stone)
+   finishOpening()
+   return true
+  }
+  if(i===10)return true
   if(i===1)face(at(0,.025),at(1,.025),base+.43,top-.14,[.943,.911,.781],l)
   if(i!==0&&i!==11)return
   const wood=[.375,.192,.147]
@@ -1426,7 +1468,6 @@ globalThis.KutyHomes=(()=>{
   [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
   [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
  function align(streets,courts){
-  if(courts?.doors?.[902]===3&&courts.offsets?.[902]===.76)courts.offsets[902]=.683
   const move=([x,z])=>[x+start[0]-old[0],z+start[1]-old[1]]
   if(courts?.doors?.[740]===0&&courts.offsets[740]===.5){
    courts.offsets[740]=garageFraction
