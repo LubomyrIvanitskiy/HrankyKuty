@@ -36,25 +36,55 @@ function record(root,p){
  if(p.source)try{
   const u=new URL(p.source)
   if(u.protocol==='https:'&&!u.username&&!u.password){
-   const a=add(article,'a','Джерело · '+u.hostname+' ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer'
+   const a=add(article,'a',p.from?.startsWith('cam1|')?'Відкрити ракурс ↗':'Джерело · '+u.hostname+' ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer'
   }
  }catch{}
  return article
 }
-async function prepare(file){
- if(!file)return new Uint8Array()
- const img=await createImageBitmap(file)
+// Load the decoder only if the browser cannot display a HEIF image.
+// Only the pinned module is fetched. Image bytes stay in this browser.
+let decoder
+async function loadDecoder(){
+ const res=await fetch('https://cdn.jsdelivr.net/npm/heic-to@1.6.7/dist/heic-to.min.js',{
+  integrity:'sha384-tAup0iQWP4AyvkwxlFL7QruU0jnAn4P7gvDkKO8rHmg0D7lWUeUdGP3oRjUmWt0F',
+  credentials:'omit',referrerPolicy:'no-referrer'
+ })
+ if(!res.ok)throw Error('decoder')
+ const url=URL.createObjectURL(new Blob([await res.arrayBuffer()],{type:'text/javascript'}))
+ try{return await import(url)}finally{URL.revokeObjectURL(url)}
+}
+async function decode(file,progress){
+ if(!file?.size)throw Error('empty')
+ try{return await createImageBitmap(file)}catch{}
+ const img=new Image(),url=URL.createObjectURL(file)
  try{
-  const c=document.createElement('canvas')
-  const scale=Math.min(1,1600/Math.max(img.width,img.height))
-  c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale))
-  const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height)
-  for(const q of [.86,.68,.46,.28]){
-   const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',q))
-   if(blob&&blob.size<=716800)return new Uint8Array(await blob.arrayBuffer())
+  img.src=url
+  await img.decode()
+  return img
+ }catch{}finally{URL.revokeObjectURL(url)}
+ const brand=new TextDecoder().decode(await file.slice(8,12).arrayBuffer())
+ if(!/^(mif1|msf1|heic|heix|hevc|hevx)$/.test(brand))throw Error('format')
+ progress('Обробляємо HEIC на пристрої…')
+ const {heicTo}=await (decoder??=loadDecoder().catch(e=>{decoder=null;throw e}))
+ return heicTo({blob:file,type:'bitmap'})
+}
+async function prepare(file,progress){
+ const img=await decode(file,progress)
+ const c=document.createElement('canvas')
+ try{
+  const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height
+  if(!w||!h)throw Error('size')
+  for(const limit of [1600,1200,800]){
+   const scale=Math.min(1,limit/Math.max(w,h))
+   c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale))
+   const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height)
+   for(const q of [.86,.68,.46]){
+    const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',q))
+    if(blob?.size&&blob.size<=716800)return new Uint8Array(await blob.arrayBuffer())
+   }
   }
   throw Error('photo')
- }finally{img.close()}
+ }finally{img.close?.();c.width=c.height=0}
 }
 let generation=0
 function close(){generation++}
@@ -88,16 +118,12 @@ function preview(row,key,status,trigger){
  const house=String(row.house)
  const base={kind:row.family||row.kind,title:row.title||'',text:row.text||'',date:row.date||'',from:row.from||'',to:row.to||'',now:!!row.now,source:row.source||''}
  add(frame,'strong',houseLabel(house))
- const images=(row.files||[]).filter(f=>f.type.startsWith('image/'))
  const target=add(frame,'div')
  record(target,base)
- if(images.length!==(row.files||[]).length)add(frame,'small','Документи й аудіо залишаться у вас. Надіслати можна текст, посилання та одне фото.')
- const picker=add(frame,'select')
- picker.setAttribute('aria-label','Вибір фотографії')
- picker.hidden=true
- images.forEach((file,i)=>picker.add(new Option(file.name,String(i))))
- if(images.length)picker.value='0'
- const pic=add(frame,'img');pic.hidden=true
+ const pic=add(frame,'img');pic.hidden=true;pic.alt='Фото для редактора'
+ const picker=add(frame,'input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true
+ const replace=button(frame,'Вибрати інше фото',()=>picker.click())
+ const feedback=add(frame,'p');feedback.setAttribute('role','status')
  add(frame,'p','Редактор може передати копію цього фото й опису через свій Google Диск у ChatGPT для 3D-реконструкції. Публікація на сайті потребує окремого рішення редактора.')
  const label=add(frame,'label','', 'check')
  const consent=add(label,'input');consent.type='checkbox'
@@ -105,22 +131,43 @@ function preview(row,key,status,trigger){
  const msg=add(frame,'p');msg.setAttribute('role','status')
  const submit=button(frame,'Надіслати редактору',send,'mint')
  let image,version=0,busy=false
- function ready(){submit.disabled=busy||!consent.checked||!image?.length||!(base.title||base.text||base.source||image.length)}
+ function ready(){
+  submit.disabled=busy||!consent.checked||!image?.length
+  submit.hidden=!image?.length
+  submit.style.opacity=submit.disabled?'.5':'1'
+  label.hidden=!image?.length
+  label.style.display=label.hidden?'none':'flex'
+  replace.disabled=busy
+ }
  consent.onchange=ready
- picker.onchange=async()=>{
+ async function select(file){
   const v=++version
   consent.checked=false;image=null;ready();pic.hidden=true;msg.textContent=''
+  const progress=text=>{if(v===version)feedback.textContent=text}
+  progress('Готуємо фото…')
+  let timer
   try{
-   const result=await prepare(images[picker.value])
-   if(v!==version)return
+   const result=await Promise.race([prepare(file,progress),new Promise((_,fail)=>{
+    timer=setTimeout(()=>fail(Error('timeout')),45000)
+   })])
+   if(v!==version||!dlg.contains(frame))return
    image=result
-   if(image.length){
-    const url=URL.createObjectURL(new Blob([image],{type:'image/jpeg'}))
-    pic.onload=pic.onerror=()=>URL.revokeObjectURL(url);pic.src=url;pic.hidden=false
-   }
-   if(!base.title&&!base.text&&!base.source&&!image.length)msg.textContent='Додайте текст, посилання або фото.'
+   const url=URL.createObjectURL(new Blob([image],{type:'image/jpeg'}))
+   const release=()=>URL.revokeObjectURL(url)
+   pic.onload=pic.onerror=release;pic.src=url;pic.hidden=false
+   feedback.textContent=''
+   replace.textContent='Вибрати інше фото'
    ready()
-  }catch{if(v===version)msg.textContent='Фото не вдалося прочитати. Виберіть JPEG або PNG.'}
+  }catch{
+   if(v!==version)return
+   replace.textContent='Вибрати фото ще раз'
+   progress('Не вдалося відкрити фото. Виберіть його з галереї ще раз або додайте копію JPEG чи PNG. Рік, опис і ракурс збережено.')
+  }finally{clearTimeout(timer)}
+ }
+ picker.onchange=()=>{
+  const file=picker.files[0]
+  picker.value=''
+  if(file&&!busy)select(file)
  }
  async function send(){
   if(submit.disabled||epoch!==generation)return
@@ -144,7 +191,7 @@ function preview(row,key,status,trigger){
    msg.textContent='Не вдалося підтвердити надсилання. Перевірте з’єднання і права доступу. Між заявками зачекайте 10 секунд. Ваша копія збережена.'
   }finally{busy=false;picker.disabled=back.disabled=consent.disabled=false;ready()}
  }
- picker.onchange()
+ select(row.files?.[0])
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
