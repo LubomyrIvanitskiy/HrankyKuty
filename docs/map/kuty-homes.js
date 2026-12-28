@@ -596,7 +596,49 @@ globalThis.KutyHomes=(()=>{
  // A few sections are already present in land.json, not frontages.json.
  // Match only the roadside spans, never the long side fences.
  // Частина 5, 00:28–00:36. Two arched drives with a narrow wicket between them.
- function vineGates(a,b,v,level){
+ const homeCorner=x=>[x,-202.744-(x-456.702)*.045]
+ const homeDivider=[[450.909,homeCorner(450.909)[1]],[451.02,-191],[450.83,-179],[451.16,-162.5]]
+ const pump=[462.62,-180.48]
+ function homeDetails(v,level){
+  // Cast-iron hand pump on a concrete pad, downhill from the balcony.
+  const {box,quad,bar}=frame(pump,[pump[0]+1,pump[1]],level(pump),v)
+  const paint=[.126,.295,.256],metal=[.28,.329,.317]
+  box(.08,0,.51,.41,-.26,.11,[.59,.571,.521])
+  function ring(r,y,Y,c){
+   const p=(i,h)=>[r*cos(i*PI/6),h,r*sin(i*PI/6)]
+   for(let i=0;i<12;i++)quad(p(i,y),p(i+1,y),p(i+1,Y),p(i,Y),shade(c,.88+.21*cos(i*PI/6)))
+  }
+  ring(.165,.11,.21,metal);ring(.091,.2,1.06,paint)
+  for(const y of [.24,.76,1.02])ring(.116,y,y+.056,metal)
+  box(0,0,.072,.071,1.04,1.17,paint)
+  bar([0,.85,0],[.34,.79,0],.052,paint)
+  box(.34,0,.045,.045,.665,.825,metal)
+  bar([.04,1.13,0],[-.265,1.29,0],.039,iron)
+  bar([-.265,1.29,0],[-.61,.97,0],.035,paint)
+  bar([-.61,.97,0],[-.84,.83,0],.044,iron)
+  box(-.18,0,.024,.028,.94,1.25,metal)
+  box(-.18,0,.048,.053,1.185,1.248,iron)
+  box(.34,0,.155,.165,.111,.119,metal)
+  for(let j=-3;j<=3;j++)box(.34+j*.04,0,.009,.145,.119,.123,iron)
+ }
+ function homeMesh(a,b,v,level){
+  const {len,pos,box,quad}=frame(a,b,0,v)
+  const n=Math.ceil(len/2.55),wire=[.311,.356,.329]
+  for(let i=0;i<=n;i++){
+   const x=len*i/n,y=level(pos(x,0))
+   box(x,0,.032,.032,y-.12,y+1.58,[.17,.254,.212])
+   if(i===n)break
+   const X=len*(i+1)/n,Y=level(pos(X,0))
+   const p=(t,h)=>[x+t*(X-x),y+(Y-y)*t+h,0]
+   for(const h of [.1,1.5])quad(p(0,h),p(1,h),p(1,h+.022),p(0,h+.022),iron)
+   for(const s of [-1,1])for(let j=-6;j<13;j++){
+    const l=Math.max(0,j/13),r=Math.min(1,(j+7)/13)
+    const h=t=>.8+s*((13*t-j)*.2-.7)
+    quad(p(l,h(l)),p(r,h(r)),p(r,h(r)+.011),p(l,h(l)+.011),wire)
+   }
+  }
+ }
+ function vineGates(a,b,v,level,open){
   const {len,box,bar,tri,quad,pos}=frame(a,b,0,v)
   const h=x=>level(pos(x,0)),black=[.117,.105,.112],steel=[.27,.246,.231]
   function pier(x){
@@ -631,9 +673,24 @@ globalThis.KutyHomes=(()=>{
     }
    }
   }
-  const garage=b[0]<a[0]
-  if(garage){pier(0);pier(1.22)}else pier(len)
-  const spans=garage?[[.19,1.03],[1.41,4.88],[4.92,len-.18]]:[[.19,len-.19]]
+  // Each driveway is a separate gate in both the street data and the scene.
+  const main=a[0]===457.21,garage=a[0]===452.32
+  if(main||garage){pier(0);pier(len)}
+  if(open&&(main||garage)){
+   // Two leaves swung back along the sides of the entrance.
+   for(const side of [-1,1]){
+    const x=side<0?.19:len-.19,w=len/2-.19,y=h(x)
+    for(let j=0;j<=12;j++){
+     const z=w*j/12,k=y+1.58+.42*sin(j*PI/24)
+     box(x,z,.016,.012,y+.15,k,black)
+     if(j)bar([x,y+1.58+.42*sin((j-1)*PI/24),z-w/12],[x,k,z],.022,black)
+    }
+    for(const k of [.17,.51,1.54])bar([x,y+k,0],[x,y+k,w],.021,black)
+   }
+   return
+  }
+  if(a[0]===449.539)pier(1.37)
+  const spans=a[0]===449.539?[[.19,1.18],[1.56,len-.19]]:[[.19,len-.19]]
   for(const [l,r] of spans){
    const w=r-l,n=Math.ceil(w/.147),y=x=>h(l)+(h(r)-h(l))*(x-l)/w
    const crest=x=>y(x)+1.58+(w>2?.42:.31)*sin(PI*(x-l)/w)
@@ -643,7 +700,7 @@ globalThis.KutyHomes=(()=>{
     box(x,0,j===0||j===n?.027:.009,.016,y(x)+.12,crest(x),black)
     if(j<n)bar([x,crest(x),0],[t,crest(t),0],.026,black)
    }
-   if(w>2){
+   if(garage||main){
     const m=(l+r)/2
     for(const s of [-1,1]){
      box(m+s*.022,0,.018,.023,y(m)+.12,crest(m),black)
@@ -652,7 +709,7 @@ globalThis.KutyHomes=(()=>{
     box(m,-.04,.115,.025,y(m)+.94,y(m)+1,steel)
    }else vine((l+r)/2,y((l+r)/2),1)
   }
-  if(!garage){
+  if(main){
    const y=h(.63)
    box(.63,-.047,.19,.05,y+.9,y+1.43,steel)
    box(.63,-.103,.208,.026,y+1.36,y+1.42,black)
@@ -675,21 +732,32 @@ globalThis.KutyHomes=(()=>{
     for(let j=0;j<3;j++)(j===1?field:edge).push(a[j],a[j+1],b[j+1],a[j],b[j+1],b[j])
    }
   }
-  band(-206,-203,452.64,460.04,452,460.09)
-  band(-203,-201.05,452,460.09)
-  band(-201.05,-199.3,457.11,459.91,457.08,459.84)
-  band(-199.3,-192,457.08,459.84,456.85,459.58)
-  band(-192,-189.4,455.8,459.58,455.7,459.44)
-  band(-189.4,-185.4,455.7,459.44,455.7,462.7)
-  band(-185.4,-180,456.16,462.7,456.16,465.84)
-  band(-180,-177.57,456.16,465.84)
+  band(-202.63,-201.1,452.32,456.88,452.45,456.76)
+  band(-202.84,-201.1,456.88,461.05,456.76,460.91)
+  band(-201.1,-199.3,456.76,460.91,456.72,460.75)
+  band(-199.3,-192,456.72,460.75,456.46,460.42)
+  band(-192,-189.5,456.46,460.42,456.38,460.4)
+  courts.pads.push([2,0,yardStrip([[459.33,-189.5,1.13],[458.77,-185.6,1.13],[459.3,-182,1.13],[460.35,-179.55,1.13],[460.37,-178.8,1.13]])])
+  for(const [x,w] of [[454.16,3.68],[459.13,3.84]]){
+   courts.pads.push([3,0,yardStrip([[x,-206,w],[x,homeCorner(x)[1],w]])])
+  }
+  // The two wheel tracks curve left on grass beyond the last row of paving.
+  for(const side of [-1,1])courts.pads.push([3,0,yardStrip(
+   [[457.84,-189.5],[457.18,-188.25],[456.37,-187.1],[455.88,-186.24],[455.7,-185.45]]
+    .map(([x,z])=>[x+.76*side,z,.29]))])
   drive.splice(0,3,0,0,field)
   side.splice(0,3,1,0,edge)
   if(streets?.aprons)streets.aprons=streets.aprons.filter(([[x,z]])=>x!==457.5||z!==-195.01)
  }
- function filmFence(a,b,v,level){
-  if(a[0]===456.702&&a[1]===-202.744){
-   vineGates(a,b,v,level)
+ function filmFence(a,b,v,level,open=false){
+  if(homeDivider.some(p=>a[0]===p[0]&&a[1]===p[1])){
+   homeMesh(a,b,v,level)
+   return true
+  }
+  if([449.539,452.32,456,457.21].includes(a[0])&&b[0]>a[0]&&Math.abs(a[1]-homeCorner(a[0])[1])<.01){
+   if(a[0]===457.21)homeDetails(v,level)
+
+   vineGates(a,b,v,level,open)
    return true
   }
   if(a[0]===437.7&&b[0]===441.7||a[0]===441.7&&b[0]===445.25||a[0]===445.25&&b[0]===449.539){
@@ -1098,6 +1166,25 @@ globalThis.KutyHomes=(()=>{
  let grayApproach
  let doorstep
  function rectangle(data,pitchedRoof){
+  // Wayback 4756 and Part 5. Keep the side boundaries and clear the lane.
+  for(const [id,front] of [[932,[[451.66,-201.2],[456.76,-201.1],[456.46,-192],[451.36,-192.1]]],
+    [400,[[460.81,-199.4],[466.66,-199.2],[466.26,-189.3],[460.41,-189.6]]]]){
+   if(!data.forms[id])continue
+   // Fit the ridge without rotating the numbered walls or door anchors.
+   const nodes=front.map(q=>[...q,0])
+   const [,roof,tri]=pitchedRoof([4,nodes],1,'gable')
+   data.forms[id]=[4,[...nodes,...roof.slice(4)],tri.map(k=>k<4?(k+1)%4:k)]
+   data.houses[id][0]=[front[1],front[0],front[3],front[2]]
+  }
+  if(data.forms[511]){
+   const corners=[[452.94,-177.61],[453.04,-185.45],[457.91,-185.45],[457.81,-177.61]]
+   data.forms[511]=[4,corners.map((p,i)=>[...p,i===1||i===2?1.35:0]),[0,1,2,0,2,3]]
+   data.houses[511][0]=[corners[2],corners[1],corners[0],corners[3]]
+   delete data.pitches[511]
+   data.fronts[511]=1
+   data.roofRGB[511]=[83,65,63]
+  }
+
   // Align the workshop eaves with the two gateposts and leave a clear drive.
   for(const [id,x0,x1,z] of [[766,437.91,441.49,-187.15],[482,445.48,450.47,-189.7]]){
    const p=[[x1,-201.54],[x1-.24,z],[x0-.24,z-.1],[x0,-201.64]]
@@ -2522,15 +2609,6 @@ globalThis.KutyHomes=(()=>{
  }
  let orchardWalk
  function panorama(data){
-  // Low wing on the west of the house. The long side looks into the paved court.
-  if(data.forms[511]&&data.houses[511]){
-   const corners=[[451.56,-177.61],[451.7,-185.5],[456.3,-185.3],[456.18,-177.61]]
-   data.forms[511][1].splice(0,4,...corners.map(p=>[...p,0]))
-   data.houses[511][0]=[corners[2],corners[1],corners[0],corners[3]]
-   data.pitches[511]=[0,'hip',1]
-   data.fronts[511]=1
-   data.roofRGB[511]=[83,65,63]
-  }
   const green=data.forms[806]?.[1]
   if(green){
    const {pos,len}=frame(green[3],green[4],0)
@@ -2563,7 +2641,7 @@ globalThis.KutyHomes=(()=>{
   }
  }
  // Courtyard doors, in footprint order. Side door positions estimated from the drive.
- const courtDoors={400:[3,.38],511:[2,.59],941:[0,.19],766:[0,.37],482:[2,.37],510:[2,.32],266:[3,.52],969:[3,.54],570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
+ const courtDoors={400:[3,.38],941:[0,.19],766:[0,.37],482:[2,.37],510:[2,.32],266:[3,.52],969:[3,.54],570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
  function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
   const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
   const p=(x,d)=>at(t+x/distance,d)
@@ -3200,7 +3278,17 @@ globalThis.KutyHomes=(()=>{
   [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
   [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
  function align(streets,courts,land){
-  paveHome(streets,courts)
+  if(courts?.doors)delete courts.doors[511]
+  if(courts?.offsets)delete courts.offsets[511]
+  const main=streets?.gates?.find(([a])=>a[0]===456.702&&a[1]===-202.744)
+  if(main){
+   streets.fronts=streets.fronts.filter(([a])=>a[0]!==456.702||a[1]!==-202.744)
+   main.splice(0,2,homeCorner(457.21),homeCorner(461.05))
+   streets.gates.push([homeCorner(452.32),homeCorner(456)])
+   streets.fronts.push([homeCorner(449.539),homeCorner(452.32)],[homeCorner(456),homeCorner(457.21)])
+   if(land?.fences)land.fences.push(homeDivider)
+   paveHome(streets,courts)
+  }
   if(courts?.doors&&courts.offsets){
    for(const [index,[wall,t]] of Object.entries(courtDoors)){
     courts.doors[index]=wall
@@ -3412,6 +3500,11 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
+  if(hypot(x-pump[0],z-pump[1])<.52)return true
+  if(x>450.5&&x<451.5)for(let i=1;i<homeDivider.length;i++){
+   const [a,b]=homeDivider[i-1],[c,d]=homeDivider[i]
+   if(z>=b&&z<=d&&Math.abs(x-a-(z-b)*(c-a)/(d-b))<.16)return true
+  }
   if(x>431.1&&x<433.83&&z> -144.85&&z< -142.8)return true
   if(hypot(x-terraceWell[0],z-terraceWell[1])<1.03)return true
   if(x>334.31&&x<335.58&&z> -173.11&&z< -166.42)return true
