@@ -50,3 +50,23 @@ test('centre ray, share links and private JPEG viewpoint',async()=>{
  assert.equal(await read('cam1||450|-123|140|0|-45|2|1|1'),undefined)
  assert.equal(await read(''),undefined)
 })
+
+test('actionable Drive failures without raw account details',async t=>{
+ const {driveMessage}=await import('../docs/map/transfer.mjs')
+ const f=pack(row,code)
+ let response
+ t.mock.method(globalThis,'fetch',async()=>response())
+ for(const [status,reason,expected] of [[403,'SERVICE_DISABLED',/вимкнено/],[403,'storageQuotaExceeded',/місця/],[403,'ACCESS_TOKEN_SCOPE_INSUFFICIENT',/дозволу/],[401,'authError',/авторизацію/],[429,'rateLimitExceeded',/частоту/],[503,'backendError',/сервісу/]]){
+  response=()=>Response.json({error:{message:'private details',details:[{reason}]}},{status})
+  await assert.rejects(upload(f,'secret'),e=>{
+   const msg=driveMessage(e,f.name)
+   assert.match(msg,expected);assert.ok(msg.includes(reason)&&msg.includes(String(status)))
+   assert.doesNotMatch(msg,/private details|secret/)
+   return true
+  })
+ }
+ response=()=>{throw TypeError('failed fetch')}
+ await assert.rejects(upload(f,'secret'),{reason:'network'})
+ response=()=>Response.json({})
+ await assert.rejects(upload(f,'secret'),{reason:'receipt'})
+})

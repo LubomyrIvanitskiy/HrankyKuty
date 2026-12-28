@@ -24,12 +24,28 @@ section summary{cursor:pointer;padding:8px 0;text-decoration:underline}
 section p[role=status]:not(:empty){background:#fffdf8;border-radius:10px;padding:10px}
 section code{font-weight:700}
 section button:disabled{cursor:default}
+#diagnostics{background:#e4efe8;padding:12px;border-radius:14px;margin:12px 0;overflow-wrap:anywhere}
+#diagnostics summary{font-weight:650;cursor:pointer;padding:6px 0}
+#events li{padding:6px 0;border-bottom:1px solid #c2d4cc}
+#events li div{font-size:14px}
 </style>
 <nav><a href="./">‹ Карта DEV</a><a href="/map/review.html#family">Родинні записи ↗</a></nav>
 <h1>Фото для реконструкції</h1>
 <p>Тут видно фото з черги на розгляд. Передача копії не публікує фото й не змінює модель будинку.</p>
 <div class="bar"><button id="login" disabled>Увійти через Google</button><button hidden id="refresh">Оновити</button></div>
 <p id="note" role="status">Підключення…</p>
+<details id="diagnostics" hidden>
+ <summary>Журнал помилок</summary>
+ <p>Лише для редакторів. До 25 останніх типів збоїв за київським часом. Повтори оновлюють час не частіше ніж раз на хвилину.</p>
+ <div class="bar"><button id="refreshErrors">Оновити журнал</button><button id="testErrors">Перевірити запис</button></div>
+ <p id="logStatus" role="status"></p>
+ <ol id="events"></ol>
+ <div id="ruleHelp" hidden>
+  <p>Адміністратор проєкту може додати цей блок у <a target="_blank" rel="noopener" href="https://console.firebase.google.com/project/hrankykuty/firestore/databases/-default-/security/rules">Firestore → Rules</a> всередину <code>match /databases/{database}/documents</code> поруч з іншими колекціями. Збережіть решту правил без змін і натисніть Publish.</p>
+  <button id="copyRules">Скопіювати блок правил</button>
+  <a target="_blank" rel="noopener" href="diagnostics.rules.txt">Відкрити блок</a>
+ </div>
+</details>
 <main id="list"></main>
-<script type="module" src="reconstruct.js?v=3"></script>
+<script type="module" src="reconstruct.js?v=5"></script>
 </html>
