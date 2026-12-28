@@ -11364,7 +11364,7 @@ window.onkeydown=e=>{
 
 // Published models are an overlay. Local drafts take precedence and never alter source data.
 let publicationTimer,refreshHistory=false
-import('./models.js?v=life1').then(api=>api.watchModels((plans,id)=>{
+import('./models.js?v=approved96').then(api=>api.watchModels((plans,id)=>{
  const plan=plans.get(id)
  if(plan)approvedModels[id]=PlanBridge.legacy(plan)
  else delete approvedModels[id]

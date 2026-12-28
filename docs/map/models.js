@@ -80,6 +80,7 @@ export async function lastDecision(house){
  return r.status==='rejected'?'Відхилено · '+r.reason:r.status==='approved'?'Редактор схвалив заявку':'Заявка на розгляді'
 }
 export async function watchModels(update){
+ const edits=import('./approved-edits.js?v=96').catch(()=>null)
  const {D,db}=await connect()
  const plans=new Map(),versions=new Map()
  return D.onSnapshot(D.collection(db,'modelPublished'),snap=>{
@@ -88,9 +89,15 @@ export async function watchModels(update){
    const id=doc.id,token=Symbol()
    versions.set(id,token)
    if(type==='removed'){plans.delete(id);update(plans,id);continue}
-   decode(doc.data().payload).then(plan=>{
+   const {payload,entry,published}=doc.data()
+   Promise.all([decode(payload),edits]).then(([plan,corrections])=>{
     if(versions.get(id)!==token)return
     HouseTime.read(id,plan)
+    if(corrections&&published)try{
+     plan=corrections.workingPlan(id,entry,published.toDate().toISOString(),plan)
+    }catch{
+     console.warn('Не вдалося застосувати уточнення. Збережено схвалену модель',id)
+    }
     plans.set(id,plan);update(plans,id)
    }).catch(()=>console.warn('Пропущено некоректну модель',id))
   }
