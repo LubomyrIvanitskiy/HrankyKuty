@@ -33,3 +33,5 @@ Immediately before publishing, run `node tools/approved.mjs check` against the
 same snapshot. Any failure blocks publication. If approvals changed, review the
 differences, begin again, rebase the work onto current plans and retest before
 checking again. Do not refresh the baseline just to clear a failed check.
+
+For historical reconstruction read [HISTORICAL_TIME.md](HISTORICAL_TIME.md). Baseline tag `pre-time-v1`. Work in `feature/historical-time` and publish only the static DEV build under `docs/dev/` on main.

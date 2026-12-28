@@ -1,7 +1,7 @@
 <!doctype html><html lang="uk"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>3D-карта · Гранки-Кути</title>
-<script async src="/visits.js"></script>
+<meta name="robots" content="noindex,nofollow"><title>DEV · 3D-карта · Гранки-Кути</title>
+
 <link rel="preload" as="image" href="portrait.jpg" media="(orientation:portrait)" fetchpriority="low"><link rel="preload" as="image" href="landscape.jpg" media="(orientation:landscape)" fetchpriority="low">
 <style>
 html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none;background:#365347;color:white;user-select:none}
@@ -66,6 +66,11 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #timeline :focus-visible{outline:2px solid #97efdc}
 #timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;margin-bottom:17px}
 #period{width:min(420px,100vw - 84px);padding:3px 7px 5px 0}
+#timeline #timeOptions{gap:6px;margin:6px 10px 0;flex-wrap:wrap}
+#timeline #timeOptions button{font:600 12px system-ui;width:auto;height:34px;padding:0 10px;border-radius:17px;background:#ffffff14;border:1px solid #ffffff40}
+#timeline #timeOptions button[aria-pressed=true]{color:#102935;background:#96efda}
+#timeline #timeOptions button[hidden]{display:none}
+#timeNote{font:12px/1.3 system-ui;color:#c5dddf;margin:6px 14px}
 #period div{display:flex;align-items:center}
 #period output{text-align:center;flex:1;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.15}
 #period input{display:block;width:calc(100% - 32px);height:34px;margin:-3px auto 0;cursor:pointer;touch-action:none;accent-color:#96efda}
@@ -153,7 +158,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life1"></script><script defer src="plan-bridge.js?v=review80"></script><script type="module" src="publication.js?v=life1"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=kuty108"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life1"></script><script defer src="plan-bridge.js?v=review80"></script><script defer src="world-time.js?v=1"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time1"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -240,7 +245,7 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
   <img src="landscape.jpg" alt="" fetchpriority="low" draggable="false">
 </picture>
 <canvas id="precipitation" hidden></canvas><canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
-<a id="home" href="../">‹ Гранки-Кути</a><h1 role="status"><span id="stage">Завантажуємо карту…</span><progress id="meter" max="1" value="0"></progress></h1><small>© OpenStreetMap contributors</small>
+<a id="home" href="../">‹ Гранки · DEV</a><h1 role="status"><span id="stage">Завантажуємо карту…</span><progress id="meter" max="1" value="0"></progress></h1><small>© OpenStreetMap contributors</small>
 <button id="mapOpen" type="button" aria-label="Відкрити карту села" aria-haspopup="dialog" title="Карта села (M)"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z M9 3v16m6-14v16"/></svg></button>
 <dialog id="routeMap" aria-label="Карта Гранок-Кутів">
  <div id="routeHeader"><strong id="routeLocation">Гранки-Кути</strong><button id="driveLink" hidden title="Скопіювати посилання на авто у вибраній або поточній точці" aria-label="Скопіювати посилання на авто"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 13a5 5 0 0 0 7.5.5l4-4a5 5 0 0 0-7-7L12 5M14 11a5 5 0 0 0-7.5-.5l-4 4a5 5 0 0 0 7 7L12 19"/></svg></button></div>
@@ -289,6 +294,9 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 </section>
 <button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
 <div id="period" hidden>
+<div id="timeOptions"><button type="button" id="allDates" aria-pressed="false">Усі дати</button>
+<button type="button" id="contextYards" aria-pressed="true" hidden>Умовні двори</button></div>
+<p id="timeNote" hidden></p>
 <button hidden id="constructionPhotos">Фото будівництва ↗</button>
 <label id="compareRow" hidden>
 <span>Прозорість минулого <output id="presentShare" for="presentMix"></output></span>
@@ -317,7 +325,7 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <details id="building"><summary>Будівля й розташування</summary><canvas id="cardMap" width="720" height="280" aria-label="Розташування серед сусідніх будівель"></canvas><p id="cardStats"></p><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button></div><div id="cardPast"></div>
 <div id="houseHistory" style="margin:14px 0"></div><p id="cardInfo" style="margin-top:9px"></p>
 </details>
-<a class="reviewLink" href="review.html" target="_blank" rel="noopener">Редактор · заявки на публікацію ↗</a><dialog id="familyDialog" aria-labelledby="familyTitle"></dialog>
+<dialog id="familyDialog" aria-labelledby="familyTitle"></dialog>
 </main></dialog><button hidden id="houseInfo" aria-label="Відкрити картку">ⓘ</button><button id="editHouse" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button><a id="churchDoor" href="church.html?v=26" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
 </div>
 <a id="churchWalk" href="church.html?v=26" hidden>Увійти в церкву →</a><div id="houseStatus" role="status" hidden></div>

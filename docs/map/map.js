@@ -329,7 +329,7 @@ Huts.reconstruction=(sets,base,fit)=>{
  if(!sheet)return null
  if(Huts.satellite(base))return {
   houses:Huts.yards.map(([x,z],i)=>[x,z,i,base]).filter(([x,z])=>!Huts.templeField(x,z)),
-  water:[...sheet.lakes,...Huts.lowerWater,...(base>=1992?[Huts.haikyTrace]:[])],
+  water:[...sheet.lakes,...Huts.lowerWater,...(WorldTime.recent(base).trace?[Huts.haikyTrace]:[])],
   dams:[],wood:sheet.wood||[]
  }
  const later=base>1861,old=sets[1861]
@@ -1924,11 +1924,11 @@ const sx=[-1,1,1,-1],sz=[-1,-1,1,1],spin=[1,-1,1,-1]
 let gas=hover,paused=false,hit=false,accum=0,waiting=true
 const stepTime=1/240
 const rateControl=document.getElementById('rate')
-try{const saved=localStorage.getItem('acroRate');if(['60','100','180','480'].includes(saved))rateControl.value=saved}catch{}
+try{const saved=localStorage.getItem('dev.'+'acroRate');if(['60','100','180','480'].includes(saved))rateControl.value=saved}catch{}
 let maxRate=(Number(rateControl.value)||100)*Math.PI/180
 rateControl.onchange=()=>{
  maxRate=Number(rateControl.value)*Math.PI/180
- try{localStorage.setItem('acroRate',rateControl.value)}catch{}
+ try{localStorage.setItem('dev.'+'acroRate',rateControl.value)}catch{}
 }
 function orient(v){
  const [w,x,y,z]=q,[a,b,c]=v
@@ -2076,7 +2076,7 @@ function crash(message){
  pauseButton.textContent='↺'
 }
 let guideOn=true
-try{guideOn=localStorage.getItem('villageGuide')!=='off'}catch{}
+try{guideOn=localStorage.getItem('dev.'+'villageGuide')!=='off'}catch{}
 const guideSwitch=ui('guideSwitch')
 function syncGuide(){
  guideSwitch.setAttribute?.('aria-checked',String(guideOn))
@@ -2084,7 +2084,7 @@ function syncGuide(){
 }
 guideSwitch.onclick=()=>{
  guideOn=!guideOn
- try{localStorage.setItem('villageGuide',guideOn?'on':'off')}catch{}
+ try{localStorage.setItem('dev.'+'villageGuide',guideOn?'on':'off')}catch{}
  cardTap=null;nextMap=0;prev='';syncGuide()
 }
 let pace=1
@@ -2583,10 +2583,10 @@ async function toggleBounds(){
   ui('bounds').checked=false;ui('boundsStatus').textContent='Помилка завантаження. Увімкни ще раз.'
  }finally{parcelPending=false}
 }
-ui('bounds').onchange=()=>{try{localStorage.setItem('parcelView',ui('bounds').checked?'yes':'no')}catch{}toggleBounds()}
+ui('bounds').onchange=()=>{try{localStorage.setItem('dev.'+'parcelView',ui('bounds').checked?'yes':'no')}catch{}toggleBounds()}
 let streets=null,countryside=null,land=null,landPending=false,landReady=false
 const enhance=ui('enhance')
-try{enhance.checked=localStorage.getItem('karpaty.enhance')!=='off'}catch{enhance.checked=true}
+try{enhance.checked=localStorage.getItem('dev.'+'karpaty.enhance')!=='off'}catch{enhance.checked=true}
 const aniso=g.getExtension('EXT_texture_filter_anisotropic')
 const surfaceMaps=new Map()
 const filterLevel=aniso?min(4,g.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1
@@ -2598,7 +2598,7 @@ function filterSurfaces(){
  }
 }
 enhance.onchange=()=>{
- try{localStorage.setItem('karpaty.enhance',enhance.checked?'on':'off')}catch{}
+ try{localStorage.setItem('dev.'+'karpaty.enhance',enhance.checked?'on':'off')}catch{}
  filterSurfaces();relight();prev=''
 }
 // Approximate local placement from the marked view between the playground and ditch.
@@ -2722,7 +2722,7 @@ const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weat
 const climate={...skyDefaults}
 const climateKey='hranky.atmosphere.1'
 try{
- const saved=JSON.parse(localStorage.getItem(climateKey))
+ const saved=JSON.parse(localStorage.getItem('dev.'+climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
  for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
@@ -2867,7 +2867,7 @@ function freeClose(){
 const drawDistance=ui('drawDistance')
 drawDistance.value=matchMedia('(pointer:fine)').matches?'long':'auto'
 try{
- const saved=localStorage.getItem('karpaty.drawDistance')
+ const saved=localStorage.getItem('dev.'+'karpaty.drawDistance')
  if(['auto','long','light'].includes(saved))drawDistance.value=saved
 }catch{}
 function shortRange(){
@@ -2877,7 +2877,7 @@ function distanceInfo(){
  ui('distanceInfo').textContent='Дерева в селі до '+(drawDistance.value==='long'?900:320)+' м · Будинки до '+(shortRange()?840:1450)+' м'
 }
 drawDistance.onchange=()=>{
- try{localStorage.setItem('karpaty.drawDistance',drawDistance.value)}catch{}
+ try{localStorage.setItem('dev.'+'karpaty.drawDistance',drawDistance.value)}catch{}
  drawDistance.blur();distanceInfo();prev=''
 }
 ui('fine').onchange=()=>{if(!ui('fine').checked)freeClose();prev=''}
@@ -3460,7 +3460,7 @@ function drawCap(F,scale){
 const localKey='hranky.local.v1'
 let custom={houses:{},items:[]},undoState=null,editIndex=-1,itemIndex=-1,storageOK=true
 try{
- const raw=localStorage.getItem(localKey)
+ const raw=localStorage.getItem('dev.'+localKey)
  if(raw){const saved=JSON.parse(raw);if(saved.houses&&Array.isArray(saved.items))custom=saved}
 }catch{storageOK=false}
 let approvedModels={}
@@ -3612,7 +3612,7 @@ card.addEventListener('keydown',e=>e.stopPropagation())
 let journal
 function journalOp(mode,operation){
  if(!journal)journal=new Promise((ok,no)=>{
-  const req=indexedDB.open('hranky-house-journal',1)
+  const req=indexedDB.open('dev.hranky-house-journal',1)
   req.onupgradeneeded=()=>req.result.createObjectStore('entries',{keyPath:'key',autoIncrement:true}).createIndex('house','house')
   req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)
  })
@@ -4025,7 +4025,7 @@ let undoHouse=-1
 function applyEdit(next,undo=false){
  undoHouse=editIndex;preview=null
  undoState=undo?null:custom;custom=next
- try{localStorage.setItem(localKey,JSON.stringify(custom));storageOK=true}catch{storageOK=false}
+ try{localStorage.setItem('dev.'+localKey,JSON.stringify(custom));storageOK=true}catch{storageOK=false}
  clearMesh();relight();atlas=null;nextMap=0;prev='';finishBuilder();archiveLinks()
  houseTip(!storageOK?'Не вдалося зберегти. Зміни діють до перезавантаження.':undo?'Зміну скасовано.':custom.houses[editIndex]?'Збережено в цьому браузері.':'Початковий вигляд відновлено.')
  ui('editPlace').textContent=storageOK?'Змінити':'На сеанс'
@@ -6784,8 +6784,8 @@ function drawProps(dt){
 
 let prev='',last=performance.now()
 const lensMenu=ui('fpvLens')
-try{const saved=localStorage.getItem('fpv.fov');if(['85°','95°','110°','123°'].includes(saved))lensMenu.value=saved}catch{}
-lensMenu.onchange=()=>{prev='';try{localStorage.setItem('fpv.fov',lensMenu.value)}catch{}}
+try{const saved=localStorage.getItem('dev.'+'fpv.fov');if(['85°','95°','110°','123°'].includes(saved))lensMenu.value=saved}catch{}
+lensMenu.onchange=()=>{prev='';try{localStorage.setItem('dev.'+'fpv.fov',lensMenu.value)}catch{}}
 let quality=compactGPU?.75:1,fps=0,frames=0,elapsed=0,fastWindows=0
 distanceInfo()
 function measure(delta){
@@ -8440,7 +8440,7 @@ function chooseCamera(on){
  }
  help.open=false;notice.hidden=true;pauseButton.textContent='Ⅱ'
  last=performance.now();prev='';navUI();audioFrame(0)
- try{localStorage.setItem(modeKey,on?'browse':'fpv')}catch{}
+ try{localStorage.setItem('dev.'+modeKey,on?'browse':'fpv')}catch{}
 }
 ui('explore').onclick=()=>chooseCamera(true)
 ui('returnFPV').onclick=()=>chooseCamera(false)
@@ -8605,12 +8605,12 @@ function padUI(){
 }
 ui('padOptions').hidden=!matchMedia('(any-pointer:fine)').matches
 try{
- if(localStorage.getItem('karpaty.input')==='mouse')padDevice.value='mouse'
- padFlip.checked=localStorage.getItem('karpaty.padFlip')==='1'
+ if(localStorage.getItem('dev.'+'karpaty.input')==='mouse')padDevice.value='mouse'
+ padFlip.checked=localStorage.getItem('dev.'+'karpaty.padFlip')==='1'
 }catch{}
 padDevice.onchange=padFlip.onchange=()=>{
  clearPad();padUI()
- try{localStorage.setItem('karpaty.input',padDevice.value);localStorage.setItem('karpaty.padFlip',padFlip.checked?'1':'0')}catch{}
+ try{localStorage.setItem('dev.'+'karpaty.input',padDevice.value);localStorage.setItem('dev.'+'karpaty.padFlip',padFlip.checked?'1':'0')}catch{}
 }
 padUI()
 view.addEventListener('gesturestart',e=>{
@@ -9410,7 +9410,9 @@ function cottageHitMesh(h){
 function surveyYear(period){
  return ({1748:1739,1820:1789,1842:1827,1868:1861})[period]||period
 }
+let showYardContext=true
 function buildPast(period){
+ const historyState=WorldTime.recent(period)
  const year=surveyYear(period)
  const trial=kutyTrial&&adjusted&&year>=1779&&year<1857
  const rigid=trial&&(kutyTrial===4?Huts.roadFit:kutyTrial===3?Huts.slopeFit:null)
@@ -9651,22 +9653,17 @@ function buildPast(period){
   const k=ixPast(x,z)
   if(!k||(!rigid&&crowded(x,z)))return
   const ang=sat?Huts.yards[i][2]:roadBearing(x,z,pastSheets[source].roads)
-  if(!rigid&&(data[k]>120||data[k+2]>60)){
-   const available=(a,b)=>{
-    const t=ixPast(a,b)
-    return t&&data[t]<35&&data[t+2]<20&&!crowded(a,b)&&
-     !sites.some(([u,w],j)=>j!==idx&&hypot(u-a,w-b)<12)&&
-     !epoch.huts.some(([u,w])=>hypot(u-a,w-b)<12)
-   }
-   let found=false
-   for(const radius of [7,11,15]){
-    for(let step=0;step<12;step++){
-     const angle=ang+Math.PI+step*Math.PI/6,a=x+radius*sin(angle),b=z+radius*cos(angle)
-     if(available(a,b)){x=a;z=b;found=true;break}
-    }
-    if(found)break
-   }
-   if(!found)return
+  // A cartographic conflict is not evidence that a house moved.
+  // Keep the source coordinate and record the unresolved placement.
+  if(!rigid&&!sat&&(data[k]>120||data[k+2]>60)){
+   ;(epoch.conflicts??=[]).push({x,z,i,source})
+   if(data[k]>165&&data[k+2]<55)return
+  }
+  if(sat){
+   const key='past-'+period+'-'+source+'-'+i
+   const plan=houseEdit(key)?.plan
+   if(!showYardContext&&!plan)return
+   if(!WorldTime.yardVisible(period,plan?.timeline))return
   }
   epoch.huts.push([x,z,i,source])
   const s=sin(ang),c=cos(ang),y=ground(x,z)
@@ -9711,9 +9708,26 @@ if(!sat){
    }
   }
   rememberHouse(start,x,z,y,c,s,l,r,source+'-'+i)
+  epoch.blocks.push([x,z,c,s,l,r])
   for(const a of [-1,1])tree(x+9*a,z-6,i+121)
  })
 // Access marks are illustrative. Skip customised layouts with unknown doors.
+ if(historyState.fronts&&showYardContext&&streets?.fronts){
+  // Two rails per estimated frontage. Existing gaps stay open.
+  function face(col,a,b,c,d){for(const p of [a,b,c,a,c,d])v.push(...p,...col,1)}
+  const lines=WorldTime.frontage(streets.fronts,epoch.huts,Huts.templeField)
+  for(const [[x,z],[u,w]] of lines){
+   const a=ground(x,z),b=ground(u,w)
+   if(Math.abs(a-b)>3)continue
+   // Two-sided vertical quads share the terrain pass.
+   const d=Math.hypot(u-x,w-z)
+   if(d<.01)continue
+   const dx=.06*(u-x)/d,dz=.06*(w-z)/d
+   for(const [X,Y,Z] of [[x,a,z],[u,b,w]])
+    face([.32,.23,.16],[X-dx,Y-.1,Z-dz],[X+dx,Y-.1,Z+dz],[X+dx,Y+1.08,Z+dz],[X-dx,Y+1.08,Z-dz])
+   for(const h of [.43,.87])face([.47,.35,.24],[x,a+h,z],[u,b+h,w],[u,b+h+.09,w],[x,a+h+.09,z])
+  }
+ }
  const lanes=epoch.lanes
  if(lanes)for(const h of epoch.details){
   if(!h.style||houseEdit(h.key)?.plan)continue
@@ -10329,14 +10343,14 @@ function furnishVillage(base){
    for(const p of [A,B,C,A,C,D])v.push(...p,...col,1)
   }
  }
- if(year===2004||year===2005)Huts.timberMesh(v,ground(231.93,134.28))
+ if(historyState.chapel)Huts.timberMesh(v,ground(231.93,134.28))
  if(year>=1779&&year<1857){
   for(const [x,z,t] of waterK.bridges)historicBuilding(x,z,'crossing',t)
   // Short approach from the southwest crossing to the mapped fork.
   const [[x,z],[u,w]]=waterK.bridges
   if(!rigid){stroke([x-7,z-13],[x,z],2.8,2);stroke([x,z],[u,w],2.8,2)}
  }
- if(year===2005){
+ if(historyState.work){
   const start=v.length
   historicBuilding(226,156,'templeWork',.016)
   rememberHouse(start,226,156,ground(226,156),cos(.016),-sin(.016),9,7,'church-build')
@@ -11086,7 +11100,17 @@ const workIndex=periods.findIndex(p=>p.year===2005)
 const workPeriod=periods[workIndex]
 periods.splice(workIndex,1,{...workPeriod,label:'2005–08 · Склепіння',phase:1},{...workPeriod,label:'2005–08 · Покрівля',phase:2})
 const slider=ui('scrub'),clockBtn=ui('clockBtn'),periodBox=ui('period')
-slider.max=periods.length-1
+const major=WorldTime.stops.map(y=>periods.findIndex(p=>p.year===y)).filter(i=>i>=0)
+const allSteps=periods.map((_,i)=>i)
+let steps=major,selectedPeriod=major.at(-1)
+function showSteps(list,index){
+ steps=list
+ slider.max=steps.length-1
+ slider.value=steps.indexOf(index)
+ ui('allDates').setAttribute('aria-pressed',String(list===allSteps))
+ ui('earlier').disabled=+slider.value===0
+ ui('later').disabled=+slider.value===steps.length-1
+}
 const presentMix=ui('presentMix')
 function mixPresent(){
  const percent=+presentMix.value
@@ -11107,11 +11131,15 @@ async function choosePeriod(index){
   if(old){freeBuffer(old.b);g.deleteTexture(old.tex);epochs.delete(2005)}
   epoch=null;prev=''
  }
- slider.value=index
+ selectedPeriod=index
+ showSteps(steps.includes(index)?steps:allSteps,index)
+ const recent=Huts.satellite(year)
+ ui('contextYards').hidden=!recent
+ const note=ui('timeNote')
+ note.hidden=!year||year<1739
+ note.textContent=recent?(showYardContext?'Двори й огорожі умовні, за сучасним планом.':'Умовні двори приховано. Порожнє місце не означає поле.'):'За історичними картами. Забудова неповна, розташування приблизне.'
  slider.setAttribute('aria-valuetext',label)
  ui('stamp').textContent=label+(year>=1739&&year<1989?' · Двори й стежки умовні':'')
- ui('earlier').disabled=index===0
- ui('later').disabled=index===periods.length-1
  clockBtn.setAttribute('aria-label','Час · '+label)
  clockBtn.style.color=year?'#97efdc':''
  ui('compareRow').hidden=year===0
@@ -11236,7 +11264,7 @@ function displayClimate(){
 function applyClimate(){
  displayClimate()
  precipitation()
- try{localStorage.setItem(climateKey,JSON.stringify(climate))}catch{}
+ try{localStorage.setItem('dev.'+climateKey,JSON.stringify(climate))}catch{}
  // Real-time depth follows input. Refresh static facade colours on release.
  const [x,z]=sunPosition()
  const winter=climate.enabled&&climate.season===3
@@ -11281,9 +11309,32 @@ displayClimate()
 precipitation()
 clockBtn.onclick=()=>{openClimate(false);togglePeriod()}
 ui('constructionPhotos').onclick=()=>{togglePeriod();openHouse(185,true)}
-slider.oninput=()=>choosePeriod(+slider.value)
-ui('earlier').onclick=()=>choosePeriod(+slider.value-1)
-ui('later').onclick=()=>choosePeriod(+slider.value+1)
+ui('allDates').onclick=()=>{
+ if(steps===major)return showSteps(allSteps,selectedPeriod)
+ const closest=major.reduce((a,b)=>Math.abs(periods[b].year-periods[selectedPeriod].year)<Math.abs(periods[a].year-periods[selectedPeriod].year)?b:a)
+ showSteps(major,closest)
+ if(closest!==selectedPeriod)choosePeriod(closest)
+}
+ui('contextYards').onclick=()=>{
+ if(strolling)leaveStreet()
+ showYardContext=!showYardContext
+ ui('contextYards').setAttribute('aria-pressed',String(showYardContext))
+ for(const [year,layer] of epochs)if(Huts.satellite(year)){
+  freeBuffer(layer.b);g.deleteTexture(layer.tex);epochs.delete(year)
+ }
+ epoch=null;prev=''
+ choosePeriod(selectedPeriod)
+}
+// Dragging previews labels only. Build once on release.
+slider.oninput=()=>{
+ const {label}=periods[steps[+slider.value]]
+ ui('stamp').textContent=label
+ slider.setAttribute('aria-valuetext',label)
+}
+slider.onchange=()=>choosePeriod(steps[+slider.value])
+slider.onpointercancel=()=>choosePeriod(selectedPeriod)
+ui('earlier').onclick=()=>choosePeriod(steps[+slider.value-1])
+ui('later').onclick=()=>choosePeriod(steps[+slider.value+1])
 // Only pick from the current village. A tap uses the same camera and triangles as the 3D view.
 const houseButton=ui('editHouse'),builder=ui('builder'),message=ui('houseStatus')
 let choosing=false,editCamera=null,tipTimer,previewTimer
@@ -11356,7 +11407,7 @@ function openCottage(id){
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[key]={plan}
   else delete next.houses[key]
-  try{localStorage.setItem(localKey,JSON.stringify(next))}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
+  try{localStorage.setItem('dev.'+localKey,JSON.stringify(next))}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
   custom=next;undoState=null
   const old=epochs.get(year)
   if(old){freeBuffer(old.b);g.deleteTexture(old.tex);epochs.delete(year)}
@@ -11418,7 +11469,7 @@ function openEditor(id,year){
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[id]=PlanBridge.legacy(plan)
   else delete next.houses[id]
-  try{localStorage.setItem(localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
+  try{localStorage.setItem('dev.'+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
   custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
   houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
  },String(id),details)
