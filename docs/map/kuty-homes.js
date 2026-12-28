@@ -1389,6 +1389,115 @@ globalThis.KutyHomes=(()=>{
 
  // 39124–39126. Meadow and uphill courtyards. Coordinates from existing
  // gate endpoints and walls; tracks and finishes are photographic estimates.
+ // 39182–89. Origin at the striped facade's courtyard corner, d towards the meadow.
+ const stripeFrame=frame([270.5,-183.6],[281.5,-184.1],0)
+ const stripPos=(x,d)=>stripeFrame.pos(x,-d)
+ function stripedPlan(data){
+  if(data.forms[623]?.[0]!==10)return
+  const pt=(x,d,h=0)=>[...stripPos(x,d),h/.62]
+  // The courtyard wing ends beside the long freestanding outbuilding.
+  const nodes=[pt(-9,3.9),pt(-9,9.1),pt(0,9.1),pt(0,10.8),
+   pt(11,10.8),pt(11,0),pt(0,0),pt(0,3.9),
+   pt(3,0,2.04),pt(8,0,2.04),pt(5.5,2.35,3.74),
+   pt(3,10.8,2.04),pt(8,10.8,2.04),pt(5.5,8.45,3.74),
+   pt(-9,6.5,1.768),pt(2.6,6.5,1.768)]
+  const faces=[6,8,10,6,10,7,7,10,15,10,13,15,15,13,2,2,13,11,2,11,3,
+   8,9,10,11,13,12,5,4,12,5,12,13,5,13,10,5,10,9,
+   0,7,15,0,15,14,14,15,2,14,2,1]
+  data.forms[623]=data.wings[623]=[8,nodes,faces.reverse()]
+  data.houses[623][0]=[[11,0],[11,10.8],[-9,10.8],[-9,0]].map(p=>stripPos(...p))
+  data.localFloors[623]=1
+ }
+ function stripedAccess(courts){
+  if(courts?.doors?.[623]!==6)return
+  courts.offsets[623]=.57
+  if(courts.mapped)courts.mapped[623]=[[7,.51]]
+  const pad=courts.pads?.[courts.footways?.[623]]
+  if(!pad)return
+  const p=(x,d,w)=>[...stripPos(x,d),w]
+  pad[0]=2
+  pad[2]=yardStrip([[273.87,-178.06,1.12],p(1.7,-2.4,1.12),p(-1,-1.6,1.12),
+   p(-2.35,.2,1.12),p(-2.35,2.22,1.12),p(-1.12,2.22,1.12)])
+  pad[2].push(...yardStrip([p(-2.35,.2,1.12),p(-4.59,.85,1.12),p(-4.59,2.8,1.12)]))
+ }
+ function stripedWall({i,at,base,top,bottom,distance,face,solid,link,point,ground,opening,finishOpening,l}){
+  const plaster=[.895,.877,.84],dark=[.246,.217,.199],glass=[.253,.277,.286]
+  const p=(x,d)=>at(x/distance,d)
+  const band=(x,w,d,y,k,c)=>face(p(x-w,d),p(x+w,d),y,k,c,l)
+  const panel=(d,y,k,c)=>band(distance/2,distance/2,d,y,k,c)
+  function sash(t,w,y,height,split=true){
+   const x=t*distance
+   opening('window',t,w,y,y+height)
+   band(x,w+.085,.105,y-.07,y+height+.07,white)
+   band(x,w,.128,y,y+height,glass)
+   if(split)band(x+w*.26,.15*w/2,.144,y,y+height,white)
+   solid(p(x-w-.14,.14),p(x+w+.14,.14),.094,y-.13,y-.05,plaster)
+   finishOpening()
+  }
+  function entry(t,canopy){
+   const x=t*distance,y=base+(canopy?.54:.72),z=y+2.14
+   opening('door',t,.56,y,z)
+   band(x,.65,.094,y,z+.09,plaster)
+   band(x,.56,.117,y,z,canopy?[.305,.209,.165]:[.24,.27,.225])
+   band(x,.34,.136,y+.95,z-.2,glass)
+   band(x+.41,.055,.155,y+.94,y+1.02,white)
+   const rise=y-ground(p(x,1.75)),n=Math.max(2,Math.min(9,Math.round(rise/.18)))
+   solid(p(x-.92,.43),p(x+.92,.43),.43,bottom,y,stone)
+   for(let j=1;j<n;j++){
+    const d=.86+(j-.5)*.29,k=y-rise*j/n
+    solid(p(x-.92,d),p(x+.92,d),.145,bottom,k,[.48,.449,.42])
+    band(x,.92,d+.15,k-.045,k,[.67,.637,.595])
+   }
+   if(canopy){
+    for(const [s,d] of [[-1,0],[1,0],[1,1.12],[-1,0],[1,1.12],[-1,1.12]])
+     point(p(x+1.19*s,d),z+.51-.24*d,dark,l)
+    band(x,1.19,1.12,z+.14,z+.245,dark)
+    for(const s of [-1,1])link([...p(x+s*.95,.08),z-.14],[...p(x+s*.95,.98),z+.24],.037,iron)
+   }else for(const s of [-1,1]){
+    // Raised cheeks and the paired lights visible at 00:36.
+    solid(p(x+s*.94,.05),p(x+s*.94,.98),.105,bottom,y+.29,dark)
+    solid(p(x+s*.94,.05),p(x+s*.94,1),.13,y+.29,y+.34,stone)
+    band(x+s*.92,.105,.145,z-.28,z+.03,iron)
+    band(x+s*.92,.069,.157,z-.22,z-.04,plaster)
+   }
+   finishOpening()
+  }
+  panel(.064,bottom,base+.47,stone)
+  panel(.067,base+.47,top+.051,plaster)
+  if(i===5||i===3){
+   const a=(distance-5)/2
+   for(const [x,h] of [[0,0],[a,2.04],[distance-a,2.04],[0,0],[distance-a,2.04],[distance,0]])
+    point(p(x,.067),top+.05+h,plaster,l)
+   sash(.5,.37,top+.68,1.07,false)
+   for(const side of [0,1]){
+    const e=side?distance:0,x=side?distance-a:a
+    link([...p(e,.23),top+.05],[...p(x,.23),top+2.09],.087,dark)
+    for(const [u,d] of [[e,0],[e,.25],[x,.25],[e,0],[x,.25],[x,0]])
+     point(p(u,d),top+.05+(u===e?0:2.04),dark,l)
+   }
+   link([...p(a,.23),top+2.09],[...p(distance-a,.23),top+2.09],.078,dark)
+   if(i===5)band(distance*.687,.19,.14,top+1.38,top+1.51,iron)
+   if(i===5){
+    panel(.075,base+1.19,base+3.13,[.603,.368,.303])
+    for(let j=0;j<5;j++){
+     const y=base+1.19+j*.485
+     panel(.083,y-.02,y+.02,[.932,.838,.75])
+    }
+    for(let j=1;j<32;j++)band(distance*j/32,.011,.081,base+.47,base+1.15,[.65,.606,.568])
+    sash(.204,.41,base+1.32,1.63,false)
+    sash(.62,.82,base+1.32,1.63)
+   }else sash(.58,.92,base+1.24,1.44)
+  }
+  if(i===0){
+   for(const t of [0,.5,1])point(at(t,.03),top+.05+(t===.5?1.768:0),plaster,l)
+   sash(.5,.39,top+.39,.63,false)
+  }
+  if(i===1)sash(.48,.48,base+1.33,1.05,false)
+  if(i===4)for(const t of [.22,.66])sash(t,.72,base+1.2,1.4)
+  if(i===6){sash(.19,.37,base+1.24,1.46,false);entry(.57,false)}
+  if(i===7){sash(.18,.66,base+1.17,1.38);entry(.51,true);sash(.817,.72,base+1.17,1.38)}
+  return true
+ }
  function middleAlign(streets,courts){
   if(!streets?.gates?.some(([p])=>p[0]===299.972))return
   // Span between the striped house and the light road face of the brick house.
@@ -1409,7 +1518,7 @@ globalThis.KutyHomes=(()=>{
    strip(2,[x,-153.42,.47],[x+1,-136,.47],[x+2.38,-120.8,.47])
  }
  function middleData(data){
-  // Retain the surveyed footprints, custom 639 roof and road-side cladding.
+  stripedPlan(data)
   for(const [id,rgb] of [[734,[122,106,99]],[623,[124,111,109]],[639,[117,76,86]],
    [735,[145,123,112]],[961,[171,92,75]],[326,[76,86,107]],[796,[142,122,116]],
    [902,[164,51,81]],[907,[107,96,91]],[529,[145,140,132]],[280,[105,98,104]]])
@@ -1434,6 +1543,12 @@ globalThis.KutyHomes=(()=>{
     for(const [t,r] of [[a,0],[a,1],[b,1],[b,1],[b,0],[a,0]])
      point(at(t,.046),r?top+.05+(peak-top-.05)*(1-Math.abs(t*2-1)):top-.16,[.282,.222,.193],l*(.85+j%4*.05))
    }
+   // Pale doors beneath the timber gable seen from the meadow.
+   opening('gate',.5,1.67,base,base+2.4)
+   band(.27,.73,base-.18,base+2.45,.09,[.35,.34,.323])
+   for(const t of [.39,.61])band(t-.106,t+.106,base-.12,base+2.37,.115,[.704,.711,.693])
+   finishOpening()
+   return true
   }
   if(index===639&&(i===0||i===3)){
    band(.001,.999,base+.46,top-.205,.04,[.726,.421,.319])
@@ -1581,6 +1696,7 @@ globalThis.KutyHomes=(()=>{
    finishOpening()
    return true
   }
+  if(ctx.index===623)return stripedWall(ctx)
   return westWall(ctx)||yellowWall(ctx)||middleWall(ctx)||eastWall(ctx)
  }
  // Crown centres inferred from the panorama. Keep the long lawn west of 402 open.
@@ -1594,6 +1710,7 @@ globalThis.KutyHomes=(()=>{
   [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
   [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
  function align(streets,courts){
+  stripedAccess(courts)
   const move=([x,z])=>[x+start[0]-old[0],z+start[1]-old[1]]
   if(courts?.doors?.[740]===0&&courts.offsets[740]===.5){
    courts.offsets[740]=garageFraction
