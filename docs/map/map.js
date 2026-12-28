@@ -1893,7 +1893,7 @@ function stick(id){
  return axis
 }
 const left=stick('fly'),right=stick('look')
-function release(){unlockFoot();fingers.clear();left.reset();right.reset();for(let k in keys)keys[k]=0}
+function release(){unlockFoot();fingers.clear();terrainTap.reset();left.reset();right.reset();for(let k in keys)keys[k]=0}
 function pause(value){
  if(waiting||hit)return
  if(value)globalThis.DriveSound?.stop()
@@ -6952,7 +6952,7 @@ function mapMode(open){
   if(!periodBox.hidden)togglePeriod()
   spanM=miniSpan;recenter(...mapOrigin())
  }else miniSpan=spanM
- drag=null;pick=null;miniTouches.clear()
+ drag=null;pick=null;miniTouches.clear();miniTap.reset();terrainTap.reset()
  streetPick.hidden=!open||!streetGroups.size;streetPick.value=''
  expanded=open;navUI();radar.hidden=!open;radar.classList.toggle('wide',open)
  nextMap=nextDriveMap=0
@@ -6999,6 +6999,55 @@ miniBase.onchange=()=>{
   img.src='../maps/layers/sat.webp'
  }
 }
+// Wait briefly before picking a house or dropping a pin. A second press
+// near the first turns the vertical drag into zoom about a fixed point.
+function tapZoom(zoom){
+ const gap=310
+ let pending=null,press=null
+ function reset(){
+  clearTimeout(pending?.timer)
+  pending=press=null
+ }
+ function down(e,eligible){
+  const {clientX:x,clientY:y,pointerType:type,pointerId:id,timeStamp:start}=e
+  const second=pending&&pending.type===type&&start-pending.end<=gap&&
+   hypot(x-pending.x,y-pending.y)<=(type==='mouse'?16:36)
+  reset()
+  if(eligible&&e.button===0&&e.isPrimary!==false&&!e.shiftKey)
+   press={id,x,y,type,start,second,last:y,active:false}
+ }
+ function move(e){
+  const p=press
+  if(!p||p.id!==e.pointerId)return false
+  const dx=e.clientX-p.x,dy=e.clientY-p.y
+  if(!p.active){
+   if(hypot(dx,dy)<=(p.type==='mouse'?5:10))return !!p.second
+   if(!p.second||Math.abs(dx)>Math.abs(dy)){press=null;return false}
+   p.active=true
+  }
+  zoom(Math.pow(2,(p.last-e.clientY)/145),p.x,p.y)
+  p.last=e.clientY
+  return true
+ }
+ function up(e,pick){
+  const p=press
+  press=null
+  if(!p||p.id!==e.pointerId)return false
+  if(p.active)return true
+  if(hypot(e.clientX-p.x,e.clientY-p.y)>(p.type==='mouse'?5:10))return false
+  if(p.second){zoom(.5,p.x,p.y);return true}
+  if(e.timeStamp-p.start>350)return false
+  pending={...p,end:e.timeStamp,timer:setTimeout(()=>{pending=null;pick()},gap)}
+  return true
+ }
+ return {down,move,up,reset}
+}
+const terrainTap=tapZoom(navZoom)
+const miniTap=tapZoom((k,x,y)=>{
+ const [a,b,m]=viewport()
+ magnify({a,b,m,x,y},x,y,k)
+})
+window.addEventListener('blur',()=>{terrainTap.reset();miniTap.reset()})
 function pointerPair(){
  const [a,b=a]=miniTouches.values()
  return [(a[0]+b[0])/2,(a[1]+b[1])/2,max(1,hypot(a[0]-b[0],a[1]-b[1]))]
@@ -7013,29 +7062,38 @@ function magnify(start,x,y,k){
  changeView(start.a+((start.x-u)*start.m-(x-u)*w)/r.width,start.b-((start.y-v)*start.m-(y-v)*w)/r.height,w)
 }
 radar.onwheel=e=>{
+ miniTap.reset()
  e.preventDefault();e.stopPropagation()
  const [a,b,m]=viewport(),x=e.clientX,y=e.clientY
  magnify({a,b,m,x,y},x,y,Math.exp(clamp(e.deltaY*(e.deltaMode?.05:.0018),-.6,.6)))
 }
 radar.onpointerdown=e=>{
  if(miniTouches.size>=2||e.button!==0)return
+ miniTap.down(e,expanded&&!miniTouches.size)
  radar.setPointerCapture(e.pointerId)
  miniTouches.set(e.pointerId,[e.clientX,e.clientY]);anchor(miniTouches.size>1)
 }
 radar.onpointermove=e=>{
  if(!drag||!miniTouches.has(e.pointerId))return
  miniTouches.set(e.pointerId,[e.clientX,e.clientY])
+ if(miniTap.move(e))return
  const [x,y,d]=pointerPair()
  if(hypot(x-drag.x,y-drag.y)>5)drag.moved=true
  if(drag.moved)magnify(drag,x,y,drag.d/d)
 }
 function endMini(e,cancel){
  if(!miniTouches.delete(e.pointerId))return
+ if(cancel)miniTap.reset()
  if(miniTouches.size){anchor(true);return}
  const tap=drag&&!drag.moved&&!cancel
  drag=null
  if(!tap)return
  if(!expanded){mapMode(true);return}
+ const place=()=>pickMini(e)
+ if(!miniTap.up(e,place))place()
+}
+function pickMini(e){
+ if(!expanded)return
  const r=mapCanvas.getBoundingClientRect()
  pick=[mapX+((e.clientX-r.left)/r.width-.5)*spanM,mapZ-((e.clientY-r.top)/r.height-.5)*spanM]
  nextMap=0;placeHint()
@@ -8108,7 +8166,7 @@ function fromEye(angle){
 function chooseCamera(on){
  if(waiting||expanded||browse===on)return
  if(walk){globalThis.DriveSound?.stop();clearTour();walk=null;if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
- fingers.clear();browse=on
+ fingers.clear();terrainTap.reset();browse=on
  if(!on&&location.hash==='#explore')history.replaceState(null,'','#hranky-kuty')
  if(on)fromEye(max(.64,-(localView()?.[4]||0)))
  else{
@@ -8169,11 +8227,18 @@ view.onpointerdown=e=>{
  cardTap=canPickHouse()&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!e.shiftKey?
   {id:e.pointerId,x:e.clientX,y:e.clientY,limit:e.pointerType==='touch'?10:5,time:eraTime,year:houseYear()}:null
  const orbit=!!editCamera||e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
+ terrainTap.down(e,!fingers.size&&!walk&&!orbit&&canMoveMap())
  if(!canMoveMap()||fingers.size>=2||(e.button>0&&!orbit))return
  e.preventDefault();(e.currentTarget||view).setPointerCapture(e.pointerId)
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,orbit})
 }
 view.onpointermove=e=>{
+ if(fingers.has(e.pointerId)&&canMoveMap()&&terrainTap.move(e)){
+  const p=fingers.get(e.pointerId)
+  p.x=e.clientX;p.y=e.clientY
+  cardTap=null;mapDragged=true
+  return
+ }
  if(cardTap&&e.pointerId===cardTap.id){
   // Don't move the camera underneath a finger during a tap.
   if(hypot(e.clientX-cardTap.x,e.clientY-cardTap.y)<=cardTap.limit)return
@@ -8224,11 +8289,17 @@ view.onpointermove=e=>{
   moveAnchor(before[0]-after[0],before[1]-after[1])
  }
 }
-view.onpointercancel=view.onlostpointercapture=e=>{fingers.delete(e.pointerId);cardTap=null}
+view.onpointercancel=view.onlostpointercapture=e=>{if(fingers.delete(e.pointerId)){terrainTap.reset();cardTap=null}}
 view.onpointerup=e=>{
  const tap=cardTap
- fingers.delete(e.pointerId);cardTap=null
- if(!tap||tap.id!==e.pointerId||mapDragged||hypot(tap.x-e.clientX,tap.y-e.clientY)>tap.limit)return
+ const tracked=fingers.delete(e.pointerId)
+ cardTap=null
+ const choose=()=>pickTerrain(e,tap)
+ if(tracked&&canMoveMap()&&!walk&&terrainTap.up(e,choose))return
+ if(!mapDragged)choose()
+}
+function pickTerrain(e,tap){
+ if(!tap||tap.id!==e.pointerId||hypot(tap.x-e.clientX,tap.y-e.clientY)>tap.limit)return
  if(!canPickHouse()||eraTime!==tap.time||houseYear()!==tap.year)return
  const r=view.getBoundingClientRect()
  const anchor=[]
@@ -8293,7 +8364,7 @@ view.addEventListener('gesturechange',e=>{
 },{passive:false})
 view.addEventListener('gestureend',()=>{padGesture=null})
 window.addEventListener('blur',clearPad)
-view.addEventListener('wheel',e=>{e.preventDefault();navZoom(Math.exp(clamp(e.deltaY*(e.deltaMode?.04:.0015),-.65,.65)),e.clientX,e.clientY)},{passive:false})
+view.addEventListener('wheel',e=>{terrainTap.reset();e.preventDefault();navZoom(Math.exp(clamp(e.deltaY*(e.deltaMode?.04:.0015),-.65,.65)),e.clientX,e.clientY)},{passive:false})
 
 
 
