@@ -3748,14 +3748,18 @@ async function cardRefresh(){
   const all=await journalOp('readonly',s=>s.index('house').getAll(cardId))
   if(epoch!==cardEpoch)return
   const rows=all.filter(r=>!r.family)
-  if(!ui('family').hidden)FamilyPage.render({house:cardId,all,journalOp,cardRefresh,cardURLs})
+  if(!ui('family').hidden)FamilyPage.render({house:cardId,all,journalOp,cardRefresh,cardURLs,photoView:albumView})
   if(rows.length)cardNode(list,'h4','Мої записи · '+rows.length)
   for(const row of rows.reverse()){
    const el=cardNode(list,'article')
    if(row.reconstruction)el.dataset.photo=row.key
    cardNode(el,'strong',(row.title||row.kind)+' · '+(row.date||new Date(row.time).toLocaleDateString('uk-UA')))
    cardNode(el,'p',row.text)
-   if(row.source&&validSource(row.source)){
+   const jump=albumView(row)
+   if(jump){
+    const b=cardNode(el,'button','Перейти до ракурсу')
+    b.type='button';b.onclick=jump
+   }else if(row.source&&validSource(row.source)){
     const link=cardNode(el,'a','Джерело · '+new URL(row.source).hostname+' ↗')
     link.href=row.source;link.target='_blank';link.rel='noopener noreferrer'
    }
@@ -11494,6 +11498,9 @@ function restoreMix(){
 }
 if(footLink&&village){
  restoreMix()
+ visitFoot(footLink)
+}
+function visitFoot(footLink){
  browse=true
  pivotX=hx+footLink.x;pivotZ=hz+footLink.z;bearing=footLink.heading
  streetButton.click()
@@ -11506,11 +11513,45 @@ if(aerial&&village){
  const index=periods.findIndex(p=>p.year===aerial.year)
  if(index>=0)choosePeriod(sharedPeriod(index))
  restoreMix()
+ visitAerial(aerial)
+}
+function visitAerial(aerial){
  bearing=aerial.az*Math.PI/180;tilt=-aerial.pitch*Math.PI/180;navRange=aerial.range
  pivotX=hx+aerial.x+sin(bearing)*navRange*cos(tilt)
  pivotZ=hz+aerial.z+cos(bearing)*navRange*cos(tilt)
  heightBias=(aerial.y-surface(pivotX,pivotZ)-navRange*sin(tilt))/min(1,navRange/240)
  placeEye()
+}
+// Album and shared links use the same two camera placements. Never navigate
+// to an arbitrary source URL or infer the displayed period from the photo date.
+function albumView(row){
+ if(!row.source||!village)return
+ let url
+ try{url=new URL(row.source,window.location.href)}catch{return}
+ const base=new URL('./',window.location.href)
+ if(url.origin!==base.origin||url.pathname!==base.pathname||url.username||url.password)return
+ const aerial=PhotoCamera.aerialTarget(url.hash)
+ const ride=periodTarget(url.hash)
+ const foot=ride?.kind==='foot'?ride.target:footTarget(url.hash)
+ if(!aerial&&!foot)return
+ const index=ride?.kind==='foot'?ride.index:periods.findIndex(p=>p.year===(aerial?.year??0))
+ if(index<0)return
+ return ()=>{
+  const dialog=ui('familyDialog')
+  if(dialog.open)dialog.close()
+  closeCard()
+  if(expanded)mapMode(false)
+  if(walk)leaveWalk()
+  if(strolling)leaveStreet()
+  if(!periodBox.hidden)togglePeriod()
+  openClimate(false);clearHouseSelection();explore();release();clearPad();pause(false)
+  browse=true
+  history.replaceState(history.state,'',base.pathname+url.hash)
+  choosePeriod(index)
+  if(foot)visitFoot(foot)
+  else visitAerial(aerial)
+  view.focus({preventScroll:true})
+ }
 }
 if(window.location.hash==='#building-church'){
  explore();browse=true
