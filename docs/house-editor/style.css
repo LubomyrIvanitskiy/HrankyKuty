@@ -114,3 +114,10 @@ body:has(#stopPlacement:not([hidden])) section{pointer-events:none;opacity:.5}
 #cut:not([hidden])~#scale{display:none}
 #submitModel{display:block;min-height:44px;font-size:15px;width:100%;margin-bottom:8px;background:#164737;color:white}
 #receipt:not(:empty){font-weight:600;color:#164737;margin:6px 0;overflow-wrap:anywhere}
+
+#reviewPrompt{width:25rem;padding:22px;max-height:90dvh;overflow:auto}
+#reviewPrompt h2{margin:0;font-size:21px;line-height:1.25}
+#reviewPrompt p{margin:12px 0 18px;line-height:1.5}
+#reviewPrompt button{display:block;width:100%;height:auto;min-height:46px;padding:10px;margin-top:8px}
+#reviewPrompt button[hidden]{display:none}
+#reviewPrompt button.primary{background:var(--ink);color:white}

@@ -74,29 +74,65 @@ function reviewMessage(msg){
  $('tip').textContent=msg
 }
 const modelAPI=()=>import('../map/models.js?v=life1')
-function offerModel(){
- if(!reviewHouse||submitting||placement)return
+const promptBox=$('reviewPrompt')
+let savingDraft=false,afterSave=false,lastSent
+function changedModel(){
  const base=structuredClone(original)
  separateDetails(base,original,detailRanges)
  splitBalconyDoor(base)
- if(JSON.stringify(model)===JSON.stringify(base))return reviewMessage("Спершу внесіть зміни в модель.")
- confirmAction('Надіслати 3D-модель редактору? Після схвалення її побачать усі. Кнопка «Зберегти» окремо зберігає вашу копію.',async()=>{
-  submitting=true
-  $('submitModel').disabled=$('save').disabled=true
-  reviewMessage('Надсилаємо модель…')
-  try{
-   const copy=structuredClone(model)
-   await (await modelAPI()).sendModel(reviewHouse,original,copy)
-   reviewMessage('Заявка на розгляді. Збережіть локальну копію.')
-  }catch(e){
-   reviewMessage(e.code==='permission-denied'?'Перевірте правила Firestore. Між заявками має минути хвилина.':
-    /^(Після стиснення|Оновіть браузер|Неприпустима)/.test(e.message)?e.message:'Не вдалося надіслати. Перевірте інтернет і вхід у Firebase.')
-  }finally{
-   submitting=false;$('submitModel').disabled=false;$('save').disabled=!!placement
-  }
- })
+ return JSON.stringify(model)!==JSON.stringify(base)
 }
-$('submitModel').onclick=offerModel
+function showReview(title,text,action,back){
+ $('reviewTitle').textContent=title
+ $('reviewText').textContent=text
+ $('reviewSend').hidden=!action
+ $('reviewSend').textContent=action||''
+ $('reviewBack').textContent=back
+ $('reviewBack').classList.toggle('primary',!action)
+ if(!promptBox.open)promptBox.showModal()
+ $('reviewTitle').focus()
+}
+function offerModel(local=false){
+ if(!reviewHouse||submitting||placement)return
+ afterSave=local
+ const note=local?'Зміни збережено лише в цьому браузері. Редактор їх ще не бачить. ':''
+ showReview('Запропонувати зміни до публікації?',note+'Редактор перевірить модель. Зміни з’являться на карті для всіх лише після схвалення.',
+  'Надіслати на розгляд',local?'Залишити лише в браузері':'Назад')
+}
+function dismissReview(){
+ if(submitting||savingDraft)return
+ promptBox.close()
+ if(afterSave)send('close')
+}
+promptBox.oncancel=e=>{e.preventDefault();dismissReview()}
+$('reviewBack').onclick=dismissReview
+$('reviewSend').onclick=async()=>{
+ if(submitting||savingDraft)return
+ submitting=true
+ $('reviewBack').disabled=$('submitModel').disabled=$('save').disabled=true
+ showReview('Надсилаємо модель…','Дочекайтеся підтвердження.',null,'Готово')
+ try{
+  const copy=structuredClone(model)
+  await (await modelAPI()).sendModel(reviewHouse,original,copy)
+  lastSent=JSON.stringify(copy)
+  const message='Редактор отримав модель на розгляд. Зміни з’являться на карті для всіх після схвалення.'
+  reviewMessage(message)
+  showReview('Надіслано на розгляд',message,null,'Готово')
+ }catch(e){
+  const reason=e.code==='permission-denied'?'Спробуйте ще раз за хвилину.':
+   /^(Після стиснення|Оновіть браузер|Неприпустима)/.test(e.message)?e.message:'Перевірте з’єднання з інтернетом.'
+  showReview('Не вдалося надіслати',(afterSave?'Копія збережена в браузері. ':'')+reason,'Спробувати ще раз',afterSave?'Залишити лише в браузері':'Назад')
+ }finally{
+  submitting=false
+  $('reviewBack').disabled=$('submitModel').disabled=false
+  $('save').disabled=!!placement
+ }
+}
+$('submitModel').onclick=()=>{
+ if(!changedModel())return reviewMessage('Спершу внесіть зміни в модель.')
+ if(lastSent===JSON.stringify(model))return reviewMessage('Цю версію вже надіслано на розгляд.')
+ offerModel()
+}
 // The original balcony entrance was drawn as three consecutive rectangles
 // inside the facade. Match their coordinates in the local frame, even on
 // painted drafts, and split them only in the editable copy.
@@ -187,6 +223,7 @@ function confirmAction(text,action){
  dlg.onclose=()=>{if(dlg.returnValue==='yes')action()};dlg.showModal()
 }
 function closeApp(){
+ if(promptBox.open)return dismissReview()
  if(placement)return cancelPlacement()
  const done=()=>send('close')
  if(JSON.stringify(model)===saved)done()
@@ -196,7 +233,14 @@ $('close').onclick=closeApp
 $('save').onclick=()=>{
  try{
   G.validate(model)
-  if(embedded&&JSON.stringify(model)===saved)send('close')
+  if(reviewHouse&&lastSent!==JSON.stringify(model)&&changedModel()){
+   if(JSON.stringify(model)===saved)return offerModel(true)
+   savingDraft=true
+   showReview('Зберігаємо зміни…','Записуємо копію в цьому браузері.',null,'Зачекайте')
+   $('reviewBack').disabled=true
+   send('saveDraft',{...model,version:2})
+  }
+  else if(embedded&&JSON.stringify(model)===saved)send('close')
   else if(embedded)send('save',{...model,version:2})
   else{localStorage.setItem(key,JSON.stringify(model));saved=JSON.stringify(model);$('tip').textContent='План збережено в цьому браузері'}
  }catch(e){error(e.message)}
@@ -912,7 +956,7 @@ for(const el of [sheet,scene]){
 }
 window.onresize=()=>{camera=null;draw()}
 window.onkeydown=e=>{
- if(!model||document.querySelector('dialog').open)return
+ if(!model||document.querySelector('dialog[open]'))return
  if(e.key==='Escape'&&placement){cancelPlacement();return}
  if(e.key==='Escape'&&model.exact){if(embedded)closeApp();return}
  if(e.key==='Escape'){if(mode!=='pick'||index>=0||three){three=false;clear();refresh()}else if(embedded)closeApp()}
@@ -923,6 +967,13 @@ if(embedded){
   if(e.origin!==location.origin||e.source!==parent)return
   if(e.data?.type==='load')load(e.data.data)
   if(e.data?.type==='cancel')closeApp()
+  if(savingDraft&&['draftSaved','error'].includes(e.data?.type)){
+   savingDraft=false
+   $('reviewBack').disabled=false
+   if(e.data.type==='error')return showReview('Не вдалося зберегти',e.data.data,null,'Назад')
+   saved=JSON.stringify(model)
+   return offerModel(true)
+  }
   if(e.data?.type==='error')error(e.data.data)
  })
  send('ready')
