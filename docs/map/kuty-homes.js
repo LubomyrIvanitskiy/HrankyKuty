@@ -877,9 +877,14 @@ globalThis.KutyHomes=(()=>{
    courts.offsets[464]=.5
    pad(464)[2]=yardStrip([[204.48,-103.9,1.95],[204.14,-105.4,2.24],[203.63,-106.8,2.38]])
   }
-  if(pad(551)){
-   const track=s=>yardStrip([[220.1+s,-157.04,.49],[220.83+s,-148.96,.49]])
-   pad(551)[2]=[...track(-.79),...track(.79)]
+  // 39158–59. No street door. Estimated rear entry in the recess
+  // between the house and its projecting service wing.
+  if(courts.doors?.[551]===0){
+   courts.doors[551]=2
+   courts.offsets[551]=.5
+   if(pad(551))pad(551)[2]=yardStrip([
+    [220.1,-157.05,1.15],[221.2,-154.9,1.15],[227.5,-152.1,1.1],
+    [230.8,-138.2,1.1],[230.4,-136.45,1.1],[225.84,-135.61,1.1],[225.56,-136.85,1.1]])
   }
   if(pad(386)&&!pad(891)){
    const drive=yardStrip([[232.9,-161.6,3],[233.7,-158.8,3],[238.4,-142.2,2.94],[240.8,-134.48,3.1]])
@@ -973,7 +978,13 @@ globalThis.KutyHomes=(()=>{
    for(const t of [0,1,.5])point(at(t,.052),t===.5?top+3.211:top,pale,l)
    pane(.48,top+.37,.96,1.04)
    band(.48,1.44,.197,top+.19,top+.27,slate)
-   return false
+   for(const t of [.21,.79])pane(t,base+1.18,.81,1.47)
+   // Keep the upper balcony, clear of the two ground-floor windows.
+   solid(at(.35,.49),at(.61,.49),.46,top+.13,top+.23,slate)
+   for(let j=0;j<=10;j++)post(at(.35+j*.026,.92),.018,top+.23,top+1.03,slate)
+   solid(at(.35,.92),at(.61,.92),.024,top+1,top+1.05,slate)
+   for(const t of [.35,.61])solid(at(t,.12),at(t,.92),.024,top+1,top+1.05,slate)
+   return true
   }
   // 39129 and 39131. Rounded entrance on 386, shallow clipped corners on 464.
   const p=(x,z)=>at(.5+x/distance,z),stone=[.67,.64,.6],h=top-.08

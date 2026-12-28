@@ -459,3 +459,22 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.equal(steps.size,9)
  assert.ok(eave)
 }
+// 39158–59. The front is fully drawn by westWall, with no automatic door.
+{
+ const holes=[]
+ const done=KutyHomes.panoramaWall({index:551,i:0,distance:10,base:0,top:3.5,
+  at:(t,d)=>[10*t,d],point(){},face(){},solid(){},post(){},finishOpening(){},
+  opening:(kind,t,r,y)=>holes.push([kind,t,y])})
+ assert.equal(done,true)
+ assert.deepEqual(holes.filter(h=>h[2]<3.5).map(h=>h[0]),['window','window'])
+ const access={doors:{551:0},offsets:{551:.5},footways:{551:0},pads:[[3,0,[]]]}
+ KutyHomes.align({gates:[[[108.851,-77.916],[111.318,-80.592]]],fronts:[],aprons:[]},access)
+ assert.equal(access.doors[551],2)
+ const walk=access.pads[0][2]
+ const house=[[215.9,-147.5],[225.8,-149.8],[228.7,-138.3],[222.1,-136.8],[218.6,-136.2]]
+ assert.ok(walk.every(([x,z])=>house.some(([a,b],i)=>{
+  const [c,d]=house[(i+1)%house.length]
+  return (c-a)*(z-b)-(d-b)*(x-a)<0
+ })))
+ assert.ok(gap(walk.at(-1),[225.4,-137.55])<1.2)
+}
