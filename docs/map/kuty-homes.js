@@ -403,9 +403,11 @@ globalThis.KutyHomes=(()=>{
  const laneTrees=new Map([['366,-176',362],['366,-181',359],['369,-178',376],['372,-177',379],['365,-172',362],['367,-164',361]])
  // The end gate turns into 797. A separate wicket serves its front door.
  function sharedLane(streets,courts,add){
-  const left=[367.02,-184.075],right=[371.54,-185.168]
-  const end=[364.44,-152.65],corner=[368.64,-149.85]
-  const turn=[369.04,-155.06],walkA=[364.89,-158.16],walkB=[364.78,-156.87]
+  // Move the east fence 60 cm west. Keep one mesh bay above the side gate.
+  const left=[367.02,-184.075],right=[370.94,-185.023]
+  const end=[364.44,-152.65],corner=[368.04,-149.85]
+  const gateLow=[368.69,-158.07],gateHigh=[368.29,-152.86]
+  const walkA=[364.89,-158.16],walkB=[364.78,-156.87]
   streets.gates=streets.gates.filter(([a])=>a[0]!==348.987&&a[0]!==371.288)
   streets.fronts=streets.fronts.filter(([a])=>![348.044,352.525,358.629,363.272,370.373,374.826].includes(a[0]))
   streets.aprons=streets.aprons.filter(([a])=>a[0]!==351.37&&a[0]!==370.97)
@@ -414,25 +416,26 @@ globalThis.KutyHomes=(()=>{
   add(left,walkA,'mesh')
   add(walkA,walkB,'slats',true)
   add(walkB,end,'mesh')
-  add(right,turn,'mesh')
+  add(right,gateLow,'mesh')
   add(end,corner,'slats',true)
-  add(turn,corner,'slats',true)
-  add(corner,[368.5,-146.2],'mesh')
-  const lower=[369.28,-184.62,4.3]
-  streets.aprons.push(yardStrip([[369.65,-189.27,4.35],lower],[[371.8,-189.79],[367.5,-188.75]]))
+  add(gateLow,gateHigh,'slats',true)
+  add(gateHigh,corner,'mesh')
+  add(corner,[367.9,-146.2],'mesh')
+  const lower=[368.98,-184.55,3.7]
+  streets.aprons.push(yardStrip([[369.35,-189.2,3.75],lower],[[371.2,-189.65],[367.5,-188.75]]))
   const path=id=>courts?.pads?.[courts.footways?.[id]]
   if(!path(796)||!path(881))return
-  const lane=yardStrip([lower,[366.84,-155.14,4.3],[366.54,-151.25,4.2]])
+  const lane=yardStrip([lower,[366.54,-155.14,3.7],[366.24,-151.25,3.6]])
   // Trim the pavement to the oblique gate.
   const n=lane.length-24
-  for(const q of new Set(lane.slice(n)))q[1]+=(q[0]-366.54)*.667*Math.max(0,(q[1]+155.14)/3.89)
+  for(const q of new Set(lane.slice(n)))q[1]+=(q[0]-366.24)*(2.8/3.6)*Math.max(0,(q[1]+155.14)/3.89)
   path(796)[2]=lane
-  lane.push(...yardStrip([[366.54,-151.25,4.2],[365.32,-149.48,3.4],[364.87,-145,2.85]],[corner,end]))
+  lane.push(...yardStrip([[366.24,-151.25,3.6],[365.32,-149.48,3.4],[364.87,-145,2.85]],[corner,end]))
   lane.push(...yardStrip([[364.87,-157.52,1.08],[361.04,-157.52,1.08],[358.21,-156.89,1.12],[358.19,-155.51,1.16]]))
-  path(881)[2]=yardStrip([[368.84,-152.45,4.6],[370.83,-152.52,3.02],[370.96,-156.88,1.44],
-   [370.96,-161.21,1.2],[372.91+east882,-161.19,1.16],[372.91+east882,-160.33,1.17]],[[369,-154.84],[368.66,-150.07]])
+  path(881)[2]=yardStrip([[368.49,-155.465,4.6],[370.83,-155.46,3.02],[370.96,-158.36,1.44],
+   [370.96,-161.21,1.2],[372.91+east882,-161.19,1.16],[372.91+east882,-160.33,1.17]],[[368.673,-157.85],[368.307,-153.08]])
   if(path(896)){
-   const apron=yardStrip([[370.83,-152.52,2.8],[373.18,-151.05,2.85],[373.2,-148.45,2.85]])
+   const apron=yardStrip([[370.83,-155.46,2.8],[372.08,-153.86,2.85],[373.18,-151.05,2.85],[373.2,-148.45,2.85]])
    apron.push(...yardStrip([[374.05,-150.34,1.05],[376.57,-149.2,1.15],[376.57,-143.43,1.25]]))
    path(896)[2]=apron
   }
