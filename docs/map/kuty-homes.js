@@ -2310,7 +2310,7 @@ globalThis.KutyHomes=(()=>{
   eastData(data)
  }
  // Courtyard doors, in footprint order. Side door positions estimated from the drive.
- const courtDoors={654:[1,.62],280:[2,.18],957:[2,.5]}
+ const courtDoors={654:[1,.85],280:[2,.18],957:[2,.5]}
  function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
   const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
   const p=(x,d)=>at(t+x/distance,d)
@@ -2505,7 +2505,7 @@ globalThis.KutyHomes=(()=>{
   return true
  }
  // Part 2, 00:56–59. A room above the roller garage, with a small courtyard porch.
- function garage655({i,at,distance,base,bottom,face,solid,post,point,detail,opening,finishOpening,l}){
+ function garage655({i,at,ground,link,distance,base,bottom,face,solid,post,point,detail,opening,finishOpening,l}){
   const oak=[.64,.411,.233],trim=[.88,.862,.82],glass=[.177,.22,.245]
   const panel=(t,r,d,h,k,c)=>face(at(t-r/distance,d),at(t+r/distance,d),base+h,base+k,c,l)
   function sash(t,r){
@@ -2527,26 +2527,38 @@ globalThis.KutyHomes=(()=>{
    panel(.5,.25,.1,5.82,6.29,iron)
   }
   if(i===1){
-   sash(.27,.67);sash(.79,.67)
+   sash(.27,.67);sash(.57,.67)
    const t=courtDoors[654][1],p=(x,d)=>at(t+x/distance,d)
-   const floor=base+.31
+   const floor=base+2.65
    solid(p(-.88,.53),p(.88,.53),.53,bottom,floor,stone)
-   solid(p(-1.17,.53),p(-.88,.53),.53,bottom,base+.155,stone)
-   opening('door',t,.48,floor,base+2.36)
-   face(p(-.88,.02),p(-.88,1.04),floor,base+2.39,oak,l)
-   face(p(-.9,.085),p(-.9,.975),floor,base+2.31,[.265,.163,.12],l)
-   face(p(-.92,.21),p(-.92,.85),base+1.29,base+2.19,glass,l)
-   post(p(-.95,.86),.032,base+1.17,base+1.24,trim)
+   // Approach along the courtyard wall from the gate. The lower end follows the slope.
+   const landing=-1.81,start=landing-3.92,foot=ground(p(start,.53))
+   const count=Math.max(1,Math.ceil((floor-foot)/.18)),run=(landing-start)/count,rise=(floor-foot)/count
+   solid(p(landing,.53),p(-.88,.53),.53,bottom,floor,stone)
+   for(let j=0;j<count;j++){
+    const x=start+j*run,y=foot+(j+1)*rise
+    solid(p(x,.53),p(x+run,.53),.53,Math.min(bottom,foot-.12),y-.04,stone)
+    solid(p(x-.016,.54),p(x+run,.54),.54,y-.04,y,trim)
+    if(j%3===0)post(p(x,1.02),.026,y-.05,y+.87,iron)
+   }
+   for(const x of [landing,-.94])post(p(x,1.02),.026,floor-.05,floor+.87,iron)
+   link([...p(start,1.02),foot+.87],[...p(landing,1.02),floor+.87],.034,iron)
+   link([...p(landing,1.02),floor+.87],[...p(-.94,1.02),floor+.87],.034,iron)
+   opening('door',t,.48,floor,floor+2.05)
+   face(p(-.88,.02),p(-.88,1.04),floor,floor+2.08,oak,l)
+   face(p(-.9,.085),p(-.9,.975),floor,floor+2.0,[.265,.163,.12],l)
+   face(p(-.92,.21),p(-.92,.85),floor+0.98,floor+1.88,glass,l)
+   post(p(-.95,.86),.032,floor+0.86,floor+0.93,trim)
    finishOpening()
-   solid(p(-.88,1.04),p(.88,1.04),.05,floor,base+2.4,trim)
-   solid(p(.88,0),p(.88,1.04),.05,floor,base+2.4,trim)
-   panel(t,.72,1.1,1.04,2.19,glass)
-   panel(t,.035,1.12,1.04,2.19,white)
+   solid(p(-.88,1.04),p(.88,1.04),.05,floor,floor+2.09,trim)
+   solid(p(.88,0),p(.88,1.04),.05,floor,floor+2.09,trim)
+   panel(t,.72,1.1,3.38,4.53,glass)
+   panel(t,.035,1.12,3.38,4.53,white)
    const a=p(-1.07,0),b=p(1.07,0),c=p(1.07,1.28),d=p(-1.07,1.28)
-   for(const q of [a,b,c,a,c,d])point(q,base+(q===a||q===b?2.78:2.39),felt,l)
-   face(d,c,base+2.32,base+2.4,oak,l)
+   for(const q of [a,b,c,a,c,d])point(q,floor+(q===a||q===b?2.47:2.08),felt,l)
+   face(d,c,floor+2.01,floor+2.09,oak,l)
    for(const [x,y] of [[a,d],[b,c]]){
-    point(x,base+2.78,trim,l);point(y,base+2.39,trim,l);point(x,base+2.39,trim,l)
+    point(x,floor+2.47,trim,l);point(y,floor+2.08,trim,l);point(x,floor+2.08,trim,l)
    }
   }
   return true
@@ -2860,7 +2872,7 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
-  if(x>334.34&&x<335.49&&z> -171.27&&z< -169.42)return true
+  if(x>334.31&&x<335.58&&z> -173.11&&z< -166.42)return true
   if(Math.abs(x-401.56)<2.02&&z> -128.74&&z< -124.45)return true
   const gx=x-garageA[0],gz=z-garageA[1],{u,w}=garageFrame
   if(Math.abs(gx*u+gz*w-1.81)<1.86&&Math.abs(gz*u-gx*w+2.525)<2.62)return true
