@@ -99,3 +99,19 @@ const points893=veranda.parts.flatMap(p=>p.points)
 assert.ok(points893.some(([x])=>x>=15))
 assert.ok(points893.some(([,y])=>y<=-12.6))
 assert.equal(HouseTime.identity('past-1980-dev893').period,1980)
+
+// Front and rear roof slopes bound the gable at each opening's actual height.
+const roof893=veranda.parts.find(p=>p.roof)
+const ridge893=roof893.points.find(([, ,z])=>Math.abs(z-6.59)<1e-6)[0]
+const edges893=roof893.points.filter(([, ,z])=>Math.abs(z-4.10)<1e-6).map(p=>p[0])
+for(const side of ['Схід','Захід']){
+ const upper=veranda.parts.find(p=>p.name.startsWith(side)).points.filter(p=>p[2]>5.4)
+ assert.ok(upper.length)
+ const xs=upper.map(p=>p[0])
+ assert.ok(Math.abs((Math.min(...xs)+Math.max(...xs))/2-ridge893)<.01)
+ for(const [x,,z] of upper){
+  const eave=x<ridge893?Math.min(...edges893):Math.max(...edges893)
+  const roofHeight=6.59-2.49*Math.abs((x-ridge893)/(eave-ridge893))
+  assert.ok(z+.2<roofHeight,side)
+ }
+}

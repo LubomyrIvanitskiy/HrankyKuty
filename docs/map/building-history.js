@@ -86,6 +86,9 @@ globalThis.BuildingHistory=(()=>{
   }
   part('Дах і піддашшя',true)
   const ridge=5.7
+  // Gable openings use metres from opposite ends. Derive both centres
+  // from the roof in plan space, including the veranda offset.
+  const ridgeX=front(0,ridge,0)[0],westCentre=front(0,D,0)[0]-ridgeX
   for(const d of [P-.32,D+.36]){
    for(const u of [0,W])tri([pt(u,d,3.64),pt(u,ridge,6.16),pt(u,ridge,3.64)],'#b4a48c')
   }
@@ -93,6 +96,8 @@ globalThis.BuildingHistory=(()=>{
    const p=(u,t,off=0)=>pt(u,a+(b-a)*t,h+(k-h)*t+off)
    face(p(-.33,0),p(W+.33,0),p(W+.33,1),p(-.33,1),plan.roof)
    face(p(-.33,0),p(W+.33,0),p(W+.33,0,-.12),p(-.33,0,-.12),'#6a645a')
+   for(const u of [-.33,W+.33])
+    face(p(u,0),p(u,1),p(u,1,-.13),p(u,0,-.13),'#554e43')
    for(let u=-.32;u<W+.31;u+=.145)
     face(p(u,0,.008),p(u+.045,0,.026),p(u+.045,1,.026),p(u,1,.008),'#a9aaa3')
    for(let i=1;i<=3;i++){
@@ -139,15 +144,15 @@ globalThis.BuildingHistory=(()=>{
   })
   facade('Схід · вікна й бічний вхід',(x,y,z)=>[x,-12.6+y,z],()=>{
    for(const x of [7.29,11.85])windowBay(x,-.045,1.14,1.55,3.08,3,false)
-   windowBay(7.46,-.05,4.17,1.6,5.61,3,false)
+   windowBay(ridgeX-.8,-.05,4.05,1.6,5.4,3,false)
    door(4.41)
    for(let i=0;i<4;i++)box(4.26,-.33*(i+1),-.85,1.43,.34,1.26-i*.18,'#a09787')
   })
   facade('Захід · вікна й балкон мансарди',(x,y,z)=>[15-x,-y,z],()=>{
    for(const x of [1.24,4.99,8.74,12.49])windowBay(x,-.045,1.14,1.27,3.08,3,false)
-   door(6.35,3.72,1.82)
-   balcony(5.6,2.6,3.72,1.2)
-   for(const x of [5.7,8])for(let i=0;i<7;i++)box(x,-.14*(i+1),3.03+i*.09,.1,.15,.18,wood)
+   door(westCentre-.54,3.72,1.92)
+   balcony(westCentre-1.3,2.6,3.72,1.2)
+   for(const x of [westCentre-1.2,westCentre+1.1])for(let i=0;i<7;i++)box(x,-.14*(i+1),3.03+i*.09,.1,.15,.18,wood)
   })
   part('Комин')
   box(3.57,4.97,5.41,.46,.52,1.35,brick)
