@@ -72,6 +72,8 @@ assert.equal(snapshot(1989).brickworksClearing,true)
 assert.equal(snapshot(1787).earlyBridges,true)
 assert.equal(snapshot(1861).earlyBridges,false)
 
+import '../docs/house-editor/model.js'
+import '../docs/house-editor/geometry.js'
 import '../docs/map/building-history.js'
 const sample=(id,year,until)=>({id,year,until,source:'test',plan:{}})
 const archive=BuildingHistory.index([sample(1,2007),sample(2,1980,2000),sample(1,1995)])
@@ -86,3 +88,14 @@ assert.equal(archive.at(2,2000),undefined)
 assert.ok(archive.years.has(2000))
 assert.throws(()=>BuildingHistory.index([sample(1,2000,1999)]))
 assert.throws(()=>BuildingHistory.index([{...sample(1,1990),source:''}]))
+
+const dated893=BuildingHistory.index(BuildingHistory.published)
+const veranda=dated893.at(892,1980).plan
+HouseGeometry.validate(veranda)
+assert.equal(dated893.at(892,0),undefined)
+assert.ok(veranda.parts.some(p=>p.name.includes('балкон')))
+assert.ok(veranda.parts.some(p=>p.name.includes('тераса')))
+const points893=veranda.parts.flatMap(p=>p.points)
+assert.ok(points893.some(([x])=>x>=15))
+assert.ok(points893.some(([,y])=>y<=-12.6))
+assert.equal(HouseTime.identity('past-1980-dev893').period,1980)
