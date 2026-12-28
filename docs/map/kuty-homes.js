@@ -1983,7 +1983,7 @@ globalThis.KutyHomes=(()=>{
   data.localFloors[796]=2
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
     [639,'Частина 2, 00:34–00:44. У торці заглиблений вхід і два вікна, вище горищне вікно. З боку дороги лише вікна з жалюзі. Два трикутні виступи на схилах даху з відступом від карнизів. Висоти й ширину показано орієнтовно.'],
-    [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
+    [796,'Темний цоколь, білий житловий поверх і ряд вікон під напіввальмою. Вхід і затінені прорізи відтворено приблизно.'],
     [326,'Частина 2, 00:51. Світла хата з цокольним приміщенням під житловим поверхом і графітовим дахом. Два вікна до дороги, темна брама та світлі стовпи. На кадрі 00:53 під правим вікном видно дашок. Місце входу під ним і вигляд прихованих стін відтворено приблизно.']])
    data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')
  }
@@ -2080,23 +2080,71 @@ globalThis.KutyHomes=(()=>{
    return true
   }
   if(index!==796)return false
-  band(.001,.999,bottom,base+3.1,.052,[.399,.375,.359])
-  band(0,1,base+3.1,base+3.24,.08,chalk)
-  if(i!==0)return false
-  for(const t of [.24,.63]){
-   opening('door',t,1.19,base-.8,base+2.56)
-   band(t-.101,t+.101,base-.8,base+2.56,.089,[.25,.227,.218])
-   band(t-.09,t+.09,base-.8,base+2.43,.11,[.143,.138,.139])
+  const plinth=[.362,.347,.342],trim=[.96,.95,.926]
+  band(-.046/distance,1+.046/distance,bottom,base+2.55,.045,plinth)
+  solid(at(0,.062),at(1,.062),.061,base+2.55,base+2.71,trim)
+  function sash(t,r,y,h,pane){
+   const x=r/distance
+   opening('window',t,r,y,y+h)
+   band(t-x,t+x,y,y+h,.091,trim)
+   band(t-x+.08/distance,t+x-.08/distance,y+.08,y+h-.08,.115,pane)
+   band(t-.035/distance,t+.035/distance,y+.07,y+h-.07,.126,trim)
+   solid(at(t-x-.007,.143),at(t+x+.007,.143),.079,y-.07,y,trim)
    finishOpening()
   }
-  for(const t of [.235,.714]){
-   opening('window',t,.96,top-2.27,top-.84)
-   band(t-.081,t+.081,top-2.27,top-.84,.09,chalk)
-   band(t-.073,t+.073,top-2.18,top-.93,.115,glass)
-   band(t-.004,t+.004,top-2.18,top-.93,.126,chalk)
-   finishOpening()
-  }
+  // The west wall has a blank bay at the back.
+  for(const t of i===0?[.226,.72]:i===3?[.342,.56,.782]:i===1?[.24,.62]:[.29,.71])
+   sash(t,i===0?1.14:.89,base+3.38,1.87,[.286,.355,.378])
+  if(i!==0)return true
+  const t=entry797
+  sash(.211,.989,base+.46,1.61,glass)
+  opening('door',t,.617,base+.14,base+2.28)
+  band(t-.052,t+.052,base+.14,base+2.28,.091,[.52,.487,.443])
+  band(t-.047,t+.047,base+.14,base+2.217,.114,[.173,.148,.135])
+  band(t-.039,t+.039,base+1.23,base+2.115,.128,glass)
+  band(t+.028,t+.039,base+1.039,base+1.082,.15,chalk)
+  solid(at(t-.073,.351),at(t+.073,.351),.36,bottom,base+.155,stone)
+  finishOpening()
+  for(const u of [.29,.43,.57,.71])sash(u,.804,top+.196,1.244,[.336,.398,.423])
   return true
+ }
+ const entry797=.567
+ // A short hip above a windowed trapezoid at each end of the ridge.
+ function clippedRoof797([a,b,c,d],top,v,roof,walls){
+  const {tri,quad,box,bar,len}=frame(a,b,top,v)
+  const depth=hypot(d[0]-a[0],d[1]-a[1]),mid=len/2
+  const rise=3.68,clip=1.68,over=.43,run=mid*clip/rise
+  const eave=-over*rise/mid
+  const ridge=[[mid,rise,2.63],[mid,rise,depth-2.63]]
+  for(const side of [-1,1]){
+   const x=mid+side*(mid+over),u=mid+side*(mid-run)
+   const A=[x,eave,-over],B=[x,eave,depth+over],C=[u,clip,depth+over],D=[u,clip,-over]
+   const tile=shade(roof,side<0?1.04:.83)
+   quad(A,B,C,D,tile,v,2)
+   quad(D,C,ridge[1],ridge[0],tile,v,2)
+   box(x,depth/2,.063,depth/2+over,eave-.122,eave+.02,felt)
+   bar(D,C,.036,shade(tile,1.24))
+   for(let j=1;j<13;j++){
+    const h=eave+(rise-eave)*j/13,z=-over+Math.max(0,h-clip)*(2.63+over)/(rise-clip)
+    const X=mid+side*mid*(1-h/rise)
+    bar([X,h,z],[X,h,depth-z],.012,shade(tile,.84))
+   }
+  }
+  for(let j=0;j<2;j++){
+   const z=j?depth:0,Z=z+(j?over:-over)
+   quad([-.17,-.105,z],[len+.17,-.105,z],[len-run,clip,z],[run,clip,z],walls)
+   const A=[run,clip,Z],B=[len-run,clip,Z]
+   tri(A,B,ridge[j],shade(roof,.91),v,2)
+   for(const p of [A,B])bar(p,ridge[j],.065,shade(roof,1.09))
+   box(mid,Z,mid-run,.057,clip-.122,clip+.014,felt)
+   for(const side of [-1,1]){
+    const x=mid+side*(mid+over),u=mid+side*(mid-run)
+    quad([x,eave,Z],[u,clip,Z],[u,clip-.12,Z],[x,eave-.12,Z],felt)
+   }
+  }
+  bar(...ridge,.073,shade(roof,1.13))
+  box(mid-.87,depth*.55,.258,.257,rise-.73,rise+.75,[.748,.693,.625])
+  box(mid-.87,depth*.55,.318,.312,rise+.75,rise+.86,stone)
  }
 
  const greenEntry=.38,greenDepth=1.49
@@ -2420,6 +2468,13 @@ globalThis.KutyHomes=(()=>{
   if(streets.gates.some(([a])=>a[0]===268.427)){
    streets.fronts.push([[235.62,-159.72],[254.587,-160.277]])
    streets.gates.push([[230.6,-159.2],[235.62,-159.72]])
+  }
+  // Keep the gate end of the path fixed, bend the last stretch to the entrance.
+  const path797=courts?.pads?.[courts.footways?.[796]]
+  if(path797&&courts.doors[796]===0){
+   const dx=(entry797-(courts.offsets[796]??.24))*11.8
+   path797[2]=path797[2].map(([x,z])=>[x+dx*Math.min(1,Math.max(0,(z+170)/13)),z])
+   courts.offsets[796]=entry797
   }
   filmAlign(streets,courts)
   for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
@@ -2815,5 +2870,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {yellowRoof,orchardGable,filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {clippedRoof797,yellowRoof,orchardGable,filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()
