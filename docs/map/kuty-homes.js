@@ -917,9 +917,11 @@ globalThis.KutyHomes=(()=>{
   streets.gates.push([[608.47,-203.45],[611.36,-203.94]])
   if(!courts?.pads)return
   const drive=(nodes,kind=2)=>courts.pads.push([kind,0,yardStrip(nodes)])
+  // Part 3, 00:31 and 00:46. Carry the wicket walk and wheel tracks to the verge.
+  drive([[403.41,-192.88,1.02],[402.54,-196.56,1.12]])
   // Keep the grass between the concrete wheel tracks.
   for(const offset of [-.81,.81]){
-   drive([[443.24+offset,-202.8,.47],[443.03+offset,-195,.47],[442.8+offset,-188.83,.47]])
+   drive([[443.14+offset,-205.41,.47],[443.24+offset,-202.8,.47],[443.03+offset,-195,.47],[442.8+offset,-188.83,.47]])
    drive([[609.85+offset,-204.45,.51],[609.95+offset,-199.97,.51],[610.03+offset,-188,.51],[612.7+offset,-178.26,.51]])
   }
   drive([[493.1,-202.8,2.96],[493.2,-199.8,2.96],[492.6,-184,2.86],[493.6,-171,2.82]])
@@ -1384,7 +1386,10 @@ globalThis.KutyHomes=(()=>{
    const x=len*i/n,y=h(x)
    if(!gate){
     box(x,0,.158,.158,y-.25,y+1.58,brick)
+    // Part 2, 00:25–33. Pale caps and courses on the burgundy frontage.
+    for(let j=1;j<16;j++)box(x,0,.16,.16,y+.098*j,y+.098*j+.01,[.713,.535,.404])
     box(x,0,.196,.196,y+1.58,y+1.67,cap)
+    box(x,0,.128,.128,y+1.67,y+1.724,[.822,.717,.466])
    }
    if(!i)continue
    const l=len*(i-1)/n,L=h(l)
@@ -1393,8 +1398,8 @@ globalThis.KutyHomes=(()=>{
     quad(pt(0,-.33),pt(1,-.33),pt(1,.33),pt(0,.33),stone)
     bar(pt(0,.33),pt(1,.33),.055,cap)
     for(let j=0;j<16;j++){
-     const k=1.4-.095*sin(PI*j/16)
-     quad(pt(j/16,.33),pt((j+.84)/16,.33),pt((j+.84)/16,k),pt(j/16,k),[.36+.035*(j%2),.16,.157])
+     const k=1.56-.095*sin(PI*j/16)
+     quad(pt(j/16,.33),pt((j+.84)/16,.33),pt((j+.84)/16,k),pt(j/16,k),[.392+.035*(j%2),.144,.169])
     }
    }else{
     box(x-.025,0,.024,.036,y+.065,y+1.59,iron)

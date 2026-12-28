@@ -1567,16 +1567,33 @@ function cutDepth(u,v){
  if(!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
  const x=floor(u),y=floor(v)
  const depth=interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218
- // Support the pickets and masonry posts on the narrow verge at Haiova 327.
- if(depth&&u>309&&u<329&&v> -183&&v< -170){
-  const side=v+160.4+(u-216.8)*23.9/123.5
-  return depth*(1-smooth(min((u-309)/1.9,(329-u)/2,side-1.5,(6.6-side)/1.6)))
+ // Haiova, parts 2 and 3. Distances along the north verge of road 12.
+ // Feather the cuts at the ends of each frontage, leaving the field side intact.
+ if(depth&&u>191&&u<469&&v> -218&&v< -142){
+  const axis=u<216.8?-148.9-(u-187.2)*11.5/29.6:
+   u<340.3?-160.4-(u-216.8)*23.9/123.5:
+   u<435.4?-184.3-(u-340.3)*23/95.1:
+   u<459.4?-207.3-(u-435.4)*1.1/24:-208.4+(u-459.4)*10.5/82.7
+  const side=v-axis
+  if(side>0&&side<9){
+   // Grass strip by the green and iron railings, then a shallow swale by the burgundy fence.
+   const grass=.91*min((u-191)/6,(254-u)/6,1)
+   const swale=.57*min((u-248)/6,(292-u)/5,1)
+   // Keep the way to the upper yards and both driveways flush with the road.
+   const walk=min((u-307)/3,(331-u)/3,1)
+   // Part 3, 00:00–03, 00:25–35 and 00:40–49.
+   const timber=.87*min((u-378)/6,(411-u)/4,1)
+   const stone=min((u-432)/5,(469-u)/5,1)
+   const shoulder=smooth(min(side/1.6,(9-side)/2))
+   const entrance=smooth(min(walk,side/1.6,(9-side)/2))
+   const start=smooth(min((197-u)/3,side/2,(9-side)/2))
+   return depth*(1-max(start,entrance,shoulder*max(0,grass,swale,timber,stone)))
+  }
  }
- // Haiova, Частина 2, 00:34. Keep the house-side verge level
- // through the two frontages. Fade into the ditch beyond the gates.
- if(depth&&u>243&&u<304&&v> -186&&v< -164){
+ // Part 2, 00:34–50. Level ground along the iron railings and timber gates.
+ if(depth&&u>243&&u<331&&v> -194&&v< -164){
   const side=-160.4-(u-216.8)*23.9/123.5-v
-  return depth*(1-smooth(min((u-243)/5,(304-u)/4,side/.6,(9-side)/1.5)))
+  return depth*(1-smooth(min((u-243)/5,(331-u)/4,side/.6,(9-side)/1.5)))
  }
  // Haiova, Частина 2, 00:00. Uncut shoulder on the house side only.
  if(depth&&u>175&&u<197&&v> -155&&v< -130){
@@ -2979,20 +2996,36 @@ function detailBlock(items){
     continue
    }
 
-   // 38541 27–35. Roadside timber gate with alternating brick courses.
-   if(item.gate&&Math.abs(Math.min(a[0],b[0])-399.265)<.01&&Math.abs(Math.max(a[0],b[0])-402.803)<.01&&Math.abs(a[1]+192)<1){
-    const y=level(a),dy=level(b)-y,iron=[.23,.189,.16],pt=t=>lerp(a,b,t)
-    for(const p of [a,b]){
-     const h=level(p)
-     box(p,.16,h-.29,h+1.79,[.72,.66,.564])
-     for(let j=0;j<18;j++)box(p,.165,h+.098*j,h+.098*j+.087,j%2?[.62,.428,.35]:[.887,.734,.468])
-     box(p,.187,h+1.78,h+1.86,iron)
+   // Part 3, 00:25–35. Brick posts and timber continue either side of the gate.
+   // The adjoining pedestrian leaf shares a post with the double gate.
+   if((a[0]===399.265&&(b[0]===393.161||b[0]===402.803)||a[0]===402.803&&b[0]===408.12)&&abs(a[1]+192)<1){
+    const span=hypot(b[0]-a[0],b[1]-a[1]),pt=x=>lerp(a,b,x/span)
+    const iron=[.21,.187,.17],clay=[.57,.363,.29],sand=[.876,.739,.515]
+    const cuts=item.gate?[0,span]:a[0]===402.803?[0,1.26,(span+1.26)/2,span]:[0,span/3,2*span/3,span]
+    for(const x of cuts){
+     if(!x&&!item.gate)continue
+     const p=pt(x),y=level(p)
+     box(p,.158,y-.29,y+1.78,[.51,.464,.413])
+     for(let j=0;j<18;j++)box(p,.165,y+.098*j,y+.098*j+.087,j%2?clay:sand)
+     box(p,.192,y+1.76,y+1.84,iron)
+     box(p,.13,y+1.84,y+1.89,iron)
     }
-    for(const r of [.1,.54,1.55,1.7])panel(a,b,y+r,y+r+.043,iron,1,dy)
-    for(let j=0;j<22;j++){
-     const t=.046+j*.908/22,u=t+.038,h=y+t*dy
-     panel(pt(t),pt(u),h+.074,h+1.703,[.666,.406,.213],j%3?.97:.9,dy*(u-t))
-     for(const r of [.57,1.56])box(pt(t+.019),.021,h+r,h+r+.055,iron)
+    for(let i=1;i<cuts.length;i++){
+     const l=cuts[i-1]+.17,r=cuts[i]-.17,L=level(pt(l)),R=level(pt(r))
+     const leaf=item.gate||i===1&&a[0]===402.803
+     const rail=(lo,hi,c)=>panel(pt(l),pt(r),L+lo,L+hi,c,1,R-L)
+     if(!leaf){
+      rail(-.42,.26,[.53,.517,.475])
+      rail(.26,.363,clay);rail(.363,.44,sand)
+     }
+     for(const h of [.53,1.55])rail(h,h+.04,iron)
+     const n=item.gate?22:Math.ceil((r-l)/.145)
+     for(let j=0;j<n;j++){
+      const x=l+(r-l)*j/n,u=x+.89*(r-l)/n,y=L+(R-L)*j/n
+      panel(pt(x),pt(u),y+(leaf?.077:.436),y+1.708,[.622,.377,.2],.87+.13*hash(j,i),.89*(R-L)/n)
+      for(const h of [.53,1.55])box(pt((x+u)/2),.019,y+h,y+h+.041,iron)
+     }
+     if(item.gate)box(pt(span/2),.023,(L+R)/2+.07,(L+R)/2+1.71,iron)
     }
     continue
    }
@@ -3023,8 +3056,7 @@ function detailBlock(items){
     mx>209&&mx<223&&mz> -161&&mz< -151?4:
     mx>261&&mx<279&&mz> -168&&mz< -159?5:
     mx>310&&mx<328&&mz> -177&&mz< -169?6:
-    mx>345&&mx<381&&mz> -190&&mz< -178?7:
-    mx>392&&mx<409&&mz> -196&&mz< -189?8:0
+    mx>345&&mx<381&&mz> -190&&mz< -178?7:0
    if(style&&abs(a[1]-b[1])<1.5*abs(a[0]-b[0])){
     const span=hypot(a[0]-b[0],a[1]-b[1]),n=Math.ceil(span/.143),pt=t=>lerp(a,b,t)
     const h=level(a),dh=level(b)-h,at=t=>h+dh*t
@@ -3036,11 +3068,11 @@ function detailBlock(items){
      const t=k/count,y=at(t),p=pt(t),r=style===4?.035:style===1&&!item.gate?.045:.137
      box(p,r,y-.32,y+1.78,pier)
      box(p,r+.018,y+1.78,y+1.845,style>=5?gold:pier)
-     if(style===8||style===7)for(let j=0;j<9;j++)box(p,r+.004,y+.19*j,y+.19*j+.052,[.57,.382,.275])
+     if(style===7)for(let j=0;j<9;j++)box(p,r+.004,y+.19*j,y+.19*j+.052,[.57,.382,.275])
     }
     if(style===2){
      for(let j=0;j<13;j++)panel(a,b,h-.17+j*.145,h-.031+j*.145,col,.93,dh)
-    }else if(style===1||style===4||(item.gate&&[5,8].includes(style))){
+    }else if(style===1||style===4||(item.gate&&style===5)){
      for(const y of [.18,1.39])panel(a,b,h+y,h+y+.042,iron,1,dh)
      for(let j=0;j<n;j++){
       const t=j/n,u=(j+1)/n,y=at(t),r=v=>1.48+.22*sin(Math.PI*v*(item.gate?2:1))
@@ -4562,7 +4594,11 @@ function buildVillage(only=-1,source=false){
         const t=clamp(((mx0-x)*ax+(mz0-z)*az)/(ax*ax+az*az||1))
         return hypot(mx0-x-t*ax,mz0-z-t*az)<w*.5+.6
        }))
-       if(!crossing)strip(p,q,ex(p,1.2/width),ex(q,1.2/width),[.47,.435,.335],.94)
+       if(!crossing){
+        // Narrow, irregular grassy edge on the filmed stretch, meeting gravel at the drives.
+        const edge=x=>ri===12?1.2-smooth(min((x-187)/9,(469-x)/9))*(.5+.13*sin(.79*x)+.07*sin(1.91*x)):1.2
+        strip(p,q,ex(p,edge(p[0])/width),ex(q,edge(q[0])/width),[.47,.435,.335],.94)
+       }
        if(dirt&&!gravel){
         const tire=(p,k)=>[p[0]-dx*k*(side?1:-1),p[1]-dz*k*(side?1:-1),p[2]+.036]
         strip(tire(p,.42),tire(q,.42),tire(p,.61),tire(q,.61),[.42,.349,.253],1)
