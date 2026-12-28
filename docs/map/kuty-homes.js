@@ -559,7 +559,8 @@ globalThis.KutyHomes=(()=>{
    const upper=courts?.pads?.[courts.footways?.[510]]
    if(upper){
     upper[2]=yardStrip([[426.17,-178.9,2.15],[425.61,-172.6,2.23],[425.92,-161.05,2.25],
-     [428.9,-159.6,1.29],[428.825,-157.97,1.12]])
+     [427.4,-159.68,1.28],[436.85,-159.23,1.16],[437.43,-157.3,1.14],
+     [436.93,-144.11,1.14],[436.39,-143.66,1.14],[434.51,-143.77,1.14]])
     for(const [x,z] of [[427.37,-175.29],[427.59,-167.66]])
      upper[2].push(...yardStrip([[425.78,z,1.12],[x,z,1.08]]))
    }
@@ -1020,7 +1021,7 @@ globalThis.KutyHomes=(()=>{
   for(const [id,p] of plans){
    data.houses[id]=[[p[1],p[0],p[3],p[2]].map(q=>q.slice()),0]
    const nodes=p.map(q=>[...q,0])
-   data.fronts[id]=0
+   data.fronts[id]=id===510?2:0
    data.localFloors[id]=1
    if(id===969){
     data.forms[id]=[4,[...nodes,[...p[2],.59],[...p[3],.59]],[0,1,4,0,4,5,1,2,4,3,0,5,2,3,5,2,5,4]]
@@ -2456,7 +2457,7 @@ globalThis.KutyHomes=(()=>{
   }
  }
  // Courtyard doors, in footprint order. Side door positions estimated from the drive.
- const courtDoors={941:[0,.19],766:[0,.37],482:[2,.37],510:[0,.25],266:[3,.52],969:[3,.54],570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
+ const courtDoors={941:[0,.19],766:[0,.37],482:[2,.37],510:[2,.32],266:[3,.52],969:[3,.54],570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
  function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
   const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
   const p=(x,d)=>at(t+x/distance,d)
@@ -2818,7 +2819,7 @@ globalThis.KutyHomes=(()=>{
   return true
  }
  // Part 3, 00:37–39. The two square lights are on the low street end.
- function uphillWall({index,i,at,distance,ground,base,bottom,top,face,solid,opening,finishOpening,l}){
+ function uphillWall({index,i,at,distance,ground,base,bottom,top,face,solid,opening,finishOpening,l,v}){
   const lime=[.91,.91,.853],glass=[.195,.226,.23],wood=[.28,.218,.178]
   const panel=(t,r,d,h,k,c)=>face(at(t-r/distance,d),at(t+r/distance,d),base+h,base+k,c,l)
   const sill=index===969?.46:.57
@@ -2848,12 +2849,58 @@ globalThis.KutyHomes=(()=>{
    if(i===0)pane(.48,.4,3.7,.52)
    if(i===3){entry(.52);pane(.2,.98,1.05,1.1,2)}
    if(i===1)for(const t of [.28,.73])pane(t,.98,1.05,1.1,2)
-  }else if(i===0){
-   entry(.25)
-   pane(.71,1.24,1.09,1.64,2)
-   pane(.5,.94,4.44,1.31,2)
-  }else if(i===2)pane(.5,.86,4.47,1.12)
-  else for(const t of [.19,.5,.81])pane(t,1.19,1.12,1.59,2)
+  }else{
+   // Painted bands follow the windows, including the upper light in the south gable.
+   const stripe=[.61,.67,.655],edge=[.74,.785,.76]
+   function band(t,r,h){
+    if(i!==0){
+     panel(t,r+.065,.041,sill,h,edge)
+     panel(t,r,.046,sill,h,stripe)
+     return
+    }
+    const {quad}=frame(at(0,0),at(1,0),base,v)
+    const peak=u=>top-base+.83*Math.min(u,distance-u)
+    for(const [w,z,col] of [[r+.065,-.041,edge],[r,-.046,stripe]]){
+     const x=t*distance
+     for(const u of [x-w,x])quad([u,sill,z],[u+w,sill,z],[u+w,peak(u+w),z],[u,peak(u),z],shade(col,l))
+    }
+   }
+   if(i===0){
+    for(const t of [.245,.755]){
+     band(t,.63)
+     pane(t,1.02,1.11,1.61,2)
+    }
+    band(.5,.56)
+    pane(.5,.87,4.61,1.29,2)
+   }else if(i===2){
+    pane(.5,.86,4.47,1.12)
+    pane(.76,1.2,1.12,1.59,2)
+    // On the north wall the local x axis points west. The east end opens to the path.
+    const t=courtDoors[index][1],x=t*distance,e=x-1.32
+    const {box,quad}=frame(at(0,0),at(1,0),base,v)
+    const y=ground(at(e/distance,1.02))-base+.31
+    const cap=y+2.48
+    box(x,-.98,1.32,.985,y-.93,y,stone)
+    box(x,-.98,1.32,.985,y,cap,lime)
+    for(const dx of [-.56,.56]){
+     box(x+dx,-1.976,.474,.024,y+.88,y+2.17,white)
+     box(x+dx,-2.006,.404,.016,y+.96,y+2.1,glass)
+     box(x+dx,-2.028,.022,.014,y+.95,y+2.1,white)
+    }
+    opening('door',t,.52,base+y,base+y+2.12)
+    solid(at(e/distance,.45),at(e/distance,1.57),.049,base+y,base+y+2.18,wood)
+    solid(at((e-.052)/distance,.63),at((e-.052)/distance,1.39),.014,base+y+1,base+y+1.96,glass)
+    finishOpening()
+    for(let j=0;j<2;j++)box(e-.19-.37*j,-1.01,.19,.69,y-.77,y-.155*j,stone)
+    const roof=[.37,.365,.37]
+    quad([e-.22,cap+.5,0],[x+1.54,cap+.5,0],[x+1.54,cap,-2.19],[e-.22,cap,-2.19],roof)
+    for(const u of [e,x+1.32])quad([u,cap,0],[u,cap+.49,0],[u,cap+.046,-1.96],[u,cap,-1.96],lime)
+    box(x,-2.17,1.55,.049,cap-.09,cap+.01,roof)
+   }else for(const t of [.19,.5,.81]){
+    band(t,.68,top-base-.12)
+    pane(t,1.14,1.12,1.59,2)
+   }
+  }
   return true
  }
  // Part 3, 00:39–46. End walls face the street, doors open onto the drive.
@@ -3256,6 +3303,7 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
+  if(x>431.1&&x<433.83&&z> -144.85&&z< -142.8)return true
   if(hypot(x-terraceWell[0],z-terraceWell[1])<1.03)return true
   if(x>334.31&&x<335.58&&z> -173.11&&z< -166.42)return true
   if(Math.abs(x-401.56)<2.02&&z> -128.74&&z< -124.45)return true
