@@ -1562,21 +1562,22 @@ globalThis.KutyHomes=(()=>{
  }
  function middleAlign(streets,courts){
   if(!streets?.gates?.some(([p])=>p[0]===299.972))return
-  // Span between the striped house and the light road face of the brick house.
-  // The gap in front of the shuttered garage is deliberate.
-  streets.fronts.push([[281.826,-179.605],[286.6,-179.48],[292.6,-179.58],[294.83,-179.66]],
-   [[297.62,-179.74],[298.2,-179.8],[298.318,-182.796]],
+  // Pedestrian access to the gable end. The road wall has windows only.
+  const wicket=[[283.76,-179.55],[284.96,-179.52]]
+  streets.gates.push(wicket)
+  filmRuns.set(wicket[0],{kind:'gold',entry:true})
+  streets.fronts.push([[281.826,-179.605],wicket[0]],
+   [wicket[1],[286.6,-179.48],[292.6,-179.58],[295.4,-179.68],[298.2,-179.8],[298.318,-182.796]],
    [[358.629,-182.045],[362,-182.86],[365.184,-183.631]],
    [[363.272,-156.781],[364.1,-169],[365.184,-183.631]],
    [[315.606,-132.049],[314.9,-144.1],[316.32,-155.96]])
   if(!courts?.pads)return
   const strip=(kind,...rows)=>courts.pads.push([kind,0,yardStrip(rows)])
   if(courts.doors?.[639]===2){
-   courts.doors[639]=1
-   courts.offsets[639]=.5
+   courts.doors[639]=3
+   courts.offsets[639]=entry640/crossDepth
   }
-  streets.aprons.push(yardStrip([[296.23,-180.32,2.64],[296.73,-177.25,2.72],[297.1,-175.85,2.79]]))
-  strip(2,[298.98,-187.82,1.23],[301.25,-187.82,1.23])
+  strip(2,[284.36,-179.54,1.12],[284.41,-182.48,1.12],[285.06,-182.96,1.12],[286.84,-182.94,1.12])
   // The black gate serves the lower plot beside the brick house.
   strip(3,[301.76,-183.47,2.65],[301.33,-185.6,2.58],[301.26,-190,2.53],[301.61,-198,2.48],[300.28,-202,2.18])
   strip(3,[300.28,-202,1.04],[297,-201.27,1.04],[293.94,-203.35,1.04])
@@ -1597,6 +1598,7 @@ globalThis.KutyHomes=(()=>{
  }
  // Haiova 640. Local x runs left to right as seen from the road.
  const crossFrame=frame([297.7,-180.2],[286.8,-180.5],0)
+ const entry640=2.45
  const crossWidth=crossFrame.len,crossDepth=15.3
  const mainRise=3.36,mainRidge=crossDepth*.49
  const crossPeak=crossWidth*.52
@@ -1653,8 +1655,33 @@ globalThis.KutyHomes=(()=>{
      point(q(t,d),floor+(t===x?h:0),tile,l)
    }
   }
-  whole(.065,bottom,base+.45,stone)
-  whole(.069,base+.45,e,ivory)
+  if(i===3){
+   // Part 2, 00:35. Opening through the new skin to the old door.
+   const x=entry640,r=.96,low=base+.28,high=base+2.63,back=-1.46
+   const left=x-r,right=x+r,shade=[.39,.373,.34]
+   for(const [a,b] of [[0,left],[right,distance]]){
+    face(p(a,.065),p(b,.065),bottom,base+.45,stone,l)
+    face(p(a,.069),p(b,.069),base+.45,e,ivory,l)
+   }
+   panel(x,r,.069,high,e,ivory)
+   panel(x,r,.065,bottom,low,stone)
+   whole(.093,base+2.79,base+2.84,[.42,.36,.246])
+   for(const u of [left,right])face(p(u,.069),p(u,back),low,high,shade,l)
+   solid(p(left,-.69),p(right,-.69),.765,low-.1,low,stone)
+   for(const u of [p(left,.069),p(right,.069),p(right,back),p(left,.069),p(right,back),p(left,back)])point(u,high,shade,.68)
+   panel(x,r,back,low,high,[.238,.221,.202])
+   const door=x+.27
+   opening('door',door/distance,.52,low,low+2.12)
+   panel(door,.56,back+.025,low,low+2.17,[.096,.077,.068])
+   panel(door,.49,back+.048,low,low+2.1,[.185,.139,.112])
+   panel(door,.36,back+.064,low+1.08,low+1.94,[.126,.157,.16])
+   finishOpening()
+   solid(p(left,.29),p(right,.29),.23,bottom,base+.14,stone)
+   for(const u of [5.22,9.76])sash(u,1.42,base+1.1,1.46)
+  }else{
+   whole(.065,bottom,base+.45,stone)
+   whole(.069,base+.45,e,ivory)
+  }
   if(i===1||i===3){
    const ridge=i===1?crossDepth-mainRidge:mainRidge
    gable(0,ridge,distance,mainRise,ivory)
@@ -1667,30 +1694,16 @@ globalThis.KutyHomes=(()=>{
    panel(crossPeak,.396,.025-inset,y+.18,y+1.19,wood)
    panel(crossPeak,.333,.04-inset,y+.25,y+1.12,[.19,.217,.224])
    whole(.093,base+2.79,base+2.84,[.42,.36,.246])
-   sash(3.48,.68,base+1.13,1.48,false,true)
-   for(const x of [5.36,8.13])sash(x,1.48,base+1.13,1.48,true,true)
-   opening('gate',1.46/distance,1.22,base,base+2.54)
-   panel(1.46,1.28,.106,base-.15,base+2.59,wood)
-   for(let j=0;j<13;j++)panel(1.46,1.2,.119,base+.19*j,base+.19*j+.178,[.244,.211,.2])
-   finishOpening()
+   sash(1.35,.74,base+1.13,1.48,false,true)
+   for(const x of [3.33,6.29,9.16])sash(x,1.48,base+1.13,1.48,true,true)
    return true
   }
-  if(i===3)for(const x of [2.2,5.6,10.8])sash(x,1.24,base+1.12,1.4)
   if(i===0){
    const {inset,half,height}=yardDormer,x=distance-crossPeak
    gable(x-half,x,x+half,height,ivory,inset,e+sill(yardDormer,crossDepth-mainRidge))
   }
   if(i===0)for(const x of [2.5,7.96])sash(x,1.3,base+1.1,1.46)
-  if(i===1){
-   const x=distance/2
-   for(const u of [2.2,5.1,10.6,13.4])sash(u,1.32,base+1.14,1.41)
-   opening('door',.5,.54,base+.49,base+2.65)
-   panel(x,.62,.12,base+.48,base+2.72,wood)
-   panel(x,.4,.14,base+1.42,base+2.55,[.22,.25,.26])
-   for(let j=0;j<3;j++)solid(p(x-.87,.35+j*.31),p(x+.87,.35+j*.31),j?.16:.36,bottom,base+.49-.165*j,stone)
-   solid(p(x-1.02,.52),p(x+1.02,.52),.54,base+2.87,base+2.98,tile)
-   finishOpening()
-  }
+  if(i===1)for(const u of [2.2,5.1,10.6,13.4])sash(u,1.32,base+1.14,1.41)
   return true
  }
  // Part 2, 00:45–49. The old cottage sits behind the roadside garage.
@@ -1817,7 +1830,7 @@ globalThis.KutyHomes=(()=>{
   data.pitches[907]=[0,'gable',1]
   data.localFloors[796]=2
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
-    [639,'Частина 2, 00:34. Білий фронтон з горищним вікном. Два трикутні виступи на схилах даху з відступом від карнизів. Висоти й ширину показано орієнтовно.'],
+    [639,'Частина 2, 00:34–00:44. У торці заглиблений вхід і два вікна, вище горищне вікно. З боку дороги лише вікна з жалюзі. Два трикутні виступи на схилах даху з відступом від карнизів. Висоти й ширину показано орієнтовно.'],
     [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
     [326,'Графітовий двосхилий дах. Світлий фронтон з вікном під коником.']])
    data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')

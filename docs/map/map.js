@@ -6,7 +6,7 @@ const kutySurvey={"402":[[174,64,85],[239,215,148],1,"Довга жовта ха
 "529":[[137,133,123],null,null,"Паралельний світліший дах праворуч біля саду, x632."],
 "734":[[133,115,109],null,1,"Довгий двосхилий дах з темним фронтоном над Лугом навпроти заїзду, x610."],
 "623":[[119,104,101],null,null,"Складений дах між видовженим фронтоном і двоповерховим цегляним будинком, x649."],
-"639":[[113,75,81],[191,129,105],1,"Темний дах, цегляний бік і світлий фасад із вулиці."],
+"639":[[86,73,69],[237,234,225],1,"Світла стіна з вікнами до дороги, заглиблений вхід у торці."],
 "735":[[148,119,106],null,null,"Невеликий дах за високим деревом у кінці двору до ставочка, x722."],
 "741":[[87,82,78],[176,95,60],null,"Ймовірно, цегляний гараж з односхилим дахом, Частина 2, 00:47."],
 "961":[[143,83,57],[222,212,197],1,"Невисокий черепичний дах із білим торцем біля городу, x717."],
@@ -5209,16 +5209,21 @@ function buildVillage(only=-1,source=false){
    const ox=(b[1]-a[1])/distance,oz=(a[0]-b[0])/distance
    const l=form ? wallLight(ox,oz):[.89,1,.79,.68][i]
    if(continuousRoof&&i===0)continue
+   const at=(t,d)=>{
+    if(!form)return mix(center,mix(a,b,t),1.02)
+    const u=mix(a,b,t);return [u[0]+d*ox,u[1]+d*oz]
+   }
+   // Render the recessed entrance before the generic wall can seal it.
+   if(index===639&&i===3&&form&&!edit&&window.KutyHomes?.panoramaWall){
+    smallFace=false
+    if(KutyHomes.panoramaWall({index,i,at,base,top,bottom,distance,face,solid,link,point,opening,finishOpening,l}))continue
+   }
    smallFace=false // A preceding window must never send the next wall to the detail layer.
    if(!utility&&type===0){
     const tag=abs(b[0]-a[0])>=abs(b[1]-a[1])?1.2:1.3
     for(const [pt,level] of [[a,bottom],[b,bottom],[b,top],[a,bottom],[b,top],[a,top]])
      v.push(pt[0],level,pt[1],walls[0]*l*1.04,walls[1]*l*1.07,walls[2]*l*1.14,tag)
    }else face(a,b,bottom,top,walls,l)
-   const at=(t,d)=>{
-    if(!form)return mix(center,mix(a,b,t),1.02)
-    const u=mix(a,b,t);return [u[0]+d*ox,u[1]+d*oz]
-   }
    // Road survey, follow the original wall directions and manual overrides.
    if(form&&!edit){
     const band=(u,v,h,k,d,c)=>face(at(u,d),at(v,d),base+h,base+k,c,l)
