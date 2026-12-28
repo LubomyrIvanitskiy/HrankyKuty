@@ -11,6 +11,16 @@ function add(root,tag,label,cls){
 function button(root,name,fn,cls){
  const b=add(root,'button',name,cls);b.type='button';b.onclick=fn;return b
 }
+let reports
+function noteFailure(stage,error){
+ if(!reports)reports=Promise.all([connect(),import('./diagnostics.mjs?v=1')]).then(([{D,db,auth},api])=>{
+  const log=api.journal(D,db)
+  return (name,e)=>{if(auth.currentUser&&!auth.currentUser.isAnonymous)return log(name,e)}
+ }).catch(()=>{reports=null})
+ reports.then(log=>log?.(stage,error)).catch(()=>{})
+}
+window.addEventListener('error',e=>{if(e.error)noteFailure('map',{reason:'exception'})})
+window.addEventListener('unhandledrejection',()=>noteFailure('map',{reason:'rejection'}))
 let connection
 function connect(){
  return connection??=(async()=>{
@@ -178,6 +188,7 @@ function preview(row,key,status,trigger){
    ready()
   }catch{
    if(v!==version)return
+   noteFailure('photo',{reason:'decode'})
    replace.textContent='Вибрати фото ще раз'
    progress('Не вдалося відкрити фото. Виберіть його з галереї ще раз або додайте копію JPEG чи PNG. Рік, опис і ракурс збережено.')
   }finally{clearTimeout(timer)}
@@ -211,7 +222,8 @@ function preview(row,key,status,trigger){
     add(frame,'p',publicPhoto?'Фото й опис з’являться в картці будівлі тільки після схвалення редактора.':'Фото й опис надіслано лише редактору. На сайті їх не опублікують.')
     button(frame,'Готово',()=>dlg.close(),'mint')
    }
-  }catch{
+  }catch(e){
+   noteFailure('submit',e)
    msg.textContent='Не вдалося підтвердити надсилання. Перевірте з’єднання і права доступу. Між заявками зачекайте 10 секунд. Ваша копія збережена.'
   }finally{busy=false;picker.disabled=back.disabled=consent.disabled=false;ready()}
  }

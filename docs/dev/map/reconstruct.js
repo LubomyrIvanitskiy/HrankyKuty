@@ -1,5 +1,6 @@
+import {journal,watchFailures,stages,reasons,statuses} from './diagnostics.mjs?v=1'
 import {firebaseConfig} from '../dialect/community-config.js'
-import {pack,upload} from './transfer.mjs?v=3'
+import {pack,upload,driveMessage} from './transfer.mjs?v=4'
 import {inboxId,unpack} from '../suggest/letter.js'
 
 // Private photos are ordinary editor letters. The family publisher excludes
@@ -14,8 +15,71 @@ async function decodeRequest(row,D){
 }
 const el=id=>document.getElementById(id)
 const login=el('login'),refresh=el('refresh'),note=el('note'),list=el('list')
+const panel=el('diagnostics'),events=el('events'),logStatus=el('logStatus')
+const labels={drive:'Google Диск',driveAuth:'Вхід на Диск',queue:'Черга',attachment:'Вкладення',share:'Передача',photo:'Обробка фото',submit:'Надсилання',map:'Карта',editor:'Редактор',check:'Перевірка'}
+let reporter,editor,revision=0
+function report(stage,error){
+ if(!editor||!reporter)return
+ const token=revision
+ reporter(stage,error).then(result=>{
+  if(token!==revision)return
+  if(result==='local')logStatus.textContent='Запис у Firestore не підтверджено. Перевірте доступ до журналу.'
+  if(result==='saved'&&panel.open)el('refreshErrors').click()
+ })
+}
+watchFailures(stage=>report('editor',{reason:stage}))
+function setupLog(D,db){
+ reporter=journal(D,db)
+ async function refreshLog(){
+  if(!editor||!panel.open)return
+  const token=++revision
+  logStatus.textContent='Читаємо журнал…'
+  events.replaceChildren();el('ruleHelp').hidden=true
+  try{
+   const snap=await D.getDocsFromServer(D.query(D.collection(db,'devDiagnostics'),D.orderBy('at','desc'),D.limit(25)))
+   if(token!==revision)return
+   for(const doc of snap.docs){
+    const {at,stage,http,reason}=doc.data()
+    const date=at?.toDate?.()
+    if(!date||!stages.includes(stage)||!reasons.includes(reason)||!statuses.includes(http))continue
+    const li=add(events,'li')
+    add(li,'strong',labels[stage]+(http?' · HTTP '+http:'')+' · '+reason)
+    add(li,'div',date.toLocaleString('uk-UA',{timeZone:'Europe/Kyiv'}))
+   }
+   logStatus.textContent=events.children.length?'Оновлено з Firestore':'Журнал доступний. Записів ще немає.'
+  }catch(e){
+   if(token!==revision)return
+   const denied=e.code==='permission-denied'
+   el('ruleHelp').hidden=!denied
+   logStatus.textContent=denied?'Firestore не дозволив читання. Перевірте правила журналу.':'Не вдалося прочитати журнал. Перевірте з’єднання.'
+  }
+ }
+ panel.ontoggle=refreshLog
+ el('refreshErrors').onclick=refreshLog
+ el('testErrors').onclick=async e=>{
+  if(!editor)return
+  const token=revision,b=e.currentTarget
+  b.disabled=true;logStatus.textContent='Перевіряємо запис…'
+  const result=await reporter('check',{reason:'test'})
+  b.disabled=false
+  if(token!==revision)return
+  if(result==='saved')await refreshLog()
+  else logStatus.textContent=result==='recent'?'Перевірка вже була протягом останньої хвилини.':'Запис не підтверджено. Перевірте правила журналу та з’єднання.'
+ }
+ el('copyRules').onclick=async()=>{
+  try{
+   const res=await fetch('./diagnostics.rules.txt',{cache:'no-store'})
+   const text=await res.text()
+   if(!res.ok||!text.includes('match /devDiagnostics/{id}'))throw Error()
+   await navigator.clipboard.writeText(text)
+   logStatus.textContent='Блок правил скопійовано.'
+  }catch{logStatus.textContent='Відкрийте блок і скопіюйте його вручну.'}
+ }
+}
 let generation=0,controller
 function clear(){
+ editor=false;revision++;panel.hidden=true;panel.open=false;events.replaceChildren();logStatus.textContent=''
+ el('ruleHelp').hidden=true
  generation++
  controller?.abort()
  controller=new AbortController()
@@ -76,6 +140,29 @@ function render(row,id,ctx){
  const other=add(panel,'details')
  add(other,'summary','Інші способи передачі')
  const manual=add(other,'div')
+ add(other,'p','На телефоні виберіть «Диск» у меню передачі й натисніть «Зберегти». Також можна завантажити JPEG і прикріпити його в чаті.')
+ const logKey=key+'.lastError'
+ const log=add(panel,'details')
+ add(log,'summary','Остання помилка на цьому пристрої')
+ const info=add(log,'code')
+ const copyLog=button(log,'Скопіювати діагностику',async()=>{
+  try{await navigator.clipboard.writeText(info.textContent);copyLog.textContent='Скопійовано'}
+  catch{info.focus();const range=document.createRange();range.selectNodeContents(info);window.getSelection()?.removeAllRanges();window.getSelection()?.addRange(range)}
+ })
+ log.hidden=true
+ try{
+  const last=localStorage.getItem(logKey)
+  if(last){info.textContent=last;log.hidden=false}
+ }catch{}
+ function recordFailure(e,started){
+  report(started?'drive':'driveAuth',e)
+  const tag=started?e.reason:e.code
+  const reason=typeof tag==='string'&&/^(auth\/)?[a-zA-Z0-9_-]{1,64}$/.test(tag)?tag:'unknown'
+  const http=Number.isInteger(e.status)&&e.status>0?' HTTP '+e.status:''
+  info.textContent=new Date().toISOString()+' · '+(started?'Drive upload':'Google login')+http+' · '+reason
+  copyLog.textContent='Скопіювати діагностику';log.hidden=false
+  try{localStorage.setItem(logKey,info.textContent)}catch{}
+ }
  const result=add(panel,'div')
  const cancel=button(panel,'Скасувати',cancelTransfer)
  function cancelTransfer(){
@@ -111,6 +198,8 @@ function render(row,id,ctx){
    }
   }
   if(saved){
+   log.hidden=true
+   try{localStorage.removeItem(logKey)}catch{}
    heading.textContent='✓ Копію збережено'
    toggle.hidden=actions.hidden=check.hidden=other.hidden=cancel.hidden=intro.hidden=true
    panel.hidden=false
@@ -118,6 +207,7 @@ function render(row,id,ctx){
    try{localStorage.setItem(key,JSON.stringify({code,saved:true}))}catch{}
   }
  }
+ let reconsent=false
  const drive=button(actions,'Зберегти на Google Диску',async()=>{
   if(!current()||!ok.checked)return
   ready(true);drive.textContent='Зберігаємо…';other.open=false
@@ -126,6 +216,7 @@ function render(row,id,ctx){
   try{
    const provider=new A.GoogleAuthProvider()
    provider.addScope('https://www.googleapis.com/auth/drive.file')
+   if(reconsent)provider.setCustomParameters({prompt:'consent'})
    const response=await A.reauthenticateWithPopup(user,provider)
    if(!current()||response.user.uid!==user.uid)return
    const token=A.GoogleAuthProvider.credentialFromResult(response)?.accessToken
@@ -135,12 +226,20 @@ function render(row,id,ctx){
    if(current())showCode(true)
   }catch(e){
    if(current()){
+    recordFailure(e,started)
     drive.textContent='Повторити збереження'
-    status.textContent=started?'Немає підтвердження. Спершу перевірте, чи є на Диску '+file.name+'. Якщо файл є, надішліть його код у чат.':
+    reconsent=['ACCESS_TOKEN_SCOPE_INSUFFICIENT','insufficientPermissions'].includes(e.reason)
+    status.textContent=started?driveMessage(e,file.name):
      e.code==='auth/popup-closed-by-user'?'Вхід скасовано. Файл не надіслано.':
      e.code==='auth/popup-blocked'?'Браузер заблокував вікно входу. Відкрийте сторінку в Chrome або скористайтеся іншим способом.':
      'Не вдалося отримати доступ до Диска. Виберіть інший спосіб нижче.'
+    if(['SERVICE_DISABLED','accessNotConfigured'].includes(e.reason)){
+     const a=add(status,'a','Відкрити Google Drive API у Google Cloud')
+     a.href='https://console.cloud.google.com/apis/library/drive.googleapis.com?project=hrankykuty'
+     a.target='_blank';a.rel='noopener noreferrer';a.style.display='block'
+    }
     other.open=true
+    status.scrollIntoView({block:'nearest'})
    }
   }finally{if(!actions.hidden)ready()}
  },'primary')
@@ -151,7 +250,7 @@ function render(row,id,ctx){
    if(!current())return
    status.textContent='Переконайтеся, що файл '+file.name+' збережений на вашому Google Диску. Потім надішліть код.'
    showCode(false)
-  }catch{status.textContent='Передачу не підтверджено.'}finally{ready()}
+  }catch(e){if(current())report('share',e);status.textContent='Передачу не підтверджено.'}finally{ready()}
  })
  button(manual,'Завантажити JPEG',()=>{
   if(!ok.checked||!current())return
@@ -168,6 +267,7 @@ function render(row,id,ctx){
 async function init(){
  const [F,A,D]=await Promise.all(['app','auth','firestore'].map(name=>import('https://www.gstatic.com/firebasejs/12.6.0/firebase-'+name+'.js')))
  const app=F.initializeApp(firebaseConfig),auth=A.getAuth(app),db=D.getFirestore(app)
+ setupLog(D,db)
  login.onclick=async()=>{
   login.disabled=true
   try{
@@ -187,6 +287,7 @@ async function init(){
    const admin=await D.getDocFromServer(D.doc(db,'dictionaryAdmins',user.uid))
    if(epoch!==generation)return
    if(!admin.exists()){note.textContent='Цей обліковий запис не має прав редактора.';return}
+   editor=true;panel.hidden=false
    refresh.hidden=false
    note.textContent='Завантажуємо заявки…'
    const snap=await D.getDocsFromServer(D.query(D.collection(db,'familyRequests'),D.where('status','==','pending')))
@@ -198,11 +299,11 @@ async function init(){
      const data=await decodeRequest(row,D)
      if(epoch!==generation)return
      render(data,id,{auth,A,user,epoch,signal})
-    }catch{if(epoch===generation)add(list,'p','Не вдалося відкрити вкладення однієї із заявок.')}
+    }catch{if(epoch===generation)report('attachment',{reason:'decode'});if(epoch===generation)add(list,'p','Не вдалося відкрити вкладення однієї із заявок.')}
    }
    if(epoch!==generation)return
    note.textContent=rows.length?'Фото на розгляді · '+rows.length:'Нових фото для реконструкції немає.'
-  }catch{if(epoch===generation)note.textContent='Не вдалося відкрити чергу. Перевірте доступ редактора й з’єднання.'}
+  }catch(e){if(epoch===generation)report('queue',e);if(epoch===generation)note.textContent='Не вдалося відкрити чергу. Перевірте доступ редактора й з’єднання.'}
  }
  refresh.onclick=()=>load(auth.currentUser)
  A.onAuthStateChanged(auth,load)

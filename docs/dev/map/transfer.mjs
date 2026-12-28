@@ -28,16 +28,61 @@ export function pack(row,code){
  return new File([jpeg.slice(0,offset),Uint8Array.of(255,254,length>>>8,length&255),bytes,jpeg.slice(offset)],
   'HK-'+code+'.jpg',{type:'image/jpeg'})
 }
+// Keep only the status and a short machine-readable reason. Never display or
+// persist API responses, OAuth credentials, request bodies or account details.
+function driveError(status,reason){
+ return Object.assign(Error('drive'),{status,reason})
+}
+export function driveMessage(error,name){
+ const {status,reason}=error
+ const check='Перевірте на Диску '+name+' перед повторною спробою.'
+ if(reason==='receipt')return 'Google відповів без підтвердження файлу. '+check
+ if(reason==='network')return 'Браузер не отримав відповіді від Google Диска. '+check
+ if(reason==='timeout')return 'Google Диск не відповів за хвилину. '+check
+ if(!status)return 'Не вдалося підготувати запит до Google Диска. Спробуйте через меню телефона.'
+ const code=' ('+status+(reason?' · '+reason:'')+')'
+ let text
+ if(['SERVICE_DISABLED','accessNotConfigured'].includes(reason))
+  text='У проєкті сайту вимкнено Google Drive API. Його має ввімкнути адміністратор.'
+ else if(reason==='storageQuotaExceeded')text='На Google Диску бракує місця.'
+ else if(status===401)text='Google не прийняв авторизацію. Увійдіть у редактор знову.'
+ else if(['ACCESS_TOKEN_SCOPE_INSUFFICIENT','insufficientPermissions'].includes(reason))
+  text='Google не надав дозволу створювати файли. Повторіть вхід і надайте доступ до Диска.'
+ else if(status===429||['rateLimitExceeded','userRateLimitExceeded'].includes(reason))
+  text='Google обмежив частоту запитів. Спробуйте пізніше.'
+ else if(status===403)text='Google відхилив доступ до Диска.'
+ else if(status>=500)text='Помилка сервісу Google. '+check
+ else text='Google Диск відхилив запит на збереження.'
+ return text+code
+}
 export async function upload(file,token,signal){
  const boundary='hranky_'+crypto.randomUUID()
  const body=new Blob(['--'+boundary+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',
   JSON.stringify({name:file.name,mimeType:file.type}),'\r\n--'+boundary+'\r\nContent-Type: image/jpeg\r\n\r\n',
   file,'\r\n--'+boundary+'--\r\n'])
- const res=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink',{
-  method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body,
-  signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'})
- if(!res.ok)throw Error('drive')
- const result=await res.json()
- if(result.name!==file.name||!result.id)throw Error('receipt')
- return result.id
+ const controller=new AbortController()
+ const cancel=()=>controller.abort()
+ if(signal?.aborted)cancel()
+ signal?.addEventListener('abort',cancel,{once:true})
+ const timer=setTimeout(cancel,60000)
+ try{
+  const res=await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name',{
+   method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'multipart/related; boundary='+boundary},body,
+   signal:controller.signal,redirect:'error',credentials:'omit',referrerPolicy:'no-referrer'})
+  const result=await res.json().catch(()=>null)
+  if(!res.ok){
+   const e=result?.error
+   const reason=[e?.details?.find?.(d=>d?.reason)?.reason,e?.errors?.[0]?.reason,e?.status]
+    .find(v=>typeof v==='string'&&/^[A-Za-z][A-Za-z0-9_]{1,63}$/.test(v))
+   throw driveError(res.status,reason||'')
+  }
+  if(result?.name!==file.name||!result.id)throw driveError(0,'receipt')
+  return result.id
+ }catch(e){
+  if(signal?.aborted||e.message==='drive')throw e
+  throw driveError(0,controller.signal.aborted?'timeout':'network')
+ }finally{
+  clearTimeout(timer)
+  signal?.removeEventListener('abort',cancel)
+ }
 }
