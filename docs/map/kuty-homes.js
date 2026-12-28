@@ -2310,7 +2310,7 @@ globalThis.KutyHomes=(()=>{
   eastData(data)
  }
  // Courtyard doors, in footprint order. Side door positions estimated from the drive.
- const courtDoors={654:[1,.85],280:[2,.18],957:[2,.5]}
+ const courtDoors={307:[3,.29],654:[1,.85],280:[2,.18],957:[2,.5]}
  function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
   const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
   const p=(x,d)=>at(t+x/distance,d)
@@ -2563,7 +2563,55 @@ globalThis.KutyHomes=(()=>{
   }
   return true
  }
+ // Haiova 308, part 3, 00:19–23. The street faces the raised cellar.
+ function brick308({i,at,distance,base,bottom,face,solid,ground,opening,finishOpening,l}){
+  const lime=[.86,.791,.679],block=[.635,.599,.553],glass=[.255,.288,.306],wood=[.32,.236,.19]
+  const band=(a,b,d,h,k,col)=>face(at(a,d),at(b,d),base+h,base+k,col,l)
+  const panel=(t,r,d,h,k,col)=>band(t-r/distance,t+r/distance,d,h,k,col)
+  face(at(0,.047),at(1,.047),bottom,base+1.53,block,l)
+  for(let j=-3;j<5;j++){
+   const h=j*.3
+   band(0,1,.051,h,h+.014,[.53,.51,.48])
+   for(let x=j%2?.38:.76;x<distance;x+=.76)panel(x/distance,.007,.052,h,h+.3,[.55,.52,.49])
+  }
+  for(let n=0;n<27;n++)band(0,1,.016,1.63+n*.1,1.639+n*.1,[.72,.491,.382])
+  for(const h of [1.49,1.69,3.88,4.27])band(0,1,.059,h,h+.076,lime)
+  for(const t of [.012,.988])panel(t,.087,.065,1.52,4.36,lime)
+  for(const t of [[.24,.76],[.23,.69],[.3,.69],[.69]][i]){
+   opening('window',t,.73,base+2.03,base+3.72)
+   panel(t,.79,.078,1.96,3.79,lime)
+   panel(t,.73,.09,2.01,3.74,white)
+   panel(t,.655,.102,2.09,3.66,glass)
+   for(const dx of [-.224,.224])panel(t+dx/distance,.032,.115,2.08,3.68,white)
+   panel(t,.68,.119,3.23,3.3,white)
+   solid(at(t-.85/distance,.141),at(t+.85/distance,.141),.091,base+1.92,base+2.01,white)
+   finishOpening()
+  }
+  if(i===0){
+   const h=ground(at(.54,.15))-base-.08
+   opening('door',.54,.46,base+h,base+1.38)
+   panel(.54,.5,.077,h,1.43,iron)
+   panel(.54,.433,.09,h,1.34,wood)
+   for(let n=-3;n<=3;n++)panel(.54+n*.11/distance,.007,.102,h,1.34,[.233,.178,.135])
+   finishOpening()
+  }
+  if(i===3){
+   const t=courtDoors[307][1],foot=ground(at(t,2.2))-base
+   opening('door',t,.5,base+1.53,base+3.65)
+   panel(t,.56,.085,1.53,3.72,lime)
+   panel(t,.49,.105,1.53,3.65,wood)
+   panel(t,.36,.12,2.66,3.51,glass)
+   finishOpening()
+   const n=Math.max(1,Math.ceil((1.53-foot)/.18))
+   for(let j=0;j<n;j++){
+    const d=.42+(n-j-1)*.27
+    solid(at(t-.69/distance,d),at(t+.69/distance,d),.42,bottom,base+foot+(1.53-foot)*(j+1)/n,block)
+   }
+  }
+  return true
+ }
  function panoramaWall(ctx){
+  if(ctx.index===307)return brick308(ctx)
   if(ctx.index===654)return garage655(ctx)
   if(ctx.index===845&&ctx.i===0)return fieldPorch(ctx)
   if([407,724,573].includes(ctx.index)){
@@ -2677,6 +2725,9 @@ globalThis.KutyHomes=(()=>{
     courts.offsets[index]=t
    }
   }
+  const walk308=courts?.pads?.[courts.footways?.[307]]
+  if(walk308)walk308[2]=yardStrip([[399.8,-195.38,1.24],[400.96,-192.27,1.22],[401.3,-188.6,1.14],[402.34,-185.72,1.12]])
+  if(walk308)courts.pads.push([3,0,yardStrip([[400.96,-192.27,1.18],[396.12,-186.9,1.16],[395.65,-184.52,1.12],[396.91,-176.42,1.12],[398.08,-176.68,1.12]])])
   const fieldWalk=courts?.pads?.[courts.footways?.[845]]
   if(fieldWalk)fieldWalk[2]=yardStrip([[401.5,-129.5,2.14],[401.46,-131.7,4.2],[400.03,-133.52,3.3],[398.65,-135.24,2.65],[398.65,-137.75,2.44],[397.24,-141.28,2.28],[397.34,-142.98,1.82]])
   stripedAccess(courts)
