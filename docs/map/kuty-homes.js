@@ -2461,7 +2461,18 @@ globalThis.KutyHomes=(()=>{
     }
     return true
    }
-   // The street gable is blank. Side openings are estimated from the aerial view.
+   // Part 3, 00:21. Additional timber entrance facing the gate, beside the drive.
+   if(index===573&&i===0){
+    const t=.8
+    opening('door',t,.52,base,base+2.15)
+    band(t,.59,.082,-.14,2.23,[.24,.15,.105])
+    band(t,.52,.106,-.08,2.15,[.34,.19,.12])
+    for(let j=-3;j<=3;j++)band(t+j*.146/distance,.069,.12,-.04,2.11,[.44,.264,.162])
+    band(t-.35/distance,.082,.145,.98,1.028,[.76,.69,.52])
+    band(t,.58,.15,-.09,.06,stone)
+    finishOpening()
+    return true
+   }
    if(i===1){
     const t=index===724?.62:.54
     opening('door',t,.51,base,base+2.14)
