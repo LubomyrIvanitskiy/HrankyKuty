@@ -10475,7 +10475,8 @@ localViews['#event-church']=localViews['#church']
 localViews['#event-school']=localViews['#school']
 function houseView(){
  const key=window.location.hash
- return /^#(?:haiova|shkilna)-\d+$/.test(key)?localViews[key]:undefined
+ // Keep the shared lane camera fixed during startup and on hash changes.
+ return (key==='#haiova-lane882'||/^#(?:haiova|shkilna)-\d+$/.test(key))?localViews[key]:undefined
 }
 function localView(){return houseView()||localViews[location.hash]}
 let brickView=false,serial=0
