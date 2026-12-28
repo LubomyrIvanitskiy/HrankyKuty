@@ -666,6 +666,24 @@ float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
 uniform float atlasMix,plainTerrain;
 ${HouseGeometry.coatShader}
+// Use metres on the surface so marks stay fixed as the camera moves.
+vec3 weatherFinish(vec3 base,vec2 q,float amount){
+ if(amount<=0.)return base;
+ float wash=texture2D(grain,q/91.).r-.5;
+ float drip=texture2D(grain,q*vec2(.091,.009)).g-.5;
+ float chips=texture2D(grain,q/6.).a-.5;
+ float stain=smoothstep(.13,.43,drip*.62-wash*.75+chips*.24);
+ float wear=smoothstep(.25,.52,wash+.54*chips);
+ vec3 faded=mix(base,vec3(.69,.65,.58),.18*wear);
+ return mix(base,faded*(1.+.17*wash+.09*chips-.18*stain),amount);
+}
+float lineVisibility(float cycles,float distanceToEye){
+#ifdef HAS_DERIVATIVES
+ return 1.-smoothstep(.13,.46,fwidth(cycles));
+#else
+ return 1.-smoothstep(6.,24.,distanceToEye);
+#endif
+}
 vec3 drapeScan(vec3 groundColor){
  if(atlasMix<=0.)return groundColor;
  vec2 localXZ=ray.xz+district.xy;
@@ -716,7 +734,15 @@ void renderVillage(){
   if(objects==2.25){gl_FragColor=vec4(texture2D(photo0,color.rg).rgb*color.b,1.);return;}
   if(color.a<-.4795&&color.a>-.4805){
    float distanceToEye=length(ray);
-   vec3 painted=houseSurface(finishUV,floor(color.b+.5),color.rg);
+   float coat=floor(color.b+.5);
+   vec3 painted=houseSurface(finishUV,coat,color.rg);
+   if(coat==5.||coat==9.){
+    float ribs=lineVisibility(color.r*(coat==5.?6.67:5.),distanceToEye);
+    painted=mix(finishUV*.99,painted,.64*ribs);
+   }else if(coat==6.||coat==10.){
+    float tiles=min(lineVisibility(color.r*4.6,distanceToEye),lineVisibility(color.g*3.15,distanceToEye));
+    painted=mix(finishUV*.96,painted,tiles);
+   }
    if(pastPass>.5&&abs(color.b-1.)<.1){
     // Filter thin straw fibres at a distance while keeping the courses legible.
     float bundles=texture2D(grain,color.rg*vec2(.14,.008)).g;
@@ -724,7 +750,8 @@ void renderVillage(){
     vec3 straw=finishUV*(.84+.31*bundles-.14*lip);
     painted=mix(painted,straw,smoothstep(1.,9.,distanceToEye));
    }
-   painted=mix(painted,finishUV,smoothstep(24.,105.,distanceToEye));
+   painted=mix(painted,finishUV,smoothstep(14.,60.,distanceToEye));
+   if(coat>1.&&coat!=21.)painted=weatherFinish(painted,color.rg,.78*(1.-smoothstep(18.,72.,distanceToEye)));
    gl_FragColor=vec4(mix(painted,vec3(.76,.81,.81),1.-exp(-distanceToEye*.00048)),1.);return;
   }
   if(pastPass>.5&&color.a< -10.){
@@ -916,7 +943,8 @@ if(finishKind<-.9){
    float shine=pow(max(0.,dot(reflected,normalize(lightDir))),34.);
    vec2 seams=abs(fract(sheet+.5)-.5);
    float seam=1.-smoothstep(.009,.035,min(seams.x,seams.y*1.7));
-   tint+=vec3(.68,.63,.53)*shine+.09*max(0.,-n.x);
+   seam*=min(lineVisibility(sheet.x,length(ray)),lineVisibility(sheet.y,length(ray)));
+   tint=mix(vec3(.48,.53,.57),tint,.55)+vec3(.08,.075,.065)*shine+.035*max(0.,-n.x);
    gl_FragColor=vec4(tint*(1.+closeMetal*(.14*panel+.12*grainVal-.43*seam)),1.);return;
   }
   if(objects>1.5&&color.a>2.5){
@@ -978,6 +1006,10 @@ if(finishKind<-.9){
    float weight=1.-smoothstep(28.,180.,length(ray));
    vec2 uv=ray.xz+groundUV;
    if(color.a>.76)uv+=vec2(.64,.84)*(ray.y+district.z);
+   if(color.a>1.16&&color.a<1.42){
+    vec3 pos=ray+vec3(district.x,district.z,district.y);
+    shade=weatherFinish(shade,vec2(color.a<1.26?pos.x:pos.z,pos.y),1.-smoothstep(22.,88.,length(ray)));
+   }
    float grit=texture2D(grain,uv/17.).a-.5;
    shade*=1.+grit*.058*weight;
    if(color.a>.48&&color.a<.6&&weight>.01){
@@ -990,6 +1022,19 @@ if(finishKind<-.9){
     vec3 verge=vec3(.49,.421,.305)+gritMap.b*.16;
     shade=mix(shade,mix(pavement,verge,rough),weight*.83);
 #endif
+    // Sparse worn asphalt with irregular broken edges and a pale lip.
+    if(rough<.5&&length(ray)<65.){
+     vec2 cell=roadP/4.7;
+     vec2 id=floor(cell);
+     float seed=surfaceHash(id);
+     vec2 center=.24+.52*vec2(surfaceHash(id+17.),surfaceHash(id-8.));
+     vec2 delta=(fract(cell)-center)*vec2(4.7,7.6);
+     float edge=length(delta)-(.19+.28*seed)+.32*patchN+.11*gritMap.r;
+     float pit=1.-smoothstep(-.08,.03,edge);
+     float lip=1.-smoothstep(.01,.085,abs(edge-.035));
+     float decay=smoothstep(.64,.87,seed)*(1.-smoothstep(16.,65.,length(ray)));
+     shade*=1.+decay*(.17*lip-pit*(.38+.32*gritMap.g));
+    }
     shade*=1.+weight*(.24*patchN+mix(.24*gritMap.a+.22*gritMap.g,.93*gritMap.g+.37*gritMap.b,rough));
    }
    if(finishUV.x>=0.)shade*=1.-.28*(1.-smoothstep(.01,.09,fract(finishUV.x/.145)))*(1.-smoothstep(8.,23.,length(ray)));
@@ -997,12 +1042,16 @@ if(finishKind<-.9){
     vec3 n=vec3(finishUV.y,sqrt(max(.001,1.-dot(finishUV.yz,finishUV.yz))),finishUV.z);
     vec3 viewDir=normalize(ray),r=reflect(viewDir,n);
     float tin=1.-smoothstep(.055,.18,max(max(shade.r,shade.g),shade.b)-min(min(shade.r,shade.g),shade.b));
-    float fresnel=.055+.19*pow(1.-clamp(dot(n,-viewDir),0.,1.),5.);
+    float fresnel=.018+.055*pow(1.-clamp(dot(n,-viewDir),0.,1.),5.);
     shade=mix(shade,skyRadiance(r),weight*tin*fresnel);
-    shade+=weight*tin*.13*pow(max(0.,dot(r,normalize(lightDir))),36.);
+    shade+=weight*tin*.018*pow(max(0.,dot(r,normalize(lightDir))),12.);
+    shade=weatherFinish(shade,ray.xz+district.xy,.64*(1.-smoothstep(25.,85.,length(ray))));
     shade*=1.+nostalgia*(grit*.1-.034);
    }
-   if(color.a>1.6)shade*=1.-.14*weight*smoothstep(.8,.98,fract((ray.y+district.z)*3.));
+   if(color.a>1.6){
+    float course=(ray.y+district.z)*3.;
+    shade*=1.-.095*weight*lineVisibility(course,length(ray))*smoothstep(.8,.98,fract(course));
+   }
   }
   gl_FragColor=vec4(shade,1.);return;
  }
