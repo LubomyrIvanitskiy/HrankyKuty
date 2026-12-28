@@ -899,11 +899,23 @@ globalThis.KutyHomes=(()=>{
   data.observations[464]=[data.observations[464],'Один поверх під червоним дахом, вхід по центру під мансардним балконом. Форма ґанку орієнтовна.'].filter(Boolean).join(' • ')
   data.localFloors[386]=1
   data.observations[386]=[data.observations[386],'Один поверх і мансарда. Півкруглий ґанок із балконом над входом.'].filter(Boolean).join(' • ')
-  // Bring the existing ridge to the street edge. Preserve the rear wings.
+  // 39170, 40 m / 424 px. Keep the courtyard and the street house
+  // on their surveyed outlines. Only the rear roof spans both gables.
   const wing=data.wings[551]
   if(wing?.[0]===10&&wing[1].length===18){
-   const [a,b]=wing[1]
-   wing[1][14]=[(a[0]+b[0])/2,(a[1]+b[1])/2,5.098]
+   const [,nodes,faces]=wing,[a,b]=nodes
+   nodes[14]=[(a[0]+b[0])/2,(a[1]+b[1])/2,5.098]
+   const {pos}=frame(nodes[4],nodes[5],0)
+   const node=(x,z,h)=>[...pos(x,z),h]
+   nodes[13]=node(-3,1.88,3.014)
+   nodes[16]=node(-6.02,3.56,5.72)
+   nodes[17]=nodes[5].map((x,i)=>i===2?5.72:(x+nodes[6][i])/2)
+   nodes.push(node(-6.03,0,0))
+   // Valleys either side of the narrow left return. Wall end triangles
+   // are finished in plaster below, separately from the grey roof.
+   const middle=faces.indexOf(16)
+   faces.splice(middle,27, 4,5,17, 4,17,13, 13,17,16, 13,16,18,
+    16,17,6, 16,6,7, 18,8,12, 18,12,13)
   }
   data.observations[422]+=' • Збільшення панорами Гайової. Гараж у цоколі ліворуч, окремий заїзд праворуч підтверджено.'
  }
@@ -944,6 +956,42 @@ globalThis.KutyHomes=(()=>{
     solid(at(t-r,d),at(t+r,d),(front-back)/2,low,y-j*rise,concrete)
    }
    finishOpening()
+   return true
+  }
+  // Part 2, 00:18.55–00:19.10. The rear range has a wide dormer
+  // over the left bay and a dark vehicle opening to its right.
+  if(index===551&&(i===5||i===7)){
+   const end=i===5?1:0,start=end?0:7.12/distance
+   for(const t of [start,(start+end)/2,end])
+    point(at(t,0),top+.05+(t===start||t===end?0:5.72*.62),[.82,.801,.749],l)
+   return true
+  }
+  if(index===551&&i===4){
+   const panel=(x,w,d,y,k,c)=>face(at((x-w)/distance,d),at((x+w)/distance,d),y,k,c,l)
+   const frameColor=[.79,.784,.75],dark=[.18,.164,.16],glass=[.19,.233,.265]
+   const floor=ground(at(.54,.1))
+   panel(distance/2,distance/2,.045,floor-.16,top,[.56,.515,.47])
+   opening('gate',.54,1.94,floor,floor+2.79)
+   panel(.54*distance,2.06,.07,floor-.05,floor+2.91,dark)
+   panel(.54*distance,1.94,.09,floor-.05,floor+2.79,[.125,.115,.127])
+   panel(.54*distance,.035,.115,floor,floor+2.79,[.345,.32,.29])
+   finishOpening()
+   const x=1.63,r=1.54,y=top+2.52
+   panel(x,r,-.56,top+.52,y,frameColor)
+   for(let j=-1;j<=1;j++){
+    const u=x+j*.89
+    opening('window',u/distance,.397,top+.9,y-.18)
+    panel(u,.397,-.52,top+.9,y-.18,glass)
+    finishOpening()
+   }
+   const atX=(u,d)=>at(u/distance,d)
+   for(const side of [-1,1]){
+    const u=x+side*r
+    for(const [d,h] of [[-.56,top+.52],[-.56,y],[-2.85,y+.29]])
+     point(atX(u,d),h,frameColor,.78)
+   }
+   for(const [s,d] of [[-1,-.32],[1,-.32],[1,-2.94],[-1,-.32],[1,-2.94],[-1,-2.94]])
+    point(atX(x+s*1.74,d),y+.06+(-d-.32)*.114,roof,.86)
    return true
   }
   const garage=index===422&&i===3||index===891&&i===3

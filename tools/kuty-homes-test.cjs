@@ -501,3 +501,21 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.ok(pts[4][0]-pts[5][0]>9 && Math.abs(pts[4][1]-pts[5][1])<1)
  assert.equal(KutyHomes.panoramaWall({index:902,i:2,opening(){assert.fail('blank west wall')}}),true)
 }
+// 39170 and Part 2, 00:19. Keep the footprint, span the rear wing.
+{
+ const wing=[10,[[215.9,-147.5,0],[225.8,-149.8,0],[228.7,-138.3,0],[222.1,-136.8,0],[223.4,-131.5,0],[234.8,-134.2,0],[236.5,-127.2,0],[219.2,-123.2,0],[216.2,-135.7,0],[218.6,-136.2,0],[220.162,-137.276,1.769],[220.546,-135.689,1.774],[219.493,-134.836,3],[220.829,-129.327,3.014],[221.464,-146.149,5.098],[223.053,-139.679,5.139],[225.259,-128.268,7.075],[228.743,-129.084,7.093]],[1,14,0,15,14,1,15,1,2,10,15,2,10,2,3,11,10,3,11,3,4,11,4,13,11,13,12,16,13,4,16,4,5,16,5,17,6,17,5,16,17,6,16,6,7,13,16,7,13,7,8,13,8,12,11,12,8,11,8,9,10,11,9,10,9,0,10,0,14,10,14,15]]
+ const data={forms:{},roofRGB:{},pitches:{},localFloors:{},wings:{551:wing},observations:{402:''}}
+ const original=JSON.stringify(wing[1].slice(0,10))
+ KutyHomes.panorama(data)
+ const [,nodes,faces]=wing
+ assert.equal(JSON.stringify(nodes.slice(0,10)),original)
+ assert.ok(gap(nodes[16],nodes[17])>17.5)
+ assert.equal(nodes[16][2],nodes[17][2])
+ check(faces.flatMap(i=>[...nodes[i],1,1,1,2]))
+ const openings=[]
+ assert.equal(KutyHomes.panoramaWall({index:551,i:4,base:0,top:3.5,distance:11.7,
+  face(){},point(){},at:(u,d)=>[u,d],ground:()=>0,finishOpening(){},
+  opening:(kind,t)=>openings.push([kind,t])}),true)
+ assert.deepEqual(openings.map(o=>o[0]),['gate','window','window','window'])
+ assert.ok(openings.slice(1).every(o=>o[1]<openings[0][1]))
+}
