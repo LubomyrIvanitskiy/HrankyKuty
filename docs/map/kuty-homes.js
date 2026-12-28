@@ -600,7 +600,54 @@ globalThis.KutyHomes=(()=>{
  const homeCorner=x=>[x,-202.744-(x-456.702)*.045]
  const homeDivider=[[450.909,homeCorner(450.909)[1]],[451.02,-191],[450.83,-179],[451.16,-162.5]]
  const pump=[462.62,-180.48]
+ const coopFence=[homeCorner(461.05),[460.99,-199.39]]
+ const privy=[467.39,-199.16]
+ function coopYard(v,level){
+  // Corrugated return from the gate pier to the street gable.
+  const [a,b]=coopFence
+  const f=frame(a,b,0,v),n=26,span=f.len/n
+  const ground=x=>level(f.pos(x,0))
+  for(let i=0;i<n;i++){
+   const x=i*span,y=ground(x)
+   for(const [u,w,d,e,k] of [[0,.22,0,.024,.76],[.22,.58,.024,.024,1],[.58,.8,.024,0,.9],[.8,1,0,0,.94]]){
+    const p=(t,z,h)=>[x+t*span,y+h,z]
+    f.quad(p(u,d,.04),p(w,e,.04),p(w,e,1.68),p(u,d,1.68),shade([.701,.719,.747],k))
+   }
+   f.box(x+span/2,0,span/2,.057,y-.15,y+.12,stone)
+   f.box(x+span/2,0,span/2,.043,y+1.655,y+1.705,[.48,.504,.522])
+  }
+  for(const x of [f.len/2,f.len-.06])f.box(x,-.038,.042,.042,ground(x),ground(x)+1.69,iron)
+  // Narrow brick privy, facing the fenced strip below the shed.
+  const {box,quad,bar}=frame(privy,[privy[0]+1,privy[1]],level(privy),v)
+  box(0,.73,.69,.76,-.37,.17,stone)
+  box(0,.73,.667,.73,.17,2.36,[.639,.552,.475])
+  for(let j=0;j<26;j++){
+   const h=.17+j*.084
+   for(let k=-3;k<=3;k++){
+    const x=.25*k+(j%2)*.125,left=Math.max(-.67,x),right=Math.min(.67,x+.243)
+    if(right<=left||h<2.1&&left>-.46&&right<.46)continue
+    const c=shade([.663,.372,.254],.93+.096*sin(41*k+17*j))
+    quad([left,h,-.006],[right,h,-.006],[right,h+.077,-.006],[left,h+.077,-.006],c)
+   }
+  }
+  box(0,-.14,.55,.15,-.12,.145,[.56,.54,.49])
+  box(0,-.033,.452,.023,.16,2.115,[.203,.15,.106])
+  for(let i=-3;i<=3;i++)box(i*.114,-.069,.055,.016,.18,2.048,shade([.412,.279,.173],1+.08*cos(i*3)))
+  for(const y of [.46,1.79])box(-.31,-.092,.11,.009,y,y+.043,iron)
+  box(.31,-.112,.06,.024,1.01,1.055,iron)
+  box(0,-.091,.118,.01,1.715,1.84,[.074,.073,.068])
+  for(let j=-1;j<=1;j++)box(0,-.104,.12,.009,1.77+j*.04,1.787+j*.04,[.352,.211,.12])
+  const roof=(x,d,h=0)=>[x,2.55-.125*d+h,d]
+  for(const x of [-.67,.67])quad([x,2.35,0],[x,2.35,1.46],roof(x,1.46),roof(x,0),[.55,.294,.2])
+  box(0,0,.67,.015,2.35,2.55,[.514,.271,.188])
+  quad(roof(-.736,-.17),roof(.736,-.17),roof(.736,1.6),roof(-.736,1.6),[.341,.367,.384])
+  for(let j=-5;j<=5;j++)bar(roof(j*.143,-.17,.01),roof(j*.143,1.6,.01),.014,stone)
+  box(0,-.17,.742,.029,2.51,2.58,iron)
+  box(.47,1.23,.053,.053,2.34,2.882,iron)
+  box(.47,1.23,.09,.09,2.9,2.932,stone)
+ }
  function homeDetails(v,level){
+  coopYard(v,level)
   // Iron cap on the well ring. Keep the pump and handle in the same scale.
   const base=level(pump)+.18
   const {box,quad,bar,tri}=frame(pump,[pump[0]+1,pump[1]],base,v)
@@ -3553,6 +3600,8 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
+  if(Math.abs(x-privy[0])<.81&&z>privy[1]-.18&&z<privy[1]+1.61)return true
+  if(z>=coopFence[0][1]&&z<=coopFence[1][1]&&Math.abs(x-461.02)<.16)return true
   if(hypot(x-pump[0],z-pump[1])<.87)return true
   if(x>450.5&&x<451.5)for(let i=1;i<homeDivider.length;i++){
    const [a,b]=homeDivider[i-1],[c,d]=homeDivider[i]

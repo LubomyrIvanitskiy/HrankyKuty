@@ -48,3 +48,56 @@ edits.set(JSON.stringify(['892','W3vDWcSuzHKoUvl2R5GA','2026-12-28T16:29:57.734Z
   box(9.35,.65,2.51,.649,.895,.909,'#787977')
   plan.parts.push(door)
 })
+
+// №401. Keep the owner's yard door and both windows. The hatch faces the
+// strip of ground between the street gable and the sheet-metal fence.
+edits.set(JSON.stringify(['400','qPnsCJJcAPwtl5NMQdjS','2026-12-28T16:41:06.595Z']),plan=>{
+  // This approval includes four frontage bays in the house mesh. Rotate
+  // around the gate pier onto the road tangent, keeping each cap level.
+  const fence=plan.parts[0].points
+  const angle=Math.atan2(10.5,82.7)-Math.atan2(-.097,2.155)
+  const c=Math.cos(angle),s=Math.sin(angle)
+  // Local frame of the eastern wall (the second plan edge).
+  const span=Math.hypot(.4,9.9),u=-.4/span,v=9.9/span
+  const ax=-5.61*u-3.74*v,ay=-5.61*v+3.74*u
+  const grade=fence[0][2]-.42
+  for(let bay=0;bay<4;bay++){
+    const first=bay*584
+    for(let j=0;j<=16;j++){
+      const start=first+j*32,count=j===16?72:32
+      const offset=grade-(fence[start][2]+(j===16?.32:-.42))
+      for(let k=start;k<start+count;k++){
+        const q=fence[k],x=q[0]-ax,y=q[1]-ay
+        q[0]=ax+c*x+s*y
+        q[1]=ay-s*x+c*y
+        q[2]+=offset
+      }
+    }
+  }
+  const part=HouseGeometry.surface('Дерев’яний трап для курей')
+  const add=HouseGeometry.builder(part)
+  const windowPart=plan.parts[4]
+  const {origin,x:axis,n}=windowPart.mount
+  const p=(x,d,y)=>[origin[0]+axis[0]*x+n[0]*d,origin[1]+axis[1]*x+n[1]*d,y]
+  function board(x,X,d,D,y,Y,t,color){
+    const pts=[p(x,d,y),p(X,d,y),p(X,D,Y),p(x,D,Y)]
+    pts.push(...pts.map(([u,v,h])=>[u,v,h-t]))
+    for(let j=0;j<4;j++){
+      const k=(j+1)%4
+      add([pts[j],pts[k],pts[k+4]],color)
+      add([pts[j],pts[k+4],pts[j+4]],color)
+    }
+    for(const [u,v,w] of [[0,1,2],[0,2,3],[4,6,5],[4,7,6]])add([pts[u],pts[v],pts[w]],color)
+  }
+  const sill=Math.min(...windowPart.points.map(q=>q[2]))
+  // Height of ground at the foot relative to the shed datum on the slope.
+  const start=.207,end=2.84,foot=-1.15
+  const h=d=>sill+(foot-sill)*(d-start)/(end-start)
+  for(const x of [-.18,0,.18])board(x-.088,x+.088,start,end,sill,foot,.048,x?'#ae8053':'#a77749')
+  for(let i=1;i<20;i++){
+    const d=start+(end-start)*i/20
+    board(-.279,.279,d-.023,d+.023,h(d-.023)+.038,h(d+.023)+.038,.046,'#8f633e')
+    for(const x of [-.185,.185])board(x-.009,x+.009,d-.009,d+.009,h(d)+.047,h(d)+.047,.018,'#393531')
+  }
+  plan.parts.push(part)
+})
