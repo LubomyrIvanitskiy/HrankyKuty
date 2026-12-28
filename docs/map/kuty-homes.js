@@ -1047,8 +1047,8 @@ globalThis.KutyHomes=(()=>{
 
  // 39123–24, 38543 (31.5 s). Preserve the surveyed U and both gate posts.
  const yellowFronts=new WeakSet(),yellowGates=new WeakSet()
- // 39160–61. Use the back wall as the axis. The left roof spans the
- // recessed corner. The two lower wings share a diagonal valley.
+ // 39160–61. Use the back wall as the axis. Clip the upper part of the
+ // west gable. The two lower wings share a diagonal valley.
  function yellowRoof(outline,top,v,near,roof,walls){
   const {len,quad,tri,bar,box}=frame(outline[4],outline[3],top+.05,v)
   const house=12.34,returnEnd=16.83,court=24.23,end=(court+len)/2
@@ -1059,25 +1059,27 @@ globalThis.KutyHomes=(()=>{
    const down=([x,y,z])=>[x,y-.14,z]
    quad(a,b,down(b),down(a),shade(roof,.64))
   }
-  const A=p(0,ridge,rise),B=p(house,ridge,rise)
+  const clip=2.36,shoulder=rise*(1-clip/ridge)
+  const A=p(clip,ridge,rise),B=p(house,ridge,rise)
+  const left=p(0,ridge-clip,shoulder),right=p(0,ridge+clip,shoulder)
   for(const d of [0,2*ridge]){
-   const a=p(0,d),b=p(house,d)
-   tile(a,b,B,A,d?1.05:.79)
-   rim(a,b)
+   const a=p(0,d),b=p(house,d),k=d?right:left
+   tile(a,b,B,k,d?1.05:.79)
+   tri(k,B,A,shade(roof,d?1.05:.79),v,2)
+   rim(a,b);rim(a,k)
    for(let j=1;j<23;j++){
     const z=d+(ridge-d)*j/23,y=rise*j/23+.015
-    quad(p(0,z,y),p(house,z,y),p(house,z+.032,y),p(0,z+.032,y),shade(roof,d?.9:.69),near,2)
+    const x=Math.max(0,clip-Math.abs(z-ridge)+.04)
+    quad(p(x,z,y),p(house,z,y),p(house,z+.032,y),p(x,z+.032,y),shade(roof,d?.9:.69),near,2)
    }
   }
-  for(const x of [0,house]){
-   const a=p(x,0),b=p(x,2*ridge),peak=p(x,ridge,rise)
-   tri(a,peak,b,shade(walls,x?.86:.97))
-   rim(a,peak);rim(peak,b)
-  }
+  quad(p(0,0),left,right,p(0,2*ridge),shade(walls,.97))
+  tri(left,A,right,shade(roof,.91),v,2)
+  rim(left,right)
+  const back=p(house,0),front=p(house,2*ridge)
+  tri(back,B,front,shade(walls,.86))
+  rim(back,B);rim(B,front)
   bar(A,B,.076,shade(roof,.83))
-  // Finish the underside above the sheltered corner beside the porch.
-  quad(p(0,12),p(2.59,12),p(2.59,15.12),p(0,15.12),felt)
-  box(.11,-15,.09,.09,-4,0,walls)
   box(6.25,-ridge,.23,.23,rise-.4,rise+.61,stone)
   box(6.25,-ridge,.28,.28,rise+.61,rise+.7,felt)
   const joint=p(end,low,h),valley=p(court,2*low),corner=p(len,0)
@@ -1095,6 +1097,12 @@ globalThis.KutyHomes=(()=>{
   for(const [l,r] of [[start,joint],[joint,apex],[joint,corner]])bar(l,r,.067,shade(roof,.84))
  }
  function yellowData(data){
+  // Close the west corner up to the porch facade. Keep wall indices
+  // stable for the courtyard doors and the path.
+  if(data.forms[402]?.[0]===12){
+   const pts=data.forms[402][1],{pos}=frame(pts[4],pts[3],0)
+   pts[6]=[...pos(0,-15.12),0]
+  }
   data.roofRGB[402]=[177,62,78]
   data.observations[402]+=' • Панорама Гайової. Жовті крила довкола брукованого двору, світлий торець праворуч. Розміри парника орієнтовні.'
  }
@@ -1179,9 +1187,10 @@ globalThis.KutyHomes=(()=>{
  }
  function yellowWall({index,i,at,face,base,top,solid,ground,detail,l,bottom,distance,post,point,link,roof,walls,opening,finishOpening}){
   if(index!==402)return
+  if(i===6)return true
   if(i===7){
    // 39138. Enclosed porch projecting from the left wing. Keep the
-   // courtyard entrance on wall 9 and the original wall outline.
+   // courtyard entrance on wall 9 in its original position.
    const p=(x,d)=>at(.5+x/distance,d),r=1.52,d=1.78
    const panel=(x,w,z,y,h,c)=>face(p(x-w,z),p(x+w,z),y,h,c,l)
    const cream=[.98,.899,.684],trim=[.52,.366,.256],glass=[.21,.255,.25]
@@ -1376,6 +1385,7 @@ globalThis.KutyHomes=(()=>{
   eastData(data)
  }
  function panoramaWall(ctx){
+  if(ctx.index===902&&ctx.i===2)return true
   const green=ctx.index===806&&ctx.i===3
   if(green||ctx.index===554&&ctx.i===2){
    const {at,base,bottom,ground,v,closeFaces,opening,finishOpening,distance,face,l}=ctx

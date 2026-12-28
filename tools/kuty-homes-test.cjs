@@ -492,7 +492,7 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
    if(y>7)peaks.add(x)
   }
  }
- assert.deepEqual([...peaks].sort((a,b)=>a-b),[0,12.34])
+ assert.deepEqual([...peaks].sort((a,b)=>a-b),[2.36,12.34])
 }
 {
  const data={houses:{925:village.houses[925],902:[[],0]},forms:{902:[4,[]]},pitches:{},wings:{}}
@@ -505,4 +505,11 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  KutyHomes.align({fronts:[],gates:[],aprons:[]},access)
  const door=d.map((v,i)=>v+(a[i]-v)*access.offsets[902])
  assert.ok(gap(door,[315.32,-108.78])<.03)
+}
+{
+ const pts=[[24.23,-6.35],[24.24,-14.86],[31.35,-14.92],[31.34,0],[0,0],[0,-12],[2.58,-12],[2.53,-15.1],[12.34,-15.13],[12.29,-10.02],[16.8,-10.01],[16.83,-6.4]]
+ const data={forms:{402:[12,pts]},roofRGB:{},pitches:{},localFloors:{},wings:{},observations:{402:''}}
+ KutyHomes.panorama(data)
+ assert.deepEqual(pts[6],[0,-15.12,0])
+ assert.equal(KutyHomes.panoramaWall({index:902,i:2,opening(){assert.fail('blank west wall')}}),true)
 }
