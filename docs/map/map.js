@@ -2731,6 +2731,14 @@ try{
  climate.date=/^2026-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)?date:SkyClock.dates[climate.season]
  climate.minutes=min(climate.minutes,SkyClock.calendar(climate.date).length-1)
 }catch{}
+// Restore a shared scene for this visit without changing saved preferences.
+const sceneParams=new URLSearchParams(window.location.search)
+const sharedSky=/^([01])_(2026-\d{2}-\d{2})_([0-3])_(\d{1,4})_([0-4])$/.exec(sceneParams.get('sky'))
+if(sharedSky&&/^#(?:camera|foot)\//.test(window.location.hash)){
+ const [,on,date,season,minutes,weather]=sharedSky
+ if(Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&+minutes<SkyClock.calendar(date).length)
+  Object.assign(climate,{enabled:on==='1',date,season:+season,minutes:+minutes,weather:+weather})
+}
 let leafless=climate.enabled&&climate.season===3
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
 const calmMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -3803,16 +3811,58 @@ ui('setCamera').onclick=()=>{
  updateCameraReadout()
  view.focus({preventScroll:true})
 }
-function finishAim(save){
- if(!aiming)return
- if(save){
-  const pose=cardLens&&PhotoCamera.read(cardLens)
-  if(!pose)return
-  photoPose=pose
+const shotDialog=ui('shotDialog')
+let pendingShot=false,encodingShot=false
+const cameraAlbum=createMapAlbum({
+ store:journalOp,
+ accept:item=>finishAim(item),
+ shoot(){
+  if(pendingShot||encodingShot||expanded||walk?.car)return
+  explore();stopStreet();release();clearPad()
+  pendingShot=true;prev=''
+ }
+})
+function captureShot(){
+ pendingShot=false
+ try{
+  const pose=PhotoCamera.read(cardLens)
   const url=new URL('./',window.location.href)
   url.hash=strolling?PhotoCamera.footHash(displayYear,pose[0],pose[2],pose[4],-pose[5]*Math.PI/180)
    :PhotoCamera.aerialHash(displayYear,pose,navRange)
-  photoURL=(strolling?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
+  const origin=(strolling?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
+  url.searchParams.set('sky',[+climate.enabled,climate.date,climate.season,climate.minutes,climate.weather].join('_'))
+  if(periods[selectedPeriod].phase===2)url.searchParams.set('phase','2')
+  if(+presentMix.value)url.searchParams.set('mix',presentMix.value)
+  const caption=[periods[selectedPeriod].label,climate.enabled?ui('hourLabel').value:'',compassLabel(pose[4])].filter(Boolean).join(' · ')
+  const item={house:'camera-roll',time:Date.now(),caption,pose,origin,url:origin?url.href:'',aim:!!aiming}
+  // Copy before the browser discards the WebGL back buffer, only on a shutter press.
+  const frame=document.createElement('canvas')
+  frame.width=view.width;frame.height=view.height
+  const ctx=frame.getContext('2d')
+  ctx.drawImage(view,0,0)
+  if(!rainLayer.hidden&&rainLayer.width&&rainLayer.height)ctx.drawImage(rainLayer,0,0,frame.width,frame.height)
+  const credit=ui('credits')
+  if(!credit.hidden){
+   ctx.font=Math.max(10,Math.round(frame.width/65))+'px system-ui'
+   ctx.textAlign='right';ctx.fillStyle='white';ctx.shadowColor='black';ctx.shadowBlur=3
+   ctx.fillText(credit.textContent,frame.width-8,frame.height-7)
+  }
+  const sourceAim=aiming
+  encodingShot=true
+  frame.toBlob(blob=>{
+   encodingShot=false;frame.width=frame.height=0
+   if(sourceAim!==aiming||expanded||card.open)return
+   if(!blob)return cameraAlbum.fail()
+   item.blob=blob
+   cameraAlbum.show(item)
+  },'image/jpeg',.92)
+ }catch{encodingShot=false;cameraAlbum.fail()}
+}
+function finishAim(item){
+ if(!aiming)return
+ if(item){
+  const {pose,origin}=item
+  photoPose=pose;photoURL=origin
   ui('cameraReplay').href=photoURL
   ui('cameraReplay').hidden=!photoURL
   ui('cameraSummary').textContent=PhotoCamera.label(pose)
@@ -3830,7 +3880,6 @@ function finishAim(save){
  ui('setCamera').focus({preventScroll:true})
  card.scrollTop=prior.scroll
 }
-ui('saveCamera').onclick=()=>finishAim(true)
 ui('cancelCamera').onclick=()=>finishAim(false)
 ui('photoYear').max=new Date().getFullYear()
 ui('photoForm').onsubmit=async e=>{
@@ -11431,12 +11480,20 @@ await loadVersions()
 if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
 const sharedRide=periodTarget(window.location.hash)
 if(sharedRide&&village){
- explore();browse=true;choosePeriod(sharedRide.index)
+ explore();browse=true;choosePeriod(sharedPeriod(sharedRide.index))
  if(sharedRide.kind==='wagon')queueMicrotask(()=>startWagon(...sharedRide.target))
  if(sharedRide.kind==='drive')queueMicrotask(()=>startCar(...sharedRide.target))
 }
 const footLink=sharedRide?.kind==='foot'?sharedRide.target:footTarget(window.location.hash)
+function sharedPeriod(index){
+ return periods[index]?.phase===1&&sceneParams.get('phase')==='2'?index+1:index
+}
+function restoreMix(){
+ const mix=sceneParams.get('mix')
+ if(mix&&/^([0-9]{1,2}|100)$/.test(mix)){presentMix.value=mix;mixPresent()}
+}
 if(footLink&&village){
+ restoreMix()
  browse=true
  pivotX=hx+footLink.x;pivotZ=hz+footLink.z;bearing=footLink.heading
  streetButton.click()
@@ -11447,7 +11504,8 @@ const aerial=PhotoCamera.aerialTarget(window.location.hash)
 if(aerial&&village){
  explore();browse=true
  const index=periods.findIndex(p=>p.year===aerial.year)
- if(index>=0)choosePeriod(index)
+ if(index>=0)choosePeriod(sharedPeriod(index))
+ restoreMix()
  bearing=aerial.az*Math.PI/180;tilt=-aerial.pitch*Math.PI/180;navRange=aerial.range
  pivotX=hx+aerial.x+sin(bearing)*navRange*cos(tilt)
  pivotZ=hz+aerial.z+cos(bearing)*navRange*cos(tilt)
@@ -11857,6 +11915,7 @@ ui('doorPlan').addEventListener('pointerup',previewHouse)
 ui('doorAuto').addEventListener('click',previewHouse)
 
 window.onkeydown=e=>{
+ if(shotDialog.open)return
  if(aiming){
   if(e.key==='Escape'){e.preventDefault();finishAim(false);return}
   if(e.code==='KeyM'||ui('cameraPick').contains(e.target))return
@@ -12000,7 +12059,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';a
 engine.runRenderLoop(()=>{
  try{
   if(expanded){drawMap(performance.now());return}
+  if(encodingShot||shotDialog.open){last=performance.now();return}
   advanceFlight();loop(performance.now());revealFlight();frameFailures=0
+  if(pendingShot)captureShot()
   if(pendingCard?.ready)try{resolveCard()}catch(e){pendingCard=null;console.error(e);houseTip("Не вдалося відкрити картку.")}}
  catch(error){
   console.error(error)

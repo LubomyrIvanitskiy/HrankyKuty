@@ -75,3 +75,7 @@ world-time.js індексує події за ID та роком. Перші п
 ### Photo viewpoint on DEV
 
 «Встановити за камерою» suspends the open photo form. «Готово» records the rendered centre ray, including the walking projection offset. Cancel keeps the previous selection. Keep the house ID and photo date independent from the virtual camera and displayed map year. The optional family request field `from` stores `cam1|x|y|z|aboveGround|azimuth|pitch|lensX|lensY|shift` in local metres (east, up, north) and degrees (clockwise from north, pitch positive up). The `source` field carries the replay link using the existing foot format or `#camera/year/x/y/z/azimuth/pitch/range`. The private transfer JPEG includes these values in `camera`. Never infer device GPS or a verified historical viewpoint from them.
+
+### Viewfinder and camera roll
+
+The camera and reconstruction picker both request a single fresh frame from the map render loop. Copy the WebGL image before compositing, including frames with early returns for historical geometry. Keep preserveDrawingBuffer disabled. Gallery entries use the reserved journal index value `camera-roll`, separate from building records. They remain in this browser until deleted or storage is cleared. Only the clean JPEG goes to the download action. The share action passes the URL alone, including the period and optional sky, phase and comparison mix. Reconstruction keeps the original attachment and stores only the viewpoint from the preview.
