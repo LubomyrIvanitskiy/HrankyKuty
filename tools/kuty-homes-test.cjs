@@ -478,3 +478,19 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  })))
  assert.ok(gap(walk.at(-1),[225.4,-137.55])<1.2)
 }
+// The recessed corners of #402 must not produce additional roof ridges.
+{
+ const v=[],near=[],outline=[[24.23,-6.35],[24.24,-14.86],[31.35,-14.92],[31.34,0],[0,0],[-.02,-12.01],[2.58,-11.99],[2.53,-15.1],[12.34,-15.13],[12.29,-10.02],[16.8,-10.01],[16.83,-6.4]]
+ KutyHomes.yellowRoof(outline,3.5,v,near,[.69,.24,.31],[.92,.84,.58])
+ check(v);check(near)
+ const peaks=new Set()
+ for(let i=0;i<v.length;i+=21){
+  const face=[0,7,14].map(k=>v.slice(i+k,i+k+7))
+  if(v[i+6]!==2||!face.some(([x])=>x<12.34))continue
+  for(const [x,y,z] of face){
+   assert.ok(Math.abs(y-(3.55+3.8*(1-Math.abs(z+7.56)/7.56)))<1e-6)
+   if(y>7)peaks.add(x)
+  }
+ }
+ assert.deepEqual([...peaks].sort((a,b)=>a-b),[0,12.34])
+}

@@ -6055,6 +6055,11 @@ function buildVillage(only=-1,source=false){
    }
   }
   smallFace=false
+  if(index===402&&!edit&&form?.[0]===12&&window.KutyHomes?.yellowRoof){
+   previousHouse.customPlan=true
+   KutyHomes.yellowRoof(outline,top,v,closeFaces,roof,walls)
+   continue
+  }
   if(index===554&&!edit&&form&&window.KutyHomes?.orchardGable){
    previousHouse.customPlan=true
    KutyHomes.orchardGable(outline,top,v,closeFaces,roof,walls)
