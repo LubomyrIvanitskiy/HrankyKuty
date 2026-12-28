@@ -2,6 +2,7 @@
 <html lang="uk">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<script src="visitor-log.js?v=2" data-page="editor"></script>
 <title>Реконструкція · Гранки-Кути</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;padding:18px 16px 60px;max-width:670px;background:#f7f4eb;color:#183c36;font:16px/1.5 system-ui}
@@ -36,7 +37,7 @@ section button:disabled{cursor:default}
 <p id="note" role="status">Підключення…</p>
 <details id="diagnostics" hidden>
  <summary>Журнал помилок</summary>
- <p>Лише для редакторів. До 25 останніх типів збоїв за київським часом. Повтори оновлюють час не частіше ніж раз на хвилину.</p>
+ <p>Лише для редакторів. До 25 останніх типів збоїв за київським часом. Сповіщення від відвідувачів не перевірені. Однакові помилки групуються за 5 хвилин, редакторські — за хвилину.</p>
  <div class="bar"><button id="refreshErrors">Оновити журнал</button><button id="testErrors">Перевірити запис</button></div>
  <p id="logStatus" role="status"></p>
  <ol id="events"></ol>
@@ -47,5 +48,5 @@ section button:disabled{cursor:default}
  </div>
 </details>
 <main id="list"></main>
-<script type="module" src="reconstruct.js?v=5"></script>
+<script type="module" src="reconstruct.js?v=6"></script>
 </html>

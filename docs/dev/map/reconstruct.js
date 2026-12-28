@@ -1,4 +1,4 @@
-import {journal,watchFailures,stages,reasons,statuses} from './diagnostics.mjs?v=1'
+import {journal,stages,reasons,statuses} from './diagnostics.mjs?v=2'
 import {firebaseConfig} from '../dialect/community-config.js'
 import {pack,upload,driveMessage} from './transfer.mjs?v=4'
 import {inboxId,unpack} from '../suggest/letter.js'
@@ -16,7 +16,7 @@ async function decodeRequest(row,D){
 const el=id=>document.getElementById(id)
 const login=el('login'),refresh=el('refresh'),note=el('note'),list=el('list')
 const panel=el('diagnostics'),events=el('events'),logStatus=el('logStatus')
-const labels={drive:'Google Диск',driveAuth:'Вхід на Диск',queue:'Черга',attachment:'Вкладення',share:'Передача',photo:'Обробка фото',submit:'Надсилання',map:'Карта',editor:'Редактор',check:'Перевірка'}
+const labels={drive:'Google Диск',driveAuth:'Вхід на Диск',queue:'Черга',attachment:'Вкладення',share:'Передача',photo:'Обробка фото',submit:'Надсилання',map:'Карта',editor:'Редактор',check:'Перевірка',site:'Сайт',church:'Церква',house:'Планувальник'}
 let reporter,editor,revision=0
 function report(stage,error){
  if(!editor||!reporter)return
@@ -27,7 +27,7 @@ function report(stage,error){
   if(result==='saved'&&panel.open)el('refreshErrors').click()
  })
 }
-watchFailures(stage=>report('editor',{reason:stage}))
+
 function setupLog(D,db){
  reporter=journal(D,db)
  async function refreshLog(){
@@ -43,7 +43,7 @@ function setupLog(D,db){
     const date=at?.toDate?.()
     if(!date||!stages.includes(stage)||!reasons.includes(reason)||!statuses.includes(http))continue
     const li=add(events,'li')
-    add(li,'strong',labels[stage]+(http?' · HTTP '+http:'')+' · '+reason)
+    add(li,'strong',(doc.id?.startsWith('guest-')?'Відвідувач · ':'Редактор · ')+labels[stage]+(http?' · HTTP '+http:'')+' · '+reason)
     add(li,'div',date.toLocaleString('uk-UA',{timeZone:'Europe/Kyiv'}))
    }
    logStatus.textContent=events.children.length?'Оновлено з Firestore':'Журнал доступний. Записів ще немає.'
@@ -68,7 +68,7 @@ function setupLog(D,db){
  }
  el('copyRules').onclick=async()=>{
   try{
-   const res=await fetch('./diagnostics.rules.txt',{cache:'no-store'})
+   const res=await fetch('./diagnostics.rules.txt?v=3',{cache:'no-store'})
    const text=await res.text()
    if(!res.ok||!text.includes('match /devDiagnostics/{id}'))throw Error()
    await navigator.clipboard.writeText(text)
@@ -273,7 +273,7 @@ async function init(){
   try{
    if(auth.currentUser&&!auth.currentUser.isAnonymous)await A.signOut(auth)
    else await A.signInWithPopup(auth,new A.GoogleAuthProvider())
-  }catch{note.textContent='Вхід не завершено. Перевірте дозволи спливних вікон.'}
+  }catch(e){if(e.code!=='auth/popup-closed-by-user')window.devFailure?.('editor','login');note.textContent='Вхід не завершено. Перевірте дозволи спливних вікон.'}
   finally{login.disabled=false}
  }
  async function load(user){
@@ -308,4 +308,4 @@ async function init(){
  refresh.onclick=()=>load(auth.currentUser)
  A.onAuthStateChanged(auth,load)
 }
-init().catch(()=>{note.textContent='Немає з’єднання з Firebase. Оновіть сторінку.'})
+init().catch(()=>{window.devFailure?.('editor','load');note.textContent='Немає з’єднання з Firebase. Оновіть сторінку.'})

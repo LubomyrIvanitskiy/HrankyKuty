@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // DEV technical diagnostics. Only signed-in Google editors.
+    // DEV technical diagnostics. Only Google editors can read. Visitors have separate, fixed write slots.
     match /devDiagnostics/{id} {
       function diagnosticsEditor() {
         return request.auth != null
@@ -10,16 +10,31 @@ service cloud.firestore {
       }
       function validEvent(d) {
         return d.keys().hasOnly(['stage','reason','http','at'])
-          && d.stage in ['drive', 'driveAuth', 'queue', 'attachment', 'share', 'photo', 'submit', 'map', 'editor', 'check']
-          && d.reason in ['SERVICE_DISABLED', 'accessNotConfigured', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'insufficientPermissions', 'storageQuotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'domainPolicy', 'authError', 'invalidCredentials', 'forbidden', 'backendError', 'invalidArgument', 'PERMISSION_DENIED', 'UNAUTHENTICATED', 'INVALID_ARGUMENT', 'RESOURCE_EXHAUSTED', 'INTERNAL', 'UNAVAILABLE', 'network', 'timeout', 'receipt', 'permission-denied', 'resource-exhausted', 'unavailable', 'deadline-exceeded', 'popup-blocked', 'network-request-failed', 'unauthorized-domain', 'invalid-credential', 'account-exists-with-different-credential', 'scope', 'decode', 'encode', 'format', 'render', 'exception', 'rejection', 'unknown', 'test']
+          && d.stage in ['drive', 'driveAuth', 'queue', 'attachment', 'share', 'photo', 'submit', 'map', 'editor', 'check', 'site', 'house', 'church']
+          && d.reason in ['SERVICE_DISABLED', 'accessNotConfigured', 'ACCESS_TOKEN_SCOPE_INSUFFICIENT', 'insufficientPermissions', 'storageQuotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded', 'domainPolicy', 'authError', 'invalidCredentials', 'forbidden', 'backendError', 'invalidArgument', 'PERMISSION_DENIED', 'UNAUTHENTICATED', 'INVALID_ARGUMENT', 'RESOURCE_EXHAUSTED', 'INTERNAL', 'UNAVAILABLE', 'network', 'timeout', 'receipt', 'permission-denied', 'resource-exhausted', 'unavailable', 'deadline-exceeded', 'popup-blocked', 'network-request-failed', 'unauthorized-domain', 'invalid-credential', 'account-exists-with-different-credential', 'scope', 'decode', 'encode', 'format', 'render', 'exception', 'rejection', 'unknown', 'test', 'script', 'webgl', 'login', 'load']
           && d.http is int && d.http in [0, 400, 401, 403, 404, 408, 409, 412, 413, 415, 429, 500, 502, 503, 504]
-          && id == d.stage + '-' + d.reason && d.at == request.time;
+          && d.at == request.time;
+      }
+      function visitorSlot(d) {
+        return request.auth != null
+          && request.auth.token.firebase.sign_in_provider in ['anonymous','google.com']
+          && id == 'guest-' + d.stage + '-' + d.reason && d.http == 0
+          && ((d.stage in ['map','site','house','church','editor'] && d.reason in ['exception','rejection','script'])
+            || (d.stage == 'editor' && d.reason in ['login','load'])
+            || (d.stage == 'map' && d.reason in ['render','webgl'])
+            || (d.stage == 'photo' && d.reason == 'decode')
+            || (d.stage == 'submit' && d.reason in ['permission-denied','resource-exhausted','unavailable','unknown']));
+      }
+      function editorSlot(d) {
+        return id == d.stage + '-' + d.reason && diagnosticsEditor();
       }
       allow get: if diagnosticsEditor();
       allow list: if diagnosticsEditor() && request.query.limit <= 25;
-      allow create: if diagnosticsEditor() && validEvent(request.resource.data);
-      allow update: if diagnosticsEditor() && validEvent(request.resource.data)
-        && request.time >= resource.data.at + duration.value(60,'s');
+      allow create: if validEvent(request.resource.data)
+        && (visitorSlot(request.resource.data) || editorSlot(request.resource.data));
+      allow update: if validEvent(request.resource.data)
+        && ((visitorSlot(request.resource.data) && request.time >= resource.data.at + duration.value(300,'s'))
+          || (editorSlot(request.resource.data) && request.time >= resource.data.at + duration.value(60,'s')));
       allow delete: if diagnosticsEditor();
     }
     function admin() {

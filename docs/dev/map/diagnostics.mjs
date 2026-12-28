@@ -1,7 +1,7 @@
 // No strings from an exception or user input go into Firestore.
 // A fixed document per stage and reason keeps the journal bounded.
-export const stages=['drive','driveAuth','queue','attachment','share','photo','submit','map','editor','check']
-export const reasons=['SERVICE_DISABLED','accessNotConfigured','ACCESS_TOKEN_SCOPE_INSUFFICIENT','insufficientPermissions','storageQuotaExceeded','rateLimitExceeded','userRateLimitExceeded','dailyLimitExceeded','domainPolicy','authError','invalidCredentials','forbidden','backendError','invalidArgument','PERMISSION_DENIED','UNAUTHENTICATED','INVALID_ARGUMENT','RESOURCE_EXHAUSTED','INTERNAL','UNAVAILABLE','network','timeout','receipt','permission-denied','resource-exhausted','unavailable','deadline-exceeded','popup-blocked','network-request-failed','unauthorized-domain','invalid-credential','account-exists-with-different-credential','scope','decode','encode','format','render','exception','rejection','unknown','test']
+export const stages=['drive','driveAuth','queue','attachment','share','photo','submit','map','editor','check','site','house','church']
+export const reasons=['SERVICE_DISABLED','accessNotConfigured','ACCESS_TOKEN_SCOPE_INSUFFICIENT','insufficientPermissions','storageQuotaExceeded','rateLimitExceeded','userRateLimitExceeded','dailyLimitExceeded','domainPolicy','authError','invalidCredentials','forbidden','backendError','invalidArgument','PERMISSION_DENIED','UNAUTHENTICATED','INVALID_ARGUMENT','RESOURCE_EXHAUSTED','INTERNAL','UNAVAILABLE','network','timeout','receipt','permission-denied','resource-exhausted','unavailable','deadline-exceeded','popup-blocked','network-request-failed','unauthorized-domain','invalid-credential','account-exists-with-different-credential','scope','decode','encode','format','render','exception','rejection','unknown','test','script','webgl','login','load']
 export const statuses=[0,400,401,403,404,408,409,412,413,415,429,500,502,503,504]
 export function classify(stage,error={}){
  if(!stages.includes(stage))return null
@@ -27,8 +27,4 @@ export function journal(D,db){
    return 'local'
   }
  }
-}
-export function watchFailures(record){
- window.addEventListener('error',event=>{if(event.error)record('exception')})
- window.addEventListener('unhandledrejection',()=>record('rejection'))
 }
