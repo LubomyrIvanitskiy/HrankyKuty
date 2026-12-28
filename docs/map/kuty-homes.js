@@ -2189,9 +2189,11 @@ globalThis.KutyHomes=(()=>{
    solid(p(-.66,.21),p(.66,.21),.22,bottom,base+.165,stone)
    return true
   }
-  // Covered porch with two posts and broad steps facing the gate.
-  for(let j=0;j<3;j++)
-   solid(p(-1.38+j*.07,j?1.53+(j-1)*.3:.69),p(1.38-j*.07,.69+j*.3),j?.15:.69,bottom,base+.45-j*.15,stone)
+  // Part 2, 00:59. Enclosed porch facing the shared yard.
+  for(let j=0;j<3;j++){
+   const depth=j?1.53+(j-1)*.3:.69,r=1.38-j*.07
+   solid(p(-r,depth),p(r,depth),j?.15:.69,bottom,base+.45-j*.15,stone)
+  }
   for(const sign of [-1,1]){
    const x=sign*2.72
    solid(p(x-1.17,1.62),p(x+1.17,1.62),.51,bottom,base+.117,white)
@@ -2207,9 +2209,31 @@ globalThis.KutyHomes=(()=>{
    }
   }
   const eave=Math.min(top-.12,base+2.55),peak=eave+.79
+  const floor=base+.45,rail=base+1.19,trim=[.824,.813,.78]
+  function glazing(line,width,door=false){
+   const low=door?floor:rail
+   const band=(y,h,r,c)=>solid(line(0),line(width),r,y,h,c)
+   if(!door){
+    band(floor,rail,.058,white)
+    band(rail-.06,rail,.083,trim)
+   }
+   band(low,eave,.026,[.36,.425,.468])
+   band(low,rail+.055,.047,door?trim:white)
+   band(eave-.095,eave,.052,white)
+   band(eave-.34,eave-.303,.041,white)
+   const divisions=door?1:2
+   for(let j=0;j<=divisions;j++){
+    const x=width*j/divisions
+    solid(line(x-.03),line(x+.03),.051,low,eave,white)
+   }
+  }
+  const front=x=>p(x,1.29)
+  glazing(u=>front(u-.46),.92,true)
+  solid(front(-.42),front(.42),.06,floor+.074,rail-.073,white)
+  solid(p(.303,1.37),p(.396,1.37),.018,rail+.144,rail+.183,iron)
   for(const side of [-1,1]){
-   const x=side*1.11
-   solid(p(x-.067,1.18),p(x+.067,1.18),.067,base+.45,eave,wood)
+   glazing(u=>front(side*(.46+u)),.84)
+   glazing(u=>p(side*1.3,u),1.29)
    const a=p(0,0),b=p(side*1.53,0),c=p(side*1.53,1.64),d=p(0,1.64)
    for(const v of [a,b,c,a,c,d])point(v,v===a||v===d?peak:eave,shade(felt,1.35),side>0?.84:1)
    for(const v of [d,c,p(0,1.64)])point(v,v===d?peak:eave,white,l)
