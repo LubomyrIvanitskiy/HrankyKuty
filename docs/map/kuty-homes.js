@@ -893,8 +893,26 @@ globalThis.KutyHomes=(()=>{
   }
  }
  function westData(data){
-  const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[147,97,76],806:[179,92,70],551:[134,124,120],891:[96,112,116],386:[68,91,101]}
+  const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[147,97,76],806:[150,81,67],551:[134,124,120],891:[96,112,116],386:[68,91,101]}
   for(const [id,rgb] of Object.entries(colors))data.roofRGB[id]=rgb
+  // 39170 and Part 2 at 00:00. One transverse ridge above the
+  // six surveyed corners. The rear eave covers the shallow setback.
+  const green=data.forms[806]
+  if(green?.[0]===6&&green[1].length>=6){
+   const outline=green[1].slice(0,6)
+   const [,,a,b,c,d]=outline
+   const r=a.map((x,i)=>(x+b[i])/2)
+   const span=hypot(a[0]-b[0],a[1]-b[1])
+   const t=span/(2*hypot(c[0]-d[0],c[1]-d[1]))
+   const end=c.map((x,i)=>x+(d[i]-x)*t)
+   const far=end.map((x,i)=>2*x-c[i])
+   // Start the ridge at an interior node for the shared chimney builder.
+   const stack=r.map((x,i)=>x+(end[i]-x)*.61)
+   const shape=[6,[...outline,[stack[0],stack[1],5.4],[r[0],r[1],5.4],
+    [end[0],end[1],5.4],[far[0],far[1],0]],
+    [3,4,8,3,8,6,3,6,7,7,6,2,6,8,9,6,9,2]]
+   data.forms[806]=data.wings[806]=shape
+  }
   data.localFloors[464]=1
   data.observations[464]=[data.observations[464],'Один поверх під червоним дахом, вхід по центру під мансардним балконом. Форма ґанку орієнтовна.'].filter(Boolean).join(' • ')
   data.localFloors[386]=1
@@ -1476,6 +1494,26 @@ globalThis.KutyHomes=(()=>{
  }
  function panoramaWall(ctx){
   if(ctx.index===902&&ctx.i===2)return true
+  if(ctx.index===806&&(ctx.i===2||ctx.i===4)){
+   const {i,at,point,face,top,base,distance,opening,finishOpening,l,walls}=ctx
+   const left=i===2,end=left?1:hypot(4.5,9.8)/distance
+   const gable=walls||[.91,.90,.865]
+   for(const t of [0,end/2,end])
+    point(at(t,0),top+.05+(t===end/2?5.4*.62:0),gable,l)
+   if(!left)return false
+   // Small pale attic sash above the side windows facing the older house.
+   const pane=(t,r,y,h,glass)=>{
+    opening('window',t,r,y,y+h)
+    const band=(w,d,c)=>face(at(t-w/distance,d),at(t+w/distance,d),y,y+h,c,l)
+    band(r+.085,.05,white)
+    band(r,.075,glass)
+    band(.033,.09,white)
+    finishOpening()
+   }
+   pane(.5,.49,top+.72,1.01,[.64,.65,.65])
+   for(const t of [.29,.74])pane(t,.73,base+1.12,1.41,[.227,.254,.262])
+   return true
+  }
   const green=ctx.index===806&&ctx.i===3
   if(green||ctx.index===554&&ctx.i===2){
    const {at,base,bottom,ground,v,closeFaces,opening,finishOpening,distance,face,l}=ctx

@@ -519,3 +519,21 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.deepEqual(openings.map(o=>o[0]),['gate','window','window','window'])
  assert.ok(openings.slice(1).every(o=>o[1]<openings[0][1]))
 }
+// 39173–74: a triangular end above wall 2, facing the tiled neighbour.
+{
+ const outline=[[207.6,-139.6,0],[208.1,-138.6,0],[199.9,-135,0],[195.4,-144.8,0],[206.5,-149.7,0],[210.6,-141,0]]
+ const data={forms:{806:[6,outline]},roofRGB:{},pitches:{},localFloors:{},wings:{},observations:{}}
+ KutyHomes.panorama(data)
+ const [,nodes,faces]=data.wings[806]
+ assert.deepEqual(nodes.slice(0,6),outline)
+ assert.ok(gap(nodes[7],nodes[8])>12)
+ assert.equal(nodes[7][2],nodes[8][2])
+ check(faces.flatMap(i=>[...nodes[i],1,1,1,2]))
+ const holes=[],gable=[]
+ KutyHomes.panoramaWall({index:806,i:2,base:0,top:3.5,distance:10.78,
+  at:t=>t,face(){},point:(t,y)=>gable.push([t,y]),finishOpening(){},
+  opening:(kind,t,r,y)=>holes.push([kind,t,y])})
+ assert.equal(gable[1][0],.5)
+ assert.ok(gable[1][1]>6.8)
+ assert.deepEqual(holes.filter(h=>h[2]>3.5).map(h=>h[1]),[.5])
+}
