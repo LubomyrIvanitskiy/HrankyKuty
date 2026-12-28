@@ -78,6 +78,12 @@ export function createTeam({terrain,contact,wet,roads,sound}){
  }
  function advance(dt,input){
   const c=car
+  if(c.lastGait!==c.gait){
+   c.fromGait=c.lastGait??c.gait
+   c.lastGait=c.gait
+   c.transition=0
+  }
+  c.transition=min(1,c.transition+dt*4)
   for(let left=min(dt,.2);left>0;left-=1/60){
    const h=min(left,1/60),v=c.speed,s=sin(c.a),b=cos(c.a)
    const grade=(terrain(c.x+s,c.z+b)-terrain(c.x-s,c.z-b))/2
@@ -197,7 +203,16 @@ function compile(mesh){
 const sphere=compile(ball),rod=compile(tube),cube=compile(box)
 const black=0x211919,iron=0x403d38,oak=0x996137,honey=0xc69054,wood=0x724226,leather=0x412620,gold=0xd8aa5a,cream=0xf4e6c9
 const horizontal=[1,0,0],vertical=[0,1,0],forward=[0,0,1]
-export function wagonMesh(){
+// Layout of team.bin: vertex/index counts, 26 harness and hair anchors,
+// indices, coat zones, then 3 x 16 looping poses and one standing pose (1/4096 m).
+function decodeTeam(buffer){
+ const u=new Uint16Array(buffer),[n,k]=u,start=28+k+n
+ if(!n||n>5000||k%3||start+49*n*3!==u.length)throw Error('Invalid horse asset')
+ const anchors=u.subarray(2,28),faces=u.subarray(28,28+k)
+ if(anchors.some(i=>i>=n)||faces.some(i=>i>=n))throw Error('Invalid horse indices')
+ return {n,anchors,faces,colors:u.subarray(28+k,start),frames:new Int16Array(buffer,start*2)}
+}
+export function wagonMesh(model){
  const data=new Float32Array(32000*9),indices=new Uint16Array(160000)
  let count,size
  function shape(mesh,[x,y,z],w,h,d,color,A=horizontal,B=vertical,C=forward){
@@ -231,7 +246,89 @@ export function wagonMesh(){
    if(spokes&&j%2===0)beam([x,y,z],p(a),.021,honey,true)
   }
  }
+ function riggedHorse(c,side){
+  const {n,anchors,faces,colors,frames}=model
+  const base=count,x=side*.63+c.steer*.32,z=3.55-side*c.steer*.13
+  const y=c.floor(x,z),slope=clamp((c.floor(x,z+.8)-c.floor(x,z-.8))/1.6,-.28,.28)
+  const phase=(c.speed<0?-c.phase:c.phase)+(side>0?.085:0)
+  const time=(phase-Math.floor(phase))*16,frame=Math.floor(time),t=time-frame
+  const stride=n*3,a=(16*c.gait+frame)*stride,b=(16*c.gait+(frame+1)%16)*stride
+  const motion=min(1,abs(c.speed)/[1.2,3.3,6][c.gait])
+  const coat=side<0?[0x984927,0x44251b,0xefe2c7,0x241c19,0xf3e5cd]:[0x60392a,0x2e201c,0x35231b,0x181516,0x694432]
+  const blend=c.transition??1,offset=((c.fromGait??c.gait)-c.gait)*16*stride
+  const sample=i=>(1-t)*frames[a+i]+t*frames[b+i]
+  const pos=i=>{
+   const value=blend===1?sample(i):blend*sample(i)+(1-blend)*sample(i+offset)
+   return ((1-motion)*frames[48*stride+i]+motion*value)/4096
+  }
+  for(let i=0;i<n;i++){
+   const j=count++*9,d=pos(i*3+2),color=coat[colors[i]]
+   data[j]=x+pos(i*3);data[j+1]=y+pos(i*3+1)+slope*d;data[j+2]=z+d
+   data[j+3]=data[j+4]=data[j+5]=0
+   data[j+6]=(color>>16)/255;data[j+7]=(color>>8&255)/255;data[j+8]=(color&255)/255
+  }
+  // Area weighted smooth normals for the interpolated surface.
+  for(let i=0;i<faces.length;i+=3){
+   const A=base+faces[i],B=base+faces[i+1],C=base+faces[i+2]
+   indices[size++]=A;indices[size++]=B;indices[size++]=C
+   const j=A*9,k=B*9,l=C*9
+   const u=data[k]-data[j],v=data[k+1]-data[j+1],w=data[k+2]-data[j+2]
+   const d=data[l]-data[j],e=data[l+1]-data[j+1],f=data[l+2]-data[j+2]
+   const nx=v*f-w*e,ny=w*d-u*f,nz=u*e-v*d
+   for(let q=i;q<i+3;q++){
+    const h=(base+faces[q])*9
+    data[h+3]+=nx;data[h+4]+=ny;data[h+5]+=nz
+   }
+  }
+  const point=(i,dx=0,dy=0,dz=0)=>{
+   const j=(base+anchors[i])*9
+   return [data[j]+dx,data[j+1]+dy,data[j+2]+dz]
+  }
+  const swing=sin(tau*phase)*motion
+  // Taper each lock from the crest or tail to its moving end.
+  function lock(from,to,r,end){
+   const start=count
+   beam(from,to,r,black)
+   for(let i=start;i<count;i++){
+    const j=i*9
+    if(rod.vertices[i-start][1]>0){
+     for(let k=0;k<3;k++)data[j+k]=to[k]+(data[j+k]-to[k])*end/r
+    }
+   }
+  }
+  for(let i=2;i<11;i++){
+   if(anchors[i]===anchors[i+1])continue
+   const u=point(i,0,.014),v=point(i+1,0,.014)
+   beam(u,v,.046,black)
+   for(let j=0;j<4;j++){
+    const w=u.map((val,k)=>val+(v[k]-val)*j/4)
+    lock(w,[w[0]+.112,w[1]-.16-.022*sin(i+j),w[2]-.10-motion*.045],.055,.009)
+   }
+  }
+  const root=point(0),tip=point(1)
+  lock(root,tip,.042,.069)
+  for(let i=-2;i<=2;i++){
+   const mid=[tip[0]+.021*i+.04*swing,tip[1]-.25,tip[2]-.085-motion*.16]
+   lock(tip,mid,.052,.048)
+   lock(mid,[x+.12*swing+.038*i,mid[1]-.51+motion*.24+.048*abs(i),mid[2]-.04-motion*.17+.018*i],.048,.008)
+  }
+  for(const s of [-1,1]){
+   const i=s<0?12:18,bit=point(i,.034*s),ring=point(i+2,.043*s)
+   beam(bit,point(i+1,.025*s),.016,leather)
+   beam(bit,point(24,0,.012,.027),.016,leather)
+   beam(bit,point(i+5,.018*s),.014,leather)
+   oval(bit,.026,.031,.032,gold)
+   const guide=point(i+3,.14*s)
+   beam(bit,guide,.011,leather);beam(guide,[s*.16,1.49,.95],.011,leather)
+   beam(ring,[x+s*.31,.72,1.27],.024,leather)
+   oval(ring,.05,.056,.05,gold)
+   const top=point(i+3,.07*s,.03),bottom=point(i+4,.025*s)
+   beam(ring,top,.048,leather);beam(top,point(5,0,.04),.045,leather)
+   beam(ring,bottom,.048,leather);beam(bottom,point(25,0,-.028),.044,leather)
+  }
+ }
  function horse(c,side){
+  if(model)return riggedHorse(c,side)
   const coat=side<0?0x83432c:0x59372c,shine=side<0?0xa95c35:0x78503b
   const phase=c.phase+(side>0?.085:0),motion=min(1,abs(c.speed)*1.35)
   const x=side*.63+c.steer*.32,z=3.55-side*c.steer*.13
@@ -355,7 +452,12 @@ export async function renderer(engine,BAB,restore){
   fx.onErrorObservable.add(()=>fail(Error(fx.getCompilationError())))
   fx.executeWhenCompiled(ok)
  })
- const build=wagonMesh()
+ let model
+ try{
+  const response=await fetch(new URL('./team.bin?v=1',import.meta.url),{signal:AbortSignal.timeout(12000)})
+  if(response.ok)model=decodeTeam(await response.arrayBuffer())
+ }catch(error){console.warn('Using fallback horses',error)}
+ const build=wagonMesh(model)
  const mesh=build({floor:()=>0,phase:0,speed:0,steer:0,gait:0,spin:0},true)
  const vb=engine.createDynamicVertexBuffer(mesh.data)
  const ib=engine.createIndexBuffer(mesh.indices.slice(0,mesh.size))
@@ -373,3 +475,4 @@ export async function renderer(engine,BAB,restore){
   restore()
  }}
 }
+
