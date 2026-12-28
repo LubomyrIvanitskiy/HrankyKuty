@@ -544,11 +544,24 @@ globalThis.KutyHomes=(()=>{
   }
   if(gate(348.987)){
    sharedLane(streets,courts,add)
-   // 00:57–59: yellow-brick posts beside the little roadside garage.
-   add([384.6,-187.4],[384.71,-188.27],'timber')
-   add([384.71,-188.27],[388.47,-189.18],'gold',true)
-   add([388.47,-189.18],[393.161,-190.397],'timber')
-   streets.aprons.push(yardStrip([[386.59,-188.725,3.28],[385.77,-192.18,3.28]]))
+   // Part 3, 00:21. The narrow drive passes east of all three roofs.
+   const west=[384.71,-188.27],east=[388.47,-189.18]
+   add([384.6,-187.4],west,'mesh')
+   add(west,east,'teal',true)
+   add(east,[393.161,-190.397],'mesh')
+   streets.aprons.push(yardStrip([[386.59,-188.725,3.75],[385.77,-192.18,3.35]],[west,east]))
+   const pad=i=>courts?.pads?.[courts.footways?.[i]]
+   if(pad(724)&&pad(573)){
+    pad(724)[2]=yardStrip([[386.59,-188.725,3.7],[387.12,-184.3,3.12],[389.84,-180.64,2.85],
+     [390.18,-175.2,2.84],[390.68,-167,2.88],[391.32,-163.75,2.66]],[east,west])
+    pad(724)[2].push(...yardStrip([[390.43,-169.46,1.22],[388.15,-169.46,1.22]]))
+    pad(573)[2]=yardStrip([[391.32,-163.75,2.66],[391.49,-159.15,2.57],[391.68,-152.1,2.33]])
+    pad(573)[2].push(...yardStrip([[391.56,-155.36,1.16],[389.55,-155.36,1.16]]))
+    for(const id of [724,573]){
+     courts.doors[id]=1
+     courts.offsets[id]=id===724?.62:.54
+    }
+   }
   }
  }
  // A few sections are already present in land.json, not frontages.json.
@@ -568,6 +581,23 @@ globalThis.KutyHomes=(()=>{
    spec={kind,entry:[218.2,230.6,260.849,317.149,348.987,371.288].includes(x)}
   }
   const {kind,entry}=spec,{len,pos,tri,quad,box,bar}=frame(a,b,0,v)
+  if(kind==='teal'){
+   const blue=[.155,.313,.326],rail=[.19,.256,.25],y=x=>level(pos(x,0))
+   for(const x of [0,len]){
+    box(x,0,.075,.075,y(x)-.19,y(x)+1.6,blue)
+    box(x,0,.089,.089,y(x)+1.6,y(x)+1.64,rail)
+   }
+   // Narrow pedestrian leaf at the left and open steel bars above a solid kick plate.
+   for(const [lo,hi,n] of [[.08,1.09,6],[1.12,len-.08,15]]){
+    for(const h of [.08,.32,1.33,1.49])bar([lo,y(lo)+h,0],[hi,y(hi)+h,0],.022,rail)
+    quad([lo,y(lo)+.08,0],[hi,y(hi)+.08,0],[hi,y(hi)+.32,0],[lo,y(lo)+.32,0],blue)
+    for(let j=0;j<=n;j++){
+     const x=lo+(hi-lo)*j/n,r=j===0||j===n?.024:.009
+     box(x,0,r,r,y(x)+.08,y(x)+1.5,blue)
+    }
+   }
+   return true
+  }
   if(kind==='court958'){
    const y=level(pos(len/2,0)),gold=[.91,.718,.287],brick=[.884,.66,.387],mid=len/2
    for(const sign of [-1,1]){
@@ -940,6 +970,15 @@ globalThis.KutyHomes=(()=>{
    const [,nodes,faces]=pitchedRoof(form,axis,'gable')
    data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
    data.pitches[id]=[axis,'gable',1]
+  }
+  // Survey 39264–66. Street ends first, then the long walls along the drive.
+  for(const [id,x,z,w,d,dx] of [[407,380.6,-187.2,4,7.7,.42],[724,382.15,-178.35,5.92,14.6,.66],[573,383.6,-162.15,5.86,12.8,.58]]){
+   if(!data.forms[id])continue
+   const p=[[x,z],[x+w,z-.2],[x+w+dx,z+d-.2],[x+dx,z+d]]
+   const [,nodes,faces]=pitchedRoof([4,p.map(q=>[...q,0])],1,'gable')
+   data.forms[id]=[4,[...p.map(q=>[...q,0]),...nodes.slice(4)],faces.map(i=>i<4?(i+1)%4:i)]
+   data.houses[id][0]=[3,2,1,0].map(i=>p[i])
+   data.pitches[id]=[1,'gable',1]
   }
   // Haiova 882. Align the eastern roof edge with 897, retaining the gable span.
   // The main roof spans about 59% of the transverse building behind it.
@@ -2411,6 +2450,34 @@ globalThis.KutyHomes=(()=>{
   return true
  }
  function panoramaWall(ctx){
+  if([407,724,573].includes(ctx.index)){
+   const {index,i,at,base,distance,face,l,opening,finishOpening}=ctx
+   const band=(t,r,d,y,h,c)=>face(at(t-r/distance,d),at(t+r/distance,d),base+y,base+h,c,l)
+   if(index===407){
+    if(i===0){
+     band(.5,1.52,.05,-.09,2.24,iron)
+     for(const t of [.32,.68])band(t,.701,.078,-.06,2.16,[.204,.277,.264])
+    }
+    return true
+   }
+   // The street gable is blank. Side openings are estimated from the aerial view.
+   if(i===1){
+    const t=index===724?.62:.54
+    opening('door',t,.51,base,base+2.14)
+    band(t,.56,.08,-.13,2.22,[.32,.237,.175])
+    band(t,.48,.1,-.08,2.14,[.21,.161,.128])
+    band(t,.32,.12,1.27,1.97,[.18,.21,.213])
+    finishOpening()
+   }
+   if(i===1||i===3)for(const t of i===1?[.21,.84]:[.24,.49,.74]){
+    opening('window',t,.58,base+1.02,base+2.38)
+    band(t,.63,.065,.97,2.44,white)
+    band(t,.56,.09,1.04,2.37,[.187,.22,.23])
+    band(t,.032,.115,1.04,2.37,white)
+    finishOpening()
+   }
+   return true
+  }
   if(ctx.index===881)return porch882(ctx)
   if(courtDoors[ctx.index]?.[0]===ctx.i)return courtWall(ctx)
   if(ctx.index===961||ctx.index===741)return cottageWall(ctx)
@@ -2599,7 +2666,7 @@ globalThis.KutyHomes=(()=>{
   }
   filmAlign(streets,courts)
   if(land&&streets.gates.some(([a])=>a[0]===364.44&&a[1]===-152.65))
-   land.fences=land.fences.filter(([a])=>!(a[0]===360.767&&a[1]===-181.74||a[0]===363.272&&a[1]===-156.781))
+   land.fences=land.fences.filter(([a])=>!(a[0]===388.341&&a[1]===-188.673||a[0]===360.767&&a[1]===-181.74||a[0]===363.272&&a[1]===-156.781))
   for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
   streets.fronts.push(fieldEdge)
   line(streets.fronts,orchardLine)
