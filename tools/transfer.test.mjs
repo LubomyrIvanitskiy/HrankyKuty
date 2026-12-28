@@ -32,3 +32,21 @@ test('private multipart, no sharing operations',async t=>{
  assert.equal(await upload(f,'fake-token'),'test-id')
  assert.equal(mock.mock.calls.length,1)
 })
+
+import '../docs/map/photo-camera.js'
+test('centre ray, share links and private JPEG viewpoint',async()=>{
+ const c=globalThis.PhotoCamera
+ const pose=c.read({x:10,y:450,z:-123,above:140,F:[0,0,1],B:[0,1,0],R:[1,0,0],lx:2,ly:1,shift:1})
+ assert.deepEqual(pose,[10,450,-123,140,0,-45,2,1,1])
+ assert.match(c.label(pose),/Пн 0°/)
+ assert.equal(c.footHash(0,1,2,-3,.1),'foot/1.000/2.000/-3.000/0.100000')
+ assert.match(c.footHash(1900,1,2,3,0),/^foot\/1900\//)
+ const hash='#'+c.aerialHash(0,pose,215)
+ assert.deepEqual(c.aerialTarget(hash),{year:0,x:10,y:450,z:-123,az:0,pitch:-45,range:215})
+ for(const bad of [hash+'/',hash+'0',hash.replace('/450/','/NaN/'),hash.replace('/-45/','/91/')])assert.equal(c.aerialTarget(bad),null)
+ const source='https://hranky-kuty.com.ua/dev/map/'+hash
+ const read=async from=>unpack(Buffer.from(await pack({...row,payload:{...row.payload,from,source}},code).arrayBuffer()),code).meta.camera
+ assert.deepEqual(await read(c.encode(pose)),{x:10,y:450,z:-123,aboveGround:140,azimuth:0,pitch:-45,lensX:2,lensY:1,shift:1,url:source})
+ assert.equal(await read('cam1||450|-123|140|0|-45|2|1|1'),undefined)
+ assert.equal(await read(''),undefined)
+})
