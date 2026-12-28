@@ -551,14 +551,24 @@ globalThis.KutyHomes=(()=>{
    add(corner,woodEnd,'slats',true)
    add(woodEnd,wicketEnd,'slats',true)
    add(wicketEnd,[437.7,-202.86],'slats')
+   // Two separate openings between the stone piers, one for the red garage.
+   const garageSpan=streets.fronts.findIndex(([a,b])=>a[0]===437.7&&b[0]===441.7)
+   if(garageSpan>=0)streets.gates.push(...streets.fronts.splice(garageSpan,1))
    streets.aprons.push(yardStrip([[421.05,-197.15,3.88],[420.15,-200.98,3.55]],[ironStart,corner]),
     yardStrip([[424.9,-198.075,4],[424.02,-201.95,3.68]],[corner,woodEnd]))
+   const upper=courts?.pads?.[courts.footways?.[510]]
+   if(upper){
+    upper[2]=yardStrip([[426.17,-178.9,2.15],[425.61,-172.6,2.23],[425.92,-161.05,2.25],
+     [428.9,-159.6,1.29],[428.825,-157.97,1.12]])
+    for(const [x,z] of [[427.37,-175.29],[427.59,-167.66]])
+     upper[2].push(...yardStrip([[425.78,z,1.12],[x,z,1.08]]))
+   }
    const drive969=courts?.pads?.[courts.footways?.[570]]
    if(drive969){
     drive969[2]=yardStrip([[421.05,-197.15,3.88],[419.7,-194.9,3.58],[414.1,-190.92,3.72],[412.17,-188.15,3.7],
      [412.27,-185.52,3.58],[413.6,-183.73,3.46],[415.885,-183.65,3.16]],[corner,ironStart])
     drive969[2].push(...yardStrip([[419.7,-194.9,1.15],[423.5,-188,1.17],[423.99,-177.49,1.14],[423.27,-177.41,1.06]]))
-    courts.pads.push([3,0,yardStrip([[424.9,-198.075,4],[425.59,-193.9,3.47],[429.86,-186,3.27]],[woodEnd,corner])])
+    courts.pads.push([3,0,yardStrip([[424.9,-198.075,4],[425.59,-193.9,3.47],[426.41,-185.6,3.15],[426.17,-178.9,2.15]],[woodEnd,corner])])
    }
    // Part 3, 00:21. The narrow drive passes east of all three roofs.
    const west=[384.71,-188.27],east=[388.47,-189.18]
@@ -584,6 +594,31 @@ globalThis.KutyHomes=(()=>{
  // A few sections are already present in land.json, not frontages.json.
  // Match only the roadside spans, never the long side fences.
  function filmFence(a,b,v,level){
+  if(a[0]===437.7&&b[0]===441.7||a[0]===441.7&&b[0]===445.25||a[0]===445.25&&b[0]===449.539){
+   const {len,box,bar,pos}=frame(a,b,0,v)
+   const gate=a[0]===441.7,metal=[.19,.176,.165],y=x=>level(pos(x,0))
+   if(gate)coveredWell(v,level,terraceWell)
+   else{
+    const t=a[0]===437.7?0:len,h=y(t)
+    box(t,0,.165,.165,h-.26,h+1.77,stone)
+    for(let k=0;k<14;k++)box(t,0,.17,.17,h+k*.126,h+k*.126+.115,shade([.72,.69,.62],.88+.11*cos(k*4)))
+    box(t,0,.21,.21,h+1.77,h+1.87,stone)
+   }
+   const n=gate?6:27
+   for(let j=0;j<=n;j++){
+    const x=.18+(len-.36)*j/n,r=gate||j===0||j===n?.023:.011
+    box(x,0,r,r,y(x)+.1,y(x)+1.52,metal)
+   }
+   for(const h of [.15,1.49])bar([.18,y(.18)+h,0],[len-.18,y(len-.18)+h,0],.024,metal)
+   if(gate){
+    for(const x of [.18,len-.18])bar([x,y(x)+1.52,0],[len/2,y(len/2)+1.74,0],.022,metal)
+    for(let j=0;j<16;j++){
+     const pt=k=>{const x=len/2+.41*cos(PI*k/16);return [x,y(x)+1.52+.41*sin(PI*k/16),0]}
+     bar(pt(j),pt(j+1),.017,metal)
+    }
+   }
+   return true
+  }
   let spec=filmRuns.get(a)
   if(!spec){
    const x=Math.min(a[0],b[0]),u=Math.max(a[0],b[0])
@@ -965,6 +1000,36 @@ globalThis.KutyHomes=(()=>{
  let grayApproach
  let doorstep
  function rectangle(data,pitchedRoof){
+  // Align the workshop eaves with the two gateposts and leave a clear drive.
+  for(const [id,x0,x1,z] of [[766,437.91,441.49,-187.15],[482,445.48,450.47,-189.7]]){
+   const p=[[x1,-201.54],[x1-.24,z],[x0-.24,z-.1],[x0,-201.64]]
+   data.forms[id]=pitchedRoof([4,p.map(a=>[...a,0])],0,'gable')
+   data.houses[id][0]=[p[3],p[2],p[1],p[0]]
+   data.localFloors[id]=1
+  }
+  data.localFloors[941]=2
+  data.forms[941]=pitchedRoof(data.forms[941],0,'gable')
+  // The upper house, long outbuilding and its shallow front section.
+  // The two short edges at the joint use identical plan coordinates.
+  const joint=[[427.48,-173.22],[433.37,-173.39]]
+  const plans=[
+   [510,[[426.4,-158],[436.1,-157.67],[435.6,-144.67],[425.9,-145.1]]],
+   [266,[...joint,[433.71,-161.8],[427.82,-161.63]]],
+   [969,[[427.37,-177.05],[433.26,-177.22],joint[1],joint[0]]]
+  ]
+  for(const [id,p] of plans){
+   data.houses[id]=[[p[1],p[0],p[3],p[2]].map(q=>q.slice()),0]
+   const nodes=p.map(q=>[...q,0])
+   data.fronts[id]=0
+   data.localFloors[id]=1
+   if(id===969){
+    data.forms[id]=[4,[...nodes,[...p[2],.59],[...p[3],.59]],[0,1,4,0,4,5,1,2,4,3,0,5,2,3,5,2,5,4]]
+   }else{
+    const [,roof,tri]=pitchedRoof([4,nodes],1,'gable')
+    data.forms[id]=[4,[...nodes,...roof.slice(4)],tri.map(k=>k<4?(k+1)%4:k)]
+    data.pitches[id]=[1,'gable',1]
+   }
+  }
   // Keep the front of the main house and the back of the lean-to coincident.
   const front969=[[413.66,-181.15],[422.95,-181.81]]
   const main969=[[414.58,-168.2],...front969,[423.87,-168.86]]
@@ -1132,9 +1197,17 @@ globalThis.KutyHomes=(()=>{
   const drive=(nodes,kind=2)=>courts.pads.push([kind,0,yardStrip(nodes)])
   // Part 3, 00:31 and 00:46. Carry the wicket walk and wheel tracks to the verge.
   drive([[403.97,-193.01,1.02],[403.02,-197.02,1.12]])
+  const path942=courts.pads[courts.footways?.[941]]
+  if(path942){
+   path942[2]=yardStrip([[443.47,-202.76,3.42],[443.36,-193.5,3.34],[443.12,-185.17,3.65],[442.2,-182.55,3.35],[440.49,-180.15,1.39],[440.53,-178.84,1.23]])
+   path942[2].push(...yardStrip([[443.03,-183.62,1.2],[446.49,-183.19,1.13]]))
+   const apron=courts.pads[courts.footways[482]]
+   if(apron)apron[2]=yardStrip([[443.38,-194.1,1.21],[445.26,-194.17,1.16]])
+   drive([[443.43,-205.5,3.52],[443.47,-202.76,3.42]],3)
+   drive([[439.7,-205.5,3.05],[439.91,-201.69,3.19]],3)
+  }
   // Keep the grass between the concrete wheel tracks.
   for(const offset of [-.81,.81]){
-   drive([[443.14+offset,-205.41,.47],[443.24+offset,-202.8,.47],[443.03+offset,-195,.47],[442.8+offset,-188.83,.47]])
    drive([[609.85+offset,-204.45,.51],[609.95+offset,-199.97,.51],[610.03+offset,-188,.51],[612.7+offset,-178.26,.51]])
   }
   drive([[493.1,-202.8,2.96],[493.2,-199.8,2.96],[492.6,-184,2.86],[493.6,-171,2.82]])
@@ -1144,8 +1217,8 @@ globalThis.KutyHomes=(()=>{
  function eastData(data){
   // Only modify finishes and roof types. Keep the existing gable axes where possible.
   for(const [id,rgb,axis,shape] of [
-   [570,[118,132,147]],[968,[178,68,62]],[307,[182,100,80]],[510,[119,120,125]],
-   [941,[144,137,135],1,'gable'],[892,[168,67,72]],[607,[115,113,111]],
+   [570,[118,132,147]],[968,[178,68,62]],[307,[182,100,80]],[510,[133,127,131]],
+   [941,[144,137,135],0,'gable'],[892,[168,67,72]],[607,[115,113,111]],
    [680,[138,131,124]],[500,[108,109,114]],[596,[121,121,122]],
    [370,[113,105,103],0,'gable'],[918,[158,87,81]],[397,[113,107,105]],
    [465,[145,85,80]],[742,[146,97,87]],[579,[161,92,81]]]){
@@ -1168,7 +1241,7 @@ globalThis.KutyHomes=(()=>{
     }
    })
   }
-  if(index===941&&i===0||index===500&&i===2||index===918&&i===0){
+  if(index===500&&i===2||index===918&&i===0){
    const pane=(w,h,k,d,col)=>face(at(.5-w/distance,d),at(.5+w/distance,d),top+h,top+k,col,l)
    detail('window',i,()=>{
     pane(.53,.33,1.42,.056,plaster)
@@ -1177,7 +1250,7 @@ globalThis.KutyHomes=(()=>{
     pane(.58,.29,.36,.11,slate)
    })
   }
-  if(index===510||index===680||index===607||index===397||index===742||index===596){
+  if(index===680||index===607||index===397||index===742||index===596){
    const trim=index===680?[.935,.752,.543]:plaster
    face(at(0,.048),at(1,.048),bottom,base+.52,slate,l)
    for(const t of [.016,.984])face(at(t-.013,.046),at(t+.013,.046),base+.52,top-.2,trim,l)
@@ -2383,7 +2456,7 @@ globalThis.KutyHomes=(()=>{
   }
  }
  // Courtyard doors, in footprint order. Side door positions estimated from the drive.
- const courtDoors={570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
+ const courtDoors={941:[0,.19],766:[0,.37],482:[2,.37],510:[0,.25],266:[3,.52],969:[3,.54],570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
  function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
   const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
   const p=(x,d)=>at(t+x/distance,d)
@@ -2744,7 +2817,115 @@ globalThis.KutyHomes=(()=>{
   }
   return true
  }
+ // Part 3, 00:37–39. The two square lights are on the low street end.
+ function uphillWall({index,i,at,distance,ground,base,bottom,top,face,solid,opening,finishOpening,l}){
+  const lime=[.91,.91,.853],glass=[.195,.226,.23],wood=[.28,.218,.178]
+  const panel=(t,r,d,h,k,c)=>face(at(t-r/distance,d),at(t+r/distance,d),base+h,base+k,c,l)
+  const sill=index===969?.46:.57
+  face(at(0,.021),at(1,.021),bottom,base+sill,[.44,.418,.37],l)
+  solid(at(0,.073),at(1,.073),.065,top-.09,top+.04,wood)
+  function pane(t,w,y,h,bars=1){
+   opening('window',t,w/2,base+y,base+y+h)
+   panel(t,w/2+.062,.06,y-.06,y+h+.06,lime)
+   panel(t,w/2,.079,y,y+h,glass)
+   for(let j=1;j<bars;j++)panel(t+(j/bars-.5)*w/distance,.026,.092,y,y+h,lime)
+   solid(at(t-w/2/distance,.11),at(t+w/2/distance,.11),.07,base+y-.09,base+y-.025,lime)
+   finishOpening()
+  }
+  function entry(t){
+   const y=ground(at(t,.21))
+   opening('door',t,.52,y,y+2.15)
+   panel(t,.58,.068,y-base-.04,y-base+2.24,lime)
+   panel(t,.51,.086,y-base,y-base+2.15,wood)
+   panel(t,.35,.094,y-base+1.21,y-base+1.94,glass)
+   solid(at(t-.68/distance,.22),at(t+.68/distance,.22),.21,y-.21,y+.065,stone)
+   finishOpening()
+  }
+  if(index===969){
+   if(i===0)for(const t of [.32,.69])pane(t,.89,1.23,.79)
+   if(i===3)entry(.54)
+  }else if(index===266){
+   if(i===0)pane(.48,.4,3.7,.52)
+   if(i===3){entry(.52);pane(.2,.98,1.05,1.1,2)}
+   if(i===1)for(const t of [.28,.73])pane(t,.98,1.05,1.1,2)
+  }else if(i===0){
+   entry(.25)
+   pane(.71,1.24,1.09,1.64,2)
+   pane(.5,.94,4.44,1.31,2)
+  }else if(i===2)pane(.5,.86,4.47,1.12)
+  else for(const t of [.19,.5,.81])pane(t,1.19,1.12,1.59,2)
+  return true
+ }
+ // Part 3, 00:39–46. End walls face the street, doors open onto the drive.
+ function terraceYard({index,i,at,base,top,bottom,distance,face,solid,ground,opening,finishOpening,l,v}){
+  const lime=[.95,.935,.89],glass=[.235,.284,.311],oak=[.343,.194,.126],rail=[.24,.139,.096]
+  const panel=(t,w,d,h,k,c)=>face(at(t-w/distance,d),at(t+w/distance,d),base+h,base+k,c,l)
+  const {box,quad,tri}=frame(at(0,0),at(1,0),base,v)
+  function pane(t,r,y,h,arch=false){
+   opening('window',t,r,base+y,base+y+h+(arch?r:0))
+   for(const [R,d,col] of [[r+.074,.07,lime],[r,.093,glass]]){
+    panel(t,R,d,y-(R-r),y+h+(arch?0:R-r),col)
+    if(arch){
+     const pt=j=>[distance*t+R*cos(j*PI/16),y+h+R*sin(j*PI/16),-d]
+     for(let j=0;j<16;j++)tri([distance*t,y+h,-d],pt(j),pt(j+1),shade(col,l))
+    }
+   }
+   panel(t,.023,.106,y,y+h+(arch?r:0),lime)
+   if(arch)panel(t,r,.11,y+h-.025,y+h+.025,lime)
+   solid(at(t-r/distance,.135),at(t+r/distance,.135),.081,base+y-.093,base+y-.02,lime)
+   finishOpening()
+  }
+  function door(t,y){
+   opening('door',t,.49,base+y,base+y+2.09)
+   panel(t,.565,.066,y,y+2.17,oak)
+   panel(t,.496,.082,y,y+2.08,rail)
+   panel(t,.39,.093,y+.89,y+1.97,glass)
+   finishOpening()
+  }
+  face(at(0,.022),at(1,.022),bottom,base+.5,stone,l)
+  if(index!==941){
+   const left=index===766
+   if(i===(left?0:2)){
+    door(.37,ground(at(.37,.15))-base)
+    for(const t of [.16,.65,.85])pane(t,.44,1.17,.92)
+    if(left)for(let j=0;j<46;j++)panel((j+.5)/46,distance/94,.062,2.36,top-base-.06,j%2?oak:rail)
+    else{
+     // Short ladder propped against the right-hand workshop.
+     const x=distance*.52
+     for(const u of [x-.24,x+.24])quad([u-.036,0,-.65],[u+.036,0,-.65],[u+.036,2.58,-.1],[u-.036,2.58,-.1],oak)
+     for(let j=1;j<=8;j++)box(x,-.65+.062*j,.27,.034,j*.29,j*.29+.052,oak)
+    }
+   }
+   return true
+  }
+  if(i!==0){
+   for(const t of [.19,.5,.81])pane(t,.61,1,1.44)
+   if(i===2)for(const t of [.3,.7])pane(t,.52,4.03,1.2)
+   else pane(.5,.49,6.88,.94)
+   return true
+  }
+  const end=distance-.14,start=end-3.15
+  solid(at(0,.08),at(1,.08),.08,base+3.18,base+3.31,[.71,.684,.65])
+  door(.19,ground(at(.19,.3))-base)
+  pane(.49,.84,.97,1.65)
+  for(const t of [.16,.365,.57])pane(t,.49,4.06,.94,true)
+  door(.84,3.32)
+  // Projecting deck, side returns and timber balusters.
+  box((start+end)/2,-.94,1.61,.96,3.1,3.32,oak)
+  for(const x of [start,end]){
+   box(x,-1.78,.091,.091,ground(at(x/distance,1.78))-base-.23,6.12,rail)
+   for(const h of [3.41,4.29])box(x,-.9,.055,.9,h,h+.085,oak)
+   for(let j=1;j<13;j++)box(x,-j*.137,.026,.029,3.46,4.3,oak)
+  }
+  for(const h of [3.41,4.29])box((start+end)/2,-1.79,1.61,.065,h,h+.085,rail)
+  for(let j=1;j<23;j++)box(start+3.15*j/23,-1.79,.035,.036,3.46,4.3,j%2?oak:rail)
+  box((start+end)/2,-1.78,1.65,.105,5.94,6.11,oak)
+  quad([start-.17,6.51,0],[end+.17,6.51,0],[end+.17,6.1,-2.08],[start-.17,6.1,-2.08],stone)
+  return true
+ }
  function panoramaWall(ctx){
+  if([941,482,766].includes(ctx.index))return terraceYard(ctx)
+  if(ctx.index===510||ctx.index===266||ctx.index===969)return uphillWall(ctx)
   if(ctx.index===968||ctx.index===570)return redGable(ctx)
   if(ctx.index===307)return brick308(ctx)
   if(ctx.index===654)return garage655(ctx)
@@ -3039,8 +3220,10 @@ globalThis.KutyHomes=(()=>{
   }
  }
  // Approximate location. Only the pale pitched canopy is clear through the tree.
- function coveredWell(v,level){
-  const {box,bar,quad,tri}=frame(well,at(40.7,5.1),level(well),v)
+ const terraceWell=[447.36,-183.12]
+ function coveredWell(v,level,center=well){
+  const terrace=center===terraceWell
+  const {box,bar,quad,tri}=frame(center,terrace?[448.36,-183.12]:at(40.7,5.1),level(center),v)
   const wood=[.337,.242,.179],cap=[.767,.749,.691]
   const pt=(i,r,h)=>[r*cos(i*PI/10),h,r*sin(i*PI/10)]
   for(let i=0;i<20;i++){
@@ -3055,7 +3238,7 @@ globalThis.KutyHomes=(()=>{
   bar([-.97,1.44,0],[.97,1.44,0],.084,wood)
   for(let i=0;i<4;i++){
    const edge=j=>pt(5*j+2.5,1.59,2.06)
-   tri(edge(i),edge(i+1),[0,2.79,0],shade(cap,.82+.13*cos(i*PI/2)))
+   tri(edge(i),edge(i+1),[0,2.79,0],shade(terrace?[.22,.445,.612]:cap,.82+.13*cos(i*PI/2)))
    bar(edge(i),edge(i+1),.048,stone)
    bar(edge(i),[0,2.79,0],.027,cap)
   }
@@ -3063,6 +3246,7 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
+  if(hypot(x-terraceWell[0],z-terraceWell[1])<1.03)return true
   if(x>334.31&&x<335.58&&z> -173.11&&z< -166.42)return true
   if(Math.abs(x-401.56)<2.02&&z> -128.74&&z< -124.45)return true
   const gx=x-garageA[0],gz=z-garageA[1],{u,w}=garageFrame
