@@ -559,15 +559,17 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  const data={houses:{623:[[],0]},forms:{623:[10,[]]},roofRGB:{},pitches:{},localFloors:{},wings:{},observations:{}}
  KutyHomes.panorama(data)
  const [n,pts,tris]=data.wings[623]
- assert.equal(n,8)
+ assert.equal(n,10)
  check(tris.flatMap(i=>[...pts[i],1,1,1,2]))
- assert.ok(gap(pts[0],pts[7])>8.9)
+ assert.ok(gap(pts[0],pts[9])+gap(pts[7],pts[8])>8.9)
  const access={doors:{623:6},offsets:{623:.5},mapped:{},footways:{623:0},pads:[[3,0,[]]]}
  KutyHomes.align(null,access)
- assert.equal(access.offsets[623],.57)
- assert.deepEqual(access.mapped[623],[[7,.51]])
+ assert.equal(access.doors[623],7)
+ assert.equal(access.offsets[623],.61)
+ assert.ok(Math.abs(pts[7][1]-pts[8][1])<.2)
+ assert.deepEqual(access.mapped[623],[[9,.36]])
  assert.ok(access.pads[0][2].length>0)
- for(const i of [5,6,7]){
+ for(const i of [5,7,9]){
   const holes=[],steps=[],canopy=[]
   KutyHomes.panoramaWall({index:623,i,base:0,top:3.5,bottom:-1,distance:gap(pts[i],pts[(i+1)%n]),
    at:(t,d)=>[t,d],ground:()=>0,face(){},point(p,y){if(p[1]>1)canopy.push(y)},
@@ -576,9 +578,10 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
    assert.deepEqual(holes.map(h=>h[0]),['window','window','window'])
    assert.ok(holes[0][3]>3.5&&holes[1][2]<holes[2][2])
   }else{
-   assert.equal(holes.find(h=>h[0]==='door')[1],i===6?access.offsets[623]:access.mapped[623][0][1])
+   assert.equal(holes.find(h=>h[0]==='door')[1],i===7?access.offsets[623]:access.mapped[623][0][1])
    assert.ok(new Set(steps).size>=3)
-   if(i===7)assert.ok(canopy.length>=3)
+   if(i===9)assert.ok(canopy.length>=3)
+   if(i===7)assert.deepEqual(holes.map(h=>h[0]),["window","door"])
   }
  }
 }

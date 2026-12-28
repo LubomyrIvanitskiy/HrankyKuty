@@ -1397,28 +1397,30 @@ globalThis.KutyHomes=(()=>{
   const pt=(x,d,h=0)=>[...stripPos(x,d),h/.62]
   // The courtyard wing ends beside the long freestanding outbuilding.
   const nodes=[pt(-9,3.9),pt(-9,9.1),pt(0,9.1),pt(0,10.8),
-   pt(11,10.8),pt(11,0),pt(0,0),pt(0,3.9),
+   pt(11,10.8),pt(11,0),pt(0,0),pt(0,1.25),pt(-3.6,1.25),pt(-3.6,3.9),
    pt(3,0,2.04),pt(8,0,2.04),pt(5.5,2.35,3.74),
    pt(3,10.8,2.04),pt(8,10.8,2.04),pt(5.5,8.45,3.74),
-   pt(-9,6.5,1.768),pt(2.6,6.5,1.768)]
-  const faces=[6,8,10,6,10,7,7,10,15,10,13,15,15,13,2,2,13,11,2,11,3,
-   8,9,10,11,13,12,5,4,12,5,12,13,5,13,10,5,10,9,
-   0,7,15,0,15,14,14,15,2,14,2,1]
-  data.forms[623]=data.wings[623]=[8,nodes,faces.reverse()]
+   pt(-9,6.5,1.768),pt(2.6,6.5,1.768),
+   pt(1.8,1.25,1.224),pt(1.8,5.7,1.224)]
+  // The lower pitch over the entrance meets the rear roof at the valley 9–19.
+  const faces=[6,10,12,6,12,18,6,18,7,18,12,19,19,12,17,12,15,17,
+   17,15,2,2,15,13,2,13,3,10,11,12,13,15,14,5,4,14,5,14,15,5,15,12,5,12,11,
+   0,9,19,0,19,17,0,17,16,16,17,2,16,2,1,8,18,19,8,19,9]
+  data.forms[623]=data.wings[623]=[10,nodes,faces.reverse()]
   data.houses[623][0]=[[11,0],[11,10.8],[-9,10.8],[-9,0]].map(p=>stripPos(...p))
   data.localFloors[623]=1
  }
  function stripedAccess(courts){
-  if(courts?.doors?.[623]!==6)return
-  courts.offsets[623]=.57
-  if(courts.mapped)courts.mapped[623]=[[7,.51]]
+  if(![6,7].includes(courts?.doors?.[623]))return
+  courts.doors[623]=7
+  courts.offsets[623]=.61
+  if(courts.mapped)courts.mapped[623]=[[9,.36]]
   const pad=courts.pads?.[courts.footways?.[623]]
   if(!pad)return
   const p=(x,d,w)=>[...stripPos(x,d),w]
   pad[0]=2
-  pad[2]=yardStrip([[273.87,-178.06,1.12],p(1.7,-2.4,1.12),p(-1,-1.6,1.12),
-   p(-2.35,.2,1.12),p(-2.35,2.22,1.12),p(-1.12,2.22,1.12)])
-  pad[2].push(...yardStrip([p(-2.35,.2,1.12),p(-4.59,.85,1.12),p(-4.59,2.8,1.12)]))
+  pad[2]=yardStrip([[273.87,-178.06,1.12],p(1.7,-2.4,1.12),p(-2.196,-2,1.12),p(-2.196,.12,1.12)])
+  pad[2].push(...yardStrip([p(-2.196,-2,1.12),p(-5.544,-.85,1.12),p(-5.544,2.8,1.12)]))
  }
  function stripedWall({i,at,base,top,bottom,distance,face,solid,link,point,ground,opening,finishOpening,l}){
   const plaster=[.895,.877,.84],dark=[.246,.217,.199],glass=[.253,.277,.286]
@@ -1439,14 +1441,14 @@ globalThis.KutyHomes=(()=>{
    opening('door',t,.56,y,z)
    band(x,.65,.094,y,z+.09,plaster)
    band(x,.56,.117,y,z,canopy?[.305,.209,.165]:[.24,.27,.225])
-   band(x,.34,.136,y+.95,z-.2,glass)
+   band(x,canopy?.34:.155,.136,y+.95,canopy?z-.2:z-.46,canopy?glass:iron)
    band(x+.41,.055,.155,y+.94,y+1.02,white)
    const rise=y-ground(p(x,1.75)),n=Math.max(2,Math.min(9,Math.round(rise/.18)))
    solid(p(x-.92,.43),p(x+.92,.43),.43,bottom,y,stone)
    for(let j=1;j<n;j++){
     const d=.86+(j-.5)*.29,k=y-rise*j/n
-    solid(p(x-.92,d),p(x+.92,d),.145,bottom,k,[.48,.449,.42])
-    band(x,.92,d+.15,k-.045,k,[.67,.637,.595])
+    solid(p(x-.92,d),p(x+.92,d),.145,bottom,k,canopy?[.48,.449,.42]:[.31,.292,.28])
+    band(x,.92,d+.15,k-.045,k,canopy?[.67,.637,.595]:[.43,.41,.39])
    }
    if(canopy){
     for(const [s,d] of [[-1,0],[1,0],[1,1.12],[-1,0],[1,1.12],[-1,1.12]])
@@ -1494,8 +1496,17 @@ globalThis.KutyHomes=(()=>{
   }
   if(i===1)sash(.48,.48,base+1.33,1.05,false)
   if(i===4)for(const t of [.22,.66])sash(t,.72,base+1.2,1.4)
-  if(i===6){sash(.19,.37,base+1.24,1.46,false);entry(.57,false)}
-  if(i===7){sash(.18,.66,base+1.17,1.38);entry(.51,true);sash(.817,.72,base+1.17,1.38)}
+  if(i===7){
+   // The door faces the road, set back from the striped gable.
+   const h=x=>top+.05+(3.6-x)*1.224/5.4
+   for(const [j,x] of [-1.8,3.6,-1.8].entries())point(p(x,.067),j===2?top+.05:h(x),plaster,l)
+   link([...p(-1.8,.18),h(-1.8)],[...p(3.6,.18),h(3.6)],.08,dark)
+   for(const [x,d] of [[-1.8,0],[3.6,0],[3.6,.22],[-1.8,0],[3.6,.22],[-1.8,.22]])
+    point(p(x,d),h(x),dark,l)
+   sash(.165,.34,base+1.21,1.54,false)
+   entry(.61,false)
+  }
+  if(i===9){entry(.36,true);sash(.75,.72,base+1.17,1.38)}
   return true
  }
  function middleAlign(streets,courts){
