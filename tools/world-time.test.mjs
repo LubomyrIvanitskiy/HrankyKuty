@@ -25,3 +25,49 @@ assert.equal(yardVisible(2005,{built:1991,demolished:2005}),false)
 const lines=[[[1,2],[3,4],[70,80],[70,81]]]
 assert.deepEqual(frontage(lines,[[0,0]],()=>false),[[[1,2],[3,4]]])
 assert.deepEqual(frontage(lines,[[0,0]],()=>true),[])
+import '../docs/map/house-time.js'
+const {enabled,carry,snapshot,plans}=WorldTime
+assert.equal(read('barn',1920).evidence.z.year,1900)
+assert.equal(read('barn',1920).evidence.roof.year,1920)
+assert.equal(enabled('drive',0),true)
+assert.equal(enabled('drive',1913),false)
+assert.equal(enabled('drive',1914),true)
+assert.equal(enabled('wagon',1962),true)
+assert.equal(enabled('wagon',1963),false)
+assert.equal(enabled('wagon',0),false)
+assert.equal(carry(1820,1939),false)
+assert.equal(carry(1914,1939),false)
+assert.equal(carry(1939,1962),true)
+assert.equal(carry(1939,1989),false)
+assert.deepEqual([1787,1861,1914,1939,1955,1962,1991,2005].map(y=>snapshot(y).survey),[1779,1861,1914,1939,1939,1939,1989,1989])
+const key=y=>'past-'+y+'-'+y+'-5'
+function version(y,from,to){
+ const timeline={...HouseTime.identity(key(y)),validFrom:from,validTo:to,approximate:false,source:'photo'}
+ return {timeline,marker:y}
+}
+const saved=version(1991,1991,2005)
+const resolve=plans([[key(1991),saved],[key(2004),{marker:2004}]])
+for(const y of [2005,1989,1991,1992,2004,1992,2005]){
+ const result=resolve(key(y))
+ if(y===1989){assert.equal(result,undefined);continue}
+ assert.equal(result.plan.marker,y===2004?2004:1991)
+ if(y!==2004)assert.equal(HouseTime.read(key(y),result.plan).period,y)
+}
+assert.equal(saved.timeline.period,1991)
+assert.equal(saved.timeline.validFrom,1991)
+assert.equal(resolve('past-1992-1992-6'),undefined)
+assert.equal(resolve('past-1962-1939-5'),undefined)
+const conflict=plans([[key(1991),saved],[key(2005),version(2005,1992,2005)]])
+assert.equal(conflict(key(1992)).conflict,true)
+assert.equal(conflict(key(1991)).plan,saved)
+for(const patch of [{source:' '},{validTo:null},{validFrom:1992},{validTo:2009},{demolished:2004}]){
+ assert.throws(()=>HouseTime.read(key(1991),{timeline:{...saved.timeline,...patch}}))
+}
+assert.throws(()=>HouseTime.read(key(1992),{timeline:{...version(1992,1991,2005).timeline,changed:1992}}))
+assert.equal(HouseTime.read('1',{}).buildingId,'b2')
+assert.deepEqual([1739,1857,1911,1939,1955,1962,1992,2004,0].map(WorldTime.sheet),[1779,1861,1914,1939,1955,1939,1992,2004,0])
+assert.equal(snapshot(1962).fullStream,true)
+assert.equal(snapshot(1989).fullStream,false)
+assert.equal(snapshot(1989).brickworksClearing,true)
+assert.equal(snapshot(1787).earlyBridges,true)
+assert.equal(snapshot(1861).earlyBridges,false)

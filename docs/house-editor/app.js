@@ -99,7 +99,9 @@ function showTime(){
  if(!reviewHouse)return
  const t=HouseTime.read(reviewHouse,model)
  $('versionCode').textContent=t.versionId
- for(const k of ['buildingId','yardId','built','changed','demolished','source'])$('life-'+k).value=t[k]??''
+ for(const k of ['buildingId','yardId','built','changed','demolished','source','validFrom','validTo'])$('life-'+k).value=t[k]??''
+ $('life-range').hidden=t.period==null||t.period<1739
+ $('life-preview').textContent=t.validFrom!=null?'Вигляд у '+t.validFrom+'–'+t.validTo+' рр.':'Лише цей зріз'
  $('life-buildingId').readOnly=t.period===null
  $('life-demolished').parentElement.hidden=t.period===null
  $('life-approximate').checked=!!t.approximate
@@ -107,12 +109,17 @@ function showTime(){
 timeBox.onchange=()=>{
  const t=HouseTime.identity(reviewHouse)
  for(const k of ['buildingId','yardId','source'])t[k]=$('life-'+k).value.trim()
- for(const k of ['built','changed','demolished']){
+ for(const k of ['built','changed','demolished','validFrom','validTo']){
   const input=$('life-'+k)
   t[k]=input.validity.badInput?NaN:input.value===''?null:Number(input.value)
  }
  t.approximate=$('life-approximate').checked
  try{
+  // Complete the pair before committing. Save validates pending input too.
+  if((t.validFrom==null)!==(t.validTo==null)){
+   $('life-preview').textContent='Заповніть обидва роки або очистьте обидва поля.'
+   return
+  }
   const value=HouseTime.read(reviewHouse,{timeline:t})
   edit(()=>{model.timeline=value})
  }catch(e){showTime();error(e.message)}
@@ -164,6 +171,7 @@ function closeApp(){
 $('close').onclick=closeApp
 $('save').onclick=()=>{
  try{
+  if(reviewHouse&&($('life-validFrom').value==='')!==($('life-validTo').value===''))throw Error('Заповніть обидва роки або очистьте обидва поля.')
   G.validate(model)
   if(embedded&&JSON.stringify(model)===saved)send('close')
   else if(embedded)send('save',{...model,version:2})
