@@ -400,7 +400,7 @@ globalThis.KutyHomes=(()=>{
  const rightWindow327=.716
  // Eastward offset in metres shared by the house, porch collision and steps.
  const east882=1.552
- const laneTrees=new Map([['366,-176',362],['366,-181',359],['369,-178',376],['372,-177',379],['365,-172',362],['367,-164',361]])
+ const laneTrees=new Map([['393,-191',396],['366,-176',362],['366,-181',359],['369,-178',376],['372,-177',379],['365,-172',362],['367,-164',361]])
  // The end gate turns into 797. A separate wicket serves its front door.
  function sharedLane(streets,courts,add){
   // Move the east fence 60 cm west. Keep one mesh bay above the side gate.
@@ -544,11 +544,27 @@ globalThis.KutyHomes=(()=>{
   }
   if(gate(348.987)){
    sharedLane(streets,courts,add)
+   // Separate pair by the bend, beyond 308.
+   const ironStart=[419.15,-196.69],corner=[422.95,-197.61],woodEnd=[426.85,-198.54],wicketEnd=[428.16,-198.86]
+   add([408.12,-194.015],ironStart,'timber')
+   add(ironStart,corner,'green',true)
+   add(corner,woodEnd,'slats',true)
+   add(woodEnd,wicketEnd,'slats',true)
+   add(wicketEnd,[437.7,-202.86],'slats')
+   streets.aprons.push(yardStrip([[421.05,-197.15,3.88],[420.15,-200.98,3.55]],[ironStart,corner]),
+    yardStrip([[424.9,-198.075,4],[424.02,-201.95,3.68]],[corner,woodEnd]))
+   const drive969=courts?.pads?.[courts.footways?.[570]]
+   if(drive969){
+    drive969[2]=yardStrip([[421.05,-197.15,3.88],[419.7,-194.9,3.58],[414.1,-190.92,3.72],[412.17,-188.15,3.7],
+     [412.27,-185.52,3.58],[413.6,-183.73,3.46],[415.885,-183.65,3.16]],[corner,ironStart])
+    drive969[2].push(...yardStrip([[419.7,-194.9,1.15],[423.5,-188,1.17],[423.99,-177.49,1.14],[423.27,-177.41,1.06]]))
+    courts.pads.push([3,0,yardStrip([[424.9,-198.075,4],[425.59,-193.9,3.47],[429.86,-186,3.27]],[woodEnd,corner])])
+   }
    // Part 3, 00:21. The narrow drive passes east of all three roofs.
    const west=[384.71,-188.27],east=[388.47,-189.18]
    add([380.072,-187.232],west,'mesh')
    add(west,east,'teal',true)
-   add(east,[393.161,-190.397],'mesh')
+
    streets.aprons.push(yardStrip([[386.59,-188.725,3.75],[385.77,-192.18,3.35]],[west,east]))
    const pad=i=>courts?.pads?.[courts.footways?.[i]]
    if(pad(724)&&pad(573)){
@@ -584,7 +600,7 @@ globalThis.KutyHomes=(()=>{
   const {kind,entry}=spec,{len,pos,tri,quad,box,bar}=frame(a,b,0,v)
   if(kind==='teal'){
    const blue=[.155,.313,.326],rail=[.19,.256,.25],y=x=>level(pos(x,0))
-   for(const x of [0,len]){
+   for(const x of spec.sharedPost?[len]:[0,len]){
     box(x,0,.075,.075,y(x)-.19,y(x)+1.6,blue)
     box(x,0,.089,.089,y(x)+1.6,y(x)+1.64,rail)
    }
@@ -692,7 +708,7 @@ globalThis.KutyHomes=(()=>{
   }
   const green=kind==='green',brick=kind==='brick',mesh=kind==='mesh',gold=kind==='gold'
   const closed=['slats','sheet','timber'].includes(kind)
-  const paint=kind==='timber'&&a[0]===311.6?[.421,.377,.3]:green?[.093,.315,.235]:kind==='slats'?[.24,.166,.14]:closed?[.29,.224,.192]:iron
+  const paint=green&&a[0]===419.15?[.116,.194,.175]:kind==='timber'&&a[0]===311.6?[.421,.377,.3]:green?[.093,.315,.235]:kind==='slats'?[.24,.166,.14]:closed?[.29,.224,.192]:iron
   const brass=[.89,.675,.3],mortar=[.52,.496,.44],clay=[.59,.335,.249]
   const count=entry?1:Math.max(1,Math.round(len/(mesh?3.1:2.65)))
   const grade=x=>level(pos(x,0))
@@ -701,6 +717,8 @@ globalThis.KutyHomes=(()=>{
    const r=wide?.147:mesh?.044:.056,c=gold&&wide?[.82,.606,.325]:brick?clay:wide||mesh?white:paint
    box(x,0,r,r,y-.32,y+1.72,c)
    if(wide){
+    if(kind==='slats'&&a[0]>=422.95&&a[0]<429)
+     for(let j=0;j<15;j++)box(x,0,r+.006,r+.006,y+j*.112,y+j*.112+.102,j%2?[.58,.48,.4]:[.84,.77,.61])
     if(c===clay||gold)for(let j=1;j<=14;j++)box(x,0,r+.004,r+.004,y+.116*j,y+.116*j+.012,mortar)
     box(x,0,r+.045,r+.045,y+1.72,y+1.804,paint)
    }else if(!mesh&&!closed)box(x,0,r+.013,r+.013,y+1.72,y+1.785,gold?brass:paint)
@@ -947,6 +965,21 @@ globalThis.KutyHomes=(()=>{
  let grayApproach
  let doorstep
  function rectangle(data,pitchedRoof){
+  // Keep the front of the main house and the back of the lean-to coincident.
+  const front969=[[413.66,-181.15],[422.95,-181.81]]
+  const main969=[[414.58,-168.2],...front969,[423.87,-168.86]]
+  const garage571=[[416.05,-181.32],[415.72,-185.98],[422.62,-186.47],front969[1]]
+  for(const [id,p] of [[968,main969],[570,garage571]]){
+   data.houses[id][0]=[p[0],p[3],p[2],p[1]].map(q=>q.slice())
+   const nodes=p.map(q=>[...q,0])
+   if(id===968){
+    data.forms[id]=pitchedRoof([4,nodes],0,'gable')
+    data.pitches[id]=[0,'gable',1]
+   }else{
+    delete data.pitches[id]
+    data.forms[id]=[4,[...nodes,[...p[0],1.26],[...p[3],1.26]],[4,1,2,4,2,5,0,1,4,2,3,5,3,0,4,3,4,5]]
+   }
+  }
   const lane=data.lanes?.find(([kind,p])=>kind==='foot'&&p[0][0]===316.68&&p[0][1]===-177.26)
   if(lane)lane[1]=[[314.46,-176.94],...walk327.map(p=>p.slice())]
   // Keep all four original hranky.json corners, reversing only the winding
@@ -1058,17 +1091,20 @@ globalThis.KutyHomes=(()=>{
  // Near the bend, preserve the street video details on the workshops.
  function eastAlign(streets,courts){
   if(!streets?.gates?.some(([a])=>a[0]===399.265))return
-  // 308: the last two panels at the right end form the vehicle entrance.
+  // 308 shares a gatepost with the drive to the uphill house.
   const gate308=streets.gates.find(([a])=>a[0]===399.265)
   const left308=streets.fronts.find(([a])=>a[0]===399.265)
   const right308=streets.fronts.find(([a])=>a[0]===402.803)
   if(left308&&right308){
-   gate308[0]=[404.582,-193.159];gate308[1]=[408.12,-194.015]
+   gate308[0]=[388.47,-189.18];gate308[1]=[392.23,-190.09]
+   filmRuns.set(gate308[0],{kind:'teal',entry:true,sharedPost:true})
+   left308[1]=gate308[1]
    left308[0]=[403.36,-192.863]
-   right308[0]=gate308[0];right308[1]=left308[0]
+   right308[0]=[404.582,-193.159];right308[1]=left308[0]
+   streets.fronts.push([right308[0],[408.12,-194.015]])
    // Shared fence from the existing street post past the narrow gap
    // between the two barns, terminating beyond the uphill house.
-   const boundary=[left308[1],[396.65,-184.1],[399.6,-173.8],
+   const boundary=[gate308[0],[390.26,-180.5],[392.8,-170.75],[398.95,-167.95],
     [403.12,-163.85],[403.91,-160.7],[404.31,-152.4],
     [405.53,-140.1],[407.93,-131.2],[407.77,-115.1]]
    for(const point of boundary.slice(0,-1))fieldStarts.add(point)
@@ -1076,12 +1112,12 @@ globalThis.KutyHomes=(()=>{
    // The old shared dirt apron led straight through the new fence.
    const apron=courts?.pads?.[courts.footways?.[958]]
    if(apron){
-    apron[2]=yardStrip([[395.7,-158.9,2.4],[396.6,-166.4,3.1],[398.13,-171.1,1.85]])
+    apron[2]=yardStrip([[395.7,-158.9,2.4],[396.6,-166.4,3.1]])
     apron[2].push(...yardStrip([[407.42,-179.19,1.02],[408.1,-174.6,1.22],
      [405.38,-170.5,2.5],[404.17,-166.39,1.45],[404.19,-162.82,1.04]]))
    }
    const k=streets.aprons.findIndex(([[x,z]])=>x===398.94&&z===-195.04)
-   if(k>=0)streets.aprons[k]=yardStrip([[405.42,-197.56,3.36],[406.35,-193.59,3.38]])
+   if(k>=0)streets.aprons[k]=yardStrip([[390.35,-189.635,3.75],[389.51,-193.13,3.35]],gate308)
   }
   streets.fronts.push(
    [[497.3,-199.9],[505.889,-195.945]],
@@ -1108,7 +1144,7 @@ globalThis.KutyHomes=(()=>{
  function eastData(data){
   // Only modify finishes and roof types. Keep the existing gable axes where possible.
   for(const [id,rgb,axis,shape] of [
-   [968,[187,69,66]],[307,[182,100,80]],[510,[119,120,125]],
+   [570,[118,132,147]],[968,[178,68,62]],[307,[182,100,80]],[510,[119,120,125]],
    [941,[144,137,135],1,'gable'],[892,[168,67,72]],[607,[115,113,111]],
    [680,[138,131,124]],[500,[108,109,114]],[596,[121,121,122]],
    [370,[113,105,103],0,'gable'],[918,[158,87,81]],[397,[113,107,105]],
@@ -1141,8 +1177,8 @@ globalThis.KutyHomes=(()=>{
     pane(.58,.29,.36,.11,slate)
    })
   }
-  if(index===510||index===680||index===968||index===607||index===397||index===742||index===596){
-   const trim=index===968?[.58,.31,.225]:index===680?[.935,.752,.543]:plaster
+  if(index===510||index===680||index===607||index===397||index===742||index===596){
+   const trim=index===680?[.935,.752,.543]:plaster
    face(at(0,.048),at(1,.048),bottom,base+.52,slate,l)
    for(const t of [.016,.984])face(at(t-.013,.046),at(t+.013,.046),base+.52,top-.2,trim,l)
    if(i===0||i===3)post(at(.97,.122),.044,base-.31,top-.11,slate)
@@ -2333,6 +2369,7 @@ globalThis.KutyHomes=(()=>{
   yellowData(data)
   middleData(data)
   eastData(data)
+  data.localFloors[570]=1 // Render the side garage opening even on a small footprint.
   // Street range and narrower rear wing. Join the ridges at the two valleys.
   if(data.forms[307]){
    const p=(x,z,h=0)=>[397.7+.963*x+.282*z,-184.4-.269*x+.96*z,h]
@@ -2346,7 +2383,7 @@ globalThis.KutyHomes=(()=>{
   }
  }
  // Courtyard doors, in footprint order. Side door positions estimated from the drive.
- const courtDoors={307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
+ const courtDoors={570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
  function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
   const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
   const p=(x,d)=>at(t+x/distance,d)
@@ -2654,7 +2691,61 @@ globalThis.KutyHomes=(()=>{
   }
   return true
  }
+ // Part 3, 00:24–28. Attic balcony above a low, metal-clad extension.
+ function redGable({index,i,at,base,top,bottom,distance,face,solid,post,ground,opening,finishOpening,l,v}){
+  const trim=[.865,.846,.79],pane=[.19,.226,.25],timber=[.218,.159,.134]
+  const band=(a,b,d,h,H,col)=>face(at(a,d),at(b,d),base+h,base+H,col,l)
+  function windowAt(t,w,h,H,n=2){
+   const r=w/(2*distance)
+   opening('window',t,w/2,h,H)
+   band(t-r,t+r,.075,h,H,trim)
+   for(let j=0;j<n;j++)band(t-r+2*r*j/n+.042/distance,t-r+2*r*(j+1)/n-.042/distance,.09,h+.07,H-.07,pane)
+   solid(at(t-r,.13),at(t+r,.13),.08,base+h-.06,base+h+.02,trim)
+   finishOpening()
+  }
+  face(at(0,.04),at(1,.04),bottom,base+.58,stone,l)
+  if(index===570){
+   // Left elevation facing the shared boundary. Keep the street wall closed.
+   if(i===0){
+    const y=ground(at(.5,.12)),h=y-base
+    opening('door',.5,1.58,y,y+2.27)
+    band(.145,.855,.072,h-.12,h+2.36,iron)
+    for(let j=0;j<20;j++){
+     const t=.162+j*.0338
+     band(t,t+.032,.095,h-.04,h+2.24,[.231,.202,.179])
+    }
+    for(const t of [.163,.5,.837])band(t-.007,t+.007,.11,h,h+2.26,iron)
+    for(const t of [.476,.524])band(t-.009,t+.009,.13,h+.9,h+1.09,trim)
+    finishOpening()
+   }
+   if(i===1){
+    for(const t of [.023,.977])for(let j=0;j<10;j++)band(t-.021,t+.021,.1,j*.24,j*.24+.215,trim)
+   }
+   if(i===2)windowAt(.54,1.07,1,1.86)
+   return true
+  }
+  if(i===1){
+   const {box}=frame(at(0,0),at(1,0),base,v)
+   const x=distance/2
+   windowAt(.5,2.13,4.28,6.19,3)
+   windowAt(.5,.66,6.63,7.46,1)
+   for(const t of [.2,.8])windowAt(t,.79,4.36,5.19)
+   box(x,-.66,1.53,.68,4.09,4.25,stone)
+   for(let j=-12;j<=12;j++)box(x+j*.12,-1.28,.054,.041,4.21,5.06,timber)
+   for(const dx of [-1.46,1.46])box(x+dx,-.65,.046,.65,4.21,5.06,timber)
+   box(x,-1.28,1.56,.064,5.05,5.12,iron)
+  }else{
+   for(const t of i===3?[.26,.74]:[.17,.5,.83])windowAt(t,1.43,1.14,2.75)
+   if(i===2){
+    opening('door',.34,.5,base,base+2.16)
+    band(.3,.38,.08,-.05,2.16,timber)
+    finishOpening()
+   }
+  }
+  return true
+ }
  function panoramaWall(ctx){
+  if(ctx.index===968||ctx.index===570)return redGable(ctx)
   if(ctx.index===307)return brick308(ctx)
   if(ctx.index===654)return garage655(ctx)
   if(ctx.index===845&&ctx.i===0)return fieldPorch(ctx)
@@ -2772,7 +2863,7 @@ globalThis.KutyHomes=(()=>{
   const walk308=courts?.pads?.[courts.footways?.[307]]
   if(walk308){
    walk308[2]=yardStrip([[403.97,-193.01,1.03],[404.51,-190.82,1.06],[402.35,-185.72,1.07]])
-   courts.pads.push([3,0,yardStrip([[406.35,-193.59,3.34],[407.27,-190,3.12],[407.92,-187.04,1.6],[409.46,-181.46,1.38],[407.81,-180.1,1.05],[407.42,-179.19,1.02]])])
+   courts.pads.push([3,0,yardStrip([[390.35,-189.635,3.75],[391.65,-184.25,3.15],[394.14,-175.5,3],[397.2,-171.3,2.85],[403.1,-170.6,2.45],[408.1,-174.6,1.22]],[[392.23,-190.09],[388.47,-189.18]])])
   }
   const fieldWalk=courts?.pads?.[courts.footways?.[845]]
   if(fieldWalk)fieldWalk[2]=yardStrip([[401.5,-129.5,2.14],[401.46,-131.7,4.2],[400.03,-133.52,3.3],[398.65,-135.24,2.65],[398.65,-137.75,2.44],[397.24,-141.28,2.28],[397.34,-142.98,1.82]])
@@ -2893,6 +2984,9 @@ globalThis.KutyHomes=(()=>{
   filmAlign(streets,courts)
   if(land&&streets.gates.some(([a])=>a[0]===364.44&&a[1]===-152.65))
    land.fences=land.fences.filter(([a])=>!(a[0]===388.341&&a[1]===-188.673||a[0]===360.767&&a[1]===-181.74||a[0]===363.272&&a[1]===-156.781))
+  // Remove the obsolete internal fence and the detached panel in the new drive.
+  if(land&&streets.gates.some(([a])=>a[0]===388.47))
+   land.fences=land.fences.filter(([[x,z]])=>!(x===390.56&&z===-177.717||x===395.1&&z===-128.846))
   for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
   streets.fronts.push(fieldEdge)
   line(streets.fronts,orchardLine)
