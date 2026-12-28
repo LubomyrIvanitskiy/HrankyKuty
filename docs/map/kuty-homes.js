@@ -313,6 +313,8 @@ globalThis.KutyHomes=(()=>{
  const divider=[yardPoint(gateStart,0),yardPoint(3.33,6),yardPoint(2.88,11.6),yardPoint(2.43,20.15)]
  const stableGate=[divider[0],yardPoint(gateEnd,0)]
  function inDrive(x,z){
+  if(z> -188&&z< -166&&Math.abs(x-361.675+.075*(z+166))<2.46)return true
+  if(z> -171&&z< -166&&x>363&&x<368)return true
   const a=x-stoneEnd[0],b=z-stoneEnd[1],{u,w}=frontageFrame
   const d=b*u-a*w
   return d>=-5&&d<3&&Math.abs(a*u+b*w-(gateStart+gateWidth/2))<2.35
@@ -397,6 +399,32 @@ globalThis.KutyHomes=(()=>{
  const walk327=[[314.46,-176.1],[314.1,-160.6],[313.4,-145],[314.766,-132.049],[314.1,-126.9]]
  const walkEdge327=.84
  const rightWindow327=.716
+ // The uphill lane ends at 797. The second gate faces across the lane.
+ function sharedLane(streets,courts,add){
+  const left=[360.7,-182.546],right=[365.184,-183.631]
+  const end=[359.45,-166],corner=[363.9,-166]
+  const turn=[364.23,-170.52]
+  streets.gates=streets.gates.filter(([a])=>a[0]!==348.987&&a[0]!==371.288)
+  streets.fronts=streets.fronts.filter(([a])=>![348.044,352.525,358.629,363.272,370.373,374.826].includes(a[0]))
+  streets.aprons=streets.aprons.filter(([a])=>a[0]!==351.37&&a[0]!==370.97)
+  add([345.634,-178.903],left,'slats')
+  add(right,[380.072,-187.232],'mesh')
+  add(left,end,'mesh')
+  add(right,turn,'mesh')
+  add(end,corner,'slats',true)
+  add(turn,corner,'slats',true)
+  add(corner,[363.272,-156.781],'mesh')
+  const lower=[362.94,-183.09,4.24]
+  streets.aprons.push(yardStrip([[363.15,-187.66,4.28],lower],[[365.29,-188.17],[361.01,-187.15]]))
+  const path=id=>courts?.pads?.[courts.footways?.[id]]
+  if(!path(796)||!path(881))return
+  const mid=[361.675,-166,4.19]
+  path(796)[2]=yardStrip([lower,mid,[361.44,-164.4,3.24],[358.36,-159.6,1.41],[358.19,-155.55,1.19]])
+  path(881)[2]=yardStrip([[363.87,-168.26,3.96],[367.31,-168.1,3.46],[371.7,-165.41,2.08],[372.91,-163.45,1.28],[372.89,-160.3,1.22]],[[364.05,-170.24],[363.74,-166.28]])
+
+  courts.doors[881]=2
+  courts.offsets[881]=.5
+ }
  function filmAlign(streets,courts){
   const gate=x=>streets.gates.find(([a])=>a[0]===x)
   if(!gate(222)||!gate(268.427))return
@@ -498,8 +526,7 @@ globalThis.KutyHomes=(()=>{
    paving[2].push(...yardStrip([[331.2,-180.25,5.55],[331.2,-178.32,5.55]]))
   }
   if(gate(348.987)){
-   add([348.044,-179.485],[348.987,-179.713],'slats',true)
-   add([370.373,-184.886],[371.288,-185.107],'slats',true)
+   sharedLane(streets,courts,add)
    // 00:57–59: yellow-brick posts beside the little roadside garage.
    add([384.6,-187.4],[384.71,-188.27],'timber')
    add([384.71,-188.27],[388.47,-189.18],'gold',true)
@@ -2290,7 +2317,50 @@ globalThis.KutyHomes=(()=>{
   }
   return true
  }
+ // The porch projects west from the long wall, with steps to the south.
+ function porch882({i,at,distance,base,top,bottom,solid,point,face,opening,finishOpening,l,walls,roof}){
+  if(i!==2&&i!==3)return false
+  const p=(x,d)=>at(.5+x/distance,d)
+  const wood=[.329,.238,.19],pane=[.237,.303,.327]
+  const panel=(x,w,d,y,h,c)=>face(p(x-w,d),p(x+w,d),base+y,base+h,c,l)
+  for(const x of i===2?[-3.65,3.65]:[-1.68,1.68]){
+   opening('window',.5+x/distance,.735,base+.98,base+2.38)
+   panel(x,.735,.08,.98,2.38,white)
+   panel(x,.66,.1,1.05,2.31,pane)
+   panel(x,.032,.12,1,2.35,white)
+   solid(p(x-.82,.12),p(x+.82,.12),.081,base+.91,base+.98,white)
+   finishOpening()
+  }
+  if(i===3)return true
+  const r=1.74,d=2.02,e=base+2.73
+  solid(p(-r,d/2),p(r,d/2),d/2,bottom,base+.39,stone)
+  solid(p(-r,d/2),p(r,d/2),d/2,base+.39,e,walls)
+  for(const x of [-.93,0,.93]){
+   panel(x,.465,d+.038,1.02,2.49,white)
+   panel(x,.417,d+.056,1.085,2.42,pane)
+   panel(x,.417,d+.073,2.11,2.155,white)
+  }
+  solid(p(-1.47,d+.068),p(1.47,d+.068),.083,base+.95,base+1.02,white)
+  opening('door',.5,.56,base+.39,base+2.52)
+  const door=(w,s,y,h,c)=>face(p(r+s,1.02-w),p(r+s,1.02+w),base+y,base+h,c,l)
+  door(.56,.038,.39,2.52,white)
+  door(.492,.058,.39,2.46,wood)
+  door(.371,.077,1.38,2.34,pane)
+  face(p(r+.095,1.34),p(r+.095,1.46),base+1.278,base+1.32,[.85,.68,.37],l)
+  for(let j=0;j<3;j++)solid(p(r+j*.32,.99),p(r+(j+1)*.32,.99),.743,bottom,base+.39-j*.13,stone)
+  finishOpening()
+  // Low lean-to tucked under the main eaves.
+  const R=r+.205,D=d+.21,H=top-.092
+  for(const x of [-r,r])for(const [z,y] of [[0,e],[0,H],[d,e]])point(p(x,z),y,walls,l)
+  for(const [x,z] of [[-R,0],[R,0],[R,D],[-R,0],[R,D],[-R,D]])
+   point(p(x,z),z?e:H,roof,.91)
+  solid(p(-R,D),p(R,D),.042,e-.113,e,felt)
+  for(const x of [-R,R])for(const [z,b] of [[0,0],[0,.103],[D,0],[D,0],[D,.103],[0,.103]])
+   point(p(x,z),(z?e:H)-b,felt,l)
+  return true
+ }
  function panoramaWall(ctx){
+  if(ctx.index===881)return porch882(ctx)
   if(courtDoors[ctx.index]?.[0]===ctx.i)return courtWall(ctx)
   if(ctx.index===961||ctx.index===741)return cottageWall(ctx)
   if(ctx.index===902&&ctx.i===2)return middleWall(ctx)
@@ -2355,7 +2425,7 @@ globalThis.KutyHomes=(()=>{
   [450,-160,4],[468,-153,6],[486,-145,6],[508,-149,5],[522,-173,5],[526,-143,6],
   [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
   [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
- function align(streets,courts){
+ function align(streets,courts,land){
   if(courts?.doors&&courts.offsets){
    for(const [index,[wall,t]] of Object.entries(courtDoors)){
     courts.doors[index]=wall
@@ -2477,6 +2547,8 @@ globalThis.KutyHomes=(()=>{
    courts.offsets[796]=entry797
   }
   filmAlign(streets,courts)
+  if(land&&streets.gates.some(([a])=>a[0]===359.45&&a[1]===-166))
+   land.fences=land.fences.filter(([a])=>a[0]!==360.767||a[1]!==-181.74)
   for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
   streets.fronts.push(fieldEdge)
   line(streets.fronts,orchardLine)
@@ -2553,6 +2625,7 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
+  if(x>371.82&&x<374.06&&z> -159.92&&z< -156.37)return true
   if(hypot(x-well[0],z-well[1])<1.06||hypot(x-stableWell[0],z-stableWell[1])<1.07)return true
   const dx=x-cellar[0],dz=z-cellar[1]
   return Math.abs(.8*dx-.6*dz)<1.49&&Math.abs(.6*dx+.8*dz)<1.69
