@@ -26,13 +26,25 @@ globalThis.HouseTime=(()=>{
   if((built!=null&&changed!=null&&built>changed)||[built,changed].some(y=>y!=null&&base.period!=null&&y>base.period))fail('Будівництво й перебудова мають передувати зрізу або збігатися з ним')
   if(demolished!=null&&(base.period===null||demolished<=base.period))fail('Рік знесення має бути після цього зрізу')
   if(typeof approximate!=='boolean'||typeof source!=='string'||source.length>200||/[<>"]/.test(source))fail('Джерело — до 200 знаків без < > та прямих лапок')
-  return {...base,buildingId:a.buildingId,yardId:a.yardId,built,changed,demolished,approximate,source}
+  const {validFrom,validTo}=a
+  const range={}
+  if(validFrom!=null||validTo!=null){
+   if(base.period==null||base.period<1739||![validFrom,validTo].every(Number.isSafeInteger)||
+      validFrom<1739||validTo>2008||validFrom>base.period||validTo<base.period)
+    fail('Укажіть обидві межі в 1739–2008 роках. Обраний зріз має входити в цей проміжок.')
+   if(!source.trim())fail('Для кількох зрізів зазначте джерело або спогад.')
+   if((built!=null&&validFrom<built)||(changed!=null&&validFrom<changed)||(demolished!=null&&validTo>=demolished))
+    fail('Вигляд діє від будівництва або останньої перебудови до знесення, без року знесення.')
+   Object.assign(range,{validFrom,validTo})
+  }
+  return {...base,...range,buildingId:a.buildingId,yardId:a.yardId,built,changed,demolished,approximate,source}
  }
  function describe(t){
   const items=[t.period===null?'Сьогодні':t.period<0?-t.period+' до н. е.':String(t.period),'Будівля '+t.buildingId,'Обійстя '+t.yardId]
   for(const [k,label] of [['built','Збудовано'],['changed','Перебудовано'],['demolished','Знесено']]){
    if(t[k])items.push(label+' '+(t.approximate?'бл. ':'')+(t[k]<0?-t[k]+' до н. е.':t[k]))
   }
+  if(t.validFrom!=null)items.push('Вигляд у '+t.validFrom+'–'+t.validTo+' рр.')
   if(t.source)items.push(t.source)
   return items.join(' · ')
  }
