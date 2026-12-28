@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function admin() {
+      return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && exists(/databases/$(database)/documents/dictionaryAdmins/$(request.auth.uid));
+    }
+    function field(s, max) {
+      return s is string && s.size() <= max && !s.matches('(?is).*(https?://|www[.]).*');
+    }
+    function topicId(id) {
+      return id in ['misc','wear','body','health','home','kitchen','field','nature','time','people','features','play','words','where','verbs','count','forms','belief','kin','craft','road','rites']
+        || (id.matches('cat_[a-zA-Z0-9]{20}') && existsAfter(/databases/$(database)/documents/dictionaryTopics/$(id)));
+    }
+    match /dictionaryTopics/{id} {
+      allow read: if true;
+      allow create: if admin() && id.matches('cat_[a-zA-Z0-9]{20}')
+        && request.resource.data.keys().hasOnly(['title'])
+        && field(request.resource.data.title,50)
+        && request.resource.data.title.matches('.*[А-Яа-яІіЇїЄєҐґ].*');
+    }
+    match /dictionaryMoves/{id} {
+      allow read: if true;
+      allow create, update: if admin() && id.matches('[a-zA-Z0-9_-]{1,64}')
+        && request.resource.data.keys().hasOnly(['topic'])
+        && topicId(request.resource.data.topic);
+    }
+    function valid(d) {
+      return d.keys().hasOnly(['word','meaning','example','author','village','status','created','suggestion','topic','reason'])
+        && (d.status == 'rejected' ? field(d.reason,350) && d.reason.matches('(?s).*[^[:space:]].*') : d.get('reason','') == '')
+        && field(d.get('suggestion',''),50)
+        && (d.status == 'approved' ? topicId(d.get('topic','misc')) : d.get('topic','misc') == 'misc')
+        && field(d.word,80) && d.word.matches('.*[А-Яа-яІіЇїЄєҐґ].*')
+        && field(d.meaning,300) && d.meaning.matches('(?s).*[^[:space:]].*')
+        && field(d.example,500) && field(d.author,60) && field(d.village,80)
+        && d.status in ['pending','approved','rejected'];
+    }
+    match /dictionaryAdmins/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+    // A single atomic batch ties the rate limit to exactly one new proposal.
+    match /dictionaryLimits/{uid} {
+      allow create, update: if request.auth != null && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at','entry'])
+        && request.resource.data.at == request.time
+        && request.resource.data.entry.matches('[a-zA-Z0-9]{20}')
+        && (resource == null || request.time >= resource.data.at + duration.value(60,'s'));
+    }
+    match /dictionaryWords/{id} {
+      function fresh() {
+        let stamp = getAfter(/databases/$(database)/documents/dictionaryLimits/$(request.auth.uid)).data;
+        return stamp.at == request.time && stamp.entry == id;
+      }
+      allow read: if resource.data.status in ['pending','approved','rejected'] || admin();
+      allow delete: if admin() && resource.data.status == 'rejected';
+      allow create: if request.auth != null && request.resource.data.status == 'pending'
+        && request.resource.data.created == request.time && valid(request.resource.data) && fresh();
+      allow update: if admin() && valid(request.resource.data)
+        && request.resource.data.created == resource.data.created;
+    }
+    // Family pages. Only an editor can publish a copy, without the sender ID.
+    function familyData(p) {
+      return p.keys().hasOnly(['kind','title','text','from','to','now','date','source','image'])
+        && p.kind in ['story','person','photo','Нотатка','Історія','Фото','Документ','Аудіо']
+        && p.title is string && p.title.size() <= 130
+        && p.text is string && p.text.size() <= 8000
+        && p.from is string && p.from.size() <= 130
+        && p.to is string && p.to.size() <= 130 && p.now is bool
+        && p.date is string && p.date.size() <= 130
+        && p.source is string && p.source.size() <= 1500
+        && (p.source == '' || p.source.matches('https://.*'))
+        && p.image is bytes && p.image.size() <= 716800
+        && (p.title.size() + p.text.size() + p.image.size() + p.source.size() > 0);
+    }
+    match /familyLimits/{uid} {
+      allow create, update: if request.auth != null && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at','entry'])
+        && request.resource.data.at == request.time
+        && request.resource.data.entry.matches('[a-zA-Z0-9]{20}')
+        && (resource == null || request.time >= resource.data.at + duration.value(10,'s'));
+    }
+    match /familyRequests/{id} {
+      function freshFamily() {
+        let limit = getAfter(/databases/$(database)/documents/familyLimits/$(request.auth.uid)).data;
+        return limit.at == request.time && limit.entry == id;
+      }
+      allow get: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow list: if admin();
+      allow create: if request.auth != null && id.matches('[a-zA-Z0-9]{20}')
+        && request.resource.data.keys().hasOnly(['house','uid','status','created','payload','reason'])
+        && request.resource.data.house is string && request.resource.data.house.size() <= 180
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending' && request.resource.data.reason == ''
+        && request.resource.data.created == request.time
+        && familyData(request.resource.data.payload) && freshFamily();
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reason'])
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 400
+        && ((request.resource.data.status == 'approved' && request.resource.data.reason == ''
+          && existsAfter(/databases/$(database)/documents/familyPublished/$(id)))
+          || (request.resource.data.status == 'rejected' && request.resource.data.reason.size() > 0
+          && !existsAfter(/databases/$(database)/documents/familyPublished/$(id))));
+      allow delete: if admin() && resource.data.status == 'rejected';
+    }
+    match /familyPublished/{id} {
+      function approvedCopy() {
+        let r = getAfter(/databases/$(database)/documents/familyRequests/$(id)).data;
+        return r.status == 'approved' && r.house == request.resource.data.house
+          && r.payload == request.resource.data.payload;
+      }
+      allow read: if true;
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['house','payload','published'])
+        && request.resource.data.published == request.time && approvedCopy();
+      allow delete: if admin()
+        && getAfter(/databases/$(database)/documents/familyRequests/$(id)).data.status == 'rejected';
+    }
+    // House models. Source geometry stays in Git. Proposals are immutable except for moderation.
+    function modelHouse(h) {
+      return h is string && h.matches('([0-9]{1,7}|past-[A-Za-z0-9_.-]{1,145})');
+    }
+    function modelId(id) {
+      return id is string && id.matches('[a-zA-Z0-9]{20}');
+    }
+    match /modelLimits/{uid} {
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['at','entry'])
+        && request.resource.data.at == request.time && modelId(request.resource.data.entry)
+        && (resource == null || request.time >= resource.data.at + duration.value(60,'s'))
+        && !exists(/databases/$(database)/documents/modelRequests/$(request.resource.data.entry))
+        && getAfter(/databases/$(database)/documents/modelRequests/$(request.resource.data.entry)).data.uid == uid;
+    }
+    match /modelRequests/{id} {
+      function limited() {
+        let stamp = getAfter(/databases/$(database)/documents/modelLimits/$(request.auth.uid)).data;
+        return stamp.entry == id && stamp.at == request.time;
+      }
+      function proposal(d) {
+        return d.keys().hasOnly(['uid','house','created','status','reason','base','payload'])
+          && d.uid == request.auth.uid && modelHouse(d.house)
+          && d.created == request.time && d.status == 'pending' && d.reason == ''
+          && d.base is bytes && d.payload is bytes
+          && d.base.size() > 0 && d.payload.size() > 0
+          && d.base.size() + d.payload.size() <= 921600;
+      }
+      function decision(d) {
+        return d.diff(resource.data).affectedKeys().hasOnly(['status','reason'])
+          && resource.data.status == 'pending'
+          && ((d.status == 'rejected' && d.reason is string && d.reason.size() <= 400
+              && d.reason.matches('(?s).*[^[:space:]].*'))
+            || (d.status == 'approved' && d.reason == ''
+              && getAfter(/databases/$(database)/documents/modelPublished/$(d.house)).data.entry == id));
+      }
+      allow get: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow list: if admin();
+      allow create: if request.auth != null && modelId(id) && proposal(request.resource.data) && limited();
+      allow update: if admin() && decision(request.resource.data);
+    }
+    // Only a reviewed version can be public. Older versions remain available to editors.
+    match /modelPublished/{house} {
+      function matchesApproval(d) {
+        let proposalDoc = getAfter(/databases/$(database)/documents/modelRequests/$(d.entry)).data;
+        return proposalDoc.status == 'approved' && proposalDoc.house == house
+          && d.payload == proposalDoc.payload;
+      }
+      allow read: if true;
+      allow create, update: if admin() && modelHouse(house)
+        && request.resource.data.keys().hasOnly(['entry','payload','published'])
+        && modelId(request.resource.data.entry) && request.resource.data.published == request.time
+        && matchesApproval(request.resource.data);
+      allow delete: if admin();
+    }
+  }
+}
