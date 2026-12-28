@@ -3464,6 +3464,109 @@ try{
  const raw=localStorage.getItem('dev.'+localKey)
  if(raw){const saved=JSON.parse(raw);if(saved.houses&&Array.isArray(saved.items))custom=saved}
 }catch{storageOK=false}
+const versionKey=(id,year)=>'building:'+id+':'+year
+let localVersions=[],versions=BuildingHistory.index(BuildingHistory.published)
+let displayYear=0,datedHouses=new Map(),modernVersions=new Map()
+function applyBuildingYear(year,base,force=false){
+ const next=versions.scene(year)
+ const changed=force||next.size!==datedHouses.size||[...next].some(([id,r])=>datedHouses.get(id)!==r)
+ if(strolling&&(changed||year!==displayYear))leaveStreet()
+ if(walk&&(changed||year!==displayYear))leaveWalk()
+ const rebuild=modernVersions.size||(!base&&next.size)
+ displayYear=year;datedHouses=next
+ if(changed)invalidateHistory()
+ const useModern=!base&&next.size
+ if(rebuild&&(changed||!!modernVersions.size!==!!useModern||force)){
+  modernVersions=useModern?new Map([...next].map(([id,r])=>[id,PlanBridge.legacy(r.plan)])):new Map()
+  clearMesh();relight();atlas=null;nextMap=0;prev=''
+ }
+}
+function rebuildVersionStops(){
+ versions=BuildingHistory.index([...BuildingHistory.published,...localVersions])
+ for(const year of versions.years){
+  if(periods.some(p=>p.year===year))continue
+  const base=year>=2009?periods.find(p=>!p.year):periods.filter(p=>!p.extra&&p.year&&p.year<=year).at(-1)
+  if(base)periods.push({year,i:base.i,label:String(year),extra:true})
+ }
+ const order=(a,b)=>(periods[a].year||Infinity)-(periods[b].year||Infinity)
+ const list=periods.map((p,i)=>i).filter(i=>!periods[i].extra||versions.years.has(periods[i].year)).sort(order)
+ allSteps.splice(0,allSteps.length,...list)
+ major.splice(0,major.length,...list.filter(i=>{
+  const {year,phase}=periods[i]
+  return phase!==2&&(WorldTime.stops.includes(year)||versions.years.has(year))
+ }))
+}
+async function loadVersions(){
+ try{
+  const records=await journalOp('readonly',s=>s.index('house').getAll('building-versions'))
+  for(const r of records){
+   HouseGeometry.validate(r.plan)
+   HouseTime.read(String(r.id),r.plan)
+  }
+  localVersions=records
+  rebuildVersionStops()
+  if(records.length||BuildingHistory.published.length)choosePeriod(selectedPeriod,true)
+ }catch{houseTip('Не вдалося прочитати локальні версії будинків.',true)}
+}
+async function writeVersion(id,year,source,plan){
+ const key=versionKey(id,year)
+ const row={key,house:'building-versions',id,year,source,plan}
+ if(plan)BuildingHistory.index([row])
+ await journalOp('readwrite',s=>plan?s.put(row):s.delete(key))
+ localVersions=localVersions.filter(r=>r.key!==key)
+ if(plan)localVersions.push(row)
+ rebuildVersionStops()
+ const index=allSteps.find(i=>periods[i].year===year)
+ choosePeriod(index??major.at(-1),true)
+ periodBox.hidden=false;clockBtn.setAttribute('aria-expanded','true')
+ houseTip(plan?'Збережено версію на '+year+' рік у цьому браузері.':'Локальну версію видалено.')
+}
+function versionPanel(id,old,h){
+ const root=ui('versionPanel')
+ root.replaceChildren()
+ const ref=old?h.version?.id:id
+ if(ref==null||ref===185)return
+ const section=cardNode(root,'details')
+ cardNode(section,'summary','Версії будинку №'+(ref+1))
+ const active=versions.at(ref,displayYear)
+ if(displayYear)cardNode(section,'p',active?'На карті версія за '+active.year+' р. · '+active.source:'На цей рік відомої версії немає. Показано умовне тло.')
+ for(const r of versions.tracks.get(ref)||[]){
+  const line=cardNode(section,'p')
+  const show=cardNode(line,'button',r.year+' р. ↗')
+  show.onclick=()=>{
+   closeCard();choosePeriod(periods.findIndex(p=>p.year===r.year))
+   periodBox.hidden=false;clockBtn.setAttribute('aria-expanded','true')
+  }
+  cardNode(line,'span',' '+r.source+(r.key?' · локальна':''))
+  if(r.key)cardNode(line,'button','Видалити').onclick=async()=>{
+   if(!confirm('Видалити локальну версію за '+r.year+' рік?'))return
+   try{await writeVersion(ref,r.year,'',null);closeCard()}catch{cardStatus('Не вдалося видалити версію.')}
+  }
+ }
+ const form=cardNode(section,'form')
+ form.className='datedForm'
+ const year=cardNode(form,'input')
+ year.type='number';year.min=1739;year.max=new Date().getFullYear();year.required=true
+ year.placeholder='Рік вигляду';year.setAttribute('aria-label',year.placeholder)
+ if(displayYear)year.value=displayYear
+ const source=cardNode(form,'input')
+ source.required=true;source.maxLength=160;source.placeholder='Джерело або опис фото';source.setAttribute('aria-label',source.placeholder)
+ const hint=cardNode(form,'small')
+ function explain(){
+  const r=versions.at(ref,+year.value)
+  hint.textContent=(r?'Основа — версія за '+r.year+' рік.':'Початковий шаблон — сучасна модель.')+' Збереження створить локальну версію до наступної зміни. Сучасна хата залишиться без змін.'
+ }
+ year.oninput=explain;explain()
+ cardNode(form,'button','Відкрити 3D-редактор')
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(!source.value.trim())return source.focus()
+  const y=+year.value
+  if(localVersions.some(r=>r.id===ref&&r.year===y)&&!confirm('Редагувати наявну локальну версію за '+y+' рік?'))return
+  closeCard();openEditor(ref,0,{year:y,source:source.value.trim()})
+ }
+}
+
 let approvedModels={}
 // A saved copy of the exact submitted plan can mask its public corrections.
 // Compare once on receipt, without changing the local draft or its storage.
@@ -3472,6 +3575,9 @@ const publicId=Number(new URLSearchParams(location.search).get('approved'))-1
 const initialDraft=custom.houses[publicId]
 let preview=null
 function houseEdit(i){
+ return modernVersions.get(Number(i))||currentHouse(i)
+}
+function currentHouse(i){
  if(preview&&i===editIndex)return preview
  const local=custom.houses[i],approved=approvedModels[i]
  if(approved&&local&&((Number(i)===publicId&&local===initialDraft)||mirroredDrafts.get(String(i))===local))return approved
@@ -3638,7 +3744,8 @@ async function cardRefresh(){
   if(rows.length)cardNode(list,'h4','Мої записи · '+rows.length)
   for(const row of rows.reverse()){
    const el=cardNode(list,'article')
-   cardNode(el,'strong',row.kind+' · '+(row.date||new Date(row.time).toLocaleDateString('uk-UA')))
+   if(row.reconstruction)el.dataset.photo=row.key
+   cardNode(el,'strong',(row.title||row.kind)+' · '+(row.date||new Date(row.time).toLocaleDateString('uk-UA')))
    cardNode(el,'p',row.text)
    if(row.source&&validSource(row.source)){
     const link=cardNode(el,'a','Джерело · '+new URL(row.source).hostname+' ↗')
@@ -3651,6 +3758,15 @@ async function cardRefresh(){
     const link=cardNode(el,'a','↓ '+file.name);link.href=url;link.download=file.name
    }
    window.FamilyPublication?.offer(el,row)
+   if(row.reconstruction&&typeof cardId==='number'&&cardId!==185){
+    const start=cardNode(el,'button','Створити локальну 3D-версію')
+    start.onclick=()=>{
+     const id=cardId,year=Number(row.date.match(/\d{4}/)?.[0])
+     if(!BuildingHistory.validYear(year))return
+     if(localVersions.some(r=>r.id===id&&r.year===year)&&!confirm('Редагувати локальну версію за '+year+' рік?'))return
+     closeCard();openEditor(id,0,{year,source:'Фото · '+row.date})
+    }
+   }
    const actions=cardNode(el,'footer')
    const del=cardNode(actions,'button','Видалити')
    del.onclick=async()=>{if(confirm('Видалити цей запис і вкладення з браузера?')){
@@ -3659,6 +3775,29 @@ async function cardRefresh(){
 
   }
  }catch{if(epoch===cardEpoch)cardStatus('Браузер не надав доступу до локального сховища.')}
+}
+ui('photoYear').max=new Date().getFullYear()
+ui('photoForm').onsubmit=async e=>{
+ e.preventDefault()
+ const id=cardId,file=ui('photoInput').files[0],year=+ui('photoYear').value
+ const result=ui('photoResult'),button=ui('keepPhoto')
+ if(!BuildingHistory.validYear(year)||!file?.type.startsWith('image/')){result.textContent='Виберіть фото та перевірте рік.';return}
+ const title='Реконструкція · '+ui('photoAnchor').textContent
+ const date=(ui('photoApprox').checked?'бл. ':'')+year
+ const text=[ui('photoView').value.trim(),ui('photoComment').value.trim()].filter(Boolean).join('\n')
+ button.disabled=true
+ try{
+  const key=await journalOp('readwrite',s=>s.add({house:id,kind:'Фото',reconstruction:true,title,date,text,files:[file],time:Date.now()}))
+  if(id!==cardId)return
+  ui('photoForm').reset();ui('photoPlace').open=false
+  await cardRefresh()
+  if(id!==cardId)return
+  const entry=ui('cardList').querySelector('[data-photo="'+key+'"]')
+  entry?.scrollIntoView({block:'start'})
+  entry?.querySelector('button.familyEdit')?.click()
+  cardStatus('Фото на пристрої. Для надсилання перевірте запис нижче.')
+ }catch{result.textContent='Не вдалося зберегти фото. Перевірте вільне місце.'}
+ finally{button.disabled=false}
 }
 ui('cardForm').onsubmit=async e=>{
  e.preventDefault()
@@ -3894,7 +4033,7 @@ function shareBar(root,hash,title){
 let cardBar
 function shareHouse(){
  cardBar?.remove()
- const hash=typeof cardId==='number'?(cardId===185?'church-card':'house-'+(cardId+1)):'card-'+encodeURIComponent('past:'+dates[slot()]+':'+epochs.get(sceneYear(slot())).details[cardSite].key)
+ const hash=typeof cardId==='number'?(cardId===185?'church-card':'house-'+(cardId+1)):'card-'+encodeURIComponent('past:'+displayYear+':'+epochs.get(sceneYear(slot())).details[cardSite].key)
  cardBar=shareBar(card.querySelector('header'),hash,ui('cardName').textContent)
 }
 let cardSite
@@ -3944,7 +4083,7 @@ function openHouse(i,forceModern=false){
  ui('building').open=publicPlace&&!church
  ui('building').parentNode.insertBefore(ui('building'),publicPlace?ui('memories'):ui('familyDialog'))
  card.querySelector('header small').textContent=publicPlace?'ГРАНКИ-КУТИ · МОЯ ЗБІРКА':'ГРАНКИ-КУТИ · РОДИННА СТОРІНКА'
- ui('cardName').textContent=old?'Хата · '+dateNames[slot()]:church?'Церква':(publicPlace?'Будівля №':'Хата №')+(i+1)
+ ui('cardName').textContent=h.version?'Хата №'+(h.version.id+1)+' · '+displayYear:old?'Хата · '+dateNames[slot()]:church?'Церква':(publicPlace?'Будівля №':'Хата №')+(i+1)
  const box=ui('houseHistory');box.replaceChildren()
  if(!old&&!church){
   showHistory(i)
@@ -3952,7 +4091,8 @@ function openHouse(i,forceModern=false){
   box.querySelector('button')?.remove()
  }
  const plan=old?h.plan:houseEdit(i)?.plan
- if(!church)showBuildingTime(box,old?h.key:i,plan)
+ if(old&&h.version)cardNode(box,'p','Будівля №'+(h.version.id+1)+' · версія за '+h.version.year+' р. · '+h.version.source)
+ if(!church)showBuildingTime(box,h.version?.id??(old?h.key:i),plan)
  if(old&&h.origin&&h.origin!==h.key)cardNode(box,'p','Вигляд перенесено зі зрізу '+HouseTime.identity(h.origin).period+' за вказаним інтервалом. Правка тут створить окрему версію.')
  if(old&&h.reference!=null){
   const p=cardNode(box,'p','Сучасний орієнтир у межах метра — ')
@@ -3994,6 +4134,10 @@ function openHouse(i,forceModern=false){
  }
  for(const a of links.children){a.target='_blank';a.rel='noopener noreferrer'}
  ui('cardModel').textContent=church?'Увійти в церкву':'Редагувати хату'
+ ui('photoForm').reset();ui('photoPlace').open=false;ui('photoResult').textContent=''
+ ui('photoYear').value=displayYear||''
+ ui('photoAnchor').textContent=(h.version?'Будівля №'+(h.version.id+1):old?'Зріз '+displayYear+' · '+h.key:'Будівля №'+(i+1))+' · X '+x.toFixed(1)+' · Z '+z.toFixed(1)
+ versionPanel(i,old,h)
  ui('cardForm').reset();ui('cardForm').parentElement.open=false;ui('cardText').rows=3;cardStatus('')
  shareHouse()
  card.showModal();card.scrollTop=0;window.FamilyPublication?.open(cardId);cardRefresh()
@@ -7171,7 +7315,7 @@ ui('driveLink').onclick=async()=>{
  const [x,z]=pick||mapOrigin(),degrees=((driving?walk.motor.car.a:bearing)*180/Math.PI)%360
  const url=new URL(window.location.href)
  const point=x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
- const year=dates[slot()]
+ const year=displayYear
  const prefix=year?year+'/':''
  url.hash=driving?(walk.wagon?'wagon/':'drive/')+prefix+point:'foot/'+prefix+point+'/'+tilt.toFixed(6)
  const valid=year?periodTarget(url.hash):driving?driveTarget(url.hash):footTarget(url.hash)
@@ -7682,7 +7826,7 @@ function alongWalk(s){
 }
 // The active survey supplies the road network, walls and water for a historical ride.
 function transportYear(year,kind){
- return WorldTime.enabled(kind,year)
+ return WorldTime.enabled(kind,year>=2009?0:year)
 }
 function periodTarget(hash){
  const m=/^#(wagon|drive|foot)\/(\d{4})\/(.+)$/.exec(hash)
@@ -9701,6 +9845,7 @@ function buildPast(period){
  }
  sites.forEach(([x,z,i,source],idx)=>{
   // Carried symbols are context, not evidence of an unchanged building.
+  if(sat&&datedHouses.size&&datedHouses.has(yardReference(i)))return
   if(!showYardContext&&(sat||source!==historyState.survey)){
    const local=resolve('past-'+period+'-'+source+'-'+i)
    if(!local?.plan&&!local?.conflict)return
@@ -9763,10 +9908,25 @@ if(!sat){
   if(showYardContext)for(const a of [-1,1])tree(x+9*a,z-6,i+121)
  })
 // Access marks are illustrative. Skip customised layouts with unknown doors.
+ // Dated operator models retain the modern house's local coordinate frame.
+ // Only a matched satellite proxy can be replaced automatically.
+ for(const [id,row] of datedHouses){
+  const p=village.houses[id]?.[0]
+  if(!p)continue
+  const x=(p[0][0]+p[2][0])/2,z=(p[0][1]+p[2][1])/2,y=ground(x,z)
+  const start=v.length,outline=houseOutline(id)
+  PlanBridge.emit(PlanBridge.withRoof(id,row.plan),PlanBridge.frame(outline).world,y,v,v)
+  const sourceMesh=new Float32Array(v.slice(start))
+  let r=0
+  for(let n=start;n<v.length;n+=7)r=max(r,hypot(v[n]-x,v[n+2]-z))
+  const a=Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0]),c=cos(a),s=-sin(a)
+  epoch.details.push({key:'past-'+period+'-model-'+id,index:epoch.details.length,x,z,cx:x,cz:z,y,c,s,r:r+.1,scale:1,sourceMesh,version:row,start:start/7,count:sourceMesh.length/7})
+  epoch.blocks.push([x,z,c,s,hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])/2,hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])/2])
+ }
  if(historyState.fronts&&showYardContext&&streets?.fronts){
   // Two rails per estimated frontage. Existing gaps stay open.
   function face(col,a,b,c,d){for(const p of [a,b,c,a,c,d])v.push(...p,...col,1)}
-  const lines=WorldTime.frontage(streets.fronts,epoch.huts,Huts.templeField)
+  const lines=WorldTime.frontage(streets.fronts,epoch.huts.concat(epoch.details.filter(h=>h.version).map(h=>[h.x,h.z])),Huts.templeField)
   for(const [[x,z],[u,w]] of lines){
    const a=ground(x,z),b=ground(u,w)
    if(Math.abs(a-b)>3)continue
@@ -11173,8 +11333,10 @@ function mixPresent(){
  syncOpacity()
 }
 presentMix.oninput=mixPresent
-async function choosePeriod(index){
- const {i,label,year,phase}=periods[index]
+async function choosePeriod(index,force=false){
+ const {i,label,year,phase,extra}=periods[index]
+ const baseYear=sceneYear(i)
+ applyBuildingYear(year,baseYear,force)
  ui('constructionPhotos').hidden=!phase
  if(phase&&phase!==templePhase){
   templePhase=phase
@@ -11184,17 +11346,19 @@ async function choosePeriod(index){
  }
  selectedPeriod=index
  showSteps(steps.includes(index)?steps:allSteps,index)
- const recent=Huts.satellite(year)
- ui('contextYards').hidden=year<1739
+ const recent=Huts.satellite(baseYear)
+ ui('contextYards').hidden=baseYear<1739
  ui('timeSources').hidden=year<1739
  const note=ui('timeNote')
  note.hidden=!year||year<1739
  note.textContent=!showYardContext?'Контекст приховано. Прогалини в даних не означають пустку.':recent?'Двори й огорожі умовні, за сучасним планом.':year>=1739?'Забудова за картою '+sheetName(WorldTime.snapshot(year).survey)+' р. Вигляд умовний.':''
+ if(extra)note.textContent=(baseYear?'Основа '+baseYear+' р.':'Сучасне тло.')+' Датованих будівель — '+datedHouses.size+'.'
+ else if(year&&datedHouses.size)note.textContent+=' Датованих будівель — '+datedHouses.size+'.'
  slider.setAttribute('aria-valuetext',label)
  ui('stamp').textContent=label
  clockBtn.setAttribute('aria-label','Час · '+label)
  clockBtn.style.color=year?'#97efdc':''
- ui('compareRow').hidden=year===0
+ ui('compareRow').hidden=baseYear===0
  presentMix.value=0
  overlay.value=100
  if(eraTime!==i*100){if(strolling)leaveStreet();setTime(i*100)}
@@ -11205,6 +11369,7 @@ async function choosePeriod(index){
  streetButton.hidden=year!==0&&year<1739
 }
 choosePeriod(periods.length-1)
+await loadVersions()
 if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
 const sharedRide=periodTarget(window.location.hash)
 if(sharedRide&&village){
@@ -11369,13 +11534,22 @@ ui('allDates').onclick=()=>{
  if(closest!==selectedPeriod)choosePeriod(closest)
 }
 ui('timeSources').onclick=()=>{
- const {i,year,label}=periods[selectedPeriod]
- if(year<1739)return
- const scene=epochs.get(year)||buildPast(year),state=WorldTime.snapshot(year)
+ const {i,year:date,label}=periods[selectedPeriod],year=sceneYear(i)
+ if(date<1739)return
  const body=ui('timeBody')
  ui('timeHeading').textContent=label
  body.replaceChildren()
  const add=(text,type='p')=>cardNode(body,type,text)
+ if(datedHouses.size){
+  add('Версії будівель','strong')
+  for(const [id,row] of datedHouses)add('№'+(id+1)+' · '+row.year+' р. · '+row.source+(row.key?' · локальна версія':''))
+ }
+ if(!year){
+  add('Будівлі без датованих версій та оточення показано за сучасним планом. Це умовне тло.')
+  ui('timeEvidence').showModal();return
+ }
+ const scene=epochs.get(year)||buildPast(year),state=WorldTime.snapshot(year)
+ if(year!==date)add('Основа сцени — '+year+' рік.')
  add('Що відомо','strong')
  add(evidence[i]||'Окремого опису цього року немає.')
  const recent=Huts.satellite(year)
@@ -11516,13 +11690,22 @@ function openCottage(id){
   houseTip(!plan?'Локальні зміни прибрано.':t?.validFrom?'Вигляд збережено для '+t.validFrom+'–'+t.validTo+' рр.':'Збережено для '+year+' року в цьому браузері.')
  },key)
 }
-function openEditor(id,year){
- if(year)return openCottage(id)
+function openEditor(id,year,version=null){
+ if(year){
+  const h=epochs.get(year)?.details[id]
+  if(!h?.version)return openCottage(id)
+  id=h.version.id
+ }
+ if(!version&&displayYear&&(!sceneYear(slot())||year)){
+  const current=versions.at(id,displayYear)
+  version={year:displayYear,source:current?.source||'Локальна реконструкція'}
+ }
  if(id===185){window.location.href='church.html';return}
  const shell=shells[id]
  if(!shell)return houseTip('Торкніться ближче до середини даху.',true)
  const points=houseOutline(id)
- const local=houseEdit(id),type=village.houses[id][1]
+ const template=version&&versions.at(id,version.year)
+ const local=template?PlanBridge.legacy(template.plan):currentHouse(id),type=village.houses[id][1]
  const levels=village.localFloors?.[id]||village.levels?.[id]||(type===3?5:type===1?2:type===2?3:1)
  const door=(courts?.doors?.[id]!=null?[courts.doors[id],courts.offsets[id]]:null)
  const original=PlanBridge.create(points,levels,asHex(schoolWalls[id]||kutySurvey[id]?.[1]||[202,192,171]),asHex(schoolRoofs[id]||village.roofRGB[id]),door)
@@ -11566,14 +11749,20 @@ function openEditor(id,year){
  }
  clearHouseSelection()
  const baseView=PlanBridge.withRoof(id,original)
- PlanBridge.show('Хата №'+(id+1),baseView,PlanBridge.withRoof(id,draft),plan=>{
+ PlanBridge.show('Хата №'+(id+1)+(version?' · '+version.year+' р.':''),baseView,PlanBridge.withRoof(id,draft),plan=>{
+  if(version){
+   if(!plan)throw Error('Видалення версії доступне з картки будинку.')
+   const copy=structuredClone(plan)
+   delete copy.timeline
+   return writeVersion(id,version.year,version.source,copy)
+  }
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[id]=PlanBridge.legacy(plan)
   else delete next.houses[id]
   try{localStorage.setItem('dev.'+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
   custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
   houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
- },String(id),details)
+ },String(id),details,!!version)
 }
 function leaveEditor(){
  clearTimeout(previewTimer)
@@ -11684,12 +11873,13 @@ async function readCardLink(){
  try{match=decodeURIComponent(window.location.hash).match(sharePattern)}catch{return}
  if(!match)return
  const [hash,number,era,key,survey,source,site]=match
- const year=Number(era||survey||0)
- const index=periods.findIndex(p=>p.year===year)
+ const date=Number(era||survey||0)
+ const index=periods.findIndex(p=>p.year===date)
  if(index<0)return houseTip('Період картки недоступний.')
  if(strolling)leaveStreet()
  if(walk?.car)leaveWalk()
  explore();browse=true
+ const year=dates[periods[index].i]
  const task=pendingCard={hash,number,year,key,source,site,ready:false}
  await choosePeriod(index)
  if(task!==pendingCard)return
