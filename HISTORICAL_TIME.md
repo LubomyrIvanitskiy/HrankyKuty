@@ -79,3 +79,7 @@ world-time.js індексує події за ID та роком. Перші п
 ### Viewfinder and camera roll
 
 The camera and reconstruction picker both request a single fresh frame from the map render loop. Copy the WebGL image before compositing, including frames with early returns for historical geometry. Keep preserveDrawingBuffer disabled. Gallery entries use the reserved journal index value `camera-roll`, separate from building records. They remain in this browser until deleted or storage is cleared. Only the clean JPEG goes to the download action. The share action passes the URL alone, including the period and optional sky, phase and comparison mix. Reconstruction keeps the original attachment and stores only the viewpoint from the preview.
+
+### Reconstruction photo visibility
+
+DEV defaults each submission to editor-only. A private submission is a standard private letter using the existing editor inbox ID and one wrapped JPEG. The original house key is in payload.to. The reconstruction queue unwraps it for authorized editors and marks private transfers with visibility=editor-only. Only an explicit opt-in sends the photo to a house's family review queue for possible publication. The production family review UI excludes inbox letters from its publication actions. Keep that separation in every future reviewer. This uses existing Firestore access rules and trusted editors. Do not treat the routing convention as a server-side ban on administrator writes. Never infer permission to publish an old photo from a new submission.

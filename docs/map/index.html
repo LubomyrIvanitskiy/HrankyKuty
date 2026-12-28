@@ -66,6 +66,16 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #timeline :focus-visible{outline:2px solid #97efdc}
 #timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;margin-bottom:17px}
 #period{width:min(420px,100vw - 84px);padding:3px 7px 5px 0}
+#familyDialog .familyFrame [hidden]{display:none!important}
+#familyDialog .familyFrame img{display:block;width:100%;border-radius:10px;margin:10px auto}
+#familyDialog .familyFrame .photoChoice{display:flex;gap:10px;align-items:flex-start;line-height:1.4;padding:12px;border-radius:12px;background:#e4efe8;margin-top:12px}
+#familyDialog .photoChoice input,#familyDialog .check input{flex:none;width:22px;height:22px;accent-color:#16473f}
+#familyDialog .familyFrame .photoChoice small{display:block;font:14px/1.4 system-ui;color:#33554d;margin-top:4px}
+#familyDialog .familyFrame .replacePhoto{background:transparent;color:#185348;border:0;text-decoration:underline;padding:6px 0}
+#familyDialog .familyFrame button.mint{width:100%;min-height:46px}
+#familyDialog .familyFrame p:empty{display:none}
+#familyDialog .familyFrame .check{gap:10px;line-height:1.4;margin:13px 0;align-items:flex-start}
+#photoForm button:disabled{opacity:.5}
 #cameraForm{display:grid;gap:8px;background:#e7eee5;border-radius:12px;padding:12px}
 #cameraSummary,#cameraLive{white-space:pre-line;font-variant-numeric:tabular-nums;display:block}
 #houseCard #setCamera{color:#125548;border-color:#508073}
@@ -185,7 +195,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life2"></script><script defer src="plan-bridge.js?v=time3"></script><script defer src="world-time.js?v=2"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="building-history.js?v=1"></script><script type="module" src="photo-request.js?v=3"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time5"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life2"></script><script defer src="plan-bridge.js?v=time3"></script><script defer src="world-time.js?v=2"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="building-history.js?v=1"></script><script type="module" src="photo-request.js?v=4"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time5"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -393,7 +403,7 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <main>
 <details id="photoPlace"><summary>＋ Фото для реконструкції</summary>
 <form id="photoForm" class="datedForm">
-<strong id="photoAnchor"></strong>
+<span>1 з 2 · Фото й опис</span><strong id="photoAnchor"></strong>
 <label>Рік знімка<input id="photoYear" type="number" min="1739" inputmode="numeric" required></label>
 <label><input type="checkbox" id="photoApprox" style="width:auto"> Орієнтовно</label>
 <div id="cameraForm">
@@ -406,8 +416,8 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <label>Уточнення місця (необов’язково)<input id="photoView" maxlength="350" placeholder="Наприклад, від старої брами"></label>
 <label>Що було інакше?<textarea rows="2" maxlength="1800" id="photoComment" placeholder="Дах, вікна, паркан, прибудова…"></textarea></label>
 <label>Фотографія<input id="photoInput" type="file" accept="image/*" required></label>
-<small>Спочатку фото збережеться на цьому пристрої. У «Моїх записах» можна перевірити його та надіслати редактору. Після схвалення фото й опис будуть публічними.</small>
-<button class="mint" id="keepPhoto">Зберегти й переглянути</button>
+<small>Далі ви перевірите фото й виберете, хто його побачить. Чернетка залишиться в цьому браузері.</small>
+<button class="mint" id="keepPhoto">Далі · Перевірити фото</button>
 <p id="photoResult" role="status"></p></form></details>
 <div id="versionPanel"></div>
 <div id="churchAlbum" hidden></div><div id="publishedFamily"></div><div id="family"></div>
