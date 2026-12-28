@@ -3,8 +3,19 @@ const {sin,cos,abs,min,max,hypot,PI,atan2}=Math
 const tau=2*PI,clamp=(v,a,b)=>max(a,min(b,v))
 const pace=[1.65,3.95,7.25],strides=[1.76,2.56,3.74]
 const timing=[[0,.5,.75,.25],[0,.5,.5,0],[0,.14,.33,.49]]
+// Pivot at the evener. Each horse travels its own arc around the turn.
+function hitch(bend,side){
+ return [2.27*sin(bend)+side*.63*cos(bend),1.28+2.27*cos(bend)-side*.63*sin(bend)]
+}
+function pair(){
+ return [-1,1].map(side=>({side,phase:side<0?0:.31,yaw:0}))
+}
+function rein(c,s){
+ const pull=s*(c.bend||0)
+ return [s*.165,1.519+.042*pull,1.317-.24*pull]
+}
 export function createTeam({terrain,contact,wet,roads,sound}){
- const car={x:0,z:0,a:0,speed:0,steer:0,spin:0,phase:0,gait:0,travel:0,legs:[],U:[0,1,0],F:[0,0,1]}
+ const car={x:0,z:0,a:0,speed:0,steer:0,spin:0,phase:0,gait:0,travel:0,bend:0,pair:pair(),legs:[],U:[0,1,0],F:[0,0,1]}
  let home,creak=0,moving=false,turn=0,held=0,quiet=0
  function commands(dt,input){
   if(!dt)return
@@ -28,11 +39,12 @@ export function createTeam({terrain,contact,wet,roads,sound}){
    }
   }
  }
- function fits(x,z,a){
+ function fits(x,z,a,bend=0){
   const s=sin(a),b=cos(a)
   let h
   for(const d of [-1.14,0,1.14,2.28,3.4,4.46]){
-   const u=x+d*s,v=z+d*b,y=terrain(u,v)
+   const offset=max(0,d-1.28)*sin(bend)
+   const u=x+d*s+b*offset,v=z+d*b-s*offset,y=terrain(u,v)
    if(contact(u,v,.99)||wet(u,v)||h!==undefined&&abs(y-h)>.63)return false
    h=y
   }
@@ -59,7 +71,7 @@ export function createTeam({terrain,contact,wet,roads,sound}){
     const t=a+tau*j/n,u=x+.25*i*sin(t),v=z+.25*i*cos(t)
     if(!fits(u,v,a))continue
     if(checkOnly)return true
-    Object.assign(car,{x:u,z:v,a,speed:0,steer:0,spin:0,travel:0,phase:0,legs:[],blocked:false})
+    Object.assign(car,{x:u,z:v,a,speed:0,steer:0,spin:0,travel:0,phase:0,bend:0,pair:pair(),legs:[],blocked:false})
     moving=false;turn=held=quiet=0;home=[u,v,a];pose();return true
    }
   }
@@ -97,14 +109,29 @@ export function createTeam({terrain,contact,wet,roads,sound}){
    if(!target&&abs(speed)<.04||target>0&&v>=0&&speed<0)speed=0
    const d=speed*h,angle=c.a+d*c.steer/(3.7+.09*speed*speed)
    const x=c.x+d*sin(angle),z=c.z+d*cos(angle)
-   if(d&&!fits(x,z,angle)){c.speed=0;c.blocked=true;continue}
-   if(d)c.blocked=false
+   // The pole swings only with actual travel, never sideways at rest.
+   const bend=c.bend+(.25*c.steer-c.bend)*(1-Math.exp(-abs(d)*.92))
+   if(d&&!fits(x,z,angle,bend)){c.speed=0;c.blocked=true;continue}
+   if(d){
+    c.blocked=false
+    const da=angle-c.a
+    for(const horse of c.pair){
+     const {side}=horse,[px,pz]=hitch(c.bend,side),[qx,qz]=hitch(bend,side)
+     const dx=qx*cos(da)+qz*sin(da)-px+d*sin(da)
+     const dz=qz*cos(da)-qx*sin(da)-pz+d*cos(da)
+     const heading=atan2(dx*Math.sign(d),dz*Math.sign(d))
+     horse.yaw+=(clamp(heading,-.89,.89)-horse.yaw)*(1-Math.exp(-h*9))
+     const variation=1+side*.012+.023*sin(.94*c.travel+side*2)
+     horse.phase+=Math.sign(d)*hypot(dx,dz)*variation/strides[c.gait]
+    }
+    c.bend=bend
+   }
    c.x=x;c.z=z;c.a=angle;c.speed=speed;c.spin+=d/.5;c.travel+=d
    c.phase+=abs(d)/strides[c.gait]
    if(abs(d)>0){
     for(let i=0;i<8;i++){
-     const cycle=c.phase+timing[c.gait][i%4]+(i>=4?.085:0)
-     if(Math.floor(cycle)>Math.floor(c.legs[i]))sound?.('hoof',i,abs(speed))
+     const cycle=c.pair[i>>2].phase+timing[c.gait][i%4]
+     if(Number.isFinite(c.legs[i])&&Math.floor(cycle)!==Math.floor(c.legs[i]))sound?.('hoof',i,abs(speed))
      c.legs[i]=cycle
     }
     creak+=abs(d)
@@ -213,7 +240,7 @@ function decodeTeam(buffer){
  return {n,anchors,faces,colors:u.subarray(28+k,start),frames:new Int16Array(buffer,start*2)}
 }
 export function wagonMesh(model){
- const data=new Float32Array(32000*9),indices=new Uint16Array(160000)
+ const data=new Float32Array(40000*9),indices=new Uint16Array(160000)
  let count,size
  function shape(mesh,[x,y,z],w,h,d,color,A=horizontal,B=vertical,C=forward){
   const base=count,r=(color>>16)/255,g=(color>>8&255)/255,b=(color&255)/255
@@ -246,11 +273,11 @@ export function wagonMesh(model){
    if(spokes&&j%2===0)beam([x,y,z],p(a),.021,honey,true)
   }
  }
- function riggedHorse(c,side){
+ function riggedHorse(c,side,anchor){
   const {n,anchors,faces,colors,frames}=model
-  const base=count,x=side*.63+c.steer*.32,z=3.55-side*c.steer*.13
+  const base=count,x=side*.63,z=3.55
   const y=c.floor(x,z),slope=clamp((c.floor(x,z+.8)-c.floor(x,z-.8))/1.6,-.28,.28)
-  const phase=(c.speed<0?-c.phase:c.phase)+(side>0?.085:0)
+  const phase=c.phase
   const time=(phase-Math.floor(phase))*16,frame=Math.floor(time),t=time-frame
   const stride=n*3,a=(16*c.gait+frame)*stride,b=(16*c.gait+(frame+1)%16)*stride
   const motion=min(1,abs(c.speed)/[1.2,3.3,6][c.gait])
@@ -319,19 +346,19 @@ export function wagonMesh(model){
    beam(bit,point(i+5,.018*s),.014,leather)
    oval(bit,.026,.031,.032,gold)
    const guide=point(i+3,.14*s)
-   beam(bit,guide,.011,leather);beam(guide,[s*.16,1.49,.95],.011,leather)
-   beam(ring,[x+s*.31,.72,1.27],.024,leather)
+   beam(bit,guide,.011,leather);beam(guide,anchor(rein(c,s)),.011,leather)
+   beam(ring,anchor([x+s*.31,.72,1.27]),.024,leather)
    oval(ring,.05,.056,.05,gold)
    const top=point(i+3,.07*s,.03),bottom=point(i+4,.025*s)
    beam(ring,top,.048,leather);beam(top,point(5,0,.04),.045,leather)
    beam(ring,bottom,.048,leather);beam(bottom,point(25,0,-.028),.044,leather)
   }
  }
- function horse(c,side){
-  if(model)return riggedHorse(c,side)
+ function body(c,side,anchor){
+  if(model)return riggedHorse(c,side,anchor)
   const coat=side<0?0x83432c:0x59372c,shine=side<0?0xa95c35:0x78503b
-  const phase=c.phase+(side>0?.085:0),motion=min(1,abs(c.speed)*1.35)
-  const x=side*.63+c.steer*.32,z=3.55-side*c.steer*.13
+  const phase=c.phase,motion=min(1,abs(c.speed)*1.35)
+  const x=side*.63,z=3.55
   const ground=c.floor(x,z),bounce=sin(phase*tau*2)*.04*motion
   const y=ground+bounce,head=y+.055*motion*sin(phase*tau)
   const p=(a,b,d)=>[x+a,y+b,z+d],h=(a,b,d)=>[x+a,head+b,z+d]
@@ -355,8 +382,8 @@ export function wagonMesh(model){
    oval(h(.095*s,1.69,1.588),.033,.036,.027,black)
    beam(h(.175*s,2.16,1.08),h(.161*s,1.72,1.43),.021,leather)
    beam(h(.165*s,1.71,1.4),p(.33*s,1.45,.64),.011,leather)
-   beam(p(.33*s,1.45,.64),[s*.16,1.49,.95],.011,leather)
-   beam(p(.35*s,1.13,.59),[x+s*.31,.72,1.27],.023,leather)
+   beam(p(.33*s,1.45,.64),anchor(rein(c,s)),.011,leather)
+   beam(p(.35*s,1.13,.59),anchor([x+s*.31,.72,1.27]),.023,leather)
    oval(p(.35*s,1.13,.59),.047,.057,.054,gold)
    beam(p(.34*s,1.22,.62),p(.26*s,1.72,.76),.046,leather)
    beam(p(.26*s,1.72,.76),p(0,1.79,.69),.043,leather)
@@ -382,9 +409,23 @@ export function wagonMesh(model){
    oval(toe,.089,.081,.119,0x292421)
   }
  }
+ // Transform the animal and tack together, leaving the hands and evener fixed.
+ function horse(c,side){
+  const horse=c.pair?.[side>0?1:0],yaw=horse?.yaw??0
+  const [x,z]=hitch(c.bend||0,side),u=cos(yaw),v=sin(yaw),start=count
+  const anchor=([a,b,d])=>[side*.63+u*(a-x)-v*(d-z),b,3.55+v*(a-x)+u*(d-z)]
+  const floor=(a,d)=>c.floor(x+u*(a-side*.63)+v*(d-3.55),z-v*(a-side*.63)+u*(d-3.55))
+  body({...c,phase:horse?.phase??(c.phase+(side>0?.31:0)),floor},side,anchor)
+  for(let i=start*9;i<count*9;i+=9){
+   const a=data[i]-side*.63,d=data[i+2]-3.55,n=data[i+3],k=data[i+5]
+   data[i]=x+u*a+v*d;data[i+2]=z-v*a+u*d
+   data[i+3]=u*n+v*k;data[i+5]=-v*n+u*k
+  }
+ }
  function build(c,driver){
   count=size=0
   for(let j=-3;j<=3;j++)plank(j*.18,.686,0,.174,.092,3.02,j%2?oak:honey)
+  const bend=c.bend||0
   for(const s of [-1,1]){
    plank(s*.43,.59,0,.1,.14,3.16,wood)
    for(let i=0;i<4;i++){
@@ -395,7 +436,7 @@ export function wagonMesh(model){
     beam([s*.64,.65,z],[s*.76,1.328,z],.046,wood,true)
     for(const y of [.8,1.18])oval([s*(.7+.17*(y-.8)),y,z],.019,.022,.021,iron)
    }
-   const d=s*1.02
+   const d=s*1.02,axle=count
    beam([-.95,.5,d],[.95,.5,d],.069,iron)
    for(const side of [-1,1]){
     const x=side*.866,y=c.floor(x,d)+.5
@@ -404,24 +445,69 @@ export function wagonMesh(model){
     beam([x-.119,y,d],[x+.119,y,d],.109,wood)
     beam([x-.13,y,d],[x+.13,y,d],.057,iron)
    }
+   if(s>0&&bend){
+    const u=cos(bend),v=sin(bend)
+    for(let j=axle*9;j<count*9;j+=9){
+     const x=data[j],z=data[j+2]-d,n=data[j+3],k=data[j+5]
+     data[j]=u*x+v*z;data[j+2]=d-v*x+u*z
+     data[j+3]=u*n+v*k;data[j+5]=-v*n+u*k
+    }
+   }
   }
   plank(0,1.19,.862,1.51,.09,.45,honey)
   plank(0,1.246,.862,1.29,.044,.367,leather)
-  beam([0,.51,1.08],[c.steer*.32,1.06+c.floor(0,4),4.32],.054,oak,true)
+  const tx=3.04*sin(bend),tz=1.28+3.04*cos(bend)
+  beam([0,.51,1.28],[tx,1.06+c.floor(tx,tz),tz],.054,oak,true)
   beam([-.99,.7,1.28],[.99,.7,1.28],.044,wood,true)
   horse(c,-1);horse(c,1)
   if(driver){
-   oval([0,1.552,.86],.245,.371,.186,0x465344)
-   oval([0,1.998,.91],.131,.178,.143,0xcb9069)
-   oval([0,2.02,.864],.139,.161,.126,0x422c22)
-   oval([0,2.13,.898],.251,.033,.238,0x42352b)
-   oval([0,2.189,.898],.169,.104,.17,0x584337)
+   const skin=0xd29770,hair=0x42281f,vest=0x513628,red=0x9b3024,straw=0xd9ab5f
+   const lean=.17*bend,bob=.012*min(1,abs(c.speed))*sin(c.phase*tau*2)
+   oval([0,1.367,.88],.212,.139,.165,0x34363a)
+   oval([lean,1.594+bob,.893],.225,.282,.157,vest,.11)
+   oval([0,1.434,.879],.213,.061,.164,red)
+   oval([lean,1.723+bob,1.002],.081,.133,.048,cream)
+   beam([lean,1.798+bob,1.044],[lean,1.637+bob,1.048],.014,red,true)
    for(const s of [-1,1]){
-    beam([.119*s,1.31,.88],[.162*s,1.29,1.32],.1,0x383430)
-    beam([.162*s,1.29,1.32],[.17*s,.835,1.31],.079,leather)
-    beam([.19*s,1.716,.92],[.26*s,1.49,1.1],.085,cream)
-    beam([.26*s,1.49,1.1],[.165*s,1.516,1.315],.067,cream)
-    oval([.165*s,1.516,1.315],.058,.071,.081,0xcb9069)
+    const hip=[.111*s,1.358,.91],knee=[.174*s,1.356,1.31],foot=[.177*s,.843,1.302]
+    beam(hip,knee,.094,0x45464a);oval(knee,.094,.094,.094,0x45464a)
+    beam(knee,foot,.075,leather);oval([foot[0],.82,1.349],.08,.065,.125,leather)
+    const shoulder=[lean+.198*s,1.725+bob,.91],elbow=[.283*s,1.51,1.065],hand=rein(c,s)
+    oval(shoulder,.091,.098,.101,cream)
+    beam(shoulder,elbow,.084,cream);oval(elbow,.082,.082,.082,cream)
+    beam(elbow,hand,.063,cream)
+    for(const f of [.67,.81]){
+     const band=k=>elbow.map((n,j)=>n+(hand[j]-n)*k)
+     beam(band(f),band(f+.065),.066,red)
+    }
+    oval(hand,.052,.057,.061,skin)
+    oval([hand[0]-.035*s,hand[1]+.029,hand[2]+.01],.022,.028,.037,skin)
+    beam([lean+.09*s,1.801+bob,1.005],[lean+.045*s,1.602+bob,1.044],.012,0xab7941)
+   }
+   const neck=count
+   oval([0,1.842,.92],.083,.103,.079,skin)
+   oval([0,1.978,.933],.123,.158,.128,skin)
+   oval([0,1.902,.971],.098,.078,.083,skin)
+   oval([0,2.002,.873],.137,.151,.109,hair)
+   for(const s of [-1,1]){
+    oval([s*.12,1.969,.934],.025,.043,.024,skin)
+    oval([s*.108,2.019,.961],.023,.055,.034,hair)
+    oval([s*.047,1.995,1.05],.023,.011,.009,cream)
+    oval([s*.045,1.995,1.058],.009,.01,.006,black)
+    beam([s*.021,2.019,1.057],[s*.073,2.025,1.035],.009,hair)
+    beam([s*.004,1.938,1.068],[s*.063,1.916,1.049],.015,hair)
+   }
+   oval([0,1.968,1.061],.02,.039,.023,skin)
+   oval([0,1.95,1.074],.023,.017,.02,skin)
+   oval([0,1.911,1.052],.031,.006,.006,0x863f32)
+   oval([0,2.087,.909],.235,.021,.219,straw)
+   oval([0,2.142,.909],.153,.095,.146,straw)
+   oval([0,2.116,.909],.156,.028,.149,red)
+   const look=1.39*bend+.03*sin(c.travel*.8),u=cos(look),v=sin(look)
+   for(let i=neck*9;i<count*9;i+=9){
+    const a=data[i],d=data[i+2]-.92,n=data[i+3],k=data[i+5]
+    data[i]=lean+u*a+v*d;data[i+1]+=bob;data[i+2]=.92-v*a+u*d
+    data[i+3]=u*n+v*k;data[i+5]=-v*n+u*k
    }
   }
   if(count*9>data.length||size>indices.length)throw Error('Wagon geometry overflow')
