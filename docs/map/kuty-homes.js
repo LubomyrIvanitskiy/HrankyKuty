@@ -393,6 +393,9 @@ globalThis.KutyHomes=(()=>{
  // Частина 2, 00:00–00:59. Match the existing frontage endpoints.
  // Coordinates for the obscured transitions are approximate.
  const filmRuns=new WeakMap()
+ // The separate footpath runs from Haiova to the upper yards.
+ const walk327=[[314.46,-176.1],[314.1,-160.6],[313.4,-145],[314.766,-132.049],[314.1,-126.9]]
+ const walkEdge327=.84
  const rightWindow327=.716
  function filmAlign(streets,courts){
   const gate=x=>streets.gates.find(([a])=>a[0]===x)
@@ -461,7 +464,17 @@ globalThis.KutyHomes=(()=>{
    const left=onLine(316.246),pier=onLine(319.82),right=onLine(321.082)
    streets.fronts=streets.fronts.filter(([p])=>p[0]!==316.246&&p[0]!==321.082)
    streets.gates=streets.gates.filter(([p])=>p[0]!==317.149)
-   add(a,left,'pickets327')
+   // Keep the mouth open between the two return fences.
+   for(const side of [-1,1]){
+    let start=onLine(walk327[0][0]+side*walkEdge327)
+    if(side<0)add(a,start,'pickets327')
+    else add(start,left,'pickets327')
+    for(const [x,z] of walk327.slice(1)){
+     const end=[x+side*walkEdge327,z]
+     add(start,end,'mesh')
+     start=end
+    }
+   }
    add(left,pier,'drive327',true)
    add(pier,right,'walk327',true)
    add(right,b,'pickets327')
@@ -515,7 +528,7 @@ globalThis.KutyHomes=(()=>{
     for(const side of [-1,1])quad([-.21+x,y+1.908,.21*side],[.21+x,y+1.908,.21*side],
      [.21+x,y+2.01,0],[-.21+x,y+2.01,0],shade(cap,side===1?.85:1))
    }
-   const n=entry?1:Math.round(len/2.8)
+   const n=entry?1:Math.max(1,Math.round(len/2.8))
    for(let j=0;j<n;j++){
     const start=j*len/n,end=(j+1)*len/n
     pillar(start)
@@ -528,7 +541,7 @@ globalThis.KutyHomes=(()=>{
     if(drive)box(len/2,0,.031,.048,grade(len/2)+.08,grade(len/2)+1.69,iron)
     if(walk)box(.34,-.054,.088,.029,grade(.34)+.92,grade(.34)+.964,iron)
    }
-   if(b[0]===326.889)pillar(len)
+   if(b[0]===326.889||b[0]===walk327[0][0]-walkEdge327)pillar(len)
    if(walk){
     box(.03,-.206,.118,.046,grade(0)+.98,grade(0)+1.28,iron)
     // Spruce and clipped evergreens inside the fence.
@@ -806,6 +819,8 @@ globalThis.KutyHomes=(()=>{
  let grayApproach
  let doorstep
  function rectangle(data,pitchedRoof){
+  const lane=data.lanes?.find(([kind,p])=>kind==='foot'&&p[0][0]===316.68&&p[0][1]===-177.26)
+  if(lane)lane[1]=[[314.46,-176.94],...walk327.map(p=>p.slice())]
   // Keep all four original hranky.json corners, reversing only the winding
   // for the facade and roof builder. The gate does not determine the footprint.
   const [a,b,c,d]=data.houses[925][0]
@@ -1953,15 +1968,9 @@ globalThis.KutyHomes=(()=>{
    finishOpening()
    return true
   }
-  if(index===326){
+  if(index===326||(index===902&&i===2)){
    const plaster=[.887,.895,.892],trim=[.958,.95,.922],slate=[.238,.244,.256]
    const panel=(x,r,lo,hi,d,c)=>band((x-r)/distance,(x+r)/distance,lo,hi,d,c)
-   // Raised living floor above a light rendered lower storey.
-   const floor=base+2.32,sill=floor+.88
-   band(0,1,bottom,base+.29,.073,[.465,.474,.478])
-   band(0,1,base+.29,floor,.081,[.789,.799,.8])
-   band(0,1,floor,top,.071,plaster)
-   band(0,1,floor-.075,floor+.025,.097,[.838,.849,.85])
    function sash(t,w,y,h,split=true){
     const x=t*distance,r=w/2
     opening('window',t,r,y,y+h)
@@ -1972,6 +1981,17 @@ globalThis.KutyHomes=(()=>{
     solid(at(t-(r+.125)/distance,.15),at(t+(r+.125)/distance,.15),.105,y-.125,y-.055,trim)
     finishOpening()
    }
+   if(index===902){
+    // Two windows beneath the gable facing the field.
+    for(const t of [.36,.65])sash(t,1.23,base+1.04,1.32)
+    return true
+   }
+   // Raised living floor above a light rendered lower storey.
+   const floor=base+2.32,sill=floor+.88
+   band(0,1,bottom,base+.29,.073,[.465,.474,.478])
+   band(0,1,base+.29,floor,.081,[.789,.799,.8])
+   band(0,1,floor,top,.071,plaster)
+   band(0,1,floor-.075,floor+.025,.097,[.838,.849,.85])
    if(i===3){
     for(const t of [.247,rightWindow327])sash(t,1.64,sill,1.59)
     // 00:53. The canopy is visible, the doorway beneath it is inferred.
@@ -2086,7 +2106,7 @@ globalThis.KutyHomes=(()=>{
  }
  function panoramaWall(ctx){
   if(ctx.index===961||ctx.index===741)return cottageWall(ctx)
-  if(ctx.index===902&&ctx.i===2)return true
+  if(ctx.index===902&&ctx.i===2)return middleWall(ctx)
   if(ctx.index===806&&(ctx.i===2||ctx.i===4)){
    const {i,at,point,face,top,base,distance,opening,finishOpening,l,walls}=ctx
    const left=i===2,end=left?1:hypot(4.5,9.8)/distance
