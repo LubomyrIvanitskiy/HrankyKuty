@@ -590,3 +590,30 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
   }
  }
 }
+// The striped house and long outbuilding share a continuous roadside fence.
+{
+ const street={gates:[[[108.851,-77.916],[111.318,-80.592]],[[222,-157.6],[218.2,-156.5]],
+  [[268.427,-163.77],[272.001,-164.462]],[[299.972,-183.116],[303.545,-183.808]],
+  [[260.849,-173.966],[264.423,-174.658]],[[272.087,-177.72],[275.661,-178.411]]],
+  fronts:[[[260.849,-173.966],[254.684,-172.773]],[[265.59,-174.884],[270.589,-175.851]],
+   [[272.087,-177.72],[268.284,-176.984]],[[275.661,-178.411],[281.826,-179.605]]],
+  aprons:[[[275.84,-175.24]],[[262.97,-175.04]]]}
+ const c={doors:{623:6},offsets:{},footways:{623:0},pads:[[2,0,[]]]}
+ KutyHomes.align(street,c)
+ const near=([[x,z]])=>x>=254.68&&x<281.82&&z< -170
+ const gates=street.gates.filter(near),runs=[...gates,...street.fronts.filter(near)].sort((a,b)=>a[0][0]-b[0][0])
+ assert.equal(gates.length,2)
+ assert.equal(runs.length,4)
+ assert.deepEqual(c.pads[0][2].slice(0,2),gates[1])
+ assert.ok(!street.aprons.some(([[x]])=>x===275.84||x===262.97))
+ assert.ok(street.aprons.some(p=>gap(p[0],gates[1][1])<1e-6&&gap(p[1],gates[0][0])<1e-6))
+ let length=0
+ for(const [i,[a,b]] of runs.entries()){
+  if(i)assert.deepEqual(a,runs[i-1][1])
+  length+=gap(a,b)
+  const mesh=[]
+  assert.ok(KutyHomes.filmFence(a,b,mesh,()=>0))
+  check(mesh)
+ }
+ assert.ok(Math.abs(length-gap(runs[0][0],runs.at(-1)[1]))<1e-6)
+}

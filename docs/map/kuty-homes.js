@@ -417,7 +417,24 @@ globalThis.KutyHomes=(()=>{
   // 00:35–44. Pale facade behind iron railings on the meadow side.
   // Keep the small wicket before the old cottage clear of the solid panels.
   if(gate(299.972)){
-   add([264.423,-174.658],[265.59,-174.884],'iron',true)
+   if(gate(260.849)&&gate(272.087)){
+    // Both buildings share one drive. Replace the two overlapping survey runs.
+    const {a,b,left,post,right,mid,drive}=stripedFront()
+    streets.gates=streets.gates.filter(([p])=>![260.849,272.087].includes(p[0]))
+    streets.fronts=streets.fronts.filter(([p])=>![260.849,265.59,272.087,275.661].includes(p[0]))
+    add(a,left,'iron')
+    add(left,post,'iron',true)
+    add(post,right,'iron',true)
+    add(right,b,'iron')
+    streets.aprons=streets.aprons.filter(([[x,z]])=>!(x===275.84&&z===-175.24||x===262.97&&z===-175.04))
+    streets.aprons.push(yardStrip([[...mid,4.8],[mid[0]+1.06,mid[1]+4.2,4.8]],[right,left]))
+    const yard=courts?.pads?.[courts.footways?.[734]]
+    if(yard){
+     trimEntrance(yard,b,a)
+     yard[2].push(...yardStrip([[...drive,3.65],[263.5,-179.5,3.65]],[left,post]))
+    }
+
+   }
    add([308.857,-184.836],[309.1,-183.48],"sheet")
    add([309.1,-183.48],[311.77,-183.53],'sheet')
    add([311.77,-183.53],[313.44,-183.76],'sheet',true)
@@ -1410,6 +1427,13 @@ globalThis.KutyHomes=(()=>{
   data.houses[623][0]=[[11,0],[11,10.8],[-9,10.8],[-9,0]].map(p=>stripPos(...p))
   data.localFloors[623]=1
  }
+ function stripedFront(){
+  const a=[254.684,-172.773],b=[281.826,-179.605]
+  const at=x=>[x,a[1]+(x-a[0])*(b[1]-a[1])/(b[0]-a[0])]
+  const left=at(262),post=at(265.574),right=at(266.741)
+  const center=(p,q)=>at((p[0]+q[0])/2)
+  return {a,b,left,post,right,mid:center(left,right),walk:center(post,right),drive:center(left,post)}
+ }
  function stripedAccess(courts){
   if(![6,7].includes(courts?.doors?.[623]))return
   courts.doors[623]=7
@@ -1419,8 +1443,10 @@ globalThis.KutyHomes=(()=>{
   if(!pad)return
   const p=(x,d,w)=>[...stripPos(x,d),w]
   pad[0]=2
-  pad[2]=yardStrip([[273.87,-178.06,1.12],p(1.7,-2.4,1.12),p(-1.2,-2,1.12),p(-1.2,1.14,1.12)])
-  pad[2].push(...yardStrip([p(-1.2,-2,1.12),p(-5.568,-.85,1.12),p(-5.568,2.8,1.12)]))
+  const {walk,post,right}=stripedFront()
+  pad[2]=yardStrip([[...walk,1.12],[265.4,-179.6,1.12],[267,-181.72,1.12],
+   p(-1.2,-2,1.12),p(-1.2,1.14,1.12)],[post,right])
+  pad[2].push(...yardStrip([[267,-181.72,1.12],p(-5.568,-.85,1.12),p(-5.568,2.8,1.12)]))
  }
  function stripedWall({i,at,base,top,bottom,distance,face,solid,link,point,ground,opening,finishOpening,l}){
   const plaster=[.895,.877,.84],dark=[.246,.217,.199],glass=[.253,.277,.286]
