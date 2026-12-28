@@ -3,9 +3,10 @@
 globalThis.BuildingHistory=(()=>{
  // №893, independent historical mesh. The approved footprint's long axis
  // points south. u runs left to right in the photograph, d into the house.
- // Depth, unseen walls, pitch and colours are estimates. No inferred end date.
+ // Unseen walls, pitch and colours are estimates. No inferred end date.
  function veranda1980(){
-  const pt=(u,d,h)=>[1.2+d,u-12.6,h+.43]
+  const front=(u,d,h)=>[1.2+13.8*d/D,12.6*(u/W-1),h+.43]
+  let pt=front
   const W=10.6,D=9.5,P=2.2
   const plan=HouseModel.create([[0,P],[3.8,P],[3.8,0],[W,0],[W,D],[0,D]].map(([u,d])=>pt(u,d,0).slice(0,2)))
   Object.assign(plan,{exact:true,noAutoEaves:true,parts:[],color:'#e3dac3',roof:'#878783',rise:2.5})
@@ -41,6 +42,7 @@ globalThis.BuildingHistory=(()=>{
   box(.22,-.04,3.29,W-.42,.23,.27,'#c5b898')
   box(2.48,0,.39,.08,.09,2.92,wood)
   box(3.59,0,.38,.27,P,2.99,'#d6cbb1')
+  box(W-.26,-.825,-.9,.26,.83,4.32,plan.color)
   part('Мурування веранди')
   box(3.8,0,-.9,W-3.8,P,2.26,'#877e6d')
   box(W-.24,0,1.35,.24,P,2.13,'#c2b599')
@@ -99,14 +101,60 @@ globalThis.BuildingHistory=(()=>{
    }
   }
   slope(P-.32,ridge,3.67,6.16);slope(D+.36,ridge,3.67,6.16)
-  slope(-.42,P+.53,3.44,4.19)
+  slope(-.95,P+.53,3.44,4.19)
   box(-.36,ridge-.09,6.12,W+.72,.18,.12,'#666665')
+  // Continue the approved opening rhythm on the three unphotographed sides.
+  // Coordinates below are metres along the facade, positive depth goes inside.
+  function facade(name,transform,draw){
+   part(name)
+   pt=(x,y,z)=>transform(x,y,z+.43)
+   draw()
+   pt=front
+  }
+  function door(x,z=0.42,h=2.55){
+   box(x,-.075,z,1.08,.12,h,trim)
+   panel(x+.07,-.085,z+.03,.94,h-.12,wood)
+   for(let i=0;i<2;i++){
+    panel(x+.13+i*.44,-.098,z+.94,.38,h-1.12,'#39474a')
+    panel(x+.13+i*.44,-.098,z+.14,.38,.68,'#59422e')
+   }
+   box(x+.83,-.14,z+.83,.13,.06,.04,'#c8aa6d')
+  }
+  function balcony(x,w,z,depth){
+   box(x,-depth,z-.16,w,depth+.04,.16,'#928a7d')
+   for(const h of [.12,.96]){
+    box(x,-depth,z+h,w,.055,.06,wood)
+    for(const u of [x,x+w-.055])box(u,-depth,z+h,.055,depth,.06,wood)
+   }
+   const count=Math.ceil(w/.175)
+   for(let i=0;i<=count;i++)box(x+i*(w-.055)/count,-depth,z,.055,.055,1,wood)
+   for(const u of [x,x+w-.055])for(let y=-depth+.17;y<0;y+=.17)box(u,y,z,.055,.055,1,wood)
+  }
+  facade('Південь · вхід і тераса',(x,y,z)=>[15-y,-x,z],()=>{
+   for(const x of [2.02,8.91])windowBay(x,-.045,1.14,2.14,3.08,3,false)
+   door(7.68)
+   balcony(6.85,5.05,.4,1.26)
+   for(const x of [6.94,11.55])box(x,-1.2,-1,.25,.25,1.25,'#766e62')
+   for(let i=0;i<3;i++)box(6.55-i*.31,-1.2,-.8,.31,1.2,1.07-i*.18,'#998f7d')
+  })
+  facade('Схід · вікна й бічний вхід',(x,y,z)=>[x,-12.6+y,z],()=>{
+   for(const x of [7.29,11.85])windowBay(x,-.045,1.14,1.55,3.08,3,false)
+   windowBay(7.46,-.05,4.17,1.6,5.61,3,false)
+   door(4.41)
+   for(let i=0;i<4;i++)box(4.26,-.33*(i+1),-.85,1.43,.34,1.26-i*.18,'#a09787')
+  })
+  facade('Захід · вікна й балкон мансарди',(x,y,z)=>[15-x,-y,z],()=>{
+   for(const x of [1.24,4.99,8.74,12.49])windowBay(x,-.045,1.14,1.27,3.08,3,false)
+   door(6.35,3.72,1.82)
+   balcony(5.6,2.6,3.72,1.2)
+   for(const x of [5.7,8])for(let i=0;i<7;i++)box(x,-.14*(i+1),3.03+i*.09,.1,.15,.18,wood)
+  })
   part('Комин')
   box(3.57,4.97,5.41,.46,.52,1.35,brick)
   box(3.51,4.91,6.69,.58,.64,.13,'#786457')
   return plan
  }
- const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й ґанок. Розміри, кольори та інші фасади приблизні.',plan:veranda1980()}]
+ const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й ґанок. Інші фасади та балкони умовно відтворено за сучасною хатою. Кольори приблизні.',plan:veranda1980()}]
  const validYear=y=>Number.isInteger(y)&&y>=1739&&y<=new Date().getFullYear()
  function index(rows){
   const byId=new Map(),years=new Set()
