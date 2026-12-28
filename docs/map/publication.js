@@ -187,6 +187,7 @@ window.FamilyPublication={open,close,offer}
 
 import {reviewModels} from './models.js?v=life1'
 async function review(){
+ const {inboxId,link,unpack}=await import('../suggest/letter.js')
  const {D,A,db,auth}=await connect(),root=$('requests'),note=$('reviewNote'),login=$('reviewLogin')
  let unsubscribe,version=0
  login.disabled=false
@@ -210,7 +211,7 @@ async function review(){
    $('filters').hidden=false
    const list=()=>{
     unsubscribe?.();root.replaceChildren();note.textContent='Завантажуємо…'
-    const state=$('reviewFilter').value
+    const state=$('reviewFilter').value,inbox=$('queue').value==='inbox'
     if($('queue').value==='models'){
      unsubscribe=reviewModels({D,db,root,note,state,add,button,label:houseLabel})
      return
@@ -218,9 +219,40 @@ async function review(){
     unsubscribe=D.onSnapshot(D.query(D.collection(db,'familyRequests'),D.where('status','==',state)),{includeMetadataChanges:true},snap=>{
      if(version!==v||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return
      root.replaceChildren()
-     note.textContent=snap.empty?'Тут ще немає записів.':'Записів · '+snap.size
-     for(const doc of snap.docs.sort((a,b)=>b.data().created.seconds-a.data().created.seconds)){
+     const rows=snap.docs.filter(doc=>(doc.data().house===inboxId)===inbox)
+     note.textContent=rows.length?'Записів · '+rows.length:'Тут ще немає записів.'
+     for(const doc of rows.sort((a,b)=>b.data().created.seconds-a.data().created.seconds)){
       const row=doc.data(),item=add(root,'section')
+      if(inbox){
+       const p=row.payload
+       item.style.overflowWrap='anywhere'
+       add(item,'h2',p.title)
+       add(item,'small',p.from+' · '+row.created.toDate().toLocaleString('uk-UA'))
+       add(item,'p',p.text).style.whiteSpace='pre-wrap'
+       const url=link(p.source)
+       if(url){
+        const a=add(item,'a',url)
+        a.href=url;a.target='_blank';a.rel='noopener noreferrer'
+       }
+       const actions=add(item,'div',null,'actions')
+       try{
+        for(const {name,blob} of unpack(p.image.toUint8Array())){
+         button(actions,'Зберегти '+name,()=>{
+          const a=document.createElement('a')
+          a.download=name;a.href=URL.createObjectURL(blob);a.click()
+          setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+         })
+        }
+       }catch{add(item,'p','Не вдалося прочитати вкладення.')}
+       if(state==='pending')button(actions,'Позначити опрацьованим',async()=>{
+        try{await D.updateDoc(doc.ref,{status:'rejected',reason:'Опрацьовано'})}
+        catch{alert('Не вдалося зберегти статус.')}
+       },'mint')
+       else if(state==='rejected')button(actions,'Видалити лист',async()=>{
+        if(confirm('Видалити лист разом із вкладеннями?'))try{await D.deleteDoc(doc.ref)}catch{alert('Лист не видалено.')}
+       })
+       continue
+      }
       add(item,'h2',houseLabel(row.house))
       add(item,'small',row.created.toDate().toLocaleString('uk-UA'))
       record(item,row.payload)
@@ -252,8 +284,8 @@ async function review(){
      }
     },()=>{note.textContent='Черга недоступна. Перевірте правила Firestore.'})
    }
-   const queues=['models','family']
-   $('queue').value=location.hash==='#family'?'family':'models'
+   const queues=['models','family','inbox']
+   $('queue').value=queues.find(id=>'#'+id===location.hash)||'models'
    for(const id of queues)$(id).onclick=()=>{
     $('queue').value=id
     history.replaceState(null,'','#'+id)
@@ -263,6 +295,9 @@ async function review(){
     for(const id of queues)$(id).setAttribute('aria-pressed',String(id===$('queue').value))
     $('decisionResult').hidden=true
     $('reviewFilter').value='pending'
+    const inbox=$('queue').value==='inbox'
+    $('reviewFilter').options[1].hidden=inbox
+    $('reviewFilter').options[2].textContent=inbox?'Опрацьовані':'Відхилені'
     $('reviewFilter').options[1].textContent=$('queue').value==='models'?'Схвалені й архів':'Опубліковані'
     list()
    }

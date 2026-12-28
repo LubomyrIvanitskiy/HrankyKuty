@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f3e8">
+<title>Надіслати пропозицію · Гранки-Кути</title>
+<script defer src="/visits.js"></script>
+<style>
+*{box-sizing:border-box}
+body{background:#f7f3e8;color:#173e36;margin:0;font:16px/1.55 system-ui,sans-serif}
+main{width:min(1080px,92%);margin:auto;padding:22px 0 60px}
+a{color:#165949;text-underline-offset:3px}
+nav{display:flex;justify-content:space-between;align-items:center;gap:10px}
+nav a{font-weight:600;color:inherit;text-decoration:none}
+nav a:last-child{font-size:14px;border:1px solid #173e3655;border-radius:24px;padding:9px 15px}
+header{position:relative;isolation:isolate;background:#e8ecda;margin:22px 0 36px;padding:clamp(24px,4vw,52px);border-radius:22px;overflow:hidden}
+svg{position:absolute;right:0;bottom:0;height:100%;width:47%;z-index:-1}
+h1,h2{font:normal 36px/1.08 Georgia,serif;margin:0;letter-spacing:-.035em}
+h1{font-size:clamp(38px,4.5vw,58px);max-width:68%}
+header p{max-width:52%;margin:14px 0 0;font-size:17px}
+.grid{display:grid;grid-template-columns:1fr 1.16fr;gap:6%}
+section{padding:20px 0}
+details{border-bottom:1px solid #173e3633}
+summary{cursor:pointer;list-style:none;font-weight:650;display:flex;gap:14px;align-items:center;padding:19px 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:'+';margin-left:auto;font:24px Georgia}
+details[open] summary:after{content:'−'}
+summary span{font:italic 18px Georgia;color:#865122}
+details p{margin:0 0 18px}
+form{border:1px solid #d9d7c7;background:#fffdf7;padding:clamp(18px,3vw,34px);border-radius:20px;box-shadow:0 8px 28px #173e3607}
+fieldset{border:0;min-width:0;margin:0;padding:0}
+label,.label{display:block;font-weight:600;font-size:15px;margin:16px 0 5px}
+small,.help{color:#52665a;font-size:14px;font-weight:400;display:block;margin:6px 0}
+input,textarea,button,.pick{font:inherit;color:inherit}
+input,textarea{background:white;width:100%;border:1px solid #a7b3a7;border-radius:9px;padding:10px 12px}
+textarea{resize:vertical;display:block;min-height:130px}
+button,.pick{display:inline-flex;justify-content:center;align-items:center;gap:8px;border:0;cursor:pointer;border-radius:24px;font-weight:600;background:#194f43;color:white;padding:12px 20px}
+button:hover,.pick:hover,nav a:last-child:hover{background:#286656;color:white}
+button:disabled{opacity:.65;cursor:wait}
+.pick{background:#e5ecdf;color:#194f43;position:relative;margin:0;font-size:15px;padding:9px 14px}
+.pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+:focus-visible,.pick:focus-within{outline:3px solid #a4642a;outline-offset:3px}
+ul{padding:0;margin:0;list-style:none}
+li{display:flex;align-items:center;justify-content:space-between;gap:8px;overflow-wrap:anywhere;font-size:14px}
+li button{background:none;color:#884425;padding:10px;font-size:14px}
+#status:not(:empty),#filesError:not(:empty){margin:12px 0 0;overflow-wrap:anywhere;font-weight:600}
+#error,#filesError,[data-error]{color:#982f1b}
+#send{margin-top:18px;width:100%}
+@media(max-width:760px){
+.grid{display:block}header{padding:22px 20px 103px;margin:20px 0 6px}header p,h1{max-width:100%}header p{font-size:15px}
+svg{height:110px;width:100%}h2{font-size:30px}nav a{font-size:14px}nav a:last-child{padding:8px 12px}summary{padding:14px 0}section{padding-bottom:28px}}
+</style>
+<main>
+<nav><a href="../">← Гранки-Кути</a><a href="#letter">Написати редактору</a></nav>
+<header>
+<h1>Надіслати пропозицію</h1>
+<p>Пам’ятаєте місцеве слово, маєте стару світлину чи помітили неточність на карті? Допоможіть доповнити історію Гранок-Кутів.</p>
+<svg viewBox="0 0 500 220" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+<circle cx="367" cy="68" r="43" fill="#eac581"/>
+<path fill="#b7c8a6" d="M0 220Q152 61 310 119T500 82V220"/>
+<path fill="#75987a" d="M74 220Q257 84 500 156V220"/>
+<g fill="#345e4b"><path d="M173 153l18-68 18 68zm28 0 12-47 12 47zm186 24 22-83 22 83z"/><circle cx="458" cy="131" r="29"/></g>
+<path fill="#fff8dd" d="M238 169v-50l31-29 32 29v50zm63 0v-50h64v50z"/>
+<path fill="#b65a39" d="M228 123l40-39h65l40 39h-75l-30-29-29 29z"/>
+<path fill="#315a4a" d="M250 132h13v18h-13zm25 0h13v18h-13zm40 0h17v33h-17zm28 0h13v18h-13zm-78-23h7v10h-7z"/>
+<path fill="#214e43" d="M0 220Q167 129 365 165T500 155V220"/>
+<path fill="#dbbc82" d="M316 159q-106 26-52 38t-58 23h111q43-19-24-29t36-31"/>
+</svg>
+</header>
+<div class="grid">
+<section aria-labelledby="guide">
+<h2 id="guide">Як долучитися</h2>
+<details><summary><span>01</span>Додати слово або вислів</summary>
+<p>Відкрийте <a href="../dialect/">словник «Аливо́»</a> і пошукайте слово. Якщо його ще немає, натисніть «＋ Запропонувати слово».</p>
+<p>Запишіть слово так, як його вимовляють у селі, і поясніть значення. За бажанням позначте наголос, додайте речення, ім’я або псевдонім і село. Виберіть тему або «Різне» й натисніть «Надіслати».</p>
+<p>Щоб уточнити наявне значення, у <a href="#letter">листі редактору</a> вкажіть слово, своє пояснення і приклад уживання.</p></details>
+<details><summary><span>02</span>Самостійно змінити хату на карті</summary>
+<p>На <a href="../map/">3D-карті</a> наблизьте подвір’я, торкніться даху потрібної хати й виберіть «Редагувати хату». Перевірте, чи відкрилася саме ваша будівля.</p>
+<p>У редакторі можна змінити дах, поверхи, вікна, двері та ґанок. Поверніть модель і огляньте її з кількох боків.</p>
+<p>«Зберегти» залишить копію у вашому браузері. Щоб редактор побачив зміни, окремо натисніть «Надіслати на розгляд» і підтвердьте надсилання.</p></details>
+<details><summary><span>03</span>Надіслати фото чи схему подвір’я</summary>
+<p>У <a href="#letter">листі</a> вкажіть вулицю й номер хати або додайте знімок карти з обведеним подвір’ям. Напишіть, звідки зроблено фото та приблизно в якому році.</p>
+<p>Для паркана, брами, стежки чи кількох будівель намалюйте план зверху. Позначте дорогу та поясніть, що треба змінити. Наприклад, «Від дороги проїзд іде прямо до лівої брами, а права брама стоїть збоку».</p></details>
+<details><summary><span>04</span>Запропонувати статтю або спогад</summary>
+<p>Вкажіть назву, про кого чи про що йдеться, місце й час подій. Вставте текст у <a href="#letter">форму</a> або прикріпіть документ. Зазначте авторство й напишіть, як підписати публікацію.</p>
+<p>Якщо це переказ, уточніть, від кого його почули. До світлин додайте підписи та відомості про автора, якщо знаєте.</p></details>
+<details><summary><span>05</span>Виправити історичний факт</summary>
+<p>Скопіюйте посилання на сторінку або її назву. У <a href="#letter">листі</a> наведіть фрагмент із помилкою, запропонуйте новий текст і поясніть, на чому ґрунтується правка.</p>
+<p>Додайте джерело, наприклад фото документа, назву книжки й сторінку або спогад очевидця. Якщо дата приблизна, так і напишіть.</p></details>
+</section>
+<form id="letter" method="post">
+<h2>Лист редактору</h2>
+<p class="help">Тут можна написати про будь-що. Лист і вкладення надходять редактору й автоматично на сайті не з’являються.</p>
+<fieldset id="fields">
+<label for="title">Заголовок</label><input id="title" name="title" required maxlength="130" placeholder="Наприклад, Брама на Гайовій">
+<label for="body">Повідомлення</label><textarea id="body" name="body" rows="5" required maxlength="8000" placeholder="Опишіть свою пропозицію"></textarea>
+<label for="author">Від кого</label><input id="author" name="author" required maxlength="130" autocomplete="nickname" placeholder="Ім’я або псевдонім">
+<label for="source">Посилання на джерело або файли · необов’язково</label><input id="source" name="source" type="url" maxlength="1500" placeholder="https://" inputmode="url">
+<div class="label">Вкладення · необов’язково</div>
+<label class="pick">＋ Додати файли<input id="files" type="file" multiple aria-describedby="limit"></label>
+<small id="limit">До 5 файлів (фото, PDF, TXT, DOCX, ODT або аудіо). Фото JPEG, PNG та WebP за потреби стиснемо. Після обробки загалом до 700 КіБ. Для більших файлів додайте посилання з доступом для перегляду.</small>
+<ul id="list"></ul><div id="filesError" role="alert"></div>
+<small>Надсилайте лише матеріали, якими можете ділитися. Закрийте приватні дані на документах і фото.</small>
+<button disabled id="send" type="submit">Надіслати редактору →</button>
+</fieldset>
+<div id="status" role="status" tabindex="-1"></div>
+<noscript>Для надсилання листа ввімкніть JavaScript.</noscript>
+</form></div></main>
+<script type="module" src="send.js"></script>
+</html>

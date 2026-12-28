@@ -313,8 +313,7 @@ globalThis.KutyHomes=(()=>{
  const divider=[yardPoint(gateStart,0),yardPoint(3.33,6),yardPoint(2.88,11.6),yardPoint(2.43,20.15)]
  const stableGate=[divider[0],yardPoint(gateEnd,0)]
  function inDrive(x,z){
-  if(z> -188&&z< -166&&Math.abs(x-361.675+.075*(z+166))<2.46)return true
-  if(z> -171&&z< -166&&x>363&&x<368)return true
+  if(z> -191&&z< -149&&Math.abs(x-366.5+.08*(z+152))<2.6)return true
   const a=x-stoneEnd[0],b=z-stoneEnd[1],{u,w}=frontageFrame
   const d=b*u-a*w
   return d>=-5&&d<3&&Math.abs(a*u+b*w-(gateStart+gateWidth/2))<2.35
@@ -399,29 +398,37 @@ globalThis.KutyHomes=(()=>{
  const walk327=[[314.46,-176.1],[314.1,-160.6],[313.4,-145],[314.766,-132.049],[314.1,-126.9]]
  const walkEdge327=.84
  const rightWindow327=.716
- // The uphill lane ends at 797. The second gate faces across the lane.
+ const laneTrees=new Map([['366,-176',362],['366,-181',359],['369,-178',376],['372,-177',379],['365,-172',362],['367,-164',361]])
+ // The end gate turns into 797. A separate wicket serves its front door.
  function sharedLane(streets,courts,add){
-  const left=[360.7,-182.546],right=[365.184,-183.631]
-  const end=[359.45,-166],corner=[363.9,-166]
-  const turn=[364.23,-170.52]
+  const left=[367.02,-184.075],right=[371.54,-185.168]
+  const end=[364.44,-152.65],corner=[368.64,-149.85]
+  const turn=[369.04,-155.06],walkA=[364.89,-158.16],walkB=[364.78,-156.87]
   streets.gates=streets.gates.filter(([a])=>a[0]!==348.987&&a[0]!==371.288)
   streets.fronts=streets.fronts.filter(([a])=>![348.044,352.525,358.629,363.272,370.373,374.826].includes(a[0]))
   streets.aprons=streets.aprons.filter(([a])=>a[0]!==351.37&&a[0]!==370.97)
   add([345.634,-178.903],left,'slats')
   add(right,[380.072,-187.232],'mesh')
-  add(left,end,'mesh')
+  add(left,walkA,'mesh')
+  add(walkA,walkB,'slats',true)
+  add(walkB,end,'mesh')
   add(right,turn,'mesh')
   add(end,corner,'slats',true)
   add(turn,corner,'slats',true)
-  add(corner,[363.272,-156.781],'mesh')
-  const lower=[362.94,-183.09,4.24]
-  streets.aprons.push(yardStrip([[363.15,-187.66,4.28],lower],[[365.29,-188.17],[361.01,-187.15]]))
+  add(corner,[368.5,-146.2],'mesh')
+  const lower=[369.28,-184.62,4.3]
+  streets.aprons.push(yardStrip([[369.65,-189.27,4.35],lower],[[371.8,-189.79],[367.5,-188.75]]))
   const path=id=>courts?.pads?.[courts.footways?.[id]]
   if(!path(796)||!path(881))return
-  const mid=[361.675,-166,4.19]
-  path(796)[2]=yardStrip([lower,mid,[361.44,-164.4,3.24],[358.36,-159.6,1.41],[358.19,-155.55,1.19]])
-  path(881)[2]=yardStrip([[363.87,-168.26,3.96],[367.31,-168.1,3.46],[371.7,-165.41,2.08],[372.91,-163.45,1.28],[372.89,-160.3,1.22]],[[364.05,-170.24],[363.74,-166.28]])
-
+  const lane=yardStrip([lower,[366.84,-155.14,4.3],[366.54,-151.25,4.2]])
+  // Trim the pavement to the oblique gate.
+  const n=lane.length-24
+  for(const q of new Set(lane.slice(n)))q[1]+=(q[0]-366.54)*.667*Math.max(0,(q[1]+155.14)/3.89)
+  path(796)[2]=lane
+  lane.push(...yardStrip([[366.54,-151.25,4.2],[365.32,-149.48,3.4],[364.87,-145,2.85]],[corner,end]))
+  lane.push(...yardStrip([[364.87,-157.52,1.08],[361.04,-157.52,1.08],[358.21,-156.89,1.12],[358.19,-155.51,1.16]]))
+  path(881)[2]=yardStrip([[368.84,-152.45,4.6],[370.83,-152.52,3.02],[370.96,-156.88,1.44],
+   [370.96,-161.21,1.2],[372.91,-161.19,1.16],[372.91,-160.33,1.17]],[[369,-154.84],[368.66,-150.07]])
   courts.doors[881]=2
   courts.offsets[881]=.5
  }
@@ -2547,8 +2554,8 @@ globalThis.KutyHomes=(()=>{
    courts.offsets[796]=entry797
   }
   filmAlign(streets,courts)
-  if(land&&streets.gates.some(([a])=>a[0]===359.45&&a[1]===-166))
-   land.fences=land.fences.filter(([a])=>a[0]!==360.767||a[1]!==-181.74)
+  if(land&&streets.gates.some(([a])=>a[0]===364.44&&a[1]===-152.65))
+   land.fences=land.fences.filter(([a])=>!(a[0]===360.767&&a[1]===-181.74||a[0]===363.272&&a[1]===-156.781))
   for(const p of fieldEdge.slice(0,-1))fieldStarts.add(p)
   streets.fronts.push(fieldEdge)
   line(streets.fronts,orchardLine)
@@ -2943,5 +2950,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {clippedRoof797,yellowRoof,orchardGable,filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {laneTrees,clippedRoof797,yellowRoof,orchardGable,filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()
