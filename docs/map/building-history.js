@@ -1,7 +1,112 @@
 // Public entries are operator-authored models only. Never include submissions,
 // private photos or personal notes. id is the zero-based modern map key.
 globalThis.BuildingHistory=(()=>{
- const published=[]
+ // №893, independent historical mesh. The approved footprint's long axis
+ // points south. u runs left to right in the photograph, d into the house.
+ // Depth, unseen walls, pitch and colours are estimates. No inferred end date.
+ function veranda1980(){
+  const pt=(u,d,h)=>[1.2+d,u-12.6,h+.43]
+  const W=10.6,D=9.5,P=2.2
+  const plan=HouseModel.create([[0,P],[3.8,P],[3.8,0],[W,0],[W,D],[0,D]].map(([u,d])=>pt(u,d,0).slice(0,2)))
+  Object.assign(plan,{exact:true,noAutoEaves:true,parts:[],color:'#e3dac3',roof:'#878783',rise:2.5})
+  plan.floors[0].height=3.65
+  let tri
+  function part(name,roof=false){
+   const mesh=HouseGeometry.surface(name)
+   if(roof)mesh.roof=true
+   plan.parts.push(mesh)
+   tri=HouseGeometry.builder(mesh)
+  }
+  function face(a,b,c,d,col){
+   tri([a,b,c],col);tri([a,c,d],col)
+  }
+  function box(x,y,z,w,b,h,col){
+   const a=pt(x,y,z),c=pt(x+w,y,z),e=pt(x+w,y+b,z),g=pt(x,y+b,z)
+   const A=pt(x,y,z+h),C=pt(x+w,y,z+h),E=pt(x+w,y+b,z+h),G=pt(x,y+b,z+h)
+   face(a,c,C,A,col);face(c,e,E,C,col);face(e,g,G,E,col);face(g,a,A,G,col)
+   face(A,C,E,G,col);face(g,e,c,a,col)
+  }
+  function panel(x,y,z,w,h,col){
+   face(pt(x,y,z),pt(x+w,y,z),pt(x+w,y,z+h),pt(x,y,z+h),col)
+  }
+  const trim='#eee4cc',brick='#925e47',wood='#775541'
+  part('Хата')
+  box(0,P,-1,W,D-P,1.42,'#746c5e')
+  box(0,P,.42,W,D-P,3.23,plan.color)
+  box(0,0,.22,W,P,.17,'#b0a490')
+  box(0,0,-.65,3.8,P,.88,'#706658')
+  box(2.57,-.44,-.32,1.19,.46,.52,'#928878')
+  box(2.57,P-.05,.38,.94,.08,2.23,wood)
+  for(let j=0;j<4;j++)panel(2.64+j*.21,P-.06,.48,.18,2.03,'#593e30')
+  box(.22,-.04,3.29,W-.42,.23,.27,'#c5b898')
+  box(2.48,0,.39,.08,.09,2.92,wood)
+  box(3.59,0,.38,.27,P,2.99,'#d6cbb1')
+  part('Мурування веранди')
+  box(3.8,0,-.9,W-3.8,P,2.26,'#877e6d')
+  box(W-.24,0,1.35,.24,P,2.13,'#c2b599')
+  for(let j=0;j<6;j++){
+   for(let i=0;i<14;i++){
+    const u=3.8+i*.53-(j%2)*.265,x=Math.max(u,3.8)
+    if(x<W)panel(x,-.016,j*.226,Math.min(u+.51,W)-x,.204,['#bbaf98','#cdc2aa','#ada48f','#bfb59e'][(i*7+j*3+i*j)%4])
+   }
+  }
+  for(const x of [0,7.02,W-.31]){
+   box(x,-.04,-.7,.31,.38,4.13,brick)
+   for(let j=0;j<37;j++)panel(x,-.05,.09*j,.31,.012,'#c5af90')
+  }
+  function windowBay(x,y,z,w,top,n,lozenge){
+   const bar=top-.48,step=w/n
+   box(x,y-.036,z,w,.08,top-z,trim)
+   for(let i=0;i<n;i++){
+    const a=x+i*step+.035,b=step-.07
+    panel(a,y-.045,z+.06,b,bar-z-.1,['#465154','#344446','#525955'][i%3])
+    panel(a,y-.05,z+.11,b,.32,'#717773')
+    panel(a,y-.051,z+.57,b,.036,trim)
+   }
+   for(let i=0;i<2;i++){
+    const left=x+w*i/2+.045,right=left+w/2-.09,m=(left+right)/2
+    const low=bar+.03,high=top-.05,mid=(low+high)/2
+    panel(left,y-.045,low,right-left,high-low,'#586365')
+    if(lozenge)for(const [a,b] of [[left,m],[right,m]])for(const t of [low,high])
+     face(pt(a,y-.06,mid-.024),pt(b,y-.06,t-.024),pt(b,y-.06,t+.024),pt(a,y-.06,mid+.024),trim)
+   }
+   box(x-.055,y-.11,z-.06,w+.11,.2,.07,'#e2d7be')
+  }
+  part('Вікно під ґанком')
+  windowBay(1.06,P-.06,1.27,1.38,2.99,3,false)
+  for(const x of [3.82,7.33]){
+   part('Веранда · ромбові фрамуги')
+   for(let i=0;i<2;i++)windowBay(x+i*(x<7?1.6:1.48),-.01,1.35,x<7?1.6:1.48,3.25,4,true)
+  }
+  box(3.8,0,3.25,W-3.8,P,.17,'#d6cbb1')
+  for(const u of [3.59,W]){
+   face(pt(u,0,3.36),pt(u,P,3.36),pt(u,P,4.04),pt(u,0,3.52),'#beaf95')
+  }
+  part('Дах і піддашшя',true)
+  const ridge=5.7
+  for(const d of [P-.32,D+.36]){
+   for(const u of [0,W])tri([pt(u,d,3.64),pt(u,ridge,6.16),pt(u,ridge,3.64)],'#b4a48c')
+  }
+  function slope(a,b,h,k){
+   const p=(u,t,off=0)=>pt(u,a+(b-a)*t,h+(k-h)*t+off)
+   face(p(-.33,0),p(W+.33,0),p(W+.33,1),p(-.33,1),plan.roof)
+   face(p(-.33,0),p(W+.33,0),p(W+.33,0,-.12),p(-.33,0,-.12),'#6a645a')
+   for(let u=-.32;u<W+.31;u+=.145)
+    face(p(u,0,.008),p(u+.045,0,.026),p(u+.045,1,.026),p(u,1,.008),'#a9aaa3')
+   for(let i=1;i<=3;i++){
+    const t=i/4
+    face(p(-.33,t,.03),p(W+.33,t,.03),p(W+.33,t+.008,.03),p(-.33,t+.008,.03),'#696965')
+   }
+  }
+  slope(P-.32,ridge,3.67,6.16);slope(D+.36,ridge,3.67,6.16)
+  slope(-.42,P+.53,3.44,4.19)
+  box(-.36,ridge-.09,6.12,W+.72,.18,.12,'#666665')
+  part('Комин')
+  box(3.57,4.97,5.41,.46,.52,1.35,brick)
+  box(3.51,4.91,6.69,.58,.64,.13,'#786457')
+  return plan
+ }
+ const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й ґанок. Розміри, кольори та інші фасади приблизні.',plan:veranda1980()}]
  const validYear=y=>Number.isInteger(y)&&y>=1739&&y<=new Date().getFullYear()
  function index(rows){
   const byId=new Map(),years=new Set()
