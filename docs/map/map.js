@@ -7665,7 +7665,6 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  walk={car:true,motor,scene,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
  if(here&&result!=='Готово'){walk.message=result;walk.until=performance.now()+3000}
  browse=true;recovering=false;resetBody(0);release();clearCarInput();cameraUI(walk);navUI();driveStep(0)
- await cameraButton.onclick()
 }
 function takeRoad(w){
  if(w.motor.car.overturned||w.motor.car.airTime>.08)return
