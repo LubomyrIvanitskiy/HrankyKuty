@@ -30,10 +30,18 @@ globalThis.PlanBridge=(()=>{
  }
  function show(title,original,model,save,house,details=[],dated=false){
   if(active)return
+  if(dated){
+   // The host passes the modern zero-based ID and the selected year in its title.
+   const year=Number(/· (\d{4}) р\.$/.exec(title)?.[1])
+   if(!BuildingHistory.validYear(year)||!/^\d+$/.test(house))throw Error('Невідома версія будинку')
+   const base=BuildingHistory.baseline(+house,year)
+   if(base){original=base.plan;details=[]}
+   house='past-'+year+'-dev'+(+house+1)
+  }
   const dlg=document.createElement('dialog'),app=document.createElement('iframe')
   dlg.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#fcf9ef'
   app.style.cssText='display:block;width:100%;height:100%;border:0'
-  app.title=title;app.src='../house-editor/?v=time3'
+  app.title=title;app.src='../house-editor/?v=time4'
   dlg.append(app)
   function done(){
    active=false;window.removeEventListener('message',receive);dlg.close();dlg.remove()
