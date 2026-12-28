@@ -659,3 +659,28 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
   }
  }
 }
+{
+ const data={houses:{741:[[],0],961:[[],0]},forms:{741:[4,[]],961:[4,[]]},roofRGB:{},
+  pitches:{741:[1,'gable'],961:[1,'gable']},wings:{},localFloors:{},observations:{}}
+ KutyHomes.panorama(data)
+ for(const id of [741,961]){
+  const [,nodes,tris]=data.wings[id]
+  assert.equal(data.pitches[id],undefined)
+  check(tris.flatMap(i=>[...nodes[i],1,1,1,2]))
+  let area=0
+  for(let j=0;j<tris.length;j+=3){
+   const [a,b,c]=tris.slice(j,j+3).map(i=>nodes[i])
+   const det=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+   assert.ok(det>0)
+   area+=det/2
+  }
+  assert.ok(Math.abs(area-gap(nodes[0],nodes[1])*gap(nodes[1],nodes[2]))<1e-6)
+ }
+ const garage=data.wings[741][1],house=data.wings[961][1]
+ assert.equal(garage.length,4)
+ assert.equal(garage[0][2],garage[1][2])
+ assert.equal(garage[2][2],garage[3][2])
+ assert.ok(garage[2][2]>garage[0][2])
+ assert.ok(house[4][2]>house[5][2]&&house[5][2]===house[7][2])
+ assert.ok(house[0][1]<garage[0][1])
+}

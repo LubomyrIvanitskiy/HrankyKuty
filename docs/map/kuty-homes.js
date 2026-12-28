@@ -436,11 +436,21 @@ globalThis.KutyHomes=(()=>{
     }
 
    }
-   add([308.857,-184.836],[309.1,-183.48],"sheet")
-   add([309.1,-183.48],[311.77,-183.53],'sheet')
-   add([311.77,-183.53],[313.44,-183.76],'sheet',true)
-   add([313.44,-183.76],[315.7,-183.91],"sheet")
-   add([315.7,-183.91],[319.1,-184.51],'sheet')
+   // 00:47–49. Sheet gate facing the garage, then weathered boards.
+   streets.fronts=streets.fronts.filter(([a])=>a[0]!==303.545)
+   const front=x=>[x,-183.808-(x-303.545)*.702/15.555]
+   add(front(303.545),front(307.16),'sheet',true)
+   add(front(307.16),front(308.1),'sheet')
+   add(front(308.1),front(309.19),'sheet',true)
+   add(front(309.19),front(311.6),'sheet')
+   add(front(311.6),front(319.1),'timber')
+   streets.aprons.push(yardStrip([[305.35,-186.12,3.04],[305.35,-183.89,3.52],[306.12,-179.65,3.52]]))
+   const walk=courts?.pads?.[courts.footways?.[961]]
+   if(walk)walk[2]=yardStrip([[308.65,-183.12,.94],[308.65,-187,.94],[308.54,-192.5,.94],[309.28,-192.5,.94]])
+   if(courts?.doors){
+    courts.doors[961]=1
+    courts.offsets[961]=.5
+   }
    add([319.1,-184.51],[327.9,-186.44],'timber')
   }
   if(gate(317.149)){
@@ -476,7 +486,7 @@ globalThis.KutyHomes=(()=>{
   const {kind,entry}=spec,{len,pos,quad,box,bar}=frame(a,b,0,v)
   const green=kind==='green',brick=kind==='brick',mesh=kind==='mesh',gold=kind==='gold'
   const closed=['slats','sheet','timber'].includes(kind)
-  const paint=green?[.093,.315,.235]:kind==='slats'?[.24,.166,.14]:closed?[.29,.224,.192]:iron
+  const paint=kind==='timber'&&a[0]===311.6?[.421,.377,.3]:green?[.093,.315,.235]:kind==='slats'?[.24,.166,.14]:closed?[.29,.224,.192]:iron
   const brass=[.89,.675,.3],mortar=[.52,.496,.44],clay=[.59,.335,.249]
   const count=entry?1:Math.max(1,Math.round(len/(mesh?3.1:2.65)))
   const grade=x=>level(pos(x,0))
@@ -1692,12 +1702,117 @@ globalThis.KutyHomes=(()=>{
   }
   return true
  }
+ // Part 2, 00:45–49. The old cottage sits behind the roadside garage.
+ const cottage=frame([315.89,-187.6],[309.59,-187.36],0)
+ function cottagePlans(data){
+  for(const id of [961,741]){
+   if(!data.forms?.[id]||!data.houses?.[id])continue
+   const house=id===961,f=house?cottage:frame([307.5,-186.2],[303.2,-186],0)
+   const w=f.len,d=house?10.35:7.9
+   const pt=(x,z,h=0)=>[...f.pos(x,z),h/.62]
+   const nodes=[pt(0,0),pt(w,0),pt(w,d),pt(0,d)]
+   const tris=house?[0,5,4,0,4,6,0,6,3,7,1,4,1,2,6,1,6,4,5,7,4]:[0,1,2,0,2,3]
+   if(house){
+    // Short clipped ridge at the road end, full gable towards the garden.
+    nodes.push(pt(w/2,.85,2.44),pt(.41*w,0,2.0008),pt(w/2,d,2.44),pt(.59*w,0,2.0008))
+   }else nodes[2][2]=nodes[3][2]=.54/.62
+   data.forms[id]=data.wings[id]=[4,nodes,tris]
+   data.houses[id][0]=[1,0,3,2].map(k=>nodes[k].slice(0,2))
+   delete data.pitches[id]
+   data.roofRGB[id]=house?[143,83,57]:[87,82,78]
+  }
+ }
+ function cottageWall({index,i,at,base,top,bottom,distance,face,solid,post,link,point,opening,finishOpening,l}){
+  const e=top+.05,w=distance,wood=[.29,.19,.14],plaster=[.856,.82,.755],glass=[.16,.18,.18]
+  const band=(x,r,h,k,c,d=.11)=>face(at((x-r)/w,d),at((x+r)/w,d),h,k,c,l)
+  const line=(a,h,b,k,r,c)=>link([...a,h],[...b,k],r,c)
+  band(w/2,w/2,bottom,base+.28,stone,.079)
+  if(index===741){
+   const clay=[.69,.371,.235],joint=[.756,.54,.39]
+   const h=[0,0,.54,.54]
+   const a=h[i],b=h[(i+1)%4]
+   band(w/2,w/2,base+.28,e,clay,.075)
+   if(i===2)band(w/2,w/2,e,e+.54,clay,.075)
+   if(i%2)for(const [u,y] of [[0,0],[1,0],[a?0:1,.54]])point(at(u,.075),e+y,clay,l)
+   for(let j=0; j<18; j++){
+    const y=base+.37+j*.153
+    if(y+.012<e+Math.min(a,b))band(w/2,w/2,y,y+.012,joint,.081)
+   }
+   line(at(0,.105),e+a,at(1,.105),e+b,.085,felt)
+   if(i===0){
+    opening('gate',.5,1.45,base,base+2.27)
+    band(w/2,1.52,base-.14,base+2.34,wood)
+    for(const s of [-1,1])band(w/2+s*.73,.716,base-.07,base+2.25,[.32,.244,.212],.14)
+    band(w/2,.09,base+1,base+1.08,iron,.17)
+    finishOpening()
+    for(let j=0;j<=32;j++)line(at(j/32,.18),e,at(j/32,-8.03),e+.56,.022,felt)
+   }
+   return true
+  }
+  band(w/2,w/2,base+.28,e,plaster,.077)
+  if(i%2===0){
+   const rise=i?2.44:2.0008,peak=i?.5:.41
+   for(const [u,y] of [[0,0],[1,0],[peak,rise]])point(at(u,.077),e+y,plaster,l)
+   if(!i){
+    for(const t of [peak,1-peak,1])point(at(t,.077),t===1?e:e+rise,plaster,l)
+    line(at(peak,.22),e+rise,at(1-peak,.22),e+rise,.098,wood)
+   }
+   for(const t of [0,1])line(at(t,.22),e,at(t?1-peak:peak,.22),e+rise,.102,wood)
+   band(w/2,.336,e+.78,e+1.32,wood)
+   for(let j=0;j<4;j++)band(w/2,.286,e+.83+.12*j,e+.90+.12*j,glass,.132)
+  }
+  if(i===0){
+   // Patches of exposed ochre render below the loft vent.
+   for(const [x,y,r] of [[.36,2.32,.61],[.48,2.88,.49],[.29,2.91,.28],[.64,2.65,.37],[.45,1.65,.45],[.6,3.24,.24]]){
+    for(let j=0;j<18;j++){
+     const edge=k=>{const a=k*PI/9,s=r*(.91+.17*sin(k*41))
+      point(at(x+s*cos(a)/w,.087),base+y+s*sin(a),[.637,.529,.377],l)}
+     point(at(x,.087),base+y,[.637,.529,.377],l);edge(j);edge(j+1)
+    }
+   }
+   const f=cottage.pos,m=w/2
+   for(const s of [-1,1]){
+    for(let j=0;j<15;j++){
+     const t=j/15,x=m+s*m*(1-t),y=e+t*2.44+.025
+     line(f(x,Math.max(0,.85*(t-.82)/.18)),y,f(x,10.35),y,.034,[.355,.196,.127])
+    }
+    const x=m+s*m
+    for(const [u,d] of [[x,0],[x,10.35],[x+s*.36,10.35],[x,0],[x+s*.36,10.35],[x+s*.36,0]])
+     point(f(u,d),e-(u===x?0:.28),[.51,.294,.195],l)
+    line(f(x+s*.36,0),e-.28,f(x+s*.36,10.35),e-.28,.07,wood)
+   }
+   line(f(m,.85),e+2.46,f(m,10.35),e+2.46,.084,[.586,.325,.204])
+   const stack=f(m+.45,4.55)
+   post(stack,.215,e+1.84,e+3.02,[.397,.247,.182])
+   post(stack,.27,e+3.02,e+3.13,wood)
+  }
+  function windowAt(t,r){
+   const y=base+1.01
+   opening('window',t,r,y,y+1.18)
+   band(t*w,r+.07,y-.06,y+1.24,wood)
+   band(t*w,r,y,y+1.18,glass,.13)
+   band(t*w,.033,y,y+1.18,wood,.15)
+   band(t*w,r,y+.84,y+.904,wood,.15)
+   finishOpening()
+  }
+  if(i===0)windowAt(.66,.58)
+  if(i===1){
+   windowAt(.25,.55);windowAt(.79,.55)
+   opening('door',.5,.48,base+.29,base+2.29)
+   band(w/2,.49,base+.29,base+2.29,wood)
+   for(let j=0;j<2;j++)solid(at(.43,.25+j*.34),at(.57,.25+j*.34),.19,bottom,base+.29-j*.145,stone)
+   finishOpening()
+  }
+  if(i===2)windowAt(.5,.48)
+  return true
+ }
  function middleData(data){
+  cottagePlans(data)
   crossPlan(data)
   barnPlan(data)
   stripedPlan(data)
   for(const [id,rgb] of [[734,[122,106,99]],[623,[124,111,109]],[639,[117,76,86]],
-   [735,[145,123,112]],[961,[171,92,75]],[326,[76,86,107]],[796,[142,122,116]],
+   [735,[145,123,112]],[326,[76,86,107]],[796,[142,122,116]],
    [902,[164,51,81]],[907,[107,96,91]],[529,[145,140,132]],[280,[105,98,104]]])
    data.roofRGB[id]=rgb
   data.pitches[326]=[0,'gable',1]
@@ -1839,6 +1954,7 @@ globalThis.KutyHomes=(()=>{
   eastData(data)
  }
  function panoramaWall(ctx){
+  if(ctx.index===961||ctx.index===741)return cottageWall(ctx)
   if(ctx.index===902&&ctx.i===2)return true
   if(ctx.index===806&&(ctx.i===2||ctx.i===4)){
    const {i,at,point,face,top,base,distance,opening,finishOpening,l,walls}=ctx

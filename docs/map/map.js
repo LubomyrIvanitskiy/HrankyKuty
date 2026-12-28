@@ -8,7 +8,8 @@ const kutySurvey={"402":[[174,64,85],[239,215,148],1,"Довга жовта ха
 "623":[[119,104,101],null,null,"Складений дах між видовженим фронтоном і двоповерховим цегляним будинком, x649."],
 "639":[[113,75,81],[191,129,105],1,"Темний дах, цегляний бік і світлий фасад із вулиці."],
 "735":[[148,119,106],null,null,"Невеликий дах за високим деревом у кінці двору до ставочка, x722."],
-"961":[[165,91,72],[222,212,197],1,"Невисокий черепичний дах із білим торцем біля городу, x717."],
+"741":[[87,82,78],[176,95,60],null,"Ймовірно, цегляний гараж з односхилим дахом, Частина 2, 00:47."],
+"961":[[143,83,57],[222,212,197],1,"Невисокий черепичний дах із білим торцем біля городу, x717."],
 "326":[[82,89,104],[215,222,224],null,"Світло-сіра хата з двосхилим графітовим дахом по другий бік вулиці, x692."],
 "654":[[103,101,112],null,1,"Темний низький дах праворуч від сірого будинку, x721."],
 "280":[[111,114,115],[235,233,220],null,"Невелика світла стіна під сірим дахом поряд із в’їздом, x742."],
@@ -3963,18 +3964,6 @@ async function loadVillage(){
   }
   window.KutyHomes?.panorama?.(data)
   data.observations[925]+=' • Гайова, Частина 1, 00:25–00:41. Торець за туями, на початку підпірної стінки. Навпроти, нижче дороги, є огороджений сад із джерелом. Паркан саду від останнього білого стовпа до кінця темної брами. Джерело та хід потічка до річки показані орієнтовно.'
-  // No. 640. Keep the surveyed perimeter. Approximate the added bay
-  // with a shallower continuation of the west slope under the same roof.
-  const corners=data.forms[639][1].slice(0,4)
-  const roofPoint=(u,v,h)=>{
-   const [a,b,c,d]=corners
-   const at=j=>(1-v)*(a[j]*(1-u)+b[j]*u)+v*(d[j]*(1-u)+c[j]*u)
-   return [at(0),at(1),h/.62]
-  }
-  data.wings[639]=[4,[...corners,roofPoint(.6,.21,2.48),roofPoint(.6,.79,2.48),
-   roofPoint(.29,.065,.83),roofPoint(.29,.935,.83)],
-   [0,1,6,1,4,6, 1,2,5,1,5,4, 2,3,7,2,7,5, 0,6,7,0,7,3, 6,4,5,6,5,7]]
-  delete data.pitches[639]
   data.observations[639]+=' • За свідченням місцевого мешканця, стару хату розширили. Вона одноповерхова. Межу прибудови та форму даху показано умовно.'
   loadLand().catch(()=>{})
   prev=''
@@ -5030,7 +5019,7 @@ function buildVillage(only=-1,source=false){
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
   const edit=source?null:houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
   const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
-  const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
+  const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
   const walls=edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
   const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
@@ -5220,12 +5209,6 @@ function buildVillage(only=-1,source=false){
     if(index===925){
      band(.01,.99,.18,.59,.022,[.37,.45,.51])
      solid(at(0,.11),at(1,.11),.048,top-.085,top,[.75,.75,.73])
-    }
-    if(index===961&&i===0){
-     detail('window',i,()=>{
-     band(.447,.553,H-.54,H-.17,.046,[.345,.267,.20])
-     band(.46,.54,H-.495,H-.213,.051,[.139,.128,.121])
-     })
     }
     if(index===358&&i===1){
      const c=at(.5,.34),h=top-.57
@@ -5942,6 +5925,9 @@ function buildVillage(only=-1,source=false){
     post(at(.89,1.27),.03,deck+.92,base+2.06,rail)
     link([...center,base+2.06],[...at(.89,1.77),base+1.86],.024,darkIron)
    }
+   if(index===741&&!edit&&form&&window.KutyHomes?.panoramaWall?.({
+    index,i,at,base,top,bottom,distance,face,solid,post,link,point,opening,finishOpening,l
+   }))continue
    if(utility){
     if(i===(village.fronts[index]??0)){
      const k=min(.44,1.38/distance)
@@ -6138,7 +6124,7 @@ function buildVillage(only=-1,source=false){
       point(pt,top+.067+r*(h-top-.05),roof,.67)
     }
     smallFace=false
-   }else if(index!==425&&index!==175&&index!==184&&index!==658&&index!==932&&index!==400&&!court&&!type&&!utility&&nodes.length>form[0]&&q>.19){
+   }else if(index!==961&&index!==425&&index!==175&&index!==184&&index!==658&&index!==932&&index!==400&&!court&&!type&&!utility&&nodes.length>form[0]&&q>.19){
     const peak=nodes.slice(form[0]).reduce((a,b)=>b[2]>a[2]?b:a).slice()
     const h=top+.05+peak[2]*scale
     if(fitted){
