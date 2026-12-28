@@ -10523,8 +10523,8 @@ localViews['#event-church']=localViews['#church']
 localViews['#event-school']=localViews['#school']
 function houseView(){
  const key=window.location.hash
- // Keep the shared lane camera fixed during startup and on hash changes.
- return (key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+$/.test(key))?localViews[key]:undefined
+ // Recognize registered detail views at startup and on hash changes.
+ return (key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
 }
 function localView(){return houseView()||localViews[location.hash]}
 let brickView=false,serial=0
@@ -10572,6 +10572,13 @@ async function start(){
    bearing=0;tilt=.88;pivotX=hx-296;pivotZ=hz-302;navRange=6.7;placeEye()
   }else if(location.hash==='#yard'&&viewStart){
    bearing=0;pivotX=hx+viewStart[0];pivotZ=hz+viewStart[1]+26;navRange=38;tilt=.82;placeEye()
+  }else if(houseView()&&viewStart[4]>-.32){
+   // Preserve near-level views. fromEye would move the camera back and tilt it down.
+   bearing=viewStart[2];tilt=-viewStart[4];navRange=16
+   pivotX=X+sin(bearing)*navRange*cos(tilt)
+   pivotZ=Z+cos(bearing)*navRange*cos(tilt)
+   heightBias=(Y-surface(pivotX,pivotZ)-navRange*sin(tilt))*240/navRange
+   placeEye()
   }else fromEye(viewStart?max(.32,-viewStart[4]):.88)
  }
  navUI()
