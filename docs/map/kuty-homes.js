@@ -546,20 +546,21 @@ globalThis.KutyHomes=(()=>{
    sharedLane(streets,courts,add)
    // Part 3, 00:21. The narrow drive passes east of all three roofs.
    const west=[384.71,-188.27],east=[388.47,-189.18]
-   add([384.6,-187.4],west,'mesh')
+   add([380.072,-187.232],west,'mesh')
    add(west,east,'teal',true)
    add(east,[393.161,-190.397],'mesh')
    streets.aprons.push(yardStrip([[386.59,-188.725,3.75],[385.77,-192.18,3.35]],[west,east]))
    const pad=i=>courts?.pads?.[courts.footways?.[i]]
    if(pad(724)&&pad(573)){
-    pad(724)[2]=yardStrip([[386.59,-188.725,3.7],[387.12,-184.3,3.12],[389.84,-180.64,2.85],
-     [390.18,-175.2,2.84],[390.68,-167,2.88],[391.32,-163.75,2.66]],[east,west])
-    pad(724)[2].push(...yardStrip([[390.43,-169.46,1.22],[388.15,-169.46,1.22]]))
-    pad(573)[2]=yardStrip([[391.32,-163.75,2.66],[391.49,-159.15,2.57],[391.68,-152.1,2.33]])
-    pad(573)[2].push(...yardStrip([[391.56,-155.36,1.16],[389.55,-155.36,1.16]]))
+    const bend=[392.57,-161.53,2.18]
+    pad(724)[2]=yardStrip([[386.59,-188.725,3.7],[386.12,-184.3,3.18],[386.5,-181.2,3],
+     [387.97,-177.5,2.82],[388.44,-171,2.72],[389.05,-166.4,2.65],[392.23,-163.83,2.55],bend],[east,west])
+    pad(573)[2]=yardStrip([bend,[393.14,-156.5,2.16],[393.56,-152.1,2.22]],[pad(724)[2].at(-3),pad(724)[2].at(-1)])
     for(const id of [724,573]){
      courts.doors[id]=1
-     courts.offsets[id]=id===724?.62:.54
+     const t=courts.offsets[id]=id===724?.62:.54
+     const [x,z,dx,d,laneX]=id===724?[386.12,-178.25,.88,11.85,388.44]:[391.06,-162,1.04,10.2,393.14]
+     pad(id)[2].push(...yardStrip([[laneX,z+t*d,1.16],[x+t*dx,z+t*d,1.16]]))
     }
    }
   }
@@ -971,8 +972,8 @@ globalThis.KutyHomes=(()=>{
    data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
    data.pitches[id]=[axis,'gable',1]
   }
-  // Survey 39264–66. Street ends first, then the long walls along the drive.
-  for(const [id,x,z,w,d,dx] of [[407,380.6,-187.2,4,7.7,.42],[724,382.15,-178.35,5.92,14.6,.66],[573,383.6,-162.15,5.86,12.8,.58]]){
+  // 39268–69: blue, red, green from the road. Approximate roof spans 60:90:165.
+  for(const [id,x,z,w,d,dx] of [[407,380.72,-184.2,3,5.25,.33],[724,381.62,-178.05,4.5,11.85,.88],[573,382.91,-161.8,8.15,10.2,1.04]]){
    if(!data.forms[id])continue
    const p=[[x,z],[x+w,z-.2],[x+w+dx,z+d-.2],[x+dx,z+d]]
    const [,nodes,faces]=pitchedRoof([4,p.map(q=>[...q,0])],1,'gable')
@@ -2455,8 +2456,8 @@ globalThis.KutyHomes=(()=>{
    const band=(t,r,d,y,h,c)=>face(at(t-r/distance,d),at(t+r/distance,d),base+y,base+h,c,l)
    if(index===407){
     if(i===0){
-     band(.5,1.52,.05,-.09,2.24,iron)
-     for(const t of [.32,.68])band(t,.701,.078,-.06,2.16,[.204,.277,.264])
+     band(.5,1.28,.05,-.09,2.24,iron)
+     for(const t of [.295,.705])band(t,.593,.078,-.06,2.16,[.204,.277,.264])
     }
     return true
    }
