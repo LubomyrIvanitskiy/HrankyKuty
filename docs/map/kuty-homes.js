@@ -972,6 +972,12 @@ globalThis.KutyHomes=(()=>{
    data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
    data.pitches[id]=[axis,'gable',1]
   }
+  if(data.forms[845]?.[0]===4){
+   const p=[[396.8,-124.5],[406.4,-124.7],[406.55,-117.45],[396.95,-117.25]]
+   data.houses[845][0]=p.slice().reverse()
+   data.forms[845]=pitchedRoof([4,p.map(q=>[...q,0])],0,'half')
+   data.pitches[845]=[0,'half',1]
+  }
   // 39268–69: blue, red, green from the road. Approximate roof spans 60:90:165.
   for(const [id,x,z,w,d,dx] of [[407,380.72,-184.2,3,5.25,.33],[724,381.62,-178.05,4.5,11.85,.88],[573,382.91,-161.8,8.15,10.2,1.04]]){
    if(!data.forms[id])continue
@@ -2450,7 +2456,56 @@ globalThis.KutyHomes=(()=>{
    point(p(x,z),(z?e:H)-b,felt,l)
   return true
  }
+ // 39272–75: field house. The grey porch projects about half a roof depth.
+ function fieldPorch({at,distance,base,face,solid,point,opening,finishOpening,bottom,l}){
+  const p=(x,z)=>at(.5+x/distance,z)
+  const glass=[.255,.328,.35],trim=[.854,.846,.765],sage=[.55,.596,.536]
+  const band=(x,r,z,y,h,c)=>face(p(x-r,z),p(x+r,z),base+y,base+h,c,l)
+  for(const x of [-3.32,3.32]){
+   opening('window',.5+x/distance,.68,base+.97,base+2.43)
+   band(x,.73,.075,.9,2.49,trim)
+   band(x,.66,.095,.97,2.43,glass)
+   band(x,.035,.12,.97,2.43,white)
+   band(x,.66,.12,2.05,2.11,white)
+   solid(p(x-.8,.11),p(x+.8,.11),.1,base+.88,base+.96,white)
+   finishOpening()
+  }
+  const d=4.05,r=1.94,e=base+2.68,peak=e+1.09
+  solid(p(-r, d/2),p(r,d/2),d/2,bottom,base+.45,stone)
+  for(let j=0;j<3;j++){
+   const z=d+.17+j*.34
+   solid(p(-1.02,z),p(1.02,z),.17,bottom,base+.45-.15*j,stone)
+  }
+  function panes(line,len,n){
+   const rail=(lo,hi,w,c)=>solid(line(0),line(len),w,base+lo,base+hi,c)
+   rail(.45,1.14,.067,sage)
+   rail(1.14,2.68,.035,glass)
+   for(const h of [1.12,2.23,2.62])rail(h,h+.06,.082,trim)
+   for(let j=0;j<=n;j++){
+    const t=j*len/n
+    solid(line(t-.038),line(t+.038),.08,base+(j===0||j===n?.45:1.14),e,trim)
+   }
+  }
+  for(const s of [-1,1]){
+   panes(u=>p(s*r,u),d,5)
+   panes(u=>p(s*(.55+u),d),r-.55,2)
+   const a=p(0,-.42),b=p(s*2.17,-.42),c=p(s*2.17,d+.28),f=p(0,d+.28)
+   for(const q of [a,b,c,a,c,f])point(q,q===a||q===f?peak:e,[.39,.403,.421],s<0?.95:.78)
+   for(const q of [f,c,p(0,d+.28)])point(q,q===f?peak:e,sage,l)
+   face(b,c,e-.11,e,trim,l)
+   face(f,c,e-.1,e,trim,l)
+  }
+  opening('door',.5,.52,base+.45,base+2.61)
+  band(0,.55,d,.45,2.68,trim)
+  band(0,.47,d+.04,.49,2.58,sage)
+  band(0,.38,d+.07,1.25,2.45,glass)
+  band(0,.026,d+.09,1.25,2.45,trim)
+  band(.38,.079,d+.115,1.34,1.38,iron)
+  finishOpening()
+  return true
+ }
  function panoramaWall(ctx){
+  if(ctx.index===845&&ctx.i===0)return fieldPorch(ctx)
   if([407,724,573].includes(ctx.index)){
    const {index,i,at,base,distance,face,l,opening,finishOpening}=ctx
    const band=(t,r,d,y,h,c)=>face(at(t-r/distance,d),at(t+r/distance,d),base+y,base+h,c,l)
@@ -2562,6 +2617,8 @@ globalThis.KutyHomes=(()=>{
     courts.offsets[index]=t
    }
   }
+  const fieldWalk=courts?.pads?.[courts.footways?.[845]]
+  if(fieldWalk)fieldWalk[2]=yardStrip([[401.5,-129.5,2.14],[401.46,-131.7,4.2],[400.03,-133.52,3.3],[398.65,-135.24,2.65],[398.65,-137.75,2.44],[397.24,-141.28,2.28],[397.34,-142.98,1.82]])
   stripedAccess(courts)
   if(courts?.doors?.[734]===0)courts.offsets[734]=barnDoor
   const move=([x,z])=>[x+start[0]-old[0],z+start[1]-old[1]]
@@ -2755,6 +2812,7 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
+  if(Math.abs(x-401.56)<2.02&&z> -128.74&&z< -124.45)return true
   const gx=x-garageA[0],gz=z-garageA[1],{u,w}=garageFrame
   if(Math.abs(gx*u+gz*w-1.81)<1.86&&Math.abs(gz*u-gx*w+2.525)<2.62)return true
   if(x>371.82+east882&&x<374.06+east882&&z> -159.92&&z< -156.37)return true
