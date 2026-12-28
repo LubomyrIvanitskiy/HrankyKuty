@@ -570,12 +570,18 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.deepEqual(access.mapped[623],[[9,.48]])
  assert.ok(access.pads[0][2].length>0)
  assert.ok(gap(pts[7],pts[8])<2.5&&gap(pts[8],pts[9])<1.8)
- for(const i of [5,6,7,9]){
+ const trim=[]
+ for(const i of [4,5,6,7,9]){
   const holes=[],steps=[],canopy=[]
   KutyHomes.panoramaWall({index:623,i,base:0,top:3.5,bottom:-1,distance:gap(pts[i],pts[(i+1)%n]),
-   at:(t,d)=>[t,d],ground:()=>0,face(){},point(p,y){if(p[1]>1)canopy.push(y)},
+   at:(t,d)=>[t,d],ground:()=>0,face(a,b,y,k){if(a[1]===.083)trim.push([y,k])},point(p,y){if(p[1]>1)canopy.push(y)},
    solid(a,b,r,y,k){if(y===-1)steps.push(k)},link(){},opening:(kind,t,r,y)=>holes.push([kind,t,r,y]),finishOpening(){}})
-  if(i===5){
+  if(i===4){
+   assert.equal(holes.length,1)
+   assert.ok(holes[0][0]==='window'&&holes[0][1]<.5)
+   assert.equal(trim.length,5)
+  }else if(i===5){
+   assert.deepEqual(trim.slice(5),trim.slice(0,5))
    assert.deepEqual(holes.map(h=>h[0]),['window','window','window'])
    assert.ok(holes[0][3]>3.5&&holes[1][2]<holes[2][2])
   }else if(i===6){
@@ -585,7 +591,12 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
   }else{
    assert.equal(holes.find(h=>h[0]==='door')[1],i===7?access.offsets[623]:access.mapped[623][0][1])
    assert.ok(new Set(steps).size>=3)
-   if(i===9)assert.ok(canopy.length>=3)
+   if(i===9){
+    assert.ok(canopy.length>=3)
+    assert.deepEqual(holes.map(h=>h[0]),['window','door','window'])
+    assert.deepEqual(holes[0].slice(2),holes[2].slice(2))
+    assert.ok(holes[0][1]<holes[1][1]&&holes[1][1]<holes[2][1])
+   }
    if(i===7)assert.deepEqual(holes.map(h=>h[0]),['door'])
   }
  }
