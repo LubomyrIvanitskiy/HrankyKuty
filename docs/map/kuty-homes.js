@@ -1599,23 +1599,31 @@ globalThis.KutyHomes=(()=>{
  const crossFrame=frame([297.7,-180.2],[286.8,-180.5],0)
  const crossWidth=crossFrame.len,crossDepth=15.3
  const mainRise=3.36,mainRidge=crossDepth*.49
- const crossPeak=crossWidth*.52,frontRise=2.38,backRise=2.16
- const frontHalf=3.53,backHalf=3.12
+ const crossPeak=crossWidth*.52
+ // Both attic gables sit on the roof, leaving unbroken eaves beneath them.
+ const streetDormer={inset:2.1,half:2.16,height:1.98}
+ const yardDormer={inset:2.3,half:1.94,height:1.76}
+ function sill(dormer,span){return mainRise*dormer.inset/span}
  function haiova640Plan(data){
   if(!data.forms[639]||!data.houses?.[639])return
   const pt=(x,d,h=0)=>[...crossFrame.pos(x,d),h/.62]
   // Two opposing triangular cuts meet at a single point of the main ridge.
   // The footprint and wall order remain the ones used by the editor.
   const w=crossWidth,d=crossDepth,k=crossPeak
+  const dormer=(spec,z,span)=>{
+   const h=sill(spec,span)
+   return [pt(k-spec.half,z,h),pt(k,z,h+spec.height),pt(k+spec.half,z,h)]
+  }
   const nodes=[pt(w,d),pt(0,d),pt(0,0),pt(w,0),
    pt(0,mainRidge,mainRise),pt(k,mainRidge,mainRise),pt(w,mainRidge,mainRise),
-   pt(k-frontHalf,0),pt(k,0,frontRise),pt(k+frontHalf,0),
-   pt(k-backHalf,d),pt(k,d,backRise),pt(k+backHalf,d)]
+   ...dormer(streetDormer,streetDormer.inset,mainRidge),
+   ...dormer(yardDormer,d-yardDormer.inset,d-mainRidge)]
   const faces=[
    2,7,4, 7,5,4, 9,3,6, 9,6,5,
    7,8,5, 8,9,5,
    4,5,10, 4,10,1, 5,6,12, 6,0,12,
-   5,11,10, 5,12,11
+   5,11,10, 5,12,11,
+   2,3,9, 2,9,7, 1,10,12, 1,12,0
   ]
   data.forms[639]=data.wings[639]=[4,nodes,faces]
   data.houses[639][0]=[3,2,1,0].map(i=>nodes[i].slice(0,2))
@@ -1636,12 +1644,13 @@ globalThis.KutyHomes=(()=>{
    solid(p(x-w/2-.13,.16),p(x+w/2+.13,.16),.105,y-.115,y-.052,wood)
    finishOpening()
   }
-  function gable(a,x,b,h,c){
-   for(const [u,y] of [[a,e],[x,e+h],[b,e]])point(p(u,.068),y,c,l)
+  function gable(a,x,b,h,c,depth=0,floor=e){
+   const q=(u,d)=>p(u,d-depth)
+   for(const [u,y] of [[a,floor],[x,floor+h],[b,floor]])point(q(u,0),y,c,l)
    for(const u of [a,b]){
-    link([...p(u,.23),e],[...p(x,.23),e+h],.085,wood)
-    for(const [t,d] of [[u,0],[x,0],[x,.26],[u,0],[x,.26],[u,.26]])
-     point(p(t,d),e+(t===x?h:0),tile,l)
+    link([...q(u,.16),floor],[...q(x,.16),floor+h],.085,wood)
+    for(const [t,d] of [[u,0],[x,0],[x,.18],[u,0],[x,.18],[u,.18]])
+     point(q(t,d),floor+(t===x?h:0),tile,l)
    }
   }
   whole(.065,bottom,base+.45,stone)
@@ -1649,10 +1658,14 @@ globalThis.KutyHomes=(()=>{
   if(i===1||i===3){
    const ridge=i===1?crossDepth-mainRidge:mainRidge
    gable(0,ridge,distance,mainRise,ivory)
+   if(i===3)sash(ridge,.83,e+.55,1.23,false)
   }
   if(i===2){
-   gable(crossPeak-frontHalf,crossPeak,crossPeak+frontHalf,frontRise,ivory)
-   sash(crossPeak,.83,e+.36,1.15,false)
+   const {inset,half,height}=streetDormer
+   const y=e+sill(streetDormer,mainRidge)
+   gable(crossPeak-half,crossPeak,crossPeak+half,height,ivory,inset,y)
+   panel(crossPeak,.396,.025-inset,y+.18,y+1.19,wood)
+   panel(crossPeak,.333,.04-inset,y+.25,y+1.12,[.19,.217,.224])
    whole(.093,base+2.79,base+2.84,[.42,.36,.246])
    sash(3.48,.68,base+1.13,1.48,false,true)
    for(const x of [5.36,8.13])sash(x,1.48,base+1.13,1.48,true,true)
@@ -1663,7 +1676,10 @@ globalThis.KutyHomes=(()=>{
    return true
   }
   if(i===3)for(const x of [2.2,5.6,10.8])sash(x,1.24,base+1.12,1.4)
-  if(i===0)gable(distance-crossPeak-backHalf,distance-crossPeak,distance-crossPeak+backHalf,backRise,ivory)
+  if(i===0){
+   const {inset,half,height}=yardDormer,x=distance-crossPeak
+   gable(x-half,x,x+half,height,ivory,inset,e+sill(yardDormer,crossDepth-mainRidge))
+  }
   if(i===0)for(const x of [2.5,7.96])sash(x,1.3,base+1.1,1.46)
   if(i===1){
    const x=distance/2
@@ -1801,7 +1817,7 @@ globalThis.KutyHomes=(()=>{
   data.pitches[907]=[0,'gable',1]
   data.localFloors[796]=2
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
-    [639,'Частина 2, 00:34. Білий фронтон з горищним вікном. Два зустрічні фронтони на протилежних схилах. Висоти й ширину показано орієнтовно.'],
+    [639,'Частина 2, 00:34. Білий фронтон з горищним вікном. Два трикутні виступи на схилах даху з відступом від карнизів. Висоти й ширину показано орієнтовно.'],
     [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
     [326,'Графітовий двосхилий дах. Світлий фронтон з вікном під коником.']])
    data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')
