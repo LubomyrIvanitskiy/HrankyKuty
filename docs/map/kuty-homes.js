@@ -892,8 +892,25 @@ globalThis.KutyHomes=(()=>{
    courts.footways[891]=courts.pads.push([2,0,drive])-1
   }
  }
+ // 39177–80. The upper hips start at the break in the mansard.
+ const knee=1.12,kneeHeight=2.04,crestHeight=3.65
+ function meadowRoof(data){
+  const form=data.forms[386]
+  if(form?.[0]!==4)return
+  const nodes=form[1].slice(0,4)
+  const along=(i,j,t,h)=>[0,1].map(k=>nodes[i][k]*(1-t)+nodes[j][k]*t).concat(h/.62)
+  const mid=(t,h)=>[0,1].map(k=>((nodes[0][k]+nodes[3][k])*(1-t)+(nodes[1][k]+nodes[2][k])*t)/2).concat(h/.62)
+  const u=knee/hypot(nodes[3][0]-nodes[0][0],nodes[3][1]-nodes[0][1])
+  nodes.push(along(0,3,u,kneeHeight),along(1,2,u,kneeHeight),
+   along(2,1,u,kneeHeight),along(3,0,u,kneeHeight),
+   mid(.42,crestHeight),mid(.255,crestHeight),mid(.745,crestHeight))
+  const faces=[0,1,5,0,5,4, 2,3,7,2,7,6, 4,5,10,4,10,8,4,8,9,
+   6,7,9,6,9,8,6,8,10, 4,9,7,5,6,10]
+  delete data.pitches[386]
+  data.forms[386]=data.wings[386]=[4,nodes,faces]
+ }
  function westData(data){
-  const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[147,97,76],806:[150,81,67],551:[134,124,120],891:[96,112,116],386:[68,91,101]}
+  const colors={422:[129,78,88],345:[99,99,106],464:[171,70,68],295:[147,97,76],806:[150,81,67],551:[134,124,120],891:[96,112,116],386:[65,76,84]}
   for(const [id,rgb] of Object.entries(colors))data.roofRGB[id]=rgb
   // 39170 and Part 2 at 00:00. One transverse ridge above the
   // six surveyed corners. The rear eave covers the shallow setback.
@@ -915,6 +932,7 @@ globalThis.KutyHomes=(()=>{
   }
   data.localFloors[464]=1
   data.observations[464]=[data.observations[464],'Один поверх під червоним дахом, вхід по центру під мансардним балконом. Форма ґанку орієнтовна.'].filter(Boolean).join(' • ')
+  meadowRoof(data)
   data.localFloors[386]=1
   data.observations[386]=[data.observations[386],'Один поверх і мансарда. Півкруглий ґанок із балконом над входом.'].filter(Boolean).join(' • ')
   // 39170, 40 m / 424 px. Keep the courtyard and the street house
@@ -1014,6 +1032,12 @@ globalThis.KutyHomes=(()=>{
   }
   const garage=index===422&&i===3||index===891&&i===3
   const front=index===551&&i===0
+  if(index===386&&(i===1||i===3)){
+   const t=knee/distance
+   for(const [u,r] of [[0,0],[1,0],[1-t,1],[0,0],[1-t,1],[t,1]])
+    point(at(u,0),top+.05+r*kneeHeight,[.927,.906,.86],l)
+   return false
+  }
   const dormer=index===386&&i===0||index===464&&i===2
   if(!garage&&!front&&!dormer)return false
   const pale=[.91,.91,.884],slate=[.245,.24,.25],glass=[.176,.221,.248]
@@ -1089,13 +1113,29 @@ globalThis.KutyHomes=(()=>{
    for(const y of [.14,.51,.91])solid(a,b,.025,h+y,h+y+.044,slate)
   }
   post(arc(1.86,8),.022,h,h+.93,slate)
+  if(index===386){
+   // Flush windows on the two steep panels beside the balcony.
+   for(const side of [-1,1]){
+    const x=side*distance*.286
+    const panel=(r,y,k,offset,c)=>{
+     for(const [s,z] of [[-1,y],[1,y],[1,k],[-1,y],[1,k],[-1,k]])
+      point(p(x+s*r,offset-z*knee/kneeHeight),top+.05+z,c,1)
+    }
+    opening('window',.5+x/distance,.43,top+.98,top+1.84)
+    panel(.47,.85,1.87,.035,slate)
+    panel(.395,.93,1.79,.055,pale)
+    panel(.332,.99,1.73,.075,[.41,.49,.54])
+    finishOpening()
+   }
+  }
   // Gabled dormer with glazed double doors onto the balcony.
   band(.5,1.42,.29,h,h+2.22,pale)
   for(const x of [-1.42,1.42,0])point(p(x,.29),h+(x?2.22:3.22),pale,l)
   for(const s of [-1,1]){
-   face(p(s*1.42,.29),p(s*1.42,index===464?-3.65:-2.2),h,h+2.22,pale,.77)
-   for(const [x,z] of [[1,.48],[0,.48],[1,-2.35],[1,-2.35],[0,.48],[0,-3.3]])
-    point(p(s*x*1.55,index===464&&z<0?z*1.62:z),h+(x?2.16:3.28),roof,s<0?.84:1.07)
+   face(p(s*1.42,.29),p(s*1.42,index===464?-3.65:-1.42),h,h+2.22,pale,.77)
+   const eave=index===464?-2.35*1.62:-1.25,peak=index===464?-3.3*1.62:-3.23
+   for(const [x,z] of [[1,.48],[0,.48],[1,eave],[1,eave],[0,.48],[0,peak]])
+    point(p(s*x*1.55,z),h+(x?2.16:3.28),roof,s<0?.84:1.07)
   }
   opening('door',.5,.88,h,h+2.14)
   band(.5,.88,.32,h,h+2.14,pale)

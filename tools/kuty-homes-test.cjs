@@ -537,3 +537,21 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.ok(gable[1][1]>6.8)
  assert.deepEqual(holes.filter(h=>h[2]>3.5).map(h=>h[1]),[.5])
 }
+// 39177–80, Part 2 at 00:21. Steep lower slopes, clipped ends and short ridge.
+{
+ const corners=[[246.9,-115.7,0],[257.2,-116.2,0],[257.6,-108.1,0],[247.3,-107.6,0]]
+ const data={forms:{386:[4,corners]},roofRGB:{},pitches:{386:[0,'gable',1]},localFloors:{},wings:{},observations:{}}
+ KutyHomes.panorama(data)
+ const [,nodes,faces]=data.wings[386]
+ assert.deepEqual(nodes.slice(0,4),corners)
+ assert.equal(data.pitches[386],undefined)
+ assert.ok(gap(nodes[9],nodes[10])>4.8&&gap(nodes[9],nodes[10])<5.3)
+ assert.ok(nodes[4][2]/gap(nodes[0],nodes[4])>(nodes[9][2]-nodes[4][2])/gap(nodes[4],nodes[9]))
+ check(faces.flatMap(i=>[...nodes[i],1,1,1,2]))
+ const panes=[]
+ KutyHomes.panoramaWall({index:386,i:0,base:0,top:3.5,bottom:-1,distance:10.31,
+  at:(t,z)=>[t,z],point(){},face(){},post(){},solid(){},finishOpening(){},
+  opening:(kind,t,r,y)=>{if(kind==='window'&&y>3.5)panes.push(t)}})
+ assert.equal(panes.length,2)
+ assert.ok(panes[0]<.3&&panes[1]>.7)
+}
