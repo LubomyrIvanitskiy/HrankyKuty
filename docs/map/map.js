@@ -3473,6 +3473,7 @@ try{
  if(raw){const saved=JSON.parse(raw);if(saved.houses&&Array.isArray(saved.items))custom=saved}
 }catch{storageOK=false}
 const versionKey=(id,year)=>'building:'+id+':'+year
+const reviewedVersions=new Map()
 let localVersions=[],versions=BuildingHistory.index(BuildingHistory.published)
 let displayYear=0,datedHouses=new Map(),modernVersions=new Map()
 function applyBuildingYear(year,base,force=false){
@@ -3490,7 +3491,7 @@ function applyBuildingYear(year,base,force=false){
  }
 }
 function rebuildVersionStops(){
- versions=BuildingHistory.index([...BuildingHistory.published,...localVersions])
+ versions=BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values(),...localVersions])
  for(const year of versions.years){
   if(periods.some(p=>p.year===year))continue
   const base=year>=2009?periods.find(p=>!p.year):periods.filter(p=>!p.extra&&p.year&&p.year<=year).at(-1)
@@ -11444,6 +11445,7 @@ function mixPresent(){
  syncOpacity()
 }
 presentMix.oninput=mixPresent
+
 async function choosePeriod(index,force=false){
  const {i,label,year,phase,extra}=periods[index]
  const baseYear=sceneYear(i)
@@ -11916,7 +11918,9 @@ function openEditor(id,year,version=null){
   }
  }
  clearHouseSelection()
- const baseView=PlanBridge.withRoof(id,original)
+ const baseline=version&&BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values()]).at(id,version.year)
+ const baseView=PlanBridge.withRoof(id,baseline?.plan||original)
+ const reviewId=version?'past-'+version.year+'-dev'+(id+1):String(id)
  PlanBridge.show('Хата №'+(id+1)+(version?' · '+version.year+' р.':''),baseView,PlanBridge.withRoof(id,draft),plan=>{
   if(version){
    if(!plan)throw Error('Видалення версії доступне з картки будинку.')
@@ -11930,7 +11934,7 @@ function openEditor(id,year,version=null){
   try{localStorage.setItem('dev.'+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
   custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
   houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
- },String(id),details,!!version)
+ },reviewId,baseline?[]:details,!!version)
 }
 function leaveEditor(){
  clearTimeout(previewTimer)
@@ -12003,8 +12007,20 @@ window.onkeydown=e=>{
 
 // Published models are an overlay. Local drafts take precedence and never alter source data.
 let publicationTimer,refreshHistory=false
-import('./models.js?v=approved106').then(api=>api.watchModels((plans,id,original)=>{
+import('./models.js?v=dated16').then(api=>api.watchModels((plans,id,original)=>{
  const plan=plans.get(id)
+ const dated=/^past-(\d{4})-dev([1-9]\d{0,6})$/.exec(id)
+ if(dated){
+  const year=+dated[1],ref=+dated[2]-1
+  if(!BuildingHistory.validYear(year)||!village?.houses[ref]||ref===185)return
+  if(plan)reviewedVersions.set(id,{year,id:ref,plan,source:'Схвалена редактором реконструкція · '+year})
+  else reviewedVersions.delete(id)
+  rebuildVersionStops()
+  const wanted=PhotoCamera.aerialTarget(window.location.hash)?.year
+  const next=!displayYear&&wanted===year&&!periods[selectedPeriod].year&&plan?periods.findIndex(p=>p.year===year):selectedPeriod
+  choosePeriod(allSteps.includes(next)?next:major.at(-1),true)
+  return
+ }
  mirroredDrafts.delete(id)
  const local=custom.houses[id]
  if(original&&local?.plan&&JSON.stringify(local.plan)===JSON.stringify(original))mirroredDrafts.set(id,local)

@@ -156,7 +156,7 @@ globalThis.BuildingHistory=(()=>{
  }
  const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й ґанок. Інші фасади та балкони умовно відтворено за сучасною хатою. Кольори приблизні.',plan:veranda1980()}]
  const validYear=y=>Number.isInteger(y)&&y>=1739&&y<=new Date().getFullYear()
- function compile(rows){
+ function index(rows){
   const byId=new Map(),years=new Set()
   for(const row of rows){
    const {id,year,until}=row
@@ -192,52 +192,5 @@ globalThis.BuildingHistory=(()=>{
   }
   return {at,scene,years,tracks}
  }
- // Approvals arrive asynchronously. Keep draft precedence without copying
- // public plans into the private draft store. Cache only calendar years.
- const approved=new Map()
- const calendar='dev.reviewedYears.v1'
- let revision=0,refresh
- function review(key,plan){
-  const match=/^past-(\d{4})-dev([1-9]\d{0,6})$/.exec(key)
-  if(!match)return false
-  const year=+match[1],id=+match[2]-1
-  if(!validYear(year)||id===185)return true
-  if(plan)approved.set(key,{id,year,plan,source:'Схвалена редактором реконструкція · '+year})
-  else approved.delete(key)
-  revision++
-  clearTimeout(refresh)
-  refresh=setTimeout(()=>{
-   try{localStorage.setItem(calendar,JSON.stringify([...new Set([...approved.values()].map(r=>r.year))]))}catch{}
-   const slider=document.getElementById('scrub'),mix=document.getElementById('presentMix')
-   if(!slider?.onchange||document.getElementById('compareRow')?.hidden&&document.getElementById('stamp')?.textContent==='Сьогодні')return
-   const value=mix.value
-   slider.dispatchEvent(new Event('change'))
-   if(+value){mix.value=value;mix.dispatchEvent(new Event('input'))}
-  },80)
-  return true
- }
- function baseline(id,year){
-  return compile([...published,...approved.values()]).at(id,year)
- }
- function index(rows){
-  if(!rows.includes(published[0]))return compile(rows)
-  const drafts=rows.filter(r=>!published.includes(r))
-  let current,seen=-1
-  function live(){
-   if(seen!==revision){
-    current=compile([...published,...approved.values(),...drafts])
-    try{
-     for(const y of JSON.parse(localStorage.getItem(calendar)||'[]'))if(validYear(y))current.years.add(y)
-     const year=PhotoCamera.aerialTarget(window.location.hash)?.year
-     if(validYear(year))current.years.add(year)
-    }catch{}
-    seen=revision
-   }
-   return current
-  }
-  return {scene:y=>live().scene(y),at:(id,y)=>live().at(id,y),
-   get tracks(){return live().tracks},get years(){return live().years}}
- }
- return {index,validYear,published,review,baseline}
-
+ return {index,validYear,published}
 })()

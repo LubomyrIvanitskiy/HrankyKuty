@@ -65,10 +65,7 @@ export async function watchModels(update){
   for(const {doc,type} of snap.docChanges()){
    const id=doc.id,token=Symbol()
    versions.set(id,token)
-   if(type==='removed'){
-    if(!globalThis.BuildingHistory?.review(id,null)){plans.delete(id);update(plans,id)}
-    continue
-   }
+   if(type==='removed'){plans.delete(id);update(plans,id);continue}
    const {payload,entry,published}=doc.data()
    Promise.all([decode(payload),edits]).then(([plan,corrections])=>{
     if(versions.get(id)!==token)return
@@ -79,7 +76,6 @@ export async function watchModels(update){
     }catch{
      console.warn('Не вдалося застосувати уточнення. Збережено схвалену модель',id)
     }
-    if(globalThis.BuildingHistory?.review(id,plan))return
     plans.set(id,plan);update(plans,id,plan!==original?original:null)
    }).catch(()=>console.warn('Пропущено некоректну модель',id))
   }
