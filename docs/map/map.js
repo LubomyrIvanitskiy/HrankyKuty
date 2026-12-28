@@ -2897,7 +2897,7 @@ function detailBlock(items){
    if([-88.007,-85.982].includes(a[0])&&a[1]<-63&&a[1]>-67)continue // Shop frontage built with the facade
    if(!item.gate&&(a[0]===464.289&&a[1]===-203.086||a[0]===460.058&&a[1]===-202.896))continue
    // 38543 34.5–44s. Transparent roadside fencing opposite the burgundy gate.
-   if([272.087,275.661,299.972,303.545].includes(a[0])&&a[1]<-177&&a[1]>-185){
+   if([272.087,275.661,299.972].includes(a[0])&&a[1]<-177&&a[1]>-185){
     const n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/.13),y=level(a),dh=level(b)-y
     const ink=[.129,.145,.151],tips=a[0]>295
     for(const h of [.17,1.33])panel(a,b,y+h,y+h+.035,ink,1,dh)
@@ -5019,7 +5019,7 @@ function buildVillage(only=-1,source=false){
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
   const edit=source?null:houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
   const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
-  const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
+  const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
   const walls=edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
   const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])

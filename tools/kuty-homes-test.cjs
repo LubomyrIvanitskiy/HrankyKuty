@@ -635,7 +635,8 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  assert.equal(data.pitches[639],undefined)
  check(tris.flatMap(i=>[...pts[i],1,1,1,2]))
  const depth=gap(pts[0],pts[3]),width=gap(pts[2],pts[3])
- assert.ok(depth>19)
+ assert.ok(Math.abs(depth-15.3)<.01)
+ assert.ok(pts[4][2]*.62<2.4 && pts[8][2]*.62<3.1)
  let area=0
  for(let j=0;j<tris.length;j+=3){
   const [a,b,c]=tris.slice(j,j+3).map(i=>pts[i])
@@ -650,7 +651,7 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
    at:(t,d)=>[t,d],face(){},solid(){},link:(a,b)=>{if(Math.abs(b[2]-a[2]-.9)<1e-6)rails.push(a)},
    point(){},opening:(...args)=>holes.push(args),finishOpening(){}})
   assert.equal(rails.length,17)
-  assert.ok(rails.every(([,d,y])=>y>3.5&&Math.abs(d-(i===2?-7.56:.04))<1e-6))
+  assert.ok(rails.every(([,d,y])=>y>3.5&&Math.abs(d-(i===2?-5.66:.04))<1e-6))
   if(i===2){
    const windows=holes.filter(([kind,,,y])=>kind==='window'&&y<3.5)
    assert.equal(windows.length,3)
@@ -678,9 +679,9 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  }
  const garage=data.wings[741][1],house=data.wings[961][1]
  assert.equal(garage.length,4)
- assert.equal(garage[0][2],garage[1][2])
- assert.equal(garage[2][2],garage[3][2])
- assert.ok(garage[2][2]>garage[0][2])
+ assert.equal(garage[0][2],garage[3][2])
+ assert.equal(garage[2][2],garage[1][2])
+ assert.ok(Math.abs((garage[0][2]-garage[1][2])*.62-.44)<1e-6)
  assert.ok(house[4][2]>house[5][2]&&house[5][2]===house[7][2])
  assert.ok(house[0][1]<garage[0][1])
 }

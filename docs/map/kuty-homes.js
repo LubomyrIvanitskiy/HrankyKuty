@@ -1576,7 +1576,7 @@ globalThis.KutyHomes=(()=>{
    courts.offsets[639]=.5
   }
   streets.aprons.push(yardStrip([[296.23,-180.32,2.64],[296.73,-177.25,2.72],[297.1,-175.85,2.79]]))
-  strip(2,[299.12,-190.06,1.23],[301.25,-190,1.23])
+  strip(2,[298.98,-187.82,1.23],[301.25,-187.82,1.23])
   // The black gate serves the lower plot beside the brick house.
   strip(3,[301.76,-183.47,2.65],[301.33,-185.6,2.58],[301.26,-190,2.53],[301.61,-198,2.48],[300.28,-202,2.18])
   strip(3,[300.28,-202,1.04],[297,-201.27,1.04],[293.94,-203.35,1.04])
@@ -1597,22 +1597,22 @@ globalThis.KutyHomes=(()=>{
  }
  // Haiova 640. Local x runs left to right as seen from the road.
  const crossFrame=frame([297.7,-180.2],[286.8,-180.5],0)
- const crossWidth=crossFrame.len,crossDepth=19.8,crossRise=3.62,crossPeak=6.48
+ const crossWidth=crossFrame.len,crossDepth=15.3,crossRise=3.02,frontRise=2.28,crossPeak=6.48
  function crossPlan(data){
   if(!data.forms[639]||!data.houses?.[639])return
   const pt=(x,d,h=0)=>[...crossFrame.pos(x,d),h/.62]
   const w=crossWidth,h=crossRise,k=crossPeak
   const nodes=[pt(w,crossDepth),pt(0,crossDepth),pt(0,0),pt(w,0),
-   pt(k,0,h),pt(k,3.7,h),pt(0,7.6),pt(w,7.6),pt(0,13.7,h),pt(w,13.7,h)]
+   pt(k,0,frontRise),pt(k,2.7,frontRise),pt(0,5.7),pt(w,5.7),pt(0,10.5,h),pt(w,10.5,h)]
   const faces=[2,4,5,2,5,6,4,3,7,4,7,5,6,5,7]
   // Both porches share their valleys with the transverse roof. Mirror the
   // street-facing half about the ridge, reversing the winding with it.
   for(const side of [1,-1]){
    const row=[side>0?1:6,side>0?0:7,8,9]
-   for(const [x,y,rise] of [[-1.76,0,0],[1.76,0,0],[-1.76,2.11,2.11],[1.76,2.11,2.11],
-    [0,3.15,3.15],[-1.76,0,2.11],[1.76,0,2.11],[0,0,3.15]]){
+   for(const [x,y,rise] of [[-1.28,0,0],[1.28,0,0],[-1.28,1.99,1.99],[1.28,1.99,1.99],
+    [0,2.57,2.57],[-1.28,0,1.99],[1.28,0,1.99],[0,0,2.57]]){
     row.push(nodes.length)
-    nodes.push(pt(w/2+x,13.7+side*6.1*(1-y/h),rise))
+    nodes.push(pt(w/2+x,10.5+side*4.8*(1-y/h),rise))
    }
    for(const [a,b,c] of [[2,6,0],[0,6,4],[2,8,6],[2,3,8],[8,3,7],[7,3,1],[7,1,5],
     [6,8,9],[9,8,11],[8,7,10],[8,10,11]])
@@ -1648,33 +1648,33 @@ globalThis.KutyHomes=(()=>{
   const light=i===2||i===1
   whole(.065,bottom,base+.45,stone)
   whole(.069,base+.45,e,light?ivory:brick)
-  if(!light)for(let j=0;j<19;j++)panel(distance/2,distance/2,.075,base+.49+j*.155,base+.504+j*.155,[.8,.59,.48])
+  if(!light)for(let j=0;j<17;j++)panel(distance/2,distance/2,.075,base+.49+j*.155,base+.504+j*.155,[.8,.59,.48])
   if(i===0||i===2){
-   const offset=i===2?-7.6:0,wall=i===2?ivory:brick
+   const offset=i===2?-5.7:0,wall=i===2?ivory:brick
    const q=(x,d)=>p(x,d+offset)
    const m=distance/2,y=e+.1
-   solid(q(m-1.78,-1),q(m+1.78,-1),1.08,e-.065,y,stone)
+   solid(q(m-1.30,-1),q(m+1.30,-1),1.08,e-.065,y,stone)
    const back=(x,r,d,a,b,c)=>panel(m+x,r,d+offset,a,b,c)
-   back(0,1.76,-2,y,e+2.11,wall)
-   for(const x of [-1.03,0,1.03]){
+   back(0,1.28,-2,y,e+1.99,wall)
+   for(const x of [-.78,0,.78]){
     const low=x?y+.67:y
-    back(x,.48,-1.96,low,e+2.08,wood)
-    back(x,.406,-1.94,low+.09,e+1.98,[.19,.23,.25])
+    back(x,.35,-1.96,low,e+1.97,wood)
+    back(x,.30,-1.94,low+.09,e+1.91,[.19,.23,.25])
    }
    for(const s of [-1,1]){
-    const x=m+1.76*s
-    face(q(x,-2),q(x,0),y,e+2.11,wall,l)
-    face(q(x,-3.55),q(x,-2),e+1.17,e+2.11,wall,l)
-    link([...q(x,0),y],[...q(x,0),e+2.11],.073,wood)
+    const x=m+1.28*s
+    face(q(x,-2),q(x,0),y,e+1.99,wall,l)
+    face(q(x,-3.16),q(x,-2),e+1.17,e+1.99,wall,l)
+    link([...q(x,0),y],[...q(x,0),e+1.99],.073,wood)
    }
-   for(const [x,h] of [[-1.76,2.11],[0,3.15],[1.76,2.11]])point(q(m+x,0),e+h,wall,l)
-   for(let j=0;j<=16;j++)link([...q(m-1.72+.215*j,.04),y],[...q(m-1.72+.215*j,.04),y+.9],.023,iron)
-   back(0,1.8,.08,y+.88,y+.95,wood)
+   for(const [x,h] of [[-1.28,1.99],[0,2.57],[1.28,1.99]])point(q(m+x,0),e+h,wall,l)
+   for(let j=0;j<=16;j++)link([...q(m-1.24+.155*j,.04),y],[...q(m-1.24+.155*j,.04),y+.9],.023,iron)
+   back(0,1.31,.08,y+.88,y+.95,wood)
   }
   if(i===2){
-   gable(0,crossPeak,distance,crossRise,ivory)
-   sash(crossPeak,.83,e+.61,1.37,false)
-   whole(.093,base+2.98,base+3.035,[.42,.36,.246])
+   gable(0,crossPeak,distance,frontRise,ivory)
+   sash(crossPeak,.83,e+.36,1.15,false)
+   whole(.093,base+2.79,base+2.84,[.42,.36,.246])
    sash(3.48,.68,base+1.13,1.48,false,true)
    for(const x of [5.36,8.13])sash(x,1.48,base+1.13,1.48,true,true)
    opening('gate',1.46/distance,1.22,base,base+2.54)
@@ -1684,15 +1684,15 @@ globalThis.KutyHomes=(()=>{
    return true
   }
   if(i===1||i===3){
-   const x=i===1?6.1:13.7
-   gable(x-6.1,x,x+6.1,crossRise,light?ivory:brick)
+   const x=i===1?4.8:10.5
+   gable(x-4.8,x,x+4.8,crossRise,light?ivory:brick)
    sash(x,.9,e+.55,1.22,false)
   }
   if(i===3)for(const x of [2.2,5.6,10.8])sash(x,1.24,base+1.12,1.4)
   if(i===0)for(const x of [2.5,7.96])sash(x,1.3,base+1.1,1.46)
   if(i===1){
-   const x=9.9
-   for(const u of [3.1,6.24,13.2,16.7])sash(u,1.32,base+1.14,1.41)
+   const x=distance/2
+   for(const u of [2.2,5.1,10.6,13.4])sash(u,1.32,base+1.14,1.41)
    opening('door',.5,.54,base+.49,base+2.65)
    panel(x,.62,.12,base+.48,base+2.72,wood)
    panel(x,.4,.14,base+1.42,base+2.55,[.22,.25,.26])
@@ -1703,6 +1703,7 @@ globalThis.KutyHomes=(()=>{
   return true
  }
  // Part 2, 00:45–49. The old cottage sits behind the roadside garage.
+ const garageRise=.44
  const cottage=frame([315.89,-187.6],[309.59,-187.36],0)
  function cottagePlans(data){
   for(const id of [961,741]){
@@ -1715,7 +1716,7 @@ globalThis.KutyHomes=(()=>{
    if(house){
     // Short clipped ridge at the road end, full gable towards the garden.
     nodes.push(pt(w/2,.85,2.44),pt(.41*w,0,2.0008),pt(w/2,d,2.44),pt(.59*w,0,2.0008))
-   }else nodes[2][2]=nodes[3][2]=.54/.62
+   }else nodes[0][2]=nodes[3][2]=garageRise/.62
    data.forms[id]=data.wings[id]=[4,nodes,tris]
    data.houses[id][0]=[1,0,3,2].map(k=>nodes[k].slice(0,2))
    delete data.pitches[id]
@@ -1729,11 +1730,11 @@ globalThis.KutyHomes=(()=>{
   band(w/2,w/2,bottom,base+.28,stone,.079)
   if(index===741){
    const clay=[.69,.371,.235],joint=[.756,.54,.39]
-   const h=[0,0,.54,.54]
+   const h=[garageRise,0,0,garageRise]
    const a=h[i],b=h[(i+1)%4]
    band(w/2,w/2,base+.28,e,clay,.075)
-   if(i===2)band(w/2,w/2,e,e+.54,clay,.075)
-   if(i%2)for(const [u,y] of [[0,0],[1,0],[a?0:1,.54]])point(at(u,.075),e+y,clay,l)
+   if(i===3)band(w/2,w/2,e,e+garageRise,clay,.075)
+   if(i%2===0)for(const [u,y] of [[0,0],[1,0],[a?0:1,garageRise]])point(at(u,.075),e+y,clay,l)
    for(let j=0; j<18; j++){
     const y=base+.37+j*.153
     if(y+.012<e+Math.min(a,b))band(w/2,w/2,y,y+.012,joint,.081)
@@ -1745,7 +1746,13 @@ globalThis.KutyHomes=(()=>{
     for(const s of [-1,1])band(w/2+s*.73,.716,base-.07,base+2.25,[.32,.244,.212],.14)
     band(w/2,.09,base+1,base+1.08,iron,.17)
     finishOpening()
-    for(let j=0;j<=32;j++)line(at(j/32,.18),e,at(j/32,-8.03),e+.56,.022,felt)
+    // Sheet ribs follow the fall across the short span into the side gutter.
+    for(let j=0;j<=60;j++){
+     const d=.14-8.18*j/60
+     line(at(-.025,d),e+garageRise*1.025,at(1.025,d),e-garageRise*.025,.022,felt)
+    }
+    solid(at(1,.15),at(1,-8.04),.095,e-.145,e-.045,stone)
+    post(at(1,.15),.061,base,e-.09,stone)
    }
    return true
   }
