@@ -602,12 +602,12 @@ globalThis.KutyHomes=(()=>{
  const pump=[462.62,-180.48]
  function homeDetails(v,level){
   // Iron cap on the well ring. Keep the pump and handle in the same scale.
-  const base=level(pump)
+  const base=level(pump)+.18
   const {box,quad,bar,tri}=frame(pump,[pump[0]+1,pump[1]],base,v)
-  const paint=[.126,.295,.256],metal=[.28,.329,.317]
+  const paint=[.086,.344,.727],metal=[.123,.293,.533]
   const rim=(i,r,h)=>[r*cos(i*PI/16),h,r*sin(i*PI/16)]
   for(let i=0;i<32;i++){
-   for(const [r,y,R,Y,c] of [[.622,-.35,.622,.125,[.48,.474,.442]],
+   for(const [r,y,R,Y,c] of [[.622,-.55,.622,.125,[.165,.404,.755]],
       [.675,.115,.675,.185,iron],[.675,.185,.572,.249,metal]]){
     quad(rim(i,r,y),rim(i+1,r,y),rim(i+1,R,Y),rim(i,R,Y),shade(c,.88+.16*cos(i*PI/16)))
    }
@@ -791,7 +791,7 @@ globalThis.KutyHomes=(()=>{
   band(-201.1,-199.3,456.76,460.91,456.72,460.75)
   band(-199.3,-192,456.72,460.75,456.46,460.42)
   band(-192,-189.5,456.46,460.42,456.38,460.4)
-  courts.pads.push([2,0,yardStrip([[459.33,-189.5,1.13],[458.77,-185.6,1.13],[459.3,-182,1.13],[460.35,-179.55,1.13],[460.37,-178.8,1.13]])])
+  courts.pads.push([2,0,yardStrip([[459.33,-189.5,1.13],[458.77,-185.6,1.13],[459.3,-182,1.13],[460.35,-179.55,1.13],[461.12,-178.67,1.13],[461.64,-178,1.13]])])
   for(const [x,w] of [[454.16,3.68],[459.13,3.84]]){
    courts.pads.push([3,0,yardStrip([[x,-206,w],[x,homeCorner(x)[1],w]])])
   }

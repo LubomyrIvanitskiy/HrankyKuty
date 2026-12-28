@@ -80,7 +80,7 @@ export async function lastDecision(house){
  return r.status==='rejected'?'Відхилено · '+r.reason:r.status==='approved'?'Редактор схвалив заявку':'Заявка на розгляді'
 }
 export async function watchModels(update){
- const edits=import('./approved-edits.js?v=98').catch(()=>null)
+ const edits=import('./approved-edits.js?v=101').catch(()=>null)
  const {D,db}=await connect()
  const plans=new Map(),versions=new Map()
  return D.onSnapshot(D.collection(db,'modelPublished'),snap=>{
@@ -93,12 +93,13 @@ export async function watchModels(update){
    Promise.all([decode(payload),edits]).then(([plan,corrections])=>{
     if(versions.get(id)!==token)return
     HouseTime.read(id,plan)
+    const original=plan
     if(corrections&&published)try{
      plan=corrections.workingPlan(id,entry,published.toDate().toISOString(),plan)
     }catch{
      console.warn('Не вдалося застосувати уточнення. Збережено схвалену модель',id)
     }
-    plans.set(id,plan);update(plans,id)
+    plans.set(id,plan);update(plans,id,plan!==original?original:null)
    }).catch(()=>console.warn('Пропущено некоректну модель',id))
   }
  },()=>console.warn('Публічні моделі недоступні. Карта використовує базу та локальні зміни.'))

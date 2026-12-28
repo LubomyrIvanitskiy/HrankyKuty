@@ -13,7 +13,7 @@ export function workingPlan(id, entry, published, plan, registry=edits) {
 
 // №893. Part zero also contains the garden, grape arbor and side path.
 // The first foundation vertex in this specific approved mesh is 4048.
-edits.set(JSON.stringify(['892','rYCBJqRoIyfNc8Xo3lSY','2026-12-27T11:57:41.364Z']), plan=>{
+edits.set(JSON.stringify(['892','W3vDWcSuzHKoUvl2R5GA','2026-12-28T16:29:57.734Z']), plan=>{
   const lift=.20
   for(const [i,part] of plan.parts.entries()){
     for(let j=i===0?4048:0;j<part.points.length;j++)part.points[j][2]+=lift
@@ -35,7 +35,7 @@ edits.set(JSON.stringify(['892','rYCBJqRoIyfNc8Xo3lSY','2026-12-27T11:57:41.364Z
       add([p[a],p[c],p[e]],color)
     }
   }
-  const mid=10.24
+  const mid=plan.parts[1].opening.at
   box(mid,.064,.531,.035,-.71,.86,'#292825')
   box(mid,.111,.452,.015,-.65,.774,'#382923')
   for(let j=-4;j<=4;j++)box(mid+j*.098,.13,.047,.009,-.623,.759,j%2?'#654b38':'#70523c')
