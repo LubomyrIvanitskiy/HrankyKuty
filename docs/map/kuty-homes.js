@@ -1597,16 +1597,23 @@ globalThis.KutyHomes=(()=>{
  }
  // Haiova 640. Local x runs left to right as seen from the road.
  const crossFrame=frame([297.7,-180.2],[286.8,-180.5],0)
- const crossWidth=crossFrame.len,crossDepth=15.3,frontRise=2.48,crossPeak=6.48
+ const crossWidth=crossFrame.len,crossDepth=15.3,frontRise=2.54,crossPeak=6.48
+ const mainSpan=9.6,mainRise=3.34,mainRidge=crossDepth-mainSpan/2
  function haiova640Plan(data){
   if(!data.forms[639]||!data.houses?.[639])return
   const pt=(x,d,h=0)=>[...crossFrame.pos(x,d),h/.62]
-  // Part 2, 00:34. Continue the street gable to the rear. The dark
-  // area in the aerial view does not establish a separate roof volume.
-  const w=crossWidth,d=crossDepth
+  // Haiova, 00:34. The higher ridge runs across the plot, parallel
+  // to the street facade. The lower gable terminates on its near slope.
+  const w=crossWidth,d=crossDepth,eave=d-mainSpan
+  const join=eave+frontRise*(mainRidge-eave)/mainRise
   const nodes=[pt(w,d),pt(0,d),pt(0,0),pt(w,0),
-   pt(crossPeak,0,frontRise),pt(crossPeak,d,frontRise)]
-  const faces=[2,4,5,2,5,1,4,3,0,4,0,5]
+   pt(crossPeak,0,frontRise),pt(crossPeak,join,frontRise),
+   pt(0,eave),pt(w,eave),pt(0,mainRidge,mainRise),pt(w,mainRidge,mainRise)]
+  const faces=[
+   2,4,5, 2,5,6, 4,3,7, 4,7,5, // street gable
+   6,5,8, 5,9,8, 5,7,9,        // main slope around both valleys
+   8,9,0, 8,0,1                 // rear slope
+  ]
   data.forms[639]=data.wings[639]=[4,nodes,faces]
   data.houses[639][0]=[3,2,1,0].map(i=>nodes[i].slice(0,2))
   delete data.pitches[639]
@@ -1636,7 +1643,10 @@ globalThis.KutyHomes=(()=>{
   }
   whole(.065,bottom,base+.45,stone)
   whole(.069,base+.45,e,ivory)
-  if(i===0)gable(0,distance-crossPeak,distance,frontRise,ivory)
+  if(i===1||i===3){
+   const ridge=i===1?crossDepth-mainRidge:mainRidge
+   gable(ridge-mainSpan/2,ridge,ridge+mainSpan/2,mainRise,ivory)
+  }
   if(i===2){
    gable(0,crossPeak,distance,frontRise,ivory)
    sash(crossPeak,.83,e+.36,1.15,false)
@@ -1787,7 +1797,7 @@ globalThis.KutyHomes=(()=>{
   data.pitches[907]=[0,'gable',1]
   data.localFloors[796]=2
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
-    [639,'Частина 2, 00:34. Білий фронтон з горищним вікном. Двосхилий дах з боку двору показано орієнтовно.'],
+    [639,'Частина 2, 00:34. Білий фронтон з горищним вікном. Основний гребінь паралельний фасаду. Висоти та місце стику з переднім фронтоном орієнтовні.'],
     [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
     [326,'Графітовий двосхилий дах. Світлий фронтон з вікном під коником.']])
    data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')
