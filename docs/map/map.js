@@ -2197,6 +2197,21 @@ function orchard(v,u,w,ground,h,r,seed){
  }
 
 }
+// Haiova 640. Keep the columnar thuja green in winter as well.
+function haiovaThuja(v,u,w,y,far){
+ const sides=far?6:12
+ const bands=far?[[0,.28],[.55,.45],[3.22,.24],[3.94,0]]:
+  [[-.08,.21],[.22,.405],[.72,.46],[1.6,.415],[2.68,.327],[3.31,.26],[3.74,.17],[3.94,0]]
+ function vertex(i,j){
+  const a=i*2*Math.PI/sides,[h,r]=bands[j],d=r*(1+.062*sin(5*a+j))
+  const light=.77+.28*h/4+.19*cos(a+.7)+.05*sin(3*a+j)
+  v.push(u+d*cos(a),y+h,w+d*sin(a),.108*light,.234*light,.104*light,1)
+ }
+ for(let i=0;i<sides;i++)for(let j=1;j<bands.length;j++){
+  vertex(i,j-1);vertex(i,j);vertex(i+1,j-1)
+  if(j<bands.length-1){vertex(i+1,j-1);vertex(i,j);vertex(i+1,j)}
+ }
+}
 function grove(x,z){
  const v=[]
  for(let i=0;i<12;i++)for(let j=0;j<12;j++){
@@ -2231,8 +2246,9 @@ function grove(x,z){
    }
   }
  }
- for(const [u,w,h,width] of crowns.get(x+','+z)||[]){
+ for(const [u,w,h,width,thuja] of crowns.get(x+','+z)||[]){
   const ground=surface(x+u,z+w),seed=hash(floor(x+u),floor(z+w)),r=min(5.8,1.2+h*.25)
+  if(thuja){haiovaThuja(v,u,w,ground,false);continue}
   orchard(v,u,w,ground,h,width||min(h*.46,r)*(.91+.31*seed),seed)
   if(leafless)continue
   const ring=(j,k,y,l,wood=false)=>{
@@ -2367,7 +2383,8 @@ function drawGrass(){
 // leaf clusters per tree, without generating all the close-up branches.
 function distantGrove(x,z,items){
  const v=[]
- for(const [u,w,h,width] of items){
+ for(const [u,w,h,width,thuja] of items){
+  if(thuja){haiovaThuja(v,u,w,surface(x+u,z+w),true);continue}
   const y=surface(x+u,z+w),k=hash(floor(x+u),floor(z+w))
   const r=width||min(h*.46,5.8,1.2+h*.25)*(.91+.31*k)
   if(leafless){bareTree(v,u,w,y,h,r,k,true);continue}
@@ -2805,7 +2822,12 @@ async function loadLand(){
      const a=hx+canopy[i],b=hz+canopy[i+1],x=floor(a/96)*96,z=floor(b/96)*96,k=x+','+z
      if(lakeEdge(a-hx,b-hz)<1)continue
      if(!crowns.has(k))crowns.set(k,[])
-     crowns.get(k).push([a-x,b-z,canopy[i+2],widths?.[i/3]/10])
+     const thuja=canopy[i]===282&&canopy[i+1]===-179&&canopy[i+2]===7
+     if(thuja){
+      canopy[i+2]=4
+      if(widths)widths[i/3]=5
+     }
+     crowns.get(k).push([a-x,b-z,canopy[i+2],widths?.[i/3]/10,thuja])
     }
     clearGroves()
    }
