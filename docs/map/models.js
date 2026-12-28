@@ -31,6 +31,12 @@ function validate(plan){
  HouseGeometry.validate(plan)
  return plan
 }
+async function encode(plan){
+ const blob=new Blob([HouseGeometry.encode(validate(plan))])
+ check(blob.size<=maxRaw)
+ const stream=blob.stream().pipeThrough(new CompressionStream('gzip'))
+ return new Uint8Array(await new Response(stream).arrayBuffer())
+}
 async function decode(bytes){
  const reader=new Blob([bytes.toUint8Array()]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
  const chunks=[]
@@ -59,7 +65,10 @@ export async function watchModels(update){
   for(const {doc,type} of snap.docChanges()){
    const id=doc.id,token=Symbol()
    versions.set(id,token)
-   if(type==='removed'){plans.delete(id);update(plans,id);continue}
+   if(type==='removed'){
+    if(!globalThis.BuildingHistory?.review(id,null)){plans.delete(id);update(plans,id)}
+    continue
+   }
    const {payload,entry,published}=doc.data()
    Promise.all([decode(payload),edits]).then(([plan,corrections])=>{
     if(versions.get(id)!==token)return
@@ -70,8 +79,34 @@ export async function watchModels(update){
     }catch{
      console.warn('Не вдалося застосувати уточнення. Збережено схвалену модель',id)
     }
+    if(globalThis.BuildingHistory?.review(id,plan))return
     plans.set(id,plan);update(plans,id,plan!==original?original:null)
    }).catch(()=>console.warn('Пропущено некоректну модель',id))
   }
  },()=>console.warn('Публічні моделі недоступні. Карта використовує базу та локальні зміни.'))
+}
+
+const receipt=h=>'dev.hranky.review.'+h
+export async function sendModel(house,original,plan){
+ check(/^past-\d{4}-dev[1-9]\d{0,6}$/.test(house))
+ HouseTime.read(house,plan)
+ if(!globalThis.CompressionStream)throw Error('Оновіть браузер для стиснення 3D-моделі.')
+ const [base,payload]=await Promise.all([encode(original),encode(plan)])
+ if(base.length+payload.length>921600)throw Error('Після стиснення дві версії перевищують 900 КіБ. Спростіть модель.')
+ const {D,A,db,auth}=await connect()
+ const user=auth.currentUser||(await A.signInAnonymously(auth)).user
+ const ref=D.doc(D.collection(db,'modelRequests')),batch=D.writeBatch(db)
+ batch.set(D.doc(db,'modelLimits',user.uid),{entry:ref.id,at:D.serverTimestamp()})
+ batch.set(ref,{uid:user.uid,house,created:D.serverTimestamp(),status:'pending',reason:'',
+  base:D.Bytes.fromUint8Array(base),payload:D.Bytes.fromUint8Array(payload)})
+ await batch.commit()
+ try{localStorage.setItem(receipt(house),ref.id)}catch{}
+}
+export async function lastDecision(house){
+ const id=localStorage.getItem(receipt(house))
+ if(!id)return
+ const {D,db}=await connect()
+ const r=(await D.getDocFromServer(D.doc(db,'modelRequests',id))).data()
+ if(!r||r.house!==house)return
+ return r.status==='rejected'?'Відхилено · '+r.reason:r.status==='approved'?'Редактор схвалив заявку':'Заявка на розгляді'
 }
