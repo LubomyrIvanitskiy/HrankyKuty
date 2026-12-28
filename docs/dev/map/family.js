@@ -10,7 +10,7 @@ globalThis.FamilyPage=(()=>{
   const b=node(root,'button',text,cls);b.type='button';b.onclick=fn;return b
  }
  const year=v=>Number(v?.match(/\d{4}/)?.[0])||0
- function render({house,all,journalOp,cardRefresh,cardURLs}){
+ function render({house,all,journalOp,cardRefresh,cardURLs,photoView}){
   const root=document.getElementById('family'),dlg=document.getElementById('familyDialog')
   root.replaceChildren()
   const profile=all.find(a=>a.family==='story')
@@ -97,10 +97,17 @@ globalThis.FamilyPage=(()=>{
     })
    }
   }
+  function viewpoint(root,row,compact=false){
+   const go=photoView?.(row)
+   if(!go)return
+   const b=button(root,compact?'↗ Ракурс':'Перейти до ракурсу',go,'photoJump')
+   if(compact)b.setAttribute('aria-label','Перейти до ракурсу · '+(row.date||row.title||'фото'))
+  }
   function show(i){
    const {row,file}=photos[i]
    modal('Фото '+(i+1)+' з '+photos.length)
    const frame=node(dlg,'div',null,'familyFrame');picture(frame,file,row.text||'Родинне фото')
+   viewpoint(frame,row)
    node(frame,'strong',row.date||'');node(frame,'p',row.text)
    if(row.family)window.FamilyPublication?.offer(frame,row)
    const bar=node(frame,'div',null,'familyBar')
@@ -138,8 +145,10 @@ globalThis.FamilyPage=(()=>{
   if(photos.length){
    const grid=node(root,'div',null,'album')
    photos.forEach(({row,file},i)=>{
-    const b=button(grid,'',()=>show(i));picture(b,file,row.text||'Фото '+(i+1))
+    const cell=node(grid,'div',null,'albumCell')
+    const b=button(cell,'',()=>show(i));picture(b,file,row.text||'Фото '+(i+1))
     if(row.date)node(b,'span',row.date)
+    viewpoint(cell,row,true)
    })
   }
   button(root,'＋ Додати фото',()=>edit('photo'),'familyEdit')
