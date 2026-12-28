@@ -2859,7 +2859,7 @@ globalThis.KutyHomes=(()=>{
      return
     }
     const {quad}=frame(at(0,0),at(1,0),base,v)
-    const peak=u=>top-base+.83*Math.min(u,distance-u)
+    const peak=u=>top-base+.83*Math.min(u,distance-u,.38*distance)
     for(const [w,z,col] of [[r+.065,-.041,edge],[r,-.046,stripe]]){
      const x=t*distance
      for(const u of [x-w,x])quad([u,sill,z],[u+w,sill,z],[u+w,peak(u+w),z],[u,peak(u),z],shade(col,l))
@@ -2878,9 +2878,10 @@ globalThis.KutyHomes=(()=>{
     // On the north wall the local x axis points west. The east end opens to the path.
     const t=courtDoors[index][1],x=t*distance,e=x-1.32
     const {box,quad}=frame(at(0,0),at(1,0),base,v)
-    const y=ground(at(e/distance,1.02))-base+.31
+    const grade=ground(at((e-.65)/distance,1.02))-base
+    const y=Math.max(0,grade+.31)
     const cap=y+2.48
-    box(x,-.98,1.32,.985,y-.93,y,stone)
+    box(x,-.98,1.32,.985,bottom-base,y,stone)
     box(x,-.98,1.32,.985,y,cap,lime)
     for(const dx of [-.56,.56]){
      box(x+dx,-1.976,.474,.024,y+.88,y+2.17,white)
@@ -2891,7 +2892,8 @@ globalThis.KutyHomes=(()=>{
     solid(at(e/distance,.45),at(e/distance,1.57),.049,base+y,base+y+2.18,wood)
     solid(at((e-.052)/distance,.63),at((e-.052)/distance,1.39),.014,base+y+1,base+y+1.96,glass)
     finishOpening()
-    for(let j=0;j<2;j++)box(e-.19-.37*j,-1.01,.19,.69,y-.77,y-.155*j,stone)
+    const steps=Math.max(2,Math.ceil((y-grade)/.18))
+    for(let j=0;j<steps;j++)box(e-.17-.34*j,-1.01,.17,.69,grade-.45,y-(y-grade)*j/steps,stone)
     const roof=[.37,.365,.37]
     quad([e-.22,cap+.5,0],[x+1.54,cap+.5,0],[x+1.54,cap,-2.19],[e-.22,cap,-2.19],roof)
     for(const u of [e,x+1.32])quad([u,cap,0],[u,cap+.49,0],[u,cap+.046,-1.96],[u,cap,-1.96],lime)

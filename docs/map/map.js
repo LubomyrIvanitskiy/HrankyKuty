@@ -63,7 +63,7 @@ const kutySurvey={"402":[[174,64,85],[239,215,148],1,"Довга жовта ха
 "819":[[70,73,81],[217,214,202],null,"Нижня стайня над городом. Темний фронтон і світлі стіни, розташування воріт орієнтовне."],
 "969":[[95,99,97],[199,220,205],1,"Низька світла прибудова з двома вікнами"],
 "266":[[112,108,105],[191,181,167],1,"Господарська будівля за низькою прибудовою"],
-"510":[[133,127,131],[222,231,224],null,"Світла хата з вертикальними смугами й північним ґанком. Вхід зі сходу."],
+"510":[[133,127,131],[222,231,224],null,"Світла хата на високому цоколі з піввальмовим дахом і північним ґанком. Вхід зі сходу."],
 "968":[[178,68,62],[182,125,105],1,"Яскравий червоний дах над подвір’ям перед вигином"],
 "307":[[182,100,80],[166,89,65],1,"Частина 3, 00:19–00:23. Цегляні стіни, світлий високий цоколь, білі рами. Бічний вхід приблизний."],
 "570":[[118,132,147],[159,144,132],1,"Гараж із заїздом ліворуч перед хатою з червоним дахом"],
@@ -5131,7 +5131,8 @@ function buildVillage(only=-1,source=false){
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
   const edit=source?null:houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
   const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
-  const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===482&&!edit?.floors?2.82:index===969&&!edit?.floors?2.61:index===510&&!edit?.floors?3.94:index===570&&!edit?.floors?2.6:index===968&&!edit?.floors?4.49:index===307&&!edit?.floors?3.96:index===654&&!edit?.floors?5.48:index===796&&!edit?.floors?6.08:index===326&&!edit?.floors?5.44:index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
+  const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:
+   index===510&&!edit?max(ground(center)+.52,ground([433.9,-143.77])+.34):ground(center),top=base+(index===482&&!edit?.floors?2.82:index===969&&!edit?.floors?2.61:index===510&&!edit?.floors?3.94:index===570&&!edit?.floors?2.6:index===968&&!edit?.floors?4.49:index===307&&!edit?.floors?3.96:index===654&&!edit?.floors?5.48:index===796&&!edit?.floors?6.08:index===326&&!edit?.floors?5.44:index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
   const walls=edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
   const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
@@ -6231,6 +6232,18 @@ function buildVillage(only=-1,source=false){
    const style=mode==='auto'?plan?.[1]:mode==='shortHip'?'hip':mode==='cross'?'gable':mode
    const fitted=plan&&['gable','half','hip'].includes(style)
    const model=index===425&&mode==='auto'?pitchedRoof([4,[[-202.5,-628.2],[-191.4,-628],[-191.6,-617.2],[-202.5,-617.3]].map(p=>[...p,0])],0,'half'):fitted?pitchedRoof(form,plan[0]^(mode==='cross'?1:0),style):((mode==='auto'&&village.wings?.[index])||form)
+   // Short half-hips above the attic lights. Keep the lower gables vertical.
+   const clipped511=index===510&&!edit
+   if(clipped511){
+    const [,p]=model
+    const [a,b,c,d,m,n]=p
+    const shoulder=(a,m)=>[...mix(a,m,.76),m[2]*.76]
+    p.push(shoulder(a,m),shoulder(d,m),shoulder(b,n),shoulder(c,n))
+    p[4]=[...mix(m,n,.076),m[2]]
+    p[5]=[...mix(n,m,.076),n[2]]
+    model[2]=[0,1,8,0,8,6,6,8,5,6,5,4, 2,3,7,2,7,9,9,7,4,9,4,5,
+     7,6,4,8,9,5, 3,0,6,7,6,3,1,2,9,8,9,1]
+   }
    const [,nodes,tri]=model
    if(!plan&&(mode==='gable'||mode==='cross')){
     const ridge=[mix(p[0],p[1]),mix(p[2],p[3])],peak=top+min(3.8,width*.34)
@@ -6257,7 +6270,7 @@ function buildVillage(only=-1,source=false){
       point(pt,top+.067+r*(h-top-.05),roof,.67)
     }
     smallFace=false
-   }else if(index!==969&&index!==266&&index!==570&&index!==654&&index!==961&&index!==425&&index!==175&&index!==184&&index!==658&&index!==932&&index!==400&&!court&&!type&&!utility&&nodes.length>form[0]&&q>.19){
+   }else if(!clipped511&&index!==969&&index!==266&&index!==570&&index!==654&&index!==961&&index!==425&&index!==175&&index!==184&&index!==658&&index!==932&&index!==400&&!court&&!type&&!utility&&nodes.length>form[0]&&q>.19){
     const peak=nodes.slice(form[0]).reduce((a,b)=>b[2]>a[2]?b:a).slice()
     if(index===307&&nodes.length===11){peak[0]=nodes[8][0];peak[1]=nodes[8][1]}
     const h=top+.05+peak[2]*scale
@@ -6272,7 +6285,7 @@ function buildVillage(only=-1,source=false){
    roofSurface=true
    for(let j=0;j<tri.length;j+=3){
     const a=nodes[tri[j]],b=nodes[tri[j+1]],c=nodes[tri[j+2]]
-    if((fitted&&style==='gable'&&j>=12)||(index===307&&nodes.length===11&&j>=30)){
+    if((fitted&&style==='gable'&&j>=(clipped511?30:12))||(index===307&&nodes.length===11&&j>=30)){
      if(index===482||index===400||index===669||(index===295||index===819)&&!edit){
       for(let k=0;k<23;k++){
        const col=index===819?[.217,.202,.191]:index===295?[.456,.394,.334]:index===669?[.48,.49,.485]:index===482?[.33,.62,.566]:[.34,.29,.25],shade=.74+.26*hash(k,index)
