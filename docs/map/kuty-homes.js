@@ -600,10 +600,23 @@ globalThis.KutyHomes=(()=>{
  const homeDivider=[[450.909,homeCorner(450.909)[1]],[451.02,-191],[450.83,-179],[451.16,-162.5]]
  const pump=[462.62,-180.48]
  function homeDetails(v,level){
-  // Cast-iron hand pump on a concrete pad, downhill from the balcony.
-  const {box,quad,bar}=frame(pump,[pump[0]+1,pump[1]],level(pump),v)
+  // Iron cap on the well ring. Keep the pump and handle in the same scale.
+  const base=level(pump)
+  const {box,quad,bar,tri}=frame(pump,[pump[0]+1,pump[1]],base,v)
   const paint=[.126,.295,.256],metal=[.28,.329,.317]
-  box(.08,0,.51,.41,-.26,.11,[.59,.571,.521])
+  const rim=(i,r,h)=>[r*cos(i*PI/16),h,r*sin(i*PI/16)]
+  for(let i=0;i<32;i++){
+   for(const [r,y,R,Y,c] of [[.622,-.35,.622,.125,[.48,.474,.442]],
+      [.675,.115,.675,.185,iron],[.675,.185,.572,.249,metal]]){
+    quad(rim(i,r,y),rim(i+1,r,y),rim(i+1,R,Y),rim(i,R,Y),shade(c,.88+.16*cos(i*PI/16)))
+   }
+   tri([0,.249,0],rim(i+1,.572,.249),rim(i,.572,.249),metal)
+   if(i%4===0){
+    const [x,,z]=rim(i,.525,0)
+    box(x,z,.021,.021,.249,.27,iron)
+   }
+  }
+  const first=v.length
   function ring(r,y,Y,c){
    const p=(i,h)=>[r*cos(i*PI/6),h,r*sin(i*PI/6)]
    for(let i=0;i<12;i++)quad(p(i,y),p(i+1,y),p(i+1,Y),p(i,Y),shade(c,.88+.21*cos(i*PI/6)))
@@ -618,8 +631,11 @@ globalThis.KutyHomes=(()=>{
   bar([-.61,.97,0],[-.84,.83,0],.044,iron)
   box(-.18,0,.024,.028,.94,1.25,metal)
   box(-.18,0,.048,.053,1.185,1.248,iron)
-  box(.34,0,.155,.165,.111,.119,metal)
-  for(let j=-3;j<=3;j++)box(.34+j*.04,0,.009,.145,.119,.123,iron)
+  for(let i=first;i<v.length;i+=7){
+   v[i]=pump[0]+(v[i]-pump[0])*1.26
+   v[i+1]=base+.249+(v[i+1]-base-.11)*1.26
+   v[i+2]=pump[1]+(v[i+2]-pump[1])*1.26
+  }
  }
  function homeMesh(a,b,v,level){
   const {len,pos,box,quad}=frame(a,b,0,v)
@@ -3500,7 +3516,7 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
-  if(hypot(x-pump[0],z-pump[1])<.52)return true
+  if(hypot(x-pump[0],z-pump[1])<.87)return true
   if(x>450.5&&x<451.5)for(let i=1;i<homeDivider.length;i++){
    const [a,b]=homeDivider[i-1],[c,d]=homeDivider[i]
    if(z>=b&&z<=d&&Math.abs(x-a-(z-b)*(c-a)/(d-b))<.16)return true
