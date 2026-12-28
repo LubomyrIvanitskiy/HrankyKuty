@@ -1397,11 +1397,11 @@ globalThis.KutyHomes=(()=>{
   const pt=(x,d,h=0)=>[...stripPos(x,d),h/.62]
   // The courtyard wing ends beside the long freestanding outbuilding.
   const nodes=[pt(-9,3.9),pt(-9,9.1),pt(0,9.1),pt(0,10.8),
-   pt(11,10.8),pt(11,0),pt(0,0),pt(0,1.25),pt(-3.6,1.25),pt(-3.6,3.9),
+   pt(11,10.8),pt(11,0),pt(0,0),pt(0,2.25),pt(-2.4,2.25),pt(-2.4,3.9),
    pt(3,0,2.04),pt(8,0,2.04),pt(5.5,2.35,3.74),
    pt(3,10.8,2.04),pt(8,10.8,2.04),pt(5.5,8.45,3.74),
    pt(-9,6.5,1.768),pt(2.6,6.5,1.768),
-   pt(1.8,1.25,1.224),pt(1.8,5.7,1.224)]
+   pt(1.2,2.25,.816),pt(1.2,5.1,.816)]
   // The lower pitch over the entrance meets the rear roof at the valley 9–19.
   const faces=[6,10,12,6,12,18,6,18,7,18,12,19,19,12,17,12,15,17,
    17,15,2,2,15,13,2,13,3,10,11,12,13,15,14,5,4,14,5,14,15,5,15,12,5,12,11,
@@ -1413,14 +1413,14 @@ globalThis.KutyHomes=(()=>{
  function stripedAccess(courts){
   if(![6,7].includes(courts?.doors?.[623]))return
   courts.doors[623]=7
-  courts.offsets[623]=.7
-  if(courts.mapped)courts.mapped[623]=[[9,.36]]
+  courts.offsets[623]=.5
+  if(courts.mapped)courts.mapped[623]=[[9,.48]]
   const pad=courts.pads?.[courts.footways?.[623]]
   if(!pad)return
   const p=(x,d,w)=>[...stripPos(x,d),w]
   pad[0]=2
-  pad[2]=yardStrip([[273.87,-178.06,1.12],p(1.7,-2.4,1.12),p(-2.52,-2,1.12),p(-2.52,.12,1.12)])
-  pad[2].push(...yardStrip([p(-2.52,-2,1.12),p(-5.544,-.85,1.12),p(-5.544,2.8,1.12)]))
+  pad[2]=yardStrip([[273.87,-178.06,1.12],p(1.7,-2.4,1.12),p(-1.2,-2,1.12),p(-1.2,1.14,1.12)])
+  pad[2].push(...yardStrip([p(-1.2,-2,1.12),p(-5.568,-.85,1.12),p(-5.568,2.8,1.12)]))
  }
  function stripedWall({i,at,base,top,bottom,distance,face,solid,link,point,ground,opening,finishOpening,l}){
   const plaster=[.895,.877,.84],dark=[.246,.217,.199],glass=[.253,.277,.286]
@@ -1496,17 +1496,18 @@ globalThis.KutyHomes=(()=>{
   }
   if(i===1)sash(.48,.48,base+1.33,1.05,false)
   if(i===4)for(const t of [.22,.66])sash(t,.72,base+1.2,1.4)
+  // The window is on the return between the striped gable and the entry.
+  if(i===6)sash(.48,.72,base+1.21,1.54)
   if(i===7){
-   // The door faces the road, set back from the striped gable.
-   const h=x=>top+.05+(3.6-x)*1.224/5.4
-   for(const [j,x] of [-1.8,3.6,-1.8].entries())point(p(x,.067),j===2?top+.05:h(x),plaster,l)
-   link([...p(-1.8,.18),h(-1.8)],[...p(3.6,.18),h(3.6)],.08,dark)
-   for(const [x,d] of [[-1.8,0],[3.6,0],[3.6,.22],[-1.8,0],[3.6,.22],[-1.8,.22]])
+   const join=-1.2,end=distance
+   const h=x=>top+.05+(end-x)*.816/(end-join)
+   for(const [j,x] of [join,end,join].entries())point(p(x,.067),j===2?top+.05:h(x),plaster,l)
+   link([...p(join,.18),h(join)],[...p(end,.18),h(end)],.08,dark)
+   for(const [x,d] of [[join,0],[end,0],[end,.22],[join,0],[end,.22],[join,.22]])
     point(p(x,d),h(x),dark,l)
-   sash(.245,.72,base+1.21,1.54)
-   entry(.7,false)
+   entry(.5,false)
   }
-  if(i===9){entry(.36,true);sash(.75,.72,base+1.17,1.38)}
+  if(i===9){entry(.48,true);sash(.78,.72,base+1.17,1.38)}
   return true
  }
  function middleAlign(streets,courts){
