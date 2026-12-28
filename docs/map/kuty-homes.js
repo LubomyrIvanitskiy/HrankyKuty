@@ -1695,7 +1695,7 @@ globalThis.KutyHomes=(()=>{
    panel(crossPeak,.333,.04-inset,y+.25,y+1.12,[.19,.217,.224])
    whole(.093,base+2.79,base+2.84,[.42,.36,.246])
    sash(1.35,.74,base+1.13,1.48,false,true)
-   for(const x of [3.33,6.29,9.16])sash(x,1.48,base+1.13,1.48,true,true)
+   for(const x of [3.33,6.29])sash(x,1.48,base+1.13,1.48,true,true)
    return true
   }
   if(i===0){
