@@ -1554,12 +1554,19 @@ globalThis.KutyHomes=(()=>{
   if(!streets?.gates?.some(([p])=>p[0]===299.972))return
   // Span between the striped house and the light road face of the brick house.
   // The gap in front of the shuttered garage is deliberate.
-  streets.fronts.push([[281.826,-179.605],[286.6,-179.48],[292.6,-179.58],[298.2,-179.8],[298.318,-182.796]],
+  streets.fronts.push([[281.826,-179.605],[286.6,-179.48],[292.6,-179.58],[294.83,-179.66]],
+   [[297.62,-179.74],[298.2,-179.8],[298.318,-182.796]],
    [[358.629,-182.045],[362,-182.86],[365.184,-183.631]],
    [[363.272,-156.781],[364.1,-169],[365.184,-183.631]],
    [[315.606,-132.049],[314.9,-144.1],[316.32,-155.96]])
   if(!courts?.pads)return
   const strip=(kind,...rows)=>courts.pads.push([kind,0,yardStrip(rows)])
+  if(courts.doors?.[639]===2){
+   courts.doors[639]=1
+   courts.offsets[639]=.5
+  }
+  streets.aprons.push(yardStrip([[296.23,-180.32,2.64],[296.73,-177.25,2.72],[297.1,-175.85,2.79]]))
+  strip(2,[299.12,-190.06,1.23],[301.25,-190,1.23])
   // The black gate serves the lower plot beside the brick house.
   strip(3,[301.76,-183.47,2.65],[301.33,-185.6,2.58],[301.26,-190,2.53],[301.61,-198,2.48],[300.28,-202,2.18])
   strip(3,[300.28,-202,1.04],[297,-201.27,1.04],[293.94,-203.35,1.04])
@@ -1578,7 +1585,115 @@ globalThis.KutyHomes=(()=>{
   model[1]=model[1].map(move)
   house[0]=[2,1,0,3].map(i=>model[1][i].slice(0,2))
  }
+ // Haiova 640. Local x runs left to right as seen from the road.
+ const crossFrame=frame([297.7,-180.2],[286.8,-180.5],0)
+ const crossWidth=crossFrame.len,crossDepth=19.8,crossRise=3.62,crossPeak=6.48
+ function crossPlan(data){
+  if(!data.forms[639]||!data.houses?.[639])return
+  const pt=(x,d,h=0)=>[...crossFrame.pos(x,d),h/.62]
+  const w=crossWidth,h=crossRise,k=crossPeak
+  const nodes=[pt(w,crossDepth),pt(0,crossDepth),pt(0,0),pt(w,0),
+   pt(k,0,h),pt(k,3.7,h),pt(0,7.6),pt(w,7.6),pt(0,13.7,h),pt(w,13.7,h)]
+  const faces=[2,4,5,2,5,6,4,3,7,4,7,5,6,5,7]
+  // Both porches share their valleys with the transverse roof. Mirror the
+  // street-facing half about the ridge, reversing the winding with it.
+  for(const side of [1,-1]){
+   const row=[side>0?1:6,side>0?0:7,8,9]
+   for(const [x,y,rise] of [[-1.76,0,0],[1.76,0,0],[-1.76,2.11,2.11],[1.76,2.11,2.11],
+    [0,3.15,3.15],[-1.76,0,2.11],[1.76,0,2.11],[0,0,3.15]]){
+    row.push(nodes.length)
+    nodes.push(pt(w/2+x,13.7+side*6.1*(1-y/h),rise))
+   }
+   for(const [a,b,c] of [[2,6,0],[0,6,4],[2,8,6],[2,3,8],[8,3,7],[7,3,1],[7,1,5],
+    [6,8,9],[9,8,11],[8,7,10],[8,10,11]])
+    faces.push(row[a],row[side>0?b:c],row[side>0?c:b])
+  }
+  data.forms[639]=data.wings[639]=[4,nodes,faces]
+  data.houses[639][0]=[3,2,1,0].map(i=>nodes[i].slice(0,2))
+  delete data.pitches[639]
+ }
+ function crossWall({i,at,base,bottom,top,distance,face,point,link,solid,opening,finishOpening,l}){
+  const ivory=[.93,.917,.88],wood=[.176,.143,.135],brick=[.744,.433,.328],tile=[.38,.24,.27]
+  const p=(x,d)=>at(x/distance,d)
+  const panel=(x,r,d,y,k,c)=>face(p(x-r,d),p(x+r,d),y,k,c,l)
+  const whole=(d,y,k,c)=>panel(distance/2,distance/2,d,y,k,c)
+  const e=top+.05
+  function sash(x,w,y,h,split=true,blinds=false){
+   opening('window',x/distance,w/2,y,y+h)
+   panel(x,w/2+.074,.11,y-.07,y+h+.07,wood)
+   panel(x,w/2,.13,y,y+h,[.19,.217,.224])
+   if(blinds)for(let j=0;j<10;j++)panel(x,w/2,.143,y+h*j/10,y+h*(j+.6)/10,[.705,.691,.654])
+   if(split)panel(x,.039,.154,y,y+h,wood)
+   solid(p(x-w/2-.13,.16),p(x+w/2+.13,.16),.105,y-.115,y-.052,wood)
+   finishOpening()
+  }
+  function gable(a,x,b,h,c){
+   for(const [u,y] of [[a,e],[x,e+h],[b,e]])point(p(u,.068),y,c,l)
+   for(const u of [a,b]){
+    link([...p(u,.23),e],[...p(x,.23),e+h],.085,wood)
+    for(const [t,d] of [[u,0],[x,0],[x,.26],[u,0],[x,.26],[u,.26]])
+     point(p(t,d),e+(t===x?h:0),tile,l)
+   }
+  }
+  const light=i===2||i===1
+  whole(.065,bottom,base+.45,stone)
+  whole(.069,base+.45,e,light?ivory:brick)
+  if(!light)for(let j=0;j<19;j++)panel(distance/2,distance/2,.075,base+.49+j*.155,base+.504+j*.155,[.8,.59,.48])
+  if(i===0||i===2){
+   const offset=i===2?-7.6:0,wall=i===2?ivory:brick
+   const q=(x,d)=>p(x,d+offset)
+   const m=distance/2,y=e+.1
+   solid(q(m-1.78,-1),q(m+1.78,-1),1.08,e-.065,y,stone)
+   const back=(x,r,d,a,b,c)=>panel(m+x,r,d+offset,a,b,c)
+   back(0,1.76,-2,y,e+2.11,wall)
+   for(const x of [-1.03,0,1.03]){
+    const low=x?y+.67:y
+    back(x,.48,-1.96,low,e+2.08,wood)
+    back(x,.406,-1.94,low+.09,e+1.98,[.19,.23,.25])
+   }
+   for(const s of [-1,1]){
+    const x=m+1.76*s
+    face(q(x,-2),q(x,0),y,e+2.11,wall,l)
+    face(q(x,-3.55),q(x,-2),e+1.17,e+2.11,wall,l)
+    link([...q(x,0),y],[...q(x,0),e+2.11],.073,wood)
+   }
+   for(const [x,h] of [[-1.76,2.11],[0,3.15],[1.76,2.11]])point(q(m+x,0),e+h,wall,l)
+   for(let j=0;j<=16;j++)link([...q(m-1.72+.215*j,.04),y],[...q(m-1.72+.215*j,.04),y+.9],.023,iron)
+   back(0,1.8,.08,y+.88,y+.95,wood)
+  }
+  if(i===2){
+   gable(0,crossPeak,distance,crossRise,ivory)
+   sash(crossPeak,.83,e+.61,1.37,false)
+   whole(.093,base+2.98,base+3.035,[.42,.36,.246])
+   sash(3.48,.68,base+1.13,1.48,false,true)
+   for(const x of [5.36,8.13])sash(x,1.48,base+1.13,1.48,true,true)
+   opening('gate',1.46/distance,1.22,base,base+2.54)
+   panel(1.46,1.28,.106,base-.15,base+2.59,wood)
+   for(let j=0;j<13;j++)panel(1.46,1.2,.119,base+.19*j,base+.19*j+.178,[.244,.211,.2])
+   finishOpening()
+   return true
+  }
+  if(i===1||i===3){
+   const x=i===1?6.1:13.7
+   gable(x-6.1,x,x+6.1,crossRise,light?ivory:brick)
+   sash(x,.9,e+.55,1.22,false)
+  }
+  if(i===3)for(const x of [2.2,5.6,10.8])sash(x,1.24,base+1.12,1.4)
+  if(i===0)for(const x of [2.5,7.96])sash(x,1.3,base+1.1,1.46)
+  if(i===1){
+   const x=9.9
+   for(const u of [3.1,6.24,13.2,16.7])sash(u,1.32,base+1.14,1.41)
+   opening('door',.5,.54,base+.49,base+2.65)
+   panel(x,.62,.12,base+.48,base+2.72,wood)
+   panel(x,.4,.14,base+1.42,base+2.55,[.22,.25,.26])
+   for(let j=0;j<3;j++)solid(p(x-.87,.35+j*.31),p(x+.87,.35+j*.31),j?.16:.36,bottom,base+.49-.165*j,stone)
+   solid(p(x-1.02,.52),p(x+1.02,.52),.54,base+2.87,base+2.98,tile)
+   finishOpening()
+  }
+  return true
+ }
  function middleData(data){
+  crossPlan(data)
   barnPlan(data)
   stripedPlan(data)
   for(const [id,rgb] of [[734,[122,106,99]],[623,[124,111,109]],[639,[117,76,86]],
@@ -1589,7 +1704,7 @@ globalThis.KutyHomes=(()=>{
   data.pitches[907]=[0,'gable',1]
   data.localFloors[796]=2
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
-    [639,'З боку лугу видно цегляну стіну. Світлий фасад зі сторони вулиці збережено.'],
+    [639,'Білий фронтон, вузьке й два квадратні вікна. Два верхні ґанки на протилежних схилах. Деталі ґанків, гараж і бічний вхід орієнтовні.'],
     [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
     [326,'Графітовий двосхилий дах. Світлий фронтон з вікном під коником.']])
    data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')
@@ -1632,13 +1747,6 @@ globalThis.KutyHomes=(()=>{
    for(const t of [.39,.61])band(t-.106,t+.106,base-.12,base+2.37,.115,[.704,.711,.693])
    finishOpening()
    return true
-  }
-  if(index===639&&(i===0||i===3)){
-   band(.001,.999,base+.46,top-.205,.04,[.726,.421,.319])
-   for(let j=0;j<18;j++){
-    const h=base+.49+j*.155
-    band(.001,.999,h,h+.012,.047,[.782,.57,.458])
-   }
   }
   if(index===326&&i===3){
    opening('window',.5,.5,top+.42,top+1.53)
@@ -1779,6 +1887,7 @@ globalThis.KutyHomes=(()=>{
    finishOpening()
    return true
   }
+  if(ctx.index===639)return crossWall(ctx)
   if(ctx.index===623)return stripedWall(ctx)
   return westWall(ctx)||yellowWall(ctx)||middleWall(ctx)||eastWall(ctx)
  }
