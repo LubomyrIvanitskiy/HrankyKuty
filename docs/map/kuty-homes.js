@@ -454,8 +454,27 @@ globalThis.KutyHomes=(()=>{
    add([319.1,-184.51],[327.9,-186.44],'timber')
   }
   if(gate(317.149)){
-   add([316.246,-173.024],[317.149,-173.199],'iron',true)
-   add([320.723,-173.891],[321.082,-173.96],'iron')
+   // 00:51. From the road the pedestrian gate is right of the double gate.
+   const onLine=x=>[x,-160.4-(x-216.8)*haiovaSlope+3.15*hypot(1,haiovaSlope)]
+   const a=onLine(310.984),b=onLine(326.889)
+   const left=onLine(316.246),pier=onLine(319.82),right=onLine(321.082)
+   streets.fronts=streets.fronts.filter(([p])=>p[0]!==316.246&&p[0]!==321.082)
+   streets.gates=streets.gates.filter(([p])=>p[0]!==317.149)
+   add(a,left,'pickets327')
+   add(left,pier,'drive327',true)
+   add(pier,right,'walk327',true)
+   add(right,b,'pickets327')
+   streets.aprons=streets.aprons.filter(([[x,z]])=>!(x===316.97&&z===-176.37))
+   const mid=onLine(318.664)
+   streets.aprons.push(yardStrip([[...mid,4.93],[mid[0]-.176,mid[1]-.91,4.94]],[left,right]))
+   const path=courts?.pads?.[courts.footways?.[326]]
+   if(path){
+    courts.doors[326]=2
+    courts.offsets[326]=.72
+    path[2]=yardStrip([[...onLine(318.03),3.64],[318.5,-170.45,3.38],[316.03,-169.48,1.33],
+     [315.66,-167.75,1.18],[315.61,-165.17,1.18],[317.05,-165.1,1.18]],[pier,left])
+    path[2].push(...yardStrip([[...onLine(320.45),1.2],[320.74,-171.72,1.15],[318.58,-170.67,1.15]],[right,pier]))
+   }
   }
   if(gate(348.987)){
    add([348.044,-179.485],[348.987,-179.713],'slats',true)
@@ -483,7 +502,53 @@ globalThis.KutyHomes=(()=>{
    if(!kind)return false
    spec={kind,entry:[218.2,230.6,260.849,317.149,348.987,371.288].includes(x)}
   }
-  const {kind,entry}=spec,{len,pos,quad,box,bar}=frame(a,b,0,v)
+  const {kind,entry}=spec,{len,pos,tri,quad,box,bar}=frame(a,b,0,v)
+  if(kind==='pickets327'||kind==='drive327'||kind==='walk327'){
+   const walk=kind==='walk327',drive=kind==='drive327'
+   const boards=[.218,.202,.19],cap=[.185,.185,.19]
+   const grade=x=>level(pos(x,0))
+   function pillar(x){
+    const y=grade(x),r=.178
+    box(x,0,r,r,y-.28,y+1.85,white)
+    box(x,0,.194,.194,y-.22,y+.16,stone)
+    box(x,0,.214,.214,y+1.85,y+1.908,cap)
+    for(const side of [-1,1])quad([-.21+x,y+1.908,.21*side],[.21+x,y+1.908,.21*side],
+     [.21+x,y+2.01,0],[-.21+x,y+2.01,0],shade(cap,side===1?.85:1))
+   }
+   const n=entry?1:Math.round(len/2.8)
+   for(let j=0;j<n;j++){
+    const start=j*len/n,end=(j+1)*len/n
+    pillar(start)
+    const a=start+.185,b=end-.185,count=Math.ceil((b-a)/.15)
+    for(let k=0;k<count;k++){
+     const x=a+(b-a)*(k+.5)/count,y=grade(x)
+     box(x,0,(b-a)/count*.445,.027,y+.08,y+1.68,shade(boards,.87+.12*cos(7*k)))
+    }
+    for(const h of [.19,1.58])bar([a,grade(a)+h,.04],[b,grade(b)+h,.04],.038,cap)
+    if(drive)box(len/2,0,.031,.048,grade(len/2)+.08,grade(len/2)+1.69,iron)
+    if(walk)box(.34,-.054,.088,.029,grade(.34)+.92,grade(.34)+.964,iron)
+   }
+   if(b[0]===326.889)pillar(len)
+   if(walk){
+    box(.03,-.206,.118,.046,grade(0)+.98,grade(0)+1.28,iron)
+    // Spruce and clipped evergreens inside the fence.
+    for(const [x,z,r,h] of [[3.72,3.36,1.14,5.34],[4.44,1.08,.41,2.72],[5.79,1.17,.43,2.95]]){
+     const y=level(pos(x,z))
+     box(x,z,.078,.078,y-.21,y+1.15,felt)
+     const spruce=h>4
+     for(let j=0;j<(spruce?6:1);j++){
+      const radius=r*(1-.131*j),low=y+.22+j*.137*h
+      for(let k=0;k<10;k++){
+       const edge=i=>[x+radius*cos(i*PI/5+j),low+.063*sin(i*4+j),z+radius*sin(i*PI/5+j)]
+       const peak=[x,low+(spruce?.31*h:h),z]
+       const color=shade([.104,.195,.135],.83+.17*cos(k*.63)+j*.05)
+       tri(edge(k),edge(k+1),peak,color)
+      }
+     }
+    }
+   }
+   return true
+  }
   const green=kind==='green',brick=kind==='brick',mesh=kind==='mesh',gold=kind==='gold'
   const closed=['slats','sheet','timber'].includes(kind)
   const paint=kind==='timber'&&a[0]===311.6?[.421,.377,.3]:green?[.093,.315,.235]:kind==='slats'?[.24,.166,.14]:closed?[.29,.224,.192]:iron
@@ -763,6 +828,17 @@ globalThis.KutyHomes=(()=>{
    const [,nodes,faces]=pitchedRoof(form,axis,'gable')
    data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
    data.pitches[id]=[axis,'gable',1]
+  }
+  // Haiova 327. Retain the long wall beside the access path.
+  if(data.forms[326]?.[0]===4){
+   const [a,b,c,d]=data.forms[326][1]
+   const across=(p,q)=>{
+    const {pos}=frame(p,q,0)
+    return [...pos(9,0),0]
+   }
+   const plan=[across(d,a),across(c,b),c,d]
+   data.forms[326]=pitchedRoof([4,plan],0,'gable')
+   data.houses[326][0]=[2,1,0,3].map(j=>plan[j].slice(0,2))
   }
   data.pitches[925]=[1,'half',1]
   delete data.wings[925]
@@ -1825,16 +1901,17 @@ globalThis.KutyHomes=(()=>{
   barnPlan(data)
   stripedPlan(data)
   for(const [id,rgb] of [[734,[122,106,99]],[623,[124,111,109]],[639,[86,73,69]],
-   [735,[145,123,112]],[326,[76,86,107]],[796,[142,122,116]],
+   [735,[145,123,112]],[326,[73,79,91]],[796,[142,122,116]],
    [902,[164,51,81]],[907,[107,96,91]],[529,[145,140,132]],[280,[105,98,104]]])
    data.roofRGB[id]=rgb
+  data.localFloors[326]=2
   data.pitches[326]=[0,'gable',1]
   data.pitches[907]=[0,'gable',1]
   data.localFloors[796]=2
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
     [639,'Частина 2, 00:34–00:44. У торці заглиблений вхід і два вікна, вище горищне вікно. З боку дороги лише вікна з жалюзі. Два трикутні виступи на схилах даху з відступом від карнизів. Висоти й ширину показано орієнтовно.'],
     [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
-    [326,'Графітовий двосхилий дах. Світлий фронтон з вікном під коником.']])
+    [326,'Частина 2, 00:51. Світла хата з цокольним приміщенням під житловим поверхом і графітовим дахом. Два вікна до дороги, темна брама та світлі стовпи. Бічний вхід і невидимі з дороги стіни показано орієнтовно.']])
    data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')
  }
  function middleWall({index,i,at,base,top,bottom,distance,face,point,opening,finishOpening,l,solid}){
@@ -1876,12 +1953,45 @@ globalThis.KutyHomes=(()=>{
    finishOpening()
    return true
   }
-  if(index===326&&i===3){
-   opening('window',.5,.5,top+.42,top+1.53)
-   band(.447,.553,top+.42,top+1.53,.05,chalk)
-   band(.456,.544,top+.51,top+1.44,.072,glass)
-   band(.497,.503,top+.51,top+1.44,.087,chalk)
-   finishOpening()
+  if(index===326){
+   const plaster=[.887,.895,.892],trim=[.958,.95,.922],slate=[.238,.244,.256]
+   const panel=(x,r,lo,hi,d,c)=>band((x-r)/distance,(x+r)/distance,lo,hi,d,c)
+   // Raised living floor above a light rendered lower storey.
+   const floor=base+2.32,sill=floor+.88
+   band(0,1,bottom,base+.29,.073,[.465,.474,.478])
+   band(0,1,base+.29,floor,.081,[.789,.799,.8])
+   band(0,1,floor,top,.071,plaster)
+   band(0,1,floor-.075,floor+.025,.097,[.838,.849,.85])
+   function sash(t,w,y,h,split=true){
+    const x=t*distance,r=w/2
+    opening('window',t,r,y,y+h)
+    panel(x,r+.06,y-.06,y+h+.06,.097,slate)
+    panel(x,r,y,y+h,.115,trim)
+    panel(x,r-.074,y+.068,y+h-.075,.128,glass)
+    if(split)panel(x-.084,.038,y+.05,y+h-.05,.135,trim)
+    solid(at(t-(r+.125)/distance,.15),at(t+(r+.125)/distance,.15),.105,y-.125,y-.055,trim)
+    finishOpening()
+   }
+   if(i===3){
+    for(const t of [.247,.716])sash(t,1.64,sill,1.59)
+    sash(.5,.94,top+.48,1.17,false)
+    const peak=top+.05+distance*.31
+    for(const t of [0,1]){
+     for(const [u,d] of [[t,0],[.5,0],[.5,.32],[t,0],[.5,.32],[t,.32]])
+      point(at(u,d),u===.5?peak:top+.05,slate,l)
+    }
+   }else if(i===2){
+    sash(.194,1.22,sill+.08,1.31)
+    sash(.463,1.22,sill+.08,1.31)
+    const t=.72,x=t*distance
+    opening('door',t,.5,base+.65,base+2.83)
+    panel(x,.574,base+.62,base+2.9,.096,trim)
+    panel(x,.5,base+.65,base+2.83,.118,slate)
+    panel(x,.34,base+1.65,base+2.69,.13,glass)
+    for(let j=0;j<4;j++)solid(at(t-.061,.21+.3*j),at(t+.061,.21+.3*j),.16,bottom,base+.65-.163*j,stone)
+    finishOpening()
+   }else for(const t of [.29,.71])sash(t,1.35,sill,1.41)
+   return true
   }
   if(index!==796)return false
   band(.001,.999,bottom,base+3.1,.052,[.399,.375,.359])
@@ -2031,6 +2141,10 @@ globalThis.KutyHomes=(()=>{
   [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
   [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
  function align(streets,courts){
+  if(courts?.doors?.[654]===3){
+   delete courts.doors[654]
+   delete courts.offsets[654]
+  }
   stripedAccess(courts)
   if(courts?.doors?.[734]===0)courts.offsets[734]=barnDoor
   const move=([x,z])=>[x+start[0]-old[0],z+start[1]-old[1]]

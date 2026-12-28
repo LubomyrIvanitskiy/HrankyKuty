@@ -10,7 +10,7 @@ const kutySurvey={"402":[[174,64,85],[239,215,148],1,"Довга жовта ха
 "735":[[148,119,106],null,null,"Невеликий дах за високим деревом у кінці двору до ставочка, x722."],
 "741":[[87,82,78],[176,95,60],null,"Ймовірно, цегляний гараж з односхилим дахом, Частина 2, 00:47."],
 "961":[[143,83,57],[222,212,197],1,"Невисокий черепичний дах із білим торцем біля городу, x717."],
-"326":[[82,89,104],[215,222,224],null,"Світло-сіра хата з двосхилим графітовим дахом по другий бік вулиці, x692."],
+"326":[[73,79,91],[226,228,227],2,"Світло-сіра хата з двосхилим графітовим дахом по другий бік вулиці, x692."],
 "654":[[103,101,112],null,1,"Темний низький дах праворуч від сірого будинку, x721."],
 "280":[[111,114,115],[235,233,220],null,"Невелика світла стіна під сірим дахом поряд із в’їздом, x742."],
 "957":[[118,116,122],null,null,"Поперечна покрівля за в’їздом між двома хатами, x714. Частково закрита."],
@@ -1567,6 +1567,11 @@ function cutDepth(u,v){
  if(!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
  const x=floor(u),y=floor(v)
  const depth=interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218
+ // Support the pickets and masonry posts on the narrow verge at Haiova 327.
+ if(depth&&u>309&&u<329&&v> -183&&v< -170){
+  const side=v+160.4+(u-216.8)*23.9/123.5
+  return depth*(1-smooth(min((u-309)/1.9,(329-u)/2,side-1.5,(6.6-side)/1.6)))
+ }
  // Haiova, Частина 2, 00:34. Keep the house-side verge level
  // through the two frontages. Fade into the ditch beyond the gates.
  if(depth&&u>243&&u<304&&v> -186&&v< -164){
@@ -5047,7 +5052,7 @@ function buildVillage(only=-1,source=false){
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
   const edit=source?null:houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
   const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
-  const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
+  const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:ground(center),top=base+(index===326&&!edit?.floors?5.44:index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
   const walls=edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
   const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
@@ -5334,8 +5339,8 @@ function buildVillage(only=-1,source=false){
    }
    if(!edit&&index===639&&a[1]>-182&&b[1]>-182)face(at(.001,.02),at(.999,.02),base+.48,top,[.9,.89,.84],l)
    // 38543, 6.78 s, 23.44 s, 52.67 s. Roadside finishes only.
-   if(!edit&&((index===551&&(a[1]<-146&&b[1]<-146||a[0]<220&&b[0]<220))||(index===326&&a[1]<-168&&b[1]<-168)||(index===806&&a[1]<-144&&b[1]<-144))){
-    const coat=index===551?[.887,.823,.485]:index===326?[.767,.755,.753]:[.884,.876,.846]
+   if(!edit&&((index===551&&(a[1]<-146&&b[1]<-146||a[0]<220&&b[0]<220))||(index===806&&a[1]<-144&&b[1]<-144))){
+    const coat=index===551?[.887,.823,.485]:[.884,.876,.846]
     face(at(.001,.019),at(.999,.019),base+.47,top,coat,l)
     if(index===551)face(at(.001,.019),at(.999,.019),bottom,base+.47,[.37,.316,.317],l)
     if(index===806){
