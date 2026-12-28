@@ -313,6 +313,7 @@ globalThis.KutyHomes=(()=>{
  const divider=[yardPoint(gateStart,0),yardPoint(3.33,6),yardPoint(2.88,11.6),yardPoint(2.43,20.15)]
  const stableGate=[divider[0],yardPoint(gateEnd,0)]
  function inDrive(x,z){
+  if(z> -206&&z< -177.6&&x>452&&x<465.9)return true
   if(z> -191&&z< -149&&Math.abs(x-366.5+.08*(z+152))<2.6)return true
   const a=x-stoneEnd[0],b=z-stoneEnd[1],{u,w}=frontageFrame
   const d=b*u-a*w
@@ -594,7 +595,103 @@ globalThis.KutyHomes=(()=>{
  }
  // A few sections are already present in land.json, not frontages.json.
  // Match only the roadside spans, never the long side fences.
+ // Частина 5, 00:28–00:36. Two arched drives with a narrow wicket between them.
+ function vineGates(a,b,v,level){
+  const {len,box,bar,tri,quad,pos}=frame(a,b,0,v)
+  const h=x=>level(pos(x,0)),black=[.117,.105,.112],steel=[.27,.246,.231]
+  function pier(x){
+   const y=h(x)
+   box(x,0,.182,.18,y-.31,y+1.86,[.68,.63,.55])
+   for(let j=0;j<13;j++){
+    const Y=y+j*.142,split=x+.06*sin(5*j+x)
+    for(const [l,r] of [[x-.18,split],[split,x+.18]]){
+     const q=.49+.19*cos(3*j+17*l),c=[q,q*.91,q*.77]
+     const p=(u,w)=>[l+.006+(r-l-.012)*u,Y+w*.139,-.19]
+     quad(p(.14,.02),p(.84,.01),p(1,.61),p(0,.44),c)
+     quad(p(0,.44),p(1,.61),p(.82,.96),p(.2,.94),shade(c,1.16))
+    }
+   }
+   box(x,0,.218,.218,y+1.85,y+1.92,stone)
+   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,w])=>[x+.214*u,y+1.92,.214*w])
+   corners.forEach((p,j)=>tri(p,corners[(j+1)%4],[x,y+2.23,0],shade([.69,.666,.605],1-j*.07)))
+  }
+  function vine(x,y,s){
+   const stem=j=>[x+.071*sin(j*PI/8),y+.22+j*.048,-.041]
+   for(let j=0;j<28;j++){
+    bar(stem(j),stem(j+1),.009,black)
+    if(j%4!==2)continue
+    const [u,k,d]=stem(j),r=(j%8===2?1:-1)*s
+    const p=(a,b)=>[u+a*r,k+b,d-.012]
+    bar(stem(j),p(.077,.057),.008,black)
+    quad(p(.047,.043),p(.104,.018),p(.184,.098),p(.102,.115),black)
+    tri(p(.047,.043),p(.184,.098),p(.102,.115),steel)
+    if(j%12===6)for(let i=0;i<6;i++){
+     const t=i*PI/3
+     tri(p(.13,.09),p(.13+.081*cos(t),.09+.081*sin(t)),p(.13+.081*cos(t+1),.09+.081*sin(t+1)),i%2?black:steel)
+    }
+   }
+  }
+  const garage=b[0]<a[0]
+  if(garage){pier(0);pier(1.22)}else pier(len)
+  const spans=garage?[[.19,1.03],[1.41,4.88],[4.92,len-.18]]:[[.19,len-.19]]
+  for(const [l,r] of spans){
+   const w=r-l,n=Math.ceil(w/.147),y=x=>h(l)+(h(r)-h(l))*(x-l)/w
+   const crest=x=>y(x)+1.58+(w>2?.42:.31)*sin(PI*(x-l)/w)
+   for(const k of [.13,.19,.51,1.54])bar([l,y(l)+k,0],[r,y(r)+k,0],.018,black)
+   for(let j=0;j<=n;j++){
+    const x=l+j*w/n,t=x+w/n
+    box(x,0,j===0||j===n?.027:.009,.016,y(x)+.12,crest(x),black)
+    if(j<n)bar([x,crest(x),0],[t,crest(t),0],.026,black)
+   }
+   if(w>2){
+    const m=(l+r)/2
+    for(const s of [-1,1]){
+     box(m+s*.022,0,.018,.023,y(m)+.12,crest(m),black)
+     for(const f of [.22,.41])vine(m+w*f*s,y(m+w*f*s),s)
+    }
+    box(m,-.04,.115,.025,y(m)+.94,y(m)+1,steel)
+   }else vine((l+r)/2,y((l+r)/2),1)
+  }
+  if(!garage){
+   const y=h(.63)
+   box(.63,-.047,.19,.05,y+.9,y+1.43,steel)
+   box(.63,-.103,.208,.026,y+1.36,y+1.42,black)
+   box(.63,-.109,.12,.014,y+1.24,y+1.27,iron)
+  }
+ }
+ function paveHome(streets,courts){
+  const drive=courts?.pads?.[courts.footways?.[892]],side=courts?.pads?.[courts.footways?.[400]]
+  if(!drive||!side)return
+  const field=[],edge=[]
+  // Subdivide along the grade so the pavers follow the road dip and the courtyard.
+  function band(z,Z,l,r,L=l,R=r){
+   const n=Math.ceil((Z-z)*2)
+   for(let i=0;i<n;i++){
+    const row=j=>{
+     const t=j/n,a=l+(L-l)*t,b=r+(R-r)*t
+     return [a,a+.235,b-.235,b].map(x=>[x,z+(Z-z)*t])
+    }
+    const a=row(i),b=row(i+1)
+    for(let j=0;j<3;j++)(j===1?field:edge).push(a[j],a[j+1],b[j+1],a[j],b[j+1],b[j])
+   }
+  }
+  band(-206,-203,452.64,460.04,452,460.09)
+  band(-203,-201.05,452,460.09)
+  band(-201.05,-199.3,457.11,459.91,457.08,459.84)
+  band(-199.3,-192,457.08,459.84,456.85,459.58)
+  band(-192,-189.4,455.8,459.58,455.7,459.44)
+  band(-189.4,-185.4,455.7,459.44,455.7,462.7)
+  band(-185.4,-180,456.16,462.7,456.16,465.84)
+  band(-180,-177.57,456.16,465.84)
+  drive.splice(0,3,0,0,field)
+  side.splice(0,3,1,0,edge)
+  if(streets?.aprons)streets.aprons=streets.aprons.filter(([[x,z]])=>x!==457.5||z!==-195.01)
+ }
  function filmFence(a,b,v,level){
+  if(a[0]===456.702&&a[1]===-202.744){
+   vineGates(a,b,v,level)
+   return true
+  }
   if(a[0]===437.7&&b[0]===441.7||a[0]===441.7&&b[0]===445.25||a[0]===445.25&&b[0]===449.539){
    const {len,box,bar,pos}=frame(a,b,0,v)
    const gate=a[0]===441.7,metal=[.19,.176,.165],y=x=>level(pos(x,0))
@@ -2425,6 +2522,15 @@ globalThis.KutyHomes=(()=>{
  }
  let orchardWalk
  function panorama(data){
+  // Low wing on the west of the house. The long side looks into the paved court.
+  if(data.forms[511]&&data.houses[511]){
+   const corners=[[451.56,-177.61],[451.7,-185.5],[456.3,-185.3],[456.18,-177.61]]
+   data.forms[511][1].splice(0,4,...corners.map(p=>[...p,0]))
+   data.houses[511][0]=[corners[2],corners[1],corners[0],corners[3]]
+   data.pitches[511]=[0,'hip',1]
+   data.fronts[511]=1
+   data.roofRGB[511]=[83,65,63]
+  }
   const green=data.forms[806]?.[1]
   if(green){
    const {pos,len}=frame(green[3],green[4],0)
@@ -2457,7 +2563,7 @@ globalThis.KutyHomes=(()=>{
   }
  }
  // Courtyard doors, in footprint order. Side door positions estimated from the drive.
- const courtDoors={941:[0,.19],766:[0,.37],482:[2,.37],510:[2,.32],266:[3,.52],969:[3,.54],570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
+ const courtDoors={400:[3,.38],511:[2,.59],941:[0,.19],766:[0,.37],482:[2,.37],510:[2,.32],266:[3,.52],969:[3,.54],570:[0,.5],968:[2,.34],307:[3,.38],654:[1,.85],280:[2,.18],957:[2,.5]}
  function courtWall({index,at,base,top,bottom,distance,face,solid,point,opening,finishOpening,l}){
   const rear=index===957,t=courtDoors[index][1],wood=[.304,.206,.169],glass=[.213,.242,.255]
   const p=(x,d)=>at(t+x/distance,d)
@@ -3094,6 +3200,7 @@ globalThis.KutyHomes=(()=>{
   [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
   [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
  function align(streets,courts,land){
+  paveHome(streets,courts)
   if(courts?.doors&&courts.offsets){
    for(const [index,[wall,t]] of Object.entries(courtDoors)){
     courts.doors[index]=wall
