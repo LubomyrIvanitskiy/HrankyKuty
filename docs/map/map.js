@@ -5274,6 +5274,7 @@ function buildVillage(only=-1,source=false){
     for(const [pt,level] of [[a,bottom],[b,bottom],[b,top],[a,bottom],[b,top],[a,top]])
      v.push(pt[0],level,pt[1],walls[0]*l*1.04,walls[1]*l*1.07,walls[2]*l*1.14,tag)
    }else face(a,b,bottom,top,walls,l)
+   if(index===896&&i===3&&!edit)window.KutyHomes?.garage897?.(v,ground)
    // Road survey, follow the original wall directions and manual overrides.
    if(form&&!edit){
     const band=(u,v,h,k,d,c)=>face(at(u,d),at(v,d),base+h,base+k,c,l)
@@ -7655,6 +7656,7 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  const scene=year?oldRoads(year):null
  const footprints=[]
  if(!scene)village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(houseOutline(i))})
+ if(!scene&&!houseEdit(896)&&window.KutyHomes?.garagePlan)footprints.push(KutyHomes.garagePlan)
  footprints.push(grpYard)
  const motor=VillageMotor.create({roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
   terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})

@@ -429,6 +429,11 @@ globalThis.KutyHomes=(()=>{
   lane.push(...yardStrip([[364.87,-157.52,1.08],[361.04,-157.52,1.08],[358.21,-156.89,1.12],[358.19,-155.51,1.16]]))
   path(881)[2]=yardStrip([[368.84,-152.45,4.6],[370.83,-152.52,3.02],[370.96,-156.88,1.44],
    [370.96,-161.21,1.2],[372.91,-161.19,1.16],[372.91,-160.33,1.17]],[[369,-154.84],[368.66,-150.07]])
+  if(path(896)){
+   const apron=yardStrip([[370.83,-152.52,2.8],[373.18,-151.05,2.85],[373.2,-148.45,2.85]])
+   apron.push(...yardStrip([[374.05,-150.34,1.05],[376.57,-149.2,1.15],[376.57,-143.43,1.25]]))
+   path(896)[2]=apron
+  }
   courts.doors[881]=2
   courts.offsets[881]=.5
  }
@@ -2334,6 +2339,31 @@ globalThis.KutyHomes=(()=>{
   return true
  }
  // The porch projects west from the long wall, with steps to the south.
+ // Low single-car lean-to at the west end of 897, facing the shared drive.
+ const garageA=[371.2,-143.6],garageB=[381.9,-143.2]
+ const garageFrame=frame(garageA,garageB,0)
+ const garagePlan=[[.06,-5.05],[3.56,-5.05],[3.56,0],[.06,0]].map(p=>garageFrame.pos(...p))
+ function garage897(v,ground){
+  const floor=ground(garageFrame.pos(1.81,-5.05))
+  const {box,quad,bar}=frame(garageA,garageB,floor,v)
+  const render=[.73,.706,.65],sheet=[.42,.431,.434],gate=[.27,.29,.286]
+  box(1.81,-2.51,1.75,2.54,-1,2.12,render)
+  box(1.81,-2.51,1.76,2.55,-1,.17,stone)
+  const y=d=>2.57+d*.085
+  for(const x of [.06,3.56])quad([x,2.1,-5.05],[x,2.1,0],[x,y(0),0],[x,y(-5.05),-5.05],render)
+  for(const h of [0,.083])quad(...[[-.1,-5.24],[3.72,-5.24],[3.72,.02],[-.1,.02]].map(([x,d])=>[x,y(d)+h,d]),sheet)
+  box(1.81,-5.24,1.92,.035,2.11,2.21,felt)
+  for(let i=0;i<=10;i++){
+   const x=-.1+i*.382
+   bar([x,y(-5.24)+.09,-5.24],[x,y(0)+.09,0],.019,shade(sheet,.77))
+  }
+  box(1.81,-5.081,1.414,.024,-.08,2.04,iron)
+  for(const x of [1.13,2.49]){
+   box(x,-5.122,.665,.021,.045,1.97,gate)
+   for(const h of [.2,1.8])box(x,-5.16,.63,.018,h,h+.045,iron)
+  }
+  box(1.94,-5.182,.078,.03,.91,.96,stone)
+ }
  function porch882({i,at,distance,base,top,bottom,solid,point,face,opening,finishOpening,l,walls,roof}){
   if(i!==2&&i!==3)return false
   const p=(x,d)=>at(.5+x/distance,d)
@@ -2641,6 +2671,8 @@ globalThis.KutyHomes=(()=>{
  // Positions estimated from the 10 m scale and neighbouring roof centres.
  const stableWell=[159.8,-120.25],cellar=[162.85,-115.6]
  function blockedYard(x,z){
+  const gx=x-garageA[0],gz=z-garageA[1],{u,w}=garageFrame
+  if(Math.abs(gx*u+gz*w-1.81)<1.86&&Math.abs(gz*u-gx*w+2.525)<2.62)return true
   if(x>371.82&&x<374.06&&z> -159.92&&z< -156.37)return true
   if(hypot(x-well[0],z-well[1])<1.06||hypot(x-stableWell[0],z-stableWell[1])<1.07)return true
   const dx=x-cellar[0],dz=z-cellar[1]
@@ -2959,5 +2991,5 @@ globalThis.KutyHomes=(()=>{
    crown(x,z,ground(x,z)-.12,.84,1.16+.37*sin(i*4),i,false)
   }
  }
- return {laneTrees,clippedRoof797,yellowRoof,orchardGable,filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
+ return {garage897,garagePlan,laneTrees,clippedRoof797,yellowRoof,orchardGable,filmFence,panorama,panoramaWall,yellowFence,brickFence,fieldFence,haiovaPoles,inDrive,stableYard,stableGates,well,stableWell,cellar,blockedYard,house,yard,hill,align,frontage,roadside,extra,trees,spring,brook,bed,rectangle}
 })()
