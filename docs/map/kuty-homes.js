@@ -722,15 +722,22 @@ globalThis.KutyHomes=(()=>{
    front.pos(side+1.64,-2.64),front.pos(side-.17,-2.94)]
   const [,nodes,faces]=pitchedRoof([4,outline],1,'half')
   data.forms[925]=[4,[...outline,...nodes.slice(4)],faces.map(i=>i<4?(i+1)%4:i)]
+  // House at the field edge. Keep wall 3 on the approach and turn
+  // the long side across the two outbuildings. The west end is a gable.
+  if(data.forms[902]?.[0]===4){
+   const corners=[[319.63,-109],[320.13,-99.45],[306.57,-98.74],[306.07,-108.29]]
+   data.houses[902][0]=[corners[0],corners[3],corners[2],corners[1]]
+   data.forms[902]=[4,corners.map(p=>[...p,0])]
+  }
   // Use the same ridge direction in the overview and the street mesh.
-  for(const id of [553,790,262]){
+  for(const id of [553,790,262,902]){
    const form=data.forms[id]
    if(!form||form[0]!==4)continue
    if(id===553){
     const {pos,len}=frame(form[1][0],form[1][1],0)
     grayApproach=[pos(len/2-1.4,-.72),pos(len/2-3.48,-.72),pos(len/2-3.48,-2.4)]
    }
-   const axis=id===262?1:0
+   const axis=id===262||id===902?1:0
    const [,nodes,faces]=pitchedRoof(form,axis,'gable')
    data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
    data.pitches[id]=[axis,'gable',1]
@@ -1251,7 +1258,6 @@ globalThis.KutyHomes=(()=>{
    [902,[164,51,81]],[907,[107,96,91]],[529,[145,140,132]],[280,[105,98,104]]])
    data.roofRGB[id]=rgb
   data.pitches[326]=[0,'gable',1]
-  data.pitches[902]=[0,'gable',1]
   data.pitches[907]=[0,'gable',1]
   data.localFloors[796]=2
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
@@ -1410,6 +1416,7 @@ globalThis.KutyHomes=(()=>{
   [551,-137,6],[565,-138,5],[578,-161,5],[587,-159,5],[603,-151,6],[617,-183,5],
   [630,-158,7],[655,-151,5],[664,-130,6],[679,-145,6],[686,-176,4],[716,-168,5])
  function align(streets,courts){
+  if(courts?.doors?.[902]===3&&courts.offsets?.[902]===.76)courts.offsets[902]=.683
   const move=([x,z])=>[x+start[0]-old[0],z+start[1]-old[1]]
   if(courts?.doors?.[740]===0&&courts.offsets[740]===.5){
    courts.offsets[740]=garageFraction

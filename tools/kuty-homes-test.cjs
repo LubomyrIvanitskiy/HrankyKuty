@@ -494,3 +494,15 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  }
  assert.deepEqual([...peaks].sort((a,b)=>a-b),[0,12.34])
 }
+{
+ const data={houses:{925:village.houses[925],902:[[],0]},forms:{902:[4,[]]},pitches:{},wings:{}}
+ KutyHomes.rectangle(data,pitched)
+ const [, [a,b,c,d,m,n]]=data.forms[902]
+ assert.deepEqual(data.pitches[902],[1,'gable',1])
+ assert.ok(m[0]-n[0]>13 && Math.abs(m[1]-n[1])<1)
+ assert.deepEqual(data.houses[902][0],[a,d,c,b].map(p=>p.slice(0,2)))
+ const access={doors:{902:3},offsets:{902:.76}}
+ KutyHomes.align({fronts:[],gates:[],aprons:[]},access)
+ const door=d.map((v,i)=>v+(a[i]-v)*access.offsets[902])
+ assert.ok(gap(door,[315.32,-108.78])<.03)
+}
