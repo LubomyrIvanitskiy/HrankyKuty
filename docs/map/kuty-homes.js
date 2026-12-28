@@ -931,6 +931,15 @@ globalThis.KutyHomes=(()=>{
    data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
    data.pitches[id]=[axis,'gable',1]
   }
+  // Haiova 882. Keep the porch wall and shorten both gables towards it.
+  // The main roof spans about 59% of the transverse building behind it.
+  if(data.forms[881]?.[0]===4){
+   const [a,b,c,d]=data.forms[881][1]
+   const across=(p,q)=>[...frame(p,q,0).pos(6.25,0),0]
+   const plan=[across(d,a),across(c,b),c,d]
+   data.forms[881]=pitchedRoof([4,plan],0,'gable')
+   data.houses[881][0]=[2,1,0,3].map(j=>plan[j].slice(0,2))
+  }
   // Haiova 327. Retain the long wall beside the access path.
   if(data.forms[326]?.[0]===4){
    const [a,b,c,d]=data.forms[326][1]
@@ -2330,7 +2339,7 @@ globalThis.KutyHomes=(()=>{
   const p=(x,d)=>at(.5+x/distance,d)
   const wood=[.329,.238,.19],pane=[.237,.303,.327]
   const panel=(x,w,d,y,h,c)=>face(p(x-w,d),p(x+w,d),base+y,base+h,c,l)
-  for(const x of i===2?[-3.65,3.65]:[-1.68,1.68]){
+  for(const x of i===2?[-3.65,3.65]:[-1.32,1.32]){
    opening('window',.5+x/distance,.735,base+.98,base+2.38)
    panel(x,.735,.08,.98,2.38,white)
    panel(x,.66,.1,1.05,2.31,pane)
