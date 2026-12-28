@@ -68,6 +68,7 @@ function hint(){
  floor:'Кожен поверх має власний план',roof:'Перейдіть у 3D, щоб оглянути дах'
  })[mode]
 }
+let datedVersion=false
 let reviewHouse
 // The original balcony entrance was drawn as three consecutive rectangles
 // inside the facade. Match their coordinates in the local frame, even on
@@ -125,7 +126,9 @@ timeBox.onchange=()=>{
  }catch(e){showTime();error(e.message)}
 }
 function load(data){
- reviewHouse=embedded&&data.original.exact?data.house:null
+ datedVersion=!!data.dated
+ $('reset').hidden=datedVersion
+ reviewHouse=!datedVersion&&embedded&&data.original.exact?data.house:null
  $('submitModel').hidden=true
  vertices=false;partId=faceId=0;original=data.original
  model=structuredClone(data.model||original)
@@ -173,7 +176,7 @@ $('save').onclick=()=>{
  try{
   if(reviewHouse&&($('life-validFrom').value==='')!==($('life-validTo').value===''))throw Error('Заповніть обидва роки або очистьте обидва поля.')
   G.validate(model)
-  if(embedded&&JSON.stringify(model)===saved)send('close')
+  if(!datedVersion&&embedded&&JSON.stringify(model)===saved)send('close')
   else if(embedded)send('save',{...model,version:2})
   else{localStorage.setItem(key,JSON.stringify(model));saved=JSON.stringify(model);$('tip').textContent='План збережено в цьому браузері'}
  }catch(e){error(e.message)}

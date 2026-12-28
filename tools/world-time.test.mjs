@@ -71,3 +71,18 @@ assert.equal(snapshot(1989).fullStream,false)
 assert.equal(snapshot(1989).brickworksClearing,true)
 assert.equal(snapshot(1787).earlyBridges,true)
 assert.equal(snapshot(1861).earlyBridges,false)
+
+import '../docs/map/building-history.js'
+const sample=(id,year,until)=>({id,year,until,source:'test',plan:{}})
+const archive=BuildingHistory.index([sample(1,2007),sample(2,1980,2000),sample(1,1995)])
+for(const year of [1994,1995,2000,2007,2009,1980,1999,0]){
+ const scene=archive.scene(year)
+ assert.equal(scene.get(1)?.year,year>=2007?2007:year>=1995?1995:undefined)
+ assert.equal(scene.get(2)?.year,year>=1980&&year<2000?1980:undefined)
+}
+assert.equal(archive.at(1,0),undefined)
+assert.equal(archive.at(2,1999).year,1980)
+assert.equal(archive.at(2,2000),undefined)
+assert.ok(archive.years.has(2000))
+assert.throws(()=>BuildingHistory.index([sample(1,2000,1999)]))
+assert.throws(()=>BuildingHistory.index([{...sample(1,1990),source:''}]))

@@ -66,6 +66,12 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #timeline :focus-visible{outline:2px solid #97efdc}
 #timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;margin-bottom:17px}
 #period{width:min(420px,100vw - 84px);padding:3px 7px 5px 0}
+#houseCard .datedForm{display:grid;gap:10px;margin:8px 0 14px}
+#houseCard .datedForm label{display:block}
+#houseCard .datedForm :is(input,textarea){box-sizing:border-box}
+#houseCard :is(#photoPlace,#versionPanel details){border-bottom:1px solid #ded8c9;padding:8px 0}
+#houseCard #photoResult:empty{display:none}
+#houseCard #versionPanel button{margin:3px}
 #timeEvidence{width:min(410px,85vw);max-height:66dvh;box-sizing:border-box;padding:18px 20px;background:#132d38;color:#f6faf9;border:1px solid #769595;border-radius:20px;font:15px/1.42 system-ui;text-align:left;overflow:auto}
 #timeEvidence::backdrop{background:#06171c88}
 #timeEvidence h3{margin:6px 0 12px;color:#96efda}
@@ -165,7 +171,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life2"></script><script defer src="plan-bridge.js?v=review80"></script><script defer src="world-time.js?v=2"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time2"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life2"></script><script defer src="plan-bridge.js?v=time3"></script><script defer src="world-time.js?v=2"></script><script defer src="building-history.js?v=1"></script><script type="module" src="photo-request.js?v=1"></script><script defer src="family.js?v=family29"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time3"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -319,6 +325,18 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
 <main>
+<details id="photoPlace"><summary>＋ Фото для реконструкції</summary>
+<form id="photoForm" class="datedForm">
+<strong id="photoAnchor"></strong>
+<label>Рік знімка<input id="photoYear" type="number" min="1739" inputmode="numeric" required></label>
+<label><input type="checkbox" id="photoApprox" style="width:auto"> Орієнтовно</label>
+<label>Місце та напрямок зйомки<input id="photoView" maxlength="350" placeholder="Наприклад, з вулиці на східний фасад"></label>
+<label>Що було інакше?<textarea rows="2" maxlength="1800" id="photoComment" placeholder="Дах, вікна, паркан, прибудова…"></textarea></label>
+<label>Фотографія<input id="photoInput" type="file" accept="image/*" required></label>
+<small>Спочатку фото збережеться на цьому пристрої. У «Моїх записах» можна перевірити його та надіслати редактору. Після схвалення фото й опис будуть публічними.</small>
+<button class="mint" id="keepPhoto">Зберегти й переглянути</button>
+<p id="photoResult" role="status"></p></form></details>
+<div id="versionPanel"></div>
 <div id="churchAlbum" hidden></div><div id="publishedFamily"></div><div id="family"></div>
 <div id="memories"><h4>Спогади й документи</h4>
 <details><summary>＋ Додати спогад чи документ</summary><form id="cardForm">
