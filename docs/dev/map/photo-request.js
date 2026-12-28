@@ -1,4 +1,5 @@
 import {firebaseConfig} from '../dialect/community-config.js'
+import {inboxId,pack as packLetter} from '../suggest/letter.js'
 const $=id=>document.getElementById(id)
 const kinds={photo:'Фото'}
 function add(root,tag,label,cls){
@@ -80,7 +81,7 @@ async function prepare(file,progress){
    const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height)
    for(const q of [.86,.68,.46]){
     const blob=await new Promise(ok=>c.toBlob(ok,'image/jpeg',q))
-    if(blob?.size&&blob.size<=716800)return new Uint8Array(await blob.arrayBuffer())
+    if(blob?.size&&blob.size<=712704)return new Uint8Array(await blob.arrayBuffer())
    }
   }
   throw Error('photo')
@@ -94,44 +95,60 @@ function offer(root,row){
  const epoch=generation
  const house=String(row.house),key='dev.reconstruction:'+JSON.stringify([house,row.key])
  const status=add(root,'div',null,'requestStatus')
- const send=button(root,'Надіслати фото редактору',()=>preview(row,key,status,send),'familyEdit')
+ const send=button(root,'Перевірити й надіслати',()=>{if(!send.disabled)preview(row,key,status,send)},'familyEdit')
  let receipt
  try{receipt=localStorage.getItem(key)}catch{}
  if(!receipt)return
+ send.hidden=true
+ status.textContent='Перевіряємо статус…'
  connect().then(async({D,db,auth})=>{
-  if(!auth.currentUser)return
+  if(!auth.currentUser)throw Error('login')
   const doc=await D.getDocFromServer(D.doc(db,'familyRequests',receipt))
-  if(epoch!==generation||!doc.exists())return
+  if(epoch!==generation)return
+  if(!doc.exists()){send.hidden=false;status.textContent='';return}
   const r=doc.data()
-  if(r.house!==house||r.uid!==auth.currentUser?.uid)return
-  status.textContent=r.status==='approved'?'Опубліковано':r.status==='pending'?'На розгляді редактора':'Відхилено · '+r.reason
-  send.hidden=r.status!=='rejected'
- }).catch(()=>{})
+  const privatePhoto=r.house===inboxId&&r.payload?.to===house
+  if((r.house!==house&&!privatePhoto)||r.uid!==auth.currentUser?.uid)throw Error('owner')
+  const done=privatePhoto&&r.status==='rejected'&&r.reason==='Опрацьовано'
+  status.textContent=done?'Опрацьовано · лише редактору':r.status==='approved'?'Опубліковано':r.status==='pending'?
+   (privatePhoto?'Надіслано · лише редактору':'На розгляді · дозволено публікацію'):'Відхилено · '+r.reason
+  send.hidden=r.status!=='rejected'||done
+ }).catch(()=>{if(epoch===generation)status.textContent='Раніше надіслано. Оновіть сторінку, щоб перевірити статус.'})
 }
 function preview(row,key,status,trigger){
  const epoch=generation,dlg=$('familyDialog')
+ trigger.disabled=true
+ dlg.onclose=()=>{trigger.disabled=false;dlg.oncancel=null}
+ dlg.oncancel=e=>{if(busy)e.preventDefault()}
  dlg.replaceChildren()
  const bar=add(dlg,'div',null,'familyBar')
- add(bar,'h4','На розгляд редактора').id='familyTitle'
+ add(bar,'h4','2 з 2 · Перевірка').id='familyTitle'
  const back=button(bar,'✕',()=>dlg.close())
  const frame=add(dlg,'div',null,'familyFrame')
  const house=String(row.house)
  const base={kind:row.family||row.kind,title:row.title||'',text:row.text||'',date:row.date||'',from:row.from||'',to:row.to||'',now:!!row.now,source:row.source||''}
- add(frame,'strong',houseLabel(house))
+ if(!base.title)add(frame,'strong',houseLabel(house))
  const target=add(frame,'div')
  record(target,base)
  const pic=add(frame,'img');pic.hidden=true;pic.alt='Фото для редактора'
  const picker=add(frame,'input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true
- const replace=button(frame,'Вибрати інше фото',()=>picker.click())
+ const replace=button(frame,'Вибрати інше фото',()=>picker.click(),'replacePhoto')
  const feedback=add(frame,'p');feedback.setAttribute('role','status')
- add(frame,'p','Редактор може передати копію цього фото й опису через свій Google Диск у ChatGPT для 3D-реконструкції. Публікація на сайті потребує окремого рішення редактора.')
+ const choice=add(frame,'label',null,'photoChoice')
+ const publish=add(choice,'input');publish.type='checkbox';publish.autocomplete='off'
+ const copy=add(choice,'span')
+ add(copy,'strong','Дозволяю показати фото й опис усім після схвалення')
+ const hint=add(copy,'small')
  const label=add(frame,'label','', 'check')
- const consent=add(label,'input');consent.type='checkbox'
- add(label,'span','Маю дозвіл на передачу цих матеріалів у ChatGPT для реконструкції та на публікацію після схвалення.')
+ const consent=add(label,'input');consent.type='checkbox';consent.autocomplete='off'
+ add(label,'span','Маю право передати фото й опис редактору та дозволяю використати їх у ChatGPT для 3D-реконструкції.')
  const msg=add(frame,'p');msg.setAttribute('role','status')
  const submit=button(frame,'Надіслати редактору',send,'mint')
  let image,version=0,busy=false
  function ready(){
+  choice.hidden=!image?.length;publish.disabled=busy
+  hint.textContent=publish.checked?'Після схвалення запис буде доступний усім у картці будівлі.':'Лише редактору. Фото й опис не з’являться на сайті.'
+  submit.textContent=busy?'Надсилаємо…':publish.checked?'Надіслати на розгляд':'Надіслати лише редактору'
   submit.disabled=busy||!consent.checked||!image?.length
   submit.hidden=!image?.length
   submit.style.opacity=submit.disabled?'.5':'1'
@@ -139,10 +156,11 @@ function preview(row,key,status,trigger){
   label.style.display=label.hidden?'none':'flex'
   replace.disabled=busy
  }
+ publish.onchange=()=>{consent.checked=false;ready()}
  consent.onchange=ready
  async function select(file){
   const v=++version
-  consent.checked=false;image=null;ready();pic.hidden=true;msg.textContent=''
+  publish.checked=false;consent.checked=false;image=null;ready();pic.hidden=true;msg.textContent=''
   const progress=text=>{if(v===version)feedback.textContent=text}
   progress('Готуємо фото…')
   let timer
@@ -170,21 +188,27 @@ function preview(row,key,status,trigger){
   if(file&&!busy)select(file)
  }
  async function send(){
-  if(submit.disabled||epoch!==generation)return
+  if(busy||submit.disabled||epoch!==generation)return
   busy=true;ready();picker.disabled=back.disabled=consent.disabled=true
-  msg.textContent='Надсилаємо…'
+  msg.textContent=''
+  const publicPhoto=publish.checked
+  const payloadImage=image
   try{
    const {D,A,db,auth}=await connect()
    const user=auth.currentUser||(await A.signInAnonymously(auth)).user
+   const bytes=publicPhoto?payloadImage:await packLetter([new File([payloadImage],'reconstruction.jpg',{type:'image/jpeg'})])
+   if(epoch!==generation||!dlg.contains(frame))return
    const ref=D.doc(D.collection(db,'familyRequests')),batch=D.writeBatch(db)
    batch.set(D.doc(db,'familyLimits',user.uid),{entry:ref.id,at:D.serverTimestamp()})
-   batch.set(ref,{uid:user.uid,house,status:'pending',reason:'',created:D.serverTimestamp(),payload:{...base,image:D.Bytes.fromUint8Array(image)}})
+   batch.set(ref,{uid:user.uid,house:publicPhoto?house:inboxId,status:'pending',reason:'',created:D.serverTimestamp(),payload:{...base,to:publicPhoto?'':house,image:D.Bytes.fromUint8Array(bytes)}})
    await batch.commit()
    try{localStorage.setItem(key,ref.id)}catch{}
    if(epoch!==generation)return
-   trigger.hidden=true;status.textContent='На розгляді редактора'
+   trigger.hidden=true;status.textContent=publicPhoto?'На розгляді · дозволено публікацію':'Надіслано · лише редактору'
    if(dlg.contains(frame)){
-    frame.replaceChildren();add(frame,'p','Дякуємо! Редактор перегляне запис. У картці його побачать інші читачі лише після схвалення.')
+    frame.replaceChildren()
+    $('familyTitle').textContent='Фото надіслано'
+    add(frame,'p',publicPhoto?'Фото й опис з’являться в картці будівлі тільки після схвалення редактора.':'Фото й опис надіслано лише редактору. На сайті їх не опублікують.')
     button(frame,'Готово',()=>dlg.close(),'mint')
    }
   }catch{

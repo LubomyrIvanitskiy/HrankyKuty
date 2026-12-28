@@ -15,6 +15,15 @@ img{display:block;width:100%;max-height:45vh;object-fit:contain;background:#e7e6
 section button{margin:4px 0}section p{font-size:15px}code{display:block;user-select:all;font-size:18px;margin:10px 0}
 label{display:flex;gap:10px;align-items:flex-start;margin:12px 0}input{width:20px;height:20px;flex:none}
 #note{font-weight:600}#login{white-space:normal}
+[hidden]{display:none!important}
+.visibility{display:inline-block;border-radius:9px;background:#e3ede7;padding:5px 10px;font-size:14px;margin-bottom:10px}
+section>strong{display:block;font-size:18px}
+article>button{margin-top:12px}
+section details{margin-top:10px}
+section summary{cursor:pointer;padding:8px 0;text-decoration:underline}
+section p[role=status]:not(:empty){background:#fffdf8;border-radius:10px;padding:10px}
+section code{font-weight:700}
+section button:disabled{cursor:default}
 </style>
 <nav><a href="./">‹ Карта DEV</a><a href="/map/review.html#family">Родинні записи ↗</a></nav>
 <h1>Фото для реконструкції</h1>
@@ -22,5 +31,5 @@ label{display:flex;gap:10px;align-items:flex-start;margin:12px 0}input{width:20p
 <div class="bar"><button id="login" disabled>Увійти через Google</button><button hidden id="refresh">Оновити</button></div>
 <p id="note" role="status">Підключення…</p>
 <main id="list"></main>
-<script type="module" src="reconstruct.js?v=2"></script>
+<script type="module" src="reconstruct.js?v=3"></script>
 </html>

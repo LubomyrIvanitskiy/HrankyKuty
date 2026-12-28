@@ -10,6 +10,7 @@ export function pack(row,code){
  if(jpeg.length<4||jpeg[0]!==255||jpeg[1]!==216||jpeg.at(-2)!==255||jpeg.at(-1)!==217)throw Error('jpeg')
  const meta={format:'hranky.reconstruction.v1',code,house,number:/^\d+$/.test(house)?Number(house)+1:null,
   year:Number(p.date.slice(-4)),approximate:p.date.startsWith('бл.'),place:p.title,description:p.text}
+ if(row.privatePhoto)meta.visibility='editor-only'
  if(typeof p.from==='string'&&p.from.startsWith('cam1|')){
   const values=p.from.slice(5).split('|').map(v=>/^-?\d+(?:\.\d+)?$/.test(v)?Number(v):NaN)
   const [x,y,z,aboveGround,azimuth,pitch,lensX,lensY,shift]=values
