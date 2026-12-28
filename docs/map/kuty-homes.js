@@ -1066,6 +1066,20 @@ globalThis.KutyHomes=(()=>{
    gate308[0]=[404.582,-193.159];gate308[1]=[408.12,-194.015]
    left308[0]=[403.36,-192.863]
    right308[0]=gate308[0];right308[1]=left308[0]
+   // Shared fence from the existing street post past the narrow gap
+   // between the two barns, terminating beyond the uphill house.
+   const boundary=[left308[1],[396.65,-184.1],[399.6,-173.8],
+    [403.12,-163.85],[403.91,-160.7],[404.31,-152.4],
+    [405.53,-140.1],[407.93,-131.2],[407.77,-115.1]]
+   for(const point of boundary.slice(0,-1))fieldStarts.add(point)
+   streets.fronts.push(boundary)
+   // The old shared dirt apron led straight through the new fence.
+   const apron=courts?.pads?.[courts.footways?.[958]]
+   if(apron){
+    apron[2]=yardStrip([[395.7,-158.9,2.4],[396.6,-166.4,3.1],[398.13,-171.1,1.85]])
+    apron[2].push(...yardStrip([[407.42,-179.19,1.02],[408.1,-174.6,1.22],
+     [405.38,-170.5,2.5],[404.17,-166.39,1.45],[404.19,-162.82,1.04]]))
+   }
    const k=streets.aprons.findIndex(([[x,z]])=>x===398.94&&z===-195.04)
    if(k>=0)streets.aprons[k]=yardStrip([[405.42,-197.56,3.36],[406.35,-193.59,3.38]])
   }
