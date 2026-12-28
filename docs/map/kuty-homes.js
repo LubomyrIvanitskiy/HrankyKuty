@@ -617,7 +617,7 @@ globalThis.KutyHomes=(()=>{
    f.box(x+span/2,0,span/2,.043,y+1.655,y+1.705,[.48,.504,.522])
   }
   for(const x of [f.len/2,f.len-.06])f.box(x,-.038,.042,.042,ground(x),ground(x)+1.69,iron)
-  // Narrow brick privy, facing the fenced strip below the shed.
+  // The street wall is solid. The entrance faces uphill toward the house.
   const {box,quad,bar}=frame(privy,[privy[0]+1,privy[1]],level(privy),v)
   box(0,.73,.69,.76,-.37,.17,stone)
   box(0,.73,.667,.73,.17,2.36,[.639,.552,.475])
@@ -625,18 +625,22 @@ globalThis.KutyHomes=(()=>{
    const h=.17+j*.084
    for(let k=-3;k<=3;k++){
     const x=.25*k+(j%2)*.125,left=Math.max(-.67,x),right=Math.min(.67,x+.243)
-    if(right<=left||h<2.1&&left>-.46&&right<.46)continue
+    if(right<=left)continue
     const c=shade([.663,.372,.254],.93+.096*sin(41*k+17*j))
     quad([left,h,-.006],[right,h,-.006],[right,h+.077,-.006],[left,h+.077,-.006],c)
+    quad([right,h,1.466],[left,h,1.466],[left,h+.077,1.466],[right,h+.077,1.466],c)
    }
   }
-  box(0,-.14,.55,.15,-.12,.145,[.56,.54,.49])
-  box(0,-.033,.452,.023,.16,2.115,[.203,.15,.106])
-  for(let i=-3;i<=3;i++)box(i*.114,-.069,.055,.016,.18,2.048,shade([.412,.279,.173],1+.08*cos(i*3)))
-  for(const y of [.46,1.79])box(-.31,-.092,.11,.009,y,y+.043,iron)
-  box(.31,-.112,.06,.024,1.01,1.055,iron)
-  box(0,-.091,.118,.01,1.715,1.84,[.074,.073,.068])
-  for(let j=-1;j<=1;j++)box(0,-.104,.12,.009,1.77+j*.04,1.787+j*.04,[.352,.211,.12])
+  const entrance=[privy[0],privy[1]+1.46]
+  const sill=level([entrance[0],entrance[1]+.29])+.08
+  const door=frame(entrance,[entrance[0]-1,entrance[1]],sill,v).box
+  door(0,-.14,.55,.15,-.35,0,[.56,.54,.49])
+  door(0,-.033,.452,.023,0,1.92,[.203,.15,.106])
+  for(let i=-3;i<=3;i++)door(i*.114,-.069,.055,.016,.015,1.86,shade([.412,.279,.173],1+.08*cos(i*3)))
+  for(const y of [.31,1.61])door(-.31,-.092,.11,.009,y,y+.043,iron)
+  door(.31,-.112,.06,.024,.88,.925,iron)
+  door(0,-.091,.118,.01,1.53,1.655,[.074,.073,.068])
+  for(let j=-1;j<=1;j++)door(0,-.104,.12,.009,1.585+j*.04,1.602+j*.04,[.352,.211,.12])
   const roof=(x,d,h=0)=>[x,2.55-.125*d+h,d]
   for(const x of [-.67,.67])quad([x,2.35,0],[x,2.35,1.46],roof(x,1.46),roof(x,0),[.55,.294,.2])
   box(0,0,.67,.015,2.35,2.55,[.514,.271,.188])
