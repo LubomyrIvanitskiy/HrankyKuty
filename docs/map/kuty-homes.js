@@ -398,6 +398,8 @@ globalThis.KutyHomes=(()=>{
  const walk327=[[314.46,-176.1],[314.1,-160.6],[313.4,-145],[314.766,-132.049],[314.1,-126.9]]
  const walkEdge327=.84
  const rightWindow327=.716
+ // Eastward offset in metres shared by the house, porch collision and steps.
+ const east882=1.552
  const laneTrees=new Map([['366,-176',362],['366,-181',359],['369,-178',376],['372,-177',379],['365,-172',362],['367,-164',361]])
  // The end gate turns into 797. A separate wicket serves its front door.
  function sharedLane(streets,courts,add){
@@ -428,7 +430,7 @@ globalThis.KutyHomes=(()=>{
   lane.push(...yardStrip([[366.54,-151.25,4.2],[365.32,-149.48,3.4],[364.87,-145,2.85]],[corner,end]))
   lane.push(...yardStrip([[364.87,-157.52,1.08],[361.04,-157.52,1.08],[358.21,-156.89,1.12],[358.19,-155.51,1.16]]))
   path(881)[2]=yardStrip([[368.84,-152.45,4.6],[370.83,-152.52,3.02],[370.96,-156.88,1.44],
-   [370.96,-161.21,1.2],[372.91,-161.19,1.16],[372.91,-160.33,1.17]],[[369,-154.84],[368.66,-150.07]])
+   [370.96,-161.21,1.2],[372.91+east882,-161.19,1.16],[372.91+east882,-160.33,1.17]],[[369,-154.84],[368.66,-150.07]])
   if(path(896)){
    const apron=yardStrip([[370.83,-152.52,2.8],[373.18,-151.05,2.85],[373.2,-148.45,2.85]])
    apron.push(...yardStrip([[374.05,-150.34,1.05],[376.57,-149.2,1.15],[376.57,-143.43,1.25]]))
@@ -936,12 +938,12 @@ globalThis.KutyHomes=(()=>{
    data.forms[id]=[4,[...form[1].slice(0,4),...nodes.slice(4)],faces.map(i=>i<4?(i+axis)%4:i)]
    data.pitches[id]=[axis,'gable',1]
   }
-  // Haiova 882. Keep the porch wall and shorten both gables towards it.
+  // Haiova 882. Align the eastern roof edge with 897, retaining the gable span.
   // The main roof spans about 59% of the transverse building behind it.
   if(data.forms[881]?.[0]===4){
    const [a,b,c,d]=data.forms[881][1]
    const across=(p,q)=>[...frame(p,q,0).pos(6.25,0),0]
-   const plan=[across(d,a),across(c,b),c,d]
+   const plan=[across(d,a),across(c,b),c,d].map(([x,z,h])=>[x+east882,z,h])
    data.forms[881]=pitchedRoof([4,plan],0,'gable')
    data.houses[881][0]=[2,1,0,3].map(j=>plan[j].slice(0,2))
   }
@@ -2673,7 +2675,7 @@ globalThis.KutyHomes=(()=>{
  function blockedYard(x,z){
   const gx=x-garageA[0],gz=z-garageA[1],{u,w}=garageFrame
   if(Math.abs(gx*u+gz*w-1.81)<1.86&&Math.abs(gz*u-gx*w+2.525)<2.62)return true
-  if(x>371.82&&x<374.06&&z> -159.92&&z< -156.37)return true
+  if(x>371.82+east882&&x<374.06+east882&&z> -159.92&&z< -156.37)return true
   if(hypot(x-well[0],z-well[1])<1.06||hypot(x-stableWell[0],z-stableWell[1])<1.07)return true
   const dx=x-cellar[0],dz=z-cellar[1]
   return Math.abs(.8*dx-.6*dz)<1.49&&Math.abs(.6*dx+.8*dz)<1.69
