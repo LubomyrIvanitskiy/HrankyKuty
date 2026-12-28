@@ -595,7 +595,7 @@ globalThis.KutyHomes=(()=>{
  }
  // A few sections are already present in land.json, not frontages.json.
  // Match only the roadside spans, never the long side fences.
- // Частина 5, 00:28–00:36. Two arched drives with a narrow wicket between them.
+ // Частина 5, 00:28–00:36. The yard gate carries the wicket beside the garage gate.
  const homeCorner=x=>[x,-202.744-(x-456.702)*.045]
  const homeDivider=[[450.909,homeCorner(450.909)[1]],[451.02,-191],[450.83,-179],[451.16,-162.5]]
  const pump=[462.62,-180.48]
@@ -691,18 +691,50 @@ globalThis.KutyHomes=(()=>{
   }
   // Each driveway is a separate gate in both the street data and the scene.
   const main=a[0]===457.21,garage=a[0]===452.32
-  if(main||garage){pier(0);pier(len)}
-  if(open&&(main||garage)){
-   // Two leaves swung back along the sides of the entrance.
-   for(const side of [-1,1]){
-    const x=side<0?.19:len-.19,w=len/2-.19,y=h(x)
-    for(let j=0;j<=12;j++){
-     const z=w*j/12,k=y+1.58+.42*sin(j*PI/24)
-     box(x,z,.016,.012,y+.15,k,black)
-     if(j)bar([x,y+1.58+.42*sin((j-1)*PI/24),z-w/12],[x,k,z],.022,black)
+  if(main||garage){
+   // Only the two outside piers are fixed. Fold the halves by the verge
+   // in driving mode, keeping the wicket rigidly attached to the yard leaf.
+   pier(main?len:0)
+   const l=main?.018:.21,r=main?len-.21:len-.018,m=(l+r)/2
+   const crest=x=>h(x)+1.58+.42*sin(PI*(x-l)/(r-l))
+   function leaf(left,right,inner){
+    const start=v.length
+    for(const k of [.13,.19,.51,1.54])bar([left,h(left)+k,0],[right,h(right)+k,0],.018,black)
+    const n=Math.ceil((right-left)/.147)
+    for(let j=0;j<=n;j++){
+     const x=left+j*(right-left)/n,t=x+(right-left)/n
+     box(x,0,j===0||j===n?.017:.009,.016,h(x)+.12,crest(x),black)
+     if(j<n)bar([x,crest(x),0],[t,crest(t),0],.026,black)
     }
-    for(const k of [.17,.51,1.54])bar([x,y+k,0],[x,y+k,w],.021,black)
+    for(const f of [.22,.41]){
+     const sign=left<m?-1:1,x=m+(r-l)*f*sign
+     vine(x,h(x),sign)
+    }
+    if(inner&&main){
+     const x=-1.19,y=h(x)
+     for(const k of [.145,.51,1.54,1.59])bar([x,y+k,0],[0,h(0)+k,0],.022,black)
+     for(let j=0;j<=8;j++){
+      const u=x*(1-j/8)
+      box(u,0,j===0||j===8?.02:.009,.016,h(u)+.13,h(u)+1.59,black)
+     }
+     vine(-.59,h(-.59),1)
+     for(const k of [.29,1.38])box(.01,-.034,.048,.023,h(0)+k,h(0)+k+.09,steel)
+     box(-1.09,-.05,.089,.025,y+.92,y+.978,steel)
+     box(.63,-.047,.19,.05,h(.63)+.9,h(.63)+1.43,steel)
+     box(.63,-.103,.208,.026,h(.63)+1.36,h(.63)+1.42,black)
+     box(.63,-.109,.12,.014,h(.63)+1.24,h(.63)+1.27,iron)
+    }
+    if(!open)return
+    const sign=main?-1:1,hinge=main?r:l
+    const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
+    for(let i=start;i<v.length;i+=7){
+     const X=v[i]-a[0],Z=v[i+2]-a[1],u=X*dx+Z*dz,d=Z*dx-X*dz
+     const at=pos(hinge+sign*(inner?.135-d:d),inner?sign*(u-m)-(r-l)/2:-sign*(u-hinge))
+     v[i]=at[0];v[i+2]=at[1]
+    }
    }
+   leaf(l,m-.02,main)
+   leaf(m+.02,r,garage)
    return
   }
   if(a[0]===449.539)pier(1.37)
@@ -716,20 +748,7 @@ globalThis.KutyHomes=(()=>{
     box(x,0,j===0||j===n?.027:.009,.016,y(x)+.12,crest(x),black)
     if(j<n)bar([x,crest(x),0],[t,crest(t),0],.026,black)
    }
-   if(garage||main){
-    const m=(l+r)/2
-    for(const s of [-1,1]){
-     box(m+s*.022,0,.018,.023,y(m)+.12,crest(m),black)
-     for(const f of [.22,.41])vine(m+w*f*s,y(m+w*f*s),s)
-    }
-    box(m,-.04,.115,.025,y(m)+.94,y(m)+1,steel)
-   }else vine((l+r)/2,y((l+r)/2),1)
-  }
-  if(main){
-   const y=h(.63)
-   box(.63,-.047,.19,.05,y+.9,y+1.43,steel)
-   box(.63,-.103,.208,.026,y+1.36,y+1.42,black)
-   box(.63,-.109,.12,.014,y+1.24,y+1.27,iron)
+   vine((l+r)/2,y((l+r)/2),1)
   }
  }
  function paveHome(streets,courts){
@@ -742,13 +761,16 @@ globalThis.KutyHomes=(()=>{
    for(let i=0;i<n;i++){
     const row=j=>{
      const t=j/n,a=l+(L-l)*t,b=r+(R-r)*t
-     return [a,a+.235,b-.235,b].map(x=>[x,z+(Z-z)*t])
+     const mid=(a+b)/2
+     return [a,mid-.6,mid+.6,b].map(x=>[x,z+(Z-z)*t])
     }
     const a=row(i),b=row(i+1)
     for(let j=0;j<3;j++)(j===1?field:edge).push(a[j],a[j+1],b[j+1],a[j],b[j+1],b[j])
    }
   }
-  band(-202.63,-201.1,452.32,456.88,452.45,456.76)
+  // The garage apron is concrete across its entire width.
+  const apron=[[452.32,-202.63],[456.88,-202.84],[456.76,-201.1],[452.45,-201.1]]
+  edge.push(apron[0],apron[1],apron[2],apron[0],apron[2],apron[3])
   band(-202.84,-201.1,456.88,461.05,456.76,460.91)
   band(-201.1,-199.3,456.76,460.91,456.72,460.75)
   band(-199.3,-192,456.72,460.75,456.46,460.42)
@@ -761,8 +783,8 @@ globalThis.KutyHomes=(()=>{
   for(const side of [-1,1])courts.pads.push([3,0,yardStrip(
    [[457.84,-189.5],[457.18,-188.25],[456.37,-187.1],[455.88,-186.24],[455.7,-185.45]]
     .map(([x,z])=>[x+.76*side,z,.29]))])
-  drive.splice(0,3,0,0,field)
-  side.splice(0,3,1,0,edge)
+  drive.splice(0,3,6,0,field)
+  side.splice(0,3,7,0,edge)
   if(streets?.aprons)streets.aprons=streets.aprons.filter(([[x,z]])=>x!==457.5||z!==-195.01)
  }
  function filmFence(a,b,v,level,open=false){
@@ -770,10 +792,9 @@ globalThis.KutyHomes=(()=>{
    homeMesh(a,b,v,level)
    return true
   }
-  if([449.539,452.32,456,457.21].includes(a[0])&&b[0]>a[0]&&Math.abs(a[1]-homeCorner(a[0])[1])<.01){
-   if(a[0]===457.21)homeDetails(v,level)
-
-   vineGates(a,b,v,level,open)
+  if([449.539,452.32,456].includes(a[0])&&b[0]>a[0]&&Math.abs(a[1]-homeCorner(a[0])[1])<.01){
+   if(a[0]===456)homeDetails(v,level)
+   vineGates(a[0]===456?homeCorner(457.21):a,b,v,level,open)
    return true
   }
   if(a[0]===437.7&&b[0]===441.7||a[0]===441.7&&b[0]===445.25||a[0]===445.25&&b[0]===449.539){
@@ -3299,9 +3320,9 @@ globalThis.KutyHomes=(()=>{
   const main=streets?.gates?.find(([a])=>a[0]===456.702&&a[1]===-202.744)
   if(main){
    streets.fronts=streets.fronts.filter(([a])=>a[0]!==456.702||a[1]!==-202.744)
-   main.splice(0,2,homeCorner(457.21),homeCorner(461.05))
+   main.splice(0,2,homeCorner(456),homeCorner(461.05))
    streets.gates.push([homeCorner(452.32),homeCorner(456)])
-   streets.fronts.push([homeCorner(449.539),homeCorner(452.32)],[homeCorner(456),homeCorner(457.21)])
+   streets.fronts.push([homeCorner(449.539),homeCorner(452.32)])
    if(land?.fences)land.fences.push(homeDivider)
    paveHome(streets,courts)
   }
