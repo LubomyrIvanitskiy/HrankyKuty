@@ -1413,14 +1413,14 @@ globalThis.KutyHomes=(()=>{
  function stripedAccess(courts){
   if(![6,7].includes(courts?.doors?.[623]))return
   courts.doors[623]=7
-  courts.offsets[623]=.61
+  courts.offsets[623]=.7
   if(courts.mapped)courts.mapped[623]=[[9,.36]]
   const pad=courts.pads?.[courts.footways?.[623]]
   if(!pad)return
   const p=(x,d,w)=>[...stripPos(x,d),w]
   pad[0]=2
-  pad[2]=yardStrip([[273.87,-178.06,1.12],p(1.7,-2.4,1.12),p(-2.196,-2,1.12),p(-2.196,.12,1.12)])
-  pad[2].push(...yardStrip([p(-2.196,-2,1.12),p(-5.544,-.85,1.12),p(-5.544,2.8,1.12)]))
+  pad[2]=yardStrip([[273.87,-178.06,1.12],p(1.7,-2.4,1.12),p(-2.52,-2,1.12),p(-2.52,.12,1.12)])
+  pad[2].push(...yardStrip([p(-2.52,-2,1.12),p(-5.544,-.85,1.12),p(-5.544,2.8,1.12)]))
  }
  function stripedWall({i,at,base,top,bottom,distance,face,solid,link,point,ground,opening,finishOpening,l}){
   const plaster=[.895,.877,.84],dark=[.246,.217,.199],glass=[.253,.277,.286]
@@ -1459,8 +1459,8 @@ globalThis.KutyHomes=(()=>{
     // Raised cheeks and the paired lights visible at 00:36.
     solid(p(x+s*.94,.05),p(x+s*.94,.98),.105,bottom,y+.29,dark)
     solid(p(x+s*.94,.05),p(x+s*.94,1),.13,y+.29,y+.34,stone)
-    band(x+s*.92,.105,.145,z-.28,z+.03,iron)
-    band(x+s*.92,.069,.157,z-.22,z-.04,plaster)
+    band(x+s*.76,.105,.145,z-.28,z+.03,iron)
+    band(x+s*.76,.069,.157,z-.22,z-.04,plaster)
    }
    finishOpening()
   }
@@ -1503,8 +1503,8 @@ globalThis.KutyHomes=(()=>{
    link([...p(-1.8,.18),h(-1.8)],[...p(3.6,.18),h(3.6)],.08,dark)
    for(const [x,d] of [[-1.8,0],[3.6,0],[3.6,.22],[-1.8,0],[3.6,.22],[-1.8,.22]])
     point(p(x,d),h(x),dark,l)
-   sash(.165,.34,base+1.21,1.54,false)
-   entry(.61,false)
+   sash(.245,.72,base+1.21,1.54)
+   entry(.7,false)
   }
   if(i===9){entry(.36,true);sash(.75,.72,base+1.17,1.38)}
   return true

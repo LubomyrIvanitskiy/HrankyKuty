@@ -565,7 +565,7 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
  const access={doors:{623:6},offsets:{623:.5},mapped:{},footways:{623:0},pads:[[3,0,[]]]}
  KutyHomes.align(null,access)
  assert.equal(access.doors[623],7)
- assert.equal(access.offsets[623],.61)
+ assert.equal(access.offsets[623],.7)
  assert.ok(Math.abs(pts[7][1]-pts[8][1])<.2)
  assert.deepEqual(access.mapped[623],[[9,.36]])
  assert.ok(access.pads[0][2].length>0)
@@ -581,7 +581,11 @@ assert.ok(gap(KutyHomes.haiovaPoles.at(-1),turn[1])<2)
    assert.equal(holes.find(h=>h[0]==='door')[1],i===7?access.offsets[623]:access.mapped[623][0][1])
    assert.ok(new Set(steps).size>=3)
    if(i===9)assert.ok(canopy.length>=3)
-   if(i===7)assert.deepEqual(holes.map(h=>h[0]),["window","door"])
+   if(i===7){
+    assert.deepEqual(holes.map(h=>h[0]),["window","door"])
+    assert.ok(holes[0][2]*2>=1.4)
+    assert.ok((holes[1][1]-holes[0][1])*gap(pts[7],pts[8])>holes[0][2]+holes[1][2])
+   }
   }
  }
 }
