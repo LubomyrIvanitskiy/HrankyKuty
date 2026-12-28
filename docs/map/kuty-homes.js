@@ -1597,33 +1597,22 @@ globalThis.KutyHomes=(()=>{
  }
  // Haiova 640. Local x runs left to right as seen from the road.
  const crossFrame=frame([297.7,-180.2],[286.8,-180.5],0)
- const crossWidth=crossFrame.len,crossDepth=15.3,crossRise=3.02,frontRise=2.28,crossPeak=6.48
- function crossPlan(data){
+ const crossWidth=crossFrame.len,crossDepth=15.3,frontRise=2.48,crossPeak=6.48
+ function haiova640Plan(data){
   if(!data.forms[639]||!data.houses?.[639])return
   const pt=(x,d,h=0)=>[...crossFrame.pos(x,d),h/.62]
-  const w=crossWidth,h=crossRise,k=crossPeak
-  const nodes=[pt(w,crossDepth),pt(0,crossDepth),pt(0,0),pt(w,0),
-   pt(k,0,frontRise),pt(k,2.7,frontRise),pt(0,5.7),pt(w,5.7),pt(0,10.5,h),pt(w,10.5,h)]
-  const faces=[2,4,5,2,5,6,4,3,7,4,7,5,6,5,7]
-  // Both porches share their valleys with the transverse roof. Mirror the
-  // street-facing half about the ridge, reversing the winding with it.
-  for(const side of [1,-1]){
-   const row=[side>0?1:6,side>0?0:7,8,9]
-   for(const [x,y,rise] of [[-1.28,0,0],[1.28,0,0],[-1.28,1.99,1.99],[1.28,1.99,1.99],
-    [0,2.57,2.57],[-1.28,0,1.99],[1.28,0,1.99],[0,0,2.57]]){
-    row.push(nodes.length)
-    nodes.push(pt(w/2+x,10.5+side*4.8*(1-y/h),rise))
-   }
-   for(const [a,b,c] of [[2,6,0],[0,6,4],[2,8,6],[2,3,8],[8,3,7],[7,3,1],[7,1,5],
-    [6,8,9],[9,8,11],[8,7,10],[8,10,11]])
-    faces.push(row[a],row[side>0?b:c],row[side>0?c:b])
-  }
+  // Part 2, 00:34. Continue the street gable to the rear. The dark
+  // area in the aerial view does not establish a separate roof volume.
+  const w=crossWidth,d=crossDepth
+  const nodes=[pt(w,d),pt(0,d),pt(0,0),pt(w,0),
+   pt(crossPeak,0,frontRise),pt(crossPeak,d,frontRise)]
+  const faces=[2,4,5,2,5,1,4,3,0,4,0,5]
   data.forms[639]=data.wings[639]=[4,nodes,faces]
   data.houses[639][0]=[3,2,1,0].map(i=>nodes[i].slice(0,2))
   delete data.pitches[639]
  }
- function crossWall({i,at,base,bottom,top,distance,face,point,link,solid,opening,finishOpening,l}){
-  const ivory=[.93,.917,.88],wood=[.176,.143,.135],brick=[.744,.433,.328],tile=[.38,.24,.27]
+ function haiova640Wall({i,at,base,bottom,top,distance,face,point,link,solid,opening,finishOpening,l}){
+  const ivory=[.93,.917,.88],wood=[.176,.143,.135],tile=[.28,.24,.23]
   const p=(x,d)=>at(x/distance,d)
   const panel=(x,r,d,y,k,c)=>face(p(x-r,d),p(x+r,d),y,k,c,l)
   const whole=(d,y,k,c)=>panel(distance/2,distance/2,d,y,k,c)
@@ -1645,32 +1634,9 @@ globalThis.KutyHomes=(()=>{
      point(p(t,d),e+(t===x?h:0),tile,l)
    }
   }
-  const light=i===2||i===1
   whole(.065,bottom,base+.45,stone)
-  whole(.069,base+.45,e,light?ivory:brick)
-  if(!light)for(let j=0;j<17;j++)panel(distance/2,distance/2,.075,base+.49+j*.155,base+.504+j*.155,[.8,.59,.48])
-  if(i===0||i===2){
-   const offset=i===2?-5.7:0,wall=i===2?ivory:brick
-   const q=(x,d)=>p(x,d+offset)
-   const m=distance/2,y=e+.1
-   solid(q(m-1.30,-1),q(m+1.30,-1),1.08,e-.065,y,stone)
-   const back=(x,r,d,a,b,c)=>panel(m+x,r,d+offset,a,b,c)
-   back(0,1.28,-2,y,e+1.99,wall)
-   for(const x of [-.78,0,.78]){
-    const low=x?y+.67:y
-    back(x,.35,-1.96,low,e+1.97,wood)
-    back(x,.30,-1.94,low+.09,e+1.91,[.19,.23,.25])
-   }
-   for(const s of [-1,1]){
-    const x=m+1.28*s
-    face(q(x,-2),q(x,0),y,e+1.99,wall,l)
-    face(q(x,-3.16),q(x,-2),e+1.17,e+1.99,wall,l)
-    link([...q(x,0),y],[...q(x,0),e+1.99],.073,wood)
-   }
-   for(const [x,h] of [[-1.28,1.99],[0,2.57],[1.28,1.99]])point(q(m+x,0),e+h,wall,l)
-   for(let j=0;j<=16;j++)link([...q(m-1.24+.155*j,.04),y],[...q(m-1.24+.155*j,.04),y+.9],.023,iron)
-   back(0,1.31,.08,y+.88,y+.95,wood)
-  }
+  whole(.069,base+.45,e,ivory)
+  if(i===0)gable(0,distance-crossPeak,distance,frontRise,ivory)
   if(i===2){
    gable(0,crossPeak,distance,frontRise,ivory)
    sash(crossPeak,.83,e+.36,1.15,false)
@@ -1682,11 +1648,6 @@ globalThis.KutyHomes=(()=>{
    for(let j=0;j<13;j++)panel(1.46,1.2,.119,base+.19*j,base+.19*j+.178,[.244,.211,.2])
    finishOpening()
    return true
-  }
-  if(i===1||i===3){
-   const x=i===1?4.8:10.5
-   gable(x-4.8,x,x+4.8,crossRise,light?ivory:brick)
-   sash(x,.9,e+.55,1.22,false)
   }
   if(i===3)for(const x of [2.2,5.6,10.8])sash(x,1.24,base+1.12,1.4)
   if(i===0)for(const x of [2.5,7.96])sash(x,1.3,base+1.1,1.46)
@@ -1815,10 +1776,10 @@ globalThis.KutyHomes=(()=>{
  }
  function middleData(data){
   cottagePlans(data)
-  crossPlan(data)
+  haiova640Plan(data)
   barnPlan(data)
   stripedPlan(data)
-  for(const [id,rgb] of [[734,[122,106,99]],[623,[124,111,109]],[639,[117,76,86]],
+  for(const [id,rgb] of [[734,[122,106,99]],[623,[124,111,109]],[639,[86,73,69]],
    [735,[145,123,112]],[326,[76,86,107]],[796,[142,122,116]],
    [902,[164,51,81]],[907,[107,96,91]],[529,[145,140,132]],[280,[105,98,104]]])
    data.roofRGB[id]=rgb
@@ -1826,7 +1787,7 @@ globalThis.KutyHomes=(()=>{
   data.pitches[907]=[0,'gable',1]
   data.localFloors[796]=2
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
-    [639,'Білий фронтон, вузьке й два квадратні вікна. Два верхні ґанки на протилежних схилах. Деталі ґанків, гараж і бічний вхід орієнтовні.'],
+    [639,'Частина 2, 00:34. Білий фронтон з горищним вікном. Двосхилий дах з боку двору показано орієнтовно.'],
     [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
     [326,'Графітовий двосхилий дах. Світлий фронтон з вікном під коником.']])
    data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')
@@ -2010,7 +1971,7 @@ globalThis.KutyHomes=(()=>{
    finishOpening()
    return true
   }
-  if(ctx.index===639)return crossWall(ctx)
+  if(ctx.index===639)return haiova640Wall(ctx)
   if(ctx.index===623)return stripedWall(ctx)
   return westWall(ctx)||yellowWall(ctx)||middleWall(ctx)||eastWall(ctx)
  }
