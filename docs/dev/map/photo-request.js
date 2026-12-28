@@ -98,10 +98,10 @@ function preview(row,key,status,trigger){
  images.forEach((file,i)=>picker.add(new Option(file.name,String(i))))
  if(images.length)picker.value='0'
  const pic=add(frame,'img');pic.hidden=true
- add(frame,'p','Редактор побачить цей запис. Після схвалення його зможуть прочитати всі відвідувачі сайту. Інші ваші записи залишаться у браузері.')
+ add(frame,'p','Редактор може передати копію цього фото й опису через свій Google Диск у ChatGPT для 3D-реконструкції. Публікація на сайті потребує окремого рішення редактора.')
  const label=add(frame,'label','', 'check')
  const consent=add(label,'input');consent.type='checkbox'
- add(label,'span','Маю згоду на публікацію цих даних і фото.')
+ add(label,'span','Маю дозвіл на передачу цих матеріалів у ChatGPT для реконструкції та на публікацію після схвалення.')
  const msg=add(frame,'p');msg.setAttribute('role','status')
  const submit=button(frame,'Надіслати редактору',send,'mint')
  let image,version=0,busy=false
