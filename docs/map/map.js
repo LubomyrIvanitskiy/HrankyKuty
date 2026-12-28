@@ -3016,7 +3016,7 @@ function detailBlock(items,driveIn=false){
     KutyHomes.stableYard(v,level)
     continue
    }
-   if(item.gate&&a[0]===452.32&&b[0]===456&&!houseEdit(932)){
+   if(item.gate&&a[0]===452.32&&!houseEdit(932)){
     // The blue garage doors share the street gate's open/closed state.
     const f=village.forms[932][1],base=level(lerp(f[0],f[1],.5))
     for(const sign of [-1,1]){

@@ -596,6 +596,7 @@ globalThis.KutyHomes=(()=>{
  // A few sections are already present in land.json, not frontages.json.
  // Match only the roadside spans, never the long side fences.
  // Частина 5, 00:28–00:36. The yard gate carries the wicket beside the garage gate.
+ const homePier=456.6
  const homeCorner=x=>[x,-202.744-(x-456.702)*.045]
  const homeDivider=[[450.909,homeCorner(450.909)[1]],[451.02,-191],[450.83,-179],[451.16,-162.5]]
  const pump=[462.62,-180.48]
@@ -690,51 +691,66 @@ globalThis.KutyHomes=(()=>{
    }
   }
   // Each driveway is a separate gate in both the street data and the scene.
-  const main=a[0]===457.21,garage=a[0]===452.32
+  const main=a[0]===homePier,garage=a[0]===452.32
   if(main||garage){
-   // Only the two outside piers are fixed. Fold the halves by the verge
-   // in driving mode, keeping the wicket rigidly attached to the yard leaf.
-   pier(main?len:0)
-   const l=main?.018:.21,r=main?len-.21:len-.018,m=(l+r)/2
-   const crest=x=>h(x)+1.58+.42*sin(PI*(x-l)/(r-l))
-   function leaf(left,right,inner){
+   // Part 5, 00:29–34. Both gates hinge at the shared stone pier.
+   pier(0)
+   if(main)pier(len)
+   const l=.22,r=len-.22,m=len/2
+   const crest=x=>h(x)+1.58+.45*sin(PI*(x-l)/(r-l)*(main?1:2))**2
+   function leaf(left,right,sign){
     const start=v.length
-    for(const k of [.13,.19,.51,1.54])bar([left,h(left)+k,0],[right,h(right)+k,0],.018,black)
-    const n=Math.ceil((right-left)/.147)
+    for(const k of [.13,.51,1.54])bar([left,h(left)+k,0],[right,h(right)+k,0],.016,black)
+    const n=Math.ceil((right-left)/.163)
     for(let j=0;j<=n;j++){
      const x=left+j*(right-left)/n,t=x+(right-left)/n
-     box(x,0,j===0||j===n?.017:.009,.016,h(x)+.12,crest(x),black)
-     if(j<n)bar([x,crest(x),0],[t,crest(t),0],.026,black)
+     box(x,0,j===0||j===n?.019:.008,.016,h(x)+.12,crest(x),black)
+     if(j<n)bar([x,crest(x),0],[t,crest(t),0],.023,black)
     }
-    for(const f of [.22,.41]){
-     const sign=left<m?-1:1,x=m+(r-l)*f*sign
-     vine(x,h(x),sign)
-    }
-    if(inner&&main){
-     const x=-1.19,y=h(x)
-     for(const k of [.145,.51,1.54,1.59])bar([x,y+k,0],[0,h(0)+k,0],.022,black)
-     for(let j=0;j<=8;j++){
-      const u=x*(1-j/8)
-      box(u,0,j===0||j===8?.02:.009,.016,h(u)+.13,h(u)+1.59,black)
+    vine((left+right)/2,h((left+right)/2),sign)
+    if(main&&sign===1){
+     const x=m-.89
+     box(x,-.047,.17,.05,h(x)+.9,h(x)+1.32,steel)
+     box(x,-.103,.19,.026,h(x)+1.29,h(x)+1.34,black)
+     box(x,-.109,.12,.014,h(x)+1.2,h(x)+1.23,iron)
+     // Wicket frame and embossed panel travel with the left yard leaf.
+     const y=h(m)
+     for(const side of [-1,1]){
+      const u=m+side*.51
+      box(u,0,.021,.025,h(u)+.12,crest(u),black)
      }
-     vine(-.59,h(-.59),1)
-     for(const k of [.29,1.38])box(.01,-.034,.048,.023,h(0)+k,h(0)+k+.09,steel)
-     box(-1.09,-.05,.089,.025,y+.92,y+.978,steel)
-     box(.63,-.047,.19,.05,h(.63)+.9,h(.63)+1.43,steel)
-     box(.63,-.103,.208,.026,h(.63)+1.36,h(.63)+1.42,black)
-     box(.63,-.109,.12,.014,h(.63)+1.24,h(.63)+1.27,iron)
+     for(const k of [.13,.26,1.36,1.54])
+      bar([m-.51,h(m-.51)+k,0],[m+.51,h(m+.51)+k,0],.017,black)
+     for(let j=-2;j<=2;j++){
+      const u=m+j*.17
+      box(u,0,.008,.014,h(u)+.13,crest(u),black)
+     }
+     for(let j=-6;j<6;j++){
+      const u=m+j*.085
+      bar([u,crest(u),0],[u+.085,crest(u+.085),0],.023,black)
+     }
+     box(m,0,.208,.018,y+.27,y+1.35,[.195,.192,.211])
+     const silver=[.68,.67,.64]
+     for(let j=0;j<9;j++){
+      const u=m-.108+j*.025,k=y+.34+j*.1,s=j%2?1:-1
+      bar([u,k,-.032],[u+.025,k+.1,-.032],.009,silver)
+      quad([u,k,-.034],[u+.035*s,k+.066,-.04],[u+.111*s,k+.093,-.035],[u+.07*s,k+.023,-.04],silver)
+     }
+     for(const k of [.29,1.38])box(m-.53,-.034,.048,.023,h(m-.53)+k,h(m-.53)+k+.09,steel)
+     box(m+.42,-.05,.089,.025,y+.92,y+.978,steel)
     }
     if(!open)return
-    const sign=main?-1:1,hinge=main?r:l
-    const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
+    // Swing toward the verge to clear the garage immediately behind the gates.
+    const hinge=sign===1?l:r,dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len
     for(let i=start;i<v.length;i+=7){
      const X=v[i]-a[0],Z=v[i+2]-a[1],u=X*dx+Z*dz,d=Z*dx-X*dz
-     const at=pos(hinge+sign*(inner?.135-d:d),inner?sign*(u-m)-(r-l)/2:-sign*(u-hinge))
+     const at=pos(hinge+sign*d,-sign*(u-hinge))
      v[i]=at[0];v[i+2]=at[1]
     }
    }
-   leaf(l,m-.02,main)
-   leaf(m+.02,r,garage)
+   const gap=main?.56:.021
+   leaf(l,m-gap,1)
+   leaf(m+gap,r,-1)
    return
   }
   if(a[0]===449.539)pier(1.37)
@@ -762,7 +778,7 @@ globalThis.KutyHomes=(()=>{
     const row=j=>{
      const t=j/n,a=l+(L-l)*t,b=r+(R-r)*t
      const mid=(a+b)/2
-     return [a,mid-.6,mid+.6,b].map(x=>[x,z+(Z-z)*t])
+     return [a,mid-1.1,mid+1.1,b].map(x=>[x,z+(Z-z)*t])
     }
     const a=row(i),b=row(i+1)
     for(let j=0;j<3;j++)(j===1?field:edge).push(a[j],a[j+1],b[j+1],a[j],b[j+1],b[j])
@@ -792,9 +808,9 @@ globalThis.KutyHomes=(()=>{
    homeMesh(a,b,v,level)
    return true
   }
-  if([449.539,452.32,456].includes(a[0])&&b[0]>a[0]&&Math.abs(a[1]-homeCorner(a[0])[1])<.01){
-   if(a[0]===456)homeDetails(v,level)
-   vineGates(a[0]===456?homeCorner(457.21):a,b,v,level,open)
+  if([449.539,452.32,homePier].includes(a[0])&&b[0]>a[0]&&Math.abs(a[1]-homeCorner(a[0])[1])<.01){
+   if(a[0]===homePier)homeDetails(v,level)
+   vineGates(a,b,v,level,open)
    return true
   }
   if(a[0]===437.7&&b[0]===441.7||a[0]===441.7&&b[0]===445.25||a[0]===445.25&&b[0]===449.539){
@@ -3320,8 +3336,8 @@ globalThis.KutyHomes=(()=>{
   const main=streets?.gates?.find(([a])=>a[0]===456.702&&a[1]===-202.744)
   if(main){
    streets.fronts=streets.fronts.filter(([a])=>a[0]!==456.702||a[1]!==-202.744)
-   main.splice(0,2,homeCorner(456),homeCorner(461.05))
-   streets.gates.push([homeCorner(452.32),homeCorner(456)])
+   main.splice(0,2,homeCorner(homePier),homeCorner(461.05))
+   streets.gates.push([homeCorner(452.32),homeCorner(homePier)])
    streets.fronts.push([homeCorner(449.539),homeCorner(452.32)])
    if(land?.fences)land.fences.push(homeDivider)
    paveHome(streets,courts)
