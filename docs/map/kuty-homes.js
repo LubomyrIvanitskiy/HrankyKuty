@@ -393,7 +393,7 @@ globalThis.KutyHomes=(()=>{
  // Частина 2, 00:00–00:59. Match the existing frontage endpoints.
  // Coordinates for the obscured transitions are approximate.
  const filmRuns=new WeakMap()
- const rightWindow327=.716,sideDoor327=.116
+ const rightWindow327=.716
  function filmAlign(streets,courts){
   const gate=x=>streets.gates.find(([a])=>a[0]===x)
   if(!gate(222)||!gate(268.427))return
@@ -472,9 +472,7 @@ globalThis.KutyHomes=(()=>{
    if(path){
     courts.doors[326]=3
     courts.offsets[326]=rightWindow327
-    if(courts.mapped)courts.mapped[326]=[[2,sideDoor327]]
-    path[2]=yardStrip([[...onLine(318.03),3.64],[318.5,-170.45,3.38],[316.03,-169.48,1.33],
-     [315.66,-167.75,1.18],[315.04,-157.64,1.18],[316.43,-157.56,1.18]],[pier,left])
+    path[2]=yardStrip([[...onLine(318.03),3.64],[318.5,-170.45,3.38]],[pier,left])
     path[2].push(...yardStrip([[...onLine(320.45),1.2],[321,-172.4,1.15],[323.76,-170.22,1.15],[323.65,-168.58,1.15]],[right,pier]))
    }
   }
@@ -1913,7 +1911,7 @@ globalThis.KutyHomes=(()=>{
   for(const [id,description] of [[734,'Темний дерев’яний фронтон з боку лугу.'],
     [639,'Частина 2, 00:34–00:44. У торці заглиблений вхід і два вікна, вище горищне вікно. З боку дороги лише вікна з жалюзі. Два трикутні виступи на схилах даху з відступом від карнизів. Висоти й ширину показано орієнтовно.'],
     [796,'Білий верх над високим темним цоколем. Нижні прорізи відтворено приблизно.'],
-    [326,'Частина 2, 00:51. Світла хата з цокольним приміщенням під житловим поверхом і графітовим дахом. Два вікна до дороги, темна брама та світлі стовпи. Вхід під дашком під правим вікном (00:53), бічний вхід біля дальнього кута та невидимі з дороги стіни показано орієнтовно.']])
+    [326,'Частина 2, 00:51. Світла хата з цокольним приміщенням під житловим поверхом і графітовим дахом. Два вікна до дороги, темна брама та світлі стовпи. На кадрі 00:53 під правим вікном видно дашок. Місце входу під ним і вигляд прихованих стін відтворено приблизно.']])
    data.observations[id]=[data.observations[id],'Панорама Гайової · '+description].filter(Boolean).join(' • ')
  }
  function middleWall({index,i,at,base,top,bottom,distance,face,point,opening,finishOpening,l,solid}){
@@ -1976,7 +1974,7 @@ globalThis.KutyHomes=(()=>{
    }
    if(i===3){
     for(const t of [.247,rightWindow327])sash(t,1.64,sill,1.59)
-    // 00:53. The gate obscures the door below the shallow canopy.
+    // 00:53. The canopy is visible, the doorway beneath it is inferred.
     const t=rightWindow327,x=t*distance
     opening('door',t,.5,base+.32,base+2.45)
     panel(x,.57,base+.3,base+2.52,.108,trim)
@@ -2000,13 +1998,6 @@ globalThis.KutyHomes=(()=>{
    }else if(i===2){
     sash(.194,1.22,sill+.08,1.31)
     sash(.463,1.22,sill+.08,1.31)
-    const t=sideDoor327,x=t*distance
-    opening('door',t,.5,base+.65,base+2.83)
-    panel(x,.574,base+.62,base+2.9,.096,trim)
-    panel(x,.5,base+.65,base+2.83,.118,slate)
-    panel(x,.34,base+1.65,base+2.69,.13,glass)
-    for(let j=0;j<4;j++)solid(at(t-.061,.21+.3*j),at(t+.061,.21+.3*j),.16,bottom,base+.65-.163*j,stone)
-    finishOpening()
    }else for(const t of [.29,.71])sash(t,1.35,sill,1.41)
    return true
   }
