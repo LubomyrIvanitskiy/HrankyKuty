@@ -1301,6 +1301,13 @@ float blocked(vec2 uv,float depth){
  vec2 rg=texture2D(shadeMap,uv).rg;
  return step(dot(rg,vec2(1.,1./255.)),depth);
 }
+// Compare packed depth at texel centres, then interpolate visibility, not depth.
+vec3 shadowWeights(float f,float softness){
+ float r=.5;
+ vec2 outer=max(vec2(0.),r+vec2(-f,f));
+ outer=outer*outer/(4.*r);
+ return mix(vec3(outer.x,1.-outer.x-outer.y,outer.y),vec3(.33333333),.35*(softness-1.)*(1.-4.*f*f));
+}
 float sunlight(){
  if(shaded<=0.||objects>2.5)return 1.;
  vec3 p=ray+sunOrigin;
@@ -1309,17 +1316,44 @@ float sunlight(){
  float z=dot(p,lightDir);
  if(edge>=1.||abs(z)>=250.)return 1.;
  float texel=sunParams.x*2.*sunParams.y;
+ vec2 uv=.5+.5*xy;
  float bias=texel*.65+.025;
+ float nearBias=bias;
+ vec2 gradient=vec2(0.);
+ float nearWeight=objects>1.5?1.-smoothstep(1024.,1600.,dot(ray,ray)):0.;
+ bool closeWall=nearWeight>0.;
 #ifdef HAS_DERIVATIVES
  vec3 n=cross(dFdx(ray),dFdy(ray));
- float slope=abs(dot(n,lightDir))*inversesqrt(max(1.e-18,dot(n,n)));
+ float facing=dot(n,lightDir);
+ float slope=abs(facing)*inversesqrt(max(1.e-18,dot(n,n)));
  bias+=texel*min(3.,1.15*(1.-slope)/max(slope,.18));
+ nearBias=bias;
+ // Project the receiver plane to each sample to avoid self-shadow on oblique walls.
+ if(closeWall&&slope>.16&&abs(facing)>1.e-12){
+  gradient=vec2(dot(n,sunRight),dot(n,sunVertical))*(texel/512.)/facing;
+  nearBias=.018+.14*texel;
+ }
 #endif
- float depth=.5-(z+bias)/512.;
- vec2 uv=.5+.5*xy;
- vec2 d=vec2(sunParams.y*sunParams.z,0.);
- float shade=blocked(uv+d.xy,depth)+blocked(uv-d.xy,depth)+blocked(uv+d.yx,depth)+blocked(uv-d.yx,depth);
- return 1.-shaded*.25*shade*(1.-smoothstep(.78,1.,edge));
+ float depth=.5-(z+nearBias)/512.;
+ float shade=0.;
+ if(closeWall){
+  vec2 grid=uv/sunParams.y;
+  vec2 f=fract(grid)-.5;
+  vec2 centre=uv-f*sunParams.y;
+  float width=clamp(sunParams.z+.35,1.,1.5);
+  vec3 wx=shadowWeights(f.x,width),wy=shadowWeights(f.y,width);
+  for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+   vec2 offset=vec2(float(i)-1.,float(j)-1.);
+   shade+=wx[i]*wy[j]*blocked(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
+  }
+ }
+ if(nearWeight<1.){
+  depth=.5-(z+bias)/512.;
+  vec2 d=vec2(sunParams.y*sunParams.z,0.);
+  float farShade=.25*(blocked(uv+d.xy,depth)+blocked(uv-d.xy,depth)+blocked(uv+d.yx,depth)+blocked(uv-d.yx,depth));
+  shade=mix(farShade,shade,nearWeight);
+ }
+ return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
 }
 
 uniform vec4 vehiclePos,vehicleDir;
