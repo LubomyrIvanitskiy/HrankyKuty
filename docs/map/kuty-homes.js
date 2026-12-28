@@ -842,7 +842,26 @@ globalThis.KutyHomes=(()=>{
   band(-201.1,-199.3,456.76,460.91,456.72,460.75)
   band(-199.3,-192,456.72,460.75,456.46,460.42)
   band(-192,-189.5,456.46,460.42,456.38,460.4)
-  courts.pads.push([2,0,yardStrip([[459.33,-189.5,1.13],[458.77,-185.6,1.13],[459.3,-182,1.13],[460.35,-179.55,1.13],[461.12,-178.67,1.13],[461.64,-178,1.13]])])
+  // Join the path under the grape arbor to the drive and the privy.
+  // Reuse edge vertices at both junctions to avoid overlapping surfaces.
+  const cellar=yardStrip([[459.33,-189.5,1.13],[458.77,-185.6,1.13],[459.3,-182,1.13],
+   [460.35,-179.55,1.13],[461.12,-178.67,1.13],[461.64,-178,1.13]])
+  const fork=yardStrip([[466.765,-180.2,1.53],[466.765,-181,1.16],[466.84,-181.92,1.45]],
+   [[466,-180.2],[467.53,-180.2]])
+  const left=fork.at(-3),right=fork.at(-1),split=[466.65,-182.76]
+  fork.push(left,right,split)
+  const towardGate=yardStrip([[466.38,-182.34,1.08],[465.48,-183.47,1.06],
+   [464.04,-184.57,1.05],[462.31,-185.77,1.05],[460.82,-186.95,1.05],
+   [459.68,-188.04,1.05]],[left,split])
+  const towardPrivy=yardStrip([[467.1,-182.34,.91],[467.19,-183.5,.88],
+   [467.32,-186.4,.86],[467.37,-189,.86],[467.39,-194.8,.86],
+   [privy[0],privy[1]+1.71,.96]],[split,right])
+  // YardStrip stores each quad as a,b,c,c,b,d. Meet the east edge
+  // of the cellar walk along one full segment.
+  const end=towardGate.length
+  towardGate[end-4]=towardGate[end-3]=cellar[9]
+  towardGate[end-1]=cellar[3]
+  courts.pads.push([2,0,cellar],[2,0,fork],[2,0,towardGate],[2,0,towardPrivy])
   for(const [x,w] of [[454.16,3.68],[459.13,3.84]]){
    courts.pads.push([3,0,yardStrip([[x,-206,w],[x,homeCorner(x)[1],w]])])
   }

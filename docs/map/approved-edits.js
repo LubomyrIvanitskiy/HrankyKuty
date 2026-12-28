@@ -51,7 +51,7 @@ edits.set(JSON.stringify(['892','W3vDWcSuzHKoUvl2R5GA','2026-12-28T16:29:57.734Z
 
 // №401. Keep the owner's yard door and both windows. The hatch faces the
 // strip of ground between the street gable and the sheet-metal fence.
-edits.set(JSON.stringify(['400','qPnsCJJcAPwtl5NMQdjS','2026-12-28T16:41:06.595Z']),plan=>{
+function addHenRun(plan,windowIndex){
   // This approval includes four frontage bays in the house mesh. Rotate
   // around the gate pier onto the road tangent, keeping each cap level.
   const fence=plan.parts[0].points
@@ -76,7 +76,7 @@ edits.set(JSON.stringify(['400','qPnsCJJcAPwtl5NMQdjS','2026-12-28T16:41:06.595Z
   }
   const part=HouseGeometry.surface('Дерев’яний трап для курей')
   const add=HouseGeometry.builder(part)
-  const windowPart=plan.parts[4]
+  const windowPart=plan.parts[windowIndex]
   const {origin,x:axis,n}=windowPart.mount
   const p=(x,d,y)=>[origin[0]+axis[0]*x+n[0]*d,origin[1]+axis[1]*x+n[1]*d,y]
   function board(x,X,d,D,y,Y,t,color){
@@ -100,4 +100,6 @@ edits.set(JSON.stringify(['400','qPnsCJJcAPwtl5NMQdjS','2026-12-28T16:41:06.595Z
     for(const x of [-.185,.185])board(x-.009,x+.009,d-.009,d+.009,h(d)+.047,h(d)+.047,.018,'#393531')
   }
   plan.parts.push(part)
-})
+}
+edits.set(JSON.stringify(['400','qPnsCJJcAPwtl5NMQdjS','2026-12-28T16:41:06.595Z']),plan=>addHenRun(plan,4))
+edits.set(JSON.stringify(['400','Jlqjuqfh6eIZ81hHpfnW','2026-12-28T16:54:10.703Z']),plan=>addHenRun(plan,3))
