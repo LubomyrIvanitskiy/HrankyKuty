@@ -1320,6 +1320,7 @@ void main(){
      if((color.a>2.5&&color.a<3.5)||objects>2.5)cover=0.;
      if(roof)cover=top*smoothstep(.07,.42,drift+.16*top);
     }
+    if(objects==2.375)cover=0.;
     float lit=smoothstep(.1,.54,value);
     if(roof)lit=.39+.61*max(0.,dot(snowNormal,lightDir));
     vec3 snow=mix(vec3(.45,.56,.70),vec3(.95,.96,.96),lit)*(.91+.15*drift);
@@ -10700,6 +10701,7 @@ function loop(now){
  if(!leafless&&clearance<34)drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
+ sled?.draw()
  }
  const index=floor(eraTime/100),fraction=eraTime%100/100
  const first=scan3.enabled?0:sceneYear(index),second=scan3.enabled?0:sceneYear(index+1)
@@ -11086,6 +11088,7 @@ function solid(x,z){
  return false
 }
 function leaveStreet(){
+ sled?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
  stopStreet();strolling=false;stickPad.hidden=true
  document.body.classList.remove('onFoot')
@@ -11140,6 +11143,7 @@ stickPad.onpointerup=stickPad.onlostpointercapture=stickPad.onpointercancel=clea
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','wheel','gesturestart','gesturechange']){
  view.addEventListener(type,e=>{
   if(!strolling)return
+  if(sled?.riding){e.stopImmediatePropagation();return}
   e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()
   if(type==='pointerdown'&&lookId===null){
    lookId=e.pointerId;turnX=e.clientX;turnY=e.clientY;view.setPointerCapture(lookId)
@@ -11280,10 +11284,28 @@ function drawPeople(){
 }
 
 let flightTime=0,flightClock=performance.now(),sceneShown=false
+const sled=globalThis.SchoolSled?.mount({
+ active:()=>climate.enabled&&climate.season===3&&eraTime===today&&!scan3.enabled,
+ walking:()=>strolling,free:()=>!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open,
+ here:()=>[X-hx,Z-hz],lens:()=>cardLens,calm:()=>calmMotion.matches,
+ reset:()=>{stopStreet();stepClock=performance.now()},
+ ground:(x,z)=>max(surface(hx+x,hz+z),height(hx+x,hz+z,true)+.15),
+ camera:(x,y,z,a,t)=>{X=hx+x;Y=y;Z=hz+z;bearing=a;tilt=t;levelCamera();prev=''},
+ buffer:v=>({b:buf(v),n:v.length/7}),drop:o=>freeBuffer(o.b),
+ update:(o,v)=>{
+  if(!o)return {b:engine.createDynamicVertexBuffer(v),n:v.length/7}
+  engine.updateDynamicVertexBuffer(o.b,v);return o
+ },
+ paint:o=>{
+  bind(o.b);fx.setFloat(objects,2.375);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
+  triangles(0,o.n);fx.setFloat(objects,0)
+ }
+})
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
  if(stoneDialog.open||!sceneShown&&(aerial||houseView()||window.location.hash==='#building-church'||window.location.hash==='#grp'))return
  if(walk?.car)return
+ if(sled?.frame())return
  if(strolling){stepOnFoot();return}
  if(journey){stepJourney();return}
  if(glide){stepGlide();return}

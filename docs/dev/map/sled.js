@@ -1,0 +1,278 @@
+// Distances in metres, time in seconds. The slope follows Shkilna (road 15).
+globalThis.SchoolSled=(()=>{
+ const {min,max,hypot,cos,sin,atan2,abs,exp,PI}=Math
+ const clip=(v,a,b)=>min(b,max(a,v))
+ const end=107,turn=53,ax=-110.1,az=-111.1
+ const a0=atan2(52.9,63.7),a1=atan2(60.1,89.8)
+ function path(s,l=0){
+  // Round the street's change of heading over twelve metres.
+  const t=clip((s-turn+6)/12,0,1),u=s-turn,v=u>6?u:6*t*t
+  const a=a0+(a1-a0)*t
+  return {x:ax+(u-v)*sin(a0)+v*sin(a1)+l*cos(a),
+          z:az+(u-v)*cos(a0)+v*cos(a1)-l*sin(a),a}
+ }
+ function snow(s,l){
+  const pile=(at,side,w,d)=>exp(-(((s-at)/d)**2+((l-side)/w)**2))
+  return .012*sin(2.7*s+.7*l)+.008*cos(5*s-1.3*l)+.009*sin(1.31*s+2*l)
+   +.09*pile(28,.2,1.7,1.45)+.14*pile(51,.1,1.5,1.5)
+   +.46*pile(64,1.48,.61,1.1)+.38*pile(77,-1.46,.66,1.24)
+   +.08*max(0,abs(l)-1.25)**2
+ }
+ function course(ground){
+  // Cache the snow surface once. The runners sample the same grid as the mesh.
+  const start=-4,ds=.25,dl=.25,N=21,rows=(end+8)/ds+1
+  const data=new Float32Array(rows*N)
+  for(let j=0;j<rows;j++)for(let i=0;i<N;i++){
+   const s=start+j*ds,l=i*dl-2.5,p=path(s,l)
+   data[j*N+i]=ground(p.x,p.z)+.09+snow(s,l)
+  }
+  function h(s,l){
+   const x=clip((l+2.5)/dl,0,N-1.001),y=clip((s-start)/ds,0,rows-1.001)
+   const i=x|0,j=y|0,u=x-i,v=y-j,k=j*N+i
+   return (data[k]*(1-u)+data[k+1]*u)*(1-v)+(data[k+N]*(1-u)+data[k+N+1]*u)*v
+  }
+  function pose(s,l){
+   const fl=h(s+.48,l-.26),fr=h(s+.48,l+.26),rl=h(s-.48,l-.26),rr=h(s-.48,l+.26)
+   return {y:(fl+fr+rl+rr)/4,pitch:atan2(fl+fr-rl-rr,1.92),roll:atan2(fr+rr-fl-rl,1.04)}
+  }
+  function spawn(){
+   return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,air:0,
+    shake:0,clock:0,time:0,fall:0,done:'',peak:0,steer:0}
+  }
+  function step(c,dt,input){
+   if(c.done)return
+   c.time+=dt
+   const steer=clip(input.steer||0,-1,1)
+   c.steer+=(steer-c.steer)*(1-exp(-dt*7))
+   const old=pose(c.s,c.l)
+   const friction=.024+(abs(c.l)>1.58?.045:0)
+   const slope=atan2(h(c.s+1,c.l)-h(c.s-1,c.l),2)
+   const grounded=!c.air
+   if(grounded){
+    const drag=9.81*friction*cos(slope)+.004*c.v*c.v+(input.brake?5.6:0)
+    c.v=max(0,c.v+dt*(-9.81*sin(slope)-drag))
+    const push=4*c.steer-2.7*c.side-.46*c.l-1.5*sin(old.roll)
+    c.side+=dt*push
+   }
+   // Fresh deep snow in the runout arrests the sled before the junction.
+   if(c.s>end-13)c.v=max(0,c.v-dt*(c.s-end+13)*1.1)
+   c.peak=max(c.peak,c.v)
+   c.s+=dt*c.v*cos(slope);c.l+=dt*c.side
+   if(abs(c.l)>1.68){c.l=Math.sign(c.l)*1.68;c.side*=-.25;c.v*=exp(-dt*.035)}
+   const p=pose(c.s,c.l),up=(p.y-old.y)/dt
+   c.shake*=exp(-dt*11)
+   c.vy-=9.81*dt;c.y+=dt*c.vy
+   if(c.y<=p.y){
+    const impulse=max(0,up-c.vy)
+    c.shake=min(1,c.shake+.22*max(0,impulse-.16))
+    c.y=p.y;c.vy=up;c.air=0
+    const twist=(p.roll-old.roll)/dt
+    c.spin+=(p.roll-c.bank)*dt*112-c.spin*dt*13+twist*dt*8
+    if(abs(p.roll)>.32&&c.v>5)c.spin+=dt*impulse*twist*1.6
+    c.pitch+=(p.pitch-c.pitch)*(1-exp(-dt*21))
+    if(!c.fall&&(abs(c.bank)>.75||abs(c.spin)>6.5||abs(p.roll)>.48&&c.v>6)){
+     c.fall=Math.sign(c.spin||p.roll||1)
+    }
+   }else{
+    c.air+=dt
+    // In flight there is no restoring torque from the snow. A loaded
+    // outside runner can leave the centre of mass beyond the rail.
+    if(!c.fall&&c.v>6&&abs(c.bank)>.36&&c.spin*c.bank>0)c.fall=Math.sign(c.bank)
+    c.pitch=max(-.58,c.pitch-.65*dt)
+   }
+   if(c.fall){
+    c.v*=exp(-3.2*dt);c.side*=exp(-dt*6)
+    c.bank+=c.fall*dt*6.8
+    if(abs(c.bank)>=PI){c.bank=Math.sign(c.bank)*PI;c.done='Перекинулися'}
+   }else{
+    c.bank+=c.spin*dt
+    if(c.v<.08||c.s>=end)c.done=c.s>end-14?'Фініш':'Зупинка'
+   }
+  }
+  function advance(c,dt,input={}){
+   c.clock+=clip(dt,0,.15)
+   while(c.clock>=1/120){step(c,1/120,input);c.clock-=1/120}
+  }
+  return {path,h,spawn,advance,pose}
+ }
+ function trail(m){
+  const v=[]
+  function point(s,l){
+   const {x,z}=path(s,l),edge=abs(l)===2.5||s===-4||s===end+4
+   const light=clip(.94+.55*(m.h(s+.25,l)-m.h(s-.25,l))+.37*(m.h(s,l+.25)-m.h(s,l-.25))
+    -.11*(abs(l)===.25)-.14*(abs(l)===2.25),.54,1)
+   return [x,m.h(s,l)-(edge?.65:0),z,.87*light,.95*light,light,1]
+  }
+  let row
+  for(let s=-4;s<=end+4;s+=.25){
+   const next=Array.from({length:21},(_,i)=>point(s,i/4-2.5))
+   if(row)for(let i=0;i<20;i++)v.push(...row[i],...next[i],...next[i+1],...row[i],...next[i+1],...row[i+1])
+   row=next
+  }
+  return new Float32Array(v)
+ }
+ function model(c,rider){
+  const v=[],p=path(c.s,c.l),a=p.a+.09*c.steer,b=c.bank,t=c.pitch
+  const red=[.84,.105,.065],gold=[1,.59,.12],blue=[.055,.36,.43],dark=[.105,.14,.2],cream=[1,.88,.67]
+  function at(x,y,z){
+   const u=x*cos(b)-y*sin(b),w=x*sin(b)+y*cos(b),f=z*cos(t)-w*sin(t)
+   return [p.x+u*cos(a)+f*sin(a),c.y+.026+.61*(1-cos(b))+w*cos(t)+z*sin(t),p.z-u*sin(a)+f*cos(a)]
+  }
+  function quad(A,B,C,D,col,k=1){
+   const r=col[0]*k,g=col[1]*k,b=col[2]*k
+   for(const q of [A,B,C,A,C,D])v.push(...q,r,g,b,1)
+  }
+  function rod(A,B,r,col){PeriodLand.timber(v,at(...A),at(...B),r,r,col)}
+  function oval(x,y,z,w,h,d,col){
+   const q=(i,j)=>at(x+w*sin(i*PI/5)*cos(j*PI/5),y-h*cos(i*PI/5),z+d*sin(i*PI/5)*sin(j*PI/5))
+   for(let i=0;i<5;i++)for(let j=0;j<10;j++)
+    quad(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j+1),col,.84-.18*cos((i+.5)*PI/5)+.07*sin(j*PI/5))
+  }
+  for(const x of [-.26,.26]){
+   rod([x,0,-.71],[x,0,.5],.025,red)
+   for(let i=0;i<6;i++){
+    const bend=j=>[x,.185*(1-cos(j*.4)),.5+.185*sin(j*.4)]
+    rod(bend(i),bend(i+1),.024,red)
+   }
+   for(const z of [-.46,.31])rod([x,0,z],[x*.86,.265,z],.021,red)
+   rod([x,.32,.62],[0,.28,.24],.009,cream)
+  }
+  for(const z of [-.46,.31,.61])rod([-.26,.245,z],[.26,.245,z],.022,red)
+  for(let i=-2;i<=2;i++){
+   const x=i*.1,Q=(u,y,z)=>at(x+u,y,z),col=i%2?[.79,.39,.115]:[.99,.68,.285]
+   for(const sign of [-1,1]){
+    const u=sign*.045,z=sign*.55
+    quad(Q(u,.27,-.55),Q(u,.31,-.55),Q(u,.31,.55),Q(u,.27,.55),col,.7)
+    quad(Q(-.045,.27,z),Q(-.045,.31,z),Q(.045,.31,z),Q(.045,.27,z),col,.62)
+    const y=sign>0?.31:.27
+    quad(Q(-.045,y,-.55),Q(-.045,y,.55),Q(.045,y,.55),Q(.045,y,-.55),col)
+   }
+  }
+  if(rider){
+   const u=c.steer*.095,y=.71-.04*c.shake
+   for(const k of [-1,1]){
+    const x=k*.17
+    rod([x,.41,-.16],[x,.59,.27],.081,dark)
+    rod([x,.59,.27],[x,.26,.48],.07,dark)
+    oval(x,.225,.55,.081,.086,.16,[.2,.12,.09])
+    rod([u+x,y+.13,-.1],[x*1.61,.63,-.15],.079,blue)
+    rod([x*1.61,.63,-.15],[x*1.6,.4,.03],.068,blue)
+    oval(x*1.6,.38,.03,.08,.09,.08,red)
+   }
+   oval(u*.5,y-.06,-.14,.255,.34,.21,blue)
+   oval(u,y+.355,-.075,.162,.195,.163,[.84,.57,.39])
+   oval(u,y+.21,-.12,.216,.089,.202,gold)
+   rod([u,y+.2,-.26],[u-.13,y+.09+.045*sin(c.time*13),-.59],.041,gold)
+   oval(u,y+.46,-.095,.185,.151,.183,red)
+   oval(u,y+.394,-.095,.195,.056,.195,cream)
+   oval(u,y+.62,-.095,.068,.068,.068,cream)
+  }
+  return new Float32Array(v)
+ }
+ function mount(api){
+  const root=document.createElement('div'),style=document.createElement('style')
+  root.id='sledUI'
+  style.textContent=`
+   #sledUI{position:fixed;inset:0;pointer-events:none;z-index:20;user-select:none}
+   #sledUI [hidden],#sledUI[hidden],body.sledding :is(#joystick,#timeline,#sceneTools,#modeSwitch,#home,#miniOpen,#street,#houseTools,#motorStart,#wagonStart){display:none!important}
+   #sledUI button,#sledUI output{border:1px solid #ffffff60;border-radius:32px;background:#102e3ded;color:white;font:bold 16px system-ui;padding:12px 17px;box-shadow:0 3px 14px #10263240;white-space:nowrap}
+   #sledUI button{pointer-events:auto;touch-action:none;cursor:pointer}
+   #sledUI button:active,#sledUI button.primary{background:#92f0da;color:#092c37}
+   #sledUI div{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px}
+   #sledUI .top{top:calc(18px + env(safe-area-inset-top))}
+   #sledUI .bottom{bottom:calc(50px + env(safe-area-inset-bottom))}
+   #sledUI [data-key]{height:62px;min-width:68px}
+   #sledUI>.bottom{left:12px;transform:none;bottom:calc(124px + env(safe-area-inset-bottom))}
+   #sledUI .arrow{font-size:26px}
+   #sledUI .hit{position:absolute;transform:translate(-50%,-50%);width:92px;height:82px;background:transparent;border:none;box-shadow:none}
+  `
+  root.innerHTML=`<div class="bottom"><button class="primary">Сісти на санчата</button><output></output></div>
+   <button aria-label="Сісти" class="hit"></button>
+   <section hidden><div class="top"><output></output><button>Встати</button></div>
+   <div class="bottom"><button class="arrow" aria-label="Ліворуч" data-key="ArrowLeft">←</button><button data-key="Space">Гальмо</button><button class="arrow" aria-label="Праворуч" data-key="ArrowRight">→</button></div>
+   <div class="bottom"><button class="primary">Ще раз</button></div></section>`
+  root.hidden=true
+  document.head.append(style);document.body.append(root)
+  const [prompt,hit,ride]=root.children,[start,hint]=prompt.children
+  const [bar,pad,replay]=ride.children,[status,leave]=bar.children
+  let m,c,last,track,body,moving,ready=false
+  const keys=new Set(),top=path(0),clear=()=>keys.clear()
+  function begin(){
+   if(!m||!api.active()||!api.walking())return
+   clear();api.reset();c=m.spawn();last=performance.now()
+   document.body.classList.add('sledding')
+   prompt.hidden=hit.hidden=replay.hidden=true;ride.hidden=pad.hidden=false
+  }
+  function cancel(){
+   if(!c)return
+   const p=path(c.s,c.l)
+   api.camera(p.x,c.y+1.68,p.z,p.a,.22)
+   c=null;clear();api.reset();document.body.classList.remove('sledding')
+   ride.hidden=root.hidden=true;prompt.hidden=false;ready=false
+   if(moving)api.drop(moving)
+   moving=null
+  }
+  start.onclick=hit.onclick=replay.firstChild.onclick=begin
+  leave.onclick=cancel
+  for(const button of pad.children){
+   button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);keys.add(button.dataset.key)}
+   button.onpointerup=button.onlostpointercapture=button.onpointercancel=()=>keys.delete(button.dataset.key)
+  }
+  window.addEventListener('blur',clear)
+  document.addEventListener('visibilitychange',clear)
+  window.addEventListener('keydown',e=>{
+   if(!c&&!(ready&&e.code==='KeyE'))return
+   if(!['ArrowLeft','ArrowRight','Space','Escape','KeyE','KeyA','KeyD','KeyS'].includes(e.code))return
+   e.preventDefault();e.stopImmediatePropagation()
+   if(e.repeat)return
+   if(!c||c.done&&e.code==='KeyE')begin()
+   else if(e.code==='Escape')cancel()
+   else keys.add(e.code)
+  },true)
+  window.addEventListener('keyup',e=>keys.delete(e.code))
+  function frame(){
+   const [x,z]=api.here(),distance=hypot(top.x-x,top.z-z)
+   if(!api.active()||c&&!api.walking()){
+    cancel();root.hidden=true;ready=false;return false
+   }
+   if(!m&&distance<150){
+    m=course(api.ground);track=api.buffer(trail(m));body=api.buffer(model(m.spawn(),false))
+   }
+   if(!c){
+    const lens=api.lens()
+    ready=false
+    root.hidden=!(m&&lens&&api.walking()&&distance<16&&api.free())
+    if(root.hidden)return false
+    const dot=v=>(top.x-lens.x)*v[0]+(m.h(0,0)+.2-lens.y)*v[1]+(top.z-lens.z)*v[2]
+    const d=dot(lens.F),u=.5+.5*dot(lens.R)*lens.lx/d,v=.5-.5*(dot(lens.B)*lens.ly/d+lens.shift)
+    const visible=d>0&&u>0&&u<1&&v>0&&v<1
+    root.hidden=!visible&&distance>4.5
+    ready=distance<=4.5
+    start.hidden=!ready;hint.hidden=ready;hit.hidden=!ready||!visible
+    if(!ready)hint.value='Санчата · '+Math.round(distance)+' м'
+    if(!hit.hidden){hit.style.left=u*100+'%';hit.style.top=v*100+'%'}
+    return false
+   }
+   if(c.done)return true
+   const now=performance.now(),dt=(now-last)/1000
+   last=now
+   const has=k=>keys.has(k)
+   m.advance(c,dt,{steer:Number(has('ArrowRight')||has('KeyD'))-Number(has('ArrowLeft')||has('KeyA')),brake:has('Space')||has('KeyS')})
+   const back=path(c.s-3.4,c.l*.76),shake=api.calm()?0:c.shake
+   api.camera(back.x,max(api.ground(back.x,back.z)+.85,c.y+1.86)+shake*.08*sin(57*c.time),
+    back.z,back.a+.07*c.l,.34+shake*.014*sin(41*c.time))
+   status.value=c.done||Math.round(c.v*3.6)+' км/год'
+   pad.hidden=!!c.done;replay.hidden=!c.done
+   moving=api.update(moving,model(c,true))
+   return true
+  }
+  function draw(){
+   if(!track||!api.active())return
+   const [x,z]=api.here()
+   if(hypot(x-top.x,z-top.z)>220)return
+   api.paint(track);api.paint(moving||body)
+  }
+  return {frame,draw,cancel,get riding(){return !!c}}
+ }
+ return {course,path,mount}
+})()
