@@ -51,4 +51,11 @@ assert.equal(top(world.now('pit',1980),0,0),0);assert.equal(top(world.now('pit',
 assert.ok(world.now('pond',1960).level===11&&world.now('pond',0).level===12)
 const three=join([...stages(pit),{year:2010,...make([0,0])}])
 assert.equal(stages(three).length,3);assert.equal(join([{year:1,...make([0,0])}]),null);assert.equal(stages(join([{year:1950,...small}]))[0].year,1950)
+// Both roofs and hand-laid ground travel in the same number of a vertex. Once they met, and the roofs vanished.
+{
+ const {readFileSync}=await import('node:fs'),map=readFileSync(new URL('../docs/map/map.js',import.meta.url),'utf8')
+ const from=+/c\.a>=(\d+)\.\)\{\n  \/\/ Ground laid by hand/.exec(map)[1],sent=+/,(\d+)\+floor\(clamp\(light/.exec(map)[1]
+ if(!map.includes('const tag=64+Math.round(30*(1+'))throw Error('Roof code changed: check its range')
+ if(from!==sent||from<=64+60*64+60)throw Error('Ground code meets roof code')
+}
 console.log('Soil OK',p.size,p.cells.length)
