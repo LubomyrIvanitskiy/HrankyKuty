@@ -11966,11 +11966,11 @@ const thickets=[
 const watchers=(()=>{
  let mesh=null,buffer=null,loading=false,retry=0,clock=0,last=0,active=false
  const cast=[{wait:.7,size:1},{wait:5.3,size:.83}]
- const dim=[[.068,.043,.053],[.22,.207,.197],[.41,.33,.245],[1,.235,.025]]
+ const dim=[[.294,.024,.042],[.44,.415,.38],[.62,.57,.47],[.009,.007,.014],[.035,.009,.016]]
  function request(){
   if(loading||mesh||performance.now()<retry)return
   loading=true
-  window.fetch('mochylo.bin?v=1').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(data=>{
+  window.fetch('mochylo.bin?v=red1').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(data=>{
    const [n,f]=new Uint16Array(data,0,2),start=4+7*f
    if(start+120*n!==data.byteLength||!n||!f)throw Error('bad mesh')
    const ix=new Uint16Array(f*3),material=new Uint8Array(f),raw=new DataView(data)
@@ -11978,7 +11978,7 @@ const watchers=(()=>{
     for(let j=0;j<3;j++)ix[3*i+j]=raw.getUint16(4+i*7+j*2,true)
     material[i]=raw.getUint8(10+i*7)
    }
-   mesh={n,f,ix,material,frames:new Int16Array(data,start),verts:new Float32Array(n*3),out:new Float32Array(f*21)}
+   mesh={n,f,ix,material,frames:new Int16Array(data,start),verts:new Float32Array(n*3),norm:new Float32Array(n*3),out:new Float32Array(f*21)}
    prev=''
   }).catch(()=>{retry=performance.now()+12000}).finally(()=>{loading=false})
  }
@@ -12038,8 +12038,8 @@ const watchers=(()=>{
   const cs=cos(yaw),sn=sin(yaw),size=c.size
   const vis=smooth(c.time/.56)*(1-smooth((u-.84)/.16))
   if(vis<=0||hypot(X-hx-x,Z-hz-z)<1)return
-  const {n,f,ix,frames,material,verts,out}=mesh
-  const idle=(clock*2.4)%8,step=(run*c.speed*12/2.05)%12
+  const {n,f,ix,frames,material,verts,norm,out}=mesh
+  const idle=(clock*2.4)%8,step=(run*c.speed*12/(1.94*size))%12
   const a=floor(idle),b=(a+1)%8,r=floor(step),s=(r+1)%12
   for(let i=0;i<n*3;i++){
    const j=floor(i/3)*60+i%3
@@ -12049,24 +12049,37 @@ const watchers=(()=>{
   }
   for(let i=0;i<n*3;i+=3){
    let l=verts[i],h=verts[i+1],w=verts[i+2]
-   const crouch=(1-turn)*(.34-.21*lean+.025*sin(clock*3))
+   const crouch=(1-turn)*(.19*(1-lean)+.013*sin(clock*3))
    l+=(1-turn)*h*.068*sin(c.time*2.4)
    verts[i]=x+size*(l*cs+w*sn)
    verts[i+1]=ground+.012+size*(h-crouch*smooth(h/1.1))
    verts[i+2]=z+size*(w*cs-l*sn)
   }
-  let k=0
-  for(let i=0;i<f;i++){
-   const mat=material[i],rgb=dim[mat],j=3*i
+  // Smooth area-weighted normals keep the curved face and horns legible at night.
+  norm.fill(0)
+  for(let j=0;j<ix.length;j+=3){
    const A=ix[j]*3,B=ix[j+1]*3,C=ix[j+2]*3
    const ax=verts[B]-verts[A],ay=verts[B+1]-verts[A+1],az=verts[B+2]-verts[A+2]
    const bx=verts[C]-verts[A],by=verts[C+1]-verts[A+1],bz=verts[C+2]-verts[A+2]
    const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx
-   const light=mat===3?1:.68+.57*(.45*nx+.8*ny-.38*nz)/max(.000001,Math.sqrt(nx*nx+ny*ny+nz*nz))
    for(let v=j;v<j+3;v++){
     const l=ix[v]*3
+    norm[l]+=nx;norm[l+1]+=ny;norm[l+2]+=nz
+   }
+  }
+  for(let l=0;l<norm.length;l+=3){
+   const x=norm[l],y=norm[l+1],z=norm[l+2]
+   const m=1/Math.sqrt(x*x+y*y+z*z+1e-20)
+   norm[l]=.66+.56*m*(.42*x+.78*y-.46*z)
+   norm[l+1]=.76*Math.pow(max(0,m*(.42*x+.5*y-.757*z)),28)
+  }
+  let k=0
+  for(let i=0;i<f;i++){
+   const mat=material[i],rgb=dim[mat],j=i*3
+   for(let v=j;v<j+3;v++){
+    const l=ix[v]*3,light=norm[l],glint=mat===3?norm[l+1]:0
     out[k++]=verts[l];out[k++]=verts[l+1];out[k++]=verts[l+2]
-    out[k++]=rgb[0]*light;out[k++]=rgb[1]*light;out[k++]=rgb[2]*light;out[k++]=vis
+    out[k++]=rgb[0]*light+glint;out[k++]=rgb[1]*light+glint;out[k++]=rgb[2]*light+glint;out[k++]=vis
    }
   }
   if(!buffer)buffer=engine.createDynamicVertexBuffer(out)
