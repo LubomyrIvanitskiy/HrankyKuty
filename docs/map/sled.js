@@ -63,9 +63,37 @@ globalThis.SchoolSled=(()=>{
    return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,yaw:0,rate:0,slip:0,air:0,
     shake:0,clock:0,time:0,fall:0,slide:0,rest:0,done:'',peak:0,steer:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
   }
+  // Positive bank lowers the left runner. A sideways skid throws the rider
+  // toward the sliding side, a turn toward the outside of the curve.
+  function tip(c,roll){
+   const along=c.v*cos(c.yaw)+c.side*sin(c.yaw)
+   const inertia=along*c.rate*.10-c.slip*.38
+   const tilt=c.bank+.45*roll+.06*c.spin
+   return Math.sign(inertia+tilt)||Math.sign(c.steer)||Math.sign(roll)
+  }
+  function plunge(c,dt){
+   const w=c.water
+   w.t+=dt
+   const drag=exp(-dt*(3.2+.36*hypot(c.v,c.side)))
+   c.v*=drag;c.side*=drag
+   const s=c.s+c.v*dt,l=c.l+c.side*dt,p=route(s,l)
+   const level=wet(p.x,p.z)
+   if(!blocked?.(p.x,p.z)&&(level||!w.inside)){
+    c.s=s;c.l=l
+    if(level){w.inside=true;if(Number.isFinite(level))w.level=level}
+   }else c.side=c.v=0
+   const depth=w.inside ? .18 : .035
+   const target=max(ground(p.x,p.z),w.level-depth)
+   c.vy+=dt*(85*(target-c.y)-13*c.vy)
+   c.y+=dt*c.vy
+   c.pitch+=dt*9*(-.23*sin(w.t*9)*exp(-w.t*3)-c.pitch)
+   c.bank*=exp(-dt*5);c.rate*=exp(-dt*4);c.yaw+=c.rate*dt
+   if(w.t>1.65){c.done='У воді';c.v=c.side=c.vy=0}
+  }
   function step(c,dt,input){
    if(c.done)return
    c.time+=dt
+   if(c.water){plunge(c,dt);return}
    const steer=c.fall?0:clip(input.steer||0,-1,1)
    c.steer+=(steer-c.steer)*(1-exp(-dt*7))
    const speed=hypot(c.v,c.side),cs=cos(c.yaw),sn=sin(c.yaw)
@@ -121,12 +149,25 @@ globalThis.SchoolSled=(()=>{
     for(const f of [.74,0,-.74])for(const r of [-.27,.27]){
      const p=route(nextS+f*cs-r*sn,nextL+f*sn+r*cs)
      const water=wet?.(p.x,p.z)
-     if(water||blocked?.(p.x,p.z)){
+     if(water){
+      const level=Number.isFinite(water)?water:ground(p.x,p.z)
+      if(c.y+f*sin(c.pitch)+r*sin(c.bank)>level+.13)continue
+      const here=route(c.s,c.l)
+      c.water={t:0,x:p.x,z:p.z,level,shore:c.dry||here,
+       strength:clip(hypot(speed,c.vy)/11,.12,1),dx:c.v*sin(a)+c.side*cos(a),dz:c.v*cos(a)-c.side*sin(a)}
+      c.air=0;c.vy=min(c.vy,-1);c.fall=c.slide=0
+      return
+     }
+     if(blocked?.(p.x,p.z)){
       c.v=c.side=c.rate=c.vy=c.air=0
       c.y=old.y;c.pitch=old.pitch;c.bank=old.roll
-      c.done=water?'Берег':'Перешкода';return
+      c.done='Перешкода';return
      }
     }
+   }
+   if(wet){
+    const here=route(c.s,c.l)
+    if(!wet(here.x,here.z))c.dry=here
    }
    c.s=nextS;c.l=nextL
    const p=pose(c.s,c.l,c.yaw),up=(p.y-old.y)/dt
@@ -134,7 +175,7 @@ globalThis.SchoolSled=(()=>{
    c.vy-=9.81*dt;c.y+=dt*c.vy
    if(c.y<=p.y){
     const impulse=max(0,up-c.vy)
-    if(!c.fall&&c.air>.08&&impulse>1.6&&abs(c.slip)>5.5)c.fall=Math.sign(c.slip)
+    if(!c.fall&&c.air>.08&&impulse>1.6&&abs(c.slip)>5.5)c.fall=tip(c,p.roll)
     c.shake=min(1,c.shake+.22*max(0,impulse-.16))
     c.y=p.y;c.vy=up;c.air=0
     const twist=(p.roll-old.roll)/dt
@@ -142,13 +183,13 @@ globalThis.SchoolSled=(()=>{
     if(abs(p.roll)>.32&&speed>5)c.spin+=dt*impulse*twist*1.6
     c.pitch+=(p.pitch-c.pitch)*(1-exp(-dt*21))
     if(!c.fall&&(abs(c.bank)>.75||abs(c.spin)>6.5||abs(p.roll)>.48&&speed>6)){
-     c.fall=Math.sign(c.spin||p.roll||1)
+     c.fall=tip(c,p.roll)
     }
    }else{
     c.air+=dt
     // In flight there is no restoring torque from the snow. A loaded
     // outside runner can leave the centre of mass beyond the rail.
-    if(!c.fall&&speed>6&&abs(c.bank)>.36&&c.spin*c.bank>0)c.fall=Math.sign(c.bank)
+    if(!c.fall&&speed>6&&abs(c.bank)>.36&&c.spin*c.bank>0)c.fall=tip(c,old.roll)
     c.pitch=max(-.58,c.pitch-.65*dt)
    }
    if(c.fall){
@@ -278,7 +319,7 @@ globalThis.SchoolSled=(()=>{
   release=separation(c)
   align(-c.fall*(.445+release),.56,.23)
   function settle(mesh){
-   if((!c.fall&&!c.done)||c.air||!snowHeight)return mesh
+   if(c.water||(!c.fall&&!c.done)||c.air||!snowHeight)return mesh
    // Find the first contact of each independent mesh with the snow grid.
    const sa=sin(p.a),ca=cos(p.a)
    function land(start,end){
@@ -343,6 +384,36 @@ globalThis.SchoolSled=(()=>{
   }
   return settle(new Float32Array(v))
  }
+ // Ballistic spray and two spreading wave fronts in world coordinates.
+ function spray(v,w){
+  const rand=i=>{const n=sin(i*43.731+2.1)*43758.55;return n-Math.floor(n)}
+  function tri(p,q,r,k){
+   for(const a of [p,q,r,r,q,p])v.push(...a,.64*k,.88*k,k,1)
+  }
+  for(let i=0;i<36+100*w.strength;i++){
+   const t=w.t-.18*rand(i+30)
+   if(t<0)continue
+   const a=rand(i)*2*PI,u=(.7+rand(i+4)*2.8)*(.4+w.strength)
+   const vx=u*cos(a)+w.dx*.14,vz=u*sin(a)+w.dz*.14,vy=(1.4+4*rand(i+8))*(.45+.8*w.strength)
+   const y=vy*t-4.905*t*t
+   if(y<0)continue
+   const x=w.x+vx*t,z=w.z+vz*t,h=w.level+y+.018,r=.012+.039*rand(i+3)*(1-t*.45)
+   const dx=cos(a)*r,dz=sin(a)*r
+   const tip=[x+.023*vx,h+.023*(vy-9.81*t),z+.023*vz]
+   tri([x-dz,h,z+dx],[x+dz,h,z-dx],tip,.97)
+   tri([x-dx,h,z-dz],[x+dx,h,z+dz],tip,.8)
+  }
+  for(const delay of [0,.19]){
+   const t=w.t-delay
+   if(t<=0)continue
+   const radius=.12+(.95+w.strength)*t,width=.085*(1-t/1.65)
+   const point=(i,r)=>[w.x+r*cos(i*PI/24),w.level+.024,w.z+r*sin(i*PI/24)]
+   for(let i=0;i<48;i++){
+    const p=point(i,radius),q=point(i+1,radius),r=point(i,radius+width),s=point(i+1,radius+width)
+    tri(p,q,r,.82);tri(q,s,r,.82)
+   }
+  }
+ }
  function mount(api){
   const root=document.createElement('div'),style=document.createElement('style')
   root.id='sledUI'
@@ -378,6 +449,7 @@ globalThis.SchoolSled=(()=>{
   document.head.append(style);document.body.append(root)
   const [prompt,hit,ride]=root.children,[start,hint]=prompt.children
   const [bar,pad,replay,center]=ride.children,[status,mode,leave]=bar.children
+  let playSplash
   let origin=null,m,c,last,track,body,moving,ready=false,shape
   let eyes=false,look=null,yaw=0,pitch=.34,dirty=false
   const keys=new Set(),taps=new Set(),top=path(0),clear=()=>{keys.clear();taps.clear();look=null}
@@ -410,14 +482,15 @@ globalThis.SchoolSled=(()=>{
   function begin(){
    lay()
    if(!m||!api.active()||!api.walking())return
+   playSplash=api.prepareSplash?.()
    clear();center.onclick();api.reset();c=m.spawn();last=performance.now()
    document.body.classList.add('sledding')
    prompt.hidden=hit.hidden=replay.hidden=true;root.hidden=ride.hidden=pad.hidden=false
   }
   function cancel(){
    if(!c)return
-   const p=m.path(c.s,c.l)
-   api.camera(p.x,c.y+1.68,p.z,p.a+c.yaw,.22)
+   const p=c.water?.shore||m.path(c.s,c.l)
+   api.camera(p.x,(c.water?api.ground(p.x,p.z):c.y)+1.68,p.z,p.a+c.yaw,.22)
    if(origin){origin=null;m=null}
    c=null;clear();api.reset();document.body.classList.remove('sledding')
    ride.hidden=root.hidden=true;prompt.hidden=false;ready=false
@@ -489,7 +562,18 @@ globalThis.SchoolSled=(()=>{
    const reverse=c.v*cos(c.yaw)+c.side*sin(c.yaw)<-.5
    status.value=c.done||(reverse?'↶ ':'')+Math.round(hypot(c.v,c.side)*3.6)+' км/год'
    pad.hidden=!!c.done;replay.hidden=!c.done
-   moving=api.update(moving,model(c,true,eyes,m.h,api.ground,m.path))
+   let mesh=model(c,true,eyes,m.h,api.ground,m.path)
+   if(c.water){
+    if(!c.water.played){c.water.played=true;playSplash?.(c.water.strength)}
+    pad.hidden=true;status.value='У воді'
+    if(!c.done){
+     const drops=[]
+     spray(drops,c.water)
+     const combined=new Float32Array(mesh.length+470*42)
+     combined.set(mesh);combined.set(drops,mesh.length);mesh=combined
+    }
+   }
+   moving=api.update(moving,mesh)
    return true
   }
   function draw(){

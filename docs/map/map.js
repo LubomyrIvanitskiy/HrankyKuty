@@ -13457,10 +13457,24 @@ function sledSampler(cells,f){
   }
   if(wet&&water===-Infinity)return false
   y=max(y,surface(hx+x,hz+z))+rampLift(x,z)
-  return wet?water>=y-.002:y
+  return wet?(water>=y-.002?water:false):y
  }
 }
-const sled=globalThis.SchoolSled?.mount({...rideAPI,
+let splashBuffer
+function prepareSplash(){
+ const ctx=logFire.unlock()
+ if(!ctx)return
+ splashBuffer??=window.fetch('sled-splash.mp3?v=1').then(r=>r.arrayBuffer())
+  .then(data=>ctx.decodeAudioData(data)).catch(()=>{splashBuffer=null})
+ return strength=>splashBuffer?.then(buffer=>{
+  if(!buffer)return
+  const sound=ctx.createBufferSource(),gain=ctx.createGain()
+  sound.buffer=buffer;sound.playbackRate.value=1.16-.25*strength
+  gain.gain.value=.25+.7*strength
+  sound.connect(gain).connect(ctx.destination);sound.start()
+ })
+}
+const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
  ground:(x,z)=>localMesh?.sledSurface(x,z,false)??walkSurface(hx+x,hz+z),
  wet:(x,z)=>localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
  blocked:(x,z)=>solid(hx+x,hz+z)
