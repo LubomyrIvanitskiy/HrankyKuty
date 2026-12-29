@@ -12297,7 +12297,7 @@ function showBranch(){
  const b=ownWorld(branchNow)
  const name=returning?'Відкриваю світ…':b?.name||guests.get(branchNow)?.name||'Гранки-Кути',button=ui('eyesNow')
  button.hidden=false
- button.textContent=name;button.setAttribute('aria-label','Світ: '+name)
+ button.firstChild.textContent=name;button.setAttribute('aria-label','Світ: '+name)
  if(!returning)linkWorld(b?b.cloud?.id||'':branchNow.startsWith('w:')?branchNow.slice(2):branches.some(filled)?'common':'')
 }
 function setBranch(id,redraw=false,remember=true){
