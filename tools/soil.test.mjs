@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import '../docs/map/soil.js'
-const {make,open,valid,lift,stamp,pack}=VillageSoil
+import '../docs/map/world.js'
+const {skins,make,open,valid,lift,top,brush,stamp,pack,basin,flood,steps,marks,stages,join}=VillageSoil
 const s=make([100.4,-50.2]),base=(x,z)=>300+x*.1,ground=(x,z)=>base(x,z)+lift(s,x,z)
 assert.equal(pack(s),null)
 for(let i=0;i<=30;i++)assert.ok(stamp(s,'dig',100+i,-50,6,.4,ground))
@@ -16,4 +17,38 @@ for(let x=50;x<140;x+=1.7)for(let z=-100;z<-40;z+=1.3)assert.ok(Math.abs(lift(q,
 const o=open(q);stamp(o,'dig',60,-90,3,1,ground);assert.notEqual(lift(o,60,-90),lift(q,60,-90))
 assert.equal(stamp(s,'dig',900,-50,6,1,ground),false,'too far away')
 assert.ok(lift(s,900,0)===0)
+// A long brush: a ravine along the east.
+const e=make([0,0]),flat=(x,z)=>300+lift(e,x,z)
+stamp(e,'dig',0,0,{width:6,length:40,turn:90},2,flat)
+assert.ok(lift(e,15,0)<-1.9&&lift(e,-15,0)<-1.9&&lift(e,0,4)===0&&lift(e,21,0)===0)
+const rim=brush({width:6,length:40,turn:90}).rim(48)
+assert.ok(Math.abs(Math.max(...rim.map(q=>q[0]))-20)<.1&&Math.abs(Math.max(...rim.map(q=>q[1]))-3)<.1,'outline')
+// Surface only: kept with the record, and removable.
+const d=make([0,0]);stamp(d,'skin',0,0,4,1,flat,skins.indexOf('sand'))
+const k=JSON.parse(JSON.stringify(pack(d)))
+assert.ok(valid(k)&&k.height>0&&top(k,0,0)===4&&top(k,9,0)===0&&top(open(k),1,1)===4)
+stamp(d,'skin',0,0,5,1,flat,0);assert.equal(pack(d),null)
+assert.equal(top(q,115,-50),0,'an old record has no surface')
+// Water: fills the pit up to its edge and not over it. A slope keeps none.
+const w=make([0,0]),slope=(x,z)=>300+z*.02+lift(w,x,z)
+assert.equal(basin((x,z)=>300+z*.02,0,0),null)
+for(let i=0;i<4;i++)stamp(w,'dig',0,0,10,.6,slope)
+const b=basin(slope,6,3)
+assert.ok(Math.abs(b.at[0])<1.5&&b.bottom<297.7&&b.spill>299.7&&b.spill<300)
+const wet=l=>flood(b,l).reduce((n,[,p,q])=>n+q-p+1,0)
+assert.ok(wet(b.bottom+.2)<wet(b.spill-.01)&&wet(b.spill-.01)<330&&wet(b.spill-.01)>200)
+// A pit that grows with the years, and a pond that deepens, as objects of the world.
+const small=make([0,0]),wide=make([0,0]);stamp(small,'dig',0,0,3,1,flat);stamp(wide,'dig',0,0,12,3,flat);stamp(wide,'skin',0,0,2,1,flat,4)
+const pit=join([{year:1991,...wide},{year:1950,...small}])
+assert.ok(valid(pit)&&valid(JSON.parse(JSON.stringify(pit)))&&stages(pit).map(q=>q.year).join()==='1950,1991')
+const world=TimeWorld.open({format:'hranky.world',version:1,id:'world',sources:{local:{}},objects:[{id:'world',type:'world'}],sets:[]}).amend([
+ {id:'pit',parent:'world',type:'land',life:[{from:1940,to:null,v:true,src:'local'}],...pit},
+ {id:'pond',parent:'world',type:'water',life:[{from:1950,to:null,v:true,src:'local'}],level:steps([[1950,10],[1970,12]],true)}]).check()
+const deep=year=>-lift(world.now('pit',year),0,0)
+assert.equal(world.now('pit',1930),undefined)
+assert.ok(Math.abs(deep(1945)-1)<.02&&Math.abs(deep(1950)-1)<.02&&Math.abs(deep(1991)-3)<.02&&Math.abs(deep(2026)-3)<.02&&deep(1970)>1.8&&deep(1970)<2.2)
+assert.equal(top(world.now('pit',1980),0,0),0);assert.equal(top(world.now('pit',1991),0,0),4)
+assert.ok(world.now('pond',1960).level===11&&world.now('pond',0).level===12)
+const three=join([...stages(pit),{year:2010,...make([0,0])}])
+assert.equal(stages(three).length,3);assert.equal(join([{year:1,...make([0,0])}]),null);assert.equal(stages(join([{year:1950,...small}]))[0].year,1950)
 console.log('Soil OK',p.size,p.cells.length)
