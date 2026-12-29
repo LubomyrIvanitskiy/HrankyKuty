@@ -3833,7 +3833,7 @@ async function cardRefresh(){
    }
    for(const file of row.files){
     const url=URL.createObjectURL(file);cardURLs.push(url)
-    if(/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type))cardNode(el,'img').src=url
+    if(FamilyPage.image(file))FamilyPage.display(cardNode(cardNode(el,'div'),'img'),file,row,journalOp,f=>{const u=URL.createObjectURL(f);cardURLs.push(u);return u})
     if(file.type.startsWith('audio/')){const audio=cardNode(el,'audio');audio.controls=true;audio.preload='none';audio.src=url}
     const link=cardNode(el,'a','↓ '+file.name);link.href=url;link.download=file.name
    }
@@ -4179,7 +4179,7 @@ function shareBar(root,hash,title){
    copy.innerHTML=svg('<path stroke-width="2.5" d="M4 12l5 5L20 6"/>')
    copy.style.background='#e0efdf'
    notice.textContent='Посилання скопійовано'
-   timer=setTimeout(()=>{copy.innerHTML=sheets;copy.style.background='#fffef9';notice.textContent=''},1600)
+   timer=setTimeout(()=>{copy.innerHTML=sheets;copy.style.background='none';notice.textContent=''},1600)
   }catch{
    notice.style.cssText='position:absolute;inset:100% 0 auto;background:#fcf9ef;padding:12px;font-size:14px;color:#17493f;z-index:2'
    notice.textContent='Скопіюйте посилання вручну'
@@ -4194,6 +4194,8 @@ function shareBar(root,hash,title){
   catch(e){if(e.name!=='AbortError')copy.onclick()}
  }
  if(root===card.querySelector('header')){
+  for(const b of [share,copy]){b.style.border='0';b.style.background='none'}
+  if(navigator.share)copy.style.display='none'
   root.style.display='grid'
   root.style.gridTemplateColumns='minmax(0,1fr) auto 44px'
   root.style.gap='4px'

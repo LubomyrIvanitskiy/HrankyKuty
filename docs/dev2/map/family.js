@@ -11,7 +11,30 @@ globalThis.FamilyPage=(()=>{
  }
  let naming
  const year=v=>Number(v?.match(/\d{4}/)?.[0])||0
- const image=file=>/^image\/(png|jpeg|webp|gif|avif|heic|heif)$/i.test(file.type)
+ const image=file=>/^image\/(png|jpeg|webp|gif|avif|heic|heif)$/i.test(file.type)||/\.hei[cf]$/i.test(file.name||'')
+ // Show a stored photo. If the browser cannot, make a preview once and keep it beside the original.
+ function display(img,file,row,journalOp,url){
+  const at=row?.files?.indexOf(file),ready=row?.shown?.[at]
+  let tried=!!ready
+  img.onerror=async()=>{
+   if(tried)return failed()
+   tried=true;img.style.visibility='hidden'
+   const note=node(img.parentNode,'span','Відкриваємо фото…')
+   try{
+    const blob=await window.photoPreview(file)
+    if(img.isConnected)img.src=url(blob)
+    img.style.visibility=''
+    if(row?.key!=null)await journalOp('readwrite',s=>{
+     const q=s.get(row.key)
+     q.onsuccess=()=>{const now=q.result;if(now?.files?.[at]?.size===file.size)s.put({...now,shown:{...now.shown,[at]:blob}})}
+     return q
+    }).catch(()=>{})
+    note.remove()
+   }catch{note.remove();failed()}
+  }
+  function failed(){img.hidden=true;img.style.visibility='';node(img.parentNode,'span','Не вдалося відкрити · '+file.name)}
+  img.src=url(ready||file)
+ }
  const life=p=>p.born?p.died?p.born+' — '+p.died:'нар. '+p.born:p.died?'пом. '+p.died:''
  const stay=p=>p.from?p.now?'з '+p.from:p.to?p.from+' — '+p.to:'від '+p.from:p.to?'до '+p.to:p.now?'досі':''
  // Couples and their children as nested branches. Links to removed people and loops are ignored.
@@ -58,9 +81,9 @@ globalThis.FamilyPage=(()=>{
    if(!dlg.open)dlg.showModal()
    dlg.scrollTop=0
   }
-  function picture(root,file,alt){
-   const img=node(root,'img');img.alt=alt;img.loading='lazy';img.src=url(file)
-   img.onerror=()=>{img.hidden=true;node(root,'span','Фото · '+file.name)}
+  function picture(root,file,alt,row){
+   const img=node(root,'img');img.alt=alt
+   display(img,file,row,journalOp,url)
    return img
   }
   function edit(kind,row,preset,child){
@@ -131,6 +154,7 @@ globalThis.FamilyPage=(()=>{
     e.preventDefault()
     for(const el of form.elements)if(el.name&&el.type!=='file'&&el.name!=='remove')data[el.name]=el.type==='checkbox'?el.checked:el.disabled?'':el.value.trim()
     const files=Array.from(file.files)
+    if(files.length||form.elements.remove?.checked)delete data.shown
     if(files.length)data.files=files
     else data.files=form.elements.remove?.checked?[]:row?.files||[]
     if(kind==='event'&&!data.title){error.textContent='Напишіть, що сталося.';return}
@@ -169,7 +193,7 @@ globalThis.FamilyPage=(()=>{
   function show(i){
    const {row,file}=photos[i]
    modal('Фото '+(i+1)+' з '+photos.length)
-   const frame=node(dlg,'div',null,'familyFrame');picture(frame,file,row.text||'Родинне фото')
+   const frame=node(dlg,'div',null,'familyFrame');picture(frame,file,row.text||'Родинне фото',row)
    viewpoint(frame,row)
    node(frame,'strong',row.date||'');node(frame,'p',row.text)
    if(row.family==='photo')window.FamilyPublication?.offer(frame,row)
@@ -186,13 +210,13 @@ globalThis.FamilyPage=(()=>{
    button(head,sign,fn,sign==='＋'?'plus':'familyEdit').setAttribute('aria-label',action)
   }
   function portrait(root,p){
-   if(p.files?.length)picture(root,p.files[0],p.title)
+   if(p.files?.length)picture(root,p.files[0],p.title,p)
    else node(root,'span',p.title[0].toUpperCase(),'initial')
   }
   function person(p){
    modal(p.title)
    const frame=node(dlg,'div',null,'familyFrame')
-   if(p.files?.length)picture(frame,p.files[0],p.title).className='portrait'
+   if(p.files?.length)picture(frame,p.files[0],p.title,p).className='portrait'
    if(life(p))node(frame,'strong',life(p))
    if(stay(p))node(frame,'small','У цій хаті: '+stay(p))
    if(p.text)node(frame,'p',p.text)
@@ -258,16 +282,18 @@ globalThis.FamilyPage=(()=>{
    })
   }
   const about=node(root,'div',null,'fact')
-  node(about,'p',profile?.text||'Опис',profile?.text?'':'blank')
-  icon(about,pencil,'Змінити опис',()=>inline(about,'Опис хати','text',profile?.text||'',true))
+  const describe=()=>inline(about,'Опис хати','text',profile?.text||'',true)
+  if(profile?.text){node(about,'p',profile.text);icon(about,pencil,'Змінити опис',describe)}
+  else button(about,'Додати опис',describe,'blank')
   if(profile)window.FamilyPublication?.offer(root,profile)
   const address=profile?.address||place?.address
   const where=node(root,'div',null,'fact')
-  node(where,'span',address||'Адреса',address?'':'blank')
-  icon(where,pencil,'Змінити адресу',()=>inline(where,'Адреса','address',address||'',false,place?.address))
+  const locate=()=>inline(where,'Адреса','address',address||'',false,place?.address)
+  if(address){node(where,'span',address);icon(where,pencil,'Змінити адресу',locate)}
+  else button(where,'Додати адресу',locate,'blank')
   if(address)copy(where,address,'Скопіювати адресу')
   if(place){
-   const point=node(root,'div',null,'fact');node(point,'span',place.point);copy(point,place.point,'Скопіювати широту й довготу')
+   const point=node(root,'div',null,'fact quiet');node(point,'span',place.point);copy(point,place.point,'Скопіювати широту й довготу')
   }
 
   section(root,'Люди','Додати людину',()=>edit('person'))
@@ -276,9 +302,10 @@ globalThis.FamilyPage=(()=>{
   section(root,'Фото','Додати архівне сімейне фото',()=>edit('photo'))
   if(photos.length){
    const grid=node(root,'div',null,'album')
+   grid.dataset.count=Math.min(photos.length,3)
    photos.forEach(({row,file},i)=>{
     const cell=node(grid,'div',null,'albumCell')
-    const b=button(cell,'',()=>show(i));picture(b,file,row.text||'Фото '+(i+1))
+    const b=button(cell,'',()=>show(i));picture(b,file,row.text||'Фото '+(i+1),row)
     if(row.date)node(b,'span',row.date)
    })
   }
@@ -304,7 +331,7 @@ globalThis.FamilyPage=(()=>{
     node(bubble,'strong',event.title)
     if(event.date&&event.date!==String(y))node(bubble,'small',event.date)
     if(event.text)node(bubble,'span',event.text)
-    if(event.files?.length)picture(bubble,event.files[0],event.title)
+    if(event.files?.length)picture(bubble,event.files[0],event.title,event)
     if(y)last=y
    }
   }
@@ -318,5 +345,5 @@ globalThis.FamilyPage=(()=>{
   const b=button(heading,'✎',()=>naming?.(heading,fallback),'mini');b.setAttribute('aria-label','Змінити назву')
   b.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg>'
  }
- return {render,tree,title}
+ return {render,tree,title,image,display}
 })()

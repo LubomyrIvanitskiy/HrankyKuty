@@ -221,4 +221,6 @@ function preview(row,key,status,trigger){
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
+// A browser that cannot show HEIC gets a JPEG preview, made on the device.
+window.photoPreview=async file=>new Blob([await prepare(file,()=>{})],{type:'image/jpeg'})
 window.FamilyPublication={open,close,offer}
