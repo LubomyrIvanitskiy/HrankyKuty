@@ -65,8 +65,17 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #timeline #clockBtn{color:#ffe3a1;width:50px;height:50px}
 #timeline #clockBtn[aria-expanded=true]{color:#97efdc}
 #timeline :focus-visible{outline:2px solid #97efdc}
-#timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;margin-bottom:17px}
-#period{width:min(420px,100vw - 84px);padding:3px 7px 5px 0}
+#timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;width:46px;margin:2px 0}
+#period{width:min(420px,100vw - 72px)}
+#timeMore{padding:4px 0 6px;border-bottom:1px solid #ffffff30}
+#timeMore #compareRow{border:0}
+#period #timeRow{height:54px}
+#timeline #timeRow button{width:36px;height:46px}
+#timeline #moreTime{font:700 20px/1 system-ui}
+#timeline #moreTime[aria-expanded=true]{color:#97efdc}
+#timeScale{flex:1;min-width:0;display:block;text-align:center}
+#period #timeScale output{display:block;font-size:14px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#period #timeScale input{width:100%;height:26px;margin:0}
 #familyDialog .familyFrame [hidden]{display:none!important}
 #familyDialog .familyFrame img{display:block;width:100%;border-radius:10px;margin:10px auto}
 #familyDialog .familyFrame .photoChoice{display:flex;gap:10px;align-items:flex-start;line-height:1.4;padding:12px;border-radius:12px;background:#e4efe8;margin-top:12px}
@@ -202,7 +211,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=5"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="photo-request.js?v=7"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=heic1"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=5"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="photo-request.js?v=7"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=strip1"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -386,6 +395,7 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
 <dialog id="timeEvidence" aria-labelledby="timeHeading"><form method="dialog"><button aria-label="Закрити">×</button></form><h3 id="timeHeading"></h3><article id="timeBody"></article></dialog>
 <div id="period" hidden>
+<section id="timeMore" hidden>
 <div id="timeOptions"><button type="button" id="allDates" aria-pressed="false">Усі дати</button>
 <button type="button" id="contextYards" aria-pressed="true" hidden>Контекст</button><button type="button" id="timeSources" hidden>Джерела</button></div>
 <p id="timeNote" hidden></p>
@@ -394,10 +404,12 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <span>Прозорість минулого <output id="presentShare" for="presentMix"></output></span>
 <input id="presentMix" type="range" min="0" max="100" step="1" value="0" aria-label="Прозорість минулого">
 </section>
-<div><button id="earlier" aria-label="Попередній період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M13 4L7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-<output id="stamp" for="scrub"></output>
-<button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
-<input id="scrub" type="range" min="0" step="1" aria-label="Період на карті">
+</section>
+<div id="timeRow"><button id="earlier" aria-label="Попередній період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M13 4L7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<label id="timeScale"><output id="stamp" for="scrub"></output>
+<input id="scrub" type="range" min="0" step="1" aria-label="Період на карті"></label>
+<button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<button type="button" id="moreTime" aria-label="Більше про час" aria-expanded="false" aria-controls="timeMore">⋯</button></div>
 </div></div>
 <div id="cameraPick" hidden>
 <div class="aimGrid" aria-hidden="true"></div><div class="aimMark" aria-hidden="true"></div>
