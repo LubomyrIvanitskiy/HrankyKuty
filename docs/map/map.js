@@ -1260,6 +1260,7 @@ float sunlight(){
 }
 
 uniform vec4 vehiclePos,vehicleDir,torch;
+uniform vec3 torchOrigin;
 // A pair of local lights. Each row of three tiles holds +/- X, +/- Y, +/- Z.
 uniform vec4 hearth0,hearth1;
 uniform vec3 hearthPower;
@@ -1329,13 +1330,25 @@ vec4 flame(){
  return vec4(c,a*.91);
 }
 
-// Camera-centred cone. Depth testing occludes surfaces behind the first visible one.
+// Intersect the handheld cone with each visible surface in camera-relative metres.
 vec3 torchLight(vec3 base){
- float dist=max(.01,length(ray));
- float axis=dot(ray,torch.xyz)/dist;
- float spot=.29*smoothstep(.914,.989,axis)+.71*smoothstep(.976,.999,axis);
- float reach=(1.-smoothstep(19.,38.,dist))/(1.+.0048*dist*dist);
- return vec3(1.,.949,.828)*(.038+1.34*base)*spot*reach;
+ vec3 delta=ray-torchOrigin;
+ float along=dot(delta,torch.xyz);
+ float radius=length(delta-torch.xyz*along);
+ float slope=radius/max(.01,along);
+ float core=1.-smoothstep(.068,.205,slope);
+ float spill=1.-smoothstep(.135,.40,slope);
+ float beam=(.74*core+.26*spill)*smoothstep(.02,.16,along);
+ float d2=max(.0001,dot(delta,delta));
+ float incidence=1.;
+#ifdef HAS_DERIVATIVES
+ vec3 n=cross(dFdx(ray),dFdy(ray));
+ n*=inversesqrt(max(1.e-20,dot(n,n)));
+ incidence=clamp(abs(dot(n,delta))*inversesqrt(d2),0.,1.);
+#endif
+ float reach=(1.-smoothstep(22.,38.,sqrt(d2)))/(1.+.009*d2);
+ float diffuse=.12+.88*sqrt(incidence);
+ return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse;
 }
 float cloudNight(){
  return atmosphere.x>=0.&&atmosphere.y==1.?1.-smoothstep(.0,.32,atmosphere.z):0.;
@@ -1539,7 +1552,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -10985,9 +10998,15 @@ function loop(now){
  const lens=walk?.chase?max(1.34,W/H*1.15):walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
- // Cancel the walking camera's horizon shift to aim through the screen centre.
- const ct=cos(shiftAngle),st=sin(shiftAngle)
- fx.setFloat4('torch',F[0]*ct-B[0]*st,F[1]*ct-B[1]*st,F[2]*ct-B[2]*st,torchOn?1:0)
+ // Right hand below eye level. Converge on the centre sightline at walking distance.
+ if(torchOn){
+  const ct=cos(shiftAngle),st=sin(shiftAngle)
+  const dx=F[0]*ct-B[0]*st,dy=F[1]*ct-B[1]*st,dz=F[2]*ct-B[2]*st
+  const ox=.27*R[0]+.32*dx,oy=.27*R[1]+.32*dy-.52,oz=.27*R[2]+.32*dz
+  const ax=7*dx-ox,ay=7*dy-oy,az=7*dz-oz,len=hypot(ax,ay,az)
+  fx.setFloat3('torchOrigin',ox,oy,oz)
+  fx.setFloat4('torch',ax/len,ay/len,az/len,1)
+ }else fx.setFloat4('torch',0,0,0,0)
  cardLens={F,R,B,lx:lens*H/W,ly:lens,shift,x:X-hx,y:Y,z:Z-hz,above:Y-ground}
  if(aiming)updateCameraReadout()
  if(selectedSite)positionHouse()
