@@ -18,33 +18,45 @@ nav button{flex:1;align-self:stretch}
 button[aria-pressed=true]{background:#125748;color:white;border-color:#125748}
 #reset{position:absolute;right:8px;top:8px;min-height:38px;font-size:13px}
 small{display:block;color:#54665f;font-size:14px}
+#editLink{display:block;text-align:center;text-decoration:none;background:#125748;color:white;padding:13px;border-radius:12px}
 p{margin:14px 0 8px}
 </style>
 <main>
-<header><a href="./#camera/1980/462.813/277.958/-156.335/188.246/-17.704/16.49">‹ На карту 1980 року</a><b>Хата №893</b></header>
-<h1>Як змінювався ґанок</h1>
+<header><a id="mapLink" href="./#camera/1980/462.813/277.958/-156.335/188.246/-17.704/16.49">‹ На карту 1980 року</a><b>Хата №893</b></header>
+<h1>Як змінювалася хата</h1>
 <section><canvas aria-label="Модель хати з півночі. Потягніть, щоб повернути."></canvas><button id="reset">Північний фасад</button></section>
 <nav aria-label="Етап перебудови"><button id="open">Відкритий ґанок</button><button id="bath">Ванна</button><button id="closed">Закритий ґанок</button><button id="kitchen">Кухня</button></nav>
 <p role="status"></p>
-<small>Потягніть модель, щоб оглянути її з різних боків. Під час перемикання ракурс зберігається.</small>
-<p><small>Фото засвідчує вигляд 1980 року. Послідовність перебудов відома зі спогадів, дати ще не встановлені. Розміри ванної та кухні, вікна, двері й кольори приблизні.</small></p>
+<p><a id="editLink" href="./">Редагувати на карті DEV ›</a></p>
+<small>Потягніть модель, щоб повернути її. Тут показано початкові версії. Збережені правки видно на карті DEV у цьому браузері.</small>
+<p><small>Фото засвідчує вигляд 1980 року. Роки перебудов указано приблизно за спогадами. Розміри ванної та кухні, вікна, двері й кольори приблизні.</small></p>
 </main>
 <script src="babylon.js"></script><script src="../house-editor/model.js?v=hata33"></script>
 <script src="../house-editor/geometry.js?v=drain1"></script><script src="../house-editor/preview.js?v=sky1"></script>
-<script src="building-history.js?v=9"></script>
+<script src="building-history.js?v=10"></script>
 <script>
 (()=>{
- const labels={open:'1980 рік. Ліворуч відкритий ґанок, праворуч засклена веранда.',bath:'Праворуч добудували майже квадратну ванну. Ґанок ліворуч іще відкритий.',closed:'Потім закрили ґанок. Ванна все ще виступає вперед.',kitchen:'Кухня зайняла всю ширину від лівого кута до ванної. Північна стіна стала рівною по всій довжині.'}
+ const versions=BuildingHistory.published.filter(row=>row.id===892)
+ const mapLink=document.getElementById('mapLink')
+ const pose=mapLink.hash.split('/').slice(2).join('/')
  const canvas=document.querySelector('canvas'),note=document.querySelector('[role=status]')
  const buttons=[...document.querySelectorAll('nav button')]
  let az=-2.12,tilt=.38,faces,draw,drag
  try{draw=previewer(canvas)}catch{note.textContent='Не вдалося запустити 3D-перегляд. Перевірте підтримку WebGL.';return}
  function render(){draw(faces,az,tilt,1.06)}
  function stage(id){
-  faces=HouseGeometry.mesh(BuildingHistory.house893(id))
+  const row=versions.find(r=>r.stage===id)
+  faces=HouseGeometry.mesh(row.plan)
+  mapLink.href='./#camera/'+row.year+'/'+pose
+  document.getElementById('editLink').href='./?editVersion='+(row.id+1)+mapLink.hash
+  mapLink.textContent='На карту · '+row.year+' р. ›'
   for(const b of buttons)b.setAttribute('aria-pressed',b.id===id)
-  note.textContent=labels[id]
+  note.textContent=row.source
   render()
+ }
+ for(const b of buttons){
+  const row=versions.find(r=>r.stage===b.id)
+  b.prepend((row.approximate?'≈ ':'')+row.year,document.createElement('br'))
  }
  for(const b of buttons)b.onclick=()=>{history.replaceState(null,'','#'+b.id);stage(b.id)}
  document.getElementById('reset').onclick=()=>{az=-Math.PI/2;tilt=.15;render()}

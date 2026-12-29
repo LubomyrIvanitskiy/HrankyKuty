@@ -11509,6 +11509,7 @@ function visitFoot(footLink){
  if(strolling)tilt=footLink.tilt
  else placeEye()
 }
+let pendingVersionEditor
 const aerial=PhotoCamera.aerialTarget(window.location.hash)
 if(aerial&&village){
  explore();browse=true
@@ -11516,6 +11517,17 @@ if(aerial&&village){
  if(index>=0)choosePeriod(sharedPeriod(index))
  restoreMix()
  visitAerial(aerial)
+ // Comparison links use the same dated editor and draft store as the map card.
+ const target=sceneParams.get('editVersion')
+ if(target&&/^[1-9]\d{0,6}$/.test(target)){
+  const id=Number(target)-1,row=datedHouses.get(id)
+  const url=new URL(window.location.href)
+  url.searchParams.delete('editVersion')
+  window.history.replaceState(window.history.state,'',url)
+  if(row&&row.year===aerial.year&&village.houses[id]){
+   pendingVersionEditor={id,year:row.year}
+  }
+ }
 }
 function visitAerial(aerial){
  bearing=aerial.az*Math.PI/180;tilt=-aerial.pitch*Math.PI/180;navRange=aerial.range
@@ -11871,8 +11883,9 @@ function openEditor(id,year,version=null){
   version={year:displayYear,source:current?.source||'Локальна реконструкція'}
  }
  if(id===185){window.location.href='church.html';return}
- const shell=shells[id]
- if(!shell)return houseTip('Торкніться ближче до середини даху.',true)
+ // A historical view can load without ever rendering the modern village.
+ const baseline=version&&BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values()]).at(id,version.year)
+ if(!baseline&&!shells[id])return houseTip('Торкніться ближче до середини даху.',true)
  const points=houseOutline(id)
  const template=version&&versions.at(id,version.year)
  const local=template?PlanBridge.legacy(template.plan):currentHouse(id),type=village.houses[id][1]
@@ -11882,7 +11895,7 @@ function openEditor(id,year,version=null){
  let draft=local?.plan
  let details=[]
  const migrate=draft?.exact&&draft.parts?.[0]?.name==='Хата'&&!draft.parts.some(p=>p.opening)
- {
+ if(!baseline){
   const {v,closeFaces,base,openings,fixtures}=buildVillage(id,true)
   const {local:toPlan}=PlanBridge.frame(points)
   if(v.length){
@@ -11918,7 +11931,6 @@ function openEditor(id,year,version=null){
   }
  }
  clearHouseSelection()
- const baseline=version&&BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values()]).at(id,version.year)
  const baseView=PlanBridge.withRoof(id,baseline?.plan||original)
  const reviewId=version?'past-'+version.year+'-dev'+(id+1):String(id)
  PlanBridge.show('Хата №'+(id+1)+(version?' · '+version.year+' р.':''),baseView,PlanBridge.withRoof(id,draft),plan=>{
@@ -12118,6 +12130,12 @@ engine.runRenderLoop(()=>{
   if(expanded){drawMap(performance.now());return}
   if(encodingShot||shotDialog.open){last=performance.now();return}
   advanceFlight();loop(performance.now());revealFlight();frameFailures=0
+  if(pendingVersionEditor){
+   const {id,year}=pendingVersionEditor
+   pendingVersionEditor=null
+   const version=datedHouses.get(id)
+   if(displayYear===year&&version?.year===year)openEditor(id,0,version)
+  }
   if(pendingShot)captureShot()
   if(pendingCard?.ready)try{resolveCard()}catch(e){pendingCard=null;console.error(e);houseTip("Не вдалося відкрити картку.")}}
  catch(error){
