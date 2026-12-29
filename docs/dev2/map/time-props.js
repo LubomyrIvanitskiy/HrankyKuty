@@ -8,6 +8,8 @@
 // An object without "life" lives exactly as long as its parent. Nothing outlives its parent.
 globalThis.TimeProps=(()=>{
  const meta=new Set(['id','parent','part','name','type','life','src'])
+ // An unknown roof covering is reported, but does not hide a roof whose shape is known.
+ const cosmetic=new Set(['cover'])
  const end=s=>s.to??Infinity
  const isTrack=v=>Array.isArray(v)&&v.length>0&&v[0]?.from!==undefined
  const step=(track,year)=>track.find(s=>s.from<=year&&year<end(s))
@@ -86,7 +88,7 @@ globalThis.TimeProps=(()=>{
     if(!isTrack(o[key])){out[key]=o[key];continue}
     const s=step(o[key],year)
     if(s)out[key]=s.v
-    else{unknown.push(o.id+'.'+key);whole=false}
+    else{unknown.push(o.id+'.'+key);if(!cosmetic.has(key))whole=false}
    }
    out.whole=whole
    objects.push(out)
