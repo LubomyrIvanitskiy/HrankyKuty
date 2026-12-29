@@ -4,11 +4,17 @@ globalThis.BuildingHistory=(()=>{
  // №893, independent historical mesh. The approved footprint's long axis
  // points south. u runs left to right in the photograph, d into the house.
  // Unseen walls, pitch and colours are estimates. No inferred end date.
- function veranda1980(){
+ function house893(stage='open'){
+  const enclosed=stage!=='open',kitchen=stage==='kitchen'
+  if(!['open','closed','kitchen'].includes(stage))throw Error('Невідомий етап')
+  // The later kitchen reaches the existing projection. Keep the old rear wall,
+  // the gables and ridge fixed for all three phases.
+  const projection=-1.2*9.5/13.8,entry=kitchen?projection:0
   const front=(u,d,h)=>[1.2+13.8*d/D,12.6*(u/W-1),h+.43]
   let pt=front
   const W=10.6,D=9.5,P=2.2
-  const plan=HouseModel.create([[0,P],[3.8,P],[3.8,0],[W,0],[W,D],[0,D]].map(([u,d])=>pt(u,d,0).slice(0,2)))
+  const left=kitchen?[[0,entry],[3.8,entry],[3.8,0]]:enclosed?[[0,0]]:[[0,P],[3.8,P],[3.8,0]]
+  const plan=HouseModel.create([...left,[W-.26,0],[W-.26,projection],[W,projection],[W,D],[0,D]].map(([u,d])=>pt(u,d,0).slice(0,2)))
   Object.assign(plan,{exact:true,noAutoEaves:true,parts:[],color:'#e3dac3',roof:'#878783',rise:2.5})
   plan.floors[0].height=3.65
   let tri
@@ -36,13 +42,13 @@ globalThis.BuildingHistory=(()=>{
   box(0,P,.42,W,D-P,3.23,plan.color)
   box(0,0,.22,W,P,.17,'#b0a490')
   box(0,0,-.65,3.8,P,.88,'#706658')
-  box(2.57,-.44,-.32,1.19,.46,.52,'#928878')
+  if(!kitchen)box(2.57,-.44,-.32,1.19,.46,.52,'#928878')
   box(2.57,P-.05,.38,.94,.08,2.23,wood)
   for(let j=0;j<4;j++)panel(2.64+j*.21,P-.06,.48,.18,2.03,'#593e30')
   box(.22,-.04,3.29,W-.42,.23,.27,'#c5b898')
-  box(2.48,0,.39,.08,.09,2.92,wood)
+  if(!enclosed)box(2.48,0,.39,.08,.09,2.92,wood)
   box(3.59,0,.38,.27,P,2.99,'#d6cbb1')
-  box(W-.26,-.825,-.9,.26,.83,4.32,plan.color)
+  box(W-.26,projection,-.9,.26,-projection,4.32,plan.color)
   part('Мурування веранди')
   box(3.8,0,-.9,W-3.8,P,2.26,'#877e6d')
   box(W-.24,0,1.35,.24,P,2.13,'#c2b599')
@@ -74,8 +80,21 @@ globalThis.BuildingHistory=(()=>{
    }
    box(x-.055,y-.11,z-.06,w+.11,.2,.07,'#e2d7be')
   }
-  part('Вікно під ґанком')
-  windowBay(1.06,P-.06,1.27,1.38,2.99,3,false)
+  if(!enclosed){
+   part('Вікно під ґанком')
+   windowBay(1.06,P-.06,1.27,1.38,2.99,3,false)
+  }else{
+   part(kitchen?'Північна кухня':'Закритий ґанок')
+   box(0,entry,-1,3.8,P-entry,1.38,'#776d5e')
+   box(0,entry,.38,3.8,P-entry,3.05,plan.color)
+   for(const u of [0,3.8])face(pt(u,entry,3.42),pt(u,P,3.42),pt(u,P,4.04),pt(u,entry,kitchen?3.46:3.61),'#cbbca5')
+   if(kitchen){
+    windowBay(1.02,entry-.05,1.25,1.67,3.07,3,false)
+   }else{
+    windowBay(.37,-.09,1.25,2.04,3.08,4,false)
+    door(2.59,.39,2.62)
+   }
+  }
   for(const x of [3.82,7.33]){
    part('Веранда · ромбові фрамуги')
    for(let i=0;i<2;i++)windowBay(x+i*(x<7?1.6:1.48),-.01,1.35,x<7?1.6:1.48,3.25,4,true)
@@ -145,6 +164,7 @@ globalThis.BuildingHistory=(()=>{
   facade('Схід · вікна й бічний вхід',(x,y,z)=>[x,-12.6+y,z],()=>{
    for(const x of [7.29,11.85])windowBay(x,-.045,1.14,1.55,3.08,3,false)
    windowBay(ridgeX-.8,-.05,4.05,1.6,5.4,3,false)
+   if(enclosed)windowBay(1.96,-.045,1.14,1.47,3.08,3,false)
    door(4.41)
    for(let i=0;i<4;i++)box(4.26,-.33*(i+1),-.85,1.43,.34,1.26-i*.18,'#a09787')
   })
@@ -159,7 +179,7 @@ globalThis.BuildingHistory=(()=>{
   box(3.51,4.91,6.69,.58,.64,.13,'#786457')
   return plan
  }
- const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й ґанок. Інші фасади та балкони умовно відтворено за сучасною хатою. Кольори приблизні.',plan:veranda1980()}]
+ const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й ґанок. Інші фасади та балкони умовно відтворено за сучасною хатою. Кольори приблизні.',plan:house893()}]
  const validYear=y=>Number.isInteger(y)&&y>=1739&&y<=new Date().getFullYear()
  function index(rows){
   const byId=new Map(),years=new Set()
@@ -197,5 +217,5 @@ globalThis.BuildingHistory=(()=>{
   }
   return {at,scene,years,tracks}
  }
- return {index,validYear,published}
+ return {index,validYear,published,house893}
 })()

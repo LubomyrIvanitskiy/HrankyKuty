@@ -115,3 +115,17 @@ for(const side of ['Схід','Захід']){
   assert.ok(z+.2<roofHeight,side)
  }
 }
+
+// Do not date either of the two later stages until evidence is available.
+const stages893=['open','closed','kitchen'].map(stage=>BuildingHistory.house893(stage))
+for(const m of stages893){
+ HouseGeometry.validate(m)
+ for(const name of ['Дах і піддашшя','Південь · вхід і тераса','Комин']){
+  assert.deepEqual(m.parts.find(p=>p.name===name),veranda.parts.find(p=>p.name===name))
+ }
+}
+const [before893,closed893,kitchen893]=stages893.map(m=>m.floors[0].points)
+assert.ok(before893[0][0]>closed893[0][0])
+assert.ok(closed893[0][0]>kitchen893[0][0])
+assert.ok(Math.abs(kitchen893[0][0]-Math.min(...before893.map(p=>p[0])))<.001)
+assert.deepEqual(veranda,stages893[0])
