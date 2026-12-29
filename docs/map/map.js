@@ -12160,7 +12160,7 @@ const logFire=(()=>{
    source.connect(level);source.start(0,Math.random()*clip.duration)
   }
   const d=o.dist
-  level.gain.setTargetAtTime(.92*(1-smooth((d-12)/12))/(1+.045*d*d),t,.13)
+  level.gain.setTargetAtTime(.78*(1-smooth((d-12)/12))/(1+.045*d*d),t,.13)
   if(pan)pan.pan.setTargetAtTime(.78*clamp(((o.x+hx-X)*right[0]+(o.z+hz-Z)*right[2])/max(1,d),-1,1),t,.09)
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet();prev=''})
