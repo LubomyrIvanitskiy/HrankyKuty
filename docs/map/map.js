@@ -1338,7 +1338,9 @@ vec3 torchLight(vec3 base){
  float slope=radius/max(.01,along);
  float core=1.-smoothstep(.068,.205,slope);
  float spill=1.-smoothstep(.135,.40,slope);
- float beam=(.74*core+.26*spill)*smoothstep(.02,.16,along);
+ // The flood setting spreads the light across a wider area with a soft edge.
+ float profile=torch.w>1.5?.52*(1.-smoothstep(.0,.81,slope)):.74*core+.26*spill;
+ float beam=profile*smoothstep(.02,.16,along);
  float d2=max(.0001,dot(delta,delta));
  float incidence=1.;
 #ifdef HAS_DERIVATIVES
@@ -10957,8 +10959,8 @@ function loop(now){
   state+='|'+[c.spin,c.brake,c.stopping,...c.F,...c.U].join(',')
  }
  fireFrame(locked)
- const torchOn=updateTorch(locked)
- state+='|torch'+Number(torchOn)
+ const torchMode=updateTorch(locked)
+ state+='|torch'+torchMode
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches))state+='|mochylo'+floor(now*.04)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev)return
@@ -11004,13 +11006,13 @@ function loop(now){
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
  // Right hand below eye level. Converge on the centre sightline at walking distance.
- if(torchOn){
+ if(torchMode){
   const ct=cos(shiftAngle),st=sin(shiftAngle)
   const dx=F[0]*ct-B[0]*st,dy=F[1]*ct-B[1]*st,dz=F[2]*ct-B[2]*st
   const ox=.27*R[0]+.32*dx,oy=.27*R[1]+.32*dy-.52,oz=.27*R[2]+.32*dz
   const ax=7*dx-ox,ay=7*dy-oy,az=7*dz-oz,len=hypot(ax,ay,az)
   fx.setFloat3('torchOrigin',ox,oy,oz)
-  fx.setFloat4('torch',ax/len,ay/len,az/len,1)
+  fx.setFloat4('torch',ax/len,ay/len,az/len,torchMode)
  }else fx.setFloat4('torch',0,0,0,0)
  cardLens={F,R,B,lx:lens*H/W,ly:lens,shift,x:X-hx,y:Y,z:Z-hz,above:Y-ground}
  if(aiming)updateCameraReadout()
@@ -12163,20 +12165,22 @@ const watchers=(()=>{
 
 const torchButton=ui('torchButton')
 let torchManual=null,torchAuto=false
-torchButton.onclick=()=>{torchManual=!(torchManual??torchAuto);prev=''}
+torchButton.onclick=()=>{torchManual=((torchManual??Number(torchAuto))+1)%3;prev=''}
 function updateTorch(locked){
  const foot=(strolling||walk?.free)&&!walk?.car&&!sled?.riding&&!boats?.riding
  const auto=!!(foot&&climate.enabled&&climate.weather===1&&sunPosition()[5]<-.075)
  if(!foot||auto!==torchAuto)torchManual=null
  torchAuto=auto
- const on=!!(foot&&(torchManual??auto))
+ const mode=foot?(torchManual??Number(auto)):0
  const hide=!foot||locked||waiting||expanded||treeMode||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open
  if(torchButton.hidden!==!!hide)torchButton.hidden=!!hide
- if(torchButton.getAttribute('aria-pressed')!==String(on)){
-  torchButton.setAttribute('aria-pressed',String(on))
-  torchButton.title=(on?'Вимкнути':'Увімкнути')+' ліхтарик (L)'
+ if(torchButton.dataset.beam!==String(mode)){
+  torchButton.dataset.beam=String(mode)
+  torchButton.setAttribute('aria-pressed',String(mode!==0))
+  torchButton.setAttribute('aria-label',['Ліхтарик вимкнено','Ліхтарик, вузький промінь','Ліхтарик, розсіяне світло'][mode])
+  torchButton.title=['Увімкнути ліхтарик','Розсіяти світло','Вимкнути ліхтарик'][mode]+' (L)'
  }
- return on
+ return mode
 }
 const burning=new Map()
 const kindle=document.createElement('button')
