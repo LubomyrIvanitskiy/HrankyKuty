@@ -2721,10 +2721,10 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
 const compactGPU=matchMedia('(pointer:coarse)').matches
 const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weather:0}
 const climate={...skyDefaults}
-const climateKey='hranky.atmosphere.1'
-// Until the preview has its own choice, use the light chosen on the main map. Read only.
+// A new key: the atmosphere starts switched on, whatever an earlier version had stored.
+const climateKey='hranky.atmosphere.2'
 try{
- const saved=JSON.parse(localStorage.getItem('dev2.'+climateKey)||localStorage.getItem(climateKey))
+ const saved=JSON.parse(localStorage.getItem('dev2.'+climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
  for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
@@ -11441,42 +11441,19 @@ showStage('Малюємо перший кадр…')
 const streetButton=ui('street'),stickPad=ui('joystick'),held=new Set()
 let strolling=false,streetScene=null,streetWalls=null,lookId=null,stickId=null
 let stickRight=0,stickForward=0,turnX=0,turnY=0,stepClock=0,stride=0
-const runButton=ui('runStreet')
-let runPointer=null,boost=0
-const runKeys=new Set(['ShiftLeft','ShiftRight','Space','Enter'])
-function running(){return runPointer!==null||held.has('ShiftLeft')||held.has('ShiftRight')||held.has('Space')||held.has('Enter')}
-function showRun(){
- if(!running())boost=0
- runButton.setAttribute('aria-pressed',String(running()))
-}
-runButton.onpointerdown=e=>{
- // The joystick usually owns the primary touch. Capture the other finger separately.
- if(!strolling||runPointer!==null||e.button!==0)return
- e.preventDefault()
- runButton.setPointerCapture(e.pointerId)
- runPointer=e.pointerId
- showRun()
-}
-runButton.onpointerup=runButton.onpointercancel=runButton.onlostpointercapture=e=>{
- if(e.pointerId!==runPointer)return
- runPointer=null;showRun()
-}
-runButton.oncontextmenu=e=>e.preventDefault()
-runButton.onkeydown=e=>{
- if(!strolling||!['Space','Enter'].includes(e.code))return
- e.preventDefault();held.add(e.code);showRun()
-}
-runButton.onblur=()=>{held.delete('Space');held.delete('Enter');showRun()}
+// Push the stick further to go faster: a walk inside the circle, a run beyond it. Shift runs on a keyboard.
+let pull=0,boost=0
+function footPace(){return held.has('ShiftLeft')||held.has('ShiftRight')?1:pull}
 function clearStick(){
- stickId=null;stickRight=stickForward=0;stickPad.firstElementChild.style.transform=''
+ stickId=null;stickRight=stickForward=pull=0;stickPad.classList.remove('running');stickPad.firstElementChild.style.transform=''
 }
 function stopStreet(){
- clearStick();lookId=null;held.clear();runPointer=null;showRun()
+ clearStick();lookId=null;held.clear();boost=0
 }
 window.addEventListener('blur',stopStreet)
 document.addEventListener('visibilitychange',stopStreet)
 window.addEventListener('keyup',e=>{
- if(held.delete(e.code)&&runKeys.has(e.code))showRun()
+ held.delete(e.code)
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
@@ -11531,9 +11508,10 @@ streetButton.onclick=()=>{
 function moveStick(e){
  if(e.pointerId!==stickId)return
  const b=stickPad.getBoundingClientRect(),dx=e.clientX-b.x-b.width/2,dy=e.clientY-b.y-b.height/2
- const n=max(33,hypot(dx,dy))
+ const far=hypot(dx,dy),n=max(30,far),shown=min(far,46)/(far||1)
  stickRight=dx/n;stickForward=-dy/n
- stickPad.firstElementChild.style.transform='translate('+stickRight*33+'px,'+(-stickForward*33)+'px)'
+ pull=clamp((far-36)/44,0,1);stickPad.classList.toggle('running',pull>.25)
+ stickPad.firstElementChild.style.transform='translate('+dx*shown+'px,'+dy*shown+'px)'
 }
 stickPad.onpointerdown=e=>{e.preventDefault();stickId=e.pointerId;stickPad.setPointerCapture(stickId);moveStick(e)}
 stickPad.onpointermove=moveStick
@@ -11560,8 +11538,9 @@ function stepOnFoot(){
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
- // Reach a sprint in 150 ms. Releasing the last control restores walking immediately.
- boost=running()&&hypot(f,r)>.04?min(1,boost+dt/.15):0
+ // Speed up over 150 ms. Easing the stick back slows down at once.
+ const wish=hypot(f,r)>.04?footPace():0
+ boost=wish>boost?min(wish,boost+dt/.15):wish
  const speed=2.9+5.8*boost
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  const k=dt*speed/(steps*max(1,hypot(f,r)))
@@ -12269,7 +12248,7 @@ window.onkeydown=e=>{
  if(e.target===houseButton&&(e.key==='Enter'||e.key===' '))return
  if(strolling&&!ui('timeline').contains(e.target)){
   if(e.key==='Escape'){leaveStreet();return}
-  if(e.code==='ShiftLeft'||e.code==='ShiftRight'){held.add(e.code);showRun();return}
+  if(e.code==='ShiftLeft'||e.code==='ShiftRight'){held.add(e.code);return}
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();held.add(e.code);return}
   return
  }
