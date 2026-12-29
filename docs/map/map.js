@@ -2743,11 +2743,11 @@ if(sharedSky&&/^#(?:camera|foot)\//.test(window.location.hash)){
 let leafless=climate.enabled&&climate.season===3
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
 const calmMotion=matchMedia('(prefers-reduced-motion: reduce)')
-let rainId=0
+let rainId=0,inCabin=false
 function precipitation(){
  cancelAnimationFrame(rainId)
  const snow=climate.weather===4
- rainLayer.hidden=!climate.enabled||climate.weather<3||document.hidden
+ rainLayer.hidden=!climate.enabled||climate.weather<3||document.hidden||inCabin
  if(rainLayer.hidden){rainLayer.width=1;rainLayer.height=1;return}
  const scale=Math.min(1,Math.sqrt(540000/(innerWidth*innerHeight)))
  const w=rainLayer.width=Math.round(innerWidth*scale),h=rainLayer.height=Math.round(innerHeight*scale)
@@ -8161,10 +8161,9 @@ function wagonStep(w,dt,input){
  const label=c.blocked?'Перешкода':w.scene.year+' р.'
  if(w.label!==label){ui('driveInfo').textContent=label;w.label=label}
  if(w.reading!==reading){ui('limitCar').textContent=reading;w.reading=reading}
- if(w.pace!==pace){ui('cruise').textContent=pace;w.pace=pace}
+ if(w.pace!==pace){ui('cruise').dataset.gait=c.gait;ui('cruise').setAttribute('aria-label',pace.slice(0,-2)+' км/год. Змінити хід');w.pace=pace}
 }
 function transportControls(wagon){
- ui('carExit').textContent=wagon?'Злізти':'Вийти'
  ui('gasCar').textContent=wagon?'Вйо!':'Газ'
  ui('handCar').textContent=wagon?'Пррр!':'Ручник'
  ui('resetCar').title=wagon?'Повернути віз на шлях':'Повернути авто на дорогу'
@@ -8174,7 +8173,7 @@ function transportControls(wagon){
  if(wagon){
   ui('pilotSpeed').hidden=true;ui('cruise').removeAttribute('aria-pressed')
   for(const id of ['leftCar','rightCar'])ui(id).classList.remove('chosen')
- }
+ }else delete ui('cruise').dataset.gait
 }
 
 let exterior,exteriorLoad
@@ -8452,7 +8451,7 @@ function driveStep(dt){
  if(w.panelAuto!==w.auto||w.shownChoice!==w.choice||w.shownTarget!==w.target){
   w.panelAuto=w.auto;w.shownChoice=w.choice;w.shownTarget=w.target
   ui('cruise').setAttribute('aria-pressed',String(w.auto))
-  ui('cruise').textContent=w.auto?'Автопілот · '+w.target:'Автопілот'
+  ui('cruise').setAttribute('aria-label','Автопілот');ui('pilotTarget').textContent=w.target
   ui('pilotSpeed').hidden=!w.auto
   for(const sign of [-1,1])ui(sign===-1?'leftCar':'rightCar').classList.toggle('chosen',w.auto&&w.choice===sign)
  }
@@ -8517,6 +8516,46 @@ function mount(wagon){
  else startCar(x,z,heading,!fromAbove)
 }
 ui('carExit').onclick=leaveWalk
+// The mode button shows how we move now. Its menu offers what this year allows.
+const modeNow=ui('modeNow'),modeMenu=ui('modeMenu'),modeItems=[...modeMenu.querySelectorAll('button')]
+function currentMode(){return walk?.car?walk.wagon?'wagon':'car':walk||strolling?'foot':'sky'}
+let modesReady=false
+function showMode(){
+ if(!modesReady)return
+ const mode=currentMode(),allowed={sky:true,foot:!ui('street').hidden,car:!ui('motorStart').hidden,wagon:!ui('wagonStart').hidden}
+ for(const item of modeItems){
+  const on=item.dataset.mode===mode
+  item.hidden=!on&&!allowed[item.dataset.mode];item.setAttribute('aria-checked',String(on))
+  if(on&&modeNow.dataset.mode!==mode){
+   modeNow.dataset.mode=mode;modeNow.replaceChildren(item.querySelector('svg').cloneNode(true))
+   modeNow.setAttribute('aria-label','Режим · '+item.textContent)
+  }
+ }
+}
+function openModes(open){modeMenu.hidden=!open;modeNow.setAttribute('aria-expanded',String(open))}
+function setMode(mode){
+ if(mode===currentMode())return
+ const car=walk?.car&&walk.motor.car
+ if(walk)leaveWalk()
+ if(mode==='sky'){if(strolling)leaveStreet()}
+ else if(mode!=='foot')mount(mode==='wagon')
+ else if(!strolling){
+  // Step out where the car stands.
+  if(car){pivotX=hx+car.x;pivotZ=hz+car.z;bearing=car.a;dismounting=true}
+  try{ui('street').click()}finally{dismounting=false}
+ }
+ showMode()
+}
+modeNow.onclick=()=>{showMode();openModes(modeMenu.hidden)}
+for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
+ui('modeSwitch').onkeydown=e=>{
+ const at=modeItems.filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
+ else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
+ else if(e.key!=='Enter'&&e.key!==' ')return
+ e.stopPropagation();if(e.key.startsWith('Arrow'))e.preventDefault()
+}
+document.addEventListener('pointerdown',e=>{if(!modeMenu.hidden&&!ui('modeSwitch').contains(e.target))openModes(false)},true)
 ui('resetCar').onclick=()=>{
  if(!walk?.car)return
  const w=walk,c=w.motor.car
@@ -8811,6 +8850,7 @@ function navUI(){
  ui('drivePanel').hidden=!walk?.car||expanded
  document.body.classList.toggle('driving',!!walk?.car)
  showPip()
+ showMode()
  if(walk?.car)transportControls(!!walk.wagon)
  ui('carHere').hidden=!village
  ui('walkHere').hidden=!village
@@ -8901,11 +8941,12 @@ function canPickHouse(){
  return !aiming&&browse&&!walk&&!strolling&&!expanded&&!waiting&&!hit&&!comparing&&panel.hidden&&
   !help.open&&!Huts.dialog.open&&!editCamera&&!window.PlanBridge?.active&&!card.open
 }
+let stripTouch=false
 view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
  else{mapDragged=true;cardTap=null}
- cardTap=canPickHouse()&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!e.shiftKey?
+ cardTap=!stripTouch&&canPickHouse()&&!fingers.size&&e.isPrimary!==false&&e.button===0&&!e.shiftKey?
   {id:e.pointerId,x:e.clientX,y:e.clientY,limit:e.pointerType==='touch'?10:5,time:eraTime,year:houseYear()}:null
  const orbit=!!editCamera||e.pointerType==='mouse'&&(e.button===2||e.button===0&&e.shiftKey)
  terrainTap.down(e,!fingers.size&&!walk&&!orbit&&canMoveMap())
@@ -9143,6 +9184,47 @@ try{
  finalFx=engine.createEffect({vertexSource:finishVS,fragmentSource:finishFS},['p'],['pixel'],['frameTex'],'',null,restoreSceneProgram)
  engine.enableEffect(fx)
 }catch{finalFx=null}
+// In the car, rain falls outside: it is drawn over the street and then the cabin covers it.
+const RAIN_DROPS=compactGPU?136:280
+let rainFx=null,rainBuffer=null
+function drawCabinRain(now){
+ if(!climate.enabled||climate.weather<3)return
+ if(!rainFx){
+  rainFx=engine.createEffect({vertexSource:`
+ precision highp float;
+ attribute vec3 p;attribute vec2 corner;
+ uniform vec4 rain;varying float fade;
+ void main(){
+  float snow=rain.w,z=p.z;
+  float y=mod(p.y*rain.y+rain.z*z*mix(690.,72.,snow),rain.y+26.)-13.;
+  float x=mod(p.x*rain.x+rain.z*z*mix(92.,14.,snow)+snow*sin(rain.z*1.45+p.y*40.)*10.,rain.x);
+  vec2 along=mix(vec2(2.*z,15.*z),vec2(0.,3.6*z),snow);
+  float wide=mix(.65+z*.55,3.6*z,snow);
+  vec2 at=vec2(x+corner.x*wide,y)+along*corner.y;
+  fade=z*mix(.53,.86,snow);
+  gl_Position=vec4(at.x/rain.x*2.-1.,1.-at.y/rain.y*2.,0.,1.);
+ }`,fragmentSource:`
+ precision mediump float;
+ uniform vec3 shade;varying float fade;
+ void main(){gl_FragColor=vec4(shade,fade);}`},['p','corner'],['rain','shade'],[],'',null,restoreSceneProgram)
+  const drops=[]
+  for(let i=0;i<RAIN_DROPS;i++){
+   const drop=[Math.random(),Math.random(),.3+.7*Math.random()]
+   for(const corner of [[-.5,0],[.5,0],[.5,1],[-.5,0],[.5,1],[-.5,1]])drops.push(...drop,...corner)
+  }
+  rainBuffer=engine.createVertexBuffer(new Float32Array(drops))
+  engine.enableEffect(fx)
+ }
+ if(!rainFx.isReady())return
+ const snow=climate.weather===4,scale=Math.min(1,Math.sqrt(540000/(innerWidth*innerHeight)))
+ const w=innerWidth*scale,h=innerHeight*scale
+ engine.enableEffect(rainFx);engine.setDepthBuffer(false);engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE)
+ rainFx.setFloat4('rain',w,h,calmMotion.matches?0:now*.001%600,+snow)
+ rainFx.setFloat3('shade',...(snow?[.957,.98,1]:[.769,.894,.976]))
+ engine.bindBuffersDirectly(rainBuffer,null,[3,2],20,rainFx)
+ triangles(0,6*Math.min(RAIN_DROPS,Math.ceil(w*h/(snow?2600:1800))))
+ engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthBuffer(true);engine.enableEffect(fx)
+}
 function finishFrame(w,h){
  if(!enhance.checked||quality<.8||!finalFx?.isReady()||(compactGPU&&last-lastMotion<240))return
  if(!frameTex)frameTex=g.createTexture()
@@ -10965,6 +11047,9 @@ function loop(now){
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
  if(walk?.car)state+='|'+F.join(',')+'|'+R.join(',')
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
+ const seated=!!walk?.car&&!walk.wagon&&!walk.chase
+ if(seated!==inCabin){inCabin=seated;precipitation()}
+ if(seated&&climate.enabled&&climate.weather>2&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.024:.036))
  if(walk?.chase){
   const c=walk.motor.car
   state+='|'+[c.spin,c.brake,c.stopping,...c.F,...c.U].join(',')
@@ -11107,6 +11192,7 @@ function loop(now){
   const c=walk.motor.car
   exterior.draw(c,[hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light,walk.motor.cg)
  }else if(walk?.car){
+  drawCabinRain(now)
   renderCabin.draw(walk.motor.car,walk.turn,walk.pitch,lens*H/W,lens,climate.enabled?daylight:1,light)
  }
  finishFrame(W,H)
@@ -11471,10 +11557,11 @@ function leaveStreet(){
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
  stopStreet();strolling=false;stickPad.hidden=true
  document.body.classList.remove('onFoot')
- streetButton.title=streetButton.ariaLabel='Пішки';streetButton.setAttribute('aria-pressed','false')
+ showMode()
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
  streetScene=streetWalls=null
 }
+modesReady=true
 streetButton.onclick=()=>{
  if(strolling){leaveStreet();return}
  if(!periodBox.hidden)togglePeriod()
@@ -11505,8 +11592,7 @@ streetButton.onclick=()=>{
  X=px;Z=pz;Y=walkSurface(X,Z)+1.68;tilt=-.05;bearing=heading;levelCamera()
  strolling=true;prev='';stepClock=performance.now();stickPad.hidden=false
  document.body.classList.add('onFoot')
- streetButton.title=streetButton.ariaLabel='Згори';streetButton.setAttribute('aria-pressed','true')
- streetButton.blur()
+ showMode()
 }
 function moveStick(e){
  if(e.pointerId!==stickId)return
@@ -11662,6 +11748,7 @@ async function choosePeriod(index,force=false){
  ui('motorStart').hidden=!transportYear(year,'drive')
  ui('wagonStart').hidden=!transportYear(year,'wagon')
  streetButton.hidden=year!==0&&year<1739
+ showMode()
 }
 choosePeriod(periods.length-1)
 // ?timeprops=0 shows the older code-drawn №893 for comparison.
@@ -11805,9 +11892,10 @@ function openClimate(open){
 skyButton.onclick=()=>{explore();openClimate(skyPanel.hidden)}
 ui('closeSky').onclick=()=>{openClimate(false);skyButton.focus()}
 document.addEventListener('pointerdown',e=>{
+ stripTouch=false
  if(ui('timeEvidence').open)return
- // The slim strip stays while the map is turned, so a year can be compared from any side.
- if(!periodBox.hidden&&!periodBox.contains(e.target)&&!ui('timeline').contains(e.target)&&!ui('miniOpen').contains(e.target)&&(e.target!==view||strolling||walk))togglePeriod()
+ // Any touch outside the time strip puts it away. The year stays. That touch picks no house.
+ if(!periodBox.hidden&&!periodBox.contains(e.target)&&!clockBtn.contains(e.target)){stripTouch=true;togglePeriod()}
  if(!skyPanel.hidden&&!skyPanel.contains(e.target)&&!skyButton.contains(e.target))openClimate(false)
 },true)
 skyPanel.onkeydown=e=>{
