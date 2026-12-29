@@ -151,6 +151,51 @@ service cloud.firestore {
       allow delete: if admin()
         && getAfter(/databases/$(database)/documents/familyRequests/$(id)).data.status == 'rejected';
     }
+    // Worlds: what one visitor changed, uploaded by choice. A private payload is encrypted in the browser and
+    // its address is a secret, so it cannot be listed. Changes need the proof whose hash is the lock.
+    // worldTurns is write-only: it carries the proof and limits the rate.
+    function worldProved(id, lock) {
+      let turn = getAfter(/databases/$(database)/documents/worldTurns/$(request.auth.uid)).data;
+      return turn.at == request.time && turn.entry == id
+        && hashing.sha256(turn.proof).toHexString().lower() == lock;
+    }
+    match /worldTurns/{uid} {
+      allow create, update: if request.auth != null && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at','entry','proof'])
+        && request.resource.data.at == request.time
+        && request.resource.data.entry.matches('[0-9a-f]{32}')
+        && request.resource.data.proof.matches('[0-9a-f]{64}')
+        && (resource == null || request.time >= resource.data.at + duration.value(5,'s'));
+    }
+    match /worlds/{id} {
+      function world(d) {
+        return id.matches('[0-9a-f]{32}') && d.keys().hasOnly(['public','rev','lock','at','payload'])
+          && d.public is bool && d.rev is int && d.at == request.time
+          && d.lock is string && d.lock.matches('[0-9a-f]{64}')
+          && d.payload is bytes && d.payload.size() > 0 && d.payload.size() <= 700000
+          && d.public == existsAfter(/databases/$(database)/documents/worldList/$(id));
+      }
+      allow get: if true;
+      allow create: if request.auth != null && world(request.resource.data)
+        && request.resource.data.rev == 1 && worldProved(id, request.resource.data.lock);
+      allow update: if request.auth != null && world(request.resource.data)
+        && request.resource.data.rev == resource.data.rev + 1
+        && request.resource.data.lock == resource.data.lock && worldProved(id, resource.data.lock);
+      allow delete: if !existsAfter(/databases/$(database)/documents/worldList/$(id))
+        && (admin() || (request.auth != null && worldProved(id, resource.data.lock)));
+    }
+    match /worldList/{id} {
+      allow get: if true;
+      allow list: if request.query.limit <= 50;
+      allow create, update: if request.auth != null
+        && request.resource.data.keys().hasOnly(['name','at'])
+        && field(request.resource.data.name,30) && request.resource.data.name.matches('.*[^[:space:]].*')
+        && request.resource.data.at == request.time
+        && getAfter(/databases/$(database)/documents/worlds/$(id)).data.public == true
+        && getAfter(/databases/$(database)/documents/worlds/$(id)).data.at == request.time;
+      allow delete: if admin() || (request.auth != null
+        && worldProved(id, get(/databases/$(database)/documents/worlds/$(id)).data.lock));
+    }
     // House models. Source geometry stays in Git. Proposals are immutable except for moderation.
     function modelHouse(h) {
       return h is string && h.matches('([0-9]{1,7}|past-[A-Za-z0-9_.-]{1,145})');
