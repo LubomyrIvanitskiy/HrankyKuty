@@ -2,7 +2,7 @@
 <meta name="robots" content="noindex"><title>Правила Firestore · Гранки-Кути</title>
 <style>body{margin:30px auto;padding:0 16px;max-width:660px;background:#faf7ee;color:#173e36;font:16px/1.55 system-ui}a{color:#983e24}h1{font:29px Georgia}textarea{width:100%;box-sizing:border-box;font:14px monospace}button{padding:13px;background:#16473f;color:white;font:inherit;border:0;border-radius:12px}code{overflow-wrap:anywhere}</style>
 <h1>Правила Firestore · Гранки-Кути</h1>
-<p>Повний файл для словника, родинних записів і 3D-моделей. Збережіть копію поточних правил. Якщо у Firebase є додаткові розділи, звірте їх перед заміною.</p>
+<p>Повний файл для словника, родинних записів, 3D-моделей і світів. Збережіть копію поточних правил. Якщо у Firebase є додаткові розділи, звірте їх перед заміною.</p>
 <button id="copy" disabled>Скопіювати всі правила</button>
 <p id="result" role="status"></p>
 <p>У <a target="_blank" rel="noopener" href="https://console.firebase.google.com/project/hrankykuty/firestore/databases/-default-/security/rules">Firestore → Rules</a> замініть весь текст. Натисніть <b>Publish</b>.</p>
@@ -11,8 +11,8 @@
 <p><a href="review.html#models">Перейти до черги редактора →</a></p>
 <script>
 const btn=document.querySelector('#copy'),box=document.querySelector('#rules'),msg=document.querySelector('#result')
-fetch('firestore.rules.txt?v=1').then(r=>r.text()).then(t=>{
- if(!['dictionaryWords','familyRequests','modelPublished','modelRequests'].every(k=>t.includes('match /'+k+'/')))throw Error()
+fetch('firestore.rules.txt?v=2').then(r=>r.text()).then(t=>{
+ if(!['dictionaryWords','familyRequests','modelPublished','modelRequests','worlds','worldList','worldTurns'].every(k=>t.includes('match /'+k+'/')))throw Error()
  box.value=t;btn.disabled=false
 }).catch(()=>msg.textContent='Не вдалося завантажити правила.')
 btn.onclick=async()=>{try{await navigator.clipboard.writeText(box.value);msg.textContent='Правила скопійовано.'}catch{box.focus();box.select();msg.textContent='Скопіюйте виділений текст.'}}
