@@ -119,11 +119,11 @@ globalThis.BuildingHistory=(()=>{
   if(stage==='closed'&&parent.historyStage==='kitchen'){
    replaceRun(0,1,[0,0],[bathStart,0],[bathStart,projection])
    remove('Північна кухня','Піддашшя кухні')
-   part('Вхід до ґанку')
-   windowBay(.37,-.09,1.25,2.04,3.08,4,false)
-   door(2.59,.39,2.62)
-   part('Сходинка ґанку',false,'steps')
-   box(2.57,-.44,-.32,1.19,.46,.52,'#928878')
+   part('Скління ґанку')
+   windowBay(.37,-.09,1.25,3.05,3.08,5,false)
+   facade('Східне вікно ванної',(x,y,z)=>[x,-bathWidth+y,z],()=>{
+    windowBay(1.2-bathWidth/2-.25,-.045,1.95,.5,2.96,1,false)
+   })
    bay(3.82)
    part('Вікно біля ванної')
    windowBay(7.33,-.01,1.35,bathStart-7.39,3.25,2,false)
@@ -133,7 +133,10 @@ globalThis.BuildingHistory=(()=>{
   }
   if(stage==='bath'&&parent.historyStage==='closed'){
    replaceRun(0,1,[0,P],[3.8,P],[3.8,0])
-   remove('Закритий ґанок','Бічне вікно ґанку','Вхід до ґанку')
+   remove('Закритий ґанок','Скління ґанку','Східний вхід на веранду')
+   facade('Двері веранди під ґанком',(x,y,z)=>[x,front(3.59,0,0)[1]+y,z],()=>{
+    door(2.26,.39,2.62)
+   })
    part('Стовпчик ґанку',false,'porch-post')
    box(2.48,0,.39,.08,.09,2.92,wood)
    part('Вікно під ґанком')
@@ -142,7 +145,7 @@ globalThis.BuildingHistory=(()=>{
   }
   if(stage==='open'&&parent.historyStage==='bath'){
    replaceRun(3,3,[W,0])
-   remove('Ванна · північна прибудова','Піддашшя ванної','Вікно біля ванної')
+   remove('Ванна · північна прибудова','Піддашшя ванної','Вікно біля ванної','Східне вікно ванної')
    bay(7.33)
    part('Піддашшя веранди',true,'short-right')
    slope(-.28,P+.53,3.44,4.19,bathStart-.20)
@@ -158,8 +161,6 @@ globalThis.BuildingHistory=(()=>{
   box(0,P,.42,W,D-P,3.23,plan.color)
   box(0,0,.22,W,P,.17,'#b0a490')
   box(0,0,-.65,3.8,P,.88,'#706658')
-  box(2.57,P-.05,.38,.94,.08,2.23,wood)
-  for(let j=0;j<4;j++)panel(2.64+j*.21,P-.06,.48,.18,2.03,'#593e30')
   box(.22,-.04,3.29,W-.42,.23,.27,'#c5b898')
   box(3.59,0,.38,.27,P,2.99,'#d6cbb1')
   part('Мурування веранди')
@@ -193,11 +194,9 @@ globalThis.BuildingHistory=(()=>{
    for(const x of [6.94,11.55])box(x,-1.2,-1,.25,.25,1.25,'#766e62')
    for(let i=0;i<3;i++)box(6.55-i*.31,-1.2,-.8,.31,1.2,1.07-i*.18,'#998f7d')
   })
-  facade('Схід · вікна й бічний вхід',(x,y,z)=>[x,-12.6+y,z],()=>{
+  facade('Схід · вікна',(x,y,z)=>[x,-12.6+y,z],()=>{
    for(const x of [7.29,11.85])windowBay(x,-.045,1.14,1.55,3.08,3,false)
    windowBay(ridgeX-.8,-.05,4.05,1.6,5.4,3,false)
-   door(4.41)
-   for(let i=0;i<4;i++)box(4.26,-.33*(i+1),-.85,1.43,.34,1.26-i*.18,'#a09787')
   })
   facade('Захід · вікна й балкон мансарди',(x,y,z)=>[15-x,-y,z],()=>{
    for(const x of [1.24,4.99,8.74,12.49])windowBay(x,-.045,1.14,1.27,3.08,3,false)
@@ -213,16 +212,19 @@ globalThis.BuildingHistory=(()=>{
   box(bathStart,projection,-1,width,-projection,1.38,'#776d5e')
   box(bathStart,projection,.38,width,-projection,3.08,plan.color)
   for(const u of [bathStart,W])face(pt(u,projection,3.45),pt(u,0,3.45),pt(u,0,3.72),pt(u,projection,3.46),'#cbbca5')
-  windowBay(bathStart+width/2-.46,projection-.05,1.94,.92,3.08,2,false)
   part('Піддашшя ванної',true)
   slope(projection-.22,P+.53,3.44,4.19,bathStart-.20)
   part('Закритий ґанок')
   box(0,0,-1,3.8,P,1.38,'#776d5e')
   box(0,0,.38,3.8,P,3.05,plan.color)
   for(const u of [0,3.8])face(pt(u,0,3.42),pt(u,P,3.42),pt(u,P,4.04),pt(u,0,3.57),'#cbbca5')
-  facade('Бічне вікно ґанку',(x,y,z)=>[x,-12.6+y,z],()=>{
-   windowBay(1.96,-.045,1.14,1.47,3.08,3,false)
+  facade('Східний вхід на веранду',(x,y,z)=>[x,-12.6+y,z],()=>{
+   door(2.26,.39,2.62)
   })
+  facade('Східні сходи ґанку',(x,y,z)=>[x,-12.6+y,z],()=>{
+   for(let i=0;i<4;i++)box(2.11,-.33*(i+1),-.85,1.38,.34,1.24-i*.18,'#a09787')
+  })
+
   part('Північна кухня')
   // Fill the entire strip between the east wall and the bathroom.
   box(0,projection,-1,bathStart,-projection,1.38,'#776d5e')
@@ -238,8 +240,8 @@ globalThis.BuildingHistory=(()=>{
  const builtins=new WeakSet()
  const published=[
   [1980,'open','Фото 1980 року · веранда й відкритий ґанок до прибудови ванної. Інші фасади й кольори приблизні.'],
-  [1992,'bath','За спогадами, близько 1992 року добудували ванну праворуч. Ґанок ще відкритий.'],
-  [1995,'closed','За спогадами, близько 1995 року закрили ґанок. Ванна вже була.'],
+  [1992,'bath','За спогадами, близько 1992 року добудували ванну праворуч із вузьким вікном на схід. Ґанок ще відкритий.'],
+  [1995,'closed','За спогадами, близько 1995 року закрили ґанок. Вхід на веранду зі сходу.'],
   [2016,'kitchen','За спогадами, близько 2016 року добудували кухню від лівого кута до ванної.']
  ].reduceRight((rows,[year,stage,source])=>{
   const newer=rows[0]
@@ -333,5 +335,13 @@ globalThis.BuildingHistory=(()=>{
   }
   return {at,scene,years,tracks}
  }
- return {index,validYear,published,house893}
+ // Before the dated extensions existed, editing a later stop could save
+ // a copy of the 1980 veranda there. Keep these drafts available for review.
+ function oldVerandaDraft(row){
+  if(row.id!==892||row.year<1992||!row.key||!row.plan?.exact||row.plan.historyStage)return false
+  const names=new Set(row.plan.parts.map(p=>p.name))
+  return names.has('Вікно під ґанком')&&names.has('Мурування веранди')&&
+   names.has('Веранда · ромбові фрамуги')&&!names.has('Ванна · північна прибудова')
+ }
+ return {index,validYear,published,house893,oldVerandaDraft}
 })()

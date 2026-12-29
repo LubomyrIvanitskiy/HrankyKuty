@@ -14,7 +14,7 @@ assert.throws(()=>compile([e,e]))
 assert.throws(()=>compile([patch]))
 assert.throws(()=>compile([{...e,source:''}]))
 assert.throws(()=>read('barn',0))
-assert.equal(stops.length,8)
+assert.equal(stops.length,9)
 assert.equal(recent(1991).trace,undefined)
 assert.equal(recent(1992).trace,true)
 assert.equal(recent(2004).work,false)
@@ -163,14 +163,14 @@ assert.ok(!stages893[3].parts.some(p=>p.name.includes('ромбові')))
 // three later extensions without mutating the archived or modern version.
 const history893=dated893.tracks.get(892)
 const partByKey=(plan,key)=>plan.parts.find(p=>p.historyId===key)
-for(const key of ['Хата','Дах і піддашшя','Комин','Південь · вхід і тераса','Схід · вікна й бічний вхід','Захід · вікна й балкон мансарди']){
+for(const key of ['Хата','Дах і піддашшя','Комин','Південь · вхід і тераса','Схід · вікна','Захід · вікна й балкон мансарди']){
  const origin=partByKey(veranda,key)
  assert.ok(origin)
  for(const row of history893)assert.equal(partByKey(row.plan,key),origin)
 }
 const changeWindow=(row,color)=>{
  const plan=structuredClone(row.plan)
- const east=partByKey(plan,'Схід · вікна й бічний вхід')
+ const east=partByKey(plan,'Схід · вікна')
  east.paint[0]=color
  east.points[0][0]+=.025
  return {id:892,year:row.year,source:'test',plan}
@@ -179,7 +179,7 @@ const edit80=changeWindow(history893[0],'#aabbcc')
 const edit95=changeWindow(history893[2],'#332211')
 const inherited=BuildingHistory.index([...BuildingHistory.published,edit80])
 const pinned=BuildingHistory.index([...BuildingHistory.published,edit80,edit95])
-const eastOf=row=>partByKey(row.plan,'Схід · вікна й бічний вхід')
+const eastOf=row=>partByKey(row.plan,'Схід · вікна')
 for(const {year} of history893){
  assert.deepEqual(eastOf(inherited.at(892,year)),eastOf(edit80))
  assert.deepEqual(eastOf(pinned.at(892,year)),eastOf(year<1995?edit80:edit95))
@@ -202,3 +202,29 @@ for(const row of history893){
   if(p!==eastOf(row))assert.deepEqual(partByKey(actual,p.historyId),p)
  }
 }
+
+// The 2005–08 church construction stops do not roll back the house.
+for(let year=1995;year<2016;year++)assert.equal(dated893.at(892,year),history893[2])
+const legacyPlan=structuredClone(veranda)
+delete legacyPlan.historyStage
+const oldCopy={id:892,key:'building:892:2005',year:2005,source:'test',plan:legacyPlan}
+assert.ok(BuildingHistory.oldVerandaDraft(oldCopy))
+for(const change of [{id:1},{key:null},{year:1980},{plan:veranda},{plan:history893[2].plan}]){
+ assert.equal(BuildingHistory.oldVerandaDraft({...oldCopy,...change}),false)
+}
+for(const row of history893){
+ const part=key=>partByKey(row.plan,key)
+ const pane=part('Східне вікно ванної')
+ assert.equal(!!pane,row.year===1992||row.year===1995)
+ if(pane){
+  assert.ok(pane.points.every(([x,y])=>x<1.2&&x>-1.9&&Math.abs(y+3.1)<.2))
+  const xs=pane.points.map(([x])=>x)
+  assert.ok(Math.max(...xs)-Math.min(...xs)<.65)
+ }
+ const entry=part('Східний вхід на веранду')
+ assert.equal(!!entry,row.year>=1995)
+ if(entry)assert.ok(entry.points.every(([x,y])=>x>1.2&&x<4.4&&y<-12.5))
+ assert.equal(!!part('Двері веранди під ґанком'),row.year<1995)
+}
+for(const y of [1976,1980,1995,2005,2008])assert.equal(WorldTime.backfill(y),true)
+for(const y of [0,1962,2009,2016])assert.equal(WorldTime.backfill(y),false)

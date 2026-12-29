@@ -1,7 +1,7 @@
 // All years are historic years. The UI sentinel 0 is never a date here.
 // A missing record means unknown. Only an explicit remove records absence.
 globalThis.WorldTime=(()=>{
- const stops=[1787,1861,1914,1939,1962,1991,2005,0]
+ const stops=[1787,1861,1914,1939,1962,1976,1991,2005,0]
  const confidence=new Set(['documented','probable','illustrative'])
  function compile(events){
   const tracks=new Map()
@@ -148,5 +148,6 @@ globalThis.WorldTime=(()=>{
    return {origin,plan:{...plan,timeline}}
   }
  }
- return {compile,stops,recent,yardVisible,frontage,sheet,snapshot,enabled,carry,plans}
+ const backfill=year=>year>=1976&&year<2009
+ return {backfill,compile,stops,recent,yardVisible,frontage,sheet,snapshot,enabled,carry,plans}
 })()

@@ -3474,10 +3474,24 @@ try{
 }catch{storageOK=false}
 const versionKey=(id,year)=>'building:'+id+':'+year
 const reviewedVersions=new Map()
+const previewOldDrafts=new Set()
+let oldDrafts=[]
 let localVersions=[],versions=BuildingHistory.index(BuildingHistory.published)
 let displayYear=0,datedHouses=new Map(),modernVersions=new Map()
+// The photograph is the closest evidence for the four years before 1980.
+ // This fallback is illustrative only. Never register it as a dated revision.
+function earlierView(index,id,year){
+ if(!showYardContext||id!==892||year<1976||year>=1980||index.tracks.get(id)?.[0]?.year!==1980)return
+ const base=index.at(id,1980)
+ if(!base||!WorldTime.yardVisible(year,base.plan.timeline))return
+ return {...base,estimate:true,source:'Припущення за виглядом 1980 р. Точний стан на '+year+' р. невідомий.'}
+}
 function applyBuildingYear(year,base,force=false){
+ const context=showYardContext&&WorldTime.backfill(year)
+ if(context!==(showYardContext&&WorldTime.backfill(displayYear)))force=true
  const next=versions.scene(year)
+ const approx=earlierView(versions,892,year)
+ if(approx)next.set(892,approx)
  const changed=force||next.size!==datedHouses.size||[...next].some(([id,r])=>datedHouses.get(id)!==r)
  if(strolling&&(changed||year!==displayYear))leaveStreet()
  if(walk&&(changed||year!==displayYear))leaveWalk()
@@ -3491,7 +3505,9 @@ function applyBuildingYear(year,base,force=false){
  }
 }
 function rebuildVersionStops(){
- versions=BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values(),...localVersions])
+ oldDrafts=localVersions.filter(BuildingHistory.oldVerandaDraft)
+ const active=localVersions.filter(r=>!oldDrafts.includes(r)||previewOldDrafts.has(r.key))
+ versions=BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values(),...active])
  for(const year of versions.years){
   if(periods.some(p=>p.year===year))continue
   const base=year>=2009?periods.find(p=>!p.year):periods.filter(p=>!p.extra&&p.year&&p.year<=year).at(-1)
@@ -3523,7 +3539,10 @@ async function writeVersion(id,year,source,plan){
  if(plan)BuildingHistory.index([row])
  await journalOp('readwrite',s=>plan?s.put(row):s.delete(key))
  localVersions=localVersions.filter(r=>r.key!==key)
- if(plan)localVersions.push(row)
+ if(plan){
+  localVersions.push(row)
+  if(BuildingHistory.oldVerandaDraft(row))previewOldDrafts.add(key)
+ }else previewOldDrafts.delete(key)
  rebuildVersionStops()
  const index=allSteps.find(i=>periods[i].year===year)
  choosePeriod(index??major.at(-1),true)
@@ -3537,7 +3556,7 @@ function versionPanel(id,old,h){
  if(ref==null||ref===185)return
  const section=cardNode(root,'details')
  cardNode(section,'summary','Версії будинку №'+(ref+1))
- const active=versions.at(ref,displayYear)
+ const active=datedHouses.get(ref)
  if(displayYear)cardNode(section,'p',active?'На карті версія за '+active.year+' р. · '+active.source:'На цей рік відомої версії немає. Показано умовне тло.')
  for(const r of versions.tracks.get(ref)||[]){
   const line=cardNode(section,'p')
@@ -4178,6 +4197,8 @@ function showBuildingTime(box,key,plan){
  cardNode(section,'p','Коди за картою умовні. Відомі дати й зв’язки можна уточнити в редакторі хати.')
 }
 function openHouse(i,forceModern=false){
+ const ref=!forceModern&&!selectedSite?.church&&houseYear()?epochs.get(houseYear())?.details[i]?.contextId:null
+ if(ref!=null)return openHouse(ref,true)
  if(aiming)return
  const old=!!sceneYear(slot())&&!forceModern&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(sceneYear(slot()))?.details:shells
  const h=houses?.[i]||(!old&&i===185?{center:[226,156]}:null)
@@ -5429,7 +5450,7 @@ function buildVillage(only=-1,source=false){
   shells[index]={index,cx,cz,r:Math.sqrt(r)+.1,mesh,center:[cx,cz]}
   const {nearStart,joined}=previousHouse
   const id=joined?48:index
-  if(!units.has(id))units.set(id,{x:cx,z:cz,r:0,parts:[],order:blockId(cx,cz)})
+  if(!units.has(id))units.set(id,{id,x:cx,z:cz,r:0,parts:[],order:blockId(cx,cz)})
   const unit=units.get(id)
   unit.r=max(unit.r,hypot(unit.x-cx,unit.z-cz)+shells[index].r)
   unit.parts.push({start,end:v.length,nearStart,nearEnd:closeFaces.length})
@@ -6858,12 +6879,12 @@ function drawWires(W,H,day,warm){
 }
 // Use the same distance for the shell and every detail. A missing range
 // ends a batch only if it contains vertices between two visible ranges.
-function drawHomes(x,z,range,nearRange){
+function drawHomes(x,z,range,nearRange,exclude){
  const homes=localMesh.homes
  for(const h of homes){
   const dx=h.x-x,dz=h.z-z,d2=dx*dx+dz*dz
   const far=range+h.r,near=nearRange+h.r
-  h.lod=d2>far*far?0:d2>near*near?1:2
+  h.lod=exclude?.has(h.id)||d2>far*far?0:d2>near*near?1:2
  }
  for(let layer=1;layer<=2;layer++){
   let first=-1,end=0
@@ -6881,7 +6902,7 @@ function drawHomes(x,z,range,nearRange){
   if(first>=0)triangles(first,end-first)
  }
 }
-function drawVillage(showFlags){
+function drawVillage(showFlags,exclude){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
  if(!localMesh&&landPending)return
@@ -6900,7 +6921,7 @@ function drawVillage(showFlags){
      ?hypot(max(0,dx-60),max(0,dz-60))<facadeRange
      :hypot(dx,dz)<radius)triangles(t.start,t.n)
  }
- drawHomes(X-hx,Z-hz,radius,facadeRange)
+ drawHomes(X-hx,Z-hz,radius,facadeRange,exclude)
  if(showFlags&&hypot(X-hx+45,Z-hz+45)<radius)triangles(localMesh.flagStart,localMesh.flagCount)
  if(stoneTexture&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<140){
   g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,stoneTexture)
@@ -9731,7 +9752,11 @@ function buildPast(period){
  const mill=active.find(m=>m[0]==='lugmill')
  if(mill)active[active.indexOf(mill)]=[...mill.slice(0,2),...works.mill,...mill.slice(4)]
  epoch={inherited:0,ambiguous:0,huts:[],blocks:[],entries:[],details:[],paths:ancient?[]:sheet.roads}
- if(period>=1739&&!sat)epoch.lanes=PeriodLand.network(epoch.paths)
+ // Share the modern GPU buffers across recent years. The historical
+ // pass owns the construction site, dated replacements and explicit edits.
+ const backfill=showYardContext&&WorldTime.backfill(displayYear||period)&&period>=1962
+ if(backfill)epoch.exclude=new Set([185,...datedHouses.keys()])
+ if(period>=1739&&!sat&&!backfill)epoch.lanes=PeriodLand.network(epoch.paths)
  function stroke([x,z],[a,b],r,c){
   const dx=a-x,dz=b-z
   for(let j=floor(min(z,b)-r);j<=max(z,b)+r;j++)for(let i=floor(min(x,a)-r);i<=max(x,a)+r;i++){
@@ -9811,7 +9836,7 @@ function buildPast(period){
   if(historyState.brickworksClearing&&Math.abs(x-122)<44&&Math.abs(z-412)<36)return
   if(!kind&&(((x-117)/128)**2+((z+212)/68)**2<1||((x-238)/160)**2+((z+433)/137)**2<1))return
   const k=ixPast(x,z)
-  if(!k||data[k]>90||data[k+2]||active.some(m=>m[6]&&hypot(m[2]-x,m[3]-z)<29))return
+  if(backfill||!k||data[k]>90||data[k+2]||active.some(m=>m[6]&&hypot(m[2]-x,m[3]-z)<29))return
   const h=kind===2?10+hash(i,12)*8:kind===1?6+hash(i,12)*6:4+hash(i,12)*7
   stroke([x,z],[x+sunX*h*.79,z+sunZ*h*.79],h*(leafless?.055:.47),1);orchard(v,x,z,ground(x,z)-.4,h,h*.35,hash(i,34))
  }
@@ -9957,7 +9982,12 @@ function buildPast(period){
  sites.forEach(([x,z,i,source],idx)=>{
   // Carried symbols are context, not evidence of an unchanged building.
   if(sat&&datedHouses.size&&datedHouses.has(yardReference(i)))return
-  if(!showYardContext&&(sat||source!==historyState.survey)){
+  if(backfill){
+   const change=resolve('past-'+period+'-'+source+'-'+i)
+   if(!change?.plan&&!change?.conflict)return
+   if(sat&&yardReference(i)!=null)epoch.exclude.add(yardReference(i))
+  }
+  if(!showYardContext&&(WorldTime.backfill(displayYear)||sat||source!==historyState.survey)){
    const local=resolve('past-'+period+'-'+source+'-'+i)
    if(!local?.plan&&!local?.conflict)return
   }
@@ -10034,7 +10064,7 @@ if(!sat){
   epoch.details.push({key:'past-'+period+'-model-'+id,index:epoch.details.length,x,z,cx:x,cz:z,y,c,s,r:r+.1,scale:1,sourceMesh,version:row,start:start/7,count:sourceMesh.length/7})
   epoch.blocks.push([x,z,c,s,hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])/2,hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])/2])
  }
- if(historyState.fronts&&showYardContext&&streets?.fronts){
+ if(!backfill&&historyState.fronts&&showYardContext&&streets?.fronts){
   // Two rails per estimated frontage. Existing gaps stay open.
   function face(col,a,b,c,d){for(const p of [a,b,c,a,c,d])v.push(...p,...col,1)}
   const lines=WorldTime.frontage(streets.fronts,epoch.huts.concat(epoch.details.filter(h=>h.version).map(h=>[h.x,h.z])),Huts.templeField)
@@ -10261,7 +10291,7 @@ function furnishVillage(base){
  }
 }
 
- if(settlement&&showYardContext)furnishVillage(sheetOf(year))
+ if(!backfill&&settlement&&showYardContext)furnishVillage(sheetOf(year))
  // Simplified silhouettes. Every location and display window is kept in memorySites.
  function historicBuilding(x,z,kind,angle=0,siteId){
   if(siteId==='oldschool')angle=.918
@@ -10679,6 +10709,7 @@ function furnishVillage(base){
   epoch.details.at(-1).construction=true
  }
  for(const m of active)if(m[6]){
+  if(backfill&&m[0]==='school')continue
   const angle=m[0]==='krupahome'?.03:m[0]==='lugmill'?.24:m[6]==='mill'?(Huts.wheelAngles[m[0]]??0):m[0]==='brickworks'?-.134:m[0]==='grain'?.08:m[0]==='manor'?0:-.18
   const start=v.length
   historicBuilding(m[2],m[3],m[6],angle,m[0])
@@ -10695,6 +10726,22 @@ function furnishVillage(base){
  for(let j=0;j<240;j++){
   const x=hash(j,37)*900-1080,z=hash(j,81)*1110+735
   if(noise(x/145,z/145)>.54&&!sites.some(([a,b])=>hypot(x-a,z-b)<13))tree(x,z,j+760)
+ }
+ if(backfill&&village){
+  let count=0
+  village.houses.forEach(([p],id)=>{
+   if(omittedBuildings.has(id)||epoch.exclude.has(id))return
+   const x=(p[0][0]+p[2][0])/2,z=(p[0][1]+p[2][1])/2
+   const blocked=Huts.templeField(x,z)||!WorldTime.yardVisible(displayYear,currentHouse(id)?.plan?.timeline)
+   if(blocked){epoch.exclude.add(id);return}
+   const dx=p[1][0]-p[0][0],dz=p[1][1]-p[0][1],w=hypot(dx,dz)||1
+   epoch.blocks.push([x,z,dx/w,-dz/w,w/2,hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])/2])
+   // Reference existing pick geometry without duplicating mesh buffers.
+   epoch.details.push({contextId:id,key:'context-'+id,index:epoch.details.length,x,z,cx:x,cz:z,
+    get mesh(){return shells[id]?.mesh||[]},get r(){return shells[id]?.r||0}})
+   count++
+  })
+  epoch.contextCount=count
  }
  return finishLayer()
  function finishLayer(){
@@ -10882,6 +10929,7 @@ function loop(now){
  if(generation%45===1)getCover(X,Z)
  ui('credits').hidden=hypot(X-hx,Z-hz)>3300
  if(epoch){
+  if(epoch.exclude)drawVillage(false,epoch.exclude)
   if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.n);nearGrass(epoch,clearance);fx.setFloat(objects,0)}
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
@@ -11422,6 +11470,8 @@ let templePhase=1
 const workIndex=periods.findIndex(p=>p.year===2005)
 const workPeriod=periods[workIndex]
 periods.splice(workIndex,1,{...workPeriod,label:'2005–08 · Склепіння',phase:1},{...workPeriod,label:'2005–08 · Покрівля',phase:2})
+// An illustrative stop uses the last available terrain, without inventing a survey.
+periods.splice(periods.findIndex(p=>p.year===1962)+1,0,{year:1976,i:dates.indexOf(1962),label:'1976',contextStop:true})
 const slider=ui('scrub'),clockBtn=ui('clockBtn'),periodBox=ui('period')
 const major=WorldTime.stops.map(y=>periods.findIndex(p=>p.year===y)).filter(i=>i>=0)
 const allSteps=periods.map((_,i)=>i)
@@ -11465,8 +11515,18 @@ async function choosePeriod(index,force=false){
  const note=ui('timeNote')
  note.hidden=!year||year<1739
  note.textContent=!showYardContext?'Контекст приховано. Прогалини в даних не означають пустку.':recent?'Двори й огорожі умовні, за сучасним планом.':year>=1739?'Забудова за картою '+sheetName(WorldTime.snapshot(year).survey)+' р. Вигляд умовний.':''
- if(extra)note.textContent=(baseYear?'Основа '+baseYear+' р.':'Сучасне тло.')+' Датованих будівель — '+datedHouses.size+'.'
+ if(showYardContext&&WorldTime.backfill(year)){
+  note.textContent='Недатовані хати й двори умовно показано за сучасним планом.'
+  if(datedHouses.size)note.textContent+=' Датованих будівель — '+datedHouses.size+'.'
+ }
+ else if(extra&&showYardContext)note.textContent=(baseYear?'Основа '+baseYear+' р.':'Сучасне тло.')+' Датованих будівель — '+datedHouses.size+'.'
  else if(year&&datedHouses.size)note.textContent+=' Датованих будівель — '+datedHouses.size+'.'
+ if(year&&datedHouses.size===1){
+  const [id,r]=datedHouses.entries().next().value
+  note.textContent=note.textContent.replace('Датованих будівель — 1.','№'+(id+1)+' · '+(r.estimate?'припущення за ':'')+r.year+' р.'+(r.key?' · чернетка':''))
+ }
+ if(year&&oldDrafts.some(r=>r.year<=year&&!previewOldDrafts.has(r.key)))
+  note.textContent+=' Стара чернетка у «Джерелах».'
  slider.setAttribute('aria-valuetext',label)
  ui('stamp').textContent=label
  clockBtn.setAttribute('aria-label','Час · '+label)
@@ -11722,6 +11782,21 @@ ui('timeSources').onclick=()=>{
  ui('timeHeading').textContent=label
  body.replaceChildren()
  const add=(text,type='p')=>cardNode(body,type,text)
+ for(const r of oldDrafts){
+  if(r.year>date)continue
+  const shown=previewOldDrafts.has(r.key)
+  add('№893 · '+r.year+' р. · локальна чернетка з відкритим ґанком без ванної. Зберігається на цьому пристрої.')
+  const btn=add(shown?'Повернути реконструкцію':'Показати чернетку за '+r.year+' р.','button')
+  btn.type='button'
+  btn.onclick=()=>{
+   if(shown)previewOldDrafts.delete(r.key)
+   else previewOldDrafts.add(r.key)
+   ui('timeEvidence').close()
+   rebuildVersionStops()
+   const target=allSteps.find(i=>periods[i].year===r.year)
+   choosePeriod(target??allSteps.filter(i=>periods[i].year&&periods[i].year<=r.year).at(-1),true)
+  }
+ }
  if(datedHouses.size){
   add('Версії будівель','strong')
   for(const [id,row] of datedHouses)add('№'+(id+1)+' · '+row.year+' р. · '+row.source+(row.key?' · локальна версія':''))
@@ -11735,9 +11810,10 @@ ui('timeSources').onclick=()=>{
  add('Що відомо','strong')
  add(evidence[i]||'Окремого опису цього року немає.')
  const recent=Huts.satellite(year)
- add(recent?'Супутникові знімки показують загальні обриси поселення. Розташування дворів узято із сучасного плану.':'Основа забудови — карта '+sheetName(state.survey)+' р. Знак на ній не визначає вигляд і вік споруди.')
+ if(!scene.exclude)add(recent?'Супутникові знімки показують загальні обриси поселення. Розташування дворів узято із сучасного плану.':'Основа забудови — карта '+sheetName(state.survey)+' р. Знак на ній не визначає вигляд і вік споруди.')
  const count=scene.huts.filter(h=>h[3]===state.survey&&!recent).length
- if(recent)add('Умовних позначок забудови — '+scene.huts.length+'. Однозначних збігів із сучасними центрами в межах метра — '+scene.details.filter(h=>h.reference!=null).length+'.')
+ if(scene.exclude)add('Будівель із сучасного плану — '+scene.contextCount+'. Їхній вигляд і наявність у цей рік не підтверджені. Вимкніть «Контекст», щоб приховати їх.')
+ else if(recent)add('Умовних позначок забудови — '+scene.huts.length+'. Однозначних збігів із сучасними центрами в межах метра — '+scene.details.filter(h=>h.reference!=null).length+'.')
  else add('Позначок забудови в сцені — '+scene.huts.length+'. Із базового аркуша — '+count+'. Решта — з інших зрізів або сучасного плану.')
  if(scene.inherited)add('Перенесено за вказаним у редакторі проміжком — '+scene.inherited+'.')
  if(scene.ambiguous)add('Суперечливих версій — '+scene.ambiguous+'. Видно базову модель.')
@@ -11875,19 +11951,24 @@ function openCottage(id){
 function openEditor(id,year,version=null){
  if(year){
   const h=epochs.get(year)?.details[id]
-  if(!h?.version)return openCottage(id)
-  id=h.version.id
+  if(h?.contextId!=null)id=h.contextId
+  else if(h?.version)id=h.version.id
+  else return openCottage(id)
  }
  if(!version&&displayYear&&(!sceneYear(slot())||year)){
-  const current=versions.at(id,displayYear)
+  const current=datedHouses.get(id)
   version={year:displayYear,source:current?.source||'Локальна реконструкція'}
+ }
+ if(version&&oldDrafts.some(r=>r.id===id&&r.year===version.year&&!previewOldDrafts.has(r.key))){
+  return houseTip('Є стара чернетка за цей рік. Відкрийте її через «Джерела», щоб зберегти правки.',true)
  }
  if(id===185){window.location.href='church.html';return}
  // A historical view can load without ever rendering the modern village.
- const baseline=version&&BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values()]).at(id,version.year)
+ const archive=version&&BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values()])
+ const baseline=version&&(archive.at(id,version.year)||earlierView(archive,id,version.year))
  if(!baseline&&!shells[id])return houseTip('Торкніться ближче до середини даху.',true)
  const points=houseOutline(id)
- const template=version&&versions.at(id,version.year)
+ const template=version&&(versions.at(id,version.year)||earlierView(versions,id,version.year))
  const local=template?PlanBridge.legacy(template.plan):currentHouse(id),type=village.houses[id][1]
  const levels=village.localFloors?.[id]||village.levels?.[id]||(type===3?5:type===1?2:type===2?3:1)
  const door=(courts?.doors?.[id]!=null?[courts.doors[id],courts.offsets[id]]:null)
@@ -12038,7 +12119,7 @@ import('./models.js?v=dated16').then(api=>api.watchModels((plans,id,original)=>{
  if(original&&local?.plan&&JSON.stringify(local.plan)===JSON.stringify(original))mirroredDrafts.set(id,local)
  if(plan)approvedModels[id]=PlanBridge.legacy(plan)
  else delete approvedModels[id]
- refreshHistory ||= id.startsWith('past-')
+ refreshHistory ||= id.startsWith('past-')||WorldTime.backfill(displayYear)
  clearTimeout(publicationTimer)
  publicationTimer=setTimeout(()=>{
   if(refreshHistory){
