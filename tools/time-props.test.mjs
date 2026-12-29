@@ -58,6 +58,27 @@ assert.deepEqual(g.changed(1990,1990),[{year:1990,id,key:'width',before:2.14,aft
 // What changed, and which steps cover a range.
 assert.deepEqual([...new Set(h.changed(1981,2026).map(c=>c.year))],[1992,1995,2016])
 assert.deepEqual(h.changed(1993,1994),[])
-assert.ok(h.changed(1992,1992).some(c=>c.id==='b893.bath-walls'&&c.before===false&&c.after===true))
+assert.ok(h.changed(1992,1992).some(c=>c.id==='b893.bath'&&c.before===false&&c.after===true))
 assert.deepEqual(h.slice(['outline'],1993,1996).map(s=>[s.from,s.to]),[[1992,1995],[1995,2016]])
+// A house is the root and its descendants. Only parent links them, never the id.
+const ids=s=>s.objects.map(o=>o.id.slice(5)).sort()
+assert.deepEqual(ids(h.at(1995,'b893.bath')),['bath','bath-roof','bath-walls','window-bath-east'])
+assert.deepEqual(ids(h.at(2016,'b893.bath')),['bath','bath-roof','bath-walls'])
+assert.deepEqual(h.at(1980,'b893.bath').objects,[])
+assert.equal(h.at(1980,'b893.bath').absent.length,4)
+assert.deepEqual(h.at(1995,'b893'),h.at(1995))
+// Remove a group for a period: its parts go with it, though their own records are untouched.
+const bare=h.set('b893.bath',{life:false},{from:2000,to:2005,src:'memory'})
+assert.equal(bare.at(2002,'b893.bath').objects.length,0)
+assert.equal(bare.at(2005,'b893.bath').objects.length,3+1)
+// Git-like: a change stores one object, everything else is the same object in memory.
+for(const [i,o] of bare.doc.objects.entries())assert.equal(o===doc.objects[i],o.id!=='b893.bath',o.id)
+// A window handed over to another parent keeps its id and its earlier years.
+const moved=h.set('b893.window-porch',{parent:'b893.kitchen'},{from:2005,src:'memory'})
+assert.equal(get(moved,'b893.window-porch',2000).parent,'b893.porch')
+assert.equal(moved.at(2005).objects.some(o=>o.id==='b893.window-porch'),false) // no kitchen yet
+assert.ok(moved.at(2000,'b893.porch').objects.some(o=>o.id==='b893.window-porch'))
+assert.throws(()=>h.set('b893.roof',{parent:'b893.ridge'},{from:1980,src:'memory'}),/коло/)
+assert.throws(()=>h.set('b893.roof',{parent:'b893.attic'},{from:1980,src:'memory'}),/parent/)
+assert.throws(()=>h.at(1995,'b893.attic'))
 console.log('Time properties of №893: same model in every year, set, changed and gaps OK')

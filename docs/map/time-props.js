@@ -3,25 +3,34 @@
 //   "width": [{from,to,v,src}, ...]   steps. from is inclusive, to is exclusive, null = still valid
 // "life" is the same kind of track: v false = known absence. No interval at all = unknown,
 // and unknown is reported, never filled in. No DOM, storage or network here.
+// "parent" alone says what an object belongs to (roof -> house). It may be a track too, so a
+// window can move to an extension and keep its id and history. Never read meaning from an id.
+// An object without "life" lives exactly as long as its parent. Nothing outlives its parent.
 globalThis.TimeProps=(()=>{
- const meta=new Set(['id','part','name','type','life','src'])
+ const meta=new Set(['id','parent','part','name','type','life','src'])
  const end=s=>s.to??Infinity
  const isTrack=v=>Array.isArray(v)&&v.length>0&&v[0]?.from!==undefined
- const steps=(o,key)=>isTrack(o[key])?o[key]:o.life.filter(s=>s.v!==false).map(s=>({...s,v:o[key]}))
  const step=(track,year)=>track.find(s=>s.from<=year&&year<end(s))
+ const tracksOf=o=>['life','parent',...keysOf(o)].filter(k=>isTrack(o[k]))
+ const parentAt=(o,year)=>isTrack(o.parent)?step(o.parent,year)?.v:o.parent
+ const index=doc=>new Map(doc.objects.map(o=>[o.id,o]))
+ function lifeOf(ids,o){while(!o.life)o=ids.get(o.parent);return o.life}
+ const steps=(ids,o,key)=>isTrack(o[key])?o[key]:key==='life'?lifeOf(ids,o)
+  :lifeOf(ids,o).filter(s=>s.v!==false).map(s=>({...s,v:o[key]}))
  const keysOf=o=>Object.keys(o).filter(k=>!meta.has(k))
  const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b)
 
  function check(doc){
   const fail=(id,why)=>{throw Error(id+': '+why)}
-  if(doc.format!=='hranky.time'||doc.version!==1)fail(doc.id,'невідомий формат')
-  const ids=new Set()
+  if(doc.format!=='hranky.time'||doc.version!==2)fail(doc.id,'невідомий формат')
+  const ids=index(doc)
+  if(ids.size!==doc.objects.length||ids.has(undefined)||ids.has(''))fail(doc.id,'повторний або порожній id')
+  if(!ids.get(doc.id)||ids.get(doc.id).parent!==undefined)fail(doc.id,'немає кореня')
   for(const o of doc.objects){
-   if(!o.id||ids.has(o.id))fail(o.id,'повторний або порожній id')
-   ids.add(o.id)
-   if(!isTrack(o.life))fail(o.id,'немає life')
-   for(const key of ['life',...keysOf(o)]){
-    if(!isTrack(o[key]))continue
+   if(o.id!==doc.id&&o.parent===undefined)fail(o.id,'немає parent')
+   if(o.life!==undefined&&!isTrack(o.life)||!o.life&&(o.id===doc.id||isTrack(o.parent)))fail(o.id,'немає life')
+   for(const p of isTrack(o.parent)?o.parent.map(s=>s.v):o.parent===undefined?[]:[o.parent])if(!ids.has(p))fail(o.id,'немає parent '+p)
+   for(const key of tracksOf(o)){
     let last=-Infinity
     for(const s of o[key]){
      if(!Number.isInteger(s.from)||s.to!==null&&!Number.isInteger(s.to)||s.from>=end(s))fail(o.id,key+': перевірте роки')
@@ -31,24 +40,47 @@ globalThis.TimeProps=(()=>{
     }
    }
   }
+  for(const year of breaks(doc))for(const o of doc.objects){
+   const seen=new Set()
+   for(let q=o;q;q=ids.get(parentAt(q,year))){
+    if(seen.has(q))fail(o.id,'parent замкнено в коло')
+    seen.add(q)
+   }
+  }
   return doc
  }
  // Between two neighbouring breakpoints nothing changes, so one state serves them all.
  function breaks(doc){
   const years=new Set()
-  for(const o of doc.objects)for(const key of ['life',...keysOf(o)])if(isTrack(o[key]))for(const s of o[key]){
+  for(const o of doc.objects)for(const key of tracksOf(o))for(const s of o[key]){
    years.add(s.from);if(s.to!==null)years.add(s.to)
   }
   return [...years].sort((a,b)=>a-b)
  }
  // What stood in this year: {objects:[{id,type,...values}], absent:[id], unknown:[id or id.key]}
- function at(doc,year){
-  const objects=[],absent=[],unknown=[]
+ // With root: that object and everything under it, for example at(doc,1992,'b893.bath').
+ function at(doc,year,root){
+  const ids=index(doc),objects=[],absent=[],unknown=[],lives=new Map()
+  if(root!==undefined&&!ids.has(root))throw Error('Немає об’єкта '+root)
+  // true = stands, false = known absence, undefined = unknown. A parent decides first.
+  function alive(o){
+   if(lives.has(o))return lives.get(o)
+   let v=true
+   if(o.parent!==undefined){const p=ids.get(parentAt(o,year));v=p&&alive(p)}
+   if(v&&o.life){const s=step(o.life,year);v=s?s.v!==false:undefined}
+   lives.set(o,v)
+   return v
+  }
+  function under(o){
+   for(;o;o=ids.get(parentAt(o,year)))if(o.id===root)return true
+   return false
+  }
   for(const o of doc.objects){
-   const life=step(o.life,year)
-   if(!life){unknown.push(o.id);continue}
-   if(life.v===false){absent.push(o.id);continue}
-   const out={id:o.id,part:o.part,name:o.name,type:o.type}
+   if(root!==undefined&&!under(o))continue
+   const life=alive(o)
+   if(life===undefined){unknown.push(o.id);continue}
+   if(!life){absent.push(o.id);continue}
+   const out={id:o.id,parent:parentAt(o,year),part:o.part,name:o.name,type:o.type}
    let whole=true
    for(const key of keysOf(o)){
     if(!isTrack(o[key])){out[key]=o[key];continue}
@@ -62,20 +94,23 @@ globalThis.TimeProps=(()=>{
   return {year,objects,absent,unknown}
  }
  // Change properties of one object only for from <= year < to. Returns a new document.
+ // Every untouched object is the very same one as before, not a copy.
  function set(doc,id,values,{from,to=null,src,circa}){
-  const i=doc.objects.findIndex(o=>o.id===id)
+  const ids=index(doc),i=doc.objects.findIndex(o=>o.id===id)
   if(i<0)throw Error('Немає об’єкта '+id)
   const o={...doc.objects[i]}
   for(const [key,v] of Object.entries(values)){
-   if(key!=='life'&&(meta.has(key)||!(key in o)))throw Error(id+': немає властивості '+key)
+   if(key!=='life'&&(meta.has(key)&&key!=='parent'||!(key in o)))throw Error(id+': немає властивості '+key)
    const track=[]
-   for(const s of steps(o,key)){
+   for(const s of steps(ids,doc.objects[i],key)){
     if(end(s)<=from||s.from>=(to??Infinity)){track.push(s);continue}
     if(s.from<from)track.push({...s,to:from})
     if(end(s)>(to??Infinity))track.push({...s,from:to})
    }
    track.push({from,to,v,...(circa?{circa}:{}),src})
    o[key]=track.sort((a,b)=>a.from-b.from)
+   // A part that changes hands can no longer borrow one parent's life.
+   if(key==='parent')o.life??=lifeOf(ids,doc.objects[i])
   }
   return check({...doc,objects:doc.objects.with(i,o)})
  }
@@ -83,8 +118,7 @@ globalThis.TimeProps=(()=>{
  // before/after: a value, false = known absence, undefined = unknown.
  function changed(doc,from,to){
   const list=[]
-  for(const o of doc.objects)for(const key of ['life',...keysOf(o)]){
-   if(!isTrack(o[key]))continue
+  for(const o of doc.objects)for(const key of tracksOf(o)){
    const years=new Set(o[key].flatMap(s=>[s.from,s.to]))
    for(const year of years){
     if(year===null||year<from||year>to)continue
@@ -98,9 +132,9 @@ globalThis.TimeProps=(()=>{
  }
  // The recorded steps of chosen properties that overlap from <= year <= to.
  function slice(doc,keys,from,to){
-  const list=[]
-  for(const o of doc.objects)for(const key of keys)if(key in o){
-   for(const s of steps(o,key))if(s.from<=to&&end(s)>from)list.push({id:o.id,key,...s})
+  const list=[],ids=index(doc)
+  for(const o of doc.objects)for(const key of keys)if(key==='life'||key in o){
+   for(const s of steps(ids,o,key))if(s.from<=to&&end(s)>from)list.push({id:o.id,key,...s})
   }
   return list
  }
@@ -225,7 +259,7 @@ globalThis.TimeProps=(()=>{
   function plan(year){
    const k=slot(year)
    if(plans.has(k))return plans.get(k)
-   const {objects}=stateAt(year),house=objects.find(o=>o.type==='house')
+   const {objects}=stateAt(year),house=objects.find(o=>o.id===doc.id)
    let result
    if(house?.whole){
     result=HouseModel.create(house.outline.map(([x,y])=>walls.north()(x,y,0).slice(0,2)))
@@ -234,7 +268,7 @@ globalThis.TimeProps=(()=>{
     const groups=new Map()
     for(const o of objects){
      // An object with an unknown measurement stays out of the picture. See state().unknown.
-     if(o===house||!o.whole)continue
+     if(!o.part||!o.whole)continue
      if(!groups.has(o.part))groups.set(o.part,[])
      groups.get(o.part).push(o)
     }
@@ -247,7 +281,7 @@ globalThis.TimeProps=(()=>{
    plans.set(k,result)
    return result
   }
-  return {doc,years,at:year=>structuredClone(stateAt(year)),plan,
+  return {doc,years,at:(year,root)=>structuredClone(root===undefined?stateAt(year):at(doc,year,root)),plan,
    changed:(from,to)=>changed(doc,from,to),
    slice:(keys,from,to)=>slice(doc,keys,from,to),
    set:(id,values,when)=>open(set(doc,id,values,when))}
