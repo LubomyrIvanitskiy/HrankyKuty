@@ -11801,7 +11801,8 @@ skyButton.onclick=()=>{explore();openClimate(skyPanel.hidden)}
 ui('closeSky').onclick=()=>{openClimate(false);skyButton.focus()}
 document.addEventListener('pointerdown',e=>{
  if(ui('timeEvidence').open)return
- if(!periodBox.hidden&&!periodBox.contains(e.target)&&!clockBtn.contains(e.target))togglePeriod()
+ // The slim strip stays while the map is turned, so a year can be compared from any side.
+ if(!periodBox.hidden&&!periodBox.contains(e.target)&&!clockBtn.contains(e.target)&&(e.target!==view||strolling||walk))togglePeriod()
  if(!skyPanel.hidden&&!skyPanel.contains(e.target)&&!skyButton.contains(e.target))openClimate(false)
 },true)
 skyPanel.onkeydown=e=>{
@@ -11890,6 +11891,11 @@ ui('skyDate').onchange=e=>{
 displayClimate()
 precipitation()
 clockBtn.onclick=()=>{openClimate(false);togglePeriod()}
+ui('moreTime').onclick=()=>{
+ const more=ui('timeMore')
+ more.hidden=!more.hidden
+ ui('moreTime').setAttribute('aria-expanded',String(!more.hidden))
+}
 ui('constructionPhotos').onclick=()=>{togglePeriod();openHouse(185,true)}
 ui('allDates').onclick=()=>{
  if(steps===major)return showSteps(allSteps,selectedPeriod)
