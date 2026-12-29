@@ -183,7 +183,7 @@ return {sites,init,number,matches,key,jump,hint,route:route(),fields,nameOf,show
 
 // Every house, tree, stream, road, bridge and landmark with its years: history/world.json.
 let World=null
-let readyLeaves=null,treeEdits=new Map(),treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brushRing=null,brush=null
+let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
 const FLAT=new Set(['flowers','bed','bench','ramp','fire','hay','soil','pond'])
 // The surveyed sheet that shows this year. World knows its window.
@@ -8522,7 +8522,7 @@ function setMode(mode){
 modeNow.onclick=()=>{if(modeMenu.hidden)boatPlace=findBoatPlace();showMode();if(ui('walkMenu').hidden)openModes(modeMenu.hidden);ui('walkMenu').hidden=true}
 for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
 ui('modeSwitch').onkeydown=e=>{
- const at=[...modeItems,ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ const at=[...modeItems,ui('walksOpen'),ui('eyesOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
  if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
  else if(e.key!=='Enter'&&e.key!==' ')return
@@ -11627,7 +11627,7 @@ function moveBrush(){
  applyBrush(b.last?min(.3,(now-b.last)/1000):.05);b.last=now
 }
 function applyBrush(time){
- const b=brush,p=aim(),to=groundUnder(p.x,p.y)
+ const b=brush,to=aimSpot().at
  if(!to)return
  if(brushTool==='water'){pourWater(b,to,time);return}
  // The first touch opens a new place, or continues one that was changed before.
@@ -11736,11 +11736,11 @@ function setTool(id){
  if(soilTools[id])brushTool=id
  if(selectedSite)clearHouseSelection()
  const middle=groundUnder(innerWidth/2,innerHeight*.5)
- showPalette(true)
+ showPalette(true);spot=null
  if(!digs()||!entering)return
  // The ring needs a view from above, or it stands far away at the horizon.
  const p=aim(),at=groundUnder(p.x,p.y)
- if(middle&&(tilt<.95||!at||hypot(at[0]-middle[0],at[1]-middle[1])>navRange*.8))slideTo(middle,()=>aim().y,digs,1.05)
+ if(middle&&(tilt<.95||!at||hypot(at[0]-middle[0],at[1]-middle[1])>navRange*.8||navRange>45))slideTo(middle,()=>aim().y,digs,1.05)
 }
 function showPalette(open){
  const p=aim(),spot=digs()&&treeMode.folded===open&&groundUnder(p.x,p.y)
@@ -11841,28 +11841,45 @@ function drawOwnTrees(){
  prepareOwnTrees();prepareLand()
  fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
  if(ownMesh){bind(ownMesh.b);triangles(0,ownMesh.n)}
- const ring=digs()&&ringMesh()
- if(!landMesh&&!ring)return
+ drawRing()
+ if(!landMesh)return
  fx.setFloat('pastPass',0)
- if(landMesh){bind(landMesh.b);triangles(0,landMesh.n)}
- if(ring){bind(ring.b);triangles(0,ring.n)}
+ bind(landMesh.b);triangles(0,landMesh.n)
  fx.setFloat('pastPass',epoch?1:0)
 }
-// The outline of the brush lies on the ground, with a point in its middle.
-function ringMesh(){
- const p=aim(),at=groundUnder(p.x,p.y)
- if(!at)return null
- const key=[...at.map(n=>n.toFixed(2)),navRange.toFixed(1),brushTool,...Object.values(brushSize),treeRevision].join()
- if(brushRing?.key===key)return brushRing
- if(brushRing)freeBuffer(brushRing.b)
- const form=ringForm(),w=max(.12,min(.9,navRange*.006)),n=64,v=[]
- const edge=k=>VillageSoil.brush({...form,width:form.width+k,length:form.length+k}).rim(n)
- const level=pondAt(...at),put=q=>{const x=at[0]+q[0],z=at[1]+q[1];return [x,max(surface(hx+x,hz+z),level??-9999)+.16,z,.62,1.15,1,0]}
- for(const [a,b] of [[edge(-w),edge(w)],[Array(n).fill([0,0]),VillageSoil.brush(w*1.1).rim(n)]]){
-  const A=a.map(put),B=b.map(put)
-  for(let i=0;i<n;i++){const j=(i+1)%n;v.push(...A[i],...A[j],...B[j],...A[i],...B[j],...B[i])}
+// The outline of the brush: it follows the ground, but is drawn over the picture, so that no slope,
+// tree or distance hides it. The cross in its middle stays even when the brush is tiny.
+const digRing=ui('digRing')
+let ringKey=''
+let spot=null
+// The place under the ring. It stays while the camera stays: a pit that grows under the ring must not
+// drag the brush along. A map moved during the work slides under it on the level of its start.
+function aimSpot(){
+ const L=cardLens,p=aim(),key=[L.x,L.y,L.z,...L.F,...L.R,innerWidth,view.clientHeight,p.y].join()
+ if(spot?.key===key)return spot
+ if(brush?.worked&&spot?.at){
+  const u=2*p.x/innerWidth-1,w=1-2*p.y/view.clientHeight-L.shift,d=L.F.map((v,i)=>v+u*L.R[i]/L.lx+w*L.B[i]/L.ly),t=(spot.y-L.y)/d[1]
+  return spot={key,y:spot.y,at:t>0&&t<2500?[L.x+d[0]*t,L.z+d[2]*t]:spot.at}
  }
- return brushRing={key,b:buf(v),n:v.length/7}
+ const at=groundUnder(p.x,p.y)
+ return spot={key,at,y:at?surface(hx+at[0],hz+at[1]):0}
+}
+function drawRing(){
+ const show=digs()&&!walk&&!strolling
+ if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
+ if(!show){ringKey='';return}
+ const p=aim(),{at,key:place}=aimSpot(),key=[place,brushTool,...Object.values(brushSize)].join()
+ if(key===ringKey)return
+ ringKey=key
+ let path='M'+(p.x-7)+' '+p.y+'h14M'+p.x+' '+(p.y-7)+'v14'
+ if(at){
+  const level=pondAt(...at)??-9999,rim=VillageSoil.brush(ringForm()).rim(56).map(([u,w])=>{
+   const x=at[0]+u,z=at[1]+w
+   return onScreen(x,max(surface(hx+x,hz+z),level),z)
+  })
+  if(rim.every(Boolean))path+='M'+rim.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z'
+ }
+ for(const line of digRing.children)line.setAttribute('d',path)
 }
 // Water of the hand-made ponds in the shown year, for boats and for whoever swims.
 // strips: [z, x from, x to] in whole metres.
@@ -12045,6 +12062,8 @@ function slideTo(to,y,wanted,steep=.6){
   if(seen===cardLens)return
   seen=cardLens
   const g=groundUnder(innerWidth/2,y())
+  // A brush is chosen by eye: come close enough to see it.
+  if(steep>.6&&navRange>45){navRange=max(45,navRange*.9);placeEye()}
   if(tilt<steep||!g){tilt+=max(.03,(steep+.02-tilt)*.3);if(tilt>1.3)revealing++;placeEye();if(!g)return}
   const u=to[0]-g[0],v=to[1]-g[1]
   if(hypot(u,v)<.4&&tilt>=steep){revealing++;return}
@@ -12076,10 +12095,20 @@ function treeRecord(){
  o.life=!m.dated&&m.life?m.life:treeLife(m.from,m.to,m.gaps)
  return o
 }
+// Everything kept in this browser, of every branch ("branch", see world.js). treeEdits holds what is seen in the chosen one.
+const recordKey=(branch,id)=>branch?branch+'/'+id:id
+const common=id=>branchNow?records.get(id):undefined
+function pickRecords(){
+ treeEdits.clear()
+ for(const o of TimeWorld.pick([...records.values()],branchNow))treeEdits.set(o.id,o)
+ treesChanged()
+}
 async function keepTree(o,old){
  treeMode.undo={id:o.id,old}
- treeEdits.set(o.id,o);treesChanged()
- try{await journalOp('readwrite',s=>s.put({key:'tree:'+o.id,house:'trees',tree:o}))}
+ const {branch,...rest}=o,key=recordKey(branchNow,o.id)
+ o=branchNow?{...rest,branch:branchNow}:rest
+ records.set(key,o);pickRecords()
+ try{await journalOp('readwrite',s=>s.put({key:'tree:'+key,house:'trees',tree:o}))}
  catch{houseTip('Браузер не дав зберегти зміну.',true)}
 }
 const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(treeMode.draft.id)||null
@@ -12099,12 +12128,19 @@ function doneTree(){
  if(!treeMode.touched)return cancelTree()
  const o=treeRecord(),old=savedTree()
  // Untouched or levelled back ground leaves nothing to keep.
- if(!o){const id=treeMode.draft.id;closeTree();return old?forgetTree(id):undefined}
+ if(!o){
+  const id=treeMode.draft.id,shared=common(id)
+  closeTree()
+  // The common world still has it, so this branch has to say that it never was.
+  if(shared){keepTree({...shared,life:[{from:LONG_AGO,to:null,v:false,src:'local'}]},old);ui('treeUndo').hidden=false;return}
+  return old?forgetTree(id):undefined
+ }
  closeTree();keepTree(o,old);ui('treeUndo').hidden=false
 }
 async function forgetTree(id){
- treeEdits.delete(id);treesChanged()
- try{await journalOp('readwrite',s=>s.delete('tree:'+id))}catch{}
+ const key=recordKey(branchNow,id)
+ records.delete(key);pickRecords()
+ try{await journalOp('readwrite',s=>s.delete('tree:'+key))}catch{}
 }
 ui('treeDone').onclick=doneTree
 ui('treeBack').onclick=()=>{
@@ -12116,7 +12152,7 @@ ui('treeBack').onclick=()=>{
 ui('treeCancel').onclick=cancelTree
 ui('treeUndo').onclick=async()=>{
  const {id,old}=treeMode.undo;treeMode.undo=null;ui('treeUndo').hidden=true
- if(old){await keepTree(old,null);treeMode.undo=null}else await forgetTree(id)
+ if(old&&(old.branch||'')===branchNow){await keepTree(old,null);treeMode.undo=null}else await forgetTree(id)
 }
 // Felled: only in the shown slice, from this year on, or as if it never grew.
 ui('treeRemove').onclick=()=>{
@@ -12129,7 +12165,7 @@ ui('treeRemove').onclick=()=>{
   b.onclick=()=>{
    if(!act){ui('treeAway').hidden=true;ui('treeMain').hidden=false;return}
    const id=treeMode.draft.id
-   if(act===never[1]&&id.includes('.own.')){
+   if(act===never[1]&&id.includes('.own.')&&!common(id)){
     const old=savedTree();closeTree();treeMode.undo=old&&{id,old};ui('treeUndo').hidden=!old
     return forgetTree(id)
    }
@@ -12156,7 +12192,7 @@ function closeTrees(){
  if(treeMode.draft)doneTree()
  if(selectedSite)clearHouseSelection()
  treeMode=null;document.body.classList.remove('trees')
- treeBar.hidden=treePanel.hidden=true;redrawDraft();showMode()
+ treeBar.hidden=treePanel.hidden=true;digRing.setAttribute('hidden','');redrawDraft();showMode()
 }
 ui('treesOpen').onclick=openTrees
 ui('treesClose').onclick=closeTrees
@@ -12204,14 +12240,63 @@ async function bringTrees(){
  }
  localStorage.setItem(mark,'1')
 }
+// Whose eyes the village is seen with: the common world or somebody's own version of it.
+function showBranch(){
+ const b=branches.find(b=>b.id===branchNow)
+ ui('eyesNow').hidden=!b;ui('eyesNow').lastChild.textContent=b?.name||''
+}
+function setBranch(id){
+ openEyes(false)
+ if(id===branchNow)return
+ if(treeMode?.draft)doneTree()
+ if(treeMode){treeMode.undo=null;ui('treeUndo').hidden=true}
+ branchNow=id;localStorage.setItem(/*site*/''+'hranky.branch',id)
+ showBranch();pickRecords()
+}
+function openEyes(open){
+ const menu=ui('eyesMenu')
+ menu.hidden=!open
+ if(!open)return
+ openModes(false);ui('walkMenu').hidden=true
+ const items=[{id:'',name:'Спільна історія'},...branches].map(b=>{
+  const e=document.createElement('button')
+  e.type='button';e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(b.id===branchNow));e.textContent=b.name
+  e.onclick=()=>setBranch(b.id);return e
+ })
+ const form=document.createElement('form'),name=document.createElement('input'),add=document.createElement('button')
+ name.maxLength=30;name.placeholder='Чиї ще? Ім’я';name.setAttribute('aria-label','Ім’я для нової версії');name.autocomplete='off'
+ add.textContent='Додати';form.append(name,add)
+ form.onsubmit=async e=>{
+  e.preventDefault()
+  const text=name.value.trim()
+  if(!text)return name.focus()
+  const known=branches.find(b=>b.name.toLowerCase()===text.toLowerCase())
+  if(known)return setBranch(known.id)
+  const b={id:'b'+Date.now().toString(36)+branches.length,name:text}
+  branches.push(b);setBranch(b.id)
+  try{await journalOp('readwrite',s=>s.put({key:'branch:'+b.id,house:'branches',branch:b}))}
+  catch{houseTip('Браузер не дав зберегти версію.',true)}
+ }
+ menu.replaceChildren(...items,form)
+}
+// Tried on the preview first.
+ui('eyesOpen').hidden=!/*site*/''
+ui('eyesOpen').onclick=()=>openEyes(true)
+ui('eyesNow').onclick=()=>openEyes(ui('eyesMenu').hidden)
+document.addEventListener('pointerdown',e=>{if(!ui('eyesMenu').hidden&&!ui('eyesMenu').contains(e.target)&&!ui('eyesNow').contains(e.target))openEyes(false)},true)
+ui('eyesMenu').onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){openEyes(false);modeNow.focus()}}
 async function loadTrees(){
  await bringTrees().catch(()=>{})
  try{
   for(const r of await journalOp('readonly',s=>s.index('house').getAll('trees'))){
    const o=r.tree
-   if(o?.id&&Array.isArray(o.at)&&o.at.every(Number.isFinite)&&o.height>0&&o.width>0&&Array.isArray(o.life)&&(o.species!=='soil'||VillageSoil.valid(o))&&(o.species!=='pond'||VillageSoil.marks(o.level).every(q=>Number.isFinite(q[1]))))treeEdits.set(o.id,o)
+   if(o?.id&&Array.isArray(o.at)&&o.at.every(Number.isFinite)&&o.height>0&&o.width>0&&Array.isArray(o.life)&&(o.species!=='soil'||VillageSoil.valid(o))&&(o.species!=='pond'||VillageSoil.marks(o.level).every(q=>Number.isFinite(q[1]))))records.set(recordKey(o.branch,o.id),o)
   }
-  if(treeEdits.size)treesChanged()
+  branches=(await journalOp('readonly',s=>s.index('house').getAll('branches'))).map(r=>r.branch).filter(b=>b?.id&&typeof b.name==='string')
+  const saved=localStorage.getItem(/*site*/''+'hranky.branch')||''
+  if(branches.some(b=>b.id===saved))branchNow=saved
+  showBranch()
+  if(records.size)pickRecords()
  }catch{}
 }
 loadTrees()

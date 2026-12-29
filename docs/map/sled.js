@@ -382,7 +382,7 @@ globalThis.SchoolSled=(()=>{
    if(!m||!api.active()||!api.walking())return
    clear();center.onclick();api.reset();c=m.spawn();last=performance.now()
    document.body.classList.add('sledding')
-   prompt.hidden=hit.hidden=replay.hidden=true;ride.hidden=pad.hidden=false
+   prompt.hidden=hit.hidden=replay.hidden=true;root.hidden=ride.hidden=pad.hidden=false
   }
   function cancel(){
    if(!c)return

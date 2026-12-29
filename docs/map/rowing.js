@@ -160,7 +160,7 @@ globalThis.Rowing=(()=>{
   }
   function row(i,boat){
    id=i;c=boat;last=performance.now();resetView();clear();api.reset()
-   controls.hidden=false;pick.hidden=true;document.body.classList.add('rowing')
+   root.hidden=controls.hidden=false;pick.hidden=true;document.body.classList.add('rowing')
   }
   function cancel(){
    if(!c)return

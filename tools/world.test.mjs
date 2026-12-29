@@ -22,6 +22,20 @@ assert.deepEqual([...w.never('houses.today')].sort((a,b)=>a-b),[575,934])
 assert.equal(w.gone('trees.today',1900).size,28464)
 assert.equal(w.gone('trees.today',0).size,0)
 
+// Two witnesses: one remembers a mill, the other says there was none of what the common world shows.
+{
+ const mill={id:'mill.maria',parent:'village',type:'place',at:[1,2],life:[{from:1880,to:1914,v:true,src:'memory'}],branch:'maria'}
+ const none={id:'bridge.1',branch:'stepan',life:[{from:-9000,to:null,v:false,src:'memory'}]}
+ const both={...doc,objects:[...doc.objects,mill,none]},common=TimeWorld.open(both).check(),maria=common.branch('maria').check(),stepan=maria.branch('stepan').check()
+ assert.deepEqual([common,maria,stepan].map(q=>q.on('mill.maria',1900)),[false,true,false])
+ assert.deepEqual([common,maria,stepan].map(q=>q.on('bridge.1',1787)),[true,true,false])
+ assert.equal(stepan.get('bridge.1').type,'bridge')
+ assert.equal(stepan.branch().on('bridge.1',1787),true)
+ const seen=b=>TimeWorld.open(doc).amend(TimeWorld.pick([mill,{...none,parent:'ways',type:'bridge'}],b))
+ assert.deepEqual([undefined,'maria','stepan'].map(b=>[seen(b).on('mill.maria',1900),seen(b).on('bridge.1',1787)].join()),['false,true','true,true','false,false'])
+ assert.throws(()=>TimeWorld.pick([{id:'a'},{id:'a'}]))
+}
+
 // Travel and surveys have their own windows.
 assert.deepEqual([[0,true],[1913,false],[1914,true]].map(([y])=>w.on('travel.drive',y)),[true,false,true])
 assert.deepEqual([1962,1963,0].map(y=>w.on('travel.wagon',y)),[true,false,false])
