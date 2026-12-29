@@ -10,7 +10,7 @@ globalThis.YardForms=(()=>{
   bed:{name:'Грядка',group:'garden',type:'plant',height:.35,width:5,depth:1.6,turn:0,sizes:[size('width','Довжина',1,20,.5),size('depth','Ширина',.8,8,.4),turn]},
   bench:{name:'Лавка',group:'build',type:'thing',height:.9,width:1.8,turn:0,sizes:[size('width','Довжина',.8,5),turn]},
   // depth: how far the foot stands from under the top.
-  ladder:{name:'Драбина',group:'build',type:'thing',height:3,width:.5,depth:.8,turn:0,sizes:[size('height','Висота',1,20),size('depth','Відступ',0,8),turn]},
+  ladder:{name:'Драбина',group:'build',type:'thing',height:3,width:.5,depth:.8,turn:0,sizes:[size('long','Довжина',1,20),size('lean','Нахил',0,60,1),turn]},
   ramp:{name:'Трамплін',group:'build',type:'thing',height:1,width:5,turn:0,sizes:[size('height','Висота',.3,3),size('width','Довжина',2,14,.5),turn]},
   fire:{name:'Ватра',group:'build',type:'thing',height:.9,width:1.4,sizes:[size('height','Висота',.4,3),size('width','Ширина',.8,4)]},
   hay:{name:'Копиця',group:'build',type:'thing',height:3.2,width:3,sizes:[size('height','Висота',1,6),size('width','Ширина',1.2,8)]}
