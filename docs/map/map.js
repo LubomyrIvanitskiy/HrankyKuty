@@ -2722,8 +2722,9 @@ const compactGPU=matchMedia('(pointer:coarse)').matches
 const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weather:0}
 const climate={...skyDefaults}
 const climateKey='hranky.atmosphere.1'
+// Until the preview has its own choice, use the light chosen on the main map. Read only.
 try{
- const saved=JSON.parse(localStorage.getItem('dev.'+climateKey))
+ const saved=JSON.parse(localStorage.getItem('dev.'+climateKey)||localStorage.getItem(climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
  for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
@@ -12278,7 +12279,7 @@ window.onkeydown=e=>{
 
 // Published models are an overlay. Local drafts take precedence and never alter source data.
 let publicationTimer,refreshHistory=false
-import('./models.js?v=dated16').then(api=>api.watchModels((plans,id,original)=>{
+import('./models.js?v=dated17').then(api=>api.watchModels((plans,id,original)=>{
  const plan=plans.get(id)
  const dated=/^past-(\d{4})-dev([1-9]\d{0,6})$/.exec(id)
  if(dated){
