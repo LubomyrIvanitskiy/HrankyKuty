@@ -2,22 +2,38 @@
 // has a roof cannot live in it. It is an object of its own, "tunnel": bores = [[r,x,y,z,x,y,z,…],…] in whole
 // centimetres of the village. Each one is the way of a drill of radius r, with a flat floor. A negative r
 // puts the earth back. They count in the order in which they were made.
+// A box has flat walls: [0,x,y,z,width,length,height,degrees], x y z is the middle of its floor. A negative
+// width puts earth back. A spade that levels makes them in pairs: one takes what sticks out, one fills the hollows.
 // The relief itself does not know about them: they only take out of it what lies inside.
 globalThis.VillageTunnel=(()=>{
- const {floor,ceil,min,max,abs,round,hypot,sin,exp}=Math
+ const {floor,ceil,min,max,abs,round,hypot,sin,cos,exp}=Math
  const FLOOR=.72,CELL=8,STEP=.5,SIDE=12,FAR=99
  const size=SIDE*STEP
  // The floor is this much below the way of the drill.
  const drop=r=>r*FLOOR
- const valid=b=>Array.isArray(b)&&b.length>0&&b.length<2000&&b.every(s=>Array.isArray(s)&&s.length>3&&s.length<2000&&s.length%3===1&&s.every(Number.isInteger)&&abs(s[0])>=60&&abs(s[0])<=1200&&s.every((v,i)=>!i||abs(v)<300000))
+ const room=s=>s.length===8&&s.every(Number.isInteger)&&[abs(s[4]),s[5],s[6]].every(v=>v>=30&&v<=6000)&&s.slice(1,4).every(v=>abs(v)<300000)&&abs(s[7])<=360
+ const valid=b=>Array.isArray(b)&&b.length>0&&b.length<2000&&b.every(s=>Array.isArray(s)&&(s[0]===0?room(s):s.length>3&&s.length<2000&&s.length%3===1&&s.every(Number.isInteger)&&abs(s[0])>=60&&abs(s[0])<=1200&&s.every((v,i)=>!i||abs(v)<300000)))
  const parts=stroke=>{
+  if(stroke[0]===0){
+   const [x,y,z,w,l,h]=stroke.slice(1,7).map((v,i)=>(i===3?abs(v):v)/100),t=stroke[7]*Math.PI/180,u=sin(t),v=cos(t),k=max(0,l-w)/2
+   return [{box:[w/2,l/2,h],u,v,y,r:hypot(w,l)/2,fill:stroke[4]<0,a:[x-u*k,y+h/2,z-v*k],b:[x+u*k,y+h/2,z+v*k]}]
+  }
   const r=stroke[0]/100,out=[],n=(stroke.length-1)/3,p=i=>[1,2,3].map(k=>stroke[i*3+k]/100)
   if(n===1)return [{r:abs(r),fill:r<0,a:p(0),b:p(0)}]
   for(let i=1;i<n;i++)out.push({r:abs(r),fill:r<0,a:p(i-1),b:p(i)})
   return out
  }
- const boxOf=({r,a,b},m=0)=>[min(a[0],b[0])-r-m,min(a[1],b[1])-r-m,min(a[2],b[2])-r-m,max(a[0],b[0])+r+m,max(a[1],b[1])+r+m,max(a[2],b[2])+r+m]
+ const boxOf=({r,a,b,box},m=0)=>box?[(a[0]+b[0])/2-r-m,a[1]-box[2]/2-m,(a[2]+b[2])/2-r-m,(a[0]+b[0])/2+r+m,a[1]+box[2]/2+m,(a[2]+b[2])/2+r+m]:[min(a[0],b[0])-r-m,min(a[1],b[1])-r-m,min(a[2],b[2])-r-m,max(a[0],b[0])+r+m,max(a[1],b[1])+r+m,max(a[2],b[2])+r+m]
+ // How far a place is outside of each of the three pairs of walls of a room.
+ const faces=(s,x,y,z)=>{
+  const dx=x-(s.a[0]+s.b[0])/2,dz=z-(s.a[2]+s.b[2])/2,h=s.box[2]/2
+  return [abs(dx*s.v-dz*s.u)-s.box[0],abs(y-s.y-h)-h,abs(dx*s.u+dz*s.v)-s.box[1]]
+ }
  function away(s,x,y,z){
+  if(s.box){
+   const q=faces(s,x,y,z),most=max(...q)
+   return most>0?hypot(...q.map(v=>max(0,v))):most
+  }
   const {a,b,r}=s,dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=dx*dx+dy*dy+dz*dz
   const t=l?max(0,min(1,((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/l)):0
   const cy=a[1]+dy*t,d=hypot(x-a[0]-dx*t,y-cy,z-a[2]-dz*t)-r
@@ -31,7 +47,7 @@ globalThis.VillageTunnel=(()=>{
   const cells=new Map(),all=[]
   let count=0
   function put(s,who){
-   const [x0,,z0,x1,,z1]=boxOf(s,1),row={...s,who,n:count++}
+   const [x0,,z0,x1,,z1]=boxOf(s,1),row={...s,who,n:count++,edge:boxOf(s)}
    all.push(row)
    for(let i=floor(x0/CELL);i<=floor(x1/CELL);i++)for(let j=floor(z0/CELL);j<=floor(z1/CELL);j++){
     const k=i+j*4096
@@ -47,17 +63,34 @@ globalThis.VillageTunnel=(()=>{
   function at(x,y,z){
    const list=cells.get(floor(x/CELL)+floor(z/CELL)*4096)
    if(!list)return FAR
-   let best=FAR,d=FAR,who=list[0].who
+   let best=FAR,d=FAR,who=list[0].who,even=false
+   let flat=false
    for(const s of list){
-    if(s.who!==who){best=min(best,d);d=FAR;who=s.who}
+    if(s.who!==who){if(d<best){best=d;flat=even}d=FAR;even=false;who=s.who}
+    // Most pieces are too far away to change anything here.
+    const e=s.edge,far=max(e[0]-x,x-e[3],e[1]-y,y-e[4],e[2]-z,z-e[5])
+    if(s.fill?far>=(d<0?-d:0):far>=d||far>1.7)continue
     const q=away(s,x,y,z)
-    d=s.fill?max(d,-q):min(d,q)
+    if(s.fill){if(-q>d){d=-q;even=!!s.box}}else if(q<d){d=q;even=!!s.box}
    }
-   best=min(best,d)
+   if(d<best){best=d;flat=even}
    // Spades leave no smooth pipe. The floor is trodden, so it stays even.
-   return best>1.5||best<-1.5?best:best+.055*sin(x*2.3+y*1.1)*sin(z*2.1-y*1.7)
+   return flat||best>1.5||best<-1.5?best:best+.055*sin(x*2.3+y*1.1)*sin(z*2.1-y*1.7)
   }
-  return {put,near,at,all}
+  // Corners of a room are sharp: a knot of the net close to an edge goes to the edge.
+  function snap(p,cell){
+   for(const s of cells.get(floor(p[0]/CELL)+floor(p[2]/CELL)*4096)||[]){
+    if(!s.box)continue
+    const q=faces(s,...p)
+    if(max(...q)>.36||!q.some(v=>abs(v)<.36))continue
+    const cx=(s.a[0]+s.b[0])/2,cz=(s.a[2]+s.b[2])/2,dx=p[0]-cx,dz=p[2]-cz,h=s.box[2]/2
+    const go=[dx*s.v-dz*s.u,p[1]-s.y-h,dx*s.u+dz*s.v].map((v,i)=>abs(q[i])<.36?(v<0?-1:1)*[s.box[0],h,s.box[1]][i]:v)
+    const w=[cx+go[0]*s.v+go[2]*s.u,s.y+h+go[1],cz-go[0]*s.u+go[2]*s.v]
+    if(w.every((v,i)=>v>cell[i]-.04&&v<cell[i]+STEP+.04)&&abs(at(...w))<.02)return w
+   }
+   return p
+  }
+  return {put,near,at,all,snap}
  }
  // The land is z = ground(x,z). Air is above it, or inside of a tunnel.
  const open=(f,ground,x,y,z)=>y>ground(x,z)||f.near(x,z)&&f.at(x,y,z)<0
@@ -173,6 +206,7 @@ globalThis.VillageTunnel=(()=>{
     if(l<.3||abs(d)>.4)break
     p=[X-u*d/l,Y-v*d/l,Z-w*d/l]
    }
+   p=f.snap(p,[ox+i*STEP,oy+j*STEP,oz+k*STEP])
    made.set(id,p);return p
   }
   for(let k=0;k<SIDE;k++)for(let j=0;j<SIDE;j++)for(let i=0;i<SIDE;i++){
@@ -210,7 +244,7 @@ globalThis.VillageTunnel=(()=>{
  // What the list of objects needs to know about a tunnel, or null when nothing was dug.
  function pack(bores){
   bores=bores.filter(s=>s.length>3)
-  const dug=bores.filter(s=>s[0]>0)
+  const dug=bores.filter(s=>s[0]>0||s[0]===0&&s[4]>0)
   if(!dug.length)return null
   const b=[1e9,1e9,1e9,-1e9,-1e9,-1e9]
   for(const s of dug)for(const p of parts(s))boxOf(p).forEach((v,i)=>{b[i]=i<3?min(b[i],v):max(b[i],v)})

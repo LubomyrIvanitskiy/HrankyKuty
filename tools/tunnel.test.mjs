@@ -37,3 +37,13 @@ assert.ok(Math.abs(area-(200-Math.PI*9))<.6,'area '+area)
 const p=T.pack([stroke,shaft]);assert.ok(p.level===300&&p.width>30&&p.height>10);assert.equal(T.pack([[-150,0,0,0]]),null)
 assert.ok(T.ray(f,hill,[-20,301.08,0],[1,0,0],60)===null&&Math.abs(T.ray(f,hill,[-20,303,0],[1,0,0],60)-14)<.1)
 console.log('Tunnel OK',n,stroke.length)
+// A room: flat floor, straight walls, sharp corners.
+{
+ const room=[0,0,29500,0,400,600,260,90],g=T.field([[room]])
+ assert.ok(T.valid([room])&&!T.valid([[0,1,2,3]])&&!T.valid([[0,0,0,0,400,600,99999,0]]))
+ assert.ok(g.at(2.9,296,0)<0&&g.at(3.1,296,0)>0&&g.at(0,296,1.9)<0&&g.at(0,296,2.1)>0,'turned by 90 degrees')
+ assert.ok(Math.abs(T.footing(g,flat,2,295.1,1)-295)<.01)
+ let corner=9,n=0
+ for(let i=-1;i<1;i++)for(let k=-1;k<1;k++)for(let j=48;j<51;j++)for(const p of T.walls(g,i,j,k)){n++;assert.ok(Math.abs(g.at(...p))<.03,'on the wall '+g.at(...p));corner=Math.min(corner,Math.hypot(p[0]-3,p[1]-295,p[2]-2))}
+ assert.ok(n>100&&corner<.01,'corner '+corner)
+}

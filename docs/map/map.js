@@ -7940,8 +7940,8 @@ function satellite(c,cx,cz,span){
 function blockedSite(x,z){
  return lakeEdge(x,z)<.1||pondAt(x,z)!==null||land?.water?.some(p=>withinRing(p,x,z))
 }
-function relocate(motor,x,z,heading){
- if(!motor.place(x,z,heading,motor.wet||blockedSite,1.35))return false
+function relocate(motor,x,z,heading,level){
+ if(level!==undefined?!motor.descend(level,x,z,heading,()=>false,1.35):!motor.place(x,z,heading,motor.wet||blockedSite,1.35))return false
  return hypot(motor.car.x-x,motor.car.z-z)>.01?'Поруч · точка зайнята':'Готово'
 }
 ui('go').onclick=()=>{
@@ -8275,7 +8275,8 @@ async function startWagon(x,z,heading){
   const scene=oldRoads(year)
   const terrain=(a,b)=>scene.lanes.surface(a,b,surface(hx+a,hz+b))+rampLift(a,b)
   const {contact}=VillageMotor.create({...scene,terrain,roadHeight:terrain})
-  const motor=wagonModule.createTeam({...scene,terrain,contact,sound:wagonModule.sound})
+  const pit=(x,z,r)=>inMouth(x,z)&&caves.field.at(x,landAt(x,z)-.4,z)<0?[-sin(walk?.motor?.car?.a||0),-cos(walk?.motor?.car?.a||0)]:contact(x,z,r)
+  const motor=wagonModule.createTeam({...scene,terrain,contact:pit,sound:wagonModule.sound})
   if(!motor.place(x,z,heading)){
    houseTip('Тут тісно для запрягу. Виберіть вільне місце.');return
   }
@@ -8385,6 +8386,13 @@ function followCar(w,dt){
  const r=k.distance
  X=hx+c.x-r*s;Z=hz+c.z-r*b
  const target=c.y+w.motor.cg+.25
+ // In a tunnel the camera stays inside, behind the car.
+ if(caves&&c.y<landAt(c.x,c.z)-.9){
+  const lift=min(k.elevation,.3),p=[c.x,target+.5,c.z],d=[-s*cos(lift),sin(lift),-b*cos(lift)]
+  const t=max(1.2,(VillageTunnel.ray(caves.field,landAt,p,d,distance)??distance)-.35)
+  X=hx+p[0]+d[0]*t;Y=p[1]+d[1]*t;Z=hz+p[2]+d[2]*t
+  tilt=Math.atan2(Y-target,t)-.05;levelCamera();return
+ }
  let height=target+distance*sin(k.elevation)+max(0,3.4-r)
  for(let i=1;i<=6;i++){
   const t=i/6
@@ -8430,10 +8438,10 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
   if(x> -780&&x< -707&&z>872&&z<956)return .9
   return cover
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
-  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)})
+  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v),hollow:carFloor,bank:carBank})
  if(scene)motor.wet=scene.wet
  // The car stands where the person is. Only a place where it cannot stand sends it to a road.
- const result=here&&relocate(motor,x,z,heading)||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
+ const result=here&&(below&&strolling&&relocate(motor,x,z,heading,feetY)||relocate(motor,x,z,heading))||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
  if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
  if(strolling)leaveStreet()
  walk={car:true,motor,scene,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
@@ -8743,6 +8751,7 @@ function setMode(mode){
   // Step out where the car stands.
   if(car){pivotX=hx+car.x;pivotZ=hz+car.z;bearing=car.a;dismounting=true}
   try{ui('street').click()}finally{dismounting=false}
+  if(car&&strolling&&caves&&car.y<landAt(car.x,car.z)-.6)goDown(car.y+.2)
  }
  showMode()
 }
@@ -10999,7 +11008,7 @@ function loop(now){
 
  syncSoil();syncCaves()
  const ground=surface(X,Z)
- below=!!caves&&strolling&&Y<ground+.5
+ below=!!caves&&(strolling?Y<ground+.5:!!walk?.car&&Y<ground+.1)
  const velocity=locked?0:hypot(vx,vy,vz)
 
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
@@ -11211,7 +11220,7 @@ function loop(now){
   wagonRenderer.draw(c,!!walk.chase,[hx+c.x-X,c.y-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light)
  }else if(walk?.chase){
   const c=walk.motor.car
-  exterior.draw(c,[hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light,walk.motor.cg)
+  exterior.draw(c,[hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,(climate.enabled?daylight:1)*(caves&&c.y<landAt(c.x,c.z)-.9?max(.3,min(1,caveLight(c.x,c.y+1,c.z))):1),light,walk.motor.cg)
  }else if(walk?.car){
   drawCabinRain(now)
   renderCabin.draw(walk.motor.car,walk.turn,walk.pitch,lens*H/W,lens,climate.enabled?daylight:1,light)
@@ -11959,6 +11968,11 @@ function syncCaves(keep=false){
 function markPiece(s){
  const T=VillageTunnel,b=T.boxOf(s,.8)
  for(let i=floor(b[0]/T.size);i<=floor(b[3]/T.size);i++)for(let j=floor(b[1]/T.size);j<=floor(b[4]/T.size);j++)for(let k=floor(b[2]/T.size);k<=floor(b[5]/T.size);k++)caves.need.add(i+'/'+j+'/'+k)
+ if(s.box){
+  let opened=false
+  for(let x=b[0];x<=b[3];x+=.8)for(let z=b[2];z<=b[5];z+=.8)if(landAt(x,z)<b[4]+.2){opened=true;caves.mouths.set(floor(x/MOUTH)+','+floor(z/MOUTH),[floor(x/MOUTH),floor(z/MOUTH)])}
+  return opened
+ }
  const n=max(1,Math.ceil(hypot(s.b[0]-s.a[0],s.b[1]-s.a[1],s.b[2]-s.a[2])/2)),R=s.r+.3
  let opened=false
  for(let i=0;i<=n;i++){
@@ -12142,9 +12156,11 @@ function stepInside(dx,dz){
   const y=T.footing(f,footAt,x,feetY,z,.65,60)
   if(y===null||T.headroom(f,footAt,x,y,z,1.5)<1.25)return null
   // Shoulders do not go into the wall, but whoever stands too close may step away from it.
+  // Over an edge a person steps at their own height, and falls after that.
+  const at=max(y,feetY-.7)
   for(const h of [.8,1.3]){
-   const n=tight(x,y+h,z)
-   if(n&&(n>tight(X-hx,feetY+h,Z-hz)||T.gap(f,footAt,x,y+h,z)<T.gap(f,footAt,X-hx,feetY+h,Z-hz)-.004))return null
+   const n=tight(x,at+h,z)
+   if(n&&(n>tight(X-hx,feetY+h,Z-hz)||T.gap(f,footAt,x,at+h,z)<T.gap(f,footAt,X-hx,feetY+h,Z-hz)-.004))return null
   }
   return y
  }
@@ -12163,9 +12179,31 @@ function standInside(dt,bob){
  Y=falling?target:abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
 }
 
+// A car. It rolls into a pit and stands on the floor of a tunnel. y: the height of the wheel or of the hull.
+function carFloor(x,z,y,land){
+ if(!caves?.field.near(x,z))return land
+ const f=caves.field,up=.75
+ if((y===undefined||y>land-.3)&&f.at(x,land-.05,z)>.1)return land
+ const g=VillageTunnel.footing(f,()=>land,x,y??land,z,up,60)
+ // Inside of a wall there is no floor. The wall itself pushes the car away.
+ return g??(land-(y??land)<up?land:y-.01)
+}
+function carBank(x,z,y,r){
+ if(!caves?.field.near(x,z)||y>landAt(x,z)-.5)return
+ let nx=0,nz=0
+ for(let i=0;i<8;i++){
+  const u=sin(i*Math.PI/4),w=cos(i*Math.PI/4),a=x+u*r,b=z+w*r
+  if(!VillageTunnel.open(caves.field,landAt,a,y+.95,b)){nx-=u;nz-=w}
+ }
+ const n=hypot(nx,nz)
+ if(n>.01)return [nx/n,nz/n]
+}
+
 // The drill: it goes where the person looks. Its floor continues the floor under the feet.
-const drill={bore:3,fill:false}
-const drillSizes=[{key:'bore',label:'Ширина',low:2.4,high:12,step:.2}]
+const drill={bore:3,flat:2,mode:'bore',get fill(){return this.mode==='fill'}}
+const drillSizes={bore:[{key:'bore',label:'Ширина',low:2.4,high:12,step:.2}],even:[{key:'flat',label:'Ширина',low:1,high:8,step:.2}]}
+drillSizes.fill=drillSizes.bore
+const drillWords={bore:'Копати',even:'Рівняти',fill:'Засипати'}
 const noCaves=VillageTunnel.field([])
 const drillHold=ui('drillHold')
 function takeDrill(){
@@ -12202,6 +12240,76 @@ function drillAim(first){
  }
  return null
 }
+// Levelling. The first touch chooses the plane: a floor, a wall or a ceiling. Then the spade goes over it with
+// the look, takes what sticks out and fills the hollows. Planes near older ones join them, so corners are square.
+function evenPlane(){
+ const T=VillageTunnel,f=caves?.field
+ if(!f)return null
+ const eye=[X-hx,Y,Z-hz],d=sight(innerWidth/2,innerHeight*.45),t=T.ray(f,landAt,eye,d,7)
+ if(t===null)return null
+ const p=eye.map((v,i)=>v+d[i]*t),h=.3,g=[0,1,2].map(i=>{const a=[...p],b=[...p];a[i]+=h;b[i]-=h;return T.gap(f,landAt,...a)-T.gap(f,landAt,...b)}),n=hypot(...g)||1
+ const up=g[1]/n,near=f.all.filter(s=>s.box&&hypot((s.a[0]+s.b[0])/2-p[0],(s.a[2]+s.b[2])/2-p[2])<14)
+ const kind=up>.6?'floor':up<-.6?'ceiling':'wall'
+ let turn=kind==='wall'?Math.atan2(g[0],g[2]):Math.atan2(d[0],d[2])
+ if(near[0]){
+  const old=Math.atan2(near[0].u,near[0].v)
+  turn=old+Math.round((turn-old)/(Math.PI/2))*Math.PI/2
+ }
+ const deg=Math.round(turn*180/Math.PI)%360,u=sin(deg*Math.PI/180),v=cos(deg*Math.PI/180)
+ const plane={kind,deg,u,v}
+ // across: along the wall. at: the place of the plane.
+ if(kind==='wall'){
+  plane.at=p[0]*u+p[2]*v
+  for(const s of near){
+   const c=(s.a[0]+s.b[0])/2*u+(s.a[2]+s.b[2])/2*v,same=abs(s.u*u+s.v*v)>.9,half=s.box[same?1:0]
+   for(const e of [c-half,c+half])if(same&&abs(e-plane.at)<.25){plane.at=e;break}
+  }
+ }else{
+  plane.at=p[1]
+  if(kind==='floor'&&abs(p[1]-feetY)<.4)plane.at=feetY
+  for(const s of near)for(const e of [s.y,s.y+s.box[2]])if(abs(e-plane.at)<.25&&(s.box[2]<2.3)){plane.at=e;break}
+ }
+ plane.at=Math.round(plane.at*100)/100
+ return plane
+}
+// The cell of the plane under the look: [along, across]. A cell is half a spade wide.
+function evenCell(q){
+ const p=[X-hx,Y,Z-hz],d=sight(innerWidth/2,innerHeight*.45),wall=q.kind==='wall'
+ const speed=wall?d[0]*q.u+d[2]*q.v:d[1],t=(q.at-(wall?p[0]*q.u+p[2]*q.v:p[1]))/speed
+ if(!(t>0&&t<9))return null
+ const x=p[0]+d[0]*t,y=p[1]+d[1]*t,z=p[2]+d[2]*t,step=drill.flat/2
+ return [wall?y:x*q.u+z*q.v,x*q.v-z*q.u].map(n=>Math.round(n/step))
+}
+// Two boxes for a rectangle of cells: what goes away, and what is filled.
+function evenBoxes(q,a0,b0,a1,b1){
+ const R=drill.flat/2,D=clamp(R*.7,.5,1.6),c=n=>Math.round(n*100),w=(b1-b0)*R+2*R,l=(a1-a0)*R+2*R,b=(b0+b1)*R/2,a=(a0+a1)*R/2
+ const box=(fill,along,low,w,l,h)=>[0,c(along*q.u+b*q.v),c(low),c(along*q.v-b*q.u),(fill?-1:1)*c(w),c(l),c(h),q.deg]
+ if(q.kind==='wall'){
+  // The floor stays where it is.
+  let low=a-l/2,high=a+l/2
+  if(low<feetY&&high>feetY+.5)low=feetY
+  return [box(false,q.at+D/2,low,w,D,high-low),box(true,q.at-D/2,low,w,D,high-low)]
+ }
+ const down=q.kind==='floor'
+ return [box(false,a,down?q.at:q.at-D,w,l,D),box(true,a,down?q.at-D:q.at,w,l,D)]
+}
+function evenStep(w,bores){
+ const q=w.plane,to=evenCell(q),out=[]
+ if(!to)return out
+ const from=w.cell||to,n=max(1,...to.map((v,i)=>abs(v-from[i])))
+ for(let i=0;i<=n;i++){
+  const [a,b]=to.map((v,k)=>Math.round(from[k]+(v-from[k])*i/n)),key=a+','+b,m=w.run
+  if(w.seen.has(key))continue
+  w.seen.add(key)
+  // Cells in one row make one long box.
+  const row=m&&m[1]===b&&m[3]===b&&a>=m[0]-1&&a<=m[2]+1,line=m&&m[0]===a&&m[2]===a&&b>=m[1]-1&&b<=m[3]+1
+  if(row||line){w.run=[min(m[0],a),min(m[1],b),max(m[2],a),max(m[3],b)];bores.splice(-2,2,...evenBoxes(q,...w.run))}
+  else{w.run=[a,b,a,b];bores.push(...evenBoxes(q,...w.run))}
+  out.push(...evenBoxes(q,a,b,a,b).flatMap(VillageTunnel.parts))
+ }
+ w.cell=to
+ return out
+}
 let drilling=null
 function startDrill(){
  if(drilling||!boring()||!strolling)return
@@ -12216,7 +12324,8 @@ function moveDrill(){
  const now=performance.now()
  if(now-drilling.last<100)return
  drilling.last=now
- const w=drilling,a=drillAim(!w.done)
+ const w=drilling,even=drill.mode==='even',a=even?(w.plane??=evenPlane())&&{r:1,at:[X-hx,feetY+1,Z-hz]}:drillAim(!w.done)
+ if(even&&!a&&!w.told){w.told=true;houseTip('Рівняти можна в тунелі або в ямі.')}
  if(!a||a.near){
   if(a&&!w.told&&!w.done){w.told=true;houseTip('Стоїш заблизько. Відійди на крок.')}
   return
@@ -12225,13 +12334,18 @@ function moveDrill(){
  if(!w.done){
   // One tunnel goes on as long as it is dug in the same year. A later one is a thing of its own.
   const year=treeNow(),old=caves?.list.filter(o=>treeEdits.has(o.id)&&World.get(o.id)?.life?.[0]?.from===year&&o.bores.length<1500).map(o=>[VillageTunnel.field([o.bores]).at(...a.at),o]).filter(q=>q[0]<a.r+.6).sort((p,q)=>p[0]-q[0])[0]?.[1]
-  if(!old&&drill.fill){if(!w.told){w.told=true;houseTip('Тут немає чого засипати.')}return}
+  if(!old&&(drill.fill||even)){if(!w.told){w.told=true;houseTip(even?'Рівняти можна в тунелі або в ямі.':'Тут немає чого засипати.')}return}
   selectTree(old||{id:newId(),type:'tunnel',species:'tunnel',at:[a.at[0],a.at[2]],height:1,width:1},!old)
   treeMode.draft.bores=structuredClone(old?.bores||[])
   if(old)boresId.set(treeMode.draft.bores,boresMark(old.bores))
   treeMode.touched=w.done=true
  }
  const d=treeMode.draft,T=VillageTunnel
+ let pieces
+ if(even){
+  w.seen??=new Set();pieces=evenStep(w,d.bores)
+  if(!pieces.length)return
+ }else{
  // The slope is the slope of the look, also for somebody who walks right behind the spade.
  if(w.at&&!drill.fill&&a.slope!==null){
   const y=w.at[1]+a.slope*hypot(a.at[0]-w.at[0],a.at[2]-w.at[2])
@@ -12240,8 +12354,9 @@ function moveDrill(){
  const jump=w.at&&hypot(...a.at.map((v,i)=>v-w.at[i]))>1.3
  if(!w.stroke||jump||w.stroke.length>1500){w.stroke=[(drill.fill?-1:1)*Math.round(a.r*100)];d.bores.push(w.stroke)}
  w.at=a.at
- const pieces=T.drill(w.stroke,a.at)
+ pieces=T.drill(w.stroke,a.at)
  if(!pieces.length)return
+ }
  const who=caves?caves.list.findIndex(o=>o.id===d.id):-1
  if(who<0){boresId.delete(d.bores);treeRevision++;syncCaves()}
  else{
@@ -12275,8 +12390,20 @@ function drawDrill(){
  const back=works&&!drilling&&!!treeMode.undos?.length
  if(drillUndo.hidden===back)drillUndo.hidden=!back
  treeBar.classList.toggle('drills',works)
- const word=drill.fill?'Засипати':'Копати'
+ const word=drillWords[drill.mode]
  if(drillHold.lastChild.textContent!==word)drillHold.lastChild.textContent=word
+ if(works&&drill.mode==='even'){
+  // A square on the wall, the floor or the ceiling under the look.
+  const q=drilling?.plane||evenPlane(),c=q&&evenCell(q),R=drill.flat/2
+  const corners=c?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
+   const a=(c[0]+i)*R,b=(c[1]+j)*R
+   return q.kind==='wall'?onScreen(q.at*q.u+b*q.v,a,q.at*q.v-b*q.u):onScreen(a*q.u+b*q.v,q.at,a*q.v-b*q.u)
+  }):[]
+  const path=corners.length&&corners.every(Boolean)?'M'+corners.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L')+'Z':''
+  digRing.toggleAttribute('hidden',!path);ringKey=''
+  for(const line of digRing.children)line.setAttribute('d',path)
+  return
+ }
  const a=works&&drillAim(),p=a&&onScreen(...a.mark),show=!!p
  if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
  ringKey=''
@@ -12877,12 +13004,12 @@ const torchButton=ui('torchButton')
 let torchManual=null,torchAuto=false
 torchButton.onclick=()=>{torchManual=((torchManual??Number(torchAuto))+1)%3;prev=''}
 function updateTorch(locked){
- const foot=(strolling||walk?.free)&&!walk?.car&&!sled?.riding&&!boats?.riding
+ const foot=(strolling||walk?.free||walk?.car&&below)&&!(walk?.car&&!below)&&!sled?.riding&&!boats?.riding
  const auto=!!(foot&&(climate.enabled&&climate.weather===1&&sunPosition()[5]<-.075||below&&caveLight(X-hx,Y,Z-hz)<.3))
  if(!foot||auto!==torchAuto)torchManual=null
  torchAuto=auto
  const mode=foot?(torchManual??Number(auto)):0
- const hide=!foot||locked||waiting||expanded||treeMode||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open
+ const hide=!foot||!!walk?.car||locked||waiting||expanded||treeMode||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open
  if(torchButton.hidden!==!!hide)torchButton.hidden=!!hide
  if(torchButton.dataset.beam!==String(mode)){
   torchButton.dataset.beam=String(mode)
@@ -13283,7 +13410,7 @@ for(const [id,name,colour] of [['','Як було',''],['grass','Трава','#6
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
  const d=treeMode.draft,group=d?groupOf(d.species):treeMode.group,soil=group==='land',pond=d?.species==='pond',tunnel=boring(),store=tunnel?drill:soil&&!pond?brushSize:d,picked=soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=tunnel?d?[]:drillSizes:soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ const sizes=tunnel?d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?[]:YardForms.kinds[d.species]?.sizes||treeSizes
  for(const b of ui('treeKinds').children){
   b.setAttribute('aria-checked',String(b.dataset.species===picked));b.hidden=groupOf(b.dataset.species)!==group
  }
@@ -13292,7 +13419,7 @@ function treeFields(){
  panelParts()
  const box=ui('treeSizes')
  box.classList.toggle('pairs',soil&&!pond&&!(tunnel&&d))
- const more=soil&&!pond&&!tunnel&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+tunnel+(d?.species||group)
+ const more=soil&&!pond&&!tunnel&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+tunnel+(tunnel?drill.mode:'')+(d?.species||group)
  if(box.dataset.shape!==shape){
   box.dataset.shape=shape
   box.replaceChildren(...sizes.map(q=>{
@@ -13302,9 +13429,13 @@ function treeFields(){
    row.append(q.label,input,out);return row
   }))
   if(tunnel&&!d){
-   const b=document.createElement('button');b.type='button';b.id='drillFill';b.textContent='Засипати'
-   b.onclick=()=>{drill.fill=!drill.fill;treeFields()}
-   box.append(b)
+   const row=document.createElement('div');row.id='drillModes';row.setAttribute('role','radiogroup')
+   for(const [mode,name] of [['bore','Хід'],['even','Рівняти'],['fill','Засипати']]){
+    const b=document.createElement('button');b.type='button';b.dataset.drill=mode;b.setAttribute('role','radio');b.textContent=name
+    b.onclick=()=>{drill.mode=mode;treeFields();ui('drillModes').querySelector('[data-drill='+mode+']').focus({preventScroll:true})}
+    row.append(b)
+   }
+   box.prepend(row)
   }
   if(more){
    const b=document.createElement('button');b.type='button';b.id='brushMore';b.textContent=brushMore?'Менше':'Більше';b.setAttribute('aria-expanded',String(brushMore))
@@ -13316,10 +13447,10 @@ function treeFields(){
   const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():store[key]??0,bent=+input.max===1
   // Rounded metres must not pull the slider from under the finger.
   if(!bent)input.value=n;else if(onCurve(+input.value)!==n)input.value=toCurve(n)
-  const text=row.children[1].textContent=key==='turn'||key==='slope'?Math.round(n)+'°':key==='power'?String(n):key==='bore'?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
+  const text=row.children[1].textContent=key==='turn'||key==='slope'?Math.round(n)+'°':key==='power'?String(n):['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
   input.setAttribute('aria-valuetext',text)
  }
- ui('drillFill')?.setAttribute('aria-pressed',String(drill.fill))
+ for(const b of ui('drillModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.drill===drill.mode))
  ui('treeSince').textContent=soil?'Є від':group==='build'?'Стоїть від':'Росте від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
 }
