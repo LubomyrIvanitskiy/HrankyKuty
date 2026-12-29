@@ -7200,7 +7200,22 @@ const radar=ui('radar'),mapCanvas=ui('mini'),pen=mapCanvas.getContext('2d')
 let atlas=null,expanded=false,returnToFlight=false,nextMap=0,course=0
 let mapX=0,mapZ=280,spanM=3072,pick=null,drag=null,openOnce=false
 const driveMini=ui('driveMini'),drivePen=driveMini.getContext('2d')
-let nextDriveMap=0
+let nextDriveMap=0,lastDriveMap=''
+// The compass switches the small map in every mode. Until it is first used, only rides show it.
+let pip=null
+try{pip=localStorage.getItem('dev.'+'miniMap')}catch{}
+function showPip(){
+ const on=pip?pip==='on':!!walk?.car
+ ui('miniOpen').hidden=!on||expanded||aiming
+ document.body.classList.toggle('pip',on)
+ for(const id of ['mapCompass','rideCompass'])ui(id).setAttribute('aria-pressed',String(on))
+ lastDriveMap=''
+}
+ui('mapCompass').onclick=ui('rideCompass').onclick=()=>{
+ pip=document.body.classList.contains('pip')?'off':'on'
+ try{localStorage.setItem('dev.'+'miniMap',pip)}catch{}
+ nextDriveMap=0;showPip()
+}
 function surveyPaths(c,x,z,span){
  const paths=walk?.scene?.roads|| (strolling&&streetScene?.paths?.map(line=>[4,line]))
  if(!paths?.length)return
@@ -7220,6 +7235,10 @@ function surveyPaths(c,x,z,span){
 function drawDriveMap(now,car){
  if(now<nextDriveMap)return
  nextDriveMap=now+90
+ // A still view needs no redraw. Satellite tiles arrive later, so that layer stays live.
+ const seen=[car.x.toFixed(1),car.z.toFixed(1),car.a.toFixed(2),miniSpan,landReady].join()
+ if(!miniKind&&seen===lastDriveMap)return
+ lastDriveMap=seen
  const c=drivePen,w=driveMini.width,s=w/miniSpan
  c.fillStyle='#203f39';c.fillRect(0,0,w,w)
  c.save()
@@ -8788,6 +8807,7 @@ function navUI(){
  ui('walkPanel').hidden=!walk||!!walk.free||!!walk.car||expanded
  ui('drivePanel').hidden=!walk?.car||expanded
  document.body.classList.toggle('driving',!!walk?.car)
+ showPip()
  if(walk?.car)transportControls(!!walk.wagon)
  ui('carHere').hidden=!village
  ui('walkHere').hidden=!village
@@ -10911,7 +10931,10 @@ function loop(now){
  if(view.width!=W||view.height!=H){engine.setSize(W,H);engine.setViewport(screenPort,W,H)}
  if(!locked&&!waiting&&!hit&&!paused&&!browse)flyStep(dt)
  if(!locked&&walk&&!waiting&&!paused&&!expanded)walkStep(dt)
- if(walk?.car&&!expanded)drawDriveMap(now,walk.motor.car)
+ if(village&&!expanded&&!ui('miniOpen').hidden){
+  if(walk?.car)drawDriveMap(now,walk.motor.car)
+  else{const [x,z]=mapOrigin();drawDriveMap(now,{x,z,a:lastHeading*Math.PI/180})}
+ }
  if(!strolling&&!locked&&browse&&!walk&&!waiting&&Y<surface(X,Z)+2.2){Y=surface(X,Z)+2.2;prev=''}
 
  const ground=surface(X,Z)
@@ -11802,7 +11825,7 @@ ui('closeSky').onclick=()=>{openClimate(false);skyButton.focus()}
 document.addEventListener('pointerdown',e=>{
  if(ui('timeEvidence').open)return
  // The slim strip stays while the map is turned, so a year can be compared from any side.
- if(!periodBox.hidden&&!periodBox.contains(e.target)&&!clockBtn.contains(e.target)&&(e.target!==view||strolling||walk))togglePeriod()
+ if(!periodBox.hidden&&!periodBox.contains(e.target)&&!ui('timeline').contains(e.target)&&!ui('miniOpen').contains(e.target)&&(e.target!==view||strolling||walk))togglePeriod()
  if(!skyPanel.hidden&&!skyPanel.contains(e.target)&&!skyButton.contains(e.target))openClimate(false)
 },true)
 skyPanel.onkeydown=e=>{
@@ -11821,10 +11844,10 @@ function showHeading(front,right){
  if(angle===lastHeading)return
  lastHeading=angle
  const label=compassLabel(angle)
- ui('northNeedle').setAttribute('transform','rotate('+-angle+' 16 16)')
+ for(const needle of document.querySelectorAll('.northNeedle'))needle.setAttribute('transform','rotate('+-angle+' 16 16)')
  ui('viewDirection').textContent=label
  ui('cameraBearing').textContent='Погляд '+label
- ui('mapCompass').setAttribute('aria-label','Камера дивиться на '+label+'. Червона стрілка показує північ.')
+ for(const id of ['mapCompass','rideCompass'])ui(id).setAttribute('aria-label','Мала карта. Камера дивиться на '+label)
 }
 function displayClimate(){
  const [az,el]=solarAngles(climate.season,climate.minutes)
