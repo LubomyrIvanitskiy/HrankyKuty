@@ -8,7 +8,17 @@
 // Nothing outlives its parent, and an object without "life" lives as long as its parent.
 // "sets" hold many alike objects as rows, for example 13 thousand trees. Every row is an object
 // with its own id. "over" changes single rows. A set with "file" takes shapes from that file.
+// "branch" is whose story a record tells. None = the common world. A branch keeps only what it tells
+// differently: a record with the same id takes the place of the common one, and "life" with v false
+// says that the thing never was. The branch is chosen once, on opening, so nothing else has to ask.
 globalThis.TimeWorld=(()=>{
+ // The records seen in one branch: the common ones with those of the branch laid over them.
+ function pick(list,branch){
+  const out=new Map()
+  for(const o of list)if(!o.branch){if(out.has(o.id))throw Error('Повторний id '+o.id);out.set(o.id,o)}
+  if(branch)for(const o of list)if(o.branch===branch)out.set(o.id,{...out.get(o.id),...o})
+  return [...out.values()]
+ }
  const fixed=new Set(['id','type','name','note','link','src'])
  const end=s=>s.to??Infinity
  const isTrack=v=>Array.isArray(v)&&v.length>0&&v[0]?.from!==undefined
@@ -44,6 +54,8 @@ globalThis.TimeWorld=(()=>{
  }
  function open(doc,files={},guests=[]){
   if(doc.format!=='hranky.world'||doc.version!==1)throw Error('world.json: невідомий формат')
+  const whole=doc
+  if(doc.objects.some(o=>o.branch))doc={...doc,objects:pick(doc.objects.filter(o=>o.id),doc.branch)}
   const single=new Map(),lists=new Map(),cache=new Map()
   for(const o of doc.objects){
    if(!o.id||single.has(o.id))throw Error('Повторний або порожній id '+o.id)
@@ -190,6 +202,23 @@ globalThis.TimeWorld=(()=>{
    const s=doc.sets[at]
    return open({...doc,sets:doc.sets.with(at,{...s,over:{...s.over,[id]:{...s.over?.[id],...next}}})},files,guests)
   }
+  // The object with the values of this year, or undefined when it does not stand.
+  function now(id,year){
+   const o=get(id),y=when(year)
+   return o&&lives(o,y)===true?value(o,y):undefined
+  }
+  // Lay a list of whole objects over this world: new ones join it, known ones change. This is how
+  // edits of one browser are added. The world itself stays as it was.
+  function amend(list,source={name:'Правка в цьому браузері',certainty:'probable'}){
+   const own=new Map(doc.objects.map(o=>[o.id,o])),next=doc.sets.map(s=>({...s,over:{...s.over}}))
+   // The list was picked for one branch already, so here it is simply how the world is.
+   for(const {branch,...o} of list){
+    const at=own.has(o.id)?-1:sets.findIndex(s=>s.find(o.id))
+    if(at>=0){const {id,type,parent,...rest}=o;next[at].over[id]={...next[at].over[id],...rest}}
+    else own.set(o.id,{...own.get(o.id),...o})
+   }
+   return open({...doc,sources:{...doc.sources,local:source},objects:[...own.values()],sets:next},files,guests)
+  }
   // What became different in from <= year <= to.
   function changed(from,to){
    const list=[]
@@ -249,10 +278,10 @@ globalThis.TimeWorld=(()=>{
    }
    return api
   }
-  const api={doc,all,on,at,where,get,tree,gone,never,set,changed,rows,slot,check,
+  const api={doc,branch:name=>open({...whole,branch:name||undefined},files,guests),all,on,at,where,get,tree,gone,never,now,amend,set,changed,rows,slot,check,
    file:(id,read)=>{files={...files,[id]:read};cache.clear()},
    mount:house=>{house.objects.forEach(note);for(const o of house.objects)guest.set(o.id,o.parent===undefined?{parent:'village',...o}:o);guests=[...guests,house];cache.clear();alive.clear();borders=null}}
   return api
  }
- return {open}
+ return {open,pick}
 })()

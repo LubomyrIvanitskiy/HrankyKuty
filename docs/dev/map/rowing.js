@@ -128,14 +128,17 @@ globalThis.Rowing=(()=>{
    <div class="oars"><button>Ліве весло</button><button>Праве весло</button></div></section>`
   document.head.append(style);document.body.append(root)
   const [pick,controls]=root.children,[bar,bow,oars]=controls.children,mode=bar.children[1]
+  // pool: other water {level,inside(x,z)} and the place on its shore, for a boat that starts there.
+  let pool=null,home=null
   let eyes=false,forward=false,lake,parked,moving,c,id,last=0,look,yaw=0,pitch=.37
   const down=new Set(),pulse=new Set(),clear=()=>{down.clear();pulse.clear();look=null}
-  const other=()=>parked[1-id]
+  const level=()=>pool?pool.level:lake[2]
+  const wet=(x,z)=>pool?pool.inside(x,z):api.inside(lake[0],x,z)
   function open(x,z){
-   if(hypot(x-other().x,z-other().z)<2.88)return false
+   if(parked?.some((p,i)=>i!==id&&hypot(x-p.x,z-p.z)<2.88))return false
    for(let i=0;i<8;i++){
     const u=x+2.23*sin(i*PI/4),w=z+2.23*cos(i*PI/4)
-    if(!api.inside(lake[0],u,w)||api.land(u,w)>lake[2]+.01)return false
+    if(!wet(u,w)||api.land(u,w)>level()+.01)return false
    }
    return true
   }
@@ -148,13 +151,21 @@ globalThis.Rowing=(()=>{
   bow.onclick=()=>{forward=!forward;resetView()}
   function begin(i){
    if(!parked||!api.walking()||!api.active())return
-   id=i;c=spawn(i);last=performance.now();resetView();clear();api.reset()
-   controls.hidden=false;pick.hidden=true;document.body.classList.add('rowing')
+   pool=home=null;row(i,spawn(i))
+  }
+  // A boat on any water: x, z is a free place on it, from is where the rower stepped in.
+  function launch(x,z,a,water,from){
+   if(c||!api.walking()||!api.active())return false
+   pool=water;home=from;row(2,{...spawn(0),x,z,a});return true
+  }
+  function row(i,boat){
+   id=i;c=boat;last=performance.now();resetView();clear();api.reset()
+   root.hidden=controls.hidden=false;pick.hidden=true;document.body.classList.add('rowing')
   }
   function cancel(){
    if(!c)return
-   const [x,z]=dock(0,-2.4)
-   api.camera(x,api.land(x,z)+1.68,z,facing,.27)
+   const [x,z]=home||dock(0,-2.4)
+   api.camera(x,api.land(x,z)+1.68,z,home?c.a:facing,.27)
    c=null;clear();api.reset();controls.hidden=true;pick.hidden=false
    document.body.classList.remove('rowing')
    if(moving)api.drop(moving)
@@ -212,22 +223,22 @@ globalThis.Rowing=(()=>{
    advance(c,(now-last)/1000,[0,1].map(i=>down.has(i)||pulse.has(i)),open)
    pulse.clear();last=now
    const a=c.a+yaw,r=6.4*cos(pitch),x=c.x-r*sin(a),z=c.z-r*cos(a)
-   const target=lake[2]+.44,y=max(api.land(x,z)+.7,target+6.4*sin(pitch))
+   const target=level()+.44,y=max(api.land(x,z)+.7,target+6.4*sin(pitch))
    if(eyes){
     const reach=.23+.095*(c.power[0]+c.power[1])
-    api.camera(c.x+reach*sin(c.a),lake[2]+1.08+.021*sin(3*c.time),c.z+reach*cos(c.a),
+    api.camera(c.x+reach*sin(c.a),level()+1.08+.021*sin(3*c.time),c.z+reach*cos(c.a),
      a+(forward?0:PI),pitch)
    }else api.camera(x,y,z,a,Math.atan2(y-target,r))
    bar.firstChild.value=(abs(c.v)*3.6).toFixed(1)+' км/год'
-   moving=api.update(moving,mesh(c,id,lake[2],true,eyes))
+   moving=api.update(moving,mesh(c,id,level(),true,eyes))
    return true
   }
   function draw(){
-   if(!parked||!api.active())return
-   if(distance()<200)parked.forEach((p,i)=>{if(!c||i!==id)api.paint(p.buffer)})
+   if(!api.active())return
+   if(parked&&distance()<200)parked.forEach((p,i)=>{if(!c||i!==id)api.paint(p.buffer)})
    if(c&&moving)api.paint(moving)
   }
-  return {frame,draw,cancel,get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return heel(c)*(forward?1:-1)}}
+  return {frame,draw,cancel,launch,get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return heel(c)*(forward?1:-1)}}
  }
  return {mount,spawn,advance,emit,lift}
 })()

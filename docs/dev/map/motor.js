@@ -149,23 +149,23 @@ globalThis.VillageMotor=(()=>{
   }
   // Preserve the chosen heading. A nearby free centre is allowed only if
   // the exact pose would overlap a building, water or an unsafe slope.
-  function fits(u,v,a,blocked){
+  function fits(u,v,a,blocked,steep=.7){
    if(!blocked)return !hit(u,v,a)
    const s=sin(a),b=cos(a)
    if(hit(u,v,a)||blocked(u,v))return false
    const h=ground(u,v)
    for(const w of wheels){
     const px=u+w.x*b+w.z*s,pz=v-w.x*s+w.z*b
-    if(blocked(px,pz)||abs(ground(px,pz)-h)>.7)return false
+    if(blocked(px,pz)||abs(ground(px,pz)-h)>steep)return false
    }
    return true
   }
-  function place(x,z,a,blocked=()=>false){
+  function place(x,z,a,blocked=()=>false,steep){
    for(let i=0;i<=24;i++){
     const n=i?max(12,4*i):1
     for(let j=0;j<n;j++){
      const t=a+j*2*Math.PI/n,u=x+.25*i*sin(t),v=z+.25*i*cos(t)
-     if(fits(u,v,a,blocked))return park({x:u,z:v,y:ground(u,v),a})
+     if(fits(u,v,a,blocked,steep))return park({x:u,z:v,y:ground(u,v),a})
     }
    }
    return false

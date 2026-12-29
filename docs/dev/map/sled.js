@@ -350,7 +350,7 @@ globalThis.SchoolSled=(()=>{
   document.head.append(style);document.body.append(root)
   const [prompt,hit,ride]=root.children,[start,hint]=prompt.children
   const [bar,pad,replay,center]=ride.children,[status,mode,leave]=bar.children
-  let m,c,last,track,body,moving,ready=false
+  let m,c,last,track,body,moving,ready=false,shape
   let eyes=false,look=null,yaw=0,pitch=.34,dirty=false
   const keys=new Set(),taps=new Set(),top=path(0),clear=()=>{keys.clear();taps.clear();look=null}
   center.onclick=()=>{yaw=0;pitch=eyes?.48:.34;center.hidden=true;dirty=true}
@@ -370,11 +370,19 @@ globalThis.SchoolSled=(()=>{
    look.x=e.clientX;look.y=e.clientY;center.hidden=false;dirty=true
   }
   root.onpointerup=root.onpointercancel=root.onlostpointercapture=e=>{if(e.pointerId===look?.id)look=null}
+  // The snow lies on the ground of now: a jump or a pit put on the street changes the run.
+  function lay(){
+   const now=api.revision?.()??0
+   if(m&&shape===now)return
+   if(track){api.drop(track);api.drop(body)}
+   shape=now;m=course(api.ground);track=api.buffer(trail(m));body=api.buffer(model(m.spawn(),false))
+  }
   function begin(){
+   if(m)lay()
    if(!m||!api.active()||!api.walking())return
    clear();center.onclick();api.reset();c=m.spawn();last=performance.now()
    document.body.classList.add('sledding')
-   prompt.hidden=hit.hidden=replay.hidden=true;ride.hidden=pad.hidden=false
+   prompt.hidden=hit.hidden=replay.hidden=true;root.hidden=ride.hidden=pad.hidden=false
   }
   function cancel(){
    if(!c)return
@@ -408,9 +416,7 @@ globalThis.SchoolSled=(()=>{
    if(!api.active()||c&&!api.walking()){
     cancel();root.hidden=true;ready=false;return false
    }
-   if(!m&&distance<150){
-    m=course(api.ground);track=api.buffer(trail(m));body=api.buffer(model(m.spawn(),false))
-   }
+   if(!c&&distance<150)lay()
    if(!c){
     const lens=api.lens()
     ready=false
@@ -457,7 +463,7 @@ globalThis.SchoolSled=(()=>{
    if(hypot(x-top.x,z-top.z)>220)return
    api.paint(track);api.paint(moving||body)
   }
-  return {frame,draw,cancel,get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return c.bank*.8-c.steer*.075}}
+  return {frame,draw,cancel,go(){if(!c){lay();begin()}return !!c},get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return c.bank*.8-c.steer*.075}}
  }
  return {course,path,mount,leg}
 })()
