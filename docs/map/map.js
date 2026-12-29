@@ -332,6 +332,16 @@ if(!BAB)throw Error('Babylon.js')
 const engine=new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
 const g=view.getContext('webgl')
 engine.setState(false);engine.setDepthFunctionToLessOrEqual()
+// Leaves and crops are pictures with holes: their alpha becomes edge coverage while nothing is blended.
+{
+ const setAlpha=engine.setAlphaMode.bind(engine)
+ engine.setAlphaMode=(mode,...rest)=>{
+  setAlpha(mode,...rest)
+  if(mode===BAB.Constants.ALPHA_DISABLE)g.enable(g.SAMPLE_ALPHA_TO_COVERAGE)
+  else g.disable(g.SAMPLE_ALPHA_TO_COVERAGE)
+ }
+ g.enable(g.SAMPLE_ALPHA_TO_COVERAGE)
+}
 const screenPort=new BAB.Viewport(0,0,1,1)
 if(!g){throw Error('WebGL')}
 function renderFailure(){mapFailed()}
@@ -428,6 +438,22 @@ vec3 weatherFinish(vec3 base,vec2 q,float amount){
  vec3 faded=mix(base,vec3(.69,.65,.58),.18*wear);
  return mix(base,faded*(1.+.17*wash+.09*chips-.18*stain),amount);
 }
+// How much of the pixel a cut-out leaf covers. The smoothing of edges works on it like on geometry.
+float leafCover(float a,float cut){
+#ifdef HAS_DERIVATIVES
+ return clamp((a-cut)/max(fwidth(a),.02)+.5,0.,1.);
+#else
+ return step(cut,a);
+#endif
+}
+// Rows of a field. They melt into an even colour before they get finer than the pixels.
+float rowWave(float phase){
+#ifdef HAS_DERIVATIVES
+ return cos(phase)*(1.-smoothstep(.7,2.1,fwidth(phase)));
+#else
+ return cos(phase);
+#endif
+}
 float lineVisibility(float cycles,float distanceToEye){
 #ifdef HAS_DERIVATIVES
  return 1.-smoothstep(.13,.46,fwidth(cycles));
@@ -510,11 +536,12 @@ void renderVillage(){
    vec3 speck=texture2D(grain,color.rg*.115).rgb;
    float jag=texture2D(grain,color.rg*.029).r;
    float shape=length(delta)+.29*(jag-.5)+.26*(speck.g-.5);
-   if(shape>.81)discard;
+   float cover=leafCover(.81-shape,0.);
+   if(cover<.02)discard;
    float light=clamp(.58+.3*delta.y-.25*delta.x+.58*(speck.b-.5)+.32*(jag-.5),0.,1.);
    vec3 leaf=mix(vec3(.074,.147,.092),vec3(.425,.547,.17),light)*color.b;
    leaf*=.71+.54*speck.r;
-   gl_FragColor=vec4(mix(leaf,vec3(.76,.81,.81),1.-exp(-length(ray)*.0005)),1.);
+   gl_FragColor=vec4(mix(leaf,vec3(.76,.81,.81),1.-exp(-length(ray)*.0005)),cover);
    return;
   }
   if(objects>2.5){
@@ -525,12 +552,14 @@ void renderVillage(){
   if(color.a< -4.){
    if(color.a< -7.&&color.a> -9.){
     vec4 leaf=texture2D(foliage,vec2(fract(color.r),color.g));
-    if(leaf.a<.32)discard;
-    gl_FragColor=vec4(leaf.rgb*color.b,1.);return;
+    float cover=leafCover(leaf.a,.32);
+    if(cover<.02)discard;
+    gl_FragColor=vec4(leaf.rgb*color.b,cover);return;
    }
    vec4 crown=texture2D(foliage,color.rg*.47+vec2(.015,.515));
-   if(crown.a<.34||(color.a> -10.&&length(ray)>185.))discard;
-   gl_FragColor=vec4(crown.rgb*color.b*vec3(.88,.96,.79),1.);return;
+   float cover=leafCover(crown.a,.34);
+   if(cover<.02||(color.a> -10.&&length(ray)>185.))discard;
+   gl_FragColor=vec4(crown.rgb*color.b*vec3(.88,.96,.79),cover);return;
   }
 #endif
   if(color.a< -10.){
@@ -960,7 +989,7 @@ if(finishKind<-.9){
   vec4 m=texture2D(landMap,landUV);
   snowRetention=(1.-smoothstep(.15,.7,m.b))*(1.-.78*smoothstep(.14,.65,m.a));
   float cover=m.g;
-  float stripe=.5+.5*sin(dot(ray.xz+district.xy,vec2(1.32,.55)));
+  float stripe=.5+.5*rowWave(dot(ray.xz+district.xy,vec2(1.32,.55))-1.5708);
   if(cover>.05){
    vec3 turf=cover>.87?vec3(.26,.48,.215):cover>.54?vec3(.33,.45,.21):mix(vec3(.51,.44,.24),vec3(.38,.46,.22),stripe);
    col=mix(col,turf,.48*smoothstep(.05,.28,cover));
@@ -1028,11 +1057,11 @@ if(finishKind<-.9){
   }
   tilled=max(tilled,bed);
   float worked=tilled*(1.-smoothstep(28.,60.,abs(farm.x-459.)))*smoothstep(-144.,-103.,farm.y)*(1.-smoothstep(22.,55.,farm.y));
-  float ridge=cos(farm.x*19.+.35*sin(farm.y*.7)+blades);
+  float ridge=rowWave(farm.x*19.+.35*sin(farm.y*.7)+blades);
   earthTint=mix(earthTint,vec3(.24,.196,.176)*(.96+.21*blades+.13*ridge*(1.-smoothstep(5.,37.,length(ray)))),worked);
   if(bed>.01){
    float grit=texture2D(grain,farm/2.3).a-.5;
-   float row=cos((farm.x+.024*farm.y)*21.+grit*3.+.37*sin(farm.y*1.1));
+   float row=rowWave((farm.x+.024*farm.y)*21.+grit*3.+.37*sin(farm.y*1.1));
    earthTint=mix(earthTint,vec3(.253,.212,.197)*(.94+.69*grit+.26*blades+.079*row*(1.-smoothstep(3.,26.,length(ray)))),bed);
   }
   col=mix(col,earthTint,max(.79*tilled,.97*bed));
@@ -1040,7 +1069,7 @@ if(finishKind<-.9){
    float strip=farm.y-.043*(farm.x+750.)+.16*blades;
    float zone=smoothstep(-781.,-779.,farm.x)*(1.-smoothstep(-711.,-702.,farm.x))*smoothstep(871.,873.,strip)*(1.-smoothstep(955.,957.,strip));
    float soil=smoothstep(886.,887.,strip)-smoothstep(896.,897.,strip)+smoothstep(939.,940.,strip)-smoothstep(945.,946.,strip);
-   float furrow=cos(strip*15.+.28*blades)*(1.-smoothstep(12.,55.,length(ray)));
+   float furrow=rowWave(strip*15.+.28*blades)*(1.-smoothstep(12.,55.,length(ray)));
    col=mix(col,mix(vec3(.295,.35,.16),vec3(.42,.339,.239),soil)*(.95+.19*blades+.08*furrow),zone*(.27+.42*soil));
   }
   // Garden strips south of Mochylo. Coordinates in the supplied north-tilted image.
@@ -1064,7 +1093,7 @@ if(finishKind<-.9){
    if(q>666.){a=666.;b=732.;plow=.84;}
    if(q>732.){a=732.;b=811.;plow=.06;}
    float margin=smoothstep(.65,3.5,min(q-a,b-q));
-   float rows=cos(q*2.8+.3*blades)*(1.-smoothstep(14.,65.,length(ray)));
+   float rows=rowWave(q*2.8+.3*blades)*(1.-smoothstep(14.,65.,length(ray)));
    vec3 patchColor=mix(vec3(.25,.38,.145),vec3(.31,.226,.178),plow)*(.94+.21*blades+.075*rows);
    col=mix(col,mix(vec3(.205,.266,.116),patchColor,margin),.84*zone);
   }
@@ -1147,23 +1176,16 @@ float sunlight(){
  }
 #endif
  float depth=.5-(z+nearBias)/512.;
+ depth=mix(.5-(z+bias)/512.,depth,nearWeight);
  float shade=0.;
- if(closeWall){
-  vec2 grid=uv/sunParams.y;
-  vec2 f=fract(grid)-.5;
-  vec2 centre=uv-f*sunParams.y;
-  float width=clamp(sunParams.z+.35,1.,1.5);
-  vec3 wx=shadowWeights(f.x,width),wy=shadowWeights(f.y,width);
-  for(int j=0;j<3;j++)for(int i=0;i<3;i++){
-   vec2 offset=vec2(float(i)-1.,float(j)-1.);
-   shade+=wx[i]*wy[j]*blocked(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
-  }
- }
- if(nearWeight<1.){
-  depth=.5-(z+bias)/512.;
-  vec2 d=vec2(sunParams.y*sunParams.z,0.);
-  float farShade=.25*(blocked(uv+d.xy,depth)+blocked(uv-d.xy,depth)+blocked(uv+d.yx,depth)+blocked(uv-d.yx,depth));
-  shade=mix(farShade,shade,nearWeight);
+ vec2 grid=uv/sunParams.y;
+ vec2 f=fract(grid)-.5;
+ vec2 centre=uv-f*sunParams.y;
+ float width=clamp(sunParams.z+.35,1.,1.5);
+ vec3 wx=shadowWeights(f.x,width),wy=shadowWeights(f.y,width);
+ for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+  vec2 offset=vec2(float(i)-1.,float(j)-1.);
+  shade+=wx[i]*wy[j]*blocked(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
  }
  return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
 }
@@ -2411,7 +2433,7 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
  const altitude=Y-ground
  if(!climate.enabled||strength<.008||up<=0||altitude>310||!localMesh||!depthFx.isReady())return
  const mobile=compactGPU||shortRange()
- const size=compactGPU?1024:2048
+ const size=2048
  const radius=(mobile?58:92)* (altitude>105?3:altitude>36?2:1)
  // Keep a stable grid while walking. Camera motion inside a cell reuses depth.
  const snap=radius/5
