@@ -1,0 +1,57 @@
+    // Family pages. Only an editor can publish a copy, without the sender ID.
+    function familyData(p) {
+      return p.keys().hasOnly(['kind','title','text','from','to','now','date','source','image'])
+        && p.kind in ['story','person','photo','Нотатка','Історія','Фото','Документ','Аудіо']
+        && p.title is string && p.title.size() <= 130
+        && p.text is string && p.text.size() <= 8000
+        && p.from is string && p.from.size() <= 130
+        && p.to is string && p.to.size() <= 130 && p.now is bool
+        && p.date is string && p.date.size() <= 130
+        && p.source is string && p.source.size() <= 1500
+        && (p.source == '' || p.source.matches('https://.*'))
+        && p.image is bytes && p.image.size() <= 716800
+        && (p.title.size() + p.text.size() + p.image.size() + p.source.size() > 0);
+    }
+    match /familyLimits/{uid} {
+      allow create, update: if request.auth != null && uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at','entry'])
+        && request.resource.data.at == request.time
+        && request.resource.data.entry.matches('[a-zA-Z0-9]{20}')
+        && (resource == null || request.time >= resource.data.at + duration.value(10,'s'));
+    }
+    match /familyRequests/{id} {
+      function freshFamily() {
+        let limit = getAfter(/databases/$(database)/documents/familyLimits/$(request.auth.uid)).data;
+        return limit.at == request.time && limit.entry == id;
+      }
+      allow get: if admin() || (request.auth != null && resource.data.uid == request.auth.uid);
+      allow list: if admin();
+      allow create: if request.auth != null && id.matches('[a-zA-Z0-9]{20}')
+        && request.resource.data.keys().hasOnly(['house','uid','status','created','payload','reason'])
+        && request.resource.data.house is string && request.resource.data.house.size() <= 180
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status == 'pending' && request.resource.data.reason == ''
+        && request.resource.data.created == request.time
+        && familyData(request.resource.data.payload) && freshFamily();
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','reason'])
+        && request.resource.data.reason is string && request.resource.data.reason.size() <= 400
+        && ((request.resource.data.status == 'approved' && request.resource.data.reason == ''
+          && existsAfter(/databases/$(database)/documents/familyPublished/$(id)))
+          || (request.resource.data.status == 'rejected' && request.resource.data.reason.size() > 0
+          && !existsAfter(/databases/$(database)/documents/familyPublished/$(id))));
+      allow delete: if admin() && resource.data.status == 'rejected';
+    }
+    match /familyPublished/{id} {
+      function approvedCopy() {
+        let r = getAfter(/databases/$(database)/documents/familyRequests/$(id)).data;
+        return r.status == 'approved' && r.house == request.resource.data.house
+          && r.payload == request.resource.data.payload;
+      }
+      allow read: if true;
+      allow create, update: if admin()
+        && request.resource.data.keys().hasOnly(['house','payload','published'])
+        && request.resource.data.published == request.time && approvedCopy();
+      allow delete: if admin()
+        && getAfter(/databases/$(database)/documents/familyRequests/$(id)).data.status == 'rejected';
+    }
