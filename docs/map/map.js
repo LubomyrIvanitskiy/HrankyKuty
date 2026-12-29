@@ -11563,6 +11563,10 @@ async function choosePeriod(index,force=false){
  streetButton.hidden=year!==0&&year<1739
 }
 choosePeriod(periods.length-1)
+if(new URLSearchParams(location.search).has('timeprops')){
+ const doc=await fetch('history/b893.json?v=1').then(r=>{if(!r.ok)throw Error('history/b893.json '+r.status);return r.json()})
+ BuildingHistory.useTimeProps(TimeProps.open(doc))
+}
 await loadVersions()
 if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
 const sharedRide=periodTarget(window.location.hash)

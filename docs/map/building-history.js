@@ -247,6 +247,9 @@ globalThis.BuildingHistory=(()=>{
  // The slider uses the reported years as cutoffs. The dates of the three
  // alterations are approximate. Stage names also preserve comparison links.
  const builtins=new WeakSet()
+ // Trial: ?timeprops=1 reads №893 from history/b893.json. Call before the first plan is used.
+ let reader
+ const useTimeProps=house=>{reader=house}
  const published=[
   [1980,'open','Фото 1980 року · веранда й відкритий ґанок до прибудови ванної. Інші фасади й кольори приблизні.'],
   [1992,'bath','За спогадами, близько 1992 року добудували ванну праворуч із вузьким вікном на схід. Ґанок ще відкритий.'],
@@ -256,7 +259,7 @@ globalThis.BuildingHistory=(()=>{
   const newer=rows[0]
   let plan
   const row={id:892,year,source,stage,approximate:year!==1980,
-   get plan(){return plan??=revise893(stage,newer?.plan)}}
+   get plan(){return plan??=reader?{...reader.plan(year),historyStage:stage}:revise893(stage,newer?.plan)}}
   builtins.add(row)
   rows.unshift(row)
   return rows
@@ -352,5 +355,5 @@ globalThis.BuildingHistory=(()=>{
   return names.has('Вікно під ґанком')&&names.has('Мурування веранди')&&
    names.has('Веранда · ромбові фрамуги')&&!names.has('Ванна · північна прибудова')
  }
- return {index,validYear,published,house893,oldVerandaDraft}
+ return {index,validYear,published,house893,oldVerandaDraft,useTimeProps}
 })()

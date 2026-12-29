@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import '../docs/house-editor/model.js'
+import '../docs/house-editor/geometry.js'
+import '../docs/map/building-history.js'
+import '../docs/map/time-props.js'
+const doc=JSON.parse(readFileSync(new URL('../docs/map/history/b893.json',import.meta.url),'utf8'))
+const h=TimeProps.open(doc)
+const plain=o=>JSON.parse(JSON.stringify(o))
+const get=(house,id,year)=>house.at(year).objects.find(o=>o.id===id)
+
+// The JSON must give exactly the model that revise893 draws today, point by point.
+const stage=y=>y>=2016?'kitchen':y>=1995?'closed':y>=1992?'bath':'open'
+for(const year of [1980,1991,1992,1994,1995,2015,2016,2026]){
+ const old=BuildingHistory.house893(stage(year))
+ delete old.historyStage
+ const plan=h.plan(year)
+ assert.deepEqual(plain(plan),plain(old),year)
+ assert.equal(JSON.stringify(HouseGeometry.mesh(plan)),JSON.stringify(HouseGeometry.mesh(old)))
+ HouseGeometry.validate(plan)
+}
+// Before the photograph nothing is known, and nothing is drawn.
+assert.equal(h.plan(1979),undefined)
+assert.equal(h.at(1979).objects.length,0)
+assert.equal(h.at(1979).unknown.length,doc.objects.length)
+assert.deepEqual(h.at(1980).unknown,[])
+// The bathroom in 1980 is a different case: known not to exist.
+assert.ok(h.at(1980).absent.includes('b893.bath-walls'))
+// Untouched parts are one shared mesh in every year.
+const part=(p,id)=>p.parts.find(q=>q.historyId===id)
+for(const y of [1992,1995,2016])assert.equal(part(h.plan(y),'Дах і піддашшя'),part(h.plan(1980),'Дах і піддашшя'))
+
+// Widen one window for a period only.
+const id='b893.window-12'
+const wide=h.set(id,{width:2.6},{from:1992,to:2005,src:'memory',circa:true})
+for(const [year,w] of [[1980,2.14],[1991,2.14],[1992,2.6],[2004,2.6],[2005,2.14],[2026,2.14]])assert.equal(get(wide,id,year).width,w)
+assert.equal(get(h,id,1995).width,2.14)
+HouseGeometry.validate(wide.plan(1995))
+const differ=(a,b)=>a.parts.filter((p,i)=>JSON.stringify(p)!==JSON.stringify(b.parts[i])).map(p=>p.historyId)
+assert.deepEqual(differ(wide.plan(1995),h.plan(1995)),['893-window-12'])
+assert.deepEqual(differ(wide.plan(2005),h.plan(2005)),[])
+assert.deepEqual(wide.changed(1990,1994).filter(c=>c.id===id),
+ [{year:1992,id,key:'width',before:2.14,after:2.6,circa:true,src:'memory'}])
+assert.throws(()=>h.set(id,{width:2.6},{from:1992,to:2005,src:'none'}))
+assert.throws(()=>h.set(id,{widht:2.6},{from:1992,to:2005,src:'memory'}))
+assert.throws(()=>h.set(id,{width:2.6},{from:2005,to:1992,src:'memory'}))
+
+// A hole in one property is reported and the object is not drawn with a guess.
+const holey=structuredClone(doc)
+holey.objects.find(o=>o.id===id).width=[{from:1980,to:1990,v:2.14,src:'photo1980'},{from:1995,to:null,v:2.6,src:'memory'}]
+const g=TimeProps.open(holey)
+assert.deepEqual(g.at(1992).unknown,[id+'.width'])
+assert.equal(get(g,id,1992).width,undefined)
+assert.equal(part(g.plan(1992),'893-window-12'),undefined)
+assert.ok(part(g.plan(1995),'893-window-12'))
+assert.deepEqual(g.changed(1990,1990),[{year:1990,id,key:'width',before:2.14,after:undefined,src:'photo1980'}])
+
+// What changed, and which steps cover a range.
+assert.deepEqual([...new Set(h.changed(1981,2026).map(c=>c.year))],[1992,1995,2016])
+assert.deepEqual(h.changed(1993,1994),[])
+assert.ok(h.changed(1992,1992).some(c=>c.id==='b893.bath-walls'&&c.before===false&&c.after===true))
+assert.deepEqual(h.slice(['outline'],1993,1996).map(s=>[s.from,s.to]),[[1992,1995],[1995,2016]])
+console.log('Time properties of №893: same model in every year, set, changed and gaps OK')
