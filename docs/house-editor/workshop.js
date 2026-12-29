@@ -7,6 +7,7 @@ function usePart(i,face=0){
  vertices=false;clear();mode='parts';if(!model.exact||!model.parts?.[i]?.opening)three=true;cut=false;partId=i;faceId=face;corner=0;setPanel(true)
 }
 function addPart(p){
+ if(revision)p.historyId=crypto.randomUUID()
  model.parts??=[];usePart(model.parts.push(p)-1)
 }
 function changeRoof(kind){

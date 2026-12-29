@@ -3476,6 +3476,7 @@ const versionKey=(id,year)=>'building:'+id+':'+year
 const reviewedVersions=new Map()
 const previewOldDrafts=new Set()
 let oldDrafts=[]
+let actions=[],todayEdits=new Map()
 let localVersions=[],versions=BuildingHistory.index(BuildingHistory.published)
 let displayYear=0,datedHouses=new Map(),modernVersions=new Map()
 // The photograph is the closest evidence for the four years before 1980.
@@ -3508,6 +3509,8 @@ function rebuildVersionStops(){
  oldDrafts=localVersions.filter(BuildingHistory.oldVerandaDraft)
  const active=localVersions.filter(r=>!oldDrafts.includes(r)||previewOldDrafts.has(r.key))
  versions=BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values(),...active])
+ HouseRevisions.connect(versions,approvedModels[892]?.plan)
+ todayEdits=HouseRevisions.overlay(versions,actions)
  for(const year of versions.years){
   if(periods.some(p=>p.year===year))continue
   const base=year>=2009?periods.find(p=>!p.year):periods.filter(p=>!p.extra&&p.year&&p.year<=year).at(-1)
@@ -3528,6 +3531,9 @@ async function loadVersions(){
    HouseGeometry.validate(r.plan)
    HouseTime.read(String(r.id),r.plan)
   }
+  const log=await journalOp('readonly',s=>s.index('house').getAll('building-actions'))
+  for(const action of log)for(const row of action.rows)HouseGeometry.validate(row.plan)
+  actions=log
   localVersions=records
   rebuildVersionStops()
   if(records.length||BuildingHistory.published.length)choosePeriod(selectedPeriod,true)
@@ -3556,6 +3562,19 @@ function versionPanel(id,old,h){
  if(ref==null||ref===185)return
  const section=cardNode(root,'details')
  cardNode(section,'summary','Версії будинку №'+(ref+1))
+ const last=actions.findLast(a=>a.id===ref)
+ if(last){
+  cardNode(section,'p','Остання локальна зміна · '+(last.scope==='correct'?'виправлення':'перебудова')+' · '+last.summary)
+  cardNode(section,'button','Скасувати останню зміну').onclick=async()=>{
+   if(!confirm('Скасувати цю зміну для всіх зазначених зрізів? '+last.summary))return
+   try{
+    await journalOp('readwrite',s=>s.delete(last.key))
+    actions=actions.filter(a=>a!==last)
+    closeCard()
+    refreshRevisions(displayYear)
+   }catch{houseTip('Не вдалося скасувати правку.',true)}
+  }
+ }
  const active=datedHouses.get(ref)
  if(displayYear)cardNode(section,'p',active?'На карті версія за '+active.year+' р. · '+active.source:'На цей рік відомої версії немає. Показано умовне тло.')
  for(const r of versions.tracks.get(ref)||[]){
@@ -3565,7 +3584,7 @@ function versionPanel(id,old,h){
    closeCard();choosePeriod(periods.findIndex(p=>p.year===r.year))
    periodBox.hidden=false;clockBtn.setAttribute('aria-expanded','true')
   }
-  cardNode(line,'span',' '+r.source+(r.key?' · локальна':''))
+  cardNode(line,'span',' '+r.source+(r.key||r.revision?' · локальна':''))
   if(r.key)cardNode(line,'button','Видалити').onclick=async()=>{
    if(!confirm('Видалити локальну версію за '+r.year+' рік?'))return
    try{await writeVersion(ref,r.year,'',null);closeCard()}catch{cardStatus('Не вдалося видалити версію.')}
@@ -3606,6 +3625,8 @@ function houseEdit(i){
  return modernVersions.get(Number(i))||currentHouse(i)
 }
 function currentHouse(i){
+ const plan=todayEdits.get(Number(i))
+ if(plan)return PlanBridge.legacy(plan)
  if(preview&&i===editIndex)return preview
  const local=custom.houses[i],approved=approvedModels[i]
  if(approved&&local&&((Number(i)===publicId&&local===initialDraft)||mirroredDrafts.get(String(i))===local))return approved
@@ -11523,7 +11544,7 @@ async function choosePeriod(index,force=false){
  else if(year&&datedHouses.size)note.textContent+=' Датованих будівель — '+datedHouses.size+'.'
  if(year&&datedHouses.size===1){
   const [id,r]=datedHouses.entries().next().value
-  note.textContent=note.textContent.replace('Датованих будівель — 1.','№'+(id+1)+' · '+(r.estimate?'припущення за ':'')+r.year+' р.'+(r.key?' · чернетка':''))
+  note.textContent=note.textContent.replace('Датованих будівель — 1.','№'+(id+1)+' · '+(r.estimate?'припущення за ':'')+r.year+' р.'+(r.key||r.revision?' · чернетка':''))
  }
  if(year&&oldDrafts.some(r=>r.year<=year&&!previewOldDrafts.has(r.key)))
   note.textContent+=' Стара чернетка у «Джерелах».'
@@ -11799,7 +11820,7 @@ ui('timeSources').onclick=()=>{
  }
  if(datedHouses.size){
   add('Версії будівель','strong')
-  for(const [id,row] of datedHouses)add('№'+(id+1)+' · '+row.year+' р. · '+row.source+(row.key?' · локальна версія':''))
+  for(const [id,row] of datedHouses)add('№'+(id+1)+' · '+row.year+' р. · '+row.source+(row.key||row.revision?' · локальна версія':''))
  }
  if(!year){
   add('Будівлі без датованих версій та оточення показано за сучасним планом. Це умовне тло.')
@@ -11948,6 +11969,50 @@ function openCottage(id){
   houseTip(!plan?'Локальні зміни прибрано.':t?.validFrom?'Вигляд збережено для '+t.validFrom+'–'+t.validTo+' рр.':'Збережено для '+year+' року в цьому браузері.')
  },key)
 }
+function refreshRevisions(year){
+ rebuildVersionStops()
+ clearMesh();relight();atlas=null;nextMap=0;prev=''
+ const i=allSteps.find(j=>periods[j].year===year)
+ choosePeriod(i??major.at(-1),true)
+}
+function revisionEditor(id,version){
+ const year=version?.year||0
+ const source=version?.source||'Локальна правка'
+ const present=()=>currentHouse(id)?.plan
+ const initial=versions.at(id,year)?.plan
+ const initialToday=present()
+ let pending,preparedIndex
+ return {
+  info:{label:HouseRevisions.label(year),hasActions:actions.some(a=>a.id===id)},
+  preview(before,after){
+   if(initial!==versions.at(id,year)?.plan||initialToday!==present())
+    throw Error('Модель змінилася. Перевірте оновлення карти перед збереженням.')
+   const current=present()
+   const today=id===892?HouseRevisions.survey(current):current
+   const track=versions.tracks.get(id)||[]
+   pending={}
+   preparedIndex=versions
+   const choices={}
+   for(const scope of ['correct','rebuild']){
+    try{
+     const action=HouseRevisions.prepare({id,year,source,track,today,before,after,scope})
+     pending[scope]=action
+     choices[scope]={summary:action.summary}
+    }catch(e){choices[scope]={error:e.message}}
+   }
+   return choices
+  },
+  async commit(scope){
+   const action=pending?.[scope]
+   if(!action||preparedIndex!==versions||present()!==initialToday)throw Error('Оновіть перелік зрізів перед збереженням.')
+   action.key=await journalOp('readwrite',s=>s.add(action))
+   pending=null
+   actions.push(action)
+   refreshRevisions(year)
+   houseTip('Збережено в браузері · '+action.summary)
+  }
+ }
+}
 function openEditor(id,year,version=null){
  if(year){
   const h=epochs.get(year)?.details[id]
@@ -12013,6 +12078,8 @@ function openEditor(id,year,version=null){
  }
  clearHouseSelection()
  const baseView=PlanBridge.withRoof(id,baseline?.plan||original)
+ const linked=!!version||versions.tracks.has(id)||actions.some(a=>a.id===id)
+ if(id===892&&!version&&draft)draft=HouseRevisions.survey(draft)
  const reviewId=version?'past-'+version.year+'-dev'+(id+1):String(id)
  PlanBridge.show('Хата №'+(id+1)+(version?' · '+version.year+' р.':''),baseView,PlanBridge.withRoof(id,draft),plan=>{
   if(version){
@@ -12027,7 +12094,7 @@ function openEditor(id,year,version=null){
   try{localStorage.setItem('dev.'+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
   custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
   houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
- },reviewId,baseline?[]:details,!!version)
+ },reviewId,baseline?[]:details,!!version,linked?revisionEditor(id,version):null)
 }
 function leaveEditor(){
  clearTimeout(previewTimer)
@@ -12119,6 +12186,10 @@ import('./models.js?v=dated16').then(api=>api.watchModels((plans,id,original)=>{
  if(original&&local?.plan&&JSON.stringify(local.plan)===JSON.stringify(original))mirroredDrafts.set(id,local)
  if(plan)approvedModels[id]=PlanBridge.legacy(plan)
  else delete approvedModels[id]
+ if(String(id)==='892'){
+  rebuildVersionStops()
+  choosePeriod(selectedPeriod,true)
+ }
  refreshHistory ||= id.startsWith('past-')||WorldTime.backfill(displayYear)
  clearTimeout(publicationTimer)
  publicationTimer=setTimeout(()=>{

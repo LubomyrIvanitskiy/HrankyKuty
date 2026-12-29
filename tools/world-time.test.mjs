@@ -228,3 +228,41 @@ for(const row of history893){
 }
 for(const y of [1976,1980,1995,2005,2008])assert.equal(WorldTime.backfill(y),true)
 for(const y of [0,1962,2009,2016])assert.equal(WorldTime.backfill(y),false)
+
+await import('../docs/map/house-revisions.js')
+const R=HouseRevisions
+assert.equal(HouseTime.identity('past-1995-dev893').buildingId,HouseTime.identity('892').buildingId)
+assert.notEqual(HouseTime.identity('past-1995-dev893').versionId,HouseTime.identity('892').versionId)
+assert.equal(HouseTime.read('past-1995-dev893',{timeline:{versionId:'bdev893@1995',buildingId:'bdev893',yardId:'ydev893',period:1995,approximate:true,source:'test'}}).buildingId,'b893')
+const syntheticToday=structuredClone(history893.at(-1).plan)
+const win=m=>partByKey(m,'893-window-4')
+const correction=(year,scope,track=history893,edit=m=>win(m).paint[0]='#134567')=>{
+ const before=structuredClone(year?track.find(r=>r.year===year).plan:syntheticToday)
+ const after=structuredClone(before)
+ edit(after)
+ return R.prepare({id:892,year,scope,source:'test',track,today:syntheticToday,before,after})
+}
+const yearsOf=a=>a.rows.map(r=>r.year)
+const allDates=[1980,1992,1995,2016,0]
+const fix=correction(0,'correct')
+assert.deepEqual(yearsOf(fix),allDates)
+assert.deepEqual(yearsOf(correction(0,'rebuild')),[0])
+assert.deepEqual(yearsOf(correction(1995,'rebuild')),[1995,2016,0])
+assert.deepEqual(yearsOf(correction(1995,'correct',history893,m=>partByKey(m,'Східне вікно ванної').paint[0]='#124567')),[1992,1995])
+const painted=history893.map(({year,plan})=>({year,plan:structuredClone(plan)}))
+win(painted[2].plan).paint[0]='#453211'
+assert.deepEqual(yearsOf(correction(1980,'rebuild',painted)),[1980,1992])
+const shifted=correction(1980,'correct',painted,m=>{for(const p of win(m).points)p[0]+=.05})
+assert.deepEqual(yearsOf(shifted),allDates)
+assert.equal(win(shifted.rows[2].plan).paint[0],'#453211')
+const gap=history893.map(r=>r.year===1992?{...r,until:1994}:r)
+assert.deepEqual(yearsOf(correction(1995,'correct',gap)),[1995,2016,0])
+const removed=correction(1995,'rebuild',history893,m=>m.parts.splice(m.parts.indexOf(win(m)),1))
+assert.ok(removed.rows.every(r=>!win(r.plan)))
+assert.ok(win(history893[2].plan))
+const loaded=BuildingHistory.index(BuildingHistory.published)
+const present=R.overlay(loaded,[structuredClone(fix)])
+assert.equal(win(loaded.at(892,2005).plan).paint[0],'#134567')
+assert.equal(win(present.get(892)).paint[0],'#134567')
+assert.equal(loaded.at(892,0),undefined)
+assert.notEqual(win(syntheticToday).paint[0],'#134567')

@@ -121,3 +121,21 @@ body:has(#stopPlacement:not([hidden])) section{pointer-events:none;opacity:.5}
 #reviewPrompt button{display:block;width:100%;height:auto;min-height:46px;padding:10px;margin-top:8px}
 #reviewPrompt button[hidden]{display:none}
 #reviewPrompt button.primary{background:var(--ink);color:white}
+
+#scopePrompt{box-sizing:border-box;width:min(27rem,94vw);padding:20px;max-height:92dvh;overflow:auto;color:var(--ink)}
+#scopePrompt h2{margin:0;font-size:22px}
+#scopePrompt p{margin:12px 0;line-height:1.4;font-size:14px}
+#scopePrompt button{margin-top:10px;width:100%;min-height:44px;height:auto;white-space:normal;padding:12px;display:block;border:1px solid #89aaa2;border-radius:14px}
+#scopePrompt button:not(#scopeBack){text-align:left;background:#edf6ef;color:#143f39}
+#scopePrompt button span,#scopePrompt button b{display:block;margin-top:6px;font-size:14px;line-height:1.35}
+#scopePrompt button span{font-weight:400}
+#scopePrompt button b{color:#085945}
+#scopePrompt button:disabled{opacity:.65}
+#scopeTitle:focus{outline:none}
+@media(max-width:759px) and (min-height:501px){
+ body{grid-template-columns:minmax(0,1fr)}
+ header strong{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:17px;line-height:1.12}
+ header button{flex-shrink:0}
+ nav{overflow-x:auto}
+ nav #meshMode{font-size:13px;padding-inline:6px}
+}
