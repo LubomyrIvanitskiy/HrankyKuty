@@ -202,7 +202,7 @@ function linkWorld(mark){
  if(mark===worldLink)return
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
 const FLAT=new Set(['flowers','bed','bench','ramp','fire','hay','soil','pond'])
 // The surveyed sheet that shows this year. World knows its window.
@@ -1259,8 +1259,117 @@ float sunlight(){
  return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
 }
 
-uniform vec4 vehiclePos,vehicleDir;
+uniform vec4 vehiclePos,vehicleDir,torch;
+uniform vec3 torchOrigin;
+// A pair of local lights. Each row of three tiles holds +/- X, +/- Y, +/- Z.
+uniform vec4 hearth0,hearth1;
+uniform vec3 hearthPower;
+float hearthTap(vec2 uv,float z){
+ vec2 rg=texture2D(parcelMap,uv).rg;
+ return step(z,dot(rg,vec2(1.,1./255.)));
+}
+float fireVisibility(vec3 d,float slot,float incidence){
+ if(hearthPower.z<.5)return 1.;
+ vec3 a=abs(d);
+ float axis=max(a.x,max(a.y,a.z));
+ vec2 tile,q;
+ if(axis==a.x){tile=vec2(0.,step(0.,d.x));q=d.zy;}
+ else if(axis==a.y){tile=vec2(1.,step(0.,d.y));q=d.xz;}
+ else{tile=vec2(2.,step(0.,d.z));q=d.xy;}
+ tile.y+=slot*2.;
+ vec2 span=vec2(768.,1024.);
+ vec2 center=tile*256.+128.;
+ vec2 p=center+q*(128./axis);
+ float z=(axis-.022-axis*.009*(1.-incidence))/24.;
+ float w=.8+min(2.5,axis*.34);
+ float sum=0.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+  vec2 pixel=clamp(p+vec2(float(i),float(j))*w,center-127.5,center+127.5);
+  sum+=hearthTap(pixel/span,z);
+ }
+ return .055+.945*sum/9.;
+}
+vec3 fireLight(vec4 source,float power,float slot,vec3 normal,vec3 albedo){
+ vec3 d=ray-source.xyz;
+ float r2=dot(d,d);
+ if(power<=0.||r2>source.w*source.w)return vec3(0.);
+ float r=sqrt(max(.001,r2));
+ float incidence=abs(dot(normal,d/r));
+ float visible=fireVisibility(d,slot,incidence);
+ float u=r/source.w;
+ float falloff=(1.-smoothstep(.52,1.,u))/(1.+54.*u*u);
+ vec3 warmth=mix(vec3(1.,.53,.19),vec3(1.,.29,.075),smoothstep(.05,.7,u));
+ return power*warmth*(.17+.83*sqrt(max(vec3(.0),albedo)))*falloff*(.38+.62*incidence)*visible;
+}
+float sparkHash(vec2 p){
+ vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
+ v+=dot(v,v.yzx+33.33);
+ return fract((v.x+v.y)*v.z);
+}
+float flameNoise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(sparkHash(i),sparkHash(i+vec2(1,0)),f.x),
+            mix(sparkHash(i+vec2(0,1)),sparkHash(i+1.),f.x),f.y);
+}
+vec4 flame(){
+ float x=color.r*2.-1.,y=color.g,t=color.b;
+ vec2 uv=vec2(x,color.g*2.-1.);
+ float r=dot(uv,uv);
+ if(color.a>3.5)return vec4(1.,.15,.006,(.58+.32*sin(t*3.))*(1.-smoothstep(.05,1.,r)));
+ if(color.a>2.5)return vec4(vec3(1.,.54,.12)*(1.-smoothstep(.02,1.,r)),1.);
+ if(color.a>1.5)return vec4(1.,.27,.038,.14*exp(-4.7*r)*(1.-smoothstep(.6,1.,r)));
+ vec2 p=vec2(x*3.2,y*4.-t*2.05);
+ float wave=flameNoise(p*.68+vec2(0.,t*.31))-.5;
+ x+=y*(wave*.88+.13*sin(t*2.2-y*5.));
+ p.x=x*3.2;
+ float n=.56*flameNoise(p)+.29*flameNoise(p*2.14)+.15*flameNoise(p*4.25);
+ float heat=1.-y*1.31-abs(x)*1.36+(n-.48)*(1.27+y*.65);
+ float a=smoothstep(-.04,.11,heat)*smoothstep(0.,.075,y)*(1.-smoothstep(.78,1.,y));
+ vec3 c=mix(vec3(1.,.115,.008),vec3(1.,.62,.045),smoothstep(.04,.6,heat));
+ c=mix(c,vec3(1.,.96,.58),smoothstep(.53,1.,heat));
+ return vec4(c,a*.91);
+}
+
+// Intersect the handheld cone with each visible surface in camera-relative metres.
+vec3 torchLight(vec3 base){
+ vec3 delta=ray-torchOrigin;
+ float along=dot(delta,torch.xyz);
+ float radius=length(delta-torch.xyz*along);
+ float slope=radius/max(.01,along);
+ float core=1.-smoothstep(.068,.205,slope);
+ float spill=1.-smoothstep(.135,.40,slope);
+ // The flood setting spreads the light across a wider area with a soft edge.
+ float profile=torch.w>1.5?.52*(1.-smoothstep(.0,.81,slope)):.74*core+.26*spill;
+ float beam=profile*smoothstep(.02,.16,along);
+ float d2=max(.0001,dot(delta,delta));
+ float incidence=1.;
+#ifdef HAS_DERIVATIVES
+ vec3 n=cross(dFdx(ray),dFdy(ray));
+ n*=inversesqrt(max(1.e-20,dot(n,n)));
+ incidence=clamp(abs(dot(n,delta))*inversesqrt(d2),0.,1.);
+#endif
+ float reach=(1.-smoothstep(22.,38.,sqrt(d2)))/(1.+.009*d2);
+ float diffuse=.12+.88*sqrt(incidence);
+ return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse;
+}
+float cloudNight(){
+ return atmosphere.x>=0.&&atmosphere.y==1.?1.-smoothstep(.0,.32,atmosphere.z):0.;
+}
 void main(){
+ if(objects==4.){gl_FragColor=flame();return;}
+ if(objects==4.5){
+  if(color.a<.999&&sparkHash(floor(gl_FragCoord.xy))>color.a)discard;
+  vec3 c=color.rgb;
+  if(c.r<.9){
+   c*=1.-.77*cloudNight();
+   if(torch.w>.5)c+=torchLight(color.rgb);
+  }
+  if(hearthPower.x>0.&&c.r<.9){
+   c+=fireLight(hearth0,hearthPower.x,0.,vec3(0.,1.,0.),c);
+   if(hearthPower.y>0.)c+=fireLight(hearth1,hearthPower.y,1.,vec3(0.,1.,0.),c);
+  }
+  gl_FragColor=vec4(c,1.);return;
+ }
  // Crop strips only. Keep the line of sight clear when orbiting a car.
  if(objects>1.5&&objects<2.5&&vehiclePos.w==1.&&
     (abs(color.a-1.125)<.001||abs(color.a+8.)<.01)){
@@ -1283,7 +1392,10 @@ void main(){
   }
   gl_FragColor.rgb*=1.-.46*shade;
  }
- if(atmosphere.x<0.)return;
+ if(atmosphere.x<0.){
+  if(torch.w>.5&&sky<.5)gl_FragColor.rgb+=torchLight(gl_FragColor.rgb);
+  return;
+ }
  float season=atmosphere.x,weather=atmosphere.y,day=atmosphere.z;
  float overcast=step(.5,weather),warm=atmosphere.w*(1.-.8*overcast);
  vec3 d=normalize(ray);
@@ -1292,6 +1404,7 @@ void main(){
  vec3 horizon=mix(vec3(.105,.155,.262),vec3(.815,.884,.91),day);
  horizon=mix(horizon,vec3(1.,.555,.298),glow);
  horizon=mix(horizon,vec3(.68,.745,.79)*(.23+.77*day),overcast*.86);
+ float dark=cloudNight();
  vec3 c=gl_FragColor.rgb;
  if(sky>.5){
   float high=smoothstep(.0,.72,d.y);
@@ -1347,6 +1460,7 @@ void main(){
   }
   float disc=(1.-smoothstep(.012,.016,solarDistance))*smoothstep(-.006,.004,d.y)*smoothstep(-.014,.0,solarDir.y);
   c=mix(c,vec3(1.,.98,.86)-vec3(0.,.21,.37)*warm,disc*(1.-overcast));
+  c*=1.-.84*dark;
  }else{
   float dist=length(ray);
   float value=dot(c,vec3(.27,.62,.11));
@@ -1403,6 +1517,7 @@ void main(){
   c*=mix(ambient,vec3(1.),day)*(1.-overcast*.18);
   c+=vec3(.011,.023,.055)*(1.-day);
   c=mix(c,c*vec3(1.29,.83,.59)+vec3(.042,.012,.023),warm);
+  c*=1.-.92*dark;
   if(objects>1.5&&objects<2.5&&abs(color.a-1.5)<.03){
    vec2 house=floor((ray.xz+district.xy)/16.);
    float lit=step(.32,fract(dot(house,vec2(.618,.382))));
@@ -1411,7 +1526,8 @@ void main(){
   float density=weather==2.?.0065:weather==3.?.0019:weather==4.?.0027:.00024*overcast;
   density+=warm*.0013;
   float fog=1.-exp(-dist*density);
-  c=mix(c,horizon,min(.94,fog));
+  c=mix(c,horizon*(1.-.84*dark),min(.94,fog));
+  if(torch.w>.5)c+=torchLight(gl_FragColor.rgb);
  }
  if(vehicleDir.w>.01&&sky<.5){
   vec3 p=ray-vehiclePos.xyz;
@@ -1422,13 +1538,28 @@ void main(){
    *(1.-smoothstep(.7,2.5,abs(p.y-along*vehicleDir.y+.4)));
   c+=vec3(.48,.403,.245)*beam*vehicleDir.w;
  }
+ if(sky<.5&&hearthPower.x>0.){
+  vec3 normal=vec3(0.,1.,0.);
+#ifdef HAS_DERIVATIVES
+  vec3 n=cross(dFdx(ray),dFdy(ray));
+  normal=n*inversesqrt(max(1.e-20,dot(n,n)));
+#endif
+  vec3 light=fireLight(hearth0,hearthPower.x,0.,normal,gl_FragColor.rgb);
+  if(hearthPower.y>0.)light+=fireLight(hearth1,hearthPower.y,1.,normal,gl_FragColor.rgb);
+  c+=light/(1.+light*.67);
+ }
+ // A luminous float tip stays attached to the tackle and dips behind the water.
+ if(objects==2.375&&color.a>1.01){
+  float tip=smoothstep(1.01,1.075,color.a)*(1.-smoothstep(.02,.4,day));
+  c=mix(c,vec3(.72,1.,.18),tip);
+ }
  gl_FragColor.rgb=c;
 }
 `
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -2513,10 +2644,14 @@ void main(){
  vec3 d=p+translation;
  if(c.a< -10.)d+=(-10.-c.a)*(rightAxis*(2.*c.r-1.)+upAxis*(2.*c.g-1.));
  cut=vec3(c.rg,c.a< -10.?1.:c.a< -7.9?2.:c.a< -7.?3.:c.a< -4.?1.:0.);
- gl_Position=vec4(dot(d,rightAxis)/radius,dot(d,upAxis)/radius,-dot(d,sun)/256.,1.);
+ if(radius<0.){
+  float z=dot(d,sun);
+  gl_Position=vec4(dot(d,rightAxis),dot(d,upAxis),z*1.00501253-.12030075,z);
+ }else gl_Position=vec4(dot(d,rightAxis)/radius,dot(d,upAxis)/radius,-dot(d,sun)/256.,1.);
 }`,fragmentSource:`
 precision highp float;
 varying vec3 cut;
+uniform float radius;
 #ifdef DETAIL_MAPS
 uniform sampler2D leaves;
 #endif
@@ -2529,7 +2664,7 @@ void main(){
   if(length(cut.xy-.5)>.38)discard;
 #endif
  }
- float d=gl_FragCoord.z*255.;
+ float d=(radius<0.?1./(24.*gl_FragCoord.w):gl_FragCoord.z)*255.;
  gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);
 }`},['p','c'],['translation','sun','rightAxis','upAxis','radius'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
 engine.enableEffect(fx)
@@ -10823,6 +10958,11 @@ function loop(now){
   const c=walk.motor.car
   state+='|'+[c.spin,c.brake,c.stopping,...c.F,...c.U].join(',')
  }
+ fireFrame(locked);seatFrame(locked)
+ const torchMode=updateTorch(locked)
+ state+='|torch'+torchMode
+ if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches))state+='|mochylo'+floor(now*.04)
+ if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev)return
  engine.enableEffect(fx)
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
@@ -10865,6 +11005,15 @@ function loop(now){
  const lens=walk?.chase?max(1.34,W/H*1.15):walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
+ // Right hand below eye level. Converge on the centre sightline at walking distance.
+ if(torchMode){
+  const ct=cos(shiftAngle),st=sin(shiftAngle)
+  const dx=F[0]*ct-B[0]*st,dy=F[1]*ct-B[1]*st,dz=F[2]*ct-B[2]*st
+  const ox=.27*R[0]+.32*dx,oy=.27*R[1]+.32*dy-.52,oz=.27*R[2]+.32*dz
+  const ax=7*dx-ox,ay=7*dy-oy,az=7*dz-oz,len=hypot(ax,ay,az)
+  fx.setFloat3('torchOrigin',ox,oy,oz)
+  fx.setFloat4('torch',ax/len,ay/len,az/len,torchMode)
+ }else fx.setFloat4('torch',0,0,0,0)
  cardLens={F,R,B,lx:lens*H/W,ly:lens,shift,x:X-hx,y:Y,z:Z-hz,above:Y-ground}
  if(aiming)updateCameraReadout()
  if(selectedSite)positionHouse()
@@ -10883,6 +11032,8 @@ function loop(now){
  fx.setFloat('geoStage',relief?(eraTime<=100?eraTime/100:eraTime<=200?1+.0072*(eraTime-100):Math.min(2,1.72+.0028*(eraTime-200))):2)
  if(year||scan3.enabled&&!cleanToday)fx.setFloat('shaded',0)
  else shadowPass(...light,ground,F,W,H,strength,climate.weather?1.52:.65)
+ const fireCast=illuminate(now,W,H,daylight)
+ logFire.mix(visibleFires[0],R)
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,lunarMap)
  engine.clear(null,false,true,false);engine.setDepthBuffer(false);fx.setFloat(U.sky,1);bind(skybuf);triangles(0,3)
  g.bindTexture(g.TEXTURE_2D,epoch?epoch.tex:shadeTex)
@@ -10937,6 +11088,7 @@ function loop(now){
   if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);drawPeople();drawOwnTrees();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
+  drawFlames(now,R,B)
   epoch=null;return
  }
  drawVillage(cleanToday||eraTime===today,cleanToday?null:absentHouses)
@@ -10945,7 +11097,9 @@ function loop(now){
  if(!leafless&&clearance<34)drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
- sled?.draw();boats?.draw();fishing?.draw()
+ sled?.draw();boats?.draw();fishing?.draw();watchers.draw()
+ drawFlames(now,R,B)
+ if(fireCast){g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)}
  }
  const index=floor(eraTime/100),fraction=eraTime%100/100
  const first=scan3.enabled?0:sceneYear(index),second=scan3.enabled?0:sceneYear(index+1)
@@ -11314,6 +11468,7 @@ if(!village)throw Error('Missing village')
 showStage('Малюємо перший кадр…')
 // First-person navigation. X/Z stay in the same local survey coordinates.
 const streetButton=ui('street'),stickPad=ui('joystick'),held=new Set()
+let seat=null,footTap=null
 let strolling=false,streetScene=null,streetWalls=null,lookId=null,stickId=null
 let stickRight=0,stickForward=0,turnX=0,turnY=0,stepClock=0,stride=0
 // Push the stick further to go faster: a walk inside the circle, a run beyond it. Shift runs on a keyboard.
@@ -11342,7 +11497,7 @@ function solid(x,z){
 function leaveStreet(){
  sled?.cancel();boats?.cancel();fishing?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
- stopStreet();strolling=false;stickPad.hidden=true
+ stopStreet();strolling=false;seat=null;stickPad.hidden=true
  document.body.classList.remove('onFoot')
  showMode()
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
@@ -11396,17 +11551,102 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
  view.addEventListener(type,e=>{
   if(!strolling)return
   if(sled?.riding||boats?.riding||fishing?.riding){e.stopImmediatePropagation();return}
+  // The thing in hand is moved by the finger that takes it.
+  if(carried||type==='pointerdown'&&draftUnder(e))return
   e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()
   if(type==='pointerdown'&&lookId===null){
    lookId=e.pointerId;turnX=e.clientX;turnY=e.clientY;view.setPointerCapture(lookId)
+   footTap={x:turnX,y:turnY,time:performance.now()}
   }else if(e.pointerId===lookId){
    if(type==='pointermove'){
+    // A tap may tremble a little. It must not turn the head.
+    if(footTap&&hypot(e.clientX-footTap.x,e.clientY-footTap.y)<=8)return
+    footTap=null
     bearing-=(e.clientX-turnX)*3/innerWidth
     tilt=clamp(tilt-(e.clientY-turnY)*2.3/innerHeight,-1.2,1.28)
     turnX=e.clientX;turnY=e.clientY;levelCamera();prev=''
-   }else lookId=null
+   }else{
+    const tap=type==='pointerup'&&footTap
+    lookId=footTap=null
+    if(tap&&performance.now()-tap.time<600)touchOnFoot(tap.x,tap.y)
+   }
   }
  },{capture:true,passive:false})
+}
+// Where a finger points for somebody who stands there: not through a wall, not under the own feet, not far away.
+function footGround(px,py){
+ const at=groundUnder(px,py)
+ if(!at)return null
+ const x=X-hx,z=Z-hz,far=hypot(at[0]-x,at[1]-z)||.01,u=(at[0]-x)/far,w=(at[1]-z)/far
+ if(far>45)return null
+ let free=max(1.4,far)
+ for(let d=.5;d<far;d+=.35){
+  const eye=Y+(surface(hx+at[0],hz+at[1])-Y)*d/far
+  if(solid(X+u*d,Z+w*d)&&eye-surface(X+u*d,Z+w*d)<2.4){free=d-.9;break}
+ }
+ return free<1.2?null:[x+u*free,z+w*free]
+}
+function touchOnFoot(px,py){
+ if(!treeMode){
+  if(rideAPI.free()){const o=benchUnder(px,py);if(o)sit(o)}
+  return
+ }
+ const at=footGround(px,py),far=p=>hypot(p[0]-X+hx,p[1]-Z+hz),busy=!!treeMode.draft
+ let o=pickTree(px,py)
+ // The land in front of a tree is still land.
+ if(o&&at&&treeMode.tool&&far(at)+1<far(o.at))o=null
+ if(o&&o.id===treeMode.draft?.id)return
+ if(busy)doneTree()
+ if(o){selectTree(o);showPalette(true);faceDraft();return}
+ if(busy||!treeMode.tool)return
+ if(at)putTool(at);else houseTip('Торкніться землі ближче до себе.')
+}
+// Turn the head so that the chosen thing stays above the panel.
+function faceDraft(){
+ const d=treeMode?.draft,start=performance.now(),before=tilt
+ if(!d)return
+ treeMode.glance=before
+ const step=()=>{
+  if(!strolling||treeMode?.draft!==d||carried||lookId!==null||performance.now()-start>1500)return
+  requestAnimationFrame(step)
+  const p=onScreen(d.at[0],surface(hx+d.at[0],hz+d.at[1])+min(1,d.height*.4),d.at[1])
+  if(!p)return
+  const dx=innerWidth/2-p.x,dy=max(90,treePanel.getBoundingClientRect().top*.62)-p.y
+  if(abs(dx)<6&&(abs(dy)<8||tilt>=1.2))return
+  bearing-=.25*dx*3/innerWidth;tilt=clamp(tilt-.25*dy*2.3/innerHeight,-1.2,1.2);levelCamera();prev=''
+ }
+ step()
+}
+// Sitting on a bench of the yard. Any step stands up.
+const EYE_SEATED=1.22
+const sitButton=ui('sitDown')
+function benchUnder(px,py){
+ for(const o of benches){
+  const p=onScreen(o.at[0],surface(hx+o.at[0],hz+o.at[1])+.5,o.at[1])
+  if(p&&hypot(o.at[0]-X+hx,o.at[1]-Z+hz)<8&&abs(px-p.x)<max(30,o.width*.5*p.s)&&abs(py-p.y)<max(28,.6*p.s))return o
+ }
+}
+function sit(o){
+ // Take the free place that is nearest, so a long bench has more than one.
+ const a=(o.turn||0)*Math.PI/180,half=max(0,o.width/2-.4),u=clamp((X-hx-o.at[0])*cos(a)-(Z-hz-o.at[1])*sin(a),-half,half)
+ seat={id:o.id,x:hx+o.at[0]+u*cos(a),z:hz+o.at[1]-u*sin(a),a}
+ stopStreet();bearing=a;tilt=.02;levelCamera();prev=''
+}
+function stand(){
+ if(!seat)return
+ const {x,z,a}=seat
+ seat=null
+ for(const d of [.8,.5,-.8])if(!solid(x+d*sin(a),z+d*cos(a))){X=x+d*sin(a);Z=z+d*cos(a);break}
+ stepClock=performance.now();prev=''
+}
+sitButton.onclick=()=>{if(seat)stand();else{const o=nearBench();if(o)sit(o)}}
+const nearBench=()=>benches.map(o=>[hypot(o.at[0]-X+hx,o.at[1]-Z+hz)-o.width/2,o]).filter(q=>q[0]<2.2).sort((a,b)=>a[0]-b[0])[0]?.[1]
+function seatFrame(locked){
+ if(seat&&(!strolling||!benches.some(o=>o.id===seat.id)))seat=null
+ const show=strolling&&!locked&&!treeMode&&!walk&&!sled?.riding&&!boats?.riding&&!fishing?.riding&&ui('eyesMenu').hidden&&modeMenu.hidden&&!scan3.enabled&&!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open&&(seat||nearBench())
+ const label=seat?'Встати':'Сісти'
+ if(sitButton.textContent!==label)sitButton.textContent=label
+ if(sitButton.hidden!==!show)sitButton.hidden=!show
 }
 function stepOnFoot(){
  const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
@@ -11415,6 +11655,12 @@ function stepOnFoot(){
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
+ if(seat&&hypot(f,r)>.3)stand()
+ if(seat){
+  const k=min(1,dt*7),y=surface(seat.x,seat.z)+EYE_SEATED
+  X+=(seat.x-X)*k;Z+=(seat.z-Z)*k;Y=abs(Y-y)<.002?y:Y+(y-Y)*k
+  return
+ }
  // Speed up over 150 ms. Easing the stick back slows down at once.
  const wish=hypot(f,r)>.04?footPace():0
  boost=wish>boost?min(wish,boost+dt/.15):wish
@@ -11747,15 +11993,34 @@ const pondUnder=([x,z])=>{const o=pondOver(x,z);return o&&treeEdits.has(o.id)?Wo
 const newId=()=>'tree.own.'+Date.now().toString(36)+treeEdits.size.toString(36)
 // A tool is chosen first, then a touch puts the thing on the map. The panel can be folded
 // at any moment: the tool and the thing under edit stay as they are.
+// Ground is shaped from above. Who came on foot is lifted for it and put back on the same place.
+function riseUp(){
+ const home={x:X,z:Z,bearing,tilt},to=[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]
+ leaveStreet();treeMode.home=home
+ pivotX=hx+to[0];pivotZ=hz+to[1];navRange=45;tilt=1.05;placeEye()
+ return to
+}
+function comeDown(home=treeMode?.home){
+ if(!home)return
+ if(treeMode)treeMode.home=null
+ if(strolling)return
+ revealing++;pivotX=home.x;pivotZ=home.z;bearing=home.bearing;dismounting=true
+ try{streetButton.onclick()}finally{dismounting=false}
+ bearing=home.bearing;tilt=home.tilt;levelCamera();prev=''
+}
 function setTool(id){
  // Land and water are two things: what was begun is kept before the other one starts.
  const d=treeMode.draft,entering=!digs()
  if(d&&soilTools[id]&&(d.species==='pond')!==(id==='water'))doneTree()
  treeMode.tool=id;treeMode.group=groupOf(id)
- if(soilTools[id])brushTool=id
+ if(soilTools[id])brushTool=id;else comeDown()
+ // On foot the thing goes where the finger shows, so the land must be free to see.
+ if(strolling&&!soilTools[id]){showPalette(false);return}
+ const raised=strolling&&riseUp()
  if(selectedSite)clearHouseSelection()
- const middle=groundUnder(innerWidth/2,innerHeight*.5)
+ const middle=raised||groundUnder(innerWidth/2,innerHeight*.5)
  showPalette(true);spot=null
+ if(raised){requestAnimationFrame(()=>requestAnimationFrame(()=>slideTo(raised,()=>aim().y,digs,1.05)));return}
  if(!digs()||!entering)return
  // The ring needs a view from above, or it stands far away at the horizon.
  const p=aim(),at=groundUnder(p.x,p.y)
@@ -11774,8 +12039,16 @@ function showPalette(open){
 }
 function putTool(at){
  if(!at)return
- const species=treeMode.tool,k=formOf(species)
+ const species=treeMode.tool,k={...formOf(species)}
+ if(strolling){
+  // It looks where the person looks, and a bench near a fire looks at the fire.
+  const away=o=>hypot(o.at[0]-at[0],o.at[1]-at[1]),near=species==='bench'&&fires.filter(o=>away(o)<7).sort((a,b)=>away(a)-away(b))[0]
+  // Too close to a fire nobody would sit.
+  if(near&&away(near)<2.4){const d=away(near)||1;at=[0,1].map(i=>near.at[i]+(at[i]-near.at[i])*2.4/d)}
+  if(k.turn!==undefined)k.turn=(Math.round((near?Math.atan2(near.at[0]-at[0],near.at[1]-at[1]):bearing)*180/Math.PI)%360+360)%360
+ }
  selectTree({id:newId(),type:'tree',at:at.map(n=>Math.round(n*10)/10),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.turn!==undefined&&{turn:k.turn}},true)
+ if(strolling)doneTree()
 }
 function prepareOwnTrees(){
  const year=treeYear(),key=[year,leafless,treeRevision].join()
@@ -11783,14 +12056,23 @@ function prepareOwnTrees(){
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
  const v=[]
- ramps=[];fires=[]
- for(const o of ownTrees(year)){
+ ramps=[];fires=[];benches=[]
+ // Shore bushes are scenery only and never enter the editor journal.
+ const props=ownTrees(year)
+ if(!year||todayStands(year))for(const row of thickets)for(const at of row){
+  props.push({species:'bush',at,width:2.45,height:1.84})
+  const k=hash(...at),angle=k*6.28
+  props.push({species:'bush',at:[at[0]+1.12*cos(angle),at[1]+1.12*sin(angle)],width:1.36+k,height:.55+k*.61})
+ }
+ for(const o of props){
   const [x,z]=o.at,y=surface(hx+x,hz+z),seed=hash(floor(x*7),floor(z*7))
   if(o.species==='soil'||o.species==='pond')continue
   if(YardForms.kinds[o.species]){
+   const first=v.length/7
    YardForms.build(v,o,{ground:(a,b)=>surface(hx+a,hz+b),timber:PeriodLand.timber,seed,leafless})
    if(o.species==='ramp')ramps.push(o)
-   if(o.species==='fire')fires.push(o)
+   if(o.species==='bench')benches.push(o)
+   if(o.species==='fire')fires.push({...o,first,end:v.length/7})
    continue
   }
   if(o.species)askTrees()
@@ -11801,7 +12083,7 @@ function prepareOwnTrees(){
  // A ring on the ground shows what is being changed.
  const d=!digs()&&treeMode?.draft
  if(d){
-  const r=max(.9,d.width*.53),w=max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,surface(hx+x,hz+z)+.14,z,.62,1.15,1,0]}
+  const r=max(.9,d.width*.53),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,surface(hx+x,hz+z)+.14,z,.62,1.15,1,0]}
   for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
  }
  ownMesh=v.length?{b:buf(v),n:v.length/7}:null
@@ -11814,6 +12096,351 @@ function rampLift(x,z){
  return h
 }
 globalThis.VillageRamps={lift:rampLift,get revision(){return ownKey}}
+// The journal owns the wood, while fire is transient and local to this visit.
+// Start the audio context only on the player's own ignition gesture.
+const logFire=(()=>{
+ let ctx,level,pan,clip,loading,source,retire
+ function arm(){
+  try{
+   if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)()
+    level=ctx.createGain();level.gain.value=0
+    pan=ctx.createStereoPanner?.()
+    if(pan)level.connect(pan).connect(ctx.destination)
+    else level.connect(ctx.destination)
+   }
+   if(ctx.state!=='running')ctx.resume().catch(()=>{})
+   if(!clip&&!loading)loading=window.fetch('vatra.mp3?v=1').then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
+    .then(b=>{clip=b;prev=''}).catch(()=>{}).finally(()=>{loading=null})
+  }catch{}
+ }
+ function quiet(){
+  clearTimeout(retire);retire=null
+  if(source){source.stop();source.disconnect();source=null}
+  if(level){level.gain.cancelScheduledValues(ctx.currentTime);level.gain.value=0}
+ }
+ function mix(o,right){
+  if(!clip||!level)return
+  const t=ctx.currentTime
+  if(!o||o.dist>=24||document.hidden){
+   if(source&&!retire){
+    level.gain.setTargetAtTime(0,t,.115)
+    retire=setTimeout(quiet,700)
+   }
+   return
+  }
+  clearTimeout(retire);retire=null
+  if(!source){
+   source=ctx.createBufferSource();source.loop=true;source.buffer=clip
+   source.connect(level);source.start(0,Math.random()*clip.duration)
+  }
+  const d=o.dist
+  level.gain.setTargetAtTime(.92*(1-smooth((d-12)/12))/(1+.045*d*d),t,.13)
+  if(pan)pan.pan.setTargetAtTime(.78*clamp(((o.x+hx-X)*right[0]+(o.z+hz-Z)*right[2])/max(1,d),-1,1),t,.09)
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet();prev=''})
+ window.addEventListener('pagehide',quiet)
+ return {arm,mix}
+})()
+
+// Shelters lie on dry ground, outside the pond polygon. The two ends of
+// each run are inside foliage so even a sudden turn never reveals a spawn.
+const thickets=[
+ [[248,348],[254,348.4],[260,348.6],[266,349]],
+ [[241,354],[240,360],[241,366],[242,372]],
+ [[251,381],[257,383],[263,383],[269,380]],
+ [[278,355],[279,361],[278,367],[275,373]]
+]
+const watchers=(()=>{
+ let mesh=null,buffer=null,loading=false,retry=0,clock=0,last=0,active=false
+ const cast=[{wait:.7,size:1},{wait:5.3,size:.83}]
+ const dim=[[.046,.049,.06],[.23,.22,.208],[.48,.43,.37],[1,.055,.014],[.016,.005,.009]]
+ function request(){
+  if(loading||mesh||performance.now()<retry)return
+  loading=true
+  window.fetch('mochylo.bin?v=red1').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(data=>{
+   const [n,f]=new Uint16Array(data,0,2),start=4+7*f
+   if(start+120*n!==data.byteLength||!n||!f)throw Error('bad mesh')
+   const ix=new Uint16Array(f*3),material=new Uint8Array(f),raw=new DataView(data)
+   for(let i=0;i<f;i++){
+    for(let j=0;j<3;j++)ix[3*i+j]=raw.getUint16(4+i*7+j*2,true)
+    material[i]=raw.getUint8(10+i*7)
+   }
+   // Bake the red spill onto the face in rest space, so it follows head motion.
+   const frames=new Int16Array(data,start),spill=new Float32Array(n)
+   for(let i=0;i<n;i++){
+    const j=i*60,d2=(abs(frames[j])-77)**2+(frames[j+1]-1330)**2+(frames[j+2]-682)**2
+    spill[i]=.38*Math.exp(-d2/5900)
+   }
+   mesh={n,f,ix,material,frames,spill,verts:new Float32Array(n*3),norm:new Float32Array(n*3),out:new Float32Array(f*21)}
+   prev=''
+  }).catch(()=>{retry=performance.now()+12000}).finally(()=>{loading=false})
+ }
+ function choose(actor,front){
+  let high=-Infinity,choice=null
+  for(const row of thickets)for(let j=0;j<row.length;j++){
+   const p=row[j],dx=p[0]-X+hx,dz=p[1]-Z+hz,d=hypot(dx,dz)
+   if(d<3||d>32||cast.some(c=>c.path?.includes(p)))continue
+   for(const q of [row[j-1],row[j+1]]){
+    if(!q||cast.some(c=>c.path?.includes(q)))continue
+    const ex=q[0]-X+hx,ez=q[1]-Z+hz
+    const t=clamp(-(dx*(ex-dx)+dz*(ez-dz))/((ex-dx)**2+(ez-dz)**2))
+    if(hypot(dx+t*(ex-dx),dz+t*(ez-dz))<2.2)continue
+    const dot=(dx*front[0]+dz*front[2])/d
+    const score=dot*6-d*.41+Math.random()*2.2-(actor.old===p?4:0)
+    if(score>high){high=score;choice=[p,q]}
+   }
+  }
+  actor.path=choice;actor.wait=.85;actor.time=0;actor.look=0;actor.escape=0
+  if(choice){actor.old=choice[0];actor.patience=2.6+Math.random()*2.4;actor.speed=4.5+Math.random()*1.8}
+ }
+ function update(now,front,allow){
+  const near=allow&&climate.enabled&&eraTime===today&&!scan3.enabled&&!treeMode&&
+   hypot(X-hx-259,Z-hz-365)<39&&abs(Y-mochyloLevel)<16&&sunPosition()[5]<-.075
+  if(!near){
+   if(active){for(const [j,c] of cast.entries()){c.path=null;c.wait=.7+j*4.6}prev=''}
+   active=false;last=0;return false
+  }
+  if(!mesh){request();return false}
+  active=true
+  const elapsed=last?min(.12,(now-last)*.001):0;last=now;clock+=elapsed
+  for(const c of cast){
+   if(!c.path){if((c.wait-=elapsed)<=0)choose(c,front);continue}
+   const [p,q]=c.path
+   c.time+=elapsed
+   const dx=p[0]+(q[0]-p[0])*.19-X+hx,dz=p[1]+(q[1]-p[1])*.19-Z+hz
+   const gaze=(dx*front[0]+dz*front[2])/max(.01,hypot(dx,dz))
+   if(c.time>.65)c.look=max(0,c.look+elapsed*(gaze>.935?1:-1))
+   if(!c.escape&&(c.look>.76||c.time>c.patience||hypot(dx,dz)<2.8||c.time>1.5&&gaze<.24))c.escape=c.time
+   if(c.escape&&c.time-c.escape>1.03*5/c.speed+.2){
+    c.path=null;c.wait=4+Math.random()*6;prev=''
+   }
+  }
+  return cast.some(c=>c.path)
+ }
+ function draw(){
+  if(!active||!mesh)return
+  for(const c of cast)if(c.path)drawOne(c)
+ }
+ function drawOne(c){
+  const [p,q]=c.path,dx=q[0]-p[0],dz=q[1]-p[1],dist=hypot(dx,dz)
+  const run=c.escape?c.time-c.escape:0,turn=smooth(run/.19)
+  const lean=smooth(c.time/.84),u=.195*lean+.805*clamp(run*c.speed/5)
+  const x=p[0]+dx*u,z=p[1]+dz*u,ground=surface(hx+x,hz+z)
+  const look=Math.atan2(X-hx-x,Z-hz-z),heading=Math.atan2(dx,dz)
+  const yaw=look+Math.atan2(sin(heading-look),cos(heading-look))*turn
+  const cs=cos(yaw),sn=sin(yaw),size=c.size
+  const vis=smooth(c.time/.56)*(1-smooth((u-.84)/.16))
+  if(vis<=0||hypot(X-hx-x,Z-hz-z)<1)return
+  const {n,f,ix,frames,material,spill,verts,norm,out}=mesh
+  const idle=(clock*2.4)%8,step=(run*c.speed*12/(1.94*size))%12
+  const a=floor(idle),b=(a+1)%8,r=floor(step),s=(r+1)%12
+  for(let i=0;i<n*3;i++){
+   const j=floor(i/3)*60+i%3
+   const rest=frames[j+3*a]*(1-idle+a)+frames[j+3*b]*(idle-a)
+   const move=frames[j+24+3*r]*(1-step+r)+frames[j+24+3*s]*(step-r)
+   verts[i]=.001*(rest+(move-rest)*turn)
+  }
+  for(let i=0;i<n*3;i+=3){
+   let l=verts[i],h=verts[i+1],w=verts[i+2]
+   const crouch=(1-turn)*(.19*(1-lean)+.013*sin(clock*3))
+   l+=(1-turn)*h*.068*sin(c.time*2.4)
+   verts[i]=x+size*(l*cs+w*sn)
+   verts[i+1]=ground+.012+size*(h-crouch*smooth(h/1.1))
+   verts[i+2]=z+size*(w*cs-l*sn)
+  }
+  // Smooth area-weighted normals keep the curved face and horns legible at night.
+  norm.fill(0)
+  for(let j=0;j<ix.length;j+=3){
+   const A=ix[j]*3,B=ix[j+1]*3,C=ix[j+2]*3
+   const ax=verts[B]-verts[A],ay=verts[B+1]-verts[A+1],az=verts[B+2]-verts[A+2]
+   const bx=verts[C]-verts[A],by=verts[C+1]-verts[A+1],bz=verts[C+2]-verts[A+2]
+   const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx
+   for(let v=j;v<j+3;v++){
+    const l=ix[v]*3
+    norm[l]+=nx;norm[l+1]+=ny;norm[l+2]+=nz
+   }
+  }
+  for(let l=0;l<norm.length;l+=3){
+   const x=norm[l],y=norm[l+1],z=norm[l+2]
+   const m=1/Math.sqrt(x*x+y*y+z*z+1e-20)
+   norm[l]=.66+.56*m*(.42*x+.78*y-.46*z)
+  }
+  let k=0
+  for(let i=0;i<f;i++){
+   const mat=material[i],rgb=dim[mat],j=i*3
+   for(let v=j;v<j+3;v++){
+    const l=ix[v]*3,light=mat===3?1:norm[l],red=mat===0?spill[ix[v]]:0
+    out[k++]=verts[l];out[k++]=verts[l+1];out[k++]=verts[l+2]
+    out[k++]=rgb[0]*light+red;out[k++]=rgb[1]*light;out[k++]=rgb[2]*light;out[k++]=vis
+   }
+  }
+  if(!buffer)buffer=engine.createDynamicVertexBuffer(out)
+  else engine.updateDynamicVertexBuffer(buffer,out)
+  fx.setFloat(objects,4.5);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
+  bind(buffer);triangles(0,f*3);fx.setFloat(objects,0)
+ }
+ return {update,draw}
+})()
+
+const torchButton=ui('torchButton')
+let torchManual=null,torchAuto=false
+torchButton.onclick=()=>{torchManual=((torchManual??Number(torchAuto))+1)%3;prev=''}
+function updateTorch(locked){
+ const foot=(strolling||walk?.free)&&!walk?.car&&!sled?.riding&&!boats?.riding
+ const auto=!!(foot&&climate.enabled&&climate.weather===1&&sunPosition()[5]<-.075)
+ if(!foot||auto!==torchAuto)torchManual=null
+ torchAuto=auto
+ const mode=foot?(torchManual??Number(auto)):0
+ const hide=!foot||locked||waiting||expanded||treeMode||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open
+ if(torchButton.hidden!==!!hide)torchButton.hidden=!!hide
+ if(torchButton.dataset.beam!==String(mode)){
+  torchButton.dataset.beam=String(mode)
+  torchButton.setAttribute('aria-pressed',String(mode!==0))
+  torchButton.setAttribute('aria-label',['Ліхтарик вимкнено','Ліхтарик, вузький промінь','Ліхтарик, розсіяне світло'][mode])
+  torchButton.title=['Увімкнути ліхтарик','Розсіяти світло','Вимкнути ліхтарик'][mode]+' (L)'
+ }
+ return mode
+}
+const burning=new Map()
+const kindle=document.createElement('button')
+kindle.id='kindle'
+kindle.hidden=true
+document.body.append(kindle)
+let fireChoice=null,fireAtlas=null,fireKey='',fireBuffer=null,fireCount=0
+kindle.onclick=()=>{
+ if(!fireChoice)return
+ if(burning.has(fireChoice))burning.delete(fireChoice)
+ else {logFire.arm();burning.set(fireChoice,performance.now())}
+ prev=''
+}
+function fireFrame(locked){
+ const x=X-hx,z=Z-hz
+ let best=Infinity,pick=null
+ if(ui('eyesMenu').hidden&&!locked&&!treeMode&&!expanded&&!walk?.car&&!scan3.enabled&&!sled?.riding&&!boats?.riding&&!fishing?.riding&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open){
+  for(const o of fires){
+   const d=hypot(o.at[0]-x,o.at[1]-z)
+   if(d<best&&d<4.5+o.width*.5&&abs(Y-surface(hx+o.at[0],hz+o.at[1]))<4.5){pick=o.id;best=d}
+  }
+ }
+ fireChoice=pick
+ const label=burning.has(pick)?'Загасити ватру':'Розпалити ватру'
+ if(kindle.textContent!==label)kindle.textContent=label
+ if(kindle.hidden!==!pick)kindle.hidden=!pick
+}
+function hearthShadows(lights,W,H){
+ if(!lights.length||epoch||ui('bounds').checked||!depthFx.isReady()||!localMesh)return false
+ const key=[shadowRevision,soilRevision,...lights.flatMap(o=>[o.id,...o.pos])].join('/')
+ if(key!==fireKey){
+  if(!fireAtlas){
+   const unit=g.getParameter(g.ACTIVE_TEXTURE),old=g.getParameter(g.TEXTURE_BINDING_2D)
+   fireAtlas=engine.createRenderTargetTexture({width:768,height:1024},{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:false,samplingMode:BAB.Constants.TEXTURE_NEAREST_SAMPLINGMODE})
+   g.activeTexture(unit);g.bindTexture(g.TEXTURE_2D,old)
+  }
+  engine.bindFramebuffer(fireAtlas)
+  engine.enableEffect(depthFx);engine.setDepthBuffer(true);engine.clear(clearSun,true,true,false)
+  if(rich)depthFx.setInt('leaves',15)
+  const use=b=>engine.bindBuffersDirectly(b,null,layout,28,depthFx)
+  depthFx.setFloat('radius',-1)
+  for(const [slot,o] of lights.entries()){
+   const [x,y,z]=o.pos
+   const near=(a,b,r)=>abs(a-x)<r+22&&abs(b-z)<r+22
+   for(let i=0;i<6;i++){
+    const axis=i>>1,sign=i%2?1:-1
+    engine.setViewport(new BAB.Viewport(axis/3,(slot*2+i%2)/4,1/3,1/4),768,1024)
+    depthFx.setFloat3('sun',axis===0?sign:0,axis===1?sign:0,axis===2?sign:0)
+    depthFx.setFloat3('rightAxis',axis===0?0:1,0,axis===0?1:0)
+    depthFx.setFloat3('upAxis',0,axis===1?0:1,axis===1?1:0)
+    depthFx.setFloat3('translation',-x,-y,-z)
+    use(localMesh.b)
+    for(const t of localMesh.groups)if(t.start>=localMesh.roadCount&&near(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
+    drawHomes(x,z,22,22,null,use)
+    for(const t of nearbyDetail.values())if(t.n&&near(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
+    // Do not let the logs surrounding the emitter black out the entire yard.
+    if(ownMesh){
+     use(ownMesh.b)
+     if(o.first)triangles(0,o.first)
+     if(ownMesh.n>o.end)triangles(o.end,ownMesh.n-o.end)
+    }
+    for(const t of groves.values()){
+     if(!t.b||t.far||!near(t.x+48-hx,t.z+48-hz,48))continue
+     depthFx.setFloat3('translation',t.x-hx-x,-y,t.z-hz-z)
+     use(t.b);triangles(0,t.n)
+    }
+   }
+  }
+  engine.unBindFramebuffer(fireAtlas,true);engine.setViewport(screenPort,W,H)
+  engine.enableEffect(fx)
+  fireKey=key
+ }
+ g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,fireAtlas.texture._hardwareTexture.underlyingResource)
+ return true
+}
+let visibleFires=[]
+function illuminate(now,W,H,day){
+ visibleFires=[]
+ if(burning.size&&!scan3.enabled){
+  prepareOwnTrees()
+  for(const o of fires)if(burning.has(o.id)){
+   const [x,z]=o.at,y=surface(hx+x,hz+z),dist=hypot(x-X+hx,y-Y,z-Z+hz)
+   if(dist>180)continue
+   const start=calmMotion.matches?1:smooth((now-burning.get(o.id))/920)
+   visibleFires.push({...o,x,y,z,dist,start,pos:[x,y+.24+.72*o.height,z]})
+  }
+  visibleFires.sort((a,b)=>a.dist-b.dist)
+ }
+ const lights=visibleFires.slice(0,2)
+ const cast=hearthShadows(lights,W,H),power=[0,0]
+ for(const [i,o] of lights.entries()){
+  const [x,y,z]=o.pos,t=calmMotion.matches?0:now*.001+o.x
+  const pulse=1+.072*sin(8.2*t)+.043*sin(14.7*t)+.024*sin(26.3*t)
+  power[i]=(.07+.93*o.start)*(climate.enabled?2.55-1.78*day:.8)*pulse*(1-smooth((o.dist-65)/40))
+  fx.setFloat4('hearth'+i,x+hx-X,y-Y,z+hz-Z,clamp(7+3.4*o.width+2*o.height,8,21))
+ }
+ fx.setFloat3('hearthPower',power[0],power[1],cast?1:0)
+ return cast
+}
+function drawFlames(now,R,B){
+ if(!visibleFires.length)return
+ const v=[]
+ function quad(x,y,z,r,h,right,up,t,kind){
+  for(const [u,w] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]){
+   const a=(2*u-1)*r,b=(w-.5)*h
+   v.push(x+right[0]*a+up[0]*b,y+right[1]*a+up[1]*b,z+right[2]*a+up[2]*b,u,w,t,kind)
+  }
+ }
+ for(const {x,y,z,width,height,dist,start} of visibleFires){
+  const t=(calmMotion.matches?0:now*.001)+hash(floor(x),floor(z))*23
+  const r=width*.5*(.45+.55*start),h=(height*1.79+.26)*(.18+.82*start)
+  const len=max(.001,hypot(X-hx-x,Z-hz-z)),right=[(Z-hz-z)/len,0,(x-X+hx)/len]
+  const halo=h*.83+r*.5
+  quad(x,y+h*.32,z,halo,halo*2,R,B,t,2)
+  for(let j=0;j<6;j++){
+   const a=j*2.4,d=j?r*.47:0,H=j?h*(.39+.22*hash(j,7)):h
+   quad(x+d*cos(a),y+.06+H*.5,z+d*sin(a),r*(j?.56:1.07),H,right,[0,1,0],t+j*4.7,1)
+  }
+  if(dist<26)for(let j=0;j<48;j++){
+   const a=j*2.4,d=r*(.16+.6*hash(j,8)),size=.014+.02*hash(j,2)
+   quad(x+d*cos(a),y+.072+.035*hash(j,5),z+d*sin(a),size,size*1.34,R,B,t+j,4)
+  }
+  if(dist<40&&start>.35)for(let j=0;j<26;j++){
+   const u=(t*(.26+.16*hash(j,6))+hash(j,3))%1
+   const a=j*2.4+u*3,rho=r*(.12+.55*hash(j,1))
+   const size=(.008+.015*hash(j,8))*sin(Math.PI*u)
+   quad(x+rho*cos(a)+u*u*.38,y+h*(.13+u*(.77+hash(j,4))),z+rho*sin(a),size,size*(2+4*u),R,B,t,3)
+  }
+ }
+ const data=new Float32Array(v)
+ if(fireCount!==v.length){
+  if(fireBuffer)freeBuffer(fireBuffer)
+  fireBuffer=engine.createDynamicVertexBuffer(data);fireCount=v.length
+ }else engine.updateDynamicVertexBuffer(fireBuffer,data)
+ engine.setAlphaMode(BAB.Constants.ALPHA_ADD)
+ fx.setFloat(objects,4);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
+ bind(fireBuffer);triangles(0,v.length/7)
+ engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);fx.setFloat(objects,0)
+}
+
 // The woodpiles of the shown year. The flame is drawn by whoever needs it:
 // [{id,at:[x,y,z],height,width}], y is the height of the ground there.
 globalThis.VillageFires={get revision(){return ownKey},list:()=>fires.map(o=>({id:o.id,at:[o.at[0],surface(hx+o.at[0],hz+o.at[1]),o.at[1]],height:o.height,width:o.width}))}
@@ -11920,7 +12547,7 @@ function groundUnder(px,py){
 }
 // Every tree that stands now near the middle of the view, whichever list it comes from.
 function standingTrees(){
- const year=treeYear(),list=[],cx=pivotX-hx,cz=pivotZ-hz,reach=min(420,60+navRange*1.6)
+ const year=treeYear(),list=[],cx=(strolling?X:pivotX)-hx,cz=(strolling?Z:pivotZ)-hz,reach=strolling?70:min(420,60+navRange*1.6)
  const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
  for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&near(...o.at))list.push(o)}
  if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
@@ -12065,13 +12692,14 @@ function selectTree(o,fresh=false){
 let revealing=0
 function revealDraft(){
  const d=treeMode?.draft
- if(!d||!browse)return
+ if(!d||!browse||strolling)return
  const free=treePanel.getBoundingClientRect().top||innerHeight*.55,now=onScreen(d.at[0],surface(hx+d.at[0],hz+d.at[1]),d.at[1])
  if(now&&now.y>free*.35&&now.y<free-24&&now.x>30&&now.x<innerWidth-30)return
  slideTo(d.at,()=>free*.8,()=>treeMode?.draft===d)
 }
 // Moves the camera until a point of the land stands in the middle at the height y of the screen.
 function slideTo(to,y,wanted,steep=.6){
+ if(strolling)return
  const id=++revealing,start=performance.now()
  let seen=null
  const step=()=>{
@@ -12134,7 +12762,8 @@ const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(tre
 function closeTree(){
  treeMode.draft=null;treeMode.borrowed=null;treeRevision++
  treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undo
- showPalette(!treeMode.folded)
+ if(strolling&&treeMode.glance!==undefined){tilt=treeMode.glance;delete treeMode.glance;levelCamera();prev=''}
+ showPalette(!strolling&&!treeMode.folded)
 }
 function cancelTree(){
  if(treeMode.borrowed){treeEdits.delete(treeMode.borrowed);treeMode.draft=null;treesChanged()}
@@ -12199,10 +12828,11 @@ ui('treeFold').onclick=()=>showPalette(treeMode.folded)
 function openTrees(){
  toMyWorld()
  if(walk)leaveWalk()
- if(strolling)leaveStreet()
+ const foot=strolling
+ if(foot)stopStreet()
  if(selectedSite)clearHouseSelection()
  openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
- explore();release()
+ if(!foot){explore();release()}
  treeMode={draft:null,undo:null,tool:null,group:'trees',strokes:[],fresh:false}
  document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true
  showPalette(true)
@@ -12211,18 +12841,24 @@ function closeTrees(){
  if(!treeMode)return
  if(treeMode.draft)doneTree()
  if(selectedSite)clearHouseSelection()
+ const home=treeMode.home
  treeMode=null;document.body.classList.remove('trees')
- treeBar.hidden=treePanel.hidden=true;digRing.setAttribute('hidden','');redrawDraft();showMode()
+ treeBar.hidden=treePanel.hidden=true;digRing.setAttribute('hidden','');redrawDraft();comeDown(home);showMode()
 }
 ui('treesOpen').onclick=openTrees
 ui('treesClose').onclick=closeTrees
 // A finger that starts on the chosen tree carries the tree, not the map.
 let carried=null
-view.addEventListener('pointerdown',e=>{
+function draftUnder(e){
  const d=treeMode?.draft
  if(!d||digs()||fingers.size||!e.isPrimary)return
  const y=surface(hx+d.at[0],hz+d.at[1]),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
  if(!foot||!crown||((e.clientX-crown.x)/max(24,d.width*.55*crown.s))**2+((e.clientY-crown.y)/max(30,d.height*.6*crown.s))**2>1)return
+ return foot
+}
+view.addEventListener('pointerdown',e=>{
+ const foot=draftUnder(e)
+ if(!foot)return
  e.stopImmediatePropagation();e.preventDefault()
  try{view.setPointerCapture(e.pointerId)}catch{}
  carried={id:e.pointerId,dx:foot.x-e.clientX,dy:foot.y-e.clientY}
@@ -12230,7 +12866,7 @@ view.addEventListener('pointerdown',e=>{
 view.addEventListener('pointermove',e=>{
  if(carried?.id!==e.pointerId)return
  e.stopImmediatePropagation()
- const at=groundUnder(e.clientX+carried.dx,e.clientY+carried.dy)
+ const at=(strolling?footGround:groundUnder)(e.clientX+carried.dx,e.clientY+carried.dy)
  if(!at||!treeMode?.draft||hypot(at[0]-treeMode.draft.at[0],at[1]-treeMode.draft.at[1])<.05)return
  treeMode.draft.at=at.map(n=>Math.round(n*10)/10);treeMode.touched=true;redrawDraft()
 },{capture:true})
@@ -12304,6 +12940,7 @@ function setBranch(id,redraw=false,remember=true){
  returning=''
  openEyes(false)
  if(id===branchNow&&!redraw)return showBranch()
+ burning.clear()
  if(treeMode?.draft)doneTree()
  if(treeMode){treeMode.undo=null;ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
  branchNow=id;if(remember)localStorage.setItem('dev2.'+'hranky.branch',id)
@@ -12516,7 +13153,7 @@ loadTrees()
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 const rideAPI={
  active:()=>climate.enabled&&climate.season===3&&eraTime===today&&!scan3.enabled,
- walking:()=>strolling,free:()=>!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open,
+ walking:()=>strolling,free:()=>!treeMode&&!seat&&!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open,
  here:()=>[X-hx,Z-hz],lens:()=>cardLens,calm:()=>calmMotion.matches,
  reset:()=>{stopStreet();stepClock=performance.now()},
  ground:(x,z)=>max(surface(hx+x,hz+z),height(hx+x,hz+z,true)+.15)+rampLift(x,z),
@@ -13207,6 +13844,10 @@ window.onkeydown=e=>{
  if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!editCamera&&!choosing&&!document.querySelector('dialog[open]')&&!e.target.closest?.('input,select,textarea,[contenteditable]')){
   e.preventDefault();mapMode(true);return
  }
+ if(e.code==='KeyL'&&!torchButton.hidden&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target.closest?.('input,textarea,select,[contenteditable]')&&!document.querySelector('dialog[open]')){
+  e.preventDefault();torchButton.click();return
+ }
+ if(e.target===torchButton&&(e.key==='Enter'||e.key===' '))return
  if(walk?.car)return carKey(e)
  if(editCamera||choosing&&e.key==='Escape'){
   if(e.key==='Escape'){e.preventDefault();if(editCamera)finishBuilder();else clearHouseSelection()}
@@ -13214,7 +13855,7 @@ window.onkeydown=e=>{
  }
  if(e.target===houseButton&&(e.key==='Enter'||e.key===' '))return
  if(strolling&&!ui('timeline').contains(e.target)){
-  if(e.key==='Escape'){leaveStreet();return}
+  if(e.key==='Escape'){if(treeMode)closeTrees();else if(seat)stand();else leaveStreet();return}
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){held.add(e.code);return}
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();held.add(e.code);return}
   return
