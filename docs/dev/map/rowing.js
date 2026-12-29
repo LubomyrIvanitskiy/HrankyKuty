@@ -4,23 +4,31 @@ globalThis.Rowing=(()=>{
  const facing=-.4,shore=[-752,1456.06],dock=(u,d)=>[shore[0]+u*cos(facing)+d*sin(facing),shore[1]-u*sin(facing)+d*cos(facing)]
  function spawn(i){
   const [x,z]=dock(i?1.57:-1.57,3.45)
-  return {x,z,a:facing,v:0,spin:0,phase:[0,0],direction:[1,1],time:0}
+  return {x,z,a:facing,v:0,spin:0,phase:[0,0],power:[0,0],released:[false,false],time:0}
  }
  function advance(c,dt,keys,open){
   for(let left=min(dt,.16);left>0;left-=1/90){
    const h=min(left,1/90)
    c.time+=h
    for(let i=0;i<2;i++){
-    if(!c.phase[i]&&(keys[i]||keys[2]||keys[3])){
-     c.phase[i]=.001;c.direction[i]=keys[3]?-1:1
+    if(!c.phase[i]&&keys[i]){
+     c.phase[i]=.001;c.power[i]=0;c.released[i]=false
     }
     if(!c.phase[i])continue
-    const p=c.phase[i]+h/1.45
-    // Only the submerged half of a stroke drives the hull.
-    const force=sin(PI*min(1,p*2))*c.direction[i]
-    c.v+=h*1.95*force
-    c.spin+=h*(i?-1:1)*force*3.8
-    c.phase[i]=p>=1?0:p
+    if(!keys[i])c.released[i]=true
+    // The pull ends on release. Short strokes have a shorter sweep and
+    // recovery, with no automatic thrust from the opposite oar.
+    if(c.phase[i]<.5){
+     const old=c.power[i]
+     c.power[i]=min(1,old+h/.67)
+     const f=c.power[i]
+     const impulse=(f-old)*(.84+.26*sin(PI*f))
+     c.v+=impulse;c.spin+=(i?-1:1)*impulse*1.92
+     c.phase[i]=((c.released[i]&&f>=.13)||f===1) ? .5 : f*.5
+    }else{
+     c.phase[i]+=h/(.58+.92*c.power[i])
+     if(c.phase[i]>=1){c.phase[i]=0;c.power[i]=0}
+    }
    }
    c.v*=exp(-h*(.23+.09*abs(c.v)))
    c.spin*=exp(-h*1.72)
@@ -55,39 +63,16 @@ globalThis.Rowing=(()=>{
    }
    return new Float32Array(v)
   }
-  function oval(x,y,z,w,h,d,color){
-   const pt=(i,j)=>at(x+w*sin(i*PI/6)*cos(j*PI/6),y-h*cos(i*PI/6),z+d*sin(i*PI/6)*sin(j*PI/6))
-   for(let i=0;i<6;i++)for(let j=0;j<12;j++){
-    const a=pt(i,j),b=pt(i+1,j),c=pt(i+1,j+1),e=pt(i,j+1)
-    const f=.86-.18*cos((i+.5)*PI/6)+.09*sin(j*PI/6)
-    for(const u of [a,b,c,a,c,e])v.push(...u,f*color[0],f*color[1],f*color[2],1)
-   }
-  }
-  const bob=.09*(sin(c.phase[0]*2*PI)+sin(c.phase[1]*2*PI))*.5
-  // Rower faces the stern, handles and blades rotate around fixed oarlocks.
-  const head=.36+bob
-  if(!eyes){
-  oval(0,.65,.38+bob*.5,.228,.33,.164,ink)
-  oval(0,.78,.365+bob,.244,.207,.18,hat)
-  oval(0,.735,.365+bob,.25,.036,.184,shirt)
-  oval(0,1.064,head,.136,.166,.14,skin)
-  oval(0,1.165,head,.15,.096,.157,ink)
-  oval(0,1.149,head-.12,.142,.019,.129,ink)
-  oval(0,1.035,head-.137,.027,.027,.026,skin)
-  }
+  const handles=[],pulls=[],sweep=[]
   for(let i=0;i<2;i++){
-   const k=i?1:-1,p=2*PI*c.phase[i],pull=sin(p),reach=.46*cos(p)*c.direction[i]
-   const point=r=>[k*(.75+r*cos(reach)),.5-r*(.218+.174*pull),.13+r*sin(reach)]
-   const hand=point(-.63)
-   if(!eyes)oval(k*.054,1.074,head-.131,.012,.017,.013,ink)
-   beam([k*.14,.4,.37],[k*.17,.51,-.12],.077,.084,ink)
-   beam([k*.17,.51,-.12],[k*.18,.15,-.38],.07,.071,ink)
-   beam([k*.18,.15,-.38],[k*.18,.15,-.55],.076,.067,oak)
-   const elbow=[k*.31,.69,head-.1+.13*pull]
-   beam([k*.15,.88,head],elbow,.077,.074,shirt)
-   beam(elbow,hand,.049,.052,skin)
-   oval(...hand,.056,.054,.06,skin)
-   beam(hand,point(1.58),.026,.026,oak)
+   const k=i?1:-1,phase=c.phase[i],f=c.power[i]
+   const pull=phase<.5?f:f*(1+cos(2*PI*(phase-.5)))*.5
+   const depth=phase===0?0:phase<.5?min(1,phase*18):max(0,1-14*(phase-.5))
+   const reach=.41-.82*pull
+   const point=r=>[k*(.75+r*cos(reach)),.5-r*(.18+.215*depth),.13+r*sin(reach)]
+   handles.push(point(-.595));pulls.push(pull);sweep.push(sin(reach))
+   beam(point(-.74),point(1.58),.024,.024,oak)
+   beam(point(-.74),point(-.49),.026,.026,honey)
    beam(point(1.12),point(1.7),.1,.028,honey)
    beam(point(1.58),point(1.71),.104,.03,hat)
    // Little crests spread and dissolve astern, close to the water plane.
@@ -103,6 +88,14 @@ globalThis.Rowing=(()=>{
      v.push(c.x+cs*x+sn*d,level+.014,c.z-sn*x+cs*d,...color)
    }
   }
+  const bend=.31-.26*(pulls[0]+pulls[1])
+  if(globalThis.RiderRig&&globalThis.Riders){
+   return RiderRig.render(v,at,'fisherman',{
+    sweep,lean:.045*(pulls[0]-pulls[1]),bend,look:-c.spin*.35+.09*sin(t*.94),
+    boot:k=>[k*.19,.22,.267],
+    wrist:k=>{const [x,y,z]=handles[k>0?0:1];return [-x,y+.012,-z-.068]}
+   },eyes)
+  }
   return new Float32Array(v)
  }
  function mount(api){
@@ -115,7 +108,7 @@ globalThis.Rowing=(()=>{
    #boatUI[hidden],#boatUI [hidden],body.rowing :is(#joystick,#timeline,#sceneTools,#modeSwitch,#home,#miniOpen,#street,#houseTools,#motorStart,#wagonStart){display:none!important}
    #boatUI button,#boatUI output{border:1px solid #ffffff61;color:white;font:bold 15px system-ui;border-radius:26px;background:#102e3df5;box-shadow:0 3px 14px #10263240;white-space:nowrap;padding:12px}
    #boatUI button{pointer-events:auto;cursor:pointer;touch-action:none}
-   #boatUI button:active,#boatUI .both{color:#092c37;background:#92f0da}
+   #boatUI button:active{color:#092c37;background:#92f0da}
    #boatUI div{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:8px}
    #boatUI .pick{bottom:calc(124px + env(safe-area-inset-bottom));left:12px;transform:none;flex-direction:column}
    #boatUI .pick button{text-align:left}
@@ -129,7 +122,7 @@ globalThis.Rowing=(()=>{
   `
   root.innerHTML=`<div class="pick"><button>Зелений човен</button><button>Червоний човен</button></div>
    <section hidden><div class="top"><output></output><button>Очима</button><button>На берег</button></div><button class="bow" hidden>На ніс</button>
-   <div class="oars"><button>Ліве</button><button class="both">Обидва</button><button>Праве</button><button>Назад</button></div></section>`
+   <div class="oars"><button>Ліве весло</button><button>Праве весло</button></div></section>`
   document.head.append(style);document.body.append(root)
   const [pick,controls]=root.children,[bar,bow,oars]=controls.children,mode=bar.children[1]
   let eyes=false,forward=false,lake,parked,moving,c,id,last=0,look,yaw=0,pitch=.37
@@ -167,7 +160,7 @@ globalThis.Rowing=(()=>{
   Array.from(pick.children).forEach((el,i)=>el.onclick=()=>begin(i))
   bar.lastChild.onclick=cancel
   Array.from(oars.children).forEach((el,j)=>{
-   const k=[0,2,1,3][j]
+   const k=j
    el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);down.add(k);pulse.add(k)}
    el.onpointerup=el.onpointercancel=el.onlostpointercapture=()=>down.delete(k)
   })
@@ -183,7 +176,7 @@ globalThis.Rowing=(()=>{
    look.x=e.clientX;look.y=e.clientY
   }
   root.onpointerup=root.onlostpointercapture=root.onpointercancel=e=>{if(e.pointerId===look?.id)look=null}
-  const key={ArrowLeft:1,ArrowRight:0,ArrowUp:2,ArrowDown:3,KeyA:1,KeyD:0,KeyW:2,KeyS:3}
+  const key={ArrowLeft:1,ArrowRight:0,KeyA:1,KeyD:0}
   window.addEventListener('keydown',e=>{
    if(!c)return
    if(e.code==='Escape'){e.stopImmediatePropagation();cancel();return}
@@ -213,12 +206,12 @@ globalThis.Rowing=(()=>{
     return false
    }
    const now=performance.now()
-   advance(c,(now-last)/1000,[0,1,2,3].map(i=>down.has(i)||pulse.has(i)),open)
+   advance(c,(now-last)/1000,[0,1].map(i=>down.has(i)||pulse.has(i)),open)
    pulse.clear();last=now
    const a=c.a+yaw,r=6.4*cos(pitch),x=c.x-r*sin(a),z=c.z-r*cos(a)
    const target=lake[2]+.44,y=max(api.land(x,z)+.7,target+6.4*sin(pitch))
    if(eyes){
-    const reach=.36+.045*(sin(2*PI*c.phase[0])+sin(2*PI*c.phase[1]))
+    const reach=.23+.095*(c.power[0]+c.power[1])
     api.camera(c.x+reach*sin(c.a),lake[2]+1.08+.021*sin(3*c.time),c.z+reach*cos(c.a),
      a+(forward?0:PI),pitch)
    }else api.camera(x,y,z,a,Math.atan2(y-target,r))

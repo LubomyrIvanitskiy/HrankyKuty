@@ -31,12 +31,14 @@ globalThis.SchoolSled=(()=>{
    const i=x|0,j=y|0,u=x-i,v=y-j,k=j*N+i
    return (data[k]*(1-u)+data[k+1]*u)*(1-v)+(data[k+N]*(1-u)+data[k+N+1]*u)*v
   }
-  function pose(s,l){
-   const fl=h(s+.48,l-.26),fr=h(s+.48,l+.26),rl=h(s-.48,l-.26),rr=h(s-.48,l+.26)
+  function pose(s,l,yaw=0){
+   // Sample all four corners in the runner frame, including sideways landings.
+   const x=.48*sin(yaw),z=.48*cos(yaw),u=.26*cos(yaw),w=.26*sin(yaw)
+   const fl=h(s+z+w,l+x-u),fr=h(s+z-w,l+x+u),rl=h(s-z+w,l-x-u),rr=h(s-z-w,l-x+u)
    return {y:(fl+fr+rl+rr)/4,pitch:atan2(fl+fr-rl-rr,1.92),roll:atan2(fr+rr-fl-rl,1.04)}
   }
   function spawn(){
-   return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,air:0,
+   return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,yaw:0,rate:0,slip:0,air:0,
     shake:0,clock:0,time:0,fall:0,done:'',peak:0,steer:0,kick:0,foot:-1,braking:0}
   }
   function step(c,dt,input){
@@ -47,10 +49,10 @@ globalThis.SchoolSled=(()=>{
    c.braking+=((input.brake?1:0)-c.braking)*(1-exp(-dt*13))
    // Alternate feet. Each stroke completes even on a short tap.
    c.kick=max(0,c.kick-dt)
-   if(input.push&&!c.kick&&!c.air&&!c.fall&&!input.brake&&abs(c.steer)<.3&&c.v<7&&c.s<end-21){
+   if(input.push&&cos(c.yaw)>.8&&!c.kick&&!c.air&&!c.fall&&!input.brake&&abs(c.steer)<.3&&c.v<7&&c.s<end-21){
     c.kick=.54;c.foot*=-1
    }
-   const old=pose(c.s,c.l)
+   const old=pose(c.s,c.l,c.yaw)
    const friction=.024+(abs(c.l)>1.58?.045:0)
    const slope=atan2(h(c.s+1,c.l)-h(c.s-1,c.l),2)
    const grounded=!c.air
@@ -59,20 +61,39 @@ globalThis.SchoolSled=(()=>{
     // The boot pushes backwards during the contact portion of the stroke.
     const thrust=!input.brake&&c.s<end-21?9*sin(PI*clip((.44-c.kick)/.26,0,1))*max(0,1-c.v/7):0
     const drag=9.81*friction*cos(slope)+.004*c.v*c.v+(input.brake?5.6:0)
-    c.v=max(0,c.v+dt*(thrust-9.81*sin(slope)-drag-.43*planted))
-    const push=(1.8+2.6*min(1,c.v/4))*c.steer-2.7*c.side-.46*c.l-1.5*sin(old.roll)
-    c.side+=dt*push
+    const cs=cos(c.yaw),sn=sin(c.yaw)
+    // Resolve snow friction perpendicular to the runners. The available grip
+    // saturates, so the velocity keeps pointing downhill during a spin.
+    const cross=c.side*cs-c.v*sn,along=c.v*cs+c.side*sn
+    const grip=3.35+1.1*c.braking
+    const force=clip(-4*cross,-grip,grip)
+    c.v=max(0,c.v+dt*(thrust*cs-9.81*sin(slope)-drag-.43*planted-force*sn))
+    c.side+=dt*(force*cs+thrust*sn-1.35*c.side-.46*c.l-1.5*sin(old.roll*cs))
+    // Boot drag applies yaw torque. Both ends of a straight runner can
+    // track the fall line, with an unstable balance at 90 degrees.
+    const delta=c.yaw-atan2(c.side,c.v)
+    const torque=(1.9+.175*c.v*c.v)*c.steer*(.16+.84*planted)*clip(along/2,-.24,1)
+    c.rate+=dt*(torque-9*sin(2*delta)-(3.65+3*c.braking)*c.rate)
    }
+   c.yaw+=dt*c.rate
+   c.slip=c.side*cos(c.yaw)-c.v*sin(c.yaw)
    // Fresh deep snow in the runout arrests the sled before the junction.
    if(c.s>end-21)c.v=max(0,c.v-dt*(c.s-end+21)*.45)
    c.peak=max(c.peak,c.v)
    c.s+=dt*c.v*cos(slope);c.l+=dt*c.side
-   if(abs(c.l)>1.68){c.l=Math.sign(c.l)*1.68;c.side*=-.25;c.v*=exp(-dt*.035)}
-   const p=pose(c.s,c.l),up=(p.y-old.y)/dt
+   if(abs(c.l)>1.68){
+    // An outside runner digging into the bank can trip a broadside skid.
+    const hit=abs(c.side),edge=abs(c.slip)
+    if(!c.fall&&!c.air&&hit>1.1&&edge>6.2)c.fall=Math.sign(c.slip)
+    c.l=Math.sign(c.l)*1.68;c.side*=-.25;c.v*=exp(-dt*.035)
+    c.shake=min(1,c.shake+.16*hit)
+   }
+   const p=pose(c.s,c.l,c.yaw),up=(p.y-old.y)/dt
    c.shake*=exp(-dt*11)
    c.vy-=9.81*dt;c.y+=dt*c.vy
    if(c.y<=p.y){
     const impulse=max(0,up-c.vy)
+    if(!c.fall&&c.air>.08&&impulse>1.6&&abs(c.slip)>5.5)c.fall=Math.sign(c.slip)
     c.shake=min(1,c.shake+.22*max(0,impulse-.16))
     c.y=p.y;c.vy=up;c.air=0
     const twist=(p.roll-old.roll)/dt
@@ -90,7 +111,7 @@ globalThis.SchoolSled=(()=>{
     c.pitch=max(-.58,c.pitch-.65*dt)
    }
    if(c.fall){
-    c.v*=exp(-3.2*dt);c.side*=exp(-dt*6)
+    c.rate*=exp(-4*dt);c.v*=exp(-3.2*dt);c.side*=exp(-dt*6)
     c.bank+=c.fall*dt*6.8
     if(abs(c.bank)>=PI){c.bank=Math.sign(c.bank)*PI;c.done='Перекинулися'}
    }else{
@@ -135,7 +156,7 @@ globalThis.SchoolSled=(()=>{
   return {hip,ankle,knee:hip.map((v,i)=>v+.5*delta[i]+reach*normal[i])}
  }
  function model(c,rider,eyes=false){
-  const v=[],p=path(c.s,c.l),a=p.a+.09*c.steer,b=c.bank,t=c.pitch
+  const v=[],p=path(c.s,c.l),a=p.a+c.yaw,b=c.bank,t=c.pitch
   const red=[.84,.105,.065],gold=[1,.59,.12],blue=[.055,.36,.43],dark=[.105,.14,.2],cream=[1,.88,.67]
   function at(x,y,z){
    const u=x*cos(b)-y*sin(b),w=x*sin(b)+y*cos(b),f=z*cos(t)-w*sin(t)
@@ -174,7 +195,18 @@ globalThis.SchoolSled=(()=>{
    }
   }
   }
-  if(rider){
+  if(rider&&globalThis.RiderRig&&globalThis.Riders){
+   const kick=sin(PI*c.kick/.54)
+   return RiderRig.render(v,at,'kid',{
+    lean:c.steer*.225-.044*c.rate,bend:.13+.17*kick+.07*c.shake-.09*c.braking,
+    look:.37*c.steer-.11*c.rate+.044*sin(c.time*1.7),
+    wrist:k=>[k*.23,.438,-.03+.045*k*c.steer],
+    boot:k=>{
+     const [x,y,z]=leg(c,k).ankle
+     return [x*.91,y+.024,z*.85]
+    }
+   },eyes)
+  }else if(rider){
    const u=c.steer*.124,y=.71-.04*c.shake-.05*sin(PI*c.kick/.54)
    for(const k of [-1,1]){
     const x=k*.17
@@ -321,14 +353,15 @@ globalThis.SchoolSled=(()=>{
    const a=p.a+yaw,r=3.6*cos(pitch),cx=p.x-r*sin(a),cz=p.z-r*cos(a)
    const target=c.y+.66,cy=max(api.ground(cx,cz)+.65,target+3.6*sin(pitch))
    if(eyes){
-    const angle=p.a+.09*c.steer
+    const angle=p.a+c.yaw
     const lean=.124*c.steer*cos(c.bank)-.49*sin(c.bank)
     const up=.62+.49*cos(c.bank)-.045*sin(PI*c.kick/.54)
     const ex=p.x+cos(angle)*lean-.075*sin(angle),ez=p.z-sin(angle)*lean-.075*cos(angle)
     api.camera(ex,max(api.ground(ex,ez)+.25,c.y+up+shake*.06*sin(57*c.time)),ez,
      angle+yaw,pitch-.62*c.pitch+shake*.017*sin(41*c.time))
    }else api.camera(cx,cy+shake*.08*sin(57*c.time),cz,a,atan2(cy-target,r)+shake*.014*sin(41*c.time))
-   status.value=c.done||Math.round(c.v*3.6)+' км/год'
+   const reverse=c.v*cos(c.yaw)+c.side*sin(c.yaw)<-.5
+   status.value=c.done||(reverse?'↶ ':'')+Math.round(hypot(c.v,c.side)*3.6)+' км/год'
    pad.hidden=!!c.done;replay.hidden=!c.done
    moving=api.update(moving,model(c,true,eyes))
    return true

@@ -10730,7 +10730,7 @@ function loop(now){
  if(!leafless&&clearance<34)drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
- sled?.draw();boats?.draw()
+ sled?.draw();boats?.draw();fishing?.draw()
  }
  const index=floor(eraTime/100),fraction=eraTime%100/100
  const first=scan3.enabled?0:sceneYear(index),second=scan3.enabled?0:sceneYear(index+1)
@@ -11117,7 +11117,7 @@ function solid(x,z){
  return false
 }
 function leaveStreet(){
- sled?.cancel();boats?.cancel()
+ sled?.cancel();boats?.cancel();fishing?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
  stopStreet();strolling=false;stickPad.hidden=true
  document.body.classList.remove('onFoot')
@@ -11172,7 +11172,7 @@ stickPad.onpointerup=stickPad.onlostpointercapture=stickPad.onpointercancel=clea
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','wheel','gesturestart','gesturechange']){
  view.addEventListener(type,e=>{
   if(!strolling)return
-  if(sled?.riding||boats?.riding){e.stopImmediatePropagation();return}
+  if(sled?.riding||boats?.riding||fishing?.riding){e.stopImmediatePropagation();return}
   e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()
   if(type==='pointerdown'&&lookId===null){
    lookId=e.pointerId;turnX=e.clientX;turnY=e.clientY;view.setPointerCapture(lookId)
@@ -11337,11 +11337,16 @@ const boats=globalThis.Rowing?.mount({...rideAPI,
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
  inside:withinRing,land:(x,z)=>surface(hx+x,hz+z)
 })
+const fishing=globalThis.Tackle&&globalThis.ShoreFishing?.mount({...rideAPI,
+ active:()=>eraTime===today&&!scan3.enabled&&!!countryside&&!boats?.riding&&!sled?.riding,
+ heading:()=>bearing,pitch:()=>tilt,inside:withinRing,land:(x,z)=>surface(hx+x,hz+z),
+ banks:()=>ShoreFishing.banks(countryside[1],mochylo,mochyloLevel)
+})
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
  if(stoneDialog.open||!sceneShown&&(aerial||houseView()||window.location.hash==='#building-church'||window.location.hash==='#grp'))return
  if(walk?.car)return
- if(sled?.frame()||boats?.frame())return
+ if(fishing?.frame()||sled?.frame()||boats?.frame())return
  if(strolling){stepOnFoot();return}
  if(journey){stepJourney();return}
  if(glide){stepGlide();return}
