@@ -29,3 +29,10 @@ test('the terrain offset is bounded, continuous and ends inside the mapped regio
   if(x===-1536||x===1536||z===-1280||z===1792)assert.equal(h,0)
  }
 })
+test('shared slope signals and protected terrain survive regeneration',()=>{
+ // Bounds on modeled changes, not surveyed elevations.
+ assert.equal(offset(459,-170),0)
+ assert.ok(offset(-549,527)>.2&&offset(-758,1088)<-.2)
+ assert.ok(Math.abs(offset(686,893,false))<.1)
+ assert.ok(Math.abs(offset(979,1008,false))<.1)
+})
