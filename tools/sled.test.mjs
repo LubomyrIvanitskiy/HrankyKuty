@@ -75,3 +75,22 @@ test('turns lower the inside foot and braking lowers both',()=>{
   for(const side of [-1,1])assert.ok(SchoolSled.leg(c,side).ankle[1]<.1)
  }
 })
+test('speed and steering duration distinguish a correction, a skid and a spin',()=>{
+ function turn(v,duration,steer=1,hz=60){
+  const c=run.spawn();c.v=v
+  let slip=0
+  for(let i=0;i<3.5*hz;i++){
+   run.advance(c,1/hz,{steer:i/hz<duration?steer:0})
+   slip=Math.max(slip,Math.abs(c.slip))
+  }
+  return {...c,slip}
+ }
+ assert.ok(Math.abs(turn(3,1.6).yaw)<.1)
+ const skid=turn(9,.65)
+ assert.ok(skid.slip>4&&Math.abs(skid.yaw)<.1)
+ assert.ok(turn(9,.22).slip<skid.slip)
+ for(const k of [-1,1])for(const hz of [30,60,120]){
+  const back=turn(9,1.6,k,hz)
+  assert.ok(k*back.yaw>3&&Math.cos(back.yaw)<-.9&&back.v>2&&!back.done)
+ }
+})
