@@ -125,13 +125,17 @@ body.editing #builder{height:49dvh}
 #houseCard .yearRow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 2px}
 #houseCard .yearRow button{flex:none;min-height:44px;padding:8px 15px;border-radius:22px}
 #houseCard .yearRow button[aria-pressed=true]{background:#16473f;color:#fff;border-color:#16473f}
-#houseCard .soft{width:100%;min-height:48px;background:#f1eadb;border-color:transparent;color:#6d3a22}
 #houseCard[data-mode=family] header small{font:13px/1.3 system-ui;letter-spacing:0}
-#houseCard :is(#family,#familyEvents)>h4{border:0;padding:0;margin:26px 0 8px}
-#houseCard #family>.hearth{display:block;width:calc(100% + 36px);margin:-14px -18px 0;border-radius:0}
+#houseCard .section{display:flex;align-items:center;justify-content:space-between;min-height:60px;border-top:1px solid #e2dccb}
+#houseCard #family>.section:first-child{border-top:0;margin-top:-14px}
+#houseCard .section h4{margin:0;font-size:21px}
+#houseCard .section .plus{width:44px;height:44px;min-height:0;padding:0;margin-right:-10px;border:0;background:none;color:#8a4527;font:300 25px/1 system-ui}
+#houseCard .section .familyEdit{min-height:44px;font-weight:400}
+#houseCard .section+:not(.section){margin-top:0;margin-bottom:18px}
+#houseCard #addEntry{border:0;background:none;color:#8a4527;font-weight:400;padding:0;margin:-6px 0 14px;min-height:44px;text-align:left}
+#houseCard .private{border-top:1px solid #e2dccb;padding-top:12px}
 #houseCard #family>.cover{width:calc(100% + 36px);max-width:none;margin:-14px -18px 0;border-radius:0;height:clamp(180px,30vh,320px)}
 #houseCard .lead{font:18px/1.55 Georgia,serif;margin:12px 0}
-#houseCard .hint{color:#58665f;margin:0 0 10px}
 #houseCard .kin,#houseCard .kin ul{list-style:none;margin:0;padding:0}
 #houseCard .kin ul{margin-left:22px}
 #houseCard .kin ul>li{position:relative;padding-left:20px}
