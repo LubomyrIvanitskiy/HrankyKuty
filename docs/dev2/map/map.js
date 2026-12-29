@@ -198,6 +198,8 @@ function sharedWorld(url){
 }
 const setAddress=window.history.replaceState.bind(window.history)
 window.history.replaceState=(state,title,url)=>setAddress(state,title,url==null?url:withWorld(new URL(url,window.location.href)))
+// The church is another page. It takes the world along and brings it back.
+const churchPage=()=>withWorld(new URL('church.html?v=26',window.location.href)).href
 function linkWorld(mark){
  if(mark===worldLink)return
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
@@ -402,7 +404,10 @@ void main(){
  }
  if(c.a< -4.&&abs(c.a+7.5)>.1&&objects>.5&&dot(ray,ray)<14000.){
   float sway=sin(clockTime*1.28+dot(p.xz,vec2(.39,.27)))+.35*sin(clockTime*2.04+p.z);
-  ray.x+=sway*.063*c.g;
+  float wind=sway*.063*c.g;
+  // The cached shadow map stores clusters at rest, before wind displacement.
+  if(c.a< -10.)finishUV.z=wind;
+  ray.x+=wind;
  }
  if(objects>.5&&objects<1.5){
   float fade=smoothstep(treeReach*.74,treeReach,length(ray.xz));
@@ -1332,8 +1337,12 @@ vec4 flame(){
 }
 
 // The flashlight owns a 512 px perspective tile beside the two campfire cubes.
-float torchVisibility(vec3 delta,float along,float incidence){
- if(torchRight.w<=0.||along<.06)return 1.;
+float torchVisibility(vec3 delta,float incidence){
+ if(torchRight.w<=0.)return 1.;
+ bool cluster=objects>.5&&color.a< -10.;
+ if(cluster)delta.x-=finishUV.z;
+ float along=dot(delta,torch.xyz);
+ if(along<.06)return 1.;
  vec3 vertical=cross(torch.xyz,torchRight.xyz);
  vec2 uv=vec2(dot(delta,torchRight.xyz),dot(delta,vertical))/(along*torchRight.w);
  vec2 pixel=vec2(1024.,256.)+256.*uv;
@@ -1343,7 +1352,11 @@ float torchVisibility(vec3 delta,float along,float incidence){
  float sum=0.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
   vec2 p=pixel+vec2(float(i),float(j))*1.15;
-  sum+=hearthTap(p/vec2(1280.,1024.),depth);
+  vec3 sampleDepth=texture2D(parcelMap,clamp(p,vec2(768.5,.5),vec2(1279.5,511.5))/vec2(1280.,1024.)).rgb;
+  float gap=depth-dot(sampleDepth.rg,vec2(1.,1./255.));
+  // Nearby overlapping leaf cards transmit a little scattered light.
+  if(cluster&&sampleDepth.b>.5)sum+=1.-smoothstep(0.,.016,gap);
+  else sum+=step(gap,0.);
  }
  return sum/9.;
 }
@@ -1368,7 +1381,7 @@ vec3 torchLight(vec3 base){
  float reach=(1.-smoothstep(22.,38.,sqrt(d2)))/(1.+.009*d2);
  float diffuse=.12+.88*sqrt(incidence);
  if(beam<=0.||reach<=0.)return vec3(0.);
- return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse*torchVisibility(delta,along,incidence);
+ return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse*torchVisibility(delta,incidence);
 }
 float cloudNight(){
  return atmosphere.x>=0.&&atmosphere.y==1.?1.-smoothstep(.0,.32,atmosphere.z):0.;
@@ -2656,11 +2669,17 @@ const depthFx=engine.createEffect({vertexSource:`
 attribute vec3 p;
 attribute vec4 c;
 uniform vec3 translation,sun,rightAxis,upAxis;
+uniform vec3 viewSide,viewUp;
 uniform float radius;
 varying vec3 cut;
 void main(){
  vec3 d=p+translation;
- if(c.a< -10.)d+=(-10.-c.a)*(rightAxis*(2.*c.r-1.)+upAxis*(2.*c.g-1.));
+ if(c.a< -10.){
+  // The handheld light sees the same camera-facing leaf cards as the main pass.
+  bool handheld=radius<0.&&radius> -1.;
+  vec3 side=handheld?viewSide:rightAxis,top=handheld?viewUp:upAxis;
+  d+=(-10.-c.a)*(side*(2.*c.r-1.)+top*(2.*c.g-1.));
+ }
  cut=vec3(c.rg,c.a< -10.?1.:c.a< -7.9?2.:c.a< -7.?3.:c.a< -4.?1.:0.);
  if(radius<0.){
   float z=dot(d,sun);
@@ -2685,8 +2704,8 @@ void main(){
 #endif
  }
  float d=(radius<0.?1./((radius== -1.?24.:40.)*gl_FragCoord.w):gl_FragCoord.z)*255.;
- gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);
-}`},['p','c'],['translation','sun','rightAxis','upAxis','radius'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
+ gl_FragColor=vec4(floor(d)/255.,fract(d),step(.5,cut.z),1.);
+}`},['p','c'],['translation','sun','rightAxis','upAxis','viewSide','viewUp','radius'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
 engine.enableEffect(fx)
 let shadowRevision=0,shadowKey='',shadowTarget=null,shadeTex=ecologyTexture
 const clearSun=new BAB.Color4(1,1,1,1)
@@ -2768,8 +2787,12 @@ const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weat
 const climate={...skyDefaults}
 // A new key: the atmosphere starts switched on, whatever an earlier version had stored.
 const climateKey='hranky.atmosphere.2'
+// This tab keeps the weather that is seen, a shared one too: it must not change after a visit to the church.
+function keepSky(){try{sessionStorage.setItem('dev2.'+climateKey,JSON.stringify(climate))}catch{}}
 try{
- const saved=JSON.parse(localStorage.getItem('dev2.'+climateKey))
+ let kept=null
+ try{kept=sessionStorage.getItem('dev2.'+climateKey)}catch{}
+ const saved=JSON.parse(kept||localStorage.getItem('dev2.'+climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
  for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
@@ -2785,6 +2808,7 @@ if(sharedSky&&/^#(?:camera|foot)\//.test(window.location.hash)){
  if(Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&+minutes<SkyClock.calendar(date).length)
   Object.assign(climate,{enabled:on==='1',date,season:+season,minutes:+minutes,weather:+weather})
 }
+keepSky()
 let leafless=climate.enabled&&climate.season===3
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
 const calmMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -3848,7 +3872,7 @@ ui('cardModel').onclick=()=>{
  const {id,year}=editTarget||{id:cardSite,year:typeof cardId==='number'?0:sceneYear(slot())},church=cardId===185
  if(!church&&(!window.PlanBridge||!window.HouseModel))return cardStatus('Планувальник не завантажився. Оновіть карту.')
  closeCard()
- if(church)window.location.href='church.html?v=26'
+ if(church)window.location.href=churchPage()
  else openEditor(id,year)
 }
 function openSelected(mode='family'){
@@ -10981,7 +11005,7 @@ function loop(now){
  fireFrame(locked);seatFrame(locked)
  const torchMode=updateTorch(locked)
  state+='|torch'+torchMode
- if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches))state+='|mochylo'+floor(now*.04)
+ if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches,R))state+='|mochylo'+floor(now*.04)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev)return
  engine.enableEffect(fx)
@@ -11035,7 +11059,7 @@ function loop(now){
   const forward=[ax/len,ay/len,az/len]
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
   const v=cross(forward,R),scale=1/hypot(...v),vertical=v.map(n=>n*scale)
-  torchView={pos:[X-hx+ox,Y+oy,Z-hz+oz],forward,right:cross(vertical,forward),vertical,width:torchMode===1?.84:.42}
+  torchView={pos:[X-hx+ox,Y+oy,Z-hz+oz],forward,right:cross(vertical,forward),vertical,viewSide:R,viewUp:B,width:torchMode===1?.84:.42}
   fx.setFloat3('torchOrigin',ox,oy,oz)
   fx.setFloat4('torch',ax/len,ay/len,az/len,torchMode)
  }else fx.setFloat4('torch',0,0,0,0)
@@ -12122,10 +12146,10 @@ function rampLift(x,z){
 }
 globalThis.VillageRamps={lift:rampLift,get revision(){return ownKey}}
 // The journal owns the wood, while fire is transient and local to this visit.
-// Start the audio context only on the player's own ignition gesture.
+// Share one audio context for the fire and the night sounds.
 const logFire=(()=>{
  let ctx,level,pan,clip,loading,source,retire
- function arm(){
+ function unlock(){
   try{
    if(!ctx){
     ctx=new (window.AudioContext||window.webkitAudioContext)()
@@ -12135,6 +12159,12 @@ const logFire=(()=>{
     else level.connect(ctx.destination)
    }
    if(ctx.state!=='running')ctx.resume().catch(()=>{})
+   return ctx
+  }catch{}
+ }
+ function arm(){
+  if(!unlock())return
+  try{
    if(!clip&&!loading)loading=window.fetch('vatra.mp3?v=1').then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
     .then(b=>{clip=b;prev=''}).catch(()=>{}).finally(()=>{loading=null})
   }catch{}
@@ -12160,12 +12190,12 @@ const logFire=(()=>{
    source.connect(level);source.start(0,Math.random()*clip.duration)
   }
   const d=o.dist
-  level.gain.setTargetAtTime(.92*(1-smooth((d-12)/12))/(1+.045*d*d),t,.13)
+  level.gain.setTargetAtTime(.78*(1-smooth((d-12)/12))/(1+.045*d*d),t,.13)
   if(pan)pan.pan.setTargetAtTime(.78*clamp(((o.x+hx-X)*right[0]+(o.z+hz-Z)*right[2])/max(1,d),-1,1),t,.09)
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet();prev=''})
  window.addEventListener('pagehide',quiet)
- return {arm,mix}
+ return {arm,mix,unlock}
 })()
 
 // Shelters lie on dry ground, outside the pond polygon. The two ends of
@@ -12180,6 +12210,41 @@ const watchers=(()=>{
  let mesh=null,buffer=null,loading=false,retry=0,clock=0,last=0,active=false
  const cast=[{wait:.7,size:1},{wait:5.3,size:.83}]
  const dim=[[.046,.049,.06],[.23,.22,.208],[.48,.43,.37],[1,.055,.014],[.016,.005,.009]]
+ // Short mono cues, placed at each rustle or footfall rather than at the camera.
+ let ctx,sounds,pending=false,listener=[1,0,0],soundRetry=0
+ const playing=new Set()
+ function armSounds(){
+  if(!active)return
+  ctx=logFire.unlock()
+  if(!ctx||sounds||pending||performance.now()<soundRetry)return
+  pending=true
+  window.fetch('brush.mp3?v=1').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+   .then(data=>ctx.decodeAudioData(data)).then(b=>{sounds=b})
+   .catch(()=>{soundRetry=performance.now()+15000}).finally(()=>{pending=false})
+ }
+ for(const event of ['pointerup','keydown'])window.addEventListener(event,armSounds,true)
+ function silence(){
+  for(const source of playing)source.stop()
+  playing.clear()
+ }
+ window.addEventListener('pagehide',silence)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()})
+ function cue(x,z,at,duration,volume){
+  if(!sounds||ctx.state!=='running'||document.hidden)return
+  const dx=x-X+hx,dz=z-Z+hz,d=hypot(dx,dz)
+  if(d>=39)return
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
+  source.buffer=sounds;source.playbackRate.value=.93+Math.random()*.13
+  gain.gain.value=volume*min(1,13/max(1,d))*(1-smooth((d-22)/17))
+  source.connect(gain)
+  if(pan){
+   pan.pan.value=.87*clamp((dx*listener[0]+dz*listener[2])/max(1,d),-1,1)
+   gain.connect(pan).connect(ctx.destination)
+  }else gain.connect(ctx.destination)
+  playing.add(source)
+  source.onended=()=>{playing.delete(source);source.disconnect();gain.disconnect();pan?.disconnect()}
+  source.start(0,at,duration)
+ }
  function request(){
   if(loading||mesh||performance.now()<retry)return
   loading=true
@@ -12201,62 +12266,117 @@ const watchers=(()=>{
    prev=''
   }).catch(()=>{retry=performance.now()+12000}).finally(()=>{loading=false})
  }
+ // Keep even a moving player outside the encounter. New paths start beyond the fade.
+ const hideAt=10,showAt=12
  function choose(actor,front){
   let high=-Infinity,choice=null
   for(const row of thickets)for(let j=0;j<row.length;j++){
    const p=row[j],dx=p[0]-X+hx,dz=p[1]-Z+hz,d=hypot(dx,dz)
-   if(d<3||d>32||cast.some(c=>c.path?.includes(p)))continue
+   if(d<showAt+1||d>40||cast.some(c=>c.path?.includes(p)))continue
    for(const q of [row[j-1],row[j+1]]){
     if(!q||cast.some(c=>c.path?.includes(q)))continue
-    const ex=q[0]-X+hx,ez=q[1]-Z+hz
-    const t=clamp(-(dx*(ex-dx)+dz*(ez-dz))/((ex-dx)**2+(ez-dz)**2))
-    if(hypot(dx+t*(ex-dx),dz+t*(ez-dz))<2.2)continue
-    const dot=(dx*front[0]+dz*front[2])/d
-    const score=dot*6-d*.41+Math.random()*2.2-(actor.old===p?4:0)
-    if(score>high){high=score;choice=[p,q]}
+    // Step out on the visible side, even when the run points away from the viewer.
+    const vx=q[0]-p[0],vz=q[1]-p[1],side=dx*vz-dz*vx<0?-1:1
+    const across=Math.min(1,Math.abs(dx*vz-dz*vx)/(d*hypot(vx,vz)))
+    const reach=.98-.63*across,lateral=side*(.6+.78*across)
+    const x=p[0]-(dx*reach+dz*lateral)/d,z=p[1]+(dx*lateral-dz*reach)/d
+    const ex=x-X+hx,ez=z-Z+hz,runX=q[0]-x,runZ=q[1]-z
+    const t=clamp(-(ex*runX+ez*runZ)/(runX*runX+runZ*runZ))
+    if(hypot(ex+t*runX,ez+t*runZ)<showAt)continue
+    if(lakeEdge(x,z)<.65||lakeEdge(x+runX*.5,z+runZ*.5)<.65)continue
+    const dot=(ex*front[0]+ez*front[2])/max(.01,hypot(ex,ez)*hypot(front[0],front[2]))
+    const score=dot*9+smooth((dot-.84)/.12)*9-d*.24+Math.random()*1.7-(actor.old===p?2:0)
+    if(score>high){high=score;choice=[p,q];actor.peek=[x,z]}
    }
   }
-  actor.path=choice;actor.wait=.85;actor.time=0;actor.look=0;actor.escape=0
+  actor.path=choice;actor.wait=.85;actor.time=0;actor.look=0;actor.escape=0;actor.litSince=null;actor.retryLight=0
+  actor.step=0;actor.rasp=Math.random()<.3
   if(choice){actor.old=choice[0];actor.patience=2.6+Math.random()*2.4;actor.speed=4.5+Math.random()*1.8}
  }
- function update(now,front,allow){
+ function update(now,front,allow,right){
   const near=allow&&climate.enabled&&eraTime===today&&!scan3.enabled&&!treeMode&&
    hypot(X-hx-259,Z-hz-365)<39&&abs(Y-mochyloLevel)<16&&sunPosition()[5]<-.075
   if(!near){
-   if(active){for(const [j,c] of cast.entries()){c.path=null;c.wait=.7+j*4.6}prev=''}
+   if(active){silence();for(const [j,c] of cast.entries()){c.path=null;c.wait=.7+j*4.6}prev=''}
    active=false;last=0;return false
   }
+  listener=right
+  if(!active){
+   active=true
+   if(navigator.userActivation?.hasBeenActive)armSounds()
+  }
   if(!mesh){request();return false}
-  active=true
   const elapsed=last?min(.12,(now-last)*.001):0;last=now;clock+=elapsed
   for(const c of cast){
    if(!c.path){if((c.wait-=elapsed)<=0)choose(c,front);continue}
-   const [p,q]=c.path
+   const prior=c.time
    c.time+=elapsed
-   const dx=p[0]+(q[0]-p[0])*.19-X+hx,dz=p[1]+(q[1]-p[1])*.19-Z+hz
-   const gaze=(dx*front[0]+dz*front[2])/max(.01,hypot(dx,dz))
+   if(prior<.18&&c.time>=.18)cue(...c.path[0],.04,.91,.14)
+   if(c.rasp&&!c.escape&&prior<.88&&c.time>=.88)cue(...c.peek,1.04,1.25,.075)
+   if(c.escape){
+    const u=clamp((c.time-c.escape)*c.speed/5),[x,z]=c.peek,[qx,qz]=c.path[1]
+    if(c.step<5&&u>=c.step*.22){
+     cue(x+(qx-x)*u,z+(qz-z)*u,c.step%2?2.69:2.39,.25,.23)
+     c.step++
+    }
+    if(c.step===5){cue(qx,qz,.04,.91,.19);c.step++}
+   }
+   const dx=c.peek[0]-X+hx,dz=c.peek[1]-Z+hz
+   const distance=hypot(dx,dz)
+   const gaze=(dx*front[0]+dz*front[2])/max(.01,distance)
    if(c.time>.65)c.look=max(0,c.look+elapsed*(gaze>.935?1:-1))
-   if(!c.escape&&(c.look>.76||c.time>c.patience||hypot(dx,dz)<2.8||c.time>1.5&&gaze<.24))c.escape=c.time
+   if(!c.escape&&(c.look>1.65||c.time>c.patience||distance<showAt||c.time>1.5&&gaze<.24))c.escape=c.time
    if(c.escape&&c.time-c.escape>1.03*5/c.speed+.2){
-    c.path=null;c.wait=4+Math.random()*6;prev=''
+    c.path=null;c.wait=2.5+Math.random()*3.5;prev=''
    }
   }
   return cast.some(c=>c.path)
+ }
+ // Use the same hand position, cone and depth tile as the flashlight shader.
+ function reactToLight(beam,visible){
+  if(!active)return
+  for(const c of cast){
+   if(!c.path||c.escape||c.time<.84)continue
+   if(!beam){c.litSince=null;continue}
+   const [x,z]=c.peek,[ox,oy,oz]=beam.pos
+   const dx=x-ox,dz=z-oz,base=surface(hx+x,hz+z)-oy
+   const slope=beam.width===.84?.81:.40
+   let hit=false
+   for(const h of [1.3,.85,.38]){
+    const dy=base+h*c.size
+    const project=v=>dx*v[0]+dy*v[1]+dz*v[2]
+    const depth=project(beam.forward)
+    if(depth<=0)continue
+    const u=project(beam.right)/depth,v=project(beam.vertical)/depth
+    const edge=hypot(u,v)/slope
+    if(edge>=1||hypot(dx,dy,dz)>=38)continue
+    hit=true
+    c.litSince??=clock
+    if(clock-c.litSince<.18||clock<c.retryLight)break
+    if(!visible(u/beam.width,v/beam.width,depth))continue
+    c.escape=c.time
+    c.speed=max(6.3,c.speed)
+    break
+   }
+   if(!hit)c.litSince=null
+   else if(!c.escape&&clock-c.litSince>=.18&&clock>=c.retryLight)c.retryLight=clock+.35
+  }
  }
  function draw(){
   if(!active||!mesh)return
   for(const c of cast)if(c.path)drawOne(c)
  }
  function drawOne(c){
-  const [p,q]=c.path,dx=q[0]-p[0],dz=q[1]-p[1],dist=hypot(dx,dz)
+  const [p,q]=c.path,[px,pz]=c.peek,dx=q[0]-px,dz=q[1]-pz
   const run=c.escape?c.time-c.escape:0,turn=smooth(run/.19)
-  const lean=smooth(c.time/.84),u=.195*lean+.805*clamp(run*c.speed/5)
-  const x=p[0]+dx*u,z=p[1]+dz*u,ground=surface(hx+x,hz+z)
+  const lean=smooth(c.time/.84),u=clamp(run*c.speed/5)
+  const x=px+(p[0]-px)*(1-lean)+dx*u,z=pz+(p[1]-pz)*(1-lean)+dz*u,ground=surface(hx+x,hz+z)
   const look=Math.atan2(X-hx-x,Z-hz-z),heading=Math.atan2(dx,dz)
   const yaw=look+Math.atan2(sin(heading-look),cos(heading-look))*turn
   const cs=cos(yaw),sn=sin(yaw),size=c.size
-  const vis=smooth(c.time/.56)*(1-smooth((u-.84)/.16))
-  if(vis<=0||hypot(X-hx-x,Z-hz-z)<1)return
+  const distance=hypot(X-hx-x,Z-hz-z)
+  const vis=smooth(c.time/.56)*(1-smooth((u-.84)/.16))*smooth((distance-hideAt)/(showAt-hideAt))
+  if(vis<=0)return
   const {n,f,ix,frames,material,spill,verts,norm,out}=mesh
   const idle=(clock*2.4)%8,step=(run*c.speed*12/(1.94*size))%12
   const a=floor(idle),b=(a+1)%8,r=floor(step),s=(r+1)%12
@@ -12305,7 +12425,7 @@ const watchers=(()=>{
   fx.setFloat(objects,4.5);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
   bind(buffer);triangles(0,f*3);fx.setFloat(objects,0)
  }
- return {update,draw}
+ return {update,draw,reactToLight}
 })()
 
 const torchButton=ui('torchButton')
@@ -12357,7 +12477,7 @@ function fireFrame(locked){
 function localShadows(lights,beam,W,H){
  if((!lights.length&&!beam)||epoch||scan3.enabled||ui('bounds').checked||!depthFx.isReady()||!localMesh)return false
  const key=[shadowRevision,soilRevision,...lights.flatMap(o=>[o.id,...o.pos])].join('/')
- const aim=beam?[shadowRevision,soilRevision,...beam.pos,...beam.forward,...beam.right,beam.width].join('/'):''
+ const aim=beam?[shadowRevision,soilRevision,...beam.pos,...beam.forward,...beam.right,...beam.viewUp,beam.width].join('/'):''
  const firesChanged=lights.length&&key!==fireKey,aimChanged=beam&&aim!==torchKey
  if(firesChanged||aimChanged){
   if(!fireAtlas){
@@ -12414,6 +12534,8 @@ function localShadows(lights,beam,W,H){
    clearTiles(768,512,512)
    engine.setViewport(new BAB.Viewport(.6,0,.4,.5),1280,1024)
    depthFx.setFloat('radius',-beam.width)
+   depthFx.setFloat3('viewSide',...beam.viewSide)
+   depthFx.setFloat3('viewUp',...beam.viewUp)
    depthFx.setFloat3('sun',...beam.forward)
    depthFx.setFloat3('rightAxis',...beam.right)
    depthFx.setFloat3('upAxis',...beam.vertical)
@@ -12425,6 +12547,23 @@ function localShadows(lights,beam,W,H){
  }
  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,fireAtlas.texture._hardwareTexture.underlyingResource)
  return true
+}
+// Only read the packed depth after sustained illumination, never on every frame.
+const lightSample=new Uint8Array(4)
+function checkWatcherLight(beam,cast,W,H){
+ let bound=false
+ watchers.reactToLight(beam,(u,v,depth)=>{
+  if(!cast)return true
+  if(!bound){engine.bindFramebuffer(fireAtlas);bound=true}
+  g.readPixels(floor(1024+256*u),floor(256+256*v),1,1,g.RGBA,g.UNSIGNED_BYTE,lightSample)
+  const blocker=40*(lightSample[0]+lightSample[1]/255)/255
+  return depth<=blocker+.04
+ })
+ if(bound){
+  engine.unBindFramebuffer(fireAtlas,true);engine.setViewport(screenPort,W,H)
+  engine.enableEffect(fx)
+  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,fireAtlas.texture._hardwareTexture.underlyingResource)
+ }
 }
 let visibleFires=[]
 function illuminate(now,W,H,day,beam){
@@ -12442,6 +12581,7 @@ function illuminate(now,W,H,day,beam){
  }
  const lights=visibleFires.slice(0,2)
  const cast=localShadows(lights,beam,W,H),power=[0,0]
+ if(!epoch)checkWatcherLight(beam,cast,W,H)
  if(cast&&beam)fx.setFloat4('torchRight',...beam.right,beam.width)
  else fx.setFloat4('torchRight',0,0,0,0)
  for(const [i,o] of lights.entries()){
@@ -13531,6 +13671,7 @@ function displayClimate(){
 function applyClimate(){
  displayClimate()
  precipitation()
+ keepSky()
  try{localStorage.setItem('dev2.'+climateKey,JSON.stringify(climate))}catch{}
  // Real-time depth follows input. Refresh static facade colours on release.
  const [x,z]=sunPosition()
@@ -13546,6 +13687,7 @@ function applyClimate(){
  }
  prev=''
 }
+ui('churchWalk').onclick=()=>{ui('churchWalk').href=churchPage()}
 ui('skyEnabled').onchange=e=>{climate.enabled=e.target.checked;applyClimate()}
 ui('resetSky').onclick=()=>{Object.assign(climate,skyDefaults);applyClimate()}
 ui('hour').oninput=e=>{climate.minutes=+e.target.value;displayClimate();prev=''}
@@ -13795,7 +13937,7 @@ function openEditor(id,year,version=null){
  if(version&&oldDrafts.some(r=>r.id===id&&r.year===version.year&&!previewOldDrafts.has(r.key))){
   return houseTip('Є стара чернетка за цей рік. Відкрийте її через «Джерела», щоб зберегти правки.',true)
  }
- if(id===185){window.location.href='church.html';return}
+ if(id===185){window.location.href=churchPage();return}
  // A historical view can load without ever rendering the modern village.
  const archive=version&&BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values()])
  const baseline=version&&(archive.at(id,version.year)||earlierView(archive,id,version.year))
