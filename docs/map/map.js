@@ -308,6 +308,7 @@ Huts.crossingNote=y=>y&&y<1779?'Для цього періоду розташу�
  'Два сучасні переходи за свідченням мешканця. Положення другого оцінено за знімком Google Earth. Для проміжних років сучасне русло є орієнтиром.'
 ;(async()=>{
 World=TimeWorld.open(await bundles['history/world.json'])
+World.mount(await window.fetch('history/walks.json?v=1').then(r=>r.ok?r.json():{objects:[]}).catch(()=>({objects:[]})))
 Huts.openRavine(World.get('stream.kuty').line)
 Huts.init(World.doc.objects.filter(o=>o.mark?.[0]===1779).map(o=>Array.isArray(o.at[0]?.v)?o.at[0].v:o.at))
 const location={hash:'',search:''}
@@ -4264,7 +4265,7 @@ async function loadVillage(){
   data.levels[220]=data.levels[48]=5
   data.houses[220][1]=3
   window.KutyHomes?.rectangle(data,pitchedRoof)
-  village=data;PlanBridge.prepareRoofs(data,omittedBuildings)
+  village=data;World.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,omittedBuildings)
   const baseRGB=data.roofRGB
 
 
@@ -8282,7 +8283,7 @@ function mount(wagon){
 }
 ui('carExit').onclick=leaveWalk
 // The mode button shows how we move now. Its menu offers what this year allows.
-const modeNow=ui('modeNow'),modeMenu=ui('modeMenu'),modeItems=[...modeMenu.querySelectorAll('button')]
+const modeNow=ui('modeNow'),modeMenu=ui('modeMenu'),modeItems=[...modeMenu.querySelectorAll('[data-mode]')]
 function currentMode(){return walk?.car?walk.wagon?'wagon':'car':walk||strolling?'foot':'sky'}
 let modesReady=false
 function showMode(){
@@ -8311,16 +8312,16 @@ function setMode(mode){
  }
  showMode()
 }
-modeNow.onclick=()=>{showMode();openModes(modeMenu.hidden)}
+modeNow.onclick=()=>{showMode();if(ui('walkMenu').hidden)openModes(modeMenu.hidden);ui('walkMenu').hidden=true}
 for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
 ui('modeSwitch').onkeydown=e=>{
- const at=modeItems.filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ const at=[...modeItems,ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
  if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
  else if(e.key!=='Enter'&&e.key!==' ')return
  e.stopPropagation();if(e.key.startsWith('Arrow'))e.preventDefault()
 }
-document.addEventListener('pointerdown',e=>{if(!modeMenu.hidden&&!ui('modeSwitch').contains(e.target))openModes(false)},true)
+document.addEventListener('pointerdown',e=>{if(!ui('modeSwitch').contains(e.target)){if(!modeMenu.hidden)openModes(false);ui('walkMenu').hidden=true}},true)
 ui('resetCar').onclick=()=>{
  if(!walk?.car)return
  const w=walk,c=w.motor.car
@@ -10601,7 +10602,7 @@ function loop(now){
    if(treesNear(clearance))drawGroves()
    fx.setFloat('pastPass',1)
   }
-  if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);nearGrass(epoch,clearance);fx.setFloat(objects,0)}
+  if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);drawPeople();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   epoch=null;return
@@ -11088,12 +11089,115 @@ function stepOnFoot(){
  Y=abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
 }
 
+// A walk plays itself: walks.js says where the camera is and which year is on screen.
+let journey=null,sceneTime=null
+const journeyPlay=ui('journeyPlay')
+const playIcon=on=>'<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="'+(on?'M7 5h4v14H7zM13 5h4v14h-4z':'M8 5l11 7-11 7z')+'"/></svg>'
+function runJourney(on){
+ if(!journey)return
+ if(on&&journey.t>=journey.length)journey.t=0
+ // Come back to the route from wherever the person has looked meanwhile.
+ if(on)journey.back={k:0,x:pivotX-hx,z:pivotZ-hz,bearing,tilt,range:navRange}
+ journey.on=on;journey.clock=performance.now()
+ journeyPlay.innerHTML=playIcon(on);journeyPlay.setAttribute('aria-label',on?'Пауза':'Далі')
+}
+function startJourney(id){
+ if(walk)leaveWalk()
+ if(strolling)leaveStreet()
+ if(selectedSite)clearHouseSelection()
+ periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
+ explore();release()
+ const from={period:selectedPeriod,pivotX,pivotZ,bearing,tilt,navRange,heightBias}
+ journey={id,t:0,length:World.get(id).length,from}
+ browse=true;document.body.classList.add('journey');ui('journey').hidden=false
+ runJourney(true);journey.back=null;stepJourney()
+}
+function endJourney(){
+ if(!journey)return
+ const {period,...view}=journey.from
+ journey=null;sceneTime=null
+ document.body.classList.remove('journey');ui('journey').hidden=true
+ if(period!==selectedPeriod)choosePeriod(period)
+ ;({pivotX,pivotZ,bearing,tilt,navRange,heightBias}=view);placeEye();showMode()
+}
+function stepJourney(){
+ const j=journey,now=performance.now()
+ if(!j.on)return
+ // A slow frame, such as a new year being built, must not skip a part of the walk.
+ j.t=min(j.length,j.t+min(60,now-j.clock)/1000);j.clock=now
+ const s=Walks.state(World,j.id,j.t)
+ if(s.year!==j.year){
+  j.year=s.year
+  const index=periods.findLastIndex(p=>s.year?p.year&&p.year<=s.year&&!p.extra:!p.year)
+  if(index!==selectedPeriod)choosePeriod(index)
+  ui('journeyYear').textContent=s.year||'Сьогодні'
+  j.clock=performance.now()
+ }
+ sceneTime=s.time
+ if(j.caption!==s.caption)ui('journeyText').textContent=j.caption=s.caption
+ ui('journeyBar').style.transform='scaleX('+(j.t/j.length)+')'
+ if(j.back&&j.back.k<1){
+  const b=j.back;b.k=min(1,b.k+1/50)
+  const u=b.k*b.k*(3-2*b.k),turn=Math.atan2(sin(s.bearing-b.bearing),cos(s.bearing-b.bearing))
+  s.bearing=b.bearing+turn*u
+  for(const key of ['x','z','tilt','range'])s[key]=b[key]+(s[key]-b[key])*u
+ }
+ pivotX=hx+s.x;pivotZ=hz+s.z;bearing=s.bearing;tilt=s.tilt;navRange=s.range;heightBias=0
+ placeEye()
+ if(j.t>=j.length)runJourney(false)
+}
+journeyPlay.onclick=()=>runJourney(!journey?.on)
+ui('journeyEnd').onclick=endJourney
+// Touching the map stops the walk, so one may look around and then go on.
+for(const event of ['pointerdown','wheel'])view.addEventListener(event,()=>{if(journey?.on)runJourney(false)},{capture:true,passive:true})
+ui('walksOpen').onclick=()=>{
+ openModes(false)
+ ui('walkMenu').replaceChildren(...Walks.list(World).map(w=>{
+  const b=document.createElement('button')
+  b.type='button';b.setAttribute('role','menuitem');b.textContent=w.name
+  b.onclick=()=>{ui('walkMenu').hidden=true;startJourney(w.id)}
+  return b
+ }))
+ ui('walkMenu').hidden=false;ui('walkMenu').firstChild?.focus()
+}
+// People who move within a day. They are seen only while the clock runs inside that day.
+let peopleMesh=null
+function drawPeople(){
+ if(sceneTime===null)return
+ const v=[],add=(a,b,w,d,col)=>PeriodLand.timber(v,a,b,w/2,d/2,col) // timber takes half-widths
+ for(const o of World.at(sceneTime,'people')){
+  if(!o.at)continue
+  const step=1e-7,before=World.where(o.id,sceneTime-step)||o.at,after=World.where(o.id,sceneTime+step)||o.at
+  const n=hypot(after[0]-before[0],after[1]-before[1])||1,dx=(after[0]-before[0])/n,dz=(after[1]-before[1])/n
+  const hands=[]
+  for(let i=0;i<o.count;i++){
+   const side=i===1?.7:0,x=o.at[0]-dx*i*7-dz*side,z=o.at[1]-dz*i*7+dx*side,y=height(hx+x,hz+z)
+   const at=(u,w,h)=>[x+dx*u-dz*w,y+h,z+dz*u+dx*w],swing=journey?.on?.3*sin(journey.t*7+i*2):.12
+   const coat=[[.23,.25,.3],[.33,.27,.2],[.28,.22,.18]][i%3],skin=[.72,.55,.43],dark=[.13,.11,.1]
+   for(const s of [-1,1]){
+    add(at(0,s*.11,.88),at(s*swing,s*.12,0),.15,.17,dark)
+    add(at(0,s*.27,1.42),at(-s*swing*.8,s*.31,.88),.11,.12,coat)
+   }
+   add(at(0,0,.78),at(0,0,1.5),.44,.27,coat)
+   add(at(0,0,1.5),at(0,0,1.76),.2,.21,skin)
+   add(at(0,0,1.72),at(0,0,1.76),.46,.46,dark);add(at(0,0,1.76),at(0,0,1.88),.25,.26,dark)
+   if(i===0)add(at(.35,.34,0),at(.3,.34,2.5),.07,.07,[.75,.7,.6])
+   hands.push(at(0,.33,.9))
+  }
+  for(let i=1;i<hands.length;i++)add(hands[i-1],hands[i],.04,.04,[.3,.29,.27])
+ }
+ if(peopleMesh)freeBuffer(peopleMesh)
+ peopleMesh=v.length?buf(v):null
+ if(peopleMesh){bind(peopleMesh);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,v.length/7)}
+}
+
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
  if(stoneDialog.open||!sceneShown&&(aerial||houseView()||window.location.hash==='#building-church'||window.location.hash==='#grp'))return
  if(walk?.car)return
  if(strolling){stepOnFoot();return}
+ if(journey){stepJourney();return}
  const now=performance.now()
  if(sceneShown && (document.body.classList.contains('explore')||matchMedia('(prefers-reduced-motion: reduce)').matches))return
  flightTime+=min(60,now-flightClock)/1000

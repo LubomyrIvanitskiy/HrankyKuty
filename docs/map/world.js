@@ -1,6 +1,8 @@
 // The whole village as objects in time. history/world.json is the original, one format for
 // a house, a tree, a pond, a bridge and a road:
 //   {"id","parent","type","life":[{from,to,v,src}], ...properties}
+// A step may also change smoothly: "till" is the value at its end, "along" is a line walked from
+// its start to its end. Years may be fractions, so 1787.5 is the middle of 1787.
 // A property is a constant or steps by year. from is inclusive, to is exclusive, null = still valid.
 // No step = unknown, v false in "life" = known absence. "parent" alone says what a thing belongs to.
 // Nothing outlives its parent, and an object without "life" lives as long as its parent.
@@ -11,6 +13,20 @@ globalThis.TimeWorld=(()=>{
  const end=s=>s.to??Infinity
  const isTrack=v=>Array.isArray(v)&&v.length>0&&v[0]?.from!==undefined
  const step=(track,year)=>{for(const s of track)if(s.from<=year&&year<end(s))return s}
+ const mix=(a,b,u)=>Array.isArray(a)?a.map((v,i)=>mix(v,b[i],u)):a+(b-a)*u
+ function pointAlong(line,u){
+  const marks=[0]
+  for(let i=1;i<line.length;i++)marks.push(marks[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]))
+  const d=Math.max(0,Math.min(1,u))*marks.at(-1)
+  let i=1
+  while(i<line.length-1&&marks[i]<d)i++
+  return mix(line[i-1],line[i],(d-marks[i-1])/(marks[i]-marks[i-1]||1))
+ }
+ // The value of a step in this moment.
+ function read(s,year){
+  if(s.along)return pointAlong(s.along,(year-s.from)/(s.to-s.from))
+  return s.till===undefined?s.v:mix(s.v,s.till,(year-s.from)/(s.to-s.from))
+ }
  const same=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b)
  // The map calls the present day "year 0".
  const when=year=>year||9999
@@ -85,7 +101,7 @@ globalThis.TimeWorld=(()=>{
   function value(o,year){
    const out={...o}
    if(o.life){const s=step(o.life,year);if(s?.carried)out.carried=true}
-   tracks(o,(key,track)=>{if(key==='life')delete out.life;else{const s=step(track,year);if(s)out[key]=s.v;else delete out[key]}})
+   tracks(o,(key,track)=>{if(key==='life')delete out.life;else{const s=step(track,year);if(s)out[key]=read(s,year);else delete out[key]}})
    return out
   }
   function* all(type,from){
@@ -93,10 +109,25 @@ globalThis.TimeWorld=(()=>{
    for(const s of sets)if(from?s.set.id===from:!type||s.set.type===type)for(let i=0;i<s.count;i++){const o=s.make(i);yield guest.has(o.id)?get(o.id):o}
    if(!from)for(const [id,o] of guest)if((!type||o.type===type)&&!sets.some(s=>s.find(id)))yield o
   }
+  // Types with something that moves inside a step cannot share one answer between two borders.
+  const moving=new Set()
+  function note(o){tracks(o,(_,t)=>{if(t.some(s=>s.along||s.till!==undefined))moving.add(o.type)})}
+  for(const o of single.values())note(o)
+  for(const g of guests)g.objects.forEach(note)
+  // Where any object is in this moment: a house, a tree, a pond or a walking person.
+  function where(id,year){
+   const o=get(id)
+   if(!o)return
+   const v=value(o,when(year))
+   if(v.at)return v.at
+   if(v.x!==undefined)return [v.x,v.z]
+   const line=v.shape||v.line
+   if(line)return [0,1].map(k=>(Math.min(...line.map(p=>p[k]))+Math.max(...line.map(p=>p[k])))/2)
+  }
   // Everything of one type that stands in this year, with the values of this year.
   // from: the id of one set, when only its rows are needed.
   function at(year,type,from){
-   const key=slot(year)+':'+type+':'+from
+   const key=(moving.has(type)?when(year):slot(year))+':'+type+':'+from
    if(!cache.has(key)){
     const y=when(year),list=[]
     for(const o of all(type,from))if(lives(o,y)===true)list.push(value(o,y))
@@ -137,7 +168,7 @@ globalThis.TimeWorld=(()=>{
   function set(id,values,{from,to=null,src}){
    const old=get(id)
    if(!old)throw Error('Немає об’єкта '+id)
-   if(!Number.isInteger(from)||to!==null&&(!Number.isInteger(to)||to<=from)||!doc.sources[src])throw Error(id+': перевірте роки й джерело')
+   if(!Number.isFinite(from)||to!==null&&(!Number.isFinite(to)||to<=from)||!doc.sources[src])throw Error(id+': перевірте роки й джерело')
    const next={}
    for(const [key,v] of Object.entries(values)){
     if(fixed.has(key))throw Error(id+': '+key+' не залежить від року')
@@ -209,7 +240,7 @@ globalThis.TimeWorld=(()=>{
     tracks(o,(key,track)=>{
      let last=-Infinity
      for(const s of track){
-      if(!Number.isInteger(s.from)||s.to!==null&&!Number.isInteger(s.to)||s.from>=end(s))fail(key+': перевірте роки')
+      if(!Number.isFinite(s.from)||s.to!==null&&!Number.isFinite(s.to)||s.from>=end(s)||s.to===null&&(s.along||s.till!==undefined))fail(key+': перевірте роки')
       if(s.from<last)fail(key+': проміжки перекриваються')
       if(!doc.sources[s.src])fail(key+': немає джерела '+s.src)
       last=end(s)
@@ -218,9 +249,9 @@ globalThis.TimeWorld=(()=>{
    }
    return api
   }
-  const api={doc,all,on,at,get,tree,gone,never,set,changed,rows,slot,check,
+  const api={doc,all,on,at,where,get,tree,gone,never,set,changed,rows,slot,check,
    file:(id,read)=>{files={...files,[id]:read};cache.clear()},
-   mount:house=>{for(const o of house.objects)guest.set(o.id,o.parent===undefined?{parent:'village',...o}:o);guests=[...guests,house];cache.clear();alive.clear();borders=null}}
+   mount:house=>{house.objects.forEach(note);for(const o of house.objects)guest.set(o.id,o.parent===undefined?{parent:'village',...o}:o);guests=[...guests,house];cache.clear();alive.clear();borders=null}}
   return api
  }
  return {open}
