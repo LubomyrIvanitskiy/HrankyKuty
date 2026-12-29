@@ -1723,19 +1723,19 @@ let raisedRoad=true
 // Shkilna, triangle to lower junction. Estimated from the resident's profile.
 // Metre corrections every 10 m along the street, relative to the old school.
 // A short cubic interpolation keeps grades continuous across sample boundaries.
-const schoolLift=[0,0,0,-.12,-.23,-.28,-.24,-.1,.1,.32,.55,.84,1.08,1.37,1.7,2.14,2.52,2.89,2.8,2.63,2.38,2.01,1.66,1.16,.63,-.12,-.88,-1.39,-1.44,-1.04,-.53,-.05,.24,.35,.3,.08,0,0]
+// A gentle climb above the school, then the steeper run from its uphill corner.
+// Blend into the existing survey corrections at both ends of the street.
+const schoolLift=[0,0,0,-.12,-.23,-.28,-.24,-.12,-.13,-.16,-.11,-.11,-.03,-.09,0,-.22,-.45,-.78,-.92,-.81,-.66,-.50,-.11,.06,.19,-.12,-.88,-1.39,-1.44,-1.04,-.53,-.05,.24,.35,.3,.08,0,0]
 function schoolGrade(x,z){
  const u=x+144,v=z+152,t=15+(.6*u+.8*v)*.1
  if(t<1||t>=schoolLift.length-2)return 0
  const i=floor(t),k=t-i,a=schoolLift[i-1],b=schoolLift[i],c=schoolLift[i+1],d=schoolLift[i+2]
  const lift=b+.5*k*(c-a+k*(2*a-5*b+4*c-d+k*(3*(b-c)+d-a)))
  const side=.8*u-.6*v+max(0,10-t)*2.5-max(0,t-31)*.95
- // The plateau breaks beside the old school (house 805). Round the lip
- // over four metres, then blend back into the estimated lower approach.
+ // Round the transition at the old school's uphill corner, about 6 m before the sled.
  const s=10*(t-15)
- const ramp=d=>d<=-2?0:d>=2?d:(d+2)**2/8
- const lip=smooth((s+10)/16)*.23-.112*(ramp(s-6)-ramp(s-21))
- return (lift+lip*smooth((98-s)/74))*smooth((66-abs(side))/49)
+ const shoulder=.085*smooth((s+12)/6)*smooth(-s/6)
+ return (lift+shoulder)*smooth((66-abs(side))/49)
 }
 // The relief with what people dug and heaped in the shown year.
 function height(x,z,uncut=false){
