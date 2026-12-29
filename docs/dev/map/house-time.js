@@ -9,12 +9,21 @@ globalThis.HouseTime=(()=>{
   const period=m?Number(m[1]):null
   let anchor=m?m[2]:String(+key+1)
   if(m&&satellite.has(anchor.split('-')[0]))anchor='sat-'+anchor.split('-')[1]
+  // The dated review path uses the visible house number. Keep its
+  // storage address intact while sharing the modern building identity.
+  if(m&&/^dev[1-9]\d*$/.test(anchor))anchor=anchor.slice(3)
   const buildingId='b'+anchor
   return {buildingId,yardId:'y'+anchor,period,versionId:buildingId+'@'+(period??'now')}
  }
  function read(key,plan){
-  const base=identity(key),a=plan?.timeline
+  const base=identity(key)
+  let a=plan?.timeline
   if(!a)return base
+  if(/^past-\d{4}-dev[1-9]\d*$/.test(key)&&a.versionId==='bdev'+base.versionId.slice(1)){
+   a={...a,versionId:base.versionId}
+   if(a.buildingId==='bdev'+base.buildingId.slice(1))a.buildingId=base.buildingId
+   if(a.yardId==='ydev'+base.yardId.slice(1))a.yardId=base.yardId
+  }
   const fail=s=>{throw Error(s)}
   if(a.versionId!==base.versionId||a.period!==base.period)fail('Версія належить іншій хаті або року')
   for(const [k,p] of [['buildingId','b'],['yardId','y']]){

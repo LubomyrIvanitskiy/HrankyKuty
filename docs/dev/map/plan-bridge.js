@@ -28,12 +28,12 @@ globalThis.PlanBridge=(()=>{
   }
   return m
  }
- function show(title,original,model,save,house,details=[],dated=false){
+ function show(title,original,model,save,house,details=[],dated=false,revision=null){
   if(active)return
   const dlg=document.createElement('dialog'),app=document.createElement('iframe')
   dlg.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#fcf9ef'
   app.style.cssText='display:block;width:100%;height:100%;border:0'
-  app.title=title;app.src='../house-editor/?v=time4'
+  app.title=title;app.src='../house-editor/?v=time5'
   dlg.append(app)
   function done(){
    active=false;window.removeEventListener('message',receive);dlg.close();dlg.remove()
@@ -44,7 +44,24 @@ globalThis.PlanBridge=(()=>{
    if(saving||e.source!==app.contentWindow||e.origin!==location.origin)return
    const {type,data}=e.data||{}
    const reply=(type,data)=>e.source.postMessage({type,data},location.origin)
-   if(type==='ready'){reply('load',{title,original,model,house,details,dated});app.focus()}
+   if(type==='ready'){reply('load',{title,original,model,house,details,dated,revision:revision?.info});app.focus()}
+   if(revision&&type==='scopes'){
+    try{
+     HouseGeometry.validate(data.after)
+     HouseTime.read(house,data.after)
+     reply('choices',revision.preview(data.before,data.after))
+    }catch(err){reply('error',err.message)}
+    return
+   }
+   if(revision&&type==='commitScope'){
+    saving=true
+    try{
+     await revision.commit(data)
+     if(dated)reply('draftSaved')
+     else done()
+    }catch(err){reply('error',err.message)}finally{saving=false}
+    return
+   }
    if(type==='close')done()
    if(type==='save'||type==='saveDraft'||type==='reset'){
     try{

@@ -188,21 +188,30 @@ globalThis.BuildingHistory=(()=>{
   slope(P-.32,ridge,3.67,6.16);slope(D+.36,ridge,3.67,6.16)
   box(-.36,ridge-.09,6.12,W+.72,.18,.12,'#666665')
   facade('Південь · вхід і тераса',(x,y,z)=>[15-y,-x,z],()=>{
-   for(const x of [2.02,8.91])windowBay(x,-.045,1.14,2.14,3.08,3,false)
    door(7.68)
    balcony(6.85,5.05,.4,1.26)
    for(const x of [6.94,11.55])box(x,-1.2,-1,.25,.25,1.25,'#766e62')
    for(let i=0;i<3;i++)box(6.55-i*.31,-1.2,-.8,.31,1.2,1.07-i*.18,'#998f7d')
+   for(const [i,x] of [2.02,8.91].entries()){
+    part('Вікно',false,'893-window-'+[11, 12][i])
+    windowBay(x,-.045,1.14,2.14,3.08,3,false)
+   }
   })
   facade('Схід · вікна',(x,y,z)=>[x,-12.6+y,z],()=>{
-   for(const x of [7.29,11.85])windowBay(x,-.045,1.14,1.55,3.08,3,false)
    windowBay(ridgeX-.8,-.05,4.05,1.6,5.4,3,false)
+   for(const [i,x] of [7.29,11.85].entries()){
+    part('Вікно',false,'893-window-'+[4, 3][i])
+    windowBay(x,-.045,1.14,1.55,3.08,3,false)
+   }
   })
   facade('Захід · вікна й балкон мансарди',(x,y,z)=>[15-x,-y,z],()=>{
-   for(const x of [1.24,4.99,8.74,12.49])windowBay(x,-.045,1.14,1.27,3.08,3,false)
    door(westCentre-.54,3.72,1.92)
    balcony(westCentre-1.3,2.6,3.72,1.2)
    for(const x of [westCentre-1.2,westCentre+1.1])for(let i=0;i<7;i++)box(x,-.14*(i+1),3.03+i*.09,.1,.15,.18,wood)
+   for(const [i,x] of [1.24,4.99,8.74,12.49].entries()){
+    part('Вікно',false,'893-window-'+[10, 9, 8, 7][i])
+    windowBay(x,-.045,1.14,1.27,3.08,3,false)
+   }
   })
   part('Комин')
   box(3.57,4.97,5.41,.46,.52,1.35,brick)

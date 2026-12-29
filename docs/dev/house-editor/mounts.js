@@ -112,6 +112,7 @@ function placeOnSurface(hit){
   const p=src?Mounts.relocate(model,src,f):kind==='balcony'?Balconies.build(f):Mounts.build(f,h||Mounts.defaults(kind))
   placement=null
   if(operation==='move'&&src){
+   if(src.historyId)p.historyId=src.historyId
    model.parts[source.part]=p;usePart(source.part)
   }else{
    if(operation==='move'&&holes)holes.splice(source.hole,1)

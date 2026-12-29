@@ -68,7 +68,29 @@ function hint(){
  floor:'Кожен поверх має власний план',roof:'Перейдіть у 3D, щоб оглянути дах'
  })[mode]
 }
-let datedVersion=false
+let datedVersion=false,revision,checkingScope=false
+const scopePrompt=$('scopePrompt')
+function scopeBusy(busy){
+ checkingScope=busy
+ for(const k of ['correct','rebuild','scopeBack'])$(k).disabled=busy
+}
+function askScope(){
+ scopeBusy(true)
+ $('scopeHint').textContent='Звіряємо версії…'
+ $('rebuildHint').textContent=revision.label==='Сьогодні'?'Тільки сучасний зріз. Попередні роки збережуться.':'Від '+revision.label+' року до наступної зміни деталі.'
+ for(const k of ['correct','rebuild'])$(k).querySelector('b').textContent=''
+ scopePrompt.showModal()
+ send('scopes',{before:JSON.parse(saved),after:{...model,version:2}})
+}
+$('scopeBack').onclick=()=>scopePrompt.close()
+scopePrompt.oncancel=e=>{if(checkingScope)e.preventDefault()}
+for(const k of ['correct','rebuild'])$(k).onclick=()=>{
+ if(checkingScope)return
+ scopeBusy(true)
+ savingDraft=datedVersion
+ $('scopeHint').textContent='Зберігаємо вибрані зрізи…'
+ send('commitScope',k)
+}
 let reviewHouse,submitting=false
 function reviewMessage(msg){
  $('receipt').textContent=msg
@@ -97,7 +119,7 @@ function offerModel(local=false){
  if(!reviewHouse||submitting||placement)return
  afterSave=local
  const note=local?'Зміни збережено лише в цьому браузері. Редактор їх ще не бачить. ':''
- showReview('Запропонувати зміни до публікації?',note+'Версія за '+HouseTime.identity(reviewHouse).period+' рік. Редактор перевірить модель. Зміни з’являться на DEV для всіх лише після схвалення.',
+ showReview('Запропонувати зміни до публікації?',note+'Версія за '+HouseTime.identity(reviewHouse).period+' рік. На розгляд надійде лише цей зріз. Зміни з’являться на DEV для всіх лише після схвалення.',
   'Надіслати на розгляд',local?'Залишити лише в браузері':'Назад')
 }
 function dismissReview(){
@@ -191,8 +213,9 @@ timeBox.onchange=()=>{
  }catch(e){showTime();error(e.message)}
 }
 function load(data){
+ revision=data.revision
  datedVersion=!!data.dated
- $('reset').hidden=datedVersion
+ $('reset').hidden=datedVersion||!!revision?.hasActions
  reviewHouse=embedded&&data.original.exact?data.house:null
  if(datedVersion&&reviewHouse)modelAPI().then(api=>api.lastDecision(reviewHouse)).then(msg=>{
   if(msg&&!lastSent)reviewMessage(msg)
@@ -219,6 +242,14 @@ function restore(s){
  refresh(true)
 }
 function commit(before){
+ if(revision){
+  const seen=new Set()
+  for(const p of model.parts||[]){
+   if((!p.historyId&&!before.model.parts?.some(old=>old.kind===p.kind&&old.name===p.name))||
+      (p.historyId&&seen.has(p.historyId)))p.historyId=crypto.randomUUID()
+   if(p.historyId)seen.add(p.historyId)
+  }
+ }
  try{G.validate(model)}catch(e){restore(before);error(e.message);return}
  if(JSON.stringify(before.model)!==JSON.stringify(model)){
   past.push(before);if(past.length>(model.exact?8:60))past.shift();future=[]
@@ -244,6 +275,7 @@ $('save').onclick=()=>{
  try{
   if(!datedVersion&&reviewHouse&&($('life-validFrom').value==='')!==($('life-validTo').value===''))throw Error('Заповніть обидва роки або очистьте обидва поля.')
   G.validate(model)
+  if(revision&&JSON.stringify(model)!==saved)return askScope()
   if(datedVersion&&reviewHouse&&lastSent!==JSON.stringify(model)&&changedModel()){
    if(JSON.stringify(model)===saved)return offerModel(true)
    savingDraft=true
@@ -977,6 +1009,20 @@ if(embedded){
  window.addEventListener('message',e=>{
   if(e.origin!==location.origin||e.source!==parent)return
   if(e.data?.type==='load')load(e.data.data)
+  if(e.data?.type==='choices'&&scopePrompt.open){
+   scopeBusy(false)
+   $('scopeHint').textContent='Вибрано · '+revision.label+'. Нижче вказані зрізи, які зміняться.'
+   for(const k of ['correct','rebuild']){
+    const choice=e.data.data[k]
+    $(k).querySelector('b').textContent=choice.summary||choice.error
+    $(k).disabled=!!choice.error
+   }
+   return
+  }
+  if(scopePrompt.open){
+   if(e.data?.type==='cancel'){if(!checkingScope)scopePrompt.close();return}
+   if(['draftSaved','error'].includes(e.data?.type)){scopeBusy(false);scopePrompt.close()}
+  }
   if(e.data?.type==='cancel')return promptBox.open?dismissReview():closeApp()
   if(savingDraft&&['draftSaved','error'].includes(e.data?.type)){
    savingDraft=false
