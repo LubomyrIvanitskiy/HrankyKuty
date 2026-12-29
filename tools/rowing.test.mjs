@@ -56,3 +56,22 @@ test('both rider skins render in first and third person with finite vertices',()
   assert.equal(eyes.buffer,full.buffer)
  }
 })
+
+test('every panel under the planks joins the hull above water during roll and heave',()=>{
+ const [vertices,faces]=Craft.boat
+ const points=face=>face.slice(0,3).map(i=>vertices[i])
+ const panels=faces.filter(f=>f[3]===0xb76632).map(points).filter(p=>
+  p.every(([,y])=>y<200)&&p.some(([x])=>x<0)&&p.some(([x])=>x>0))
+ assert.equal(panels.length,16)
+ const seams=new Set(faces.filter(f=>f[3]===0x167678).flatMap(points).map(p=>p.join()))
+ for(const p of new Set(panels.flat())){
+  assert.ok(seams.has(p.join()),'unsealed side at '+p)
+  const [x,y,z]=p.map(v=>v/1000)
+  for(const spin of [-2,0,2]){
+   for(let i=0;i<1200;i++){
+    const d=y+Rowing.lift({spin,time:i/30},x,z)
+    assert.ok(d>.02,'lake reaches the sole at '+p)
+   }
+  }
+ }
+})

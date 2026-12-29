@@ -39,7 +39,7 @@ globalThis.SchoolSled=(()=>{
   }
   function spawn(){
    return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,yaw:0,rate:0,slip:0,air:0,
-    shake:0,clock:0,time:0,fall:0,done:'',peak:0,steer:0,kick:0,foot:-1,braking:0}
+    shake:0,clock:0,time:0,fall:0,done:'',peak:0,steer:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
   }
   function step(c,dt,input){
    if(c.done)return
@@ -47,19 +47,33 @@ globalThis.SchoolSled=(()=>{
    const steer=clip(input.steer||0,-1,1)
    c.steer+=(steer-c.steer)*(1-exp(-dt*7))
    c.braking+=((input.brake?1:0)-c.braking)*(1-exp(-dt*13))
-   // Alternate feet. Each stroke completes even on a short tap.
-   c.kick=max(0,c.kick-dt)
-   if(input.push&&cos(c.yaw)>.8&&!c.kick&&!c.air&&!c.fall&&!input.brake&&abs(c.steer)<.3&&c.v<7&&c.s<end-21){
-    c.kick=.54;c.foot*=-1
+   // Each leg has its own stroke. Holding through the plant quickens
+   // the sweep. Releasing early leaves a softer, slower push.
+   const ready=!c.air&&!c.fall&&!input.brake&&cos(c.yaw)>.8&&abs(c.steer)<.3&&c.s<end-21
+   let thrust=0,kickTorque=0
+   for(let i=0;i<2;i++){
+    const down=input.push||(i?input.rightFoot:input.leftFoot)
+    if(down&&ready&&!c.kicks[i]&&c.v<7){
+     c.kicks[i]=.54;c.effort[i]=.55
+    }
+    if(!c.kicks[i])continue
+    if(down)c.effort[i]=min(1,c.effort[i]+dt*3.5)
+    const pace=c.effort[i]
+    c.kicks[i]=max(0,c.kicks[i]-dt*(.46+.54*pace))
+    if(!ready)continue
+    const contact=sin(PI*clip((.44-c.kicks[i])/.26,0,1))
+    const force=6*contact*max(0,pace-c.v/7)
+    thrust+=force
+    // Longitudinal forces at opposite sides of the seat cancel in yaw.
+    kickTorque+=(i?-1:1)*force*1.28
    }
+   c.kick=max(...c.kicks)
    const old=pose(c.s,c.l,c.yaw)
    const friction=.024+(abs(c.l)>1.58?.045:0)
    const slope=atan2(h(c.s+1,c.l)-h(c.s-1,c.l),2)
    const grounded=!c.air
    if(grounded&&!c.fall){
     const planted=abs(c.steer)
-    // The boot pushes backwards during the contact portion of the stroke.
-    const thrust=!input.brake&&c.s<end-21?9*sin(PI*clip((.44-c.kick)/.26,0,1))*max(0,1-c.v/7):0
     const drag=9.81*friction*cos(slope)+.004*c.v*c.v+(input.brake?5.6:0)
     const cs=cos(c.yaw),sn=sin(c.yaw)
     // Resolve snow friction perpendicular to the runners. The available grip
@@ -73,7 +87,7 @@ globalThis.SchoolSled=(()=>{
     // track the fall line, with an unstable balance at 90 degrees.
     const delta=c.yaw-atan2(c.side,c.v)
     const torque=(1.9+.175*c.v*c.v)*c.steer*(.16+.84*planted)*clip(along/2,-.24,1)
-    c.rate+=dt*(torque-9*sin(2*delta)-(3.65+3*c.braking)*c.rate)
+    c.rate+=dt*(torque+kickTorque-9*sin(2*delta)-(3.65+3*c.braking)*c.rate)
    }
    c.yaw+=dt*c.rate
    c.slip=c.side*cos(c.yaw)-c.v*sin(c.yaw)
@@ -144,7 +158,7 @@ globalThis.SchoolSled=(()=>{
  // Solve a bent knee between hip and boot. Steering drags the inside boot,
  // braking lowers both feet, and a push sweeps one boot past the seat.
  function leg(c,k){
-  const phase=1-c.kick/.54,stroke=k===c.foot&&c.kick>0?min(1,phase*5.4,(1-phase)*3):0
+  const kick=c.kicks[k>0?1:0],phase=1-kick/.54,stroke=kick>0?min(1,phase*5.4,(1-phase)*3):0
   const turn=max(0,k*c.steer),plant=max(turn,c.braking,stroke)
   const ankle=[k*(.17+.22*plant+.12*turn),.245-.161*plant,
     .48-.45*turn-.17*c.braking*(1-turn)-stroke*(.11+.59*clip((phase-.18)/.49,0,1))*(1-turn)*(1-c.braking)]
@@ -251,7 +265,9 @@ globalThis.SchoolSled=(()=>{
    #sledUI [data-key]{height:60px;min-width:0;padding:0 12px;flex:1;font-size:15px}
    #sledUI div.controls{width:min(94vw,440px);gap:6px}
    #sledUI .controls .arrow{flex:.64;padding:0 5px;font-size:24px}
-   #sledUI .controls button[data-key=ArrowUp]{background:#92f0da;color:#092c37}
+   #sledUI .controls button:is([data-key=KeyZ],[data-key=KeyX]){position:absolute;bottom:68px;background:#92f0da;color:#092c37;width:37%;height:50px}
+   #sledUI [data-key=KeyZ]{left:0}
+   #sledUI [data-key=KeyX]{right:0}
    #sledUI .controls button:active{transform:scale(.91)}
    #sledUI .center{position:absolute;right:14px;top:calc(82px + env(safe-area-inset-top));font-size:14px}
    #sledUI>.bottom{left:12px;transform:none;bottom:calc(124px + env(safe-area-inset-bottom))}
@@ -261,7 +277,7 @@ globalThis.SchoolSled=(()=>{
   root.innerHTML=`<div class="bottom"><button class="primary">Сісти на санчата</button><output></output></div>
    <button aria-label="Сісти" class="hit"></button>
    <section hidden><div class="top"><output></output><button>Очима</button><button>Встати</button></div>
-   <div class="bottom controls"><button class="arrow" aria-label="Ліворуч" data-key="ArrowLeft">←</button><button data-key="ArrowUp">Розгін</button><button data-key="Space">Гальмо</button><button class="arrow" aria-label="Праворуч" data-key="ArrowRight">→</button></div>
+   <div class="bottom controls"><button class="arrow" aria-label="Ліворуч" data-key="ArrowLeft">←</button><button data-key="KeyZ">Ліва нога</button><button data-key="KeyX">Права нога</button><button data-key="Space">Гальмо</button><button class="arrow" aria-label="Праворуч" data-key="ArrowRight">→</button></div>
    <div class="bottom"><button class="primary">Ще раз</button></div><button class="center" hidden>За спину</button></section>`
   root.hidden=true
   document.head.append(style);document.body.append(root)
@@ -269,7 +285,7 @@ globalThis.SchoolSled=(()=>{
   const [bar,pad,replay,center]=ride.children,[status,mode,leave]=bar.children
   let m,c,last,track,body,moving,ready=false
   let eyes=false,look=null,yaw=0,pitch=.34,dirty=false
-  const keys=new Set(),top=path(0),clear=()=>{keys.clear();look=null}
+  const keys=new Set(),taps=new Set(),top=path(0),clear=()=>{keys.clear();taps.clear();look=null}
   center.onclick=()=>{yaw=0;pitch=eyes?.48:.34;center.hidden=true;dirty=true}
   mode.onclick=()=>{
    eyes=!eyes;mode.textContent=eyes?'Ззовні':'Очима'
@@ -305,14 +321,14 @@ globalThis.SchoolSled=(()=>{
   start.onclick=hit.onclick=replay.firstChild.onclick=begin
   leave.onclick=cancel
   for(const button of pad.children){
-   button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);keys.add(button.dataset.key)}
+   button.onpointerdown=e=>{button.setPointerCapture(e.pointerId);keys.add(button.dataset.key);taps.add(button.dataset.key)}
    button.onpointerup=button.onlostpointercapture=button.onpointercancel=()=>keys.delete(button.dataset.key)
   }
   window.addEventListener('blur',clear)
   document.addEventListener('visibilitychange',clear)
   window.addEventListener('keydown',e=>{
    if(!c&&!(ready&&e.code==='KeyE'))return
-   if(!['ArrowLeft','ArrowRight','Space','Escape','KeyE','KeyA','KeyD','KeyS','ArrowUp','KeyW'].includes(e.code))return
+   if(!['ArrowLeft','ArrowRight','Space','Escape','KeyE','KeyA','KeyD','KeyS','ArrowUp','KeyW','KeyZ','KeyX'].includes(e.code))return
    e.preventDefault();e.stopImmediatePropagation()
    if(e.repeat)return
    if(!c||c.done&&e.code==='KeyE')begin()
@@ -348,7 +364,8 @@ globalThis.SchoolSled=(()=>{
    const now=performance.now(),dt=(now-last)/1000
    last=now
    const has=k=>keys.has(k)
-   m.advance(c,dt,{steer:Number(has('ArrowRight')||has('KeyD'))-Number(has('ArrowLeft')||has('KeyA')),push:has('ArrowUp')||has('KeyW'),brake:has('Space')||has('KeyS')})
+   m.advance(c,dt,{steer:Number(has('ArrowRight')||has('KeyD'))-Number(has('ArrowLeft')||has('KeyA')),leftFoot:has('KeyZ')||taps.has('KeyZ'),rightFoot:has('KeyX')||taps.has('KeyX'),push:has('ArrowUp')||has('KeyW'),brake:has('Space')||has('KeyS')})
+   taps.clear()
    const p=path(c.s,c.l),shake=api.calm()||c.done?0:c.shake
    const a=p.a+yaw,r=3.6*cos(pitch),cx=p.x-r*sin(a),cz=p.z-r*cos(a)
    const target=c.y+.66,cy=max(api.ground(cx,cz)+.65,target+3.6*sin(pitch))

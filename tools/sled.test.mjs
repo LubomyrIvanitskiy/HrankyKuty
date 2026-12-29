@@ -48,13 +48,13 @@ test('late building refresh preserves walking and riding, changing year still ex
  assert.equal(scene.strolling,false)
 })
 
-test('pushes accelerate on snow and alternate legs, braking wins',()=>{
+test('paired kicks accelerate on snow and braking wins',()=>{
  const free=run.spawn(),pushed=run.spawn(),braked=run.spawn(),feet=new Set()
  for(let i=0;i<90;i++){
   run.advance(free,1/60)
   run.advance(pushed,1/60,{push:true})
   run.advance(braked,1/60,{push:true,brake:true})
-  if(pushed.kick)feet.add(pushed.foot)
+  pushed.kicks.forEach((phase,i)=>{if(phase)feet.add(i)})
  }
  assert.equal(feet.size,2)
  assert.ok(pushed.v>free.v+1)
@@ -93,4 +93,17 @@ test('speed and steering duration distinguish a correction, a skid and a spin',(
   const back=turn(9,1.6,k,hz)
   assert.ok(k*back.yaw>3&&Math.cos(back.yaw)<-.9&&back.v>2&&!back.done)
  }
+})
+test('independent kicks steer in opposite directions and paired kicks accelerate straight',()=>{
+ const flat=SchoolSled.course(()=>280)
+ function launch(left,right,n,speed=2.65){
+  const c=flat.spawn();c.v=speed
+  for(let i=0;i<24;i++)flat.advance(c,1/60,{leftFoot:left&&i<n,rightFoot:right&&i<n})
+  return c
+ }
+ const left=launch(true,false,22),right=launch(false,true,22),both=launch(true,true,22)
+ assert.ok(left.yaw>.05&&right.yaw<-.05)
+ assert.ok(Math.abs(both.yaw)<.01&&both.v>left.v)
+ assert.ok(launch(true,false,2).yaw<left.yaw)
+ assert.ok(launch(true,false,22,6).yaw<left.yaw)
 })

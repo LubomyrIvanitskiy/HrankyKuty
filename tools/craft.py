@@ -79,13 +79,15 @@ for k in [-1,1]:
         tube('seam',pts[1::2],.009,iron)
     tube('gunwale',[point(k,i,1) for i in range(len(stations))],.037,oak,8)
     for i in range(1,7):
-        tube('rib',[point(k,i,.3,.03),point(k,i,1,.03)],.024,cedar)
+        tube('rib',[point(k,i,.4,.03),point(k,i,1,.03)],.024,cedar)
     tube('lock',[(k*.75,.38,.13),(k*.75,.51,.13)],.031,iron)
 for i in range(len(stations)-1):
-    pts=[point(k,j,.32) for j,k in [(i,1),(i,-1),(i+1,-1),(i+1,1)]]
+    # Join the inner sole to the actual second strake seam. At .32 the
+    # underside intersected the water during roll and heave.
+    pts=[point(k,j,.4) for j,k in [(i,1),(i,-1),(i+1,-1),(i+1,1)]]
     mesh('sole',pts,[(0,1,2,3)],cedar)
 for j in range(-3,4):
-    box('floorboard',(j*.13,.076,-.1),(.121,.036,2.62-abs(j)*.24),oak if j%2 else 0xd48c47)
+    box('floorboard',(j*.13,.12,-.1),(.125,.036,2.62-abs(j)*.24),oak if j%2 else 0xd48c47)
 for z,w in [(-1.33,1.2),(.38,1.39),(1.23,.91)]:
     for dz in [-.087,.087]:
         box('thwart',(0,.307,z+dz),(w,.055,.163),oak)
