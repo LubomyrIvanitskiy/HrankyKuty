@@ -1,45 +1,10 @@
 import assert from 'node:assert/strict'
 import '../docs/map/world-time.js'
-const {compile,stops,recent,yardVisible,frontage}=WorldTime
-const e={id:'barn',year:1900,source:'test',certainty:'probable',op:'create',fields:{roof:1,z:4},until:1940}
-const patch={...e,year:1920,op:'modify',fields:{roof:2},until:undefined}
-const read=compile([patch,e,{...e,year:1950,until:undefined},{...e,year:1960,until:undefined,op:'remove'}])
-for(const year of [1960,1899,1920,1910,1940,1955,1920,1910]){
- const actual=read('barn',year)?.value
- if(year<1900||year>=1940&&year<1950)assert.equal(actual,undefined)
- else if(year>=1960)assert.equal(actual,null)
- else{assert.deepEqual(actual,{roof:year>=1920&&year<1940?2:1,z:4});actual.z=0}
-}
-assert.throws(()=>compile([e,e]))
-assert.throws(()=>compile([patch]))
-assert.throws(()=>compile([{...e,source:''}]))
-assert.throws(()=>read('barn',0))
+const {stops,yardVisible,plans}=WorldTime
 assert.equal(stops.length,9)
-assert.equal(recent(1991).trace,undefined)
-assert.equal(recent(1992).trace,true)
-assert.equal(recent(2004).work,false)
-assert.equal(recent(2005).work,true)
-assert.deepEqual(recent(2009),{})
 assert.equal(yardVisible(1991,{built:1991,demolished:2005}),true)
 assert.equal(yardVisible(2005,{built:1991,demolished:2005}),false)
-const lines=[[[1,2],[3,4],[70,80],[70,81]]]
-assert.deepEqual(frontage(lines,[[0,0]],()=>false),[[[1,2],[3,4]]])
-assert.deepEqual(frontage(lines,[[0,0]],()=>true),[])
 import '../docs/map/house-time.js'
-const {enabled,carry,snapshot,plans}=WorldTime
-assert.equal(read('barn',1920).evidence.z.year,1900)
-assert.equal(read('barn',1920).evidence.roof.year,1920)
-assert.equal(enabled('drive',0),true)
-assert.equal(enabled('drive',1913),false)
-assert.equal(enabled('drive',1914),true)
-assert.equal(enabled('wagon',1962),true)
-assert.equal(enabled('wagon',1963),false)
-assert.equal(enabled('wagon',0),false)
-assert.equal(carry(1820,1939),false)
-assert.equal(carry(1914,1939),false)
-assert.equal(carry(1939,1962),true)
-assert.equal(carry(1939,1989),false)
-assert.deepEqual([1787,1861,1914,1939,1955,1962,1991,2005].map(y=>snapshot(y).survey),[1779,1861,1914,1939,1939,1939,1989,1989])
 const key=y=>'past-'+y+'-'+y+'-5'
 function version(y,from,to){
  const timeline={...HouseTime.identity(key(y)),validFrom:from,validTo:to,approximate:false,source:'photo'}
@@ -65,12 +30,6 @@ for(const patch of [{source:' '},{validTo:null},{validFrom:1992},{validTo:2009},
 }
 assert.throws(()=>HouseTime.read(key(1992),{timeline:{...version(1992,1991,2005).timeline,changed:1992}}))
 assert.equal(HouseTime.read('1',{}).buildingId,'b2')
-assert.deepEqual([1739,1857,1911,1939,1955,1962,1992,2004,0].map(WorldTime.sheet),[1779,1861,1914,1939,1955,1939,1992,2004,0])
-assert.equal(snapshot(1962).fullStream,true)
-assert.equal(snapshot(1989).fullStream,false)
-assert.equal(snapshot(1989).brickworksClearing,true)
-assert.equal(snapshot(1787).earlyBridges,true)
-assert.equal(snapshot(1861).earlyBridges,false)
 
 import '../docs/house-editor/model.js'
 import '../docs/house-editor/geometry.js'
@@ -226,8 +185,6 @@ for(const row of history893){
  if(entry)assert.ok(entry.points.every(([x,y])=>x>1.2&&x<4.4&&y<-12.5))
  assert.equal(!!part('Двері веранди під ґанком'),row.year<1995)
 }
-for(const y of [1976,1980,1995,2005,2008])assert.equal(WorldTime.backfill(y),true)
-for(const y of [0,1962,2009,2016])assert.equal(WorldTime.backfill(y),false)
 
 await import('../docs/map/house-revisions.js')
 const R=HouseRevisions

@@ -142,12 +142,11 @@ globalThis.TimeProps=(()=>{
  }
 
  // ---- Geometry. Metres: x along a wall, y into the house, z up from the floor.
- const W=10.6,D=9.5
- const walls={
-  north:()=>(x,y,z)=>[1.2+13.8*y/D,12.6*(x/W-1),z+.43],
-  south:()=>(x,y,z)=>[15-y,-x,z+.43],
-  east:(offset=-12.6)=>(x,y,z)=>[x,offset+y,z+.43],
-  west:()=>(x,y,z)=>[15-x,-y,z+.43]
+ // The house itself says where its walls are: "walls":{"north":[start,along,inward]}, all [x,y]
+ // in the plan, one metre along the wall and one metre inside. "base" is the floor above ground.
+ const wall=(house,name='north',offset)=>{
+  const [[x0,y0],[ax,ay],[bx,by]]=house.walls[name],start=offset??y0
+  return (x,y,z)=>[x0+x*ax+y*bx,start+x*ay+y*by,z+house.base]
  }
  const trim='#eee4cc',wood='#775541'
  function pen(tri,pt,wall,part){
@@ -259,7 +258,7 @@ globalThis.TimeProps=(()=>{
    const tri=HouseGeometry.builder(part)
    for(const o of group){
     if(o.type==='slope')part.roof=true
-    draw[o.type](pen(tri,walls[o.wall||'north'](o.offset),house.color,part),o,house)
+    draw[o.type](pen(tri,wall(house,o.wall,o.offset),house.color,part),o,house)
    }
    return part
   }
@@ -270,7 +269,7 @@ globalThis.TimeProps=(()=>{
    const {objects}=stateAt(year),house=objects.find(o=>o.id===doc.id)
    let result
    if(house?.whole){
-    result=HouseModel.create(house.outline.map(([x,y])=>walls.north()(x,y,0).slice(0,2)))
+    result=HouseModel.create(house.outline.map(([x,y])=>wall(house)(x,y,0).slice(0,2)))
     Object.assign(result,{exact:true,noAutoEaves:true,parts:[],color:house.color,roof:house.roof,rise:house.rise})
     result.floors[0].height=house.height
     const groups=new Map()
@@ -281,7 +280,7 @@ globalThis.TimeProps=(()=>{
      groups.get(o.part).push(o)
     }
     for(const group of groups.values()){
-     const key=JSON.stringify([house.color,house.roof,group])
+     const key=JSON.stringify([house.color,house.roof,house.walls,group])
      if(!parts.has(key))parts.set(key,build(group,house))
      result.parts.push(parts.get(key))
     }
