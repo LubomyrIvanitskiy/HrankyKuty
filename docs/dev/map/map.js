@@ -1512,7 +1512,12 @@ function schoolGrade(x,z){
  const i=floor(t),k=t-i,a=schoolLift[i-1],b=schoolLift[i],c=schoolLift[i+1],d=schoolLift[i+2]
  const lift=b+.5*k*(c-a+k*(2*a-5*b+4*c-d+k*(3*(b-c)+d-a)))
  const side=.8*u-.6*v+max(0,10-t)*2.5-max(0,t-31)*.95
- return lift*smooth((66-abs(side))/49)
+ // The plateau breaks beside the old school (house 805). Round the lip
+ // over four metres, then blend back into the estimated lower approach.
+ const s=10*(t-15)
+ const ramp=d=>d<=-2?0:d>=2?d:(d+2)**2/8
+ const lip=smooth((s+10)/16)*.23-.112*(ramp(s-6)-ramp(s-21))
+ return (lift+lip*smooth((98-s)/74))*smooth((66-abs(side))/49)
 }
 function height(x,z,uncut=false){
  const dx=x-.164*mx,dz=z-.972*mz
