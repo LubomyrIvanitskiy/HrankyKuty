@@ -9,9 +9,10 @@ globalThis.YardForms=(()=>{
   flowers:{name:'Квіти',group:'garden',type:'plant',height:.5,width:1.6,sizes:[size('width','Ширина',.5,8),size('height','Висота',.2,1.6)]},
   bed:{name:'Грядка',group:'garden',type:'plant',height:.35,width:5,depth:1.6,turn:0,sizes:[size('width','Довжина',1,20,.5),size('depth','Ширина',.8,8,.4),turn]},
   bench:{name:'Лавка',group:'build',type:'thing',height:.9,width:1.8,turn:0,sizes:[size('width','Довжина',.8,5),turn]},
-  ramp:{name:'Трамплін',group:'build',type:'thing',height:1,width:5,turn:0,sizes:[size('height','Висота',.3,3),size('width','Довжина',2,14,.5),turn]}
+  ramp:{name:'Трамплін',group:'build',type:'thing',height:1,width:5,turn:0,sizes:[size('height','Висота',.3,3),size('width','Довжина',2,14,.5),turn]},
+  fire:{name:'Ватра',group:'build',type:'thing',height:.9,width:1.4,sizes:[size('height','Висота',.4,3),size('width','Ширина',.8,4)]}
  }
- const order=['bush','flowers','bed','bench','ramp']
+ const order=['bush','flowers','bed','bench','ramp','fire']
  const noise=(i,seed)=>{const n=sin(i*127.1+seed*311.7+7.3)*43758.5453;return n-floor(n)}
  function cluster(v,x,y,z,r,light,tone){
   for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])v.push(x,y,z,s,t,light+4*tone,-10-r)
@@ -85,6 +86,19 @@ globalThis.YardForms=(()=>{
    const legs=W>3?[-L+.2,0,L-.2]:[-L+.2,L-.2]
    for(const u of legs){
     beam([u,.18,-.06],[u,.18,.45],.03,.03,dark);beam([u,-.21,-.06],[u,-.33,.9],.03,.03,dark);beam([u,-.24,.4],[u,.2,.4],.025,.03,dark)
+   }
+  }else if(species==='fire'){
+   // Stones around, ash inside, split logs leaning together. No flame here: see VillageFires in map.js.
+   const R=W/2,n=max(8,round(R*11)),bark=[.2,.14,.1],coal=[.075,.06,.055]
+   for(let i=0;i<14;i++){const a=i*PI/7,b=a+PI/7;v.push(...P(0,0,.05),...coal,1,...P(R*.86*cos(a),R*.86*sin(a),.03),.2,.18,.165,1,...P(R*.86*cos(b),R*.86*sin(b),.03),.2,.18,.165,1)}
+   for(let i=0;i<n;i++){
+    const a=i*2*PI/n+.2*noise(i,seed),q=noise(i+9,seed),k=.75+.5*q,r=.1+.05*q
+    beam([R*cos(a)-r*sin(a),R*sin(a)+r*cos(a),.05],[R*cos(a)+r*sin(a),R*sin(a)-r*cos(a),.05+.04*q],r*.8,r*.8,[.43*k,.42*k,.4*k])
+   }
+   const logs=7,tall=H/1.05
+   for(let i=0;i<logs;i++){
+    const a=i*2*PI/logs+.5*noise(i+20,seed),t=.06+.025*noise(i+30,seed),c=i%3?bark:coal
+    beam([R*.72*cos(a),R*.72*sin(a),0],[-.06*cos(a),-.06*sin(a),tall*(.85+.2*noise(i+40,seed))],t,t,c)
    }
   }else if(species==='ramp'){
    const L=W/2,n=max(8,round(W/.32)),back=H/1.6,wood=[.62,.44,.26],dark=[.36,.25,.15]

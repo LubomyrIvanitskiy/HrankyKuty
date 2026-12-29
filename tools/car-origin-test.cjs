@@ -9,7 +9,7 @@ const explore=()=>{},clearPad=explore,openClimate=explore,stopStreet=explore
 const startCar=(...args)=>request=args,startWagon=startCar
 const mount=eval('(()=>{'+part('function mapOrigin()', 'function streetName(')+part('function mount(wagon)',"ui('carExit').onclick")+';return mount})()')
 mount(false)
-assert.deepEqual(request,[3,12,.2,false])
+assert.deepEqual(request,[3,12,.2,true])
 const flat=()=>0
 const roads=[[6,[[240,-400],[240,400]]],[4,[[0,-400],[0,400]]],[1,[[3,-50],[3,50]]]]
 const motor=VillageMotor.create({roads,terrain:flat,roadHeight:flat,footprints:[]})
@@ -33,4 +33,4 @@ mount(false)
 assert.deepEqual(request,[3,12,bearing,true])
 assert(motor.place(...request.slice(0,3)))
 assert.deepEqual([c.x,c.z,c.a],[3,12,bearing])
-console.log('Vertical camera projection, road choice, clearance, heading, wagon and walking OK')
+console.log('Car under the camera, road choice, clearance, heading, wagon and walking OK')

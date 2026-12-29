@@ -183,9 +183,9 @@ return {sites,init,number,matches,key,jump,hint,route:route(),fields,nameOf,show
 
 // Every house, tree, stream, road, bridge and landmark with its years: history/world.json.
 let World=null
-let readyLeaves=null,treeEdits=new Map(),treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],soils=[],soilKey='',brush=null
+let readyLeaves=null,treeEdits=new Map(),treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],soils=[],soilKey='',brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
-const FLAT=new Set(['flowers','bed','bench','ramp','soil'])
+const FLAT=new Set(['flowers','bed','bench','ramp','fire','soil'])
 // The surveyed sheet that shows this year. World knows its window.
 Huts.sheet=y=>World.at(y,'survey')[0]
 Huts.satellite=y=>!!Huts.sheet(y)?.satellite
@@ -7649,7 +7649,7 @@ function blockedSite(x,z){
  return lakeEdge(x,z)<.1||land?.water?.some(p=>withinRing(p,x,z))
 }
 function relocate(motor,x,z,heading){
- if(!motor.place(x,z,heading,motor.wet||blockedSite))return false
+ if(!motor.place(x,z,heading,motor.wet||blockedSite,1.35))return false
  return hypot(motor.car.x-x,motor.car.z-z)>.01?'Поруч · точка зайнята':'Готово'
 }
 ui('go').onclick=()=>{
@@ -8122,7 +8122,7 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
    houseTip('Не вдалося завантажити салон. Спробуйте ще раз.')
    return
   }finally{cabinLoad=false}
-  if((strolling&&!here)||selectedSite||!periodBox.hidden)return
+  if(selectedSite||!periodBox.hidden)return
  }
  if(!village||dates[slot()]!==year)return
  const scene=year?oldRoads(year):null
@@ -8140,7 +8140,8 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
   terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)})
  if(scene)motor.wet=scene.wet
- const result=here?relocate(motor,x,z,heading):motor.spawn(x,z,heading,motor.wet||blockedSite)
+ // The car stands where the person is. Only a place where it cannot stand sends it to a road.
+ const result=here&&relocate(motor,x,z,heading)||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
  if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
  if(strolling)leaveStreet()
  walk={car:true,motor,scene,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
@@ -8374,7 +8375,7 @@ function mount(wagon){
  explore();openClimate(false);clearPad()
  if(!periodBox.hidden)togglePeriod()
  if(wagon)startWagon(x,z,heading)
- else startCar(x,z,heading,!fromAbove)
+ else startCar(x,z,heading,true)
 }
 ui('carExit').onclick=leaveWalk
 // The mode button shows how we move now. Its menu offers what this year allows.
@@ -11524,13 +11525,14 @@ function prepareOwnTrees(){
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
  const v=[]
- ramps=[]
+ ramps=[];fires=[]
  for(const o of ownTrees(year)){
   const [x,z]=o.at,y=surface(hx+x,hz+z),seed=hash(floor(x*7),floor(z*7))
   if(o.species==='soil')continue
   if(YardForms.kinds[o.species]){
    YardForms.build(v,o,{ground:(a,b)=>surface(hx+a,hz+b),timber:PeriodLand.timber,seed,leafless})
    if(o.species==='ramp')ramps.push(o)
+   if(o.species==='fire')fires.push(o)
    continue
   }
   if(o.species)askTrees()
@@ -11555,6 +11557,9 @@ function rampLift(x,z){
  return h
 }
 globalThis.VillageRamps={lift:rampLift,get revision(){return ownKey}}
+// The woodpiles of the shown year. The flame is drawn by whoever needs it:
+// [{id,at:[x,y,z],height,width}], y is the height of the ground there.
+globalThis.VillageFires={get revision(){return ownKey},list:()=>fires.map(o=>({id:o.id,at:[o.at[0],surface(hx+o.at[0],hz+o.at[1]),o.at[1]],height:o.height,width:o.width}))}
 function drawOwnTrees(){
  prepareOwnTrees()
  if(!ownMesh)return
@@ -11614,7 +11619,7 @@ const soilSizes=[{key:'reach',label:'Ширина',low:4,high:50,step:1},{key:'p
 const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]||soilTools[id]||{height:1,width:4}
 const groupOf=id=>id==='soil'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
-const thingLeaf={dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
+const thingLeaf={fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
 for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)]){
  const b=document.createElement('button')
  b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
