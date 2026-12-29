@@ -4,12 +4,12 @@ import '../docs/house-editor/model.js'
 import '../docs/house-editor/geometry.js'
 import '../docs/map/building-history.js'
 import '../docs/map/time-props.js'
-const doc=JSON.parse(readFileSync(new URL('../docs/map/history/b893.json',import.meta.url),'utf8'))
+const doc=JSON.parse(readFileSync(new URL('./fixtures/b893-from-code.json',import.meta.url),'utf8'))
 const h=TimeProps.open(doc)
 const plain=o=>JSON.parse(JSON.stringify(o))
 const get=(house,id,year)=>house.at(year).objects.find(o=>o.id===id)
 
-// The JSON must give exactly the model that revise893 draws today, point by point.
+// Reader check on a frozen copy: the first JSON must give exactly the model that revise893 draws.
 const stage=y=>y>=2016?'kitchen':y>=1995?'closed':y>=1992?'bath':'open'
 for(const year of [1980,1991,1992,1994,1995,2015,2016,2026]){
  const old=BuildingHistory.house893(stage(year))
@@ -81,4 +81,22 @@ assert.ok(moved.at(2000,'b893.porch').objects.some(o=>o.id==='b893.window-porch'
 assert.throws(()=>h.set('b893.roof',{parent:'b893.ridge'},{from:1980,src:'memory'}),/коло/)
 assert.throws(()=>h.set('b893.roof',{parent:'b893.attic'},{from:1980,src:'memory'}),/parent/)
 assert.throws(()=>h.at(1995,'b893.attic'))
-console.log('Time properties of №893: same model in every year, set, changed and gaps OK')
+// The published history: one set of base dimensions in every year.
+const live=TimeProps.open(JSON.parse(readFileSync(new URL('../docs/map/history/b893.json',import.meta.url),'utf8')))
+const years=[1980,1991,1992,1994,1995,2015,2016,2026]
+const top=y=>Math.max(...HouseGeometry.mesh(live.plan(y)).flatMap(f=>f.points.map(p=>p[2])))
+for(const y of years){
+ HouseGeometry.validate(live.plan(y))
+ assert.equal(top(y),top(1980),y)
+ for(const id of ['roof-south','chimney','ridge','walls'])assert.deepEqual({...get(live,'b893.'+id,y),cover:0},{...get(live,'b893.'+id,1980),cover:0},id+y)
+}
+// Only the north slope changes, and only with the kitchen: it becomes less steep.
+const pitch=y=>{const r=get(live,'b893.roof-north',y);return(r.high-r.low)/(r.top-r.eave)}
+assert.equal(pitch(2015),pitch(1980));assert.ok(pitch(2016)<pitch(1980))
+// The year of the new covering is unknown: it is reported, and the roof is still drawn.
+const gaps=live.at(1995).unknown
+assert.deepEqual(gaps.filter(k=>!k.endsWith('.cover')),[])
+assert.ok(gaps.includes('b893.roof-north.cover'))
+assert.deepEqual(live.at(1980).unknown,[])
+for(const y of years)assert.ok(get(live,'b893.roof-north',y).whole)
+console.log('Time properties of №893: same base in every year, set, changed and gaps OK')

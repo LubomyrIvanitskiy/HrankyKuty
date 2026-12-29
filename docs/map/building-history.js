@@ -290,11 +290,10 @@ globalThis.BuildingHistory=(()=>{
      parts.push(...row.plan.parts.filter(p=>!before.has(p.historyId)))
      const next={...parent,historyStage:row.stage,parts,floors:structuredClone(parent.floors)}
      const floor=next.floors[0],target=row.plan.floors[0]
-     const start=row.stage==='bath'?3:0
-     const drop=row.stage==='bath'?1:3
-     const add=row.stage==='bath'?3:1
-     for(const field of ['points','walls'])
-      floor[field].splice(start,drop,...structuredClone(target[field].slice(start,start+add)))
+     // Take the new outline, and keep every wall that stands on the same line as before.
+     const wallAt=new Map(floor.points.map((p,i)=>[JSON.stringify([p,floor.points[(i+1)%floor.points.length]]),floor.walls[i]]))
+     floor.points=structuredClone(target.points)
+     floor.walls=target.points.map((p,i)=>wallAt.get(JSON.stringify([p,target.points[(i+1)%target.points.length]]))||structuredClone(target.walls[i]))
      HouseGeometry.validate(next)
      return result=next
     }catch{

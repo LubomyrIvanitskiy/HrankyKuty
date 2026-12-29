@@ -11607,7 +11607,7 @@ async function choosePeriod(index,force=false){
 choosePeriod(periods.length-1)
 // ?timeprops=0 shows the older code-drawn №893 for comparison.
 if(new URLSearchParams(window.location.search).get('timeprops')!=='0')try{
- const doc=await window.fetch('history/b893.json?v=2').then(r=>{if(!r.ok)throw Error(r.status);return r.json()})
+ const doc=await window.fetch('history/b893.json?v=3').then(r=>{if(!r.ok)throw Error(r.status);return r.json()})
  BuildingHistory.useTimeProps(TimeProps.open(doc))
 }catch(e){console.warn('history/b893.json недоступний, №893 показано з коду',e)}
 await loadVersions()
