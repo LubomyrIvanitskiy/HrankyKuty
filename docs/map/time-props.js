@@ -150,7 +150,7 @@ globalThis.TimeProps=(()=>{
   west:()=>(x,y,z)=>[15-x,-y,z+.43]
  }
  const trim='#eee4cc',wood='#775541'
- function pen(tri,pt,wall){
+ function pen(tri,pt,wall,part){
   const face=(a,b,c,d,col)=>{tri([a,b,c],col);tri([a,c,d],col)}
   const paint=col=>col==='wall'?wall:col
   function box(x,y,z,w,b,h,col){
@@ -161,7 +161,7 @@ globalThis.TimeProps=(()=>{
    face(A,C,E,G,col);face(g,e,c,a,col)
   }
   const panel=(x,y,z,w,h,col)=>face(pt(x,y,z),pt(x+w,y,z),pt(x+w,y,z+h),pt(x,y,z+h),col)
-  return {tri,pt,face,box,panel,paint}
+  return {tri,pt,face,box,panel,paint,part}
  }
  const draw={
   solid({box,face,pt,paint},{boxes=[],faces=[]}){
@@ -220,11 +220,17 @@ globalThis.TimeProps=(()=>{
   gables({tri,pt},{eaves,sides,ridge,low,high,color}){
    for(const d of eaves)for(const u of sides)tri([pt(u,d,low),pt(u,ridge,high),pt(u,ridge,low)],color)
   },
-  slope({face,pt},{eave:a,top:b,low:h,high:k,left,right},house){
+  slope({face,pt,part},{eave:a,top:b,low:h,high:k,left,right,coat},house){
    const p=(u,t,off=0)=>pt(u,a+(b-a)*t,h+(k-h)*t+off)
+   const first=part.colors.length
    face(p(left,0),p(right,0),p(right,1),p(left,1),house.roof)
    face(p(left,0),p(right,0),p(right,0,-.12),p(left,0,-.12),'#6a645a')
    for(const u of [left,right])face(p(u,0),p(u,1),p(u,1,-.13),p(u,0,-.13),'#554e43')
+   // A finish draws its own waves and fades them with distance, so far roofs do not shimmer.
+   if(coat!=null){
+    for(const i of [0,1]){part.coats[first+i]=coat;part.paint[first+i]=house.roof}
+    return
+   }
    for(let u=left+.01;u<right-.04;u+=.145)
     face(p(u,0,.008),p(u+.045,0,.026),p(u+.045,1,.026),p(u,1,.008),'#a9aaa3')
    for(let i=1;i<=3;i++){
@@ -253,7 +259,7 @@ globalThis.TimeProps=(()=>{
    const tri=HouseGeometry.builder(part)
    for(const o of group){
     if(o.type==='slope')part.roof=true
-    draw[o.type](pen(tri,walls[o.wall||'north'](o.offset),house.color),o,house)
+    draw[o.type](pen(tri,walls[o.wall||'north'](o.offset),house.color,part),o,house)
    }
    return part
   }

@@ -202,7 +202,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=4"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=1"></script><script type="module" src="photo-request.js?v=6"></script><script defer src="family.js?v=family30"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time17"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=5"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="photo-request.js?v=6"></script><script defer src="family.js?v=card1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=card2"></script><link rel="stylesheet" href="houses.css?v=card1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -408,6 +408,12 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <dialog id="houseCard" aria-labelledby="cardName">
 <header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
 <main>
+<div id="houseYears"></div>
+<div id="churchAlbum" hidden></div><div id="publishedFamily"></div><div id="family"></div>
+<p id="cardEmpty" hidden>Тут ще немає ні людей, ні фото, ні спогадів.</p>
+<div id="memories"><div id="cardList"></div><div id="modelOffer"></div></div>
+<button type="button" id="addEntry" class="mint" aria-expanded="false" aria-controls="addMenu">＋ Додати про цю хату</button>
+<div id="addMenu" hidden></div>
 <details id="photoPlace"><summary>＋ Фото для реконструкції</summary>
 <form id="photoForm" class="datedForm">
 <span>1 з 2 · Фото й опис</span><strong id="photoAnchor"></strong>
@@ -426,23 +432,17 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <small>Далі ви перевірите фото й виберете, хто його побачить. Чернетка залишиться в цьому браузері.</small>
 <button class="mint" id="keepPhoto">Далі · Перевірити фото</button>
 <p id="photoResult" role="status"></p></form></details>
-<div id="versionPanel"></div>
-<div id="churchAlbum" hidden></div><div id="publishedFamily"></div><div id="family"></div>
-<div id="memories"><h4>Спогади й документи</h4>
-<details><summary>＋ Додати спогад чи документ</summary><form id="cardForm">
+<details id="notePlace"><summary>＋ Додати спогад чи документ</summary><form id="cardForm">
 <div class="actions"><select id="cardKind" aria-label="Тип запису"><option>Нотатка</option><option>Історія</option><option>Фото</option><option>Документ</option><option>Аудіо</option></select><input id="cardDate" aria-label="Дата або рік" placeholder="Рік або дата" maxlength="40"></div>
 <input type="url" id="sourceURL" aria-label="Посилання на джерело" placeholder="Посилання на джерело (за бажанням)" maxlength="1500"><textarea id="cardText" rows="3" placeholder="Що пам’ятаєте про життя в цій хаті?" maxlength="6000"></textarea>
 <label>Фото, аудіо або документи<input type="file" id="cardFiles" multiple accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.odt"></label>
 <button class="mint" id="cardSave">Зберегти у себе</button>
-</form></details>
-<small>Ваші чернетки зберігаються в цьому браузері. Надіслані записи стають публічними лише після схвалення редактором.</small>
-<div id="modelOffer" style="margin:10px 0"></div><p id="cardStatus" role="status"></p>
-<div id="cardList"></div></div>
-<details id="building"><summary>Будівля й розташування</summary><canvas id="cardMap" width="720" height="280" aria-label="Розташування серед сусідніх будівель"></canvas><p id="cardStats"></p><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button></div><div id="cardPast"></div>
+</form></details><p id="cardStatus" role="status"></p>
+<details id="building"><summary>Про будівлю та її 3D-модель</summary><canvas id="cardMap" width="720" height="280" aria-label="Розташування серед сусідніх будівель"></canvas><p id="cardStats"></p><div class="actions"><button id="cardModel">Редагувати хату</button></div><div id="versionPanel"></div><div id="cardPast"></div>
 <div id="houseHistory" style="margin:14px 0"></div><p id="cardInfo" style="margin-top:9px"></p>
 </details>
 <dialog id="familyDialog" aria-labelledby="familyTitle"></dialog>
-</main></dialog><button hidden id="houseInfo" aria-label="Відкрити картку">ⓘ</button><button id="editHouse" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button><a id="churchDoor" href="church.html?v=26" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
+</main></dialog><button hidden id="houseInfo" aria-label="Відкрити картку">ⓘ</button><button id="editHouse" hidden><span>Редагувати хату</span></button><a id="churchDoor" href="church.html?v=26" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
 </div>
 <a id="churchWalk" href="church.html?v=26" hidden>Увійти в церкву →</a><div id="houseStatus" role="status" hidden></div>
 <section id="builder" hidden role="dialog" aria-labelledby="edTitle">
