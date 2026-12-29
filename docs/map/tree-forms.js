@@ -13,7 +13,7 @@ globalThis.TreeForms=(()=>{
   fruit:{name:'Плодове',height:5,width:5,bottom:.3,n:12,leaf:.45,tone:7,girth:.8,out:u=>Math.sqrt(Math.max(0,1-(1.8*u-.75)**2*.8)),trunk:[.29,.23,.18]},
   spruce:{name:'Ялина',height:17,width:7,bottom:.06,n:34,leaf:.3,tone:8,girth:.6,evergreen:true,out:u=>1.04-u,trunk:[.27,.19,.13]}
  }
- const order=['oak','poplar','willow','birch','linden','walnut','fruit','spruce']
+ const order=['walnut','fruit','poplar','willow','birch','linden','spruce','oak']
  const noise=(i,seed)=>{const n=Math.sin(i*127.1+seed*311.7+7.3)*43758.5453;return n-Math.floor(n)}
  // A leaf cluster faces the camera. Its third number carries light and, in steps of 4, the colour.
  function cluster(v,x,y,z,r,light,tone){
