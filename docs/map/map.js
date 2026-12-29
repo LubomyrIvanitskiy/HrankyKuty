@@ -1499,11 +1499,14 @@ function lakeEdge(x,z){
  }
  return (inside?-1:1)*Math.sqrt(d)
 }
+const localOffset=new URLSearchParams(window.location.search).get('terrain')==='base'?null:globalThis.LocalRelief?.offset
+let raisedRoad=true
 function height(x,z,uncut=false){
  const dx=x-.164*mx,dz=z-.972*mz
  if(!valley||abs(dx)>=2048||dz<=-1776||dz>=3600)return regional(x,z)
  const u=(dx+2048)/4,v=(dz+1776)/4,i=floor(u),j=floor(v)
  let y=interp(valley,1025,i+j*1025,u-i,v-j)/10
+ if(localOffset)y+=localOffset(dx,dz,raisedRoad)
  if(!uncut&&riverBed&&dx>=-1199&&dx<1199&&dz>=-1449&&dz<1549){
   const a=floor(dx),b=floor(dz)
   y+=interp(riverBed,2400,(b+1450)*2400+a+1200,dx-a,dz-b)/30
@@ -3286,6 +3289,13 @@ function applyBuildingYear(year,base,force=false){
  if(strolling&&(changed||year!==displayYear))leaveStreet()
  if(walk&&(changed||year!==displayYear))leaveWalk()
  const rebuild=modernVersions.size||(!base&&next.size)
+ // Use the existing modern context, not a guessed construction date.
+ if(localOffset&&raisedRoad!==!!todayStands(year)){
+  raisedRoad=!!todayStands(year)
+  for(const t of tiles.values())freeBuffer(t.b)
+  tiles.clear();clearGroves();clearMesh();resetNearLand();invalidateHistory()
+  atlas=null;nextMap=0
+ }
  displayYear=year;datedHouses=next
  syncToday()
  if(changed)invalidateHistory()
