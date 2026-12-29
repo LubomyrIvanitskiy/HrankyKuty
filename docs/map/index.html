@@ -22,9 +22,9 @@ small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
 body:not(.ready) #timeline,#timeline [hidden]{display:none}
-#mapCompass{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border-radius:20px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 2px 7px #071b2638;pointer-events:none;font:600 12px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
-#mapCompass svg{width:27px;height:27px}
-#timeline:has(#climate:not([hidden])) #mapCompass{display:none}
+#mapCompass{display:grid;place-items:center;width:44px;height:50px;flex:none;pointer-events:none}
+#mapCompass svg{width:28px;height:28px}
+#timeline:has(#period:not([hidden])) #mapCompass{align-self:flex-end;width:32px}
 #timeline button{display:grid;place-items:center;width:46px;height:46px;flex:none;border:0;background:none;color:inherit;border-radius:50%;cursor:pointer;padding:0}
 #timeline button:disabled{opacity:.35}
 #timeline button:active{background:#ffffff22}
@@ -66,7 +66,7 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #timeline #clockBtn[aria-expanded=true]{color:#97efdc}
 #timeline :focus-visible{outline:2px solid #97efdc}
 #timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;width:46px;margin:2px 0}
-#period{width:min(420px,100vw - 72px)}
+#period{width:min(420px,100vw - 104px)}
 #timeMore{padding:4px 0 6px;border-bottom:1px solid #ffffff30}
 #timeMore #compareRow{border:0}
 #period #timeRow{height:54px}
@@ -211,7 +211,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=5"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="photo-request.js?v=7"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=strip1"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=5"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="photo-request.js?v=7"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=strip2"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -373,11 +373,6 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <p>На пам’ять про скасування панщини за цісаря Фердинанда. Обриси літер відтворено з відеокадру.</p>
 <button id="closeStone">Закрити</button></dialog>
 <div id="timeline">
-<div id="mapCompass" role="img" aria-label="Компас">
-<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#10252f" stroke="#b6cece"/>
-<path d="M1 16h3m24 0h3M16 1v3m0 24v3" stroke="#b6cece" stroke-width="1.5"/>
-<g id="northNeedle"><path fill="#ff675b" d="M16 2l5 14H11Z"/><path fill="#edf5ef" d="M16 30l5-14H11Z"/><circle cx="16" cy="16" r="2" fill="#12333d"/></g></svg>
-<span id="viewDirection"></span></div>
 <button id="sunBtn" aria-label="Пора року, час доби й погода" aria-expanded="false" aria-controls="climate">
 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
 </button>
@@ -393,6 +388,11 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <div role="group" aria-label="Погода" id="weather"><button data-weather="0"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Ясно</button><button data-weather="1"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18a4.5 4.5 0 0 1-.5-9 6.5 6.5 0 0 1 12.5 1 4 4 0 0 1 0 8Z"/></svg>Хмарно</button><button data-weather="2"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h14M6 10h15M2 14h14M7 18h13"/></svg>Туман</button><button data-weather="3"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 3.6 3.6 0 0 1 1 7H5m3 3-1 3m6-3-1 4m6-4-1 3"/></svg>Дощ</button><button data-weather="4"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-.4L7 6m10 12-1-3.6 4-.4M4 14l4 .4L7 18M17 6l-1 3.6 4 .4"/></svg>Сніг</button></div>
 </section>
 <button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
+<div id="mapCompass" role="img" aria-label="Компас">
+<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#10252f" stroke="#b6cece"/>
+<path d="M1 16h3m24 0h3M16 1v3m0 24v3" stroke="#b6cece" stroke-width="1.5"/>
+<g id="northNeedle"><path fill="#ff675b" d="M16 2l5 14H11Z"/><path fill="#edf5ef" d="M16 30l5-14H11Z"/><circle cx="16" cy="16" r="2" fill="#12333d"/></g></svg>
+<span id="viewDirection" hidden></span></div>
 <dialog id="timeEvidence" aria-labelledby="timeHeading"><form method="dialog"><button aria-label="Закрити">×</button></form><h3 id="timeHeading"></h3><article id="timeBody"></article></dialog>
 <div id="period" hidden>
 <section id="timeMore" hidden>
