@@ -329,7 +329,7 @@ async function jpeg(image,key){
 }
 const BAB=window.BABYLON
 if(!BAB)throw Error('Babylon.js')
-const engine=new BAB.Engine(view,false,{alpha:false,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
+const engine=new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
 const g=view.getContext('webgl')
 engine.setState(false);engine.setDepthFunctionToLessOrEqual()
 const screenPort=new BAB.Viewport(0,0,1,1)
@@ -2116,7 +2116,7 @@ function grove(x,z){
   function point(f,r,y,L){
    const angle=f*2*Math.PI/sides+q*6.28
    const col=tree?[.087+.038*q,.21+.072*q,.145+.07*q]:[.47,.445,.39]
-   v.push(u+cos(angle)*r,h+y,w+sin(angle)*r,col[0]*L,col[1]*L,col[2]*L,y)
+   v.push(u+cos(angle)*r,h+y,w+sin(angle)*r,col[0]*L,col[1]*L,col[2]*L,max(0,y))
   }
   for(let f=0;f<sides;f++){
    const l=.72+.46*max(0,-cos((f+.5)*2*Math.PI/sides+q*6.28))
@@ -2140,7 +2140,7 @@ function grove(x,z){
   const ring=(j,k,y,l,wood=false)=>{
    const a=j*1.04719755+seed*5,d=k*r*(1+.135*sin(a*3+seed))*(rich&&!wood?.49:1)
    const c=wood?[.295,.206,.114]:[.102+.166*seed,.23+.152*seed,.115-.035*seed]
-   v.push(u+d*cos(a),ground+h*y,w+d*sin(a),...c.map(t=>t*l),h*y)
+   v.push(u+d*cos(a),ground+h*y,w+d*sin(a),...c.map(t=>t*l),max(0,h*y))
   }
   for(let j=0;j<6;j++){
    const l=.91-.25*cos(j*1.047+seed*5)
@@ -6949,17 +6949,20 @@ let prev='',last=performance.now()
 const lensMenu=ui('fpvLens')
 try{const saved=localStorage.getItem('dev2.'+'fpv.fov');if(['85°','95°','110°','123°'].includes(saved))lensMenu.value=saved}catch{}
 lensMenu.onchange=()=>{prev='';try{localStorage.setItem('dev2.'+'fpv.fov',lensMenu.value)}catch{}}
-let quality=compactGPU?.75:1,fps=0,frames=0,elapsed=0,fastWindows=0
+// quality is for a moving camera, sharpness for a still one.
+let quality=compactGPU?.75:1,sharpness=1,wasStill=false,fps=0,frames=0,elapsed=0,fastWindows=0
 distanceInfo()
 function measure(delta){
- if(paused||waiting||hit||delta<=0||delta>.5){frames=elapsed=0;return}
+ const still=last-lastMotion>240
+ if(paused||waiting||hit||delta<=0||delta>.5||still!==wasStill){wasStill=still;frames=elapsed=0;return}
  frames++;elapsed+=delta
  if(elapsed<.8)return
  fps=Math.round(frames/elapsed)
  frames=elapsed=0
  fastWindows=fps>53?fastWindows+1:0
  const wasShort=shortRange()
- if(fps<34)quality=max(.55,quality-.15)
+ if(still&&fps<30)sharpness=max(.5,sharpness*.8)
+ else if(fps<34)quality=max(.55,quality-.15)
  else if(fastWindows>=4){quality=min(1,quality+.1);fastWindows=0}
  if(wasShort!==shortRange()){distanceInfo();prev=''}
 }
@@ -10454,13 +10457,14 @@ function loop(now){
  if(document.hidden||window.PlanBridge?.active){last=now;return}
  const locked=comparing||!panel.hidden||Huts.dialog.open
  const delta=(now-last)/1000;if(!locked)measure(delta);let dt=clamp(delta,0,.18);last=now
- let scale=quality*min(devicePixelRatio,1.3,Math.sqrt(820000/(innerWidth*innerHeight)))
+ const area=innerWidth*innerHeight
  const pose=[X,Y,Z,bearing,tilt,eraTime,innerWidth,innerHeight].join('/')
  if(pose!==lastCamera){lastMotion=now;lastCamera=pose}
- if(compactGPU&&now-lastMotion<240)scale=min(scale,1,Math.sqrt(390000/(innerWidth*innerHeight)))
- if(eraTime!==today&&browse&&now-lastMotion>240){
-  scale=min(devicePixelRatio,compactGPU?1.5:2.5,Math.sqrt((compactGPU?760000:1650000)/(innerWidth*innerHeight)))
- }
+ // Moving, the picture is a little softer to stay smooth. Standing still, it uses the real screen pixels.
+ let scale=quality*min(devicePixelRatio,1.6,Math.sqrt(820000/area))
+ if(now-lastMotion<240){
+  if(compactGPU)scale=min(scale,Math.sqrt(560000/area))
+ }else scale=max(scale,sharpness*min(devicePixelRatio,2.5,Math.sqrt((compactGPU?1300000:1650000)/area)))
  let W=floor(view.clientWidth*scale),H=floor(view.clientHeight*scale)
  if(view.width!=W||view.height!=H){engine.setSize(W,H);engine.setViewport(screenPort,W,H)}
  if(!locked&&!waiting&&!hit&&!paused&&!browse)flyStep(dt)
