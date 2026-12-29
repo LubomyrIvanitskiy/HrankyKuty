@@ -177,9 +177,33 @@ globalThis.SchoolSled=(()=>{
   const reach=Math.sqrt(max(0,.38**2-length**2/4))/hypot(...normal)
   return {hip,ankle,knee:hip.map((v,i)=>v+.5*delta[i]+reach*normal[i])}
  }
+ function spillPose(c){
+  const t=clip(c.slide/.42,0,1)
+  return t*t*(3-2*t)
+ }
+ function separation(c){
+  const u=clip(c.slide/.42,0,1)
+  const roll=c.fall?clip((abs(c.bank)-.7)/(.5*PI-.7),0,1):0
+  return .28*roll*roll*(3-2*roll)+.49*u*(2-u)
+ }
  function model(c,rider,eyes=false,snowHeight,ground){
-  const v=[],p=path(c.s,c.l),a=p.a+c.yaw,b=c.bank,t=c.pitch
+  const v=[],p=path(c.s,c.l),a=p.a+c.yaw,spill=spillPose(c)
+  let b=c.bank,t=c.pitch
   const red=[.84,.105,.065],gold=[1,.59,.12],blue=[.055,.36,.43],dark=[.105,.14,.2],cream=[1,.88,.67]
+  // Each body follows its own patch of snow, even across the slope.
+  function align(offset,width,length){
+   if(!spill||c.air||!snowHeight)return
+   const cs=cos(c.yaw),sn=sin(c.yaw)
+   function height(x,z){
+    x+=offset
+    const l=c.l+cs*x+sn*z
+    return abs(l)>2.25?ground(p.x+x*cos(a)+z*sin(a),p.z-x*sin(a)+z*cos(a)):snowHeight(c.s+cs*z-sn*x,l)
+   }
+   const pitch=atan2(height(0,length)-height(0,-length),2*length)
+   t=c.pitch+spill*(pitch-c.pitch)
+   b=c.bank+spill*atan2(height(width,0)-height(-width,0),2*width)
+  }
+  align(-c.fall*.15,.17,.56)
   let release=0
   function at(x,y,z){
    y+=release
@@ -220,7 +244,8 @@ globalThis.SchoolSled=(()=>{
   }
   }
   const split=v.length
-  if(c.fall)release=.43*(1-exp(-6*c.slide))
+  release=separation(c)
+  align(-c.fall*(.445+release),.56,.23)
   function settle(mesh){
    if(!c.fall||c.air||!snowHeight)return mesh
    // Find the first contact of each independent mesh with the snow grid.
@@ -240,7 +265,7 @@ globalThis.SchoolSled=(()=>{
      const surface=abs(lateral)>2.25?edgeHeight(mesh[i],mesh[i+2]):snowHeight(c.s+sa*dx+ca*dz,lateral)
      gap=min(gap,mesh[i+1]-surface)
     }
-    for(let i=start+1;i<end;i+=7)mesh[i]+=.005-gap
+    for(let i=start+1;i<end;i+=7)mesh[i]+=.005-.022*spill-gap
    }
    if(c.slide){land(0,split);land(split,mesh.length)}
    else land(0,mesh.length)
@@ -248,13 +273,18 @@ globalThis.SchoolSled=(()=>{
   }
   if(rider&&globalThis.RiderRig&&globalThis.Riders){
    const kick=sin(PI*c.kick/.54)
+   const mix=(a,b)=>a+(b-a)*spill
    return settle(RiderRig.render(v,at,'kid',{
-    lean:c.steer*.225-.044*c.rate,bend:.13+.17*kick+.07*c.shake-.09*c.braking,
-    look:.37*c.steer-.11*c.rate+.044*sin(c.time*1.7),
-    wrist:k=>[k*.23,.438,-.03+.045*k*c.steer],
+    lean:mix(c.steer*.225-.044*c.rate,-.055*c.fall),bend:mix(.13+.17*kick+.07*c.shake-.09*c.braking,.24),
+    look:mix(.37*c.steer-.11*c.rate+.044*sin(c.time*1.7),.32*c.fall),
+    wrist:k=>k===-c.fall
+     ?[k*mix(.23,.15),mix(.438,.9),mix(-.03+.045*k*c.steer,.315)]
+     :[k*mix(.23,.12),mix(.438,.585),mix(-.03+.045*k*c.steer,.255)],
     boot:k=>{
      const [x,y,z]=leg(c,k).ankle
-     return [x*.91,y+.024,z*.85]
+     return k===-c.fall
+      ?[mix(x*.91,k*.15),mix(y+.024,-.155),mix(z*.85,.035)]
+      :[mix(x*.91,k*.11),mix(y+.024,-.035),mix(z*.85,.205)]
     }
    },eyes))
   }else if(rider){
@@ -404,12 +434,12 @@ globalThis.SchoolSled=(()=>{
    m.advance(c,dt,{steer:Number(has('ArrowRight')||has('KeyD'))-Number(has('ArrowLeft')||has('KeyA')),leftFoot:has('KeyZ')||taps.has('KeyZ'),rightFoot:has('KeyX')||taps.has('KeyX'),push:has('ArrowUp')||has('KeyW'),brake:has('Space')||has('KeyS')})
    taps.clear()
    const p=path(c.s,c.l),shake=api.calm()||c.done?0:c.shake
-   const focus=c.fall?-.58*sin(c.bank):0
+   const focus=c.fall?-(.58+.21*spillPose(c))*sin(c.bank):0
    const a=p.a+yaw,r=3.6*cos(pitch),cx=p.x-r*sin(a)+focus*cos(p.a+c.yaw),cz=p.z-r*cos(a)-focus*sin(p.a+c.yaw)
    const target=c.y+.66,cy=max(api.ground(cx,cz)+.65,target+3.6*sin(pitch))
    if(eyes){
     const angle=p.a+c.yaw
-    const lean=c.fall?-sin(c.bank)*(.98+.43*(1-exp(-6*c.slide))):.124*c.steer*cos(c.bank)-.49*sin(c.bank)
+    const lean=c.fall?-sin(c.bank)*(.98+separation(c)):.124*c.steer*cos(c.bank)-.49*sin(c.bank)
     const up=c.fall?.27+.84*cos(c.bank):.62+.49*cos(c.bank)-.045*sin(PI*c.kick/.54)
     const ex=p.x+cos(angle)*lean-.075*sin(angle),ez=p.z-sin(angle)*lean-.075*cos(angle)
     api.camera(ex,max(api.ground(ex,ez)+.25,c.y+up+shake*.06*sin(57*c.time)),ez,
