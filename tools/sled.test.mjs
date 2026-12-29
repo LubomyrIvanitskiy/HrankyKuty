@@ -47,3 +47,31 @@ test('late building refresh preserves walking and riding, changing year still ex
  scene.applyBuildingYear(1995,1995)
  assert.equal(scene.strolling,false)
 })
+
+test('pushes accelerate on snow and alternate legs, braking wins',()=>{
+ const free=run.spawn(),pushed=run.spawn(),braked=run.spawn(),feet=new Set()
+ for(let i=0;i<90;i++){
+  run.advance(free,1/60)
+  run.advance(pushed,1/60,{push:true})
+  run.advance(braked,1/60,{push:true,brake:true})
+  if(pushed.kick)feet.add(pushed.foot)
+ }
+ assert.equal(feet.size,2)
+ assert.ok(pushed.v>free.v+1)
+ assert.equal(braked.done,'Зупинка')
+ const flying=run.spawn()
+ flying.y+=2;flying.air=.1
+ run.advance(flying,.1,{push:true})
+ assert.equal(flying.kick,0)
+})
+test('turns lower the inside foot and braking lowers both',()=>{
+ for(const steer of [-1,1]){
+  const c=run.spawn()
+  for(let i=0;i<30;i++)run.advance(c,1/60,{steer})
+  const inside=SchoolSled.leg(c,steer).ankle
+  assert.ok(inside[0]*steer>.46&&inside[1]<.1)
+  assert.ok(SchoolSled.leg(c,-steer).ankle[1]>.2)
+  for(let i=0;i<18;i++)run.advance(c,1/60,{brake:true})
+  for(const side of [-1,1])assert.ok(SchoolSled.leg(c,side).ankle[1]<.1)
+ }
+})
