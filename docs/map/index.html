@@ -211,7 +211,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=5"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="photo-request.js?v=7"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=stick1"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=5"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="photo-request.js?v=7"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=ride1"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:68px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -220,12 +220,13 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 #drivePanel .rideTop,.rideStatus,#pilotSpeed,.rideLeft,.rideRight{display:flex;position:absolute;gap:7px;align-items:center}
 #drivePanel .rideTop{top:max(12px,env(safe-area-inset-top));left:12px;right:12px}
 #drivePanel #resetCar{padding:0}
-#drivePanel #carCamera{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + var(--miniSize) + 7px);right:var(--miniRight);padding:0}
-#drivePanel #rideCompass{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + var(--miniSize) + 58px);right:var(--miniRight);padding:0;width:44px}
+#drivePanel #carCamera{position:absolute;top:var(--rideTools);right:var(--miniRight);padding:0}
+#carCamera[aria-pressed=false] .toCabin,#carCamera[aria-pressed=true] .toOutside{display:none}
+#drivePanel #carCamera[aria-pressed=true]{background:#102935e8;color:#fff;border-color:#ffffff59}
+#drivePanel #rideCompass{position:absolute;top:var(--rideTools);right:calc(var(--miniRight) + 51px);padding:0;width:44px}
 #rideCompass svg{width:28px;height:28px}
 #carCamera[aria-busy=true] svg{display:none}
 #carCamera[aria-busy=true]::before{content:"…";font-size:22px}
-@media(max-height:305px){#drivePanel #carCamera{right:calc(var(--miniRight) + var(--miniSize) + 8px);top:65px}}
 body{--miniSize:clamp(102px,31vmin,170px);--miniRight:max(12px,env(safe-area-inset-right));--miniTop:calc(max(16px,env(safe-area-inset-top)) + 54px)}
 body:has(#readStone:not([hidden])){--miniTop:calc(max(16px,env(safe-area-inset-top)) + 112px)}
 #driveMini{position:absolute;top:max(12px,env(safe-area-inset-top));right:var(--miniRight);width:var(--miniSize);height:var(--miniSize);box-sizing:border-box;border:2px solid #d5ede7cb;border-radius:18px;background:#203f39;box-shadow:0 3px 12px #08191d66;pointer-events:none}
@@ -250,9 +251,11 @@ body:has(#readStone:not([hidden])){--miniTop:calc(max(16px,env(safe-area-inset-t
 @media(max-height:500px){.rideLeft,.rideRight{bottom:18px}body{--miniSize:clamp(78px,26vh,130px)}}
 @media(max-height:500px) and (min-width:560px){#pilotSpeed{top:max(12px,env(safe-area-inset-top));left:270px}#drivePanel .rideStatus{max-width:310px}}
 #sceneTools{position:absolute;z-index:3;right:120px;top:max(16px,env(safe-area-inset-top));width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid #fff5;background:#102935e8;color:#fff;box-shadow:0 2px 10px #08191d35;cursor:pointer}
-body:has(#readStone:not([hidden])) #sceneTools,body:not(.ready) #sceneTools,body:is(.driving,.editing,.picking) #sceneTools,body:has(#period:not([hidden])) #sceneTools{display:none}
-body.driving.driving{--miniTop:max(12px,env(safe-area-inset-top))}
-body.driving:not(.pip){--miniSize:0px}
+body:has(#readStone:not([hidden])) #sceneTools,body:not(.ready) #sceneTools,body:is(.editing,.picking) #sceneTools,body:has(#period:not([hidden])) #sceneTools{display:none}
+body.driving.driving{--miniTop:max(12px,env(safe-area-inset-top));--rideTools:calc(var(--miniTop) + var(--miniSize) + 7px)}
+body.driving:not(.pip){--miniSize:44px}
+body.driving:not(.pip) #drivePanel .rideStatus{max-width:calc(100% - 196px)}
+body.driving #sceneTools{z-index:8;top:var(--rideTools);right:calc(var(--miniRight) + 102px)}
 #miniOpen[hidden],body:not(.ready) #miniOpen,body:is(.picking,.editing) #miniOpen{display:none}
 #miniOpen{position:absolute;z-index:8;right:var(--miniRight);top:var(--miniTop);height:var(--miniSize);width:var(--miniSize);padding:0;border:0;background:none;border-radius:18px;cursor:zoom-in}
 #miniOpen #driveMini{inset:0}
@@ -324,7 +327,7 @@ body:has(#motorStart[hidden]) #wagonStart{right:68px}
   <img src="landscape.jpg" alt="" fetchpriority="low" draggable="false">
 </picture>
 <canvas id="precipitation" hidden></canvas><canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
-<nav id="home"><a href="../">‹ DEV</a></nav><h1 role="status"><span id="stage">Завантажуємо карту…</span><progress id="meter" max="1" value="0"></progress></h1><small>© OpenStreetMap contributors</small>
+<nav id="home"><a href="/" aria-label="На головну сторінку сайту">‹ DEV</a></nav><h1 role="status"><span id="stage">Завантажуємо карту…</span><progress id="meter" max="1" value="0"></progress></h1><small>© OpenStreetMap contributors</small>
 <div id="sceneTools"><button id="snapCamera" aria-label="Зробити фото" title="Зробити фото" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h4l2-3h6l2 3h4a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 19V8A1.5 1.5 0 0 1 3 6.5Z"/><circle cx="12" cy="13" r="4.4"/></svg></button></div>
 <dialog id="shotDialog" aria-labelledby="shotTitle">
  <header><strong id="shotTitle"></strong><button id="shotGallery">Галерея</button><button id="shotClose" aria-label="Закрити">✕</button></header>
@@ -355,7 +358,7 @@ body:has(#motorStart[hidden]) #wagonStart{right:68px}
 <button id="wagonStart" hidden title="Віз із кіньми" aria-label="Віз із кіньми"><svg viewBox="0 0 36 28" width="32" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 10h13l-2 7H4zM13 16l7-1m2-4 4-1 2-7 1 2 5 4-1 3-4-2-2 6h-7l-2-4 1-1zM20 15l-2 8m5-7 1 6m3-6 3 7m-11-12-3-2"/><circle cx="6" cy="20" r="3"/><circle cx="13" cy="20" r="2.5"/></svg></button>
 <button id="motorStart" title="Авто" aria-label="Авто"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17v-5l2-2 2-5h10l2 5 2 2v5zM5 10h14M6 13.5h2m8 0h2M5 17v2m14-2v2"/></svg></button>
 <section id="drivePanel" aria-label="Керування авто" hidden>
-<button id="carCamera" type="button" aria-label="Камера позаду (C)" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button>
+<button id="carCamera" type="button" aria-label="Вид ззаду (C)" aria-pressed="false"><svg class="toOutside" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 10l2-5h9l2 5M3.5 10h17v7h-17zM5.5 17v2.5h2.5V17M16 17v2.5h2.5V17M6.5 13.3h1.6M15.9 13.3h1.6M10.5 14h3"/></svg><svg class="toCabin" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M3.3 10.5l6.4.8M20.7 10.5l-6.4.8M12 14.4V21"/></svg></button>
 <button type="button" id="rideCompass" aria-label="Мала карта" aria-pressed="false" aria-controls="miniOpen">
 <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#10252f" stroke="#b6cece"/>
 <path d="M1 16h3m24 0h3M16 1v3m0 24v3" stroke="#b6cece" stroke-width="1.5"/>
