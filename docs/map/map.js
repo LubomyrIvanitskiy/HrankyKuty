@@ -202,7 +202,7 @@ function linkWorld(mark){
  if(mark===worldLink)return
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
 const FLAT=new Set(['flowers','bed','bench','ramp','fire','hay','soil','pond'])
 // The surveyed sheet that shows this year. World knows its window.
@@ -10958,7 +10958,7 @@ function loop(now){
   const c=walk.motor.car
   state+='|'+[c.spin,c.brake,c.stopping,...c.F,...c.U].join(',')
  }
- fireFrame(locked)
+ fireFrame(locked);seatFrame(locked)
  const torchMode=updateTorch(locked)
  state+='|torch'+torchMode
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches))state+='|mochylo'+floor(now*.04)
@@ -11468,6 +11468,7 @@ if(!village)throw Error('Missing village')
 showStage('Малюємо перший кадр…')
 // First-person navigation. X/Z stay in the same local survey coordinates.
 const streetButton=ui('street'),stickPad=ui('joystick'),held=new Set()
+let seat=null,footTap=null
 let strolling=false,streetScene=null,streetWalls=null,lookId=null,stickId=null
 let stickRight=0,stickForward=0,turnX=0,turnY=0,stepClock=0,stride=0
 // Push the stick further to go faster: a walk inside the circle, a run beyond it. Shift runs on a keyboard.
@@ -11496,7 +11497,7 @@ function solid(x,z){
 function leaveStreet(){
  sled?.cancel();boats?.cancel();fishing?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
- stopStreet();strolling=false;stickPad.hidden=true
+ stopStreet();strolling=false;seat=null;stickPad.hidden=true
  document.body.classList.remove('onFoot')
  showMode()
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
@@ -11550,17 +11551,102 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
  view.addEventListener(type,e=>{
   if(!strolling)return
   if(sled?.riding||boats?.riding||fishing?.riding){e.stopImmediatePropagation();return}
+  // The thing in hand is moved by the finger that takes it.
+  if(carried||type==='pointerdown'&&draftUnder(e))return
   e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()
   if(type==='pointerdown'&&lookId===null){
    lookId=e.pointerId;turnX=e.clientX;turnY=e.clientY;view.setPointerCapture(lookId)
+   footTap={x:turnX,y:turnY,time:performance.now()}
   }else if(e.pointerId===lookId){
    if(type==='pointermove'){
+    // A tap may tremble a little. It must not turn the head.
+    if(footTap&&hypot(e.clientX-footTap.x,e.clientY-footTap.y)<=8)return
+    footTap=null
     bearing-=(e.clientX-turnX)*3/innerWidth
     tilt=clamp(tilt-(e.clientY-turnY)*2.3/innerHeight,-1.2,1.28)
     turnX=e.clientX;turnY=e.clientY;levelCamera();prev=''
-   }else lookId=null
+   }else{
+    const tap=type==='pointerup'&&footTap
+    lookId=footTap=null
+    if(tap&&performance.now()-tap.time<600)touchOnFoot(tap.x,tap.y)
+   }
   }
  },{capture:true,passive:false})
+}
+// Where a finger points for somebody who stands there: not through a wall, not under the own feet, not far away.
+function footGround(px,py){
+ const at=groundUnder(px,py)
+ if(!at)return null
+ const x=X-hx,z=Z-hz,far=hypot(at[0]-x,at[1]-z)||.01,u=(at[0]-x)/far,w=(at[1]-z)/far
+ if(far>45)return null
+ let free=max(1.4,far)
+ for(let d=.5;d<far;d+=.35){
+  const eye=Y+(surface(hx+at[0],hz+at[1])-Y)*d/far
+  if(solid(X+u*d,Z+w*d)&&eye-surface(X+u*d,Z+w*d)<2.4){free=d-.9;break}
+ }
+ return free<1.2?null:[x+u*free,z+w*free]
+}
+function touchOnFoot(px,py){
+ if(!treeMode){
+  if(rideAPI.free()){const o=benchUnder(px,py);if(o)sit(o)}
+  return
+ }
+ const at=footGround(px,py),far=p=>hypot(p[0]-X+hx,p[1]-Z+hz),busy=!!treeMode.draft
+ let o=pickTree(px,py)
+ // The land in front of a tree is still land.
+ if(o&&at&&treeMode.tool&&far(at)+1<far(o.at))o=null
+ if(o&&o.id===treeMode.draft?.id)return
+ if(busy)doneTree()
+ if(o){selectTree(o);showPalette(true);faceDraft();return}
+ if(busy||!treeMode.tool)return
+ if(at)putTool(at);else houseTip('Торкніться землі ближче до себе.')
+}
+// Turn the head so that the chosen thing stays above the panel.
+function faceDraft(){
+ const d=treeMode?.draft,start=performance.now(),before=tilt
+ if(!d)return
+ treeMode.glance=before
+ const step=()=>{
+  if(!strolling||treeMode?.draft!==d||carried||lookId!==null||performance.now()-start>1500)return
+  requestAnimationFrame(step)
+  const p=onScreen(d.at[0],surface(hx+d.at[0],hz+d.at[1])+min(1,d.height*.4),d.at[1])
+  if(!p)return
+  const dx=innerWidth/2-p.x,dy=max(90,treePanel.getBoundingClientRect().top*.62)-p.y
+  if(abs(dx)<6&&(abs(dy)<8||tilt>=1.2))return
+  bearing-=.25*dx*3/innerWidth;tilt=clamp(tilt-.25*dy*2.3/innerHeight,-1.2,1.2);levelCamera();prev=''
+ }
+ step()
+}
+// Sitting on a bench of the yard. Any step stands up.
+const EYE_SEATED=1.22
+const sitButton=ui('sitDown')
+function benchUnder(px,py){
+ for(const o of benches){
+  const p=onScreen(o.at[0],surface(hx+o.at[0],hz+o.at[1])+.5,o.at[1])
+  if(p&&hypot(o.at[0]-X+hx,o.at[1]-Z+hz)<8&&abs(px-p.x)<max(30,o.width*.5*p.s)&&abs(py-p.y)<max(28,.6*p.s))return o
+ }
+}
+function sit(o){
+ // Take the free place that is nearest, so a long bench has more than one.
+ const a=(o.turn||0)*Math.PI/180,half=max(0,o.width/2-.4),u=clamp((X-hx-o.at[0])*cos(a)-(Z-hz-o.at[1])*sin(a),-half,half)
+ seat={id:o.id,x:hx+o.at[0]+u*cos(a),z:hz+o.at[1]-u*sin(a),a}
+ stopStreet();bearing=a;tilt=.02;levelCamera();prev=''
+}
+function stand(){
+ if(!seat)return
+ const {x,z,a}=seat
+ seat=null
+ for(const d of [.8,.5,-.8])if(!solid(x+d*sin(a),z+d*cos(a))){X=x+d*sin(a);Z=z+d*cos(a);break}
+ stepClock=performance.now();prev=''
+}
+sitButton.onclick=()=>{if(seat)stand();else{const o=nearBench();if(o)sit(o)}}
+const nearBench=()=>benches.map(o=>[hypot(o.at[0]-X+hx,o.at[1]-Z+hz)-o.width/2,o]).filter(q=>q[0]<2.2).sort((a,b)=>a[0]-b[0])[0]?.[1]
+function seatFrame(locked){
+ if(seat&&(!strolling||!benches.some(o=>o.id===seat.id)))seat=null
+ const show=strolling&&!locked&&!treeMode&&!walk&&!sled?.riding&&!boats?.riding&&!fishing?.riding&&ui('eyesMenu').hidden&&modeMenu.hidden&&!scan3.enabled&&!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open&&(seat||nearBench())
+ const label=seat?'Встати':'Сісти'
+ if(sitButton.textContent!==label)sitButton.textContent=label
+ if(sitButton.hidden!==!show)sitButton.hidden=!show
 }
 function stepOnFoot(){
  const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
@@ -11569,6 +11655,12 @@ function stepOnFoot(){
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
+ if(seat&&hypot(f,r)>.3)stand()
+ if(seat){
+  const k=min(1,dt*7),y=surface(seat.x,seat.z)+EYE_SEATED
+  X+=(seat.x-X)*k;Z+=(seat.z-Z)*k;Y=abs(Y-y)<.002?y:Y+(y-Y)*k
+  return
+ }
  // Speed up over 150 ms. Easing the stick back slows down at once.
  const wish=hypot(f,r)>.04?footPace():0
  boost=wish>boost?min(wish,boost+dt/.15):wish
@@ -11901,15 +11993,34 @@ const pondUnder=([x,z])=>{const o=pondOver(x,z);return o&&treeEdits.has(o.id)?Wo
 const newId=()=>'tree.own.'+Date.now().toString(36)+treeEdits.size.toString(36)
 // A tool is chosen first, then a touch puts the thing on the map. The panel can be folded
 // at any moment: the tool and the thing under edit stay as they are.
+// Ground is shaped from above. Who came on foot is lifted for it and put back on the same place.
+function riseUp(){
+ const home={x:X,z:Z,bearing,tilt},to=[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]
+ leaveStreet();treeMode.home=home
+ pivotX=hx+to[0];pivotZ=hz+to[1];navRange=45;tilt=1.05;placeEye()
+ return to
+}
+function comeDown(home=treeMode?.home){
+ if(!home)return
+ if(treeMode)treeMode.home=null
+ if(strolling)return
+ revealing++;pivotX=home.x;pivotZ=home.z;bearing=home.bearing;dismounting=true
+ try{streetButton.onclick()}finally{dismounting=false}
+ bearing=home.bearing;tilt=home.tilt;levelCamera();prev=''
+}
 function setTool(id){
  // Land and water are two things: what was begun is kept before the other one starts.
  const d=treeMode.draft,entering=!digs()
  if(d&&soilTools[id]&&(d.species==='pond')!==(id==='water'))doneTree()
  treeMode.tool=id;treeMode.group=groupOf(id)
- if(soilTools[id])brushTool=id
+ if(soilTools[id])brushTool=id;else comeDown()
+ // On foot the thing goes where the finger shows, so the land must be free to see.
+ if(strolling&&!soilTools[id]){showPalette(false);return}
+ const raised=strolling&&riseUp()
  if(selectedSite)clearHouseSelection()
- const middle=groundUnder(innerWidth/2,innerHeight*.5)
+ const middle=raised||groundUnder(innerWidth/2,innerHeight*.5)
  showPalette(true);spot=null
+ if(raised){requestAnimationFrame(()=>requestAnimationFrame(()=>slideTo(raised,()=>aim().y,digs,1.05)));return}
  if(!digs()||!entering)return
  // The ring needs a view from above, or it stands far away at the horizon.
  const p=aim(),at=groundUnder(p.x,p.y)
@@ -11928,8 +12039,16 @@ function showPalette(open){
 }
 function putTool(at){
  if(!at)return
- const species=treeMode.tool,k=formOf(species)
+ const species=treeMode.tool,k={...formOf(species)}
+ if(strolling){
+  // It looks where the person looks, and a bench near a fire looks at the fire.
+  const away=o=>hypot(o.at[0]-at[0],o.at[1]-at[1]),near=species==='bench'&&fires.filter(o=>away(o)<7).sort((a,b)=>away(a)-away(b))[0]
+  // Too close to a fire nobody would sit.
+  if(near&&away(near)<2.4){const d=away(near)||1;at=[0,1].map(i=>near.at[i]+(at[i]-near.at[i])*2.4/d)}
+  if(k.turn!==undefined)k.turn=(Math.round((near?Math.atan2(near.at[0]-at[0],near.at[1]-at[1]):bearing)*180/Math.PI)%360+360)%360
+ }
  selectTree({id:newId(),type:'tree',at:at.map(n=>Math.round(n*10)/10),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.turn!==undefined&&{turn:k.turn}},true)
+ if(strolling)doneTree()
 }
 function prepareOwnTrees(){
  const year=treeYear(),key=[year,leafless,treeRevision].join()
@@ -11937,7 +12056,7 @@ function prepareOwnTrees(){
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
  const v=[]
- ramps=[];fires=[]
+ ramps=[];fires=[];benches=[]
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
@@ -11952,6 +12071,7 @@ function prepareOwnTrees(){
    const first=v.length/7
    YardForms.build(v,o,{ground:(a,b)=>surface(hx+a,hz+b),timber:PeriodLand.timber,seed,leafless})
    if(o.species==='ramp')ramps.push(o)
+   if(o.species==='bench')benches.push(o)
    if(o.species==='fire')fires.push({...o,first,end:v.length/7})
    continue
   }
@@ -11963,7 +12083,7 @@ function prepareOwnTrees(){
  // A ring on the ground shows what is being changed.
  const d=!digs()&&treeMode?.draft
  if(d){
-  const r=max(.9,d.width*.53),w=max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,surface(hx+x,hz+z)+.14,z,.62,1.15,1,0]}
+  const r=max(.9,d.width*.53),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,surface(hx+x,hz+z)+.14,z,.62,1.15,1,0]}
   for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
  }
  ownMesh=v.length?{b:buf(v),n:v.length/7}:null
@@ -12427,7 +12547,7 @@ function groundUnder(px,py){
 }
 // Every tree that stands now near the middle of the view, whichever list it comes from.
 function standingTrees(){
- const year=treeYear(),list=[],cx=pivotX-hx,cz=pivotZ-hz,reach=min(420,60+navRange*1.6)
+ const year=treeYear(),list=[],cx=(strolling?X:pivotX)-hx,cz=(strolling?Z:pivotZ)-hz,reach=strolling?70:min(420,60+navRange*1.6)
  const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
  for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&near(...o.at))list.push(o)}
  if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
@@ -12572,13 +12692,14 @@ function selectTree(o,fresh=false){
 let revealing=0
 function revealDraft(){
  const d=treeMode?.draft
- if(!d||!browse)return
+ if(!d||!browse||strolling)return
  const free=treePanel.getBoundingClientRect().top||innerHeight*.55,now=onScreen(d.at[0],surface(hx+d.at[0],hz+d.at[1]),d.at[1])
  if(now&&now.y>free*.35&&now.y<free-24&&now.x>30&&now.x<innerWidth-30)return
  slideTo(d.at,()=>free*.8,()=>treeMode?.draft===d)
 }
 // Moves the camera until a point of the land stands in the middle at the height y of the screen.
 function slideTo(to,y,wanted,steep=.6){
+ if(strolling)return
  const id=++revealing,start=performance.now()
  let seen=null
  const step=()=>{
@@ -12641,7 +12762,8 @@ const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(tre
 function closeTree(){
  treeMode.draft=null;treeMode.borrowed=null;treeRevision++
  treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undo
- showPalette(!treeMode.folded)
+ if(strolling&&treeMode.glance!==undefined){tilt=treeMode.glance;delete treeMode.glance;levelCamera();prev=''}
+ showPalette(!strolling&&!treeMode.folded)
 }
 function cancelTree(){
  if(treeMode.borrowed){treeEdits.delete(treeMode.borrowed);treeMode.draft=null;treesChanged()}
@@ -12706,10 +12828,11 @@ ui('treeFold').onclick=()=>showPalette(treeMode.folded)
 function openTrees(){
  toMyWorld()
  if(walk)leaveWalk()
- if(strolling)leaveStreet()
+ const foot=strolling
+ if(foot)stopStreet()
  if(selectedSite)clearHouseSelection()
  openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
- explore();release()
+ if(!foot){explore();release()}
  treeMode={draft:null,undo:null,tool:null,group:'trees',strokes:[],fresh:false}
  document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true
  showPalette(true)
@@ -12718,18 +12841,24 @@ function closeTrees(){
  if(!treeMode)return
  if(treeMode.draft)doneTree()
  if(selectedSite)clearHouseSelection()
+ const home=treeMode.home
  treeMode=null;document.body.classList.remove('trees')
- treeBar.hidden=treePanel.hidden=true;digRing.setAttribute('hidden','');redrawDraft();showMode()
+ treeBar.hidden=treePanel.hidden=true;digRing.setAttribute('hidden','');redrawDraft();comeDown(home);showMode()
 }
 ui('treesOpen').onclick=openTrees
 ui('treesClose').onclick=closeTrees
 // A finger that starts on the chosen tree carries the tree, not the map.
 let carried=null
-view.addEventListener('pointerdown',e=>{
+function draftUnder(e){
  const d=treeMode?.draft
  if(!d||digs()||fingers.size||!e.isPrimary)return
  const y=surface(hx+d.at[0],hz+d.at[1]),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
  if(!foot||!crown||((e.clientX-crown.x)/max(24,d.width*.55*crown.s))**2+((e.clientY-crown.y)/max(30,d.height*.6*crown.s))**2>1)return
+ return foot
+}
+view.addEventListener('pointerdown',e=>{
+ const foot=draftUnder(e)
+ if(!foot)return
  e.stopImmediatePropagation();e.preventDefault()
  try{view.setPointerCapture(e.pointerId)}catch{}
  carried={id:e.pointerId,dx:foot.x-e.clientX,dy:foot.y-e.clientY}
@@ -12737,7 +12866,7 @@ view.addEventListener('pointerdown',e=>{
 view.addEventListener('pointermove',e=>{
  if(carried?.id!==e.pointerId)return
  e.stopImmediatePropagation()
- const at=groundUnder(e.clientX+carried.dx,e.clientY+carried.dy)
+ const at=(strolling?footGround:groundUnder)(e.clientX+carried.dx,e.clientY+carried.dy)
  if(!at||!treeMode?.draft||hypot(at[0]-treeMode.draft.at[0],at[1]-treeMode.draft.at[1])<.05)return
  treeMode.draft.at=at.map(n=>Math.round(n*10)/10);treeMode.touched=true;redrawDraft()
 },{capture:true})
@@ -13024,7 +13153,7 @@ loadTrees()
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 const rideAPI={
  active:()=>climate.enabled&&climate.season===3&&eraTime===today&&!scan3.enabled,
- walking:()=>strolling,free:()=>!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open,
+ walking:()=>strolling,free:()=>!treeMode&&!seat&&!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open,
  here:()=>[X-hx,Z-hz],lens:()=>cardLens,calm:()=>calmMotion.matches,
  reset:()=>{stopStreet();stepClock=performance.now()},
  ground:(x,z)=>max(surface(hx+x,hz+z),height(hx+x,hz+z,true)+.15)+rampLift(x,z),
@@ -13726,7 +13855,7 @@ window.onkeydown=e=>{
  }
  if(e.target===houseButton&&(e.key==='Enter'||e.key===' '))return
  if(strolling&&!ui('timeline').contains(e.target)){
-  if(e.key==='Escape'){leaveStreet();return}
+  if(e.key==='Escape'){if(treeMode)closeTrees();else if(seat)stand();else leaveStreet();return}
   if(e.code==='ShiftLeft'||e.code==='ShiftRight'){held.add(e.code);return}
   if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowRight','ArrowLeft'].includes(e.code)){e.preventDefault();held.add(e.code);return}
   return
