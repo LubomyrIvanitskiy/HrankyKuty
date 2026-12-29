@@ -247,7 +247,7 @@ globalThis.BuildingHistory=(()=>{
  // The slider uses the reported years as cutoffs. The dates of the three
  // alterations are approximate. Stage names also preserve comparison links.
  const builtins=new WeakSet()
- // Trial: ?timeprops=1 reads №893 from history/b893.json. Call before the first plan is used.
+ // The map reads №893 from history/b893.json. Call before the first plan is used.
  let reader
  const useTimeProps=house=>{reader=house}
  const published=[

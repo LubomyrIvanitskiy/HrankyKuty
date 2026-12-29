@@ -11605,10 +11605,11 @@ async function choosePeriod(index,force=false){
  streetButton.hidden=year!==0&&year<1739
 }
 choosePeriod(periods.length-1)
-if(new URLSearchParams(location.search).has('timeprops')){
- const doc=await fetch('history/b893.json?v=2').then(r=>{if(!r.ok)throw Error('history/b893.json '+r.status);return r.json()})
+// ?timeprops=0 shows the older code-drawn №893 for comparison.
+if(new URLSearchParams(location.search).get('timeprops')!=='0')try{
+ const doc=await fetch('history/b893.json?v=2').then(r=>{if(!r.ok)throw Error(r.status);return r.json()})
  BuildingHistory.useTimeProps(TimeProps.open(doc))
-}
+}catch(e){console.warn('history/b893.json недоступний, №893 показано з коду',e)}
 await loadVersions()
 if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
 const sharedRide=periodTarget(window.location.hash)
