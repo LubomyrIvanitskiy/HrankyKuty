@@ -18,13 +18,18 @@ globalThis.SchoolSled=(()=>{
    +.46*pile(64,1.48,.61,1.1)+.38*pile(77,-1.46,.66,1.24)
    +.08*max(0,abs(l)-1.25)**2
  }
- function course(ground){
+ function course(ground,origin,blocked){
+  // The parked sled follows Shkilna. Menu rides follow the player's heading.
+  const route=origin?((s,l=0)=>{
+   const {x,z,a}=origin
+   return {x:x+s*sin(a)+l*cos(a),z:z+s*cos(a)-l*sin(a),a}
+  }):path
   // Cache the snow surface once. The runners sample the same grid as the mesh.
   const start=-4,ds=.25,dl=.25,N=21,rows=(end+8)/ds+1
   const data=new Float32Array(rows*N)
   for(let j=0;j<rows;j++)for(let i=0;i<N;i++){
-   const s=start+j*ds,l=i*dl-2.5,p=path(s,l)
-   data[j*N+i]=ground(p.x,p.z)+.09+snow(s,l)
+   const s=start+j*ds,l=i*dl-2.5,p=route(s,l)
+   data[j*N+i]=ground(p.x,p.z)+(origin ? .025 : .09+snow(s,l))
   }
   function h(s,l){
    const x=clip((l+2.5)/dl,0,N-1.001),y=clip((s-start)/ds,0,rows-1.001)
@@ -94,7 +99,14 @@ globalThis.SchoolSled=(()=>{
    // Fresh deep snow in the runout arrests the sled before the junction.
    if(c.s>end-21)c.v=max(0,c.v-dt*(c.s-end+21)*.45)
    c.peak=max(c.peak,c.v)
-   c.s+=dt*c.v*cos(slope);c.l+=dt*c.side
+   const nextS=c.s+dt*c.v*cos(slope),nextL=c.l+dt*c.side
+   if(origin&&blocked){
+    const front=route(nextS+.55,nextL)
+    if(blocked(front.x,front.z)){
+     c.v=c.side=0;c.done='Зупинка';return
+    }
+   }
+   c.s=nextS;c.l=nextL
    if(abs(c.l)>1.68){
     // An outside runner digging into the bank can trip a broadside skid.
     const hit=abs(c.side),edge=abs(c.slip)
@@ -145,12 +157,12 @@ globalThis.SchoolSled=(()=>{
    c.clock+=clip(dt,0,.15)
    while(c.clock>=1/120){step(c,1/120,input);c.clock-=1/120}
   }
-  return {path,h,spawn,advance,pose}
+  return {path:route,h,spawn,advance,pose}
  }
  function trail(m){
   const v=[]
   function point(s,l){
-   const {x,z}=path(s,l),edge=abs(l)===2.5||s===-4||s===end+4
+   const {x,z}=m.path(s,l),edge=abs(l)===2.5||s===-4||s===end+4
    const light=clip(.94+.55*(m.h(s+.25,l)-m.h(s-.25,l))+.37*(m.h(s,l+.25)-m.h(s,l-.25))
     -.11*(abs(l)===.25)-.14*(abs(l)===2.25),.54,1)
    return [x,m.h(s,l)-(edge?.65:0),z,.87*light,.95*light,light,1]
@@ -186,8 +198,8 @@ globalThis.SchoolSled=(()=>{
   const roll=c.fall?clip((abs(c.bank)-.7)/(.5*PI-.7),0,1):0
   return .28*roll*roll*(3-2*roll)+.49*u*(2-u)
  }
- function model(c,rider,eyes=false,snowHeight,ground){
-  const v=[],p=path(c.s,c.l),a=p.a+c.yaw,spill=spillPose(c)
+ function model(c,rider,eyes=false,snowHeight,ground,route=path){
+  const v=[],p=route(c.s,c.l),a=p.a+c.yaw,spill=spillPose(c)
   let b=c.bank,t=c.pitch
   const red=[.84,.105,.065],gold=[1,.59,.12],blue=[.055,.36,.43],dark=[.105,.14,.2],cream=[1,.88,.67]
   // Each body follows its own patch of snow, even across the slope.
@@ -350,7 +362,7 @@ globalThis.SchoolSled=(()=>{
   document.head.append(style);document.body.append(root)
   const [prompt,hit,ride]=root.children,[start,hint]=prompt.children
   const [bar,pad,replay,center]=ride.children,[status,mode,leave]=bar.children
-  let m,c,last,track,body,moving,ready=false,shape
+  let origin=null,m,c,last,track,body,moving,ready=false,shape
   let eyes=false,look=null,yaw=0,pitch=.34,dirty=false
   const keys=new Set(),taps=new Set(),top=path(0),clear=()=>{keys.clear();taps.clear();look=null}
   center.onclick=()=>{yaw=0;pitch=eyes?.48:.34;center.hidden=true;dirty=true}
@@ -374,11 +386,13 @@ globalThis.SchoolSled=(()=>{
   function lay(){
    const now=api.revision?.()??0
    if(m&&shape===now)return
-   if(track){api.drop(track);api.drop(body)}
-   shape=now;m=course(api.ground);track=api.buffer(trail(m));body=api.buffer(model(m.spawn(),false))
+   if(track){api.drop(track);api.drop(body);track=body=null}
+   shape=now;m=course(api.ground,origin,api.blocked)
+   if(origin)return
+   track=api.buffer(trail(m));body=api.buffer(model(m.spawn(),false))
   }
   function begin(){
-   if(m)lay()
+   lay()
    if(!m||!api.active()||!api.walking())return
    clear();center.onclick();api.reset();c=m.spawn();last=performance.now()
    document.body.classList.add('sledding')
@@ -386,8 +400,9 @@ globalThis.SchoolSled=(()=>{
   }
   function cancel(){
    if(!c)return
-   const p=path(c.s,c.l)
+   const p=m.path(c.s,c.l)
    api.camera(p.x,c.y+1.68,p.z,p.a,.22)
+   if(origin){origin=null;m=null}
    c=null;clear();api.reset();document.body.classList.remove('sledding')
    ride.hidden=root.hidden=true;prompt.hidden=false;ready=false
    if(moving)api.drop(moving)
@@ -439,7 +454,7 @@ globalThis.SchoolSled=(()=>{
    const has=k=>keys.has(k)
    m.advance(c,dt,{steer:Number(has('ArrowRight')||has('KeyD'))-Number(has('ArrowLeft')||has('KeyA')),leftFoot:has('KeyZ')||taps.has('KeyZ'),rightFoot:has('KeyX')||taps.has('KeyX'),push:has('ArrowUp')||has('KeyW'),brake:has('Space')||has('KeyS')})
    taps.clear()
-   const p=path(c.s,c.l),shake=api.calm()||c.done?0:c.shake
+   const p=m.path(c.s,c.l),shake=api.calm()||c.done?0:c.shake
    const focus=c.fall?-(.58+.21*spillPose(c))*sin(c.bank):0
    const a=p.a+yaw,r=3.6*cos(pitch),cx=p.x-r*sin(a)+focus*cos(p.a+c.yaw),cz=p.z-r*cos(a)-focus*sin(p.a+c.yaw)
    const target=c.y+.66,cy=max(api.ground(cx,cz)+.65,target+3.6*sin(pitch))
@@ -454,16 +469,24 @@ globalThis.SchoolSled=(()=>{
    const reverse=c.v*cos(c.yaw)+c.side*sin(c.yaw)<-.5
    status.value=c.done||(reverse?'↶ ':'')+Math.round(hypot(c.v,c.side)*3.6)+' км/год'
    pad.hidden=!!c.done;replay.hidden=!c.done
-   moving=api.update(moving,model(c,true,eyes,m.h,api.ground))
+   moving=api.update(moving,model(c,true,eyes,m.h,api.ground,m.path))
    return true
   }
   function draw(){
-   if(!track||!api.active())return
+   if(!api.active())return
+   if(origin){if(moving)api.paint(moving);return}
+   if(!track)return
    const [x,z]=api.here()
    if(hypot(x-top.x,z-top.z)>220)return
    api.paint(track);api.paint(moving||body)
   }
-  return {frame,draw,cancel,go(){if(!c){lay();begin()}return !!c},get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return c.bank*.8-c.steer*.075}}
+  return {frame,draw,cancel,go(a){
+   if(!c&&api.active()&&api.walking()){
+    const [x,z]=api.here()
+    origin={x,z,a};m=null;begin()
+   }
+   return !!c
+  },get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return c.bank*.8-c.steer*.075}}
  }
  return {course,path,mount,leg}
 })()

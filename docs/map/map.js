@@ -8660,7 +8660,7 @@ function showMode(){
   }
  }
 }
-// Winter offers a sled on the slope of Shkilna, water near by offers a boat.
+// Winter offers a sled at the current position, water near by offers a boat.
 const sledding=()=>!!globalThis.SchoolSled&&climate.enabled&&climate.season===3&&eraTime===today&&!scan3.enabled
 let boatPlace=null
 function waters(){
@@ -8693,16 +8693,25 @@ function findBoatPlace(){
  return null
 }
 function rideFrom(mode){
- const place=mode==='boat'?boatPlace:null,top=mode==='sled'?SchoolSled.path(0):null
- if(!place&&!top)return
+ const place=mode==='boat'?boatPlace:null
+ if(!place&&mode!=='sled')return
+ // Capture the rider before leaving a tour or changing the camera.
+ const car=walk?.car&&walk.motor.car
+ const x=car?hx+car.x:strolling||walk?X:pivotX
+ const z=car?hz+car.z:strolling||walk?Z:pivotZ
+ const heading=car?car.a:bearing
  if(walk)leaveWalk()
- if(strolling)leaveStreet()
- ;[pivotX,pivotZ]=place?[hx+place.shore[0],hz+place.shore[1]]:[hx+top.x,hz+top.z]
- if(place)bearing=Math.atan2(place.x-place.shore[0],place.z-place.shore[1]);else bearing=top.a
- dismounting=true
- try{ui('street').click()}finally{dismounting=false}
+ if(place&&strolling)leaveStreet()
+ if(!strolling){
+  pivotX=place?hx+place.shore[0]:x
+  pivotZ=place?hz+place.shore[1]:z
+  bearing=place?Math.atan2(place.x-place.shore[0],place.z-place.shore[1]):heading
+  dismounting=true
+  try{ui('street').click()}finally{dismounting=false}
+ }
+ if(!strolling)return
  if(place)boats?.launch(place.x,place.z,bearing,place.water,place.shore)
- else sled?.go()
+ else sled?.go(heading)
 }
 function openModes(open){modeMenu.hidden=!open;modeNow.setAttribute('aria-expanded',String(open))}
 function setMode(mode){
@@ -13410,7 +13419,7 @@ const rideAPI={
   triangles(0,o.n);fx.setFloat(objects,0)
  }
 }
-const sled=globalThis.SchoolSled?.mount(rideAPI)
+const sled=globalThis.SchoolSled?.mount({...rideAPI,blocked:(x,z)=>solid(hx+x,hz+z)})
 const boats=globalThis.Rowing?.mount({...rideAPI,
  active:()=>eraTime===today&&!scan3.enabled&&!!countryside,
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
