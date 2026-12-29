@@ -51,6 +51,14 @@ assert.equal(top(world.now('pit',1980),0,0),0);assert.equal(top(world.now('pit',
 assert.ok(world.now('pond',1960).level===11&&world.now('pond',0).level===12)
 const three=join([...stages(pit),{year:2010,...make([0,0])}])
 assert.equal(stages(three).length,3);assert.equal(join([{year:1,...make([0,0])}]),null);assert.equal(stages(join([{year:1950,...small}]))[0].year,1950)
+// Under an angle: an even slope that starts on the ground, and stops at its plane.
+{
+ const p=make([0,0]),g=(x,z)=>300+lift(p,x,z),form={width:10,length:20,turn:90,slope:30},plane=VillageSoil.incline(form,0,0,g,-1)
+ for(let i=0;i<40;i++)stamp(p,'dig',0,0,form,.8,g,plane)
+ for(const x of [-6,0,6])assert.ok(Math.abs(lift(p,x,0)+(x+10)*Math.tan(Math.PI/6))<.05,'slope down along the turn')
+ const m=make([0,0]),h=(x,z)=>300+lift(m,x,z),up=VillageSoil.incline(form,0,0,h,1);for(let i=0;i<40;i++)stamp(m,'heap',0,0,form,.8,h,up)
+ assert.ok(lift(m,6,0)>9&&lift(m,-9,0)<1)
+}
 // Both roofs and hand-laid ground travel in the same number of a vertex. Once they met, and the roofs vanished.
 {
  const {readFileSync}=await import('node:fs'),map=readFileSync(new URL('../docs/map/map.js',import.meta.url),'utf8')

@@ -11878,7 +11878,9 @@ function readyTree(v,k,tone,{x,y,z,height,width,seed}){
 }
 // Ground changed by hand. Everything asks surface() for the height, so a pit works for wheels,
 // feet, trees and the camera at once. Only the drawn copies of the land have to be renewed.
-const brushSize={width:14,length:14,turn:0,power:4}
+const brushSize={width:14,length:14,turn:0,power:4,slope:0}
+let brushMore=false
+const BROAD=200,broad=()=>max(brushSize.width,brushSize.length)
 let brushTool='dig',skinKind='earth'
 function syncSoil(){
  const key=[treeYear(),treeRevision].join()
@@ -11954,7 +11956,7 @@ function applyBrush(time){
  const from=b.at||to,far=hypot(to[0]-from[0],to[1]-from[1]),n=max(1,Math.ceil(far/(min(brushSize.width,brushSize.length)*.17)))
  const ground=(x,z)=>surface(hx+x,hz+z)
  if(!b.worked){
-  b.worked=true;b.goal=brushTool==='skin'?VillageSoil.skins.indexOf(skinKind):ground(...to)
+  b.worked=true;b.goal=brushTool==='skin'?VillageSoil.skins.indexOf(skinKind):brushSize.slope?VillageSoil.incline(brushSize,...to,ground,brushTool==='heap'?1:-1,brushTool==='level'):ground(...to)
   treeMode.strokes.push(VillageSoil.open(d));if(treeMode.strokes.length>20)treeMode.strokes.shift()
  }
  const amount=brushTool==='level'?min(1,time*brushSize.power*1.2/n):time*brushSize.power*.45/n
@@ -12048,9 +12050,19 @@ const newId=()=>'tree.own.'+Date.now().toString(36)+treeEdits.size.toString(36)
 // at any moment: the tool and the thing under edit stay as they are.
 // Ground is shaped from above. Who came on foot is lifted for it and put back on the same place.
 const STEEP=1.2
-// Pixels in one metre under the ring, enough to judge the shape of the ground by eye.
-const closeUp=()=>innerWidth*.032
-const scaleAt=at=>at&&onScreen(hx+at[0],surface(hx+at[0],hz+at[1]),hz+at[1])?.s||0
+// How much the camera has to come closer (<1) or go away (>1), so that the whole ring is seen well.
+function ringFit(at){
+ const q=at&&onScreen(at[0],surface(hx+at[0],hz+at[1]),at[1])
+ if(!q)return 1
+ const free=min(innerWidth,innerHeight*.6),seen=q.s*broad()/free
+ return seen>.6?seen/.6:seen<.4?seen/.4:1
+}
+let slideAt=null
+// The ring got another size: the same place stays under it.
+function fitRing(){
+ const at=slideAt||aimSpot().at
+ if(at)slideTo(at,()=>aim().y,digs,.6,true)
+}
 function riseUp(){
  const home={x:X,z:Z,bearing,tilt},to=[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]
  leaveStreet();treeMode.home=home
@@ -12077,11 +12089,11 @@ function setTool(id){
  if(selectedSite)clearHouseSelection()
  const middle=raised||groundUnder(innerWidth/2,innerHeight*.5)
  showPalette(true);spot=null
- if(raised){requestAnimationFrame(()=>requestAnimationFrame(()=>slideTo(raised,()=>aim().y,digs,STEEP)));return}
+ if(raised){requestAnimationFrame(()=>requestAnimationFrame(()=>slideTo(raised,()=>aim().y,digs,STEEP,true)));return}
  if(!digs()||!entering)return
  // The ring needs a view from above, or it stands far away at the horizon.
  const p=aim(),at=groundUnder(p.x,p.y)
- if(middle&&(tilt<STEEP-.1||!at||hypot(at[0]-middle[0],at[1]-middle[1])>navRange*.8||scaleAt(at)<closeUp()))slideTo(middle,()=>aim().y,digs,STEEP)
+ if(middle&&(tilt<STEEP-.1||!at||hypot(at[0]-middle[0],at[1]-middle[1])>navRange*.8||ringFit(at)!==1))slideTo(middle,()=>aim().y,digs,STEEP,true)
 }
 function showPalette(open){
  const p=aim(),spot=digs()&&treeMode.folded===open&&groundUnder(p.x,p.y)
@@ -12726,6 +12738,12 @@ function drawRing(){
   })
   if(rim.every(Boolean))path='M'+rim.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z'
  }
+ // A slope has a direction: a small arrow outside of the ring shows where it leads.
+ if(at&&path&&brushSize.slope&&brushTool!=='skin'&&brushTool!=='water'){
+  const t=brushSize.turn*Math.PI/180,s=sin(t),c=cos(t),n=broad()*.07,end=brushSize.length/2+n
+  const tip=[[-n,0],[0,n],[n,0]].map(([u,v])=>{const x=at[0]+u*c+(end+v)*s,z=at[1]-u*s+(end+v)*c;return onScreen(x,surface(hx+x,hz+z),z)})
+  if(tip.every(Boolean))path+='M'+tip.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')
+ }
  for(const line of digRing.children)line.setAttribute('d',path)
 }
 // Water of the hand-made ponds in the shown year, for boats and for whoever swims.
@@ -12780,7 +12798,14 @@ const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
 const soilTools={dig:{name:'Копати'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},water:{name:'Вода'}}
 const pondSizes=[{key:'height',label:'Глибина',low:.1,high:12,step:.1}]
-const soilSizes=[{key:'width',label:'Ширина',low:2,high:50,step:1},{key:'length',label:'Довжина',low:2,high:80,step:1},{key:'turn',label:'Поворот',low:0,high:180,step:5},{key:'power',label:'Сила',low:1,high:10,step:1}]
+// One size for everyday work, the rest unfolds. A wide range moves unevenly: fine steps for small places.
+const curve={low:0,high:1,step:.002,curve:true},onCurve=v=>Math.round(2*(BROAD/2)**v),toCurve=n=>Math.log(n/2)/Math.log(BROAD/2)
+const soilSize=[{key:'size',label:'Розмір',...curve}]
+const soilSizes=[{key:'width',label:'Ширина',...curve},{key:'length',label:'Довжина',...curve},{key:'turn',label:'Поворот',low:0,high:355,step:5},{key:'slope',label:'Нахил',low:0,high:60,step:5},{key:'power',label:'Сила',low:1,high:10,step:1}]
+function setBrush(key,n){
+ if(key==='size'){const k=n/broad();for(const q of ['width','length'])brushSize[q]=max(2,Math.round(brushSize[q]*k))}else brushSize[key]=n
+ if(key!=='turn'&&key!=='slope'&&key!=='power')fitRing()
+}
 const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]||soilTools[id]||{height:1,width:4}
 const groupOf=id=>id==='soil'||id==='pond'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
@@ -12813,7 +12838,7 @@ for(const [id,name,colour] of [['','Як було',''],['grass','Трава','#6
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
  const d=treeMode.draft,group=d?groupOf(d.species):treeMode.group,soil=group==='land',pond=d?.species==='pond',store=soil&&!pond?brushSize:d,picked=soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=soil?brushTool==='water'?pond?pondSizes:[]:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ const sizes=soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?[]:YardForms.kinds[d.species]?.sizes||treeSizes
  for(const b of ui('treeKinds').children){
   b.setAttribute('aria-checked',String(b.dataset.species===picked));b.hidden=groupOf(b.dataset.species)!==group
  }
@@ -12822,20 +12847,27 @@ function treeFields(){
  panelParts()
  const box=ui('treeSizes')
  box.classList.toggle('pairs',soil&&!pond)
- const shape=sizes.map(q=>q.label).join()+(d?.species||group)
+ const more=soil&&!pond&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(d?.species||group)
  if(box.dataset.shape!==shape){
   box.dataset.shape=shape
   box.replaceChildren(...sizes.map(q=>{
    const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
    Object.assign(input,{type:'range',min:q.low,max:q.high,step:q.step});input.dataset.key=q.key
-   input.oninput=()=>{if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(digs())brushSize[q.key]=+input.value;else{treeMode.draft[q.key]=+input.value;treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
+   input.oninput=()=>{if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
    row.append(q.label,input,out);return row
   }))
+  if(more){
+   const b=document.createElement('button');b.type='button';b.id='brushMore';b.textContent=brushMore?'Менше':'Більше';b.setAttribute('aria-expanded',String(brushMore))
+   b.onclick=()=>{brushMore=!brushMore;treeFields();ui('brushMore').focus({preventScroll:true})}
+   box.append(b)
+  }
  }
- for(const row of box.children){
-  const input=row.children[0],key=input.dataset.key,n=store[key]??0
-  input.value=n
-  row.children[1].textContent=key==='turn'?Math.round(n)+'°':key==='power'?String(n):(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+' м'
+ for(const row of box.querySelectorAll('label')){
+  const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():store[key]??0,bent=+input.max===1
+  // Rounded metres must not pull the slider from under the finger.
+  if(!bent)input.value=n;else if(onCurve(+input.value)!==n)input.value=toCurve(n)
+  const text=row.children[1].textContent=key==='turn'||key==='slope'?Math.round(n)+'°':key==='power'?String(n):(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+' м'
+  input.setAttribute('aria-valuetext',text)
  }
  ui('treeSince').textContent=soil?'Є від':group==='build'?'Стоїть від':'Росте від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
@@ -12899,23 +12931,28 @@ function revealDraft(){
  slideTo(d.at,()=>free*.8,()=>treeMode?.draft===d)
 }
 // Moves the camera until a point of the land stands in the middle at the height y of the screen.
-function slideTo(to,y,wanted,steep=.6){
+function slideTo(to,y,wanted,steep=.6,fit=false){
  if(strolling)return
  const id=++revealing,start=performance.now()
  let seen=null
+ slideAt=to
  const step=()=>{
-  if(id!==revealing||!wanted()||fingers.size||performance.now()-start>4000)return
+  if(id!==revealing)return
+  if(!wanted()||fingers.size||performance.now()-start>4000){slideAt=null;return}
   requestAnimationFrame(step)
   // Correct by what the last drawn frame shows, once for every frame.
   if(seen===cardLens)return
   seen=cardLens
   const g=groundUnder(innerWidth/2,y())
   // A brush is chosen by eye: come close enough to see it.
-  const near=steep>.6&&g?scaleAt(g)/closeUp():1,closer=near<.97&&navRange>16
-  if(closer){navRange=max(16,navRange*max(.88,near));placeEye()}
-  if(tilt<steep||!g){tilt+=max(.03,(steep+.02-tilt)*.3);if(tilt>1.3)revealing++;placeEye();if(!g)return}
+  const f=fit&&g?ringFit(g):1,zoom=f<.97&&navRange>16||f>1.03&&navRange<1800
+  if(zoom){
+   const was=navRange,k=(navRange=clamp(navRange*clamp(f,.88,1.14),16,1800))/was
+   pivotX=hx+g[0]+(pivotX-hx-g[0])*k;pivotZ=hz+g[1]+(pivotZ-hz-g[1])*k;placeEye()
+  }
+  if(tilt<steep||!g){tilt+=max(.03,(steep+.02-tilt)*.3);if(tilt>1.3){revealing++;slideAt=null}placeEye();if(!g)return}
   const u=to[0]-g[0],v=to[1]-g[1]
-  if(hypot(u,v)<.4&&tilt>=steep&&!closer){revealing++;return}
+  if(hypot(u,v)<.4&&tilt>=steep&&!zoom){revealing++;slideAt=null;return}
   const k=min(.3,60/hypot(u,v));pivotX+=u*k;pivotZ+=v*k;placeEye()
  }
  step()
