@@ -14,7 +14,7 @@ function ride(hz,steer=0,brake=false){
 test('centre line accelerates, bounces and stops before the junction',()=>{
  const c=ride(60)
  assert.equal(c.done,'Фініш')
- assert.ok(c.peak>8&&c.s>94&&c.s<107&&c.air>0&&c.shake>0)
+ assert.ok(c.peak>8&&c.s>127&&c.s<148&&c.air>0&&c.shake>0)
  assert.ok(Math.abs(c.s-ride(24).s)<.01)
 })
 test('a single runner hitting the snow bank can roll the sled',()=>{
@@ -27,4 +27,23 @@ test('braking stops the sled near the start',()=>{
  const c=ride(60,0,true)
  assert.equal(c.done,'Зупинка')
  assert.ok(c.s<2)
+})
+
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+const source=readFileSync(new URL('../docs/map/map.js',import.meta.url),'utf8')
+test('late building refresh preserves walking and riding, changing year still exits',()=>{
+ const code=source.slice(source.indexOf('function applyBuildingYear('),source.indexOf('function rebuildVersionStops('))
+ const scene={
+  versions:{scene:()=>new Map()},earlierView:()=>null,datedHouses:new Map(),
+  displayYear:0,strolling:true,walk:null,streetWalls:{},modernVersions:new Map(),
+  leaveStreet(){scene.strolling=false},localOffset:null,footWalls:()=>['updated'],
+  syncToday(){},invalidateHistory(){}
+ }
+ runInNewContext(code,scene)
+ scene.applyBuildingYear(0,0,true)
+ assert.equal(scene.strolling,true)
+ assert.deepEqual(scene.streetWalls.walls,['updated'])
+ scene.applyBuildingYear(1995,1995)
+ assert.equal(scene.strolling,false)
 })

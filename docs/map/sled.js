@@ -2,7 +2,7 @@
 globalThis.SchoolSled=(()=>{
  const {min,max,hypot,cos,sin,atan2,abs,exp,PI}=Math
  const clip=(v,a,b)=>min(b,max(a,v))
- const end=107,turn=53,ax=-110.1,az=-111.1
+ const end=148,turn=53,ax=-110.1,az=-111.1
  const a0=atan2(52.9,63.7),a1=atan2(60.1,89.8)
  function path(s,l=0){
   // Round the street's change of heading over twelve metres.
@@ -55,7 +55,7 @@ globalThis.SchoolSled=(()=>{
     c.side+=dt*push
    }
    // Fresh deep snow in the runout arrests the sled before the junction.
-   if(c.s>end-13)c.v=max(0,c.v-dt*(c.s-end+13)*1.1)
+   if(c.s>end-21)c.v=max(0,c.v-dt*(c.s-end+21)*.45)
    c.peak=max(c.peak,c.v)
    c.s+=dt*c.v*cos(slope);c.l+=dt*c.side
    if(abs(c.l)>1.68){c.l=Math.sign(c.l)*1.68;c.side*=-.25;c.v*=exp(-dt*.035)}
@@ -86,7 +86,7 @@ globalThis.SchoolSled=(()=>{
     if(abs(c.bank)>=PI){c.bank=Math.sign(c.bank)*PI;c.done='Перекинулися'}
    }else{
     c.bank+=c.spin*dt
-    if(c.v<.08||c.s>=end)c.done=c.s>end-14?'Фініш':'Зупинка'
+    if(c.v<.08||c.s>=end)c.done=c.s>end-22?'Фініш':'Зупинка'
    }
   }
   function advance(c,dt,input={}){

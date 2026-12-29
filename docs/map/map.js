@@ -1502,12 +1502,25 @@ function lakeEdge(x,z){
 }
 const localOffset=new URLSearchParams(window.location.search).get('terrain')==='base'?null:globalThis.LocalRelief?.offset
 let raisedRoad=true
+// Shkilna, triangle to lower junction. Estimated from the resident's profile.
+// Metre corrections every 10 m along the street, relative to the old school.
+// A short cubic interpolation keeps grades continuous across sample boundaries.
+const schoolLift=[0,0,0,-.12,-.23,-.28,-.24,-.1,.1,.32,.55,.84,1.08,1.37,1.7,2.14,2.52,2.89,2.8,2.63,2.38,2.01,1.66,1.16,.63,-.12,-.88,-1.39,-1.44,-1.04,-.53,-.05,.24,.35,.3,.08,0,0]
+function schoolGrade(x,z){
+ const u=x+144,v=z+152,t=15+(.6*u+.8*v)*.1
+ if(t<1||t>=schoolLift.length-2)return 0
+ const i=floor(t),k=t-i,a=schoolLift[i-1],b=schoolLift[i],c=schoolLift[i+1],d=schoolLift[i+2]
+ const lift=b+.5*k*(c-a+k*(2*a-5*b+4*c-d+k*(3*(b-c)+d-a)))
+ const side=.8*u-.6*v+max(0,10-t)*2.5-max(0,t-31)*.95
+ return lift*smooth((66-abs(side))/49)
+}
 function height(x,z,uncut=false){
  const dx=x-.164*mx,dz=z-.972*mz
  if(!valley||abs(dx)>=2048||dz<=-1776||dz>=3600)return regional(x,z)
  const u=(dx+2048)/4,v=(dz+1776)/4,i=floor(u),j=floor(v)
  let y=interp(valley,1025,i+j*1025,u-i,v-j)/10
  if(localOffset)y+=localOffset(dx,dz,raisedRoad)
+ if(localOffset&&raisedRoad&&dx> -310&&dx<50&&dz> -315&&dz<54)y+=schoolGrade(dx,dz)
  if(!uncut&&riverBed&&dx>=-1199&&dx<1199&&dz>=-1449&&dz<1549){
   const a=floor(dx),b=floor(dz)
   y+=interp(riverBed,2400,(b+1450)*2400+a+1200,dx-a,dz-b)/30
@@ -3287,7 +3300,8 @@ function applyBuildingYear(year,base,force=false){
  const approx=earlierView(versions,892,year)
  if(approx)next.set(892,approx)
  const changed=force||next.size!==datedHouses.size||[...next].some(([id,r])=>datedHouses.get(id)!==r)
- if(strolling&&(changed||year!==displayYear))leaveStreet()
+ // A late model snapshot refreshes today's geometry without ending a walk or sled ride.
+ if(strolling&&(year!==displayYear||changed&&year))leaveStreet()
  if(walk&&(changed||year!==displayYear))leaveWalk()
  const rebuild=modernVersions.size||(!base&&next.size)
  // Use the existing modern context, not a guessed construction date.
@@ -3308,6 +3322,7 @@ function applyBuildingYear(year,base,force=false){
   if(!swapHouses(ids)){clearMesh();relight()}
   atlas=null;nextMap=0;prev=''
  }
+ if(strolling&&changed&&streetWalls)streetWalls.walls=footWalls()
 }
 function rebuildVersionStops(){
  oldDrafts=localVersions.filter(BuildingHistory.oldVerandaDraft)
