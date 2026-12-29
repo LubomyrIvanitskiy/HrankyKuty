@@ -49,6 +49,21 @@ function brokenRoof893(plan){
   }
   for(const [a,b,c,d,color] of [[0,1,2,3,'#802931'],[4,5,3,2,'#9f323d'],[6,7,5,4,'#9f323d']]){face(a,b,c,color);face(a,c,d,color)}
   for(const [q,tone] of [[[1,6,4,2],'#9c9c9c'],[[0,3,5,7],'#ababab']]){face(q[0],q[1],q[2],'#a53440',tone);face(q[0],q[2],q[3],'#a53440',tone)}
+  // Two-tone paint and the dark base belong to the first house only.
+  // The additions north of 5.7 are plain grey plaster, as the owner says.
+  const from=5.7,within=(i,list)=>list.some(([lo,hi])=>i>=lo&&i<=hi)
+  dropFaces(part,f=>f.every(i=>within(i,[[4118,4145],[4158,4161],[4198,4225],[4238,4241]])))
+  for(let i=4052;i<=4285;i++)if(within(i,[[4052,4079],[4114,4117],[4242,4269],[4282,4285]])&&points[i][0]<1.5)points[i][0]=from
+  const plaster=HouseGeometry.surface('Штукатурка прибудови'),add=HouseGeometry.builder(plaster)
+  function panel(a,b){
+    const q=[[...a,-2.43],[...b,-2.43],[...b,5.04],[...a,5.04]]
+    for(const t of [[0,1,2],[0,2,3]]){
+      plaster.coats[plaster.colors.length]=13;plaster.paint[plaster.colors.length]='#a3a4a1'
+      add(t.map(i=>q[i]),'#a3a4a1')
+    }
+  }
+  panel([from,-12.622],[-.04,-12.622]);panel([-.04,-12.622],[-.04,.015]);panel([-.04,.015],[from,.015])
+  plan.parts.push(plaster)
   function shift(i,d){
     const p=plan.parts[i]
     for(const v of p.points)v[0]+=d
