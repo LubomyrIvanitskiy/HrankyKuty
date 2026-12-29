@@ -12292,14 +12292,14 @@ async function replaceWorld(b,list){
   return s.put(branchRow(b))
  })
 }
+const filled=b=>!!b.cloud||!b.main||worldRecords(b.id).length>0
 function showBranch(){
  const b=ownWorld(branchNow)
- const name=returning?'Відкриваю світ…':b?.main?'':b?.name||guests.get(branchNow)?.name||'Спільне село',button=ui('eyesNow')
+ const name=returning?'Відкриваю світ…':b?.name||guests.get(branchNow)?.name||'Гранки-Кути',button=ui('eyesNow')
  // Tried on the preview first.
  button.hidden=!'dev2.'
- button.lastChild.textContent=name;button.classList.toggle('mine',!name)
- button.setAttribute('aria-label','Світ: '+(name||b?.name))
- if(!returning)linkWorld(b?b.cloud?.id||'':branchNow.startsWith('w:')?branchNow.slice(2):'common')
+ button.textContent=name;button.setAttribute('aria-label','Світ: '+name)
+ if(!returning)linkWorld(b?b.cloud?.id||'':branchNow.startsWith('w:')?branchNow.slice(2):branches.some(filled)?'common':'')
 }
 function setBranch(id,redraw=false,remember=true){
  returning=''
@@ -12324,13 +12324,12 @@ async function visitWorld(id){
  guests.set(key,{name:w.name});layRecords(key,w.records)
  return key
 }
-const cloudIcon='<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.500h10.500a4 4 0 0 0 .6-7.950A6 6 0 0 0 6.600 9.500 4.600 4.600 0 0 0 7 18.500z"/><path class="up" d="M12 16v-5m-2 1.800 2-2 2 2"/></svg>'
 const worldFault=e=>e?.code==='permission-denied'?'Хмара поки не приймає світи.':e?.code||e instanceof TypeError?'Немає зв’язку з хмарою.':e?.message||'Не вийшло.'
 let eyesTurn=0
 function eyesView(title,back){
  const menu=ui('eyesMenu'),turn=++eyesTurn,head=document.createElement('header')
  if(back){const b=cardNode(head,'button','‹');b.type='button';b.setAttribute('aria-label','Назад');b.onclick=back}
- cardNode(head,'b',title);menu.replaceChildren(head)
+ cardNode(head,'b',title);menu.replaceChildren(...title?[head]:[])
  const note=document.createElement('p');note.setAttribute('role','status')
  return {menu,note,live:()=>turn===eyesTurn&&!menu.hidden,
   // One job at a time, with its trouble in words.
@@ -12350,20 +12349,21 @@ function openEyes(open){
  menu.hidden=!open
  if(!open){eyesTurn++;return}
  openModes(false);ui('walkMenu').hidden=true
- const v=eyesView('Світи')
+ const v=eyesView()
  const row=(root,id,name,go)=>{
-  const line=cardNode(root,'div'),e=cardNode(line,'button',name)
-  line.className='world';e.type='button';e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(id===branchNow));e.onclick=()=>go(e);return line
+  const e=cardNode(root,'button',name)
+  e.type='button';e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(id===branchNow));e.onclick=()=>go(e)
  }
- row(menu,'','Спільне село',()=>setBranch(''))
- for(const b of branches){
-  const c=cardNode(row(menu,b.id,b.name,()=>setBranch(b.id)),'button')
-  c.type='button';c.className='cloud';c.innerHTML=cloudIcon;c.classList.toggle('kept',!!b.cloud&&!b.cloud.dirty)
-  c.setAttribute('aria-label',b.name+': хмара');c.onclick=()=>worldSheet(b)
- }
- const others=cardNode(menu,'div'),tools=cardNode(menu,'div')
+ row(menu,'','Гранки-Кути',()=>setBranch(''))
+ for(const b of branches)row(menu,b.id,b.name,()=>setBranch(b.id))
+ const tools=cardNode(menu,'div'),others=cardNode(menu,'div'),now=ownWorld(branchNow)
  tools.className='tools'
- for(const [text,go] of [['Новий світ',newWorldSheet],['Відкрити свій',keySheet]]){const e=cardNode(tools,'button',text);e.type='button';e.onclick=go}
+ const act=(text,go)=>{const e=cardNode(tools,'button',text);e.type='button';e.onclick=()=>go(e)}
+ // First what can be done with the world that is seen now.
+ if(now)act(!now.cloud?'Вивантажити в хмару':now.cloud.dirty?'Оновити в хмарі':'Ключ і доступ',()=>worldSheet(now))
+ const shared=now?now.cloud?.public&&now.cloud.id:branchNow.startsWith('w:')&&branchNow.slice(2)
+ if(shared)act('Поділитися світом',e=>shareWorld(shared,ui('eyesNow').textContent,e,v.note))
+ act('Новий світ',newWorldSheet);act('Відкрити за ключем',keySheet)
  menu.append(v.note)
  worldCloud().then(w=>w.list()).then(all=>{
   if(!v.live())return
@@ -12371,6 +12371,11 @@ function openEyes(open){
   if(rest.length)cardNode(others,'h3','Світи інших')
   for(const w of rest)row(others,'w:'+w.id,w.name,e=>v.run(e,async()=>{const id=await visitWorld(w.id);if(!id)throw Error('Цей світ уже закритий.');if(v.live())setBranch(id,true)}))
  }).catch(()=>{})
+}
+async function shareWorld(id,name,button,note){
+ const url=new URL('./',window.location.href);url.searchParams.set('world',id)
+ if(navigator.share)try{return await navigator.share({title:'Гранки-Кути · '+name,url:url.href})}catch(e){if(e.name==='AbortError')return}
+ try{await navigator.clipboard.writeText(url.href);button.textContent='Посилання скопійовано'}catch{note.textContent=url.href}
 }
 function newWorldSheet(){
  const v=eyesView('Новий світ',()=>openEyes(true)),form=cardNode(v.menu,'form'),name=eyesField(form,'Назва','Село очима діда'),go=cardNode(form,'button','Створити')
@@ -12385,7 +12390,7 @@ function newWorldSheet(){
  }
 }
 function keySheet(closed){
- const v=eyesView(closed===true?'Цей світ відкриває ключ':'Відкрити свій світ',()=>openEyes(true)),form=cardNode(v.menu,'form')
+ const v=eyesView(closed===true?'Цей світ відкриває ключ':'Відкрити за ключем',()=>openEyes(true)),form=cardNode(v.menu,'form')
  const name=eyesField(form,'Назва','Світ Марії'),key=eyesField(form,'Ключ','0000 0000 0000 0000'),go=cardNode(form,'button','Відкрити')
  go.className='main';name.maxLength=30;key.inputMode='numeric';v.menu.append(v.note);name.focus()
  form.onsubmit=e=>{
@@ -12459,12 +12464,6 @@ function worldSheet(b){
  const copy=cardNode(box,'button','Скопіювати');copy.type='button'
  copy.onclick=async()=>{try{await navigator.clipboard.writeText(c.name+'\n'+code.textContent);copy.textContent='Скопійовано'}catch{getSelection().selectAllChildren(code)}}
  cardNode(v.menu,'p','Назва і ключ відкриють цей світ на іншому пристрої. Збережіть їх: загублений ключ не відновити.')
- const link=cardNode(v.menu,'button','Поділитися світом');link.type='button';link.className='main';link.hidden=!c.public
- link.onclick=async()=>{
-  const url=new URL('./',window.location.href);url.searchParams.set('world',c.id)
-  if(navigator.share)try{return await navigator.share({title:'Гранки-Кути · '+b.name,url:url.href})}catch(e){if(e.name==='AbortError')return}
-  try{await navigator.clipboard.writeText(url.href);link.textContent='Посилання скопійовано'}catch{v.note.textContent=url.href}
- }
  const away=cardNode(v.menu,'button','Прибрати з хмари');away.type='button'
  away.onclick=()=>{
   if(!away.dataset.sure){away.dataset.sure='1';away.textContent='Точно прибрати?';return}
@@ -12492,20 +12491,22 @@ async function loadTrees(){
   // unless something else was chosen meanwhile.
   const linked=worldLink,own=linked&&branches.find(b=>b.cloud?.id===linked)
   const far=linked?linked!=='common'&&!own&&linked:saved?.startsWith('w:')&&saved.slice(2)
-  branchNow=own?own.id:linked?'':saved===''||ownWorld(saved)?saved:me.id
+  // A newcomer sees the common village, and gets an own world with the first change.
+  const home=filled(me)?me.id:''
+  branchNow=own?own.id:linked?'':saved===''||ownWorld(saved)?saved:home
   if(far)returning=far
   showBranch()
   if(records.size)pickRecords()
   if(far)visitWorld(far).then(id=>{
    if(returning!==far)return
    if(id)return setBranch(id,true,!linked)
-   if(!linked)return setBranch(me.id)
+   if(!linked)return setBranch(home)
    setBranch('',false,false);linkWorld(far)
    ui('eyesMenu').hidden=false;keySheet(true)
   }).catch(e=>{
    if(returning!==far)return
    if(linked)houseTip(worldFault(e))
-   setBranch(linked?'':me.id,false,false)
+   setBranch(linked?'':home,false,false)
    // Without connection the address stays, so that a reload tries again.
    if(linked&&(e?.code||e instanceof TypeError))linkWorld(far)
   })
