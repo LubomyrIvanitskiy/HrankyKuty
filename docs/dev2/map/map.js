@@ -11448,6 +11448,8 @@ function pickTree(px,py){
 }
 const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
+// The next tree is of the same kind: poplars by the river come in a row.
+let lastKind='walnut'
 for(const id of TreeForms.order){
  const b=document.createElement('button')
  b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
@@ -11458,7 +11460,7 @@ for(const id of TreeForms.order){
   // A measured tree keeps its height. A new one takes the usual size of its kind.
   if(treeMode.fresh&&!treeMode.sized){d.height=k.height;d.width=k.width}
   else d.width=Number(clamp(d.height*k.width/k.height,1,26).toFixed(1))
-  d.species=id;treeMode.touched=true;treeFields();redrawDraft()
+  d.species=lastKind=id;treeMode.touched=true;treeFields();redrawDraft()
  }
  ui('treeKinds').append(b)
 }
@@ -11506,6 +11508,8 @@ function selectTree(o,fresh=false){
  else treeMode.life=null
  treePanel.hidden=false;treeBar.hidden=true;ui('treeAway').hidden=true;ui('treeMain').hidden=false
  treeFields()
+ const chip=ui('treeKinds').querySelector('[aria-checked=true]')
+ ui('treeKinds').scrollLeft=chip?chip.offsetLeft-ui('treeKinds').offsetLeft-60:0
  // The original leaves its list while its copy is under edit.
  if(!fresh&&!treeEdits.has(o.id)){treeEdits.set(o.id,{...treeMode.draft});treeMode.borrowed=o.id;treesChanged()}
  else{treeMode.borrowed=null;redrawDraft()}
@@ -11577,9 +11581,9 @@ function markSpot(at){
  ui('treeAdd').classList.toggle('ready',!!at);redrawDraft()
 }
 ui('treeAdd').onclick=()=>{
- const at=treeMode.spot,k=TreeForms.kinds.oak
+ const at=treeMode.spot,species=lastKind,k=TreeForms.kinds[species]
  if(!at){houseTip('Спершу торкнися місця на землі.');return}
- selectTree({id:'tree.own.'+Date.now().toString(36),type:'tree',at:at.map(n=>Math.round(n*10)/10),species:'oak',height:k.height,width:k.width},true)
+ selectTree({id:'tree.own.'+Date.now().toString(36),type:'tree',at:at.map(n=>Math.round(n*10)/10),species,height:k.height,width:k.width},true)
 }
 function openTrees(){
  if(walk)leaveWalk()
