@@ -1,6 +1,6 @@
 // The editor and paired reviews use the same Babylon scene. Survey coordinates
 // are Z-up. Babylon uses Y-up, so (x, y, z) becomes (x, z, -y).
-function previewer(canvas){
+function previewer(canvas,frame=null){
  const B=window.BABYLON
  if(!B)throw Error('Не завантажився Babylon.js')
  const mobile=matchMedia('(pointer:coarse)').matches
@@ -136,7 +136,9 @@ function previewer(canvas){
   const lo=[Infinity,Infinity,Infinity],hi=lo.map(x=>-x)
   for(const f of faces)for(const p of f.points)p.forEach((x,i)=>{lo[i]=Math.min(lo[i],x);hi[i]=Math.max(hi[i],x)})
   if(!faces.length)throw Error('У моделі немає видимих поверхонь')
-  center=HouseModel.mix(lo,hi,.5);span=Math.max(.01,Math.hypot(...hi.map((x,i)=>x-lo[i])))
+  // A comparison can lock the camera to one envelope across multiple dates.
+  const min=frame?.min||lo,max=frame?.max||hi
+  center=HouseModel.mix(min,max,.5);span=Math.max(.01,Math.hypot(...max.map((x,i)=>x-min[i])))
   for(const material of [surface,depth]){
    material.setVector3('center',B.Vector3.FromArray(center))
    material.setFloat('span',span)
