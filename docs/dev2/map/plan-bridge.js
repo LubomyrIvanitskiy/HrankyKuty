@@ -33,7 +33,7 @@ globalThis.PlanBridge=(()=>{
   const dlg=document.createElement('dialog'),app=document.createElement('iframe')
   dlg.style.cssText='position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;padding:0;border:0;margin:0;background:#fcf9ef'
   app.style.cssText='display:block;width:100%;height:100%;border:0'
-  app.title=title;app.src='../house-editor/?v=time5'
+  app.title=title;app.src='../house-editor/?v=main1'
   dlg.append(app)
   function done(){
    active=false;window.removeEventListener('message',receive);dlg.close();dlg.remove()

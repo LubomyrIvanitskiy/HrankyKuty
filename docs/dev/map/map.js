@@ -4452,7 +4452,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  const grey=[.48,.505,.51],darkIron=[.165,.18,.19],cream=[.81,.77,.66]
- let flags,roadCount
+ let flags,roadCount,barStart=0,barEnd=0
  if(only<0){
  // Haiova meadow, 38539 16–20s. Approximate placement relative to the road.
  {
@@ -4972,7 +4972,9 @@ function buildVillage(only=-1,source=false){
    }
   }
   for(const [poly,idx,h] of countryside[1]){
+   const lakeStart=v.length
    for(const j of idx)wet(poly[j],h)
+   if(poly.some(([x,z])=>x< -550&&z>1430)){barStart=lakeStart;barEnd=v.length}
    for(let j=0;j<poly.length;j++){
     const a=poly[j],b=poly[(j+1)%poly.length],n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/4)
     for(let k=0;k<n;k++){
@@ -6707,7 +6709,7 @@ function buildVillage(only=-1,source=false){
  // Only roads and independent scenery may be split on the spatial grid.
  const groups=[],baseEnd=v.length/7,flat=new Float32Array(v.length+closeFaces.length+flags.length)
  let cursor=0
- function packScenery(src,start,end){
+ function packScenery(src,start,end,lake=false){
   const buckets=new Map(),cell=src===closeFaces?120:300
   for(let n=start;n<end;n+=21){
    const x=floor(src[n]/cell),z=floor(src[n+2]/cell),key=x+z*100
@@ -6715,7 +6717,7 @@ function buildVillage(only=-1,source=false){
    buckets.get(key).ix.push(n)
   }
   for(const b of buckets.values()){
-   groups.push({x:b.x,z:b.z,start:cursor/7,n:b.ix.length*3})
+   groups.push({x:b.x,z:b.z,start:cursor/7,n:b.ix.length*3,lake})
    for(const n of b.ix)for(let k=n;k<n+21;k++)flat[cursor++]=src[k]
   }
  }
@@ -6732,7 +6734,11 @@ function buildVillage(only=-1,source=false){
    else{home.start=start/7;home.n=(cursor-start)/7}
   }
  }
- packScenery(v,0,roadCount*7)
+ // Keep the lake at its physical depth. The road polygon offset pulls
+ // oblique water triangles through the boat at low camera angles.
+ packScenery(v,0,barStart)
+ packScenery(v,barEnd,roadCount*7)
+ packScenery(v,barStart,barEnd,true)
  packScenery(v,roadCount*7,houseStart)
  packHomes(v,false)
  packScenery(closeFaces,0,detailStart)
@@ -6844,8 +6850,9 @@ function drawVillage(showFlags,exclude){
  bind(localMesh.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
  engine.setZOffset(-2);engine.setZOffsetUnits(-3)
  const radius=shortRange()?840:1450
- for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
+ for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  engine.setZOffset(0);engine.setZOffsetUnits(0)
+ for(const t of localMesh.groups)if(t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  // Facades remain visible even when optional yard vegetation and props are off.
  const facadeRange=shortRange()?195:340
  for(const t of localMesh.groups){
@@ -10577,9 +10584,18 @@ function loop(now){
  const shake=lastShake
  const angle=browse?0:fpvAngle()
  // Shift the horizon for normal head movements. Rotate further for steep views.
- const shiftAngle=strolling?.48*Math.tanh(tilt/.48):0
+ const eyes=sled?.eyes||boats?.eyes
+ const shiftAngle=strolling&&!eyes?.48*Math.tanh(tilt/.48):0
  const camera=browse?shiftAngle-tilt:angle*Math.PI/180+shake
  const F=orient([0,sin(camera),-cos(camera)]),R=orient([1,0,0]),B=orient([0,cos(camera),sin(camera)])
+ if(eyes){
+  const roll=calmMotion.matches?0:sled?.eyes?sled.roll:boats.roll
+  for(let i=0;i<3;i++){
+   const r=R[i],b=B[i]
+   R[i]=r*cos(roll)+b*sin(roll)
+   B[i]=b*cos(roll)-r*sin(roll)
+  }
+ }
  if(walk?.car&&!walk.chase){
   const car=walk.motor.car,ct=cos(walk.turn),st=sin(walk.turn)
   const cp=cos(walk.pitch),sp=sin(walk.pitch)
@@ -10639,7 +10655,7 @@ function loop(now){
  }
  fx.setFloat3(U.front,...F);fx.setFloat3(U.side,...R);fx.setFloat3(U.up,...B)
  fx.setFloat(showBounds,parcelReady&&ui("bounds").checked?1:0);fx.setFloat2(groundUV,X%512,Z%512);fx.setFloat3(district,X-hx,Z-hz,Y)
- const fov=walk?.car?0:strolling?86:walk?85:browse?0:(parseInt(lensMenu.value,10)||110)
+ const fov=walk?.car?0:eyes?102:strolling?86:walk?85:browse?0:(parseInt(lensMenu.value,10)||110)
  // Share a rectilinear projection with the cabin. Cap horizontal FOV at 100°.
  const lens=walk?.chase?max(1.34,W/H*1.15):walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
  const shift=lens*Math.tan(shiftAngle)
@@ -10721,7 +10737,7 @@ function loop(now){
  if(!leafless&&clearance<34)drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
- sled?.draw()
+ sled?.draw();boats?.draw();fishing?.draw()
  }
  const index=floor(eraTime/100),fraction=eraTime%100/100
  const first=scan3.enabled?0:sceneYear(index),second=scan3.enabled?0:sceneYear(index+1)
@@ -11108,7 +11124,7 @@ function solid(x,z){
  return false
 }
 function leaveStreet(){
- sled?.cancel()
+ sled?.cancel();boats?.cancel();fishing?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
  stopStreet();strolling=false;stickPad.hidden=true
  document.body.classList.remove('onFoot')
@@ -11163,7 +11179,7 @@ stickPad.onpointerup=stickPad.onlostpointercapture=stickPad.onpointercancel=clea
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','wheel','gesturestart','gesturechange']){
  view.addEventListener(type,e=>{
   if(!strolling)return
-  if(sled?.riding){e.stopImmediatePropagation();return}
+  if(sled?.riding||boats?.riding||fishing?.riding){e.stopImmediatePropagation();return}
   e.stopImmediatePropagation();if(e.cancelable)e.preventDefault()
   if(type==='pointerdown'&&lookId===null){
    lookId=e.pointerId;turnX=e.clientX;turnY=e.clientY;view.setPointerCapture(lookId)
@@ -11304,7 +11320,7 @@ function drawPeople(){
 }
 
 let flightTime=0,flightClock=performance.now(),sceneShown=false
-const sled=globalThis.SchoolSled?.mount({
+const rideAPI={
  active:()=>climate.enabled&&climate.season===3&&eraTime===today&&!scan3.enabled,
  walking:()=>strolling,free:()=>!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open,
  here:()=>[X-hx,Z-hz],lens:()=>cardLens,calm:()=>calmMotion.matches,
@@ -11314,18 +11330,30 @@ const sled=globalThis.SchoolSled?.mount({
  buffer:v=>({b:buf(v),n:v.length/7}),drop:o=>freeBuffer(o.b),
  update:(o,v)=>{
   if(!o)return {b:engine.createDynamicVertexBuffer(v),n:v.length/7}
+  if(o.n!==v.length/7){freeBuffer(o.b);return {b:engine.createDynamicVertexBuffer(v),n:v.length/7}}
   engine.updateDynamicVertexBuffer(o.b,v);return o
  },
  paint:o=>{
   bind(o.b);fx.setFloat(objects,2.375);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
   triangles(0,o.n);fx.setFloat(objects,0)
  }
+}
+const sled=globalThis.SchoolSled?.mount(rideAPI)
+const boats=globalThis.Rowing?.mount({...rideAPI,
+ active:()=>eraTime===today&&!scan3.enabled&&!!countryside,
+ lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
+ inside:withinRing,land:(x,z)=>surface(hx+x,hz+z)
+})
+const fishing=globalThis.Tackle&&globalThis.ShoreFishing?.mount({...rideAPI,
+ active:()=>eraTime===today&&!scan3.enabled&&!!countryside&&!boats?.riding&&!sled?.riding,
+ heading:()=>bearing,pitch:()=>tilt,inside:withinRing,land:(x,z)=>surface(hx+x,hz+z),
+ banks:()=>ShoreFishing.banks(countryside[1],mochylo,mochyloLevel)
 })
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
  if(stoneDialog.open||!sceneShown&&(aerial||houseView()||window.location.hash==='#building-church'||window.location.hash==='#grp'))return
  if(walk?.car)return
- if(sled?.frame())return
+ if(fishing?.frame()||sled?.frame()||boats?.frame())return
  if(strolling){stepOnFoot();return}
  if(journey){stepJourney();return}
  if(glide){stepGlide();return}

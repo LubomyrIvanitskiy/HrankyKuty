@@ -10,9 +10,10 @@ globalThis.YardForms=(()=>{
   bed:{name:'Грядка',group:'garden',type:'plant',height:.35,width:5,depth:1.6,turn:0,sizes:[size('width','Довжина',1,20,.5),size('depth','Ширина',.8,8,.4),turn]},
   bench:{name:'Лавка',group:'build',type:'thing',height:.9,width:1.8,turn:0,sizes:[size('width','Довжина',.8,5),turn]},
   ramp:{name:'Трамплін',group:'build',type:'thing',height:1,width:5,turn:0,sizes:[size('height','Висота',.3,3),size('width','Довжина',2,14,.5),turn]},
-  fire:{name:'Ватра',group:'build',type:'thing',height:.9,width:1.4,sizes:[size('height','Висота',.4,3),size('width','Ширина',.8,4)]}
+  fire:{name:'Ватра',group:'build',type:'thing',height:.9,width:1.4,sizes:[size('height','Висота',.4,3),size('width','Ширина',.8,4)]},
+  hay:{name:'Копиця',group:'build',type:'thing',height:3.2,width:3,sizes:[size('height','Висота',1,6),size('width','Ширина',1.2,8)]}
  }
- const order=['bush','flowers','bed','bench','ramp','fire']
+ const order=['bush','flowers','bed','bench','ramp','fire','hay']
  const noise=(i,seed)=>{const n=sin(i*127.1+seed*311.7+7.3)*43758.5453;return n-floor(n)}
  function cluster(v,x,y,z,r,light,tone){
   for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])v.push(x,y,z,s,t,light+4*tone,-10-r)
@@ -100,6 +101,32 @@ globalThis.YardForms=(()=>{
     const a=i*2*PI/logs+.5*noise(i+20,seed),t=.06+.025*noise(i+30,seed),c=i%3?bark:coal
     beam([R*.72*cos(a),R*.72*sin(a),0],[-.06*cos(a),-.06*sin(a),tall*(.85+.2*noise(i+40,seed))],t,t,c)
    }
+  }else if(species==='hay'){
+   // A haycock around a pole: a full belly, a combed top, loose straws. Surface code 2.2 gives the grain.
+   const R=W/2,sides=26,rows=11,body=H*.92
+   const shape=t=>t<.16?.84+t:max(0,1-((t-.16)/.86)**1.45)**.82
+   const ring=j=>Array.from({length:sides},(_,i)=>{
+    const t=j/rows,a=i*2*PI/sides+(j%2)*PI/sides,q=noise(i+j*sides,seed),r=R*shape(t)*(.94+.1*q)+.03
+    return {p:P(r*cos(a),r*sin(a),t*body-(j?0:.12)+.03*body*(q-.5)*(j&&1)),k:(.6+.42*Math.sqrt(t))*(.86+.26*noise(i+j*31+7,seed))*(1+.13*cos(a-.7))}
+   })
+   const put=q=>v.push(...q.p,.79*q.k,.655*q.k,.34*q.k,2.2)
+   let low=ring(0)
+   for(let j=1;j<=rows;j++){
+    const up=ring(j)
+    for(let i=0;i<sides;i++){
+     const n=(i+1)%sides,[a,b,c,d]=[low[i],low[n],up[i],up[n]]
+     for(const q of j%2?[a,b,c,b,d,c]:[a,b,d,a,d,c])put(q)
+    }
+    low=up
+   }
+   const top={p:P(0,0,body*1.03),k:1}
+   for(let i=0;i<sides;i++)for(const q of [low[i],low[(i+1)%sides],top])put(q)
+   for(let i=0,n=min(260,round(90*W*H/7.8));i<n;i++){
+    const a=i*2.39996,t=noise(i,seed)**1.3*.9,q=noise(i+300,seed),r=R*shape(t)*.97,l=.12+.2*q,b=a+(q-.5)*.5
+    const p=P(r*cos(a),r*sin(a),t*body),e=P((r+l*.55)*cos(b),(r+l*.55)*sin(b),max(.01,t*body-l)),k=.75+.45*noise(i+90,seed),d=.012
+    v.push(p[0]-d*sin(a),p[1],p[2]-d*cos(a),.8*k,.66*k,.36*k,1,p[0]+d*sin(a),p[1]+.02,p[2]+d*cos(a),.8*k,.66*k,.36*k,1,...e,.88*k,.75*k,.45*k,1)
+   }
+   beam([0,0,body*.9],[.03,0,H],.028,.028,[.36,.26,.17])
   }else if(species==='ramp'){
    const L=W/2,n=max(8,round(W/.32)),back=H/1.6,wood=[.62,.44,.26],dark=[.36,.25,.15]
    const deck=w=>profile(o,w)
