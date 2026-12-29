@@ -2698,7 +2698,7 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
   for(const t of localMesh.groups){
    if(t.start>=localMesh.roadCount&&nearby(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
   }
-  drawHomes(cx,cz,reach,reach)
+  drawHomes(cx,cz,reach,reach,null,use)
   if(fine)for(const t of nearbyDetail.values()){
    if(t.n&&nearby(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
   }
@@ -3501,8 +3501,11 @@ function applyBuildingYear(year,base,force=false){
  if(changed)invalidateHistory()
  const useModern=!base&&next.size
  if(rebuild&&(changed||!!modernVersions.size!==!!useModern||force)){
+  const ids=new Set(modernVersions.keys())
   modernVersions=useModern?new Map([...next].map(([id,r])=>[id,PlanBridge.legacy(r.plan)])):new Map()
-  clearMesh();relight();atlas=null;nextMap=0;prev=''
+  for(const id of modernVersions.keys())ids.add(id)
+  if(!swapHouses(ids)){clearMesh();relight()}
+  atlas=null;nextMap=0;prev=''
  }
 }
 function rebuildVersionStops(){
@@ -4396,8 +4399,46 @@ function clearMesh(){
  shadowRevision++
  for(const t of nearbyDetail.values())freeBuffer(t.b)
  nearbyDetail.clear()
- if(localMesh){freeBuffer(localMesh.b);freeBuffer(localMesh.relief);freeBuffer(localMesh.wires)}
+ if(localMesh){for(const h of localMesh.homes)if(h.swap)freeBuffer(h.swap.b);freeBuffer(localMesh.b);freeBuffer(localMesh.relief);freeBuffer(localMesh.wires)}
  localMesh=null
+}
+// Redraw only these houses after a year change. The village buffer stays on the GPU, and
+// each replaced house gets a small buffer of its own. False = a full rebuild is needed.
+function swapHouses(ids){
+ if(!localMesh)return false
+ const work=[]
+ for(const id of ids){
+  const home=localMesh.homes.find(h=>h.id===id),now=houseEdit(id),then=localMesh.edits.get(id)
+  // Two houses under one roof share a unit, and generated houses need the full light pass.
+  if(!home||id===48||id===220)return false
+  const original=now===then||!!now?.plan&&now.plan===then?.plan
+  if(!original&&!now?.plan)return false
+  if(!original&&home.swap?.plan===now.plan||original&&!home.swap)continue
+  work.push({id,home,plan:original?null:now.plan})
+ }
+ const built=work.filter(w=>w.plan).map(w=>[w,buildVillage(w.id,false)])
+ for(const {id,home} of work){
+  if(home.swap){freeBuffer(home.swap.b);shells[id]=home.swap.shell;delete home.swap}
+  // The hinged gate beside this house depends on whether the house was edited.
+  if(id===932)freeClose()
+ }
+ for(const [{id,home,plan},{v,closeFaces}] of built){
+  const shell=shells[id],data=new Float32Array(v.length+closeFaces.length)
+  data.set(v);data.set(closeFaces,v.length)
+  shells[id]=houseShell(id,home.x,home.z,v,0)
+  home.swap={plan,shell,b:buf(data),r:shells[id].r,n:v.length/7,detailCount:closeFaces.length/7}
+ }
+ if(work.length)shadowRevision++
+ return true
+}
+function houseShell(index,cx,cz,v,start){
+ const mesh=new Float32Array((v.length-start)*3/7)
+ let r=0
+ for(let k=start,j=0;k<v.length;k+=7){
+  const a=v[k]-cx,b=v[k+2]-cz;r=max(r,a*a+b*b)
+  mesh[j++]=v[k];mesh[j++]=v[k+1];mesh[j++]=v[k+2]
+ }
+ return {index,cx,cz,r:Math.sqrt(r)+.1,mesh,center:[cx,cz]}
 }
 async function loadVillage(){
  if(village||loadingVillage)return
@@ -5456,19 +5497,13 @@ function buildVillage(only=-1,source=false){
  shells.length=0
  }
  // A roof can span two survey footprints. Keep both in one visibility unit.
- const units=new Map(),houseStart=v.length,detailStart=closeFaces.length
+ const edits=new Map(),units=new Map(),houseStart=v.length,detailStart=closeFaces.length
  let previousHouse=null
  function captureHouse(){
   if(!previousHouse)return
   const {start,cx,cz,index,customPlan}=previousHouse
   if(!customPlan)PlanBridge.trimRoof(index,v,closeFaces,start)
-  const mesh=new Float32Array((v.length-start)*3/7)
-  let r=0
-  for(let k=start,j=0;k<v.length;k+=7){
-   const a=v[k]-cx,b=v[k+2]-cz;r=max(r,a*a+b*b)
-   mesh[j++]=v[k];mesh[j++]=v[k+1];mesh[j++]=v[k+2]
-  }
-  shells[index]={index,cx,cz,r:Math.sqrt(r)+.1,mesh,center:[cx,cz]}
+  shells[index]=houseShell(index,cx,cz,v,start)
   const {nearStart,joined}=previousHouse
   const id=joined?48:index
   if(!units.has(id))units.set(id,{id,x:cx,z:cz,r:0,parts:[],order:blockId(cx,cz)})
@@ -5486,7 +5521,9 @@ function buildVillage(only=-1,source=false){
   const cityBlock=fiveStoreyBlocks.has(index)||joined
   const form=village.forms?.[index]
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
-  const edit=source?null:houseEdit(index),utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
+  const edit=source?null:houseEdit(index)
+  if(edit)edits.set(index,edit)
+  const utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
   const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
   const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:
    index===510&&!edit?max(ground(center)+.52,ground([433.9,-143.77])+.34):ground(center),top=base+(index===482&&!edit?.floors?2.82:index===969&&!edit?.floors?2.61:index===510&&!edit?.floors?3.94:index===570&&!edit?.floors?2.6:index===968&&!edit?.floors?4.49:index===307&&!edit?.floors?3.96:index===654&&!edit?.floors?5.48:index===796&&!edit?.floors?6.08:index===326&&!edit?.floors?5.44:index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
@@ -6832,7 +6869,7 @@ function buildVillage(only=-1,source=false){
  packHomes(closeFaces,true)
  flat.set(flags,cursor)
  prev=''
- localMesh={wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,baseEnd};clearGroves()
+ localMesh={wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,edits,baseEnd};clearGroves()
 }
 // One continuous strip per conductor. Adjacent triangles share the projected
 // tangent at each sample, including on the sagging sections of long spans.
@@ -6900,17 +6937,17 @@ function drawWires(W,H,day,warm){
 }
 // Use the same distance for the shell and every detail. A missing range
 // ends a batch only if it contains vertices between two visible ranges.
-function drawHomes(x,z,range,nearRange,exclude){
+function drawHomes(x,z,range,nearRange,exclude,use=bind){
  const homes=localMesh.homes
  for(const h of homes){
   const dx=h.x-x,dz=h.z-z,d2=dx*dx+dz*dz
-  const far=range+h.r,near=nearRange+h.r
+  const r=h.swap?.r??h.r,far=range+r,near=nearRange+r
   h.lod=exclude?.has(h.id)||d2>far*far?0:d2>near*near?1:2
  }
  for(let layer=1;layer<=2;layer++){
   let first=-1,end=0
   for(const h of homes){
-   if(h.lod<layer)continue
+   if(h.lod<layer||h.swap)continue
    const count=layer===1?h.n:h.detailCount
    if(!count)continue
    const start=layer===1?h.start:h.detail
@@ -6922,6 +6959,11 @@ function drawHomes(x,z,range,nearRange,exclude){
   }
   if(first>=0)triangles(first,end-first)
  }
+ let swapped=false
+ for(const {lod,swap} of homes)if(swap&&lod){
+  use(swap.b);triangles(0,swap.n+(lod===2?swap.detailCount:0));swapped=true
+ }
+ if(swapped)use(localMesh.b)
 }
 function drawVillage(showFlags,exclude){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
