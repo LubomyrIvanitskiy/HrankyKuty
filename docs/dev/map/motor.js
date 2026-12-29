@@ -233,9 +233,11 @@ globalThis.VillageMotor=(()=>{
     const rate=dh-c.vy-p*c.pitchRate-r*c.rollRate
     const force=clamp(gravity/4+28*compression+3.7*rate+210*max(0,compression-.105),0,45)
     if(force<=0)continue
+    c.jolt=max(c.jolt,force-gravity/4)
     c.contacts++
     load+=force;pitch+=force*p;roll+=force*r
    }
+   if(load&&c.airTime>.075)c.landing=max(c.landing,-c.vy)
    c.vy+=(load-gravity)*dt
    c.pitchRate+=dt*pitch/Ip;c.rollRate+=dt*roll/Ir
    return load
@@ -263,6 +265,7 @@ globalThis.VillageMotor=(()=>{
     c.vx+=ax;c.vz+=az
     c.pitchRate+=((z*U[0]-y*F[0])*ax+(z*U[2]-y*F[2])*az)/Ip
     c.rollRate+=((x*U[0]-y*R[0])*ax+(x*U[2]-y*R[2])*az)/Ir
+    c.impact=max(c.impact,-vn)
     if(vn< -3)c.crash=.25
    }
    if(touch){
@@ -316,6 +319,7 @@ globalThis.VillageMotor=(()=>{
    if(normal){
     const [nx,nz]=normal,impact=min(0,c.vx*nx+c.vz*nz)
     c.vx=(c.vx-1.28*impact*nx)*.8;c.vz=(c.vz-1.28*impact*nz)*.8
+    c.impact=max(c.impact,-impact)
     if(impact< -3)c.crash=.22
     c.yaw=0
    }else{c.x=x;c.z=z}
@@ -338,6 +342,8 @@ globalThis.VillageMotor=(()=>{
    c.label=e?.name||(e?e.dirt?'Ґрунтова дорога':'Дорога':'Бездоріжжя')
   }
   function advance(delta,input,weather=1){
+   // Preserve brief impacts across all physics substeps of this audio frame.
+   car.jolt=car.landing=car.impact=0
    car.clock+=clamp(delta,0,.18)
    while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
   }
