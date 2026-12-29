@@ -11874,7 +11874,7 @@ function readyTree(v,k,tone,{x,y,z,height,width,seed}){
 }
 // Ground changed by hand. Everything asks surface() for the height, so a pit works for wheels,
 // feet, trees and the camera at once. Only the drawn copies of the land have to be renewed.
-const brushSize={width:10,length:10,turn:0,power:4}
+const brushSize={width:14,length:14,turn:0,power:4}
 let brushTool='dig',skinKind='earth'
 function syncSoil(){
  const key=[treeYear(),treeRevision].join()
@@ -12043,10 +12043,14 @@ const newId=()=>'tree.own.'+Date.now().toString(36)+treeEdits.size.toString(36)
 // A tool is chosen first, then a touch puts the thing on the map. The panel can be folded
 // at any moment: the tool and the thing under edit stay as they are.
 // Ground is shaped from above. Who came on foot is lifted for it and put back on the same place.
+const STEEP=1.2
+// Pixels in one metre under the ring, enough to judge the shape of the ground by eye.
+const closeUp=()=>innerWidth*.032
+const scaleAt=at=>at&&onScreen(hx+at[0],surface(hx+at[0],hz+at[1]),hz+at[1])?.s||0
 function riseUp(){
  const home={x:X,z:Z,bearing,tilt},to=[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]
  leaveStreet();treeMode.home=home
- pivotX=hx+to[0];pivotZ=hz+to[1];navRange=45;tilt=1.05;placeEye()
+ pivotX=hx+to[0];pivotZ=hz+to[1];navRange=32;tilt=STEEP;placeEye()
  return to
 }
 function comeDown(home=treeMode?.home){
@@ -12069,11 +12073,11 @@ function setTool(id){
  if(selectedSite)clearHouseSelection()
  const middle=raised||groundUnder(innerWidth/2,innerHeight*.5)
  showPalette(true);spot=null
- if(raised){requestAnimationFrame(()=>requestAnimationFrame(()=>slideTo(raised,()=>aim().y,digs,1.05)));return}
+ if(raised){requestAnimationFrame(()=>requestAnimationFrame(()=>slideTo(raised,()=>aim().y,digs,STEEP)));return}
  if(!digs()||!entering)return
  // The ring needs a view from above, or it stands far away at the horizon.
  const p=aim(),at=groundUnder(p.x,p.y)
- if(middle&&(tilt<.95||!at||hypot(at[0]-middle[0],at[1]-middle[1])>navRange*.8||navRange>45))slideTo(middle,()=>aim().y,digs,1.05)
+ if(middle&&(tilt<STEEP-.1||!at||hypot(at[0]-middle[0],at[1]-middle[1])>navRange*.8||scaleAt(at)<closeUp()))slideTo(middle,()=>aim().y,digs,STEEP)
 }
 function showPalette(open){
  const p=aim(),spot=digs()&&treeMode.folded===open&&groundUnder(p.x,p.y)
@@ -12687,7 +12691,7 @@ function drawOwnTrees(){
  fx.setFloat('pastPass',epoch?1:0)
 }
 // The outline of the brush: it follows the ground, but is drawn over the picture, so that no slope,
-// tree or distance hides it. The cross in its middle stays even when the brush is tiny.
+// tree or distance hides it. Nothing is drawn inside: the work itself is seen there.
 const digRing=ui('digRing')
 let ringKey=''
 let spot=null
@@ -12707,16 +12711,16 @@ function drawRing(){
  const show=digs()&&!walk&&!strolling
  if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
  if(!show){ringKey='';return}
- const p=aim(),{at,key:place}=aimSpot(),key=[place,brushTool,...Object.values(brushSize)].join()
+ const {at,key:place}=aimSpot(),key=[place,brushTool,...Object.values(brushSize)].join()
  if(key===ringKey)return
  ringKey=key
- let path='M'+(p.x-7)+' '+p.y+'h14M'+p.x+' '+(p.y-7)+'v14'
+ let path=''
  if(at){
   const level=pondAt(...at)??-9999,rim=VillageSoil.brush(ringForm()).rim(56).map(([u,w])=>{
    const x=at[0]+u,z=at[1]+w
    return onScreen(x,max(surface(hx+x,hz+z),level),z)
   })
-  if(rim.every(Boolean))path+='M'+rim.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z'
+  if(rim.every(Boolean))path='M'+rim.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z'
  }
  for(const line of digRing.children)line.setAttribute('d',path)
 }
@@ -12903,10 +12907,11 @@ function slideTo(to,y,wanted,steep=.6){
   seen=cardLens
   const g=groundUnder(innerWidth/2,y())
   // A brush is chosen by eye: come close enough to see it.
-  if(steep>.6&&navRange>45){navRange=max(45,navRange*.9);placeEye()}
+  const near=steep>.6&&g?scaleAt(g)/closeUp():1,closer=near<.97&&navRange>16
+  if(closer){navRange=max(16,navRange*max(.88,near));placeEye()}
   if(tilt<steep||!g){tilt+=max(.03,(steep+.02-tilt)*.3);if(tilt>1.3)revealing++;placeEye();if(!g)return}
   const u=to[0]-g[0],v=to[1]-g[1]
-  if(hypot(u,v)<.4&&tilt>=steep){revealing++;return}
+  if(hypot(u,v)<.4&&tilt>=steep&&!closer){revealing++;return}
   const k=min(.3,60/hypot(u,v));pivotX+=u*k;pivotZ+=v*k;placeEye()
  }
  step()
