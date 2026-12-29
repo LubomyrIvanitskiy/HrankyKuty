@@ -9125,24 +9125,25 @@ function canMoveMap(){
  return !comparing&&browse&&!waiting&&!expanded&&!help.open&&!Huts.dialog.open&&!hit&&(!walk||activeBrowse())
 }
 let fingerStart=null,mapDragged=false
-// Two fingers side by side that go up or down together tilt the view. Anything else moves,
-// turns and zooms at once. The choice is made after the first few pixels.
+// Two fingers that go up or down together tilt the view, as in Google Earth. Anything else moves,
+// turns and zooms at once. Hands are not exact: what the pair does most of all decides, and in the
+// beginning the choice may still change.
 let pair=null
 function pairKind(id){
  const [[i,a],[j,b]]=fingers
  if(!pair||pair.i!==i||pair.j!==j)pair={i,j,a:{...a},b:{...b},moved:new Set(),kind:null}
  pair.moved.add(id)
  const ax=a.x-pair.a.x,ay=a.y-pair.a.y,bx=b.x-pair.b.x,by=b.y-pair.b.y
- const wide=hypot(pair.b.x-pair.a.x,pair.b.y-pair.a.y),spread=abs(hypot(b.x-a.x,b.y-a.y)-wide)
- if(pair.kind==='tilt'&&spread>36)pair.kind='map'
- if(pair.kind)return pair.kind
- const far=max(hypot(ax,ay),hypot(bx,by))
- if(far<6||pair.moved.size<2&&far<22)return null
- const level=abs(pair.b.x-pair.a.x)>abs(pair.b.y-pair.a.y)
- const together=ay*by>0&&min(abs(ay),abs(by))>.6*max(abs(ay),abs(by))&&abs(ay+by)>2*abs(ax+bx)&&spread<12
+ const px=pair.b.x-pair.a.x,py=pair.b.y-pair.a.y,qx=b.x-a.x,qy=b.y-a.y,wide=hypot(px,py)
+ const far=max(hypot(ax,ay),hypot(bx,by)),spread=abs(hypot(qx,qy)-wide)
+ const twist=abs(Math.atan2(px*qy-py*qx,px*qx+py*qy))*min(wide,160)*.5,side=abs(ax+bx)/2,rise=abs(ay+by)/2
+ const together=ay*by>0&&min(abs(ay),abs(by))>.35*max(abs(ay),abs(by)),other=max(spread*.8,twist*.8,side)
+ if(pair.kind==='tilt'){if(spread>44&&spread>rise)pair.kind='map';return pair.kind}
+ if(pair.kind){if(far<60&&together&&rise>14&&rise>2*other)pair.kind='tilt';return pair.kind}
  // One finger may have reported alone so far: give the other a moment.
- if(level&&!together&&far<22&&abs(ay+by)>2*abs(ax+bx)&&spread<6)return null
- return pair.kind=level&&together?'tilt':'map'
+ if(far<7||pair.moved.size<2&&far<22)return null
+ if(together&&rise>1.25*other)return pair.kind='tilt'
+ return far<16&&(together||pair.moved.size<2)?null:pair.kind='map'
 }
 function gesture(){
  const [a,b]=fingers.values()
@@ -9185,7 +9186,7 @@ function stepGlide(){
  if(!canMoveMap()||!browse||walk){glide=null;return}
  const now=performance.now(),dt=min(.05,(now-glide.clock)/1000),v=glide.v
  glide.clock=now
- bearing+=v[2]*dt;navRange=clamp(navRange*Math.exp(v[3]*dt),16,1800);tilt=clamp(tilt+v[4]*dt,.25,Math.PI/2)
+ bearing+=v[2]*dt;navRange=clamp(navRange*Math.exp(v[3]*dt),16,1800);tilt=clamp(tilt+v[4]*dt,.12,Math.PI/2)
  moveAnchor(v[0]*dt,v[1]*dt)
  const k=Math.exp(-dt/GLIDE)
  for(let i=0;i<5;i++)v[i]*=k
@@ -9229,7 +9230,7 @@ view.onpointermove=e=>{
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
   pointer.x=e.clientX;pointer.y=e.clientY
   bearing-=dx*.005
-  tilt=clamp(tilt+dy*2.65/innerHeight,.25,Math.PI/2)
+  tilt=clamp(tilt+dy*2.65/innerHeight,.12,Math.PI/2)
   placeEye();noteEye();return
  }
  const a=gesture()
@@ -9254,7 +9255,7 @@ view.onpointermove=e=>{
   moveAnchor(-dx*k*cos(bearing)+along*sin(bearing),dx*k*sin(bearing)+along*cos(bearing))
  }else{
   const kind=pairKind(e.pointerId)
-  if(kind==='tilt'){tilt=clamp(tilt+(b.y-a.y)*2.65/innerHeight,.25,Math.PI/2);placeEye()}
+  if(kind==='tilt'){tilt=clamp(tilt+(b.y-a.y)*2.65/innerHeight,.12,Math.PI/2);placeEye()}
   else if(kind){
    // The map is held like a photograph: the ground between the fingers stays between them.
    const before=planeAt(a.x,a.y),da=b.angle-a.angle
