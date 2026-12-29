@@ -24,17 +24,25 @@ globalThis.SchoolSled=(()=>{
    const {x,z,a}=origin
    return {x:x+s*sin(a)+l*cos(a),z:z+s*cos(a)-l*sin(a),a}
   }):path
-  // Cache the snow surface once. The runners sample the same grid as the mesh.
-  const start=-4,ds=.25,dl=.25,N=21,rows=(end+8)/ds+1
-  const data=new Float32Array(rows*N)
-  for(let j=0;j<rows;j++)for(let i=0;i<N;i++){
-   const s=start+j*ds,l=i*dl-2.5,p=route(s,l)
-   data[j*N+i]=ground(p.x,p.z)+(origin ? .025 : .09+snow(s,l))
+  // The school snow mesh ends, but the runners continue on the terrain.
+  // Keep a rolling window of samples, including the grade ahead of the sled.
+  const ds=.25,dl=.25,N=21,rows=new Map()
+  function row(j){
+   if(rows.has(j))return rows.get(j)
+   const data=new Float32Array(N),s=j*ds
+   const cover=origin?0:clip((end+4-s)/4,0,1)
+   for(let i=0;i<N;i++){
+    const l=i*dl-2.5,p=route(s,l)
+    data[i]=ground(p.x,p.z)+.025+(cover?cover*(.065+snow(s,l)):0)
+   }
+   if(rows.size>=80)rows.delete(rows.keys().next().value)
+   rows.set(j,data)
+   return data
   }
   function h(s,l){
-   const x=clip((l+2.5)/dl,0,N-1.001),y=clip((s-start)/ds,0,rows-1.001)
-   const i=x|0,j=y|0,u=x-i,v=y-j,k=j*N+i
-   return (data[k]*(1-u)+data[k+1]*u)*(1-v)+(data[k+N]*(1-u)+data[k+N+1]*u)*v
+   const x=clip((l+2.5)/dl,0,N-1.001),y=s/ds
+   const i=x|0,j=Math.floor(y),u=x-i,v=y-j,a=row(j),b=row(j+1)
+   return (a[i]*(1-u)+a[i+1]*u)*(1-v)+(b[i]*(1-u)+b[i+1]*u)*v
   }
   function pose(s,l,yaw=0){
    // Sample all four corners in the runner frame, including sideways landings.
@@ -44,7 +52,7 @@ globalThis.SchoolSled=(()=>{
   }
   function spawn(){
    return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,yaw:0,rate:0,slip:0,air:0,
-    shake:0,clock:0,time:0,fall:0,slide:0,done:'',peak:0,steer:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
+    shake:0,clock:0,time:0,fall:0,slide:0,rest:0,done:'',peak:0,steer:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
   }
   function step(c,dt,input){
    if(c.done)return
@@ -54,7 +62,7 @@ globalThis.SchoolSled=(()=>{
    c.braking+=((input.brake&&!c.fall?1:0)-c.braking)*(1-exp(-dt*13))
    // Each leg has its own stroke. Holding through the plant quickens
    // the sweep. Releasing early leaves a softer, slower push.
-   const ready=!c.air&&!c.fall&&!input.brake&&cos(c.yaw)>.8&&abs(c.steer)<.3&&c.s<end-21
+   const ready=!c.air&&!c.fall&&!input.brake&&cos(c.yaw)>.8&&abs(c.steer)<.3
    let thrust=0,kickTorque=0
    for(let i=0;i<2;i++){
     const down=input.push||(i?input.rightFoot:input.leftFoot)
@@ -74,8 +82,9 @@ globalThis.SchoolSled=(()=>{
    }
    c.kick=max(...c.kicks)
    const old=pose(c.s,c.l,c.yaw)
-   const friction=.024+(abs(c.l)>1.58?.045:0)
-   const slope=atan2(h(c.s+1,c.l)-h(c.s-1,c.l),2)
+   const friction=.012+(!origin&&c.s<end&&abs(c.l)>1.58?.045:0)
+   // Average over a few metres so a small bump cannot end a gentle descent.
+   const slope=atan2(h(c.s+2,c.l)-h(c.s-2,c.l),4)
    const grounded=!c.air
    if(grounded&&!c.fall){
     const planted=abs(c.steer)
@@ -96,14 +105,12 @@ globalThis.SchoolSled=(()=>{
    }
    c.yaw+=dt*c.rate
    c.slip=c.side*cos(c.yaw)-c.v*sin(c.yaw)
-   // Fresh deep snow in the runout arrests the sled before the junction.
-   if(c.s>end-21)c.v=max(0,c.v-dt*(c.s-end+21)*.45)
    c.peak=max(c.peak,c.v)
    const nextS=c.s+dt*c.v*cos(slope),nextL=c.l+dt*c.side
-   if(origin&&blocked){
+   if(blocked){
     const front=route(nextS+.55,nextL)
     if(blocked(front.x,front.z)){
-     c.v=c.side=0;c.done='Зупинка';return
+     c.v=c.side=0;c.done='Перешкода';return
     }
    }
    c.s=nextS;c.l=nextL
@@ -150,7 +157,11 @@ globalThis.SchoolSled=(()=>{
     }
    }else{
     c.bank+=c.spin*dt
-    if(c.v<.08||c.s>=end)c.done=c.s>end-22?'Фініш':'Зупинка'
+    // Let gravity or another push restart motion, including after a brake hold.
+    const resting=!c.air&&c.v===0&&abs(c.side)<.05&&!input.brake&&!c.kick&&
+     !input.push&&!input.leftFoot&&!input.rightFoot&&!steer&&-sin(slope)<=friction*cos(slope)
+    c.rest=resting?c.rest+dt:0
+    if(c.rest>=1.5)c.done='Зупинка'
    }
   }
   function advance(c,dt,input={}){
@@ -477,8 +488,9 @@ globalThis.SchoolSled=(()=>{
    if(origin){if(moving)api.paint(moving);return}
    if(!track)return
    const [x,z]=api.here()
-   if(hypot(x-top.x,z-top.z)>220)return
-   api.paint(track);api.paint(moving||body)
+   if(hypot(x-top.x,z-top.z)<=220)api.paint(track)
+   if(moving)api.paint(moving)
+   else if(!c&&hypot(x-top.x,z-top.z)<=220)api.paint(body)
   }
   return {frame,draw,cancel,go(a){
    if(!c&&api.active()&&api.walking()){
