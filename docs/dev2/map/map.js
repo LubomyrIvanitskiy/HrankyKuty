@@ -3889,7 +3889,8 @@ const cameraAlbum=createMapAlbum({
  store:journalOp,
  accept:item=>finishAim(item),
  shoot(){
-  if(pendingShot||encodingShot||expanded||walk?.car)return
+  if(pendingShot||encodingShot||expanded)return
+  if(walk?.car)clearCarInput()
   explore();stopStreet();release();clearPad()
   pendingShot=true;prev=''
  }
@@ -3899,9 +3900,11 @@ function captureShot(){
  try{
   const pose=PhotoCamera.read(cardLens)
   const url=new URL('./',window.location.href)
-  url.hash=strolling?PhotoCamera.footHash(displayYear,pose[0],pose[2],pose[4],-pose[5]*Math.PI/180)
+  // From a cabin the link opens the same view on foot, at the same place on the road.
+  const seated=walk?.car&&!walk.chase,level=strolling||seated
+  url.hash=level?PhotoCamera.footHash(displayYear,pose[0],pose[2],pose[4],-pose[5]*Math.PI/180)
    :PhotoCamera.aerialHash(displayYear,pose,navRange)
-  const origin=(strolling?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
+  const origin=(level?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
   url.searchParams.set('sky',[+climate.enabled,climate.date,climate.season,climate.minutes,climate.weather].join('_'))
   if(periods[selectedPeriod].phase===2)url.searchParams.set('phase','2')
   if(+presentMix.value)url.searchParams.set('mix',presentMix.value)
@@ -8180,7 +8183,7 @@ function cameraUI(w){
  const outside=!!w.chase
  cameraButton.setAttribute('aria-pressed',String(outside))
  cameraButton.setAttribute('aria-busy',String(!!w.cameraBusy))
- cameraButton.title=outside?(w.wagon?'Місце візника (C)':'Вид із салону (C)'):'Камера позаду (C)'
+ cameraButton.title=outside?(w.wagon?'Місце візника (C)':'Вид із салону (C)'):'Вид ззаду (C)'
  cameraButton.setAttribute('aria-label',cameraButton.title)
 }
 function chaseStart(car){
@@ -8198,7 +8201,7 @@ cameraButton.onclick=async()=>{
     exterior=await exteriorLoad
    }catch(err){
     exteriorLoad=null;console.error(err)
-    w.message='Камера недоступна. Повторіть';w.until=performance.now()+3500
+    w.message='Вид ззаду недоступний. Повторіть';w.until=performance.now()+3500
     return
    }finally{
     w.cameraBusy=false
