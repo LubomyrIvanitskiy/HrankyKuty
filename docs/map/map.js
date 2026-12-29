@@ -8711,6 +8711,37 @@ function canPickHouse(){
   !help.open&&!Huts.dialog.open&&!editCamera&&!window.PlanBridge?.active&&!card.open
 }
 let stripTouch=false
+// After the fingers leave, the map glides on with the speed they gave it: along, around, nearer.
+const GLIDE=.38 // seconds in which the speed falls about threefold
+let glide=null,trail=[]
+const eye=()=>[pivotX,pivotZ,bearing,Math.log(navRange),tilt]
+function noteEye(){
+ const now=performance.now()
+ trail.push([now,...eye()])
+ while(trail.length>2&&now-trail[0][0]>110)trail.shift()
+}
+function startGlide(){
+ const last=trail.at(-1),first=trail[0],now=performance.now();trail=[]
+ // A finger that rested before leaving wants the map to stay.
+ if(!last||now-last[0]>70||last[0]-first[0]<12||!browse||walk||calmMotion.matches)return
+ const v=last.slice(1).map((q,i)=>(q-first[i+1])*1000/(last[0]-first[0]))
+ const speed=hypot(v[0],v[1]),most=navRange*3
+ if(speed>most){v[0]*=most/speed;v[1]*=most/speed}
+ v[2]=clamp(v[2],-3,3);v[3]=clamp(v[3],-2.5,2.5);v[4]=clamp(v[4],-1.5,1.5)
+ if(speed<navRange*.12&&abs(v[2])<.15&&abs(v[3])<.15)return
+ glide={v,clock:now}
+}
+function stepGlide(){
+ if(!canMoveMap()||!browse||walk){glide=null;return}
+ const now=performance.now(),dt=min(.05,(now-glide.clock)/1000),v=glide.v
+ glide.clock=now
+ bearing+=v[2]*dt;navRange=clamp(navRange*Math.exp(v[3]*dt),16,1800);tilt=clamp(tilt+v[4]*dt,.25,Math.PI/2)
+ moveAnchor(v[0]*dt,v[1]*dt)
+ const k=Math.exp(-dt/GLIDE)
+ for(let i=0;i<5;i++)v[i]*=k
+ if(hypot(v[0],v[1])<navRange*.015&&abs(v[2])<.02&&abs(v[3])<.02)glide=null
+}
+for(const event of ['pointerdown','wheel'])document.addEventListener(event,()=>{glide=null;trail=[]},{capture:true,passive:true})
 view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
@@ -8748,7 +8779,7 @@ view.onpointermove=e=>{
   pointer.x=e.clientX;pointer.y=e.clientY
   bearing-=dx*.005
   tilt=clamp(tilt+dy*2.65/innerHeight,.25,Math.PI/2)
-  placeEye();return
+  placeEye();noteEye();return
  }
  const a=gesture()
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -8779,12 +8810,14 @@ view.onpointermove=e=>{
   const after=planeAt(a.x,a.y)
   moveAnchor(before[0]-after[0],before[1]-after[1])
  }
+ noteEye()
 }
 view.onpointercancel=view.onlostpointercapture=e=>{if(fingers.delete(e.pointerId)){terrainTap.reset();cardTap=null}}
 view.onpointerup=e=>{
  const tap=cardTap
  const tracked=fingers.delete(e.pointerId)
  cardTap=null
+ if(tracked&&!fingers.size&&mapDragged)startGlide()
  const choose=()=>pickTerrain(e,tap)
  if(tracked&&canMoveMap()&&!walk&&terrainTap.up(e,choose))return
  if(!mapDragged)choose()
@@ -11212,6 +11245,7 @@ function advanceFlight(){
  if(walk?.car)return
  if(strolling){stepOnFoot();return}
  if(journey){stepJourney();return}
+ if(glide){stepGlide();return}
  const now=performance.now()
  if(sceneShown && (document.body.classList.contains('explore')||matchMedia('(prefers-reduced-motion: reduce)').matches))return
  flightTime+=min(60,now-flightClock)/1000
