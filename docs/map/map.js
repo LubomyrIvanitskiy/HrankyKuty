@@ -9847,10 +9847,20 @@ function buildPast(period){
   const [x,z]=o.at,s=sin(o.angle),c=cos(o.angle)
   return {o,x,z,c,s,id:o.mark[1]+39,P:(u,w)=>[x+c*u+s*w,z-s*u+c*w],lot:lots.find(p=>inside([x,z],p))}
  })
- const occupied=yards.map(({x,z})=>[x,z,8])
+ // What is taken, in cells of 16 m. A thing is listed in its own cell and the eight around it,
+ // so one cell answers for everything closer than 16 m.
+ const cells=new Map(),none=[],cell=(x,z)=>floor(x/16)*4096+floor(z/16)
+ const taken=(x,z)=>cells.get(cell(x,z))||none
+ function occupy(x,z,d){
+  for(let i=-16;i<=16;i+=16)for(let j=-16;j<=16;j+=16){
+   const key=cell(x+i,z+j),list=cells.get(key)
+   if(list)list.push([x,z,d]);else cells.set(key,[[x,z,d]])
+  }
+ }
+ for(const {x,z} of yards)occupy(x,z,8)
  const clear=([x,z],r=0)=>{
   const k=ixPast(x,z)
-  return k&&data[k]<45&&data[k+2]<24&&!crowded(x,z)&&!occupied.some(([a,b,d])=>(a-x)**2+(b-z)**2<(r+d)**2)
+  return k&&data[k]<45&&data[k+2]<24&&!crowded(x,z)&&!taken(x,z).some(([a,b,d])=>(a-x)**2+(b-z)**2<(r+d)**2)
  }
  function face(col,...ps){for(let j=2;j<ps.length;j++)for(const p of [ps[0],ps[j-1],ps[j]])v.push(...p,...col,1)}
  const point=([x,z],dy=0)=>[x,ground(x,z)+dy,z]
@@ -9881,7 +9891,7 @@ function buildPast(period){
    last=p
   }
  }
- function fruit(list){for(const t of list||[]){tree(t);occupied.push([t.x,t.z,2.6])}}
+ function fruit(list){for(const t of list||[]){tree(t);occupy(t.x,t.z,2.6)}}
  // The texture's unused alpha channel carries ground cover only.
  for(const poly of lots){
   const X=poly.map(q=>q[0]),Z=poly.map(q=>q[1])
@@ -9904,7 +9914,7 @@ function buildPast(period){
     const [x,z]=P(u,-w),k=ixPast(x,z)
     if(!k||data[k]>12||data[k+2]>10||((x-117)/142)**2+((z+212)/88)**2<1||((x-238)/180)**2+((z+433)/144)**2<1)break
     if(data[k+3]===42){if(entered)break;continue}
-    if(occupied.some(([a,b])=>(a-x)**2+(b-z)**2<170))break
+    if(taken(x,z).some(([a,b])=>(a-x)**2+(b-z)**2<170))break
     if(w<35)continue
     entered=true
     if(data[k+3]===0)data[k+3]=Math.abs(u)===width?48:78+Math.floor(hash(id,seed+189)*121)+(u%3)*7
@@ -9948,7 +9958,7 @@ function buildPast(period){
     const tip=d=>{const [x,z]=P(u+j*.72,w+d);return [x+sunX*3.3,z+sunZ*3.3]}
     stroke(tip(-4),tip(4),1.9,1)
    }
-   epoch.blocks.push([...p,c,s,2.24,4.24]);occupied.push([...p,4.7]);stroke(P(u,w-4),P(u+1,w+4),4,1)
+   epoch.blocks.push([...p,c,s,2.24,4.24]);occupy(...p,4.7);stroke(P(u,w-4),P(u+1,w+4),4,1)
   }
   const reach=lot?70:38,width=10+Math.floor(hash(id,4)*8)
   for(let u=-width;u<=width;u++)for(let w=-10;w>=-reach;w--){
