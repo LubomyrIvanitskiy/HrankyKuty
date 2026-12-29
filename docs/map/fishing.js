@@ -73,7 +73,8 @@ globalThis.ShoreFishing=(()=>{
     const j=n*3
     for(let k=0;k<3;k++)stream[next++]=world[j+k]
     for(let k=0;k<3;k++)stream[next++]=rgb[j+k]/255
-    stream[next++]=1
+    // Mark the upper stem in the ride material's unused 1.00–1.08 range.
+    stream[next++]=name==='float'&&xyz[j+1]>=147?1.08:1
    }
   }
   function strip(a,b,w,color){
@@ -123,10 +124,10 @@ globalThis.ShoreFishing=(()=>{
   style.textContent=`
    #fishUI{position:fixed;inset:0;pointer-events:none;z-index:24}
    body.fishing #fishUI{pointer-events:auto;touch-action:none}
-   #fishUI[hidden],#fishUI [hidden],body.fishing :is(#boatUI,#joystick,#timeline,#sceneTools,#modeSwitch,#home,#miniOpen,#street,#houseTools,#motorStart,#wagonStart){display:none!important}
+   #fishUI[hidden],#fishUI [hidden],body.fishing :is(#treesOpen,#eyesNow,#boatUI,#joystick,#timeline,#sceneTools,#modeSwitch,#home,#miniOpen,#street,#houseTools,#motorStart,#wagonStart){display:none!important}
    #fishUI button,#fishUI output{border:1px solid #ffffff61;background:#102e3df5;color:white;font:bold 15px system-ui;border-radius:26px;box-shadow:0 3px 14px #10263240;white-space:nowrap;padding:12px 16px}
    #fishUI button{pointer-events:auto;cursor:pointer;touch-action:none;user-select:none}
-   #fishUI .start{position:absolute;left:14px;top:calc(95px + env(safe-area-inset-top))}
+   #fishUI .start{position:absolute;left:14px;top:calc(var(--barTop) + 112px)}
    #fishUI div{position:absolute;left:50%;top:calc(20px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:8px}
    #fishUI footer{position:absolute;left:50%;bottom:calc(36px + env(safe-area-inset-bottom));transform:translateX(-50%);display:grid;gap:10px;text-align:center}
    #fishUI footer button,#fishUI .start{background:#99f2da;color:#0c3536}
@@ -163,7 +164,7 @@ globalThis.ShoreFishing=(()=>{
   action.onpointerup=action.onlostpointercapture=action.onpointercancel=release
   window.addEventListener('blur',release)
   window.addEventListener('keydown',e=>{
-   if(!c)return
+   if(!c||e.code==='KeyL'||(e.target.id==='torchButton'&&(e.key==='Enter'||e.key===' ')))return
    e.stopImmediatePropagation()
    if(!e.repeat&&e.code==='Escape')cancel()
    if(!e.repeat&&e.code==='Space'){e.preventDefault();press()}

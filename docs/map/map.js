@@ -1546,6 +1546,11 @@ void main(){
   if(hearthPower.y>0.)light+=fireLight(hearth1,hearthPower.y,1.,normal,gl_FragColor.rgb);
   c+=light/(1.+light*.67);
  }
+ // A luminous float tip stays attached to the tackle and dips behind the water.
+ if(objects==2.375&&color.a>1.01){
+  float tip=smoothstep(1.01,1.075,color.a)*(1.-smoothstep(.02,.4,day));
+  c=mix(c,vec3(.72,1.,.18),tip);
+ }
  gl_FragColor.rgb=c;
 }
 `
@@ -12160,7 +12165,7 @@ const torchButton=ui('torchButton')
 let torchManual=null,torchAuto=false
 torchButton.onclick=()=>{torchManual=!(torchManual??torchAuto);prev=''}
 function updateTorch(locked){
- const foot=(strolling||walk?.free)&&!walk?.car&&!sled?.riding&&!boats?.riding&&!fishing?.riding
+ const foot=(strolling||walk?.free)&&!walk?.car&&!sled?.riding&&!boats?.riding
  const auto=!!(foot&&climate.enabled&&climate.weather===1&&sunPosition()[5]<-.075)
  if(!foot||auto!==torchAuto)torchManual=null
  torchAuto=auto
