@@ -12107,7 +12107,7 @@ async function keepTree(o,old){
  treeMode.undo={id:o.id,old}
  const {branch,...rest}=o,key=recordKey(branchNow,o.id)
  o=branchNow?{...rest,branch:branchNow}:rest
- records.set(key,o);pickRecords()
+ records.set(key,o);pickRecords();touchBranch()
  try{await journalOp('readwrite',s=>s.put({key:'tree:'+key,house:'trees',tree:o}))}
  catch{houseTip('Браузер не дав зберегти зміну.',true)}
 }
@@ -12139,7 +12139,7 @@ function doneTree(){
 }
 async function forgetTree(id){
  const key=recordKey(branchNow,id)
- records.delete(key);pickRecords()
+ records.delete(key);pickRecords();touchBranch()
  try{await journalOp('readwrite',s=>s.delete('tree:'+key))}catch{}
 }
 ui('treeDone').onclick=doneTree
@@ -12178,6 +12178,7 @@ ui('treeRemove').onclick=()=>{
 ui('treeTool').onclick=()=>showPalette(treeMode.folded)
 ui('treeFold').onclick=()=>showPalette(treeMode.folded)
 function openTrees(){
+ toMyWorld()
  if(walk)leaveWalk()
  if(strolling)leaveStreet()
  if(selectedSite)clearHouseSelection()
@@ -12240,44 +12241,205 @@ async function bringTrees(){
  }
  localStorage.setItem(mark,'1')
 }
-// Whose eyes the village is seen with: the common world or somebody's own version of it.
-function showBranch(){
- const b=branches.find(b=>b.id===branchNow)
- ui('eyesNow').hidden=!b;ui('eyesNow').lastChild.textContent=b?.name||''
+// Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
+// itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
+const worldCloud=()=>import('./worlds.js?v=1')
+const ownWorld=id=>branches.find(b=>b.id===id)
+const guests=new Map()
+let returning=''
+const sound=o=>o?.id&&Array.isArray(o.at)&&o.at.length===2&&o.at.every(Number.isFinite)&&o.height>0&&o.height<200&&o.width>0&&o.width<500&&Array.isArray(o.life)&&(o.species!=='soil'||VillageSoil.valid(o))&&(o.species!=='pond'||VillageSoil.marks(o.level).every(q=>Number.isFinite(q[1])))
+const branchRow=b=>({key:'branch:'+b.id,house:'branches',branch:b})
+async function keepBranch(b){
+ try{await journalOp('readwrite',s=>s.put(branchRow(b)))}
+ catch{houseTip('Браузер не дав зберегти світ.',true)}
 }
-function setBranch(id){
+// The cloud does not have this change yet.
+function touchBranch(){
+ const b=ownWorld(branchNow)
+ if(b?.cloud&&!b.cloud.dirty){b.cloud.dirty=true;keepBranch(b)}
+}
+const worldRecords=id=>[...records.values()].filter(o=>o.branch===id)
+function layRecords(id,list){
+ for(const o of worldRecords(id))records.delete(recordKey(id,o.id))
+ const good=list.filter(sound).map(o=>({...o,branch:id}))
+ for(const o of good)records.set(recordKey(id,o.id),o)
+ return good
+}
+async function replaceWorld(b,list){
+ const old=worldRecords(b.id),good=layRecords(b.id,list)
+ await journalOp('readwrite',s=>{
+  for(const o of old)s.delete('tree:'+recordKey(b.id,o.id))
+  for(const o of good)s.put({key:'tree:'+recordKey(b.id,o.id),house:'trees',tree:o})
+  return s.put(branchRow(b))
+ })
+}
+function showBranch(){
+ const b=ownWorld(branchNow)
+ ui('eyesNow').hidden=!!b?.main
+ ui('eyesNow').lastChild.textContent=b?.name||guests.get(branchNow)?.name||'Спільне село'
+}
+function setBranch(id,redraw=false){
+ returning=''
  openEyes(false)
- if(id===branchNow)return
+ if(id===branchNow&&!redraw)return
  if(treeMode?.draft)doneTree()
- if(treeMode){treeMode.undo=null;ui('treeUndo').hidden=true}
+ if(treeMode){treeMode.undo=null;ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
  branchNow=id;localStorage.setItem('dev2.'+'hranky.branch',id)
  showBranch();pickRecords()
+}
+function toMyWorld(){
+ returning=''
+ if(ownWorld(branchNow)||!branches.length)return
+ const me=branches.find(b=>b.main)
+ setBranch(me.id);houseTip('Зміни йдуть у «'+me.name+'».')
+}
+async function visitWorld(id){
+ const w=await (await worldCloud()).open({id})
+ if(!w)throw Error('Цього світу вже немає.')
+ const key='w:'+id
+ guests.set(key,{name:w.name});layRecords(key,w.records)
+ return key
+}
+const cloudIcon='<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18.500h10.500a4 4 0 0 0 .6-7.950A6 6 0 0 0 6.600 9.500 4.600 4.600 0 0 0 7 18.500z"/><path class="up" d="M12 16v-5m-2 1.800 2-2 2 2"/></svg>'
+const worldFault=e=>e?.code==='permission-denied'?'Хмара поки не приймає світи.':e?.code||e instanceof TypeError?'Немає зв’язку з хмарою.':e?.message||'Не вийшло.'
+let eyesTurn=0
+function eyesView(title,back){
+ const menu=ui('eyesMenu'),turn=++eyesTurn,head=document.createElement('header')
+ if(back){const b=cardNode(head,'button','‹');b.type='button';b.setAttribute('aria-label','Назад');b.onclick=back}
+ cardNode(head,'b',title);menu.replaceChildren(head)
+ const note=document.createElement('p');note.setAttribute('role','status')
+ return {menu,note,live:()=>turn===eyesTurn&&!menu.hidden,
+  // One job at a time, with its trouble in words.
+  async run(button,act){
+   const label=button.textContent
+   button.disabled=true;button.textContent='Зачекайте…';note.textContent=''
+   try{await act()}catch(e){note.textContent=worldFault(e)}
+   finally{button.disabled=false;button.textContent=label}
+  }}
+}
+function eyesField(root,label,hint,value=''){
+ const l=cardNode(root,'label'),i=(cardNode(l,'span',label),cardNode(l,'input'))
+ i.placeholder=hint;i.value=value;i.autocomplete='off';return i
 }
 function openEyes(open){
  const menu=ui('eyesMenu')
  menu.hidden=!open
- if(!open)return
+ if(!open){eyesTurn++;return}
  openModes(false);ui('walkMenu').hidden=true
- const items=[{id:'',name:'Спільна історія'},...branches].map(b=>{
-  const e=document.createElement('button')
-  e.type='button';e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(b.id===branchNow));e.textContent=b.name
-  e.onclick=()=>setBranch(b.id);return e
- })
- const form=document.createElement('form'),name=document.createElement('input'),add=document.createElement('button')
- name.maxLength=30;name.placeholder='Чиї ще? Ім’я';name.setAttribute('aria-label','Ім’я для нової версії');name.autocomplete='off'
- add.textContent='Додати';form.append(name,add)
- form.onsubmit=async e=>{
+ const v=eyesView('Світи')
+ const row=(root,id,name,go)=>{
+  const line=cardNode(root,'div'),e=cardNode(line,'button',name)
+  line.className='world';e.type='button';e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(id===branchNow));e.onclick=()=>go(e);return line
+ }
+ row(menu,'','Спільне село',()=>setBranch(''))
+ for(const b of branches){
+  const c=cardNode(row(menu,b.id,b.name,()=>setBranch(b.id)),'button')
+  c.type='button';c.className='cloud';c.innerHTML=cloudIcon;c.classList.toggle('kept',!!b.cloud&&!b.cloud.dirty)
+  c.setAttribute('aria-label',b.name+': хмара');c.onclick=()=>worldSheet(b)
+ }
+ const others=cardNode(menu,'div'),tools=cardNode(menu,'div')
+ tools.className='tools'
+ for(const [text,go] of [['Новий світ',newWorldSheet],['Відкрити свій',keySheet]]){const e=cardNode(tools,'button',text);e.type='button';e.onclick=go}
+ menu.append(v.note)
+ worldCloud().then(w=>w.list()).then(all=>{
+  if(!v.live())return
+  const mine=new Set(branches.map(b=>b.cloud?.id)),rest=all.filter(w=>!mine.has(w.id))
+  if(rest.length)cardNode(others,'h3','Світи інших')
+  for(const w of rest)row(others,'w:'+w.id,w.name,e=>v.run(e,async()=>{const id=await visitWorld(w.id);if(v.live())setBranch(id,true)}))
+ }).catch(()=>{})
+}
+function newWorldSheet(){
+ const v=eyesView('Новий світ',()=>openEyes(true)),form=cardNode(v.menu,'form'),name=eyesField(form,'Назва','Село очима діда'),go=cardNode(form,'button','Створити')
+ go.className='main';name.maxLength=30;v.menu.append(v.note);name.focus()
+ form.onsubmit=e=>{
   e.preventDefault()
   const text=name.value.trim()
   if(!text)return name.focus()
-  const known=branches.find(b=>b.name.toLowerCase()===text.toLowerCase())
-  if(known)return setBranch(known.id)
+  if(branches.some(b=>b.name.toLowerCase()===text.toLowerCase())){v.note.textContent='Така назва вже є.';return}
   const b={id:'b'+Date.now().toString(36)+branches.length,name:text}
-  branches.push(b);setBranch(b.id)
-  try{await journalOp('readwrite',s=>s.put({key:'branch:'+b.id,house:'branches',branch:b}))}
-  catch{houseTip('Браузер не дав зберегти версію.',true)}
+  branches.push(b);keepBranch(b);setBranch(b.id)
  }
- menu.replaceChildren(...items,form)
+}
+function keySheet(){
+ const v=eyesView('Відкрити свій світ',()=>openEyes(true)),form=cardNode(v.menu,'form')
+ const name=eyesField(form,'Назва','Світ Марії'),key=eyesField(form,'Ключ','0000 0000 0000 0000'),go=cardNode(form,'button','Відкрити')
+ go.className='main';name.maxLength=30;key.inputMode='numeric';v.menu.append(v.note);name.focus()
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(!name.value.trim())return name.focus()
+  v.run(go,async()=>{
+   const W=await worldCloud(),k=W.digits(key.value)
+   if(k.length!==16)throw Error('У ключі 16 цифр.')
+   const w=await W.open({name:name.value,key:k})
+   if(!w)throw Error('Такої пари назви й ключа немає.')
+   let b=branches.find(b=>b.cloud?.id===w.id)
+   if(b?.cloud.dirty&&w.rev>b.cloud.rev)return newerSheet(b,w)
+   if(!b){b={id:'b'+Date.now().toString(36)+branches.length,name:w.name};branches.push(b)}
+   else if(b.cloud.dirty)return setBranch(b.id)
+   b.cloud={id:w.id,name:w.name,key:k,rev:w.rev,public:w.public}
+   await replaceWorld(b,w.records)
+   if(v.live())setBranch(b.id,true)
+  })
+ }
+}
+// Two devices changed one world. Neither copy goes away by itself.
+function newerSheet(b,w){
+ const v=eyesView(b.name,()=>openEyes(true))
+ cardNode(v.menu,'p','У хмарі є новіша версія, з іншого пристрою. Яку лишити?')
+ const take=cardNode(v.menu,'button','Ту, що в хмарі'),mine=cardNode(v.menu,'button','Ту, що в цьому браузері')
+ take.type=mine.type='button';take.className=mine.className='main';v.menu.append(v.note)
+ take.onclick=()=>v.run(take,async()=>{
+  w=w||await (await worldCloud()).open(b.cloud)
+  if(!w)throw Error('Цього світу в хмарі вже немає.')
+  Object.assign(b.cloud,{rev:w.rev,public:w.public,dirty:false})
+  await replaceWorld(b,w.records);setBranch(b.id,true)
+ })
+ mine.onclick=()=>v.run(mine,async()=>{
+  w=w||await (await worldCloud()).open(b.cloud)
+  if(w)b.cloud.rev=w.rev
+  if(await sendWorld(b,b.cloud.public))worldSheet(b)
+ })
+}
+// true = uploaded. A newer copy in the cloud opens the choice instead.
+async function sendWorld(b,open,name=b.cloud?.name){
+ const W=await worldCloud(),key=b.cloud?.key||W.newKey(),sent=worldRecords(b.id)
+ const r=await W.save({name,key,rev:b.cloud?.rev||0,records:sent,open})
+ if(r.newer){newerSheet(b);return false}
+ b.name=W.tidy(name);b.cloud={id:r.id,name:b.name,key,rev:r.rev,public:open}
+ // Something may have changed while it was on its way.
+ const now=worldRecords(b.id)
+ if(now.length!==sent.length||now.some((o,i)=>o!==sent[i]))b.cloud.dirty=true
+ await keepBranch(b);showBranch();return true
+}
+function worldSheet(b){
+ const c=b.cloud,v=eyesView(c?b.name:'Вивантажити в хмару',()=>openEyes(true)),form=cardNode(v.menu,'form')
+ const name=c?null:eyesField(form,'Назва','Світ Марії',b.main?'':b.name)
+ if(name)name.maxLength=30
+ const who=cardNode(form,'fieldset');cardNode(who,'legend','Хто бачить')
+ const pick=[['Лише я, за ключем',false],['Усі',true]].map(([text,open])=>{
+  const l=cardNode(who,'label'),r=cardNode(l,'input');r.type='radio';r.name='worldOpen';r.checked=open===!!c?.public;cardNode(l,'span',text);return r
+ })
+ const go=cardNode(form,'button',c?'Оновити в хмарі':'Вивантажити')
+ go.className='main'
+ const fresh=()=>{go.hidden=!!c&&!c.dirty&&pick[1].checked===c.public}
+ who.onchange=fresh;fresh()
+ form.onsubmit=e=>{
+  e.preventDefault()
+  if(name&&!name.value.trim())return name.focus()
+  v.run(go,async()=>{if(await sendWorld(b,pick[1].checked,name?name.value:c.name)&&v.live())worldSheet(b)})
+ }
+ v.menu.append(v.note)
+ if(!c)return
+ const box=cardNode(v.menu,'div');box.className='key'
+ cardNode(box,'span','Ключ');const code=cardNode(box,'b',c.key.replace(/(.{4})(?=.)/g,'$1 '))
+ const copy=cardNode(box,'button','Скопіювати');copy.type='button'
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(c.name+'\n'+code.textContent);copy.textContent='Скопійовано'}catch{getSelection().selectAllChildren(code)}}
+ cardNode(v.menu,'p','Назва і ключ відкриють цей світ на іншому пристрої. Збережіть їх: загублений ключ не відновити.')
+ const away=cardNode(v.menu,'button','Прибрати з хмари');away.type='button'
+ away.onclick=()=>{
+  if(!away.dataset.sure){away.dataset.sure='1';away.textContent='Точно прибрати?';return}
+  v.run(away,async()=>{await (await worldCloud()).drop(c);delete b.cloud;await keepBranch(b);if(v.live())openEyes(true)})
+ }
 }
 // Tried on the preview first.
 ui('eyesOpen').hidden=!'dev2.'
@@ -12288,15 +12450,22 @@ ui('eyesMenu').onkeydown=e=>{e.stopPropagation();if(e.key==='Escape'){openEyes(f
 async function loadTrees(){
  await bringTrees().catch(()=>{})
  try{
-  for(const r of await journalOp('readonly',s=>s.index('house').getAll('trees'))){
-   const o=r.tree
-   if(o?.id&&Array.isArray(o.at)&&o.at.every(Number.isFinite)&&o.height>0&&o.width>0&&Array.isArray(o.life)&&(o.species!=='soil'||VillageSoil.valid(o))&&(o.species!=='pond'||VillageSoil.marks(o.level).every(q=>Number.isFinite(q[1]))))records.set(recordKey(o.branch,o.id),o)
-  }
   branches=(await journalOp('readonly',s=>s.index('house').getAll('branches'))).map(r=>r.branch).filter(b=>b?.id&&typeof b.name==='string')
-  const saved=localStorage.getItem('dev2.'+'hranky.branch')||''
-  if(branches.some(b=>b.id===saved))branchNow=saved
+  let me=branches.find(b=>b.main)
+  if(!me){me={id:'m'+crypto.randomUUID().slice(0,13),name:'Мій світ',main:true};branches.unshift(me);await journalOp('readwrite',s=>s.put(branchRow(me)))}
+  branches.sort((a,b)=>!!b.main-!!a.main)
+  const rows=await journalOp('readonly',s=>s.index('house').getAll('trees')),loose=rows.filter(r=>r.tree?.id&&!r.tree.branch)
+  // Made before there were worlds: all of it is this person's own.
+  if(loose.length)await journalOp('readwrite',s=>{
+   for(const r of loose){r.tree={...r.tree,branch:me.id};s.delete(r.key);r.key='tree:'+recordKey(me.id,r.tree.id);s.put(r)}
+  })
+  for(const {tree:o} of rows)if(sound(o))records.set(recordKey(o.branch,o.id),o)
+  const saved=localStorage.getItem('dev2.'+'hranky.branch')
+  branchNow=saved===''||ownWorld(saved)?saved:me.id
   showBranch()
   if(records.size)pickRecords()
+  // Somebody's world comes from the cloud a little later, unless something else was chosen meanwhile.
+  if(saved?.startsWith('w:')){returning=saved;visitWorld(saved.slice(2)).then(id=>{if(returning===id)setBranch(id)}).catch(()=>{})}
  }catch{}
 }
 loadTrees()

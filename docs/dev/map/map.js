@@ -1312,6 +1312,15 @@ vec4 flame(){
 
 void main(){
  if(objects==4.){gl_FragColor=flame();return;}
+ if(objects==4.5){
+  if(color.a<.999&&sparkHash(floor(gl_FragCoord.xy))>color.a)discard;
+  vec3 c=color.rgb;
+  if(hearthPower.x>0.&&c.r<.9){
+   c+=fireLight(hearth0,hearthPower.x,0.,vec3(0.,1.,0.),c);
+   if(hearthPower.y>0.)c+=fireLight(hearth1,hearthPower.y,1.,vec3(0.,1.,0.),c);
+  }
+  gl_FragColor=vec4(c,1.);return;
+ }
  // Crop strips only. Keep the line of sight clear when orbiting a car.
  if(objects>1.5&&objects<2.5&&vehiclePos.w==1.&&
     (abs(color.a-1.125)<.001||abs(color.a+8.)<.01)){
@@ -10889,6 +10898,7 @@ function loop(now){
   state+='|'+[c.spin,c.brake,c.stopping,...c.F,...c.U].join(',')
  }
  fireFrame(locked)
+ if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches))state+='|mochylo'+floor(now*.04)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev)return
  engine.enableEffect(fx)
@@ -10951,6 +10961,7 @@ function loop(now){
  if(year||scan3.enabled&&!cleanToday)fx.setFloat('shaded',0)
  else shadowPass(...light,ground,F,W,H,strength,climate.weather?1.52:.65)
  const fireCast=illuminate(now,W,H,daylight)
+ logFire.mix(visibleFires[0],R)
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,lunarMap)
  engine.clear(null,false,true,false);engine.setDepthBuffer(false);fx.setFloat(U.sky,1);bind(skybuf);triangles(0,3)
  g.bindTexture(g.TEXTURE_2D,epoch?epoch.tex:shadeTex)
@@ -11014,7 +11025,7 @@ function loop(now){
  if(!leafless&&clearance<34)drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
- sled?.draw();boats?.draw();fishing?.draw()
+ sled?.draw();boats?.draw();fishing?.draw();watchers.draw()
  drawFlames(now,R,B)
  if(fireCast){g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)}
  }
@@ -11857,6 +11868,11 @@ function prepareOwnTrees(){
  ramps=[];fires=[]
  // Optional DEV night walk. These props never enter the editor or its journal.
  const props=ownTrees(year)
+ if(!year||todayStands(year))for(const row of thickets)for(const at of row){
+  props.push({species:'bush',at,width:2.45,height:1.84})
+  const k=hash(...at),angle=k*6.28
+  props.push({species:'bush',at:[at[0]+1.12*cos(angle),at[1]+1.12*sin(angle)],width:1.36+k,height:.55+k*.61})
+ }
  if(sceneParams.get('vatra')==='1'&&!treeMode&&eraTime===today){
   props.push({species:'fire',id:'preview.fire',at:[-135.85,-131.05],height:.92,width:1.42},
    {species:'bench',id:'preview.bench',at:[-135.3,-129],turn:0,width:1.8,height:.9})
@@ -11893,6 +11909,174 @@ function rampLift(x,z){
 }
 globalThis.VillageRamps={lift:rampLift,get revision(){return ownKey}}
 // The journal owns the wood, while fire is transient and local to this visit.
+// Start the audio context only on the player's own ignition gesture.
+const logFire=(()=>{
+ let ctx,level,pan,clip,loading,source,retire
+ function arm(){
+  try{
+   if(!ctx){
+    ctx=new (window.AudioContext||window.webkitAudioContext)()
+    level=ctx.createGain();level.gain.value=0
+    pan=ctx.createStereoPanner?.()
+    if(pan)level.connect(pan).connect(ctx.destination)
+    else level.connect(ctx.destination)
+   }
+   if(ctx.state!=='running')ctx.resume().catch(()=>{})
+   if(!clip&&!loading)loading=window.fetch('vatra.mp3?v=1').then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
+    .then(b=>{clip=b;prev=''}).catch(()=>{}).finally(()=>{loading=null})
+  }catch{}
+ }
+ function quiet(){
+  clearTimeout(retire);retire=null
+  if(source){source.stop();source.disconnect();source=null}
+  if(level){level.gain.cancelScheduledValues(ctx.currentTime);level.gain.value=0}
+ }
+ function mix(o,right){
+  if(!clip||!level)return
+  const t=ctx.currentTime
+  if(!o||o.dist>=24||document.hidden){
+   if(source&&!retire){
+    level.gain.setTargetAtTime(0,t,.115)
+    retire=setTimeout(quiet,700)
+   }
+   return
+  }
+  clearTimeout(retire);retire=null
+  if(!source){
+   source=ctx.createBufferSource();source.loop=true;source.buffer=clip
+   source.connect(level);source.start(0,Math.random()*clip.duration)
+  }
+  const d=o.dist
+  level.gain.setTargetAtTime(.92*(1-smooth((d-12)/12))/(1+.045*d*d),t,.13)
+  if(pan)pan.pan.setTargetAtTime(.78*clamp(((o.x+hx-X)*right[0]+(o.z+hz-Z)*right[2])/max(1,d),-1,1),t,.09)
+ }
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet();prev=''})
+ window.addEventListener('pagehide',quiet)
+ return {arm,mix}
+})()
+
+// Shelters lie on dry ground, outside the pond polygon. The two ends of
+// each run are inside foliage so even a sudden turn never reveals a spawn.
+const thickets=[
+ [[248,348],[254,348.4],[260,348.6],[266,349]],
+ [[241,354],[240,360],[241,366],[242,372]],
+ [[251,381],[257,383],[263,383],[269,380]],
+ [[278,355],[279,361],[278,367],[275,373]]
+]
+const watchers=(()=>{
+ let mesh=null,buffer=null,loading=false,retry=0,clock=0,last=0,active=false
+ const cast=[{wait:.7,size:1},{wait:5.3,size:.83}]
+ const dim=[[.068,.043,.053],[.22,.207,.197],[.41,.33,.245],[1,.235,.025]]
+ function request(){
+  if(loading||mesh||performance.now()<retry)return
+  loading=true
+  window.fetch('mochylo.bin?v=1').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(data=>{
+   const [n,f]=new Uint16Array(data,0,2),start=4+7*f
+   if(start+120*n!==data.byteLength||!n||!f)throw Error('bad mesh')
+   const ix=new Uint16Array(f*3),material=new Uint8Array(f),raw=new DataView(data)
+   for(let i=0;i<f;i++){
+    for(let j=0;j<3;j++)ix[3*i+j]=raw.getUint16(4+i*7+j*2,true)
+    material[i]=raw.getUint8(10+i*7)
+   }
+   mesh={n,f,ix,material,frames:new Int16Array(data,start),verts:new Float32Array(n*3),out:new Float32Array(f*21)}
+   prev=''
+  }).catch(()=>{retry=performance.now()+12000}).finally(()=>{loading=false})
+ }
+ function choose(actor,front){
+  let high=-Infinity,choice=null
+  for(const row of thickets)for(let j=0;j<row.length;j++){
+   const p=row[j],dx=p[0]-X+hx,dz=p[1]-Z+hz,d=hypot(dx,dz)
+   if(d<3||d>32||cast.some(c=>c.path?.includes(p)))continue
+   for(const q of [row[j-1],row[j+1]]){
+    if(!q||cast.some(c=>c.path?.includes(q)))continue
+    const ex=q[0]-X+hx,ez=q[1]-Z+hz
+    const t=clamp(-(dx*(ex-dx)+dz*(ez-dz))/((ex-dx)**2+(ez-dz)**2))
+    if(hypot(dx+t*(ex-dx),dz+t*(ez-dz))<2.2)continue
+    const dot=(dx*front[0]+dz*front[2])/d
+    const score=dot*6-d*.41+Math.random()*2.2-(actor.old===p?4:0)
+    if(score>high){high=score;choice=[p,q]}
+   }
+  }
+  actor.path=choice;actor.wait=.85;actor.time=0;actor.look=0;actor.escape=0
+  if(choice){actor.old=choice[0];actor.patience=2.6+Math.random()*2.4;actor.speed=4.5+Math.random()*1.8}
+ }
+ function update(now,front,allow){
+  const near=allow&&climate.enabled&&eraTime===today&&!scan3.enabled&&!treeMode&&
+   hypot(X-hx-259,Z-hz-365)<39&&abs(Y-mochyloLevel)<16&&sunPosition()[5]<-.075
+  if(!near){
+   if(active){for(const [j,c] of cast.entries()){c.path=null;c.wait=.7+j*4.6}prev=''}
+   active=false;last=0;return false
+  }
+  if(!mesh){request();return false}
+  active=true
+  const elapsed=last?min(.12,(now-last)*.001):0;last=now;clock+=elapsed
+  for(const c of cast){
+   if(!c.path){if((c.wait-=elapsed)<=0)choose(c,front);continue}
+   const [p,q]=c.path
+   c.time+=elapsed
+   const dx=p[0]+(q[0]-p[0])*.19-X+hx,dz=p[1]+(q[1]-p[1])*.19-Z+hz
+   const gaze=(dx*front[0]+dz*front[2])/max(.01,hypot(dx,dz))
+   if(c.time>.65)c.look=max(0,c.look+elapsed*(gaze>.935?1:-1))
+   if(!c.escape&&(c.look>.76||c.time>c.patience||hypot(dx,dz)<2.8||c.time>1.5&&gaze<.24))c.escape=c.time
+   if(c.escape&&c.time-c.escape>1.03*5/c.speed+.2){
+    c.path=null;c.wait=4+Math.random()*6;prev=''
+   }
+  }
+  return cast.some(c=>c.path)
+ }
+ function draw(){
+  if(!active||!mesh)return
+  for(const c of cast)if(c.path)drawOne(c)
+ }
+ function drawOne(c){
+  const [p,q]=c.path,dx=q[0]-p[0],dz=q[1]-p[1],dist=hypot(dx,dz)
+  const run=c.escape?c.time-c.escape:0,turn=smooth(run/.19)
+  const lean=smooth(c.time/.84),u=.195*lean+.805*clamp(run*c.speed/5)
+  const x=p[0]+dx*u,z=p[1]+dz*u,ground=surface(hx+x,hz+z)
+  const look=Math.atan2(X-hx-x,Z-hz-z),heading=Math.atan2(dx,dz)
+  const yaw=look+Math.atan2(sin(heading-look),cos(heading-look))*turn
+  const cs=cos(yaw),sn=sin(yaw),size=c.size
+  const vis=smooth(c.time/.56)*(1-smooth((u-.84)/.16))
+  if(vis<=0||hypot(X-hx-x,Z-hz-z)<1)return
+  const {n,f,ix,frames,material,verts,out}=mesh
+  const idle=(clock*2.4)%8,step=(run*c.speed*12/2.05)%12
+  const a=floor(idle),b=(a+1)%8,r=floor(step),s=(r+1)%12
+  for(let i=0;i<n*3;i++){
+   const j=floor(i/3)*60+i%3
+   const rest=frames[j+3*a]*(1-idle+a)+frames[j+3*b]*(idle-a)
+   const move=frames[j+24+3*r]*(1-step+r)+frames[j+24+3*s]*(step-r)
+   verts[i]=.001*(rest+(move-rest)*turn)
+  }
+  for(let i=0;i<n*3;i+=3){
+   let l=verts[i],h=verts[i+1],w=verts[i+2]
+   const crouch=(1-turn)*(.34-.21*lean+.025*sin(clock*3))
+   l+=(1-turn)*h*.068*sin(c.time*2.4)
+   verts[i]=x+size*(l*cs+w*sn)
+   verts[i+1]=ground+.012+size*(h-crouch*smooth(h/1.1))
+   verts[i+2]=z+size*(w*cs-l*sn)
+  }
+  let k=0
+  for(let i=0;i<f;i++){
+   const mat=material[i],rgb=dim[mat],j=3*i
+   const A=ix[j]*3,B=ix[j+1]*3,C=ix[j+2]*3
+   const ax=verts[B]-verts[A],ay=verts[B+1]-verts[A+1],az=verts[B+2]-verts[A+2]
+   const bx=verts[C]-verts[A],by=verts[C+1]-verts[A+1],bz=verts[C+2]-verts[A+2]
+   const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx
+   const light=mat===3?1:.68+.57*(.45*nx+.8*ny-.38*nz)/max(.000001,Math.sqrt(nx*nx+ny*ny+nz*nz))
+   for(let v=j;v<j+3;v++){
+    const l=ix[v]*3
+    out[k++]=verts[l];out[k++]=verts[l+1];out[k++]=verts[l+2]
+    out[k++]=rgb[0]*light;out[k++]=rgb[1]*light;out[k++]=rgb[2]*light;out[k++]=vis
+   }
+  }
+  if(!buffer)buffer=engine.createDynamicVertexBuffer(out)
+  else engine.updateDynamicVertexBuffer(buffer,out)
+  fx.setFloat(objects,4.5);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
+  bind(buffer);triangles(0,f*3);fx.setFloat(objects,0)
+ }
+ return {update,draw}
+})()
+
 const burning=new Map()
 const kindle=document.createElement('button')
 kindle.id='kindle'
@@ -11902,7 +12086,7 @@ let fireChoice=null,fireAtlas=null,fireKey='',fireBuffer=null,fireCount=0
 kindle.onclick=()=>{
  if(!fireChoice)return
  if(burning.has(fireChoice))burning.delete(fireChoice)
- else burning.set(fireChoice,performance.now())
+ else {logFire.arm();burning.set(fireChoice,performance.now())}
  prev=''
 }
 function fireFrame(locked){
