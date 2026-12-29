@@ -1518,11 +1518,14 @@ function lakeEdge(x,z){
  }
  return (inside?-1:1)*Math.sqrt(d)
 }
+const localOffset=new URLSearchParams(window.location.search).get('terrain')==='base'?null:globalThis.LocalRelief?.offset
+let raisedRoad=true
 function height(x,z,uncut=false){
  const dx=x-.164*mx,dz=z-.972*mz
  if(!valley||abs(dx)>=2048||dz<=-1776||dz>=3600)return regional(x,z)
  const u=(dx+2048)/4,v=(dz+1776)/4,i=floor(u),j=floor(v)
  let y=interp(valley,1025,i+j*1025,u-i,v-j)/10
+ if(localOffset)y+=localOffset(dx,dz,raisedRoad)
  if(!uncut&&riverBed&&dx>=-1199&&dx<1199&&dz>=-1449&&dz<1549){
   const a=floor(dx),b=floor(dz)
   y+=interp(riverBed,2400,(b+1450)*2400+a+1200,dx-a,dz-b)/30
@@ -2695,6 +2698,7 @@ function schedule(x,z,item){
  if(!blocks.has(id))blocks.set(id,[])
  blocks.get(id).push(item)
 }
+let driveSoil=null
 let courts=null
 async function loadLand(){
  if(landPending||landReady)return
@@ -2778,6 +2782,7 @@ async function loadLand(){
    }
   }catch{canopy=null}
   g.activeTexture(g.TEXTURE0+4);g.bindTexture(g.TEXTURE_2D,landTexture)
+  driveSoil=VillageMotor.soilMap(pixels)
   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,2048,2048,0,g.RGBA,g.UNSIGNED_BYTE,pixels)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
@@ -3311,6 +3316,13 @@ function applyBuildingYear(year,base,force=false){
  if(strolling&&(changed||year!==displayYear))leaveStreet()
  if(walk&&(changed||year!==displayYear))leaveWalk()
  const rebuild=modernVersions.size||(!base&&next.size)
+ // Use the existing modern context, not a guessed construction date.
+ if(localOffset&&raisedRoad!==!!todayStands(year)){
+  raisedRoad=!!todayStands(year)
+  for(const t of tiles.values())freeBuffer(t.b)
+  tiles.clear();clearGroves();clearMesh();resetNearLand();invalidateHistory()
+  atlas=null;nextMap=0
+ }
  displayYear=year;datedHouses=next
  syncToday()
  if(changed)invalidateHistory()
@@ -8095,7 +8107,14 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  if(!scene)village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(...collisionPolygons(i,houseOutline(i)))})
  if(!scene&&!houseEdit(896)&&window.KutyHomes?.garagePlan)footprints.push(KutyHomes.garagePlan)
  footprints.push(grpYard)
- const motor=VillageMotor.create({roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
+ const motor=VillageMotor.create({soil:(x,z)=>{
+  if(scene&&!todayStands(displayYear))return 0
+  const cover=driveSoil?.(x,z)??0
+  // Match the two close-up garden strips in the terrain material.
+  if(abs(x-459+.024*z)<9&&z> -116&&z<10)return 1
+  if(x> -780&&x< -707&&z>872&&z<956)return .9
+  return cover
+ },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
   terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})
  if(scene)motor.wet=scene.wet
  const result=here?relocate(motor,x,z,heading):motor.spawn(x,z,heading,motor.wet||blockedSite)
