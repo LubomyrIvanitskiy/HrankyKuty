@@ -198,6 +198,8 @@ function sharedWorld(url){
 }
 const setAddress=window.history.replaceState.bind(window.history)
 window.history.replaceState=(state,title,url)=>setAddress(state,title,url==null?url:withWorld(new URL(url,window.location.href)))
+// The church is another page. It takes the world along and brings it back.
+const churchPage=()=>withWorld(new URL('church.html?v=26',window.location.href)).href
 function linkWorld(mark){
  if(mark===worldLink)return
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
@@ -2785,8 +2787,12 @@ const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weat
 const climate={...skyDefaults}
 // A new key: the atmosphere starts switched on, whatever an earlier version had stored.
 const climateKey='hranky.atmosphere.2'
+// This tab keeps the weather that is seen, a shared one too: it must not change after a visit to the church.
+function keepSky(){try{sessionStorage.setItem(/*site*/''+climateKey,JSON.stringify(climate))}catch{}}
 try{
- const saved=JSON.parse(localStorage.getItem(/*site*/''+climateKey))
+ let kept=null
+ try{kept=sessionStorage.getItem(/*site*/''+climateKey)}catch{}
+ const saved=JSON.parse(kept||localStorage.getItem(/*site*/''+climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
  for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
@@ -2802,6 +2808,7 @@ if(sharedSky&&/^#(?:camera|foot)\//.test(window.location.hash)){
  if(Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&+minutes<SkyClock.calendar(date).length)
   Object.assign(climate,{enabled:on==='1',date,season:+season,minutes:+minutes,weather:+weather})
 }
+keepSky()
 let leafless=climate.enabled&&climate.season===3
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
 const calmMotion=matchMedia('(prefers-reduced-motion: reduce)')
@@ -3865,7 +3872,7 @@ ui('cardModel').onclick=()=>{
  const {id,year}=editTarget||{id:cardSite,year:typeof cardId==='number'?0:sceneYear(slot())},church=cardId===185
  if(!church&&(!window.PlanBridge||!window.HouseModel))return cardStatus('Планувальник не завантажився. Оновіть карту.')
  closeCard()
- if(church)window.location.href='church.html?v=26'
+ if(church)window.location.href=churchPage()
  else openEditor(id,year)
 }
 function openSelected(mode='family'){
@@ -13664,6 +13671,7 @@ function displayClimate(){
 function applyClimate(){
  displayClimate()
  precipitation()
+ keepSky()
  try{localStorage.setItem(/*site*/''+climateKey,JSON.stringify(climate))}catch{}
  // Real-time depth follows input. Refresh static facade colours on release.
  const [x,z]=sunPosition()
@@ -13679,6 +13687,7 @@ function applyClimate(){
  }
  prev=''
 }
+ui('churchWalk').onclick=()=>{ui('churchWalk').href=churchPage()}
 ui('skyEnabled').onchange=e=>{climate.enabled=e.target.checked;applyClimate()}
 ui('resetSky').onclick=()=>{Object.assign(climate,skyDefaults);applyClimate()}
 ui('hour').oninput=e=>{climate.minutes=+e.target.value;displayClimate();prev=''}
@@ -13928,7 +13937,7 @@ function openEditor(id,year,version=null){
  if(version&&oldDrafts.some(r=>r.id===id&&r.year===version.year&&!previewOldDrafts.has(r.key))){
   return houseTip('Є стара чернетка за цей рік. Відкрийте її через «Джерела», щоб зберегти правки.',true)
  }
- if(id===185){window.location.href='church.html';return}
+ if(id===185){window.location.href=churchPage();return}
  // A historical view can load without ever rendering the modern village.
  const archive=version&&BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values()])
  const baseline=version&&(archive.at(id,version.year)||earlierView(archive,id,version.year))
