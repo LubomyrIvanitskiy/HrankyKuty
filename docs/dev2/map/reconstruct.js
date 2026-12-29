@@ -114,7 +114,7 @@ function render(row,id,ctx){
   const link=add(item,'a','Відкрити ракурс ↗')
   link.href=p.source;link.target='_blank';link.rel='noopener noreferrer'
  }
- const key='dev2.hk.transfer.'+user.uid+'.'+id
+ const key='dev2.'+'hk.transfer.'+user.uid+'.'+id
  let receipt
  try{receipt=JSON.parse(localStorage.getItem(key))}catch{}
  const panel=add(item,'section')

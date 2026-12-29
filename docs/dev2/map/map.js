@@ -183,7 +183,9 @@ return {sites,init,number,matches,key,jump,hint,route:route(),fields,nameOf,show
 
 // Every house, tree, stream, road, bridge and landmark with its years: history/world.json.
 let World=null
-let readyLeaves=null,treeEdits=new Map(),treeMode=null,ownMesh=null,ownKey='',treeRevision=0
+let readyLeaves=null,treeEdits=new Map(),treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[]
+// Low things: no round shadow in a drawn year, no crown on the flat map.
+const FLAT=new Set(['flowers','bed','bench','ramp'])
 // The surveyed sheet that shows this year. World knows its window.
 Huts.sheet=y=>World.at(y,'survey')[0]
 Huts.satellite=y=>!!Huts.sheet(y)?.satellite
@@ -1518,11 +1520,14 @@ function lakeEdge(x,z){
  }
  return (inside?-1:1)*Math.sqrt(d)
 }
+const localOffset=new URLSearchParams(window.location.search).get('terrain')==='base'?null:globalThis.LocalRelief?.offset
+let raisedRoad=true
 function height(x,z,uncut=false){
  const dx=x-.164*mx,dz=z-.972*mz
  if(!valley||abs(dx)>=2048||dz<=-1776||dz>=3600)return regional(x,z)
  const u=(dx+2048)/4,v=(dz+1776)/4,i=floor(u),j=floor(v)
  let y=interp(valley,1025,i+j*1025,u-i,v-j)/10
+ if(localOffset)y+=localOffset(dx,dz,raisedRoad)
  if(!uncut&&riverBed&&dx>=-1199&&dx<1199&&dz>=-1449&&dz<1549){
   const a=floor(dx),b=floor(dz)
   y+=interp(riverBed,2400,(b+1450)*2400+a+1200,dx-a,dz-b)/30
@@ -2695,6 +2700,7 @@ function schedule(x,z,item){
  if(!blocks.has(id))blocks.set(id,[])
  blocks.get(id).push(item)
 }
+let driveSoil=null
 let courts=null
 async function loadLand(){
  if(landPending||landReady)return
@@ -2778,6 +2784,7 @@ async function loadLand(){
    }
   }catch{canopy=null}
   g.activeTexture(g.TEXTURE0+4);g.bindTexture(g.TEXTURE_2D,landTexture)
+  driveSoil=VillageMotor.soilMap(pixels)
   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,2048,2048,0,g.RGBA,g.UNSIGNED_BYTE,pixels)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
@@ -3311,6 +3318,13 @@ function applyBuildingYear(year,base,force=false){
  if(strolling&&(changed||year!==displayYear))leaveStreet()
  if(walk&&(changed||year!==displayYear))leaveWalk()
  const rebuild=modernVersions.size||(!base&&next.size)
+ // Use the existing modern context, not a guessed construction date.
+ if(localOffset&&raisedRoad!==!!todayStands(year)){
+  raisedRoad=!!todayStands(year)
+  for(const t of tiles.values())freeBuffer(t.b)
+  tiles.clear();clearGroves();clearMesh();resetNearLand();invalidateHistory()
+  atlas=null;nextMap=0
+ }
  displayYear=year;datedHouses=next
  syncToday()
  if(changed)invalidateHistory()
@@ -3602,7 +3616,7 @@ card.addEventListener('keydown',e=>e.stopPropagation())
 let journal
 function journalOp(mode,operation){
  if(!journal)journal=new Promise((ok,no)=>{
-  const req=indexedDB.open('dev2.hranky-house-journal',1)
+  const req=indexedDB.open('dev2.'+'hranky-house-journal',1)
   req.onupgradeneeded=()=>req.result.createObjectStore('entries',{keyPath:'key',autoIncrement:true}).createIndex('house','house')
   req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)
  })
@@ -4367,7 +4381,8 @@ function stairY(t){
  const end=hallGround(0,8)+.09
  return start+(end-start)*clamp(floor((t-2.1)/.39)/15)
 }
-function walkSurface(x,z){
+function walkSurface(x,z){return bareSurface(x,z)+rampLift(x-hx,z-hz)}
+function bareSurface(x,z){
  const h=surface(x,z),a=x-hx+45,b=z-hz+45
  if(streetScene?.lanes&&!streetWalls)return streetScene.lanes.surface(x-hx,z-hz,h)
  if(!streetWalls||hypot(a,b)>8.5)return h
@@ -7120,7 +7135,7 @@ function drawAtlas(){
  for(const f of land.fences){path(f);c.stroke()}
  c.fillStyle='#488357'
  if(canopy)for(let i=0;i<canopy.length;i+=3)if(!absentTrees.has(i/3)){c.beginPath();c.arc(canopy[i],canopy[i+1],widths?.[i/3]/10||min(6,1.5+canopy[i+2]*.29),0,Math.PI*2);c.fill()}
- for(const o of ownTrees(todayStands(displayYear)?displayYear:0)){c.beginPath();c.arc(...o.at,o.width/2,0,Math.PI*2);c.fill()}
+ for(const o of ownTrees(todayStands(displayYear)?displayYear:0))if(!FLAT.has(o.species)){c.beginPath();c.arc(...o.at,o.width/2,0,Math.PI*2);c.fill()}
  for(const [index,[p,t]] of village.houses.entries()){if(omittedBuildings.has(index))continue;const f=village.forms?.[index];path(f?f[1].slice(0,f[0]):p);c.fillStyle='rgb('+rgbAt(index).join(',')+')';c.fill()}
  if(streets){
   for(const p of streets.entries){path(p);c.lineWidth=2.9;c.strokeStyle='#c2ae8b';c.stroke()}
@@ -7946,7 +7961,7 @@ async function startWagon(x,z,heading){
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
   const scene=oldRoads(year)
-  const terrain=(a,b)=>scene.lanes.surface(a,b,surface(hx+a,hz+b))
+  const terrain=(a,b)=>scene.lanes.surface(a,b,surface(hx+a,hz+b))+rampLift(a,b)
   const {contact}=VillageMotor.create({...scene,terrain,roadHeight:terrain})
   const motor=wagonModule.createTeam({...scene,terrain,contact,sound:wagonModule.sound})
   if(!motor.place(x,z,heading)){
@@ -8095,8 +8110,15 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  if(!scene)village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(...collisionPolygons(i,houseOutline(i)))})
  if(!scene&&!houseEdit(896)&&window.KutyHomes?.garagePlan)footprints.push(KutyHomes.garagePlan)
  footprints.push(grpYard)
- const motor=VillageMotor.create({roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
-  terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})
+ const motor=VillageMotor.create({soil:(x,z)=>{
+  if(scene&&!todayStands(displayYear))return 0
+  const cover=driveSoil?.(x,z)??0
+  // Match the two close-up garden strips in the terrain material.
+  if(abs(x-459+.024*z)<9&&z> -116&&z<10)return 1
+  if(x> -780&&x< -707&&z>872&&z<956)return .9
+  return cover
+ },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
+  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)})
  if(scene)motor.wet=scene.wet
  const result=here?relocate(motor,x,z,heading):motor.spawn(x,z,heading,motor.wet||blockedSite)
  if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
@@ -8901,10 +8923,17 @@ function pickTerrain(e,tap){
   const o=pickTree(tap.x,tap.y)
   if(o&&o.id===treeMode.draft?.id)return
   if(treeMode.draft)doneTree()
-  if(o)selectTree(o)
-  else markSpot(groundUnder(tap.x,tap.y))
+  if(o){if(selectedSite)clearHouseSelection();selectTree(o)}
+  else{
+   pickHouse(e,tap)
+   if(selectedSite&&!selectedSite.church)markSpot(null)
+   else{if(selectedSite)clearHouseSelection();markSpot(groundUnder(tap.x,tap.y))}
+  }
   return
  }
+ pickHouse(e,tap)
+}
+function pickHouse(e,tap){
  if(!canPickHouse()||eraTime!==tap.time||houseYear()!==tap.year)return
  const r=view.getBoundingClientRect()
  const anchor=[]
@@ -10518,7 +10547,7 @@ function buildPast(period){
  for(const t of World.at(year,'tree','trees.past'))if(t.kind!==3)tree(t)
  if(sheetOf(year)||!backfill)for(const id of treeEdits.keys()){
   const o=World.now(id,year)
-  if(o?.at)stroke(o.at,[o.at[0]+sunX*o.height*.8,o.at[1]+sunZ*o.height*.8],o.width*(leafless?.12:.42),1)
+  if(o?.at&&!FLAT.has(o.species))stroke(o.at,[o.at[0]+sunX*o.height*.8,o.at[1]+sunZ*o.height*.8],o.width*(leafless?.12:.42),1)
  }
  if(backfill&&village){
   let count=0
@@ -11380,8 +11409,14 @@ function prepareOwnTrees(){
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
  const v=[]
+ ramps=[]
  for(const o of ownTrees(year)){
   const [x,z]=o.at,y=surface(hx+x,hz+z),seed=hash(floor(x*7),floor(z*7))
+  if(YardForms.kinds[o.species]){
+   YardForms.build(v,o,{ground:(a,b)=>surface(hx+a,hz+b),timber:PeriodLand.timber,seed,leafless})
+   if(o.species==='ramp')ramps.push(o)
+   continue
+  }
   if(o.species)askTrees()
   if(o.species&&readyTrees?.[o.species])readyTree(v,readyTrees[o.species],TreeForms.kinds[o.species].tone,{x,y,z,height:o.height,width:o.width,seed})
   else if(o.species)TreeForms.build(v,{x,y,z,height:o.height,width:o.width,species:o.species,seed,leafless})
@@ -11396,6 +11431,14 @@ function prepareOwnTrees(){
  }
  ownMesh=v.length?{b:buf(v),n:v.length/7}:null
 }
+// How much the jumps of this year raise the ground at a point of the village.
+// Anything that drives, slides or walks adds it to the height of the land.
+function rampLift(x,z){
+ let h=0
+ for(const o of ramps)if(abs(x-o.at[0])<o.width+3&&abs(z-o.at[1])<o.width+3)h=max(h,YardForms.lift(o,x,z))
+ return h
+}
+globalThis.VillageRamps={lift:rampLift,get revision(){return ownKey}}
 function drawOwnTrees(){
  prepareOwnTrees()
  if(!ownMesh)return
@@ -11450,13 +11493,21 @@ const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
 // The next tree is of the same kind: poplars by the river come in a row.
 let lastKind='walnut'
-for(const id of TreeForms.order){
+const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]
+const groupOf=id=>YardForms.kinds[id]?.group||'trees'
+const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
+const thingLeaf={bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
+for(const id of [...TreeForms.order,...YardForms.order]){
  const b=document.createElement('button')
  b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
- b.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+treeLeaf[id]+'"/></svg><span></span>'
- b.lastChild.textContent=TreeForms.kinds[id].name
+ b.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(treeLeaf[id]||thingLeaf[id])+'"/></svg><span></span>'
+ b.lastChild.textContent=formOf(id).name
  b.onclick=()=>{
-  const d=treeMode.draft,k=TreeForms.kinds[id]
+  const d=treeMode.draft,k=formOf(id)
+  if(YardForms.kinds[id]||YardForms.kinds[d.species]){
+   if(treeMode.fresh&&!treeMode.years&&!displayYear)treeMode.from=YardForms.kinds[id]?new Date().getFullYear():1976
+   if(d.species!==id){for(const key of ['height','width','depth','turn'])if(k[key]===undefined)delete d[key];else d[key]=k[key]}
+  }else
   // A measured tree keeps its height. A new one takes the usual size of its kind.
   if(treeMode.fresh&&!treeMode.sized){d.height=k.height;d.width=k.width}
   else d.width=Number(clamp(d.height*k.width/k.height,1,26).toFixed(1))
@@ -11466,18 +11517,37 @@ for(const id of TreeForms.order){
 }
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
- const d=treeMode.draft
- for(const b of ui('treeKinds').children)b.setAttribute('aria-checked',String(b.dataset.species===d.species))
- ui('treeHigh').value=d.height;ui('treeHighText').textContent=Math.round(d.height)+' м'
- ui('treeWide').value=d.width;ui('treeWideText').textContent=Math.round(d.width)+' м'
+ const d=treeMode.draft,group=groupOf(d.species),sizes=YardForms.kinds[d.species]?.sizes||treeSizes
+ for(const b of ui('treeKinds').children){
+  b.setAttribute('aria-checked',String(b.dataset.species===d.species));b.hidden=groupOf(b.dataset.species)!==group
+ }
+ for(const b of ui('treeGroups').children)b.setAttribute('aria-checked',String(b.dataset.group===group))
+ // An existing tree stays a tree: it can only change its kind.
+ ui('treeGroups').hidden=!treeMode.fresh
+ const box=ui('treeSizes'),shape=sizes.map(q=>q.label).join()+d.species
+ if(box.dataset.shape!==shape){
+  box.dataset.shape=shape
+  box.replaceChildren(...sizes.map(q=>{
+   const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
+   Object.assign(input,{type:'range',min:q.low,max:q.high,step:q.step});input.dataset.key=q.key
+   input.oninput=()=>{treeMode.draft[q.key]=+input.value;treeMode.touched=treeMode.sized=true;treeFields();redrawDraft()}
+   row.append(q.label,input,out);return row
+  }))
+ }
+ for(const row of box.children){
+  const input=row.children[0],key=input.dataset.key,n=d[key]??0
+  input.value=n
+  row.children[1].textContent=key==='turn'?Math.round(n)+'°':(n<10&&d.species&&YardForms.kinds[d.species]?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+' м'
+ }
+ ui('treeSince').textContent=group==='trees'||group==='garden'?'Росте від':'Стоїть від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
 }
-for(const [field,key] of [['treeHigh','height'],['treeWide','width']])ui(field).oninput=()=>{
- treeMode.draft[key]=+ui(field).value;treeMode.touched=treeMode.sized=true;treeFields();redrawDraft()
+for(const b of ui('treeGroups').children)b.onclick=()=>{
+ if(groupOf(treeMode.draft.species)!==b.dataset.group)[...ui('treeKinds').children].find(q=>groupOf(q.dataset.species)===b.dataset.group).click()
 }
 for(const [field,key] of [['treeFrom','from'],['treeTo','to']])ui(field).onchange=()=>{
  const n=parseInt(ui(field).value,10)
- treeMode[key]=n>=1000&&n<=2100?n:null;treeMode.touched=treeMode.dated=true
+ treeMode[key]=n>=1000&&n<=2100?n:null;treeMode.touched=treeMode.dated=treeMode.years=true
  if(treeMode.from!==null&&treeMode.to!==null&&treeMode.to<=treeMode.from)treeMode.to=null
  treeFields()
 }
@@ -11499,10 +11569,10 @@ function treeLife(from,to,gaps=[]){
 function selectTree(o,fresh=false){
  markSpot(null)
  // The full object with all its years, not only its look in this one.
- const whole=World.get(o.id),life=whole?.life||treeLife(displayYear||1976,null),stands=life.filter(s=>s.v!==false)
+ const whole=World.get(o.id),life=whole?.life||treeLife(displayYear||(YardForms.kinds[o.species]?new Date().getFullYear():1976),null),stands=life.filter(s=>s.v!==false)
  treeMode.draft={...o,at:[...o.at],width:Number(o.width.toFixed(1)),height:Number(o.height.toFixed(1))}
  delete treeMode.draft.life
- Object.assign(treeMode,{fresh,sized:false,touched:fresh,dated:fresh,gaps:whole?.gaps||[],
+ Object.assign(treeMode,{fresh,years:false,sized:false,touched:fresh,dated:fresh,gaps:whole?.gaps||[],
   from:stands.length&&stands[0].from>LONG_AGO?stands[0].from:null,to:stands.at(-1)?.to??null})
  if(!fresh&&!treeEdits.has(o.id))treeMode.life=life
  else treeMode.life=null
@@ -11513,9 +11583,34 @@ function selectTree(o,fresh=false){
  // The original leaves its list while its copy is under edit.
  if(!fresh&&!treeEdits.has(o.id)){treeEdits.set(o.id,{...treeMode.draft});treeMode.borrowed=o.id;treesChanged()}
  else{treeMode.borrowed=null;redrawDraft()}
+ if(fresh)revealDraft()
+}
+// The panel must not cover what is being changed: slide the land under the camera.
+let revealing=0
+function revealDraft(){
+ const d=treeMode?.draft
+ if(!d||!browse)return
+ const free=treePanel.getBoundingClientRect().top||innerHeight*.55,now=onScreen(d.at[0],surface(hx+d.at[0],hz+d.at[1]),d.at[1])
+ if(now&&now.y>free*.35&&now.y<free-24&&now.x>30&&now.x<innerWidth-30)return
+ const id=++revealing,start=performance.now()
+ let seen=null
+ const step=()=>{
+  if(id!==revealing||treeMode?.draft!==d||fingers.size||performance.now()-start>4000)return
+  requestAnimationFrame(step)
+  // Correct by what the last drawn frame shows, once for every frame.
+  if(seen===cardLens)return
+  seen=cardLens
+  const g=groundUnder(innerWidth/2,free*.8)
+  if(tilt<.6||!g){tilt+=max(.03,(.62-tilt)*.3);if(tilt>1.2)revealing++;placeEye();if(!g)return}
+  const u=d.at[0]-g[0],v=d.at[1]-g[1]
+  if(hypot(u,v)<.4&&tilt>=.6){revealing++;return}
+  const k=min(.3,60/hypot(u,v));pivotX+=u*k;pivotZ+=v*k;placeEye()
+ }
+ step()
 }
 function treeRecord(){
- const m=treeMode,d=m.draft,o={id:d.id,type:'tree',parent:'woods',at:d.at,height:d.height,width:d.width}
+ const m=treeMode,d=m.draft,o={id:d.id,type:YardForms.kinds[d.species]?.type||'tree',parent:'woods',at:d.at,height:d.height,width:d.width}
+ for(const key of ['turn','depth'])if(d[key]!==undefined)o[key]=d[key]
  if(d.species)o.species=d.species
  if(m.gaps.length)o.gaps=m.gaps
  o.life=!m.dated&&m.life?m.life:treeLife(m.from,m.to,m.gaps)
@@ -11525,7 +11620,7 @@ async function keepTree(o,old){
  treeMode.undo={id:o.id,old}
  treeEdits.set(o.id,o);treesChanged()
  try{await journalOp('readwrite',s=>s.put({key:'tree:'+o.id,house:'trees',tree:o}))}
- catch{houseTip('Браузер не дав зберегти дерево.',true)}
+ catch{houseTip('Браузер не дав зберегти зміну.',true)}
 }
 const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(treeMode.draft.id)||null
 function closeTree(){
@@ -11559,13 +11654,13 @@ ui('treeRemove').onclick=()=>{
  const year=displayYear,next=periods.map(p=>p.year).filter(y=>y>year).sort((a,b)=>a-b)[0]??null
  const choices=year?[['Лише в зрізі '+(year<0?abs(year)+' до н. е.':year),()=>{treeMode.gaps=[...treeMode.gaps,[year,next]]}],['Від '+year+' і далі',()=>{treeMode.to=year}]]:
   [['Сьогодні вже нема',()=>{treeMode.to=new Date().getFullYear()}]]
- const never=['Ніколи не росло',()=>{treeMode.gaps=[[LONG_AGO,null]]}]
+ const never=[groupOf(treeMode.draft.species)==='build'?'Ніколи не було':'Ніколи не росло',()=>{treeMode.gaps=[[LONG_AGO,null]]}]
  ui('treeAway').replaceChildren(...[...choices,never,['Назад',null]].map(([text,act])=>{
   const b=document.createElement('button');b.type='button';b.textContent=text
   b.onclick=()=>{
    if(!act){ui('treeAway').hidden=true;ui('treeMain').hidden=false;return}
    const id=treeMode.draft.id
-   if(act===never[1]&&id.startsWith('tree.own.')){
+   if(act===never[1]&&id.includes('.own.')){
     const old=savedTree();closeTree();treeMode.undo=old&&{id,old};ui('treeUndo').hidden=!old
     return forgetTree(id)
    }
@@ -11581,9 +11676,9 @@ function markSpot(at){
  ui('treeAdd').classList.toggle('ready',!!at);redrawDraft()
 }
 ui('treeAdd').onclick=()=>{
- const at=treeMode.spot,species=lastKind,k=TreeForms.kinds[species]
+ const at=treeMode.spot,species=lastKind,k=formOf(species)
  if(!at){houseTip('Спершу торкнися місця на землі.');return}
- selectTree({id:'tree.own.'+Date.now().toString(36),type:'tree',at:at.map(n=>Math.round(n*10)/10),species,height:k.height,width:k.width},true)
+ selectTree({id:'tree.own.'+Date.now().toString(36),type:'tree',at:at.map(n=>Math.round(n*10)/10),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.turn!==undefined&&{turn:k.turn}},true)
 }
 function openTrees(){
  if(walk)leaveWalk()
@@ -11597,6 +11692,7 @@ function openTrees(){
 function closeTrees(){
  if(!treeMode)return
  if(treeMode.draft)doneTree()
+ if(selectedSite)clearHouseSelection()
  treeMode=null;document.body.classList.remove('trees')
  treeBar.hidden=treePanel.hidden=true;redrawDraft();showMode()
 }
@@ -11624,7 +11720,30 @@ for(const event of ['pointerup','pointercancel'])view.addEventListener(event,e=>
  if(carried?.id!==e.pointerId)return
  e.stopImmediatePropagation();carried=null
 },{capture:true})
+// Trees planted while the map lived at /dev2/ move to the live map once. The preview keeps its own copy.
+async function bringTrees(){
+ const own='dev2.',mark='hranky.trees.moved'
+ if(own||localStorage.getItem(mark)||!indexedDB.databases)return
+ const from='dev2.hranky-house-journal'
+ if((await indexedDB.databases()).some(d=>d.name===from)){
+  const rows=await new Promise((ok,no)=>{
+   const req=indexedDB.open(from)
+   req.onerror=()=>no(req.error)
+   req.onsuccess=()=>{
+    const db=req.result
+    try{
+     const all=db.transaction('entries').objectStore('entries').index('house').getAll('trees')
+     all.onsuccess=()=>{db.close();ok(all.result)};all.onerror=()=>{db.close();no(all.error)}
+    }catch(e){db.close();no(e)}
+   }
+  })
+  const known=new Set((await journalOp('readonly',s=>s.index('house').getAll('trees'))).map(r=>r.key))
+  for(const r of rows)if(!known.has(r.key))await journalOp('readwrite',s=>s.put(r))
+ }
+ localStorage.setItem(mark,'1')
+}
 async function loadTrees(){
+ await bringTrees().catch(()=>{})
  try{
   for(const r of await journalOp('readonly',s=>s.index('house').getAll('trees'))){
    const o=r.tree
@@ -12098,7 +12217,8 @@ function selectHouse(id,anchor){
   const h=year?epochs.get(year).details[id]:null,ref=h?h.contextId??h.version?.id:id
   const base=ref!=null?'Хата №'+(ref+1):'Хата · '+dateNames[slot()]
   const name=text=>{ui('houseLabel').textContent=text;ui('houseInfo').setAttribute('aria-label','Родинна сторінка · '+text);houseButton.setAttribute('aria-label','Редагувати вигляд · '+text)}
-  name(base);ui('houseLabel').hidden=houseButton.hidden=false
+  // The map tells about a house. Changing it belongs to the design mode.
+  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode;ui('houseInfo').hidden=!!treeMode
   const site=selectedSite
   if(ref!=null)journalOp('readonly',s=>s.get('story:'+ref)).then(row=>{
    if(row?.title&&site===selectedSite){name(row.title);positionHouse()}
@@ -12106,7 +12226,7 @@ function selectHouse(id,anchor){
  }
  positionHouse()
 }
-houseButton.onclick=()=>openSelected('model')
+houseButton.onclick=()=>{openSelected('model');closeTrees()}
 function houseOutline(id){
  const f=village.forms?.[id]
  return f?f[1].slice(0,f[0]):village.houses[id][0]
@@ -12334,7 +12454,7 @@ window.onkeydown=e=>{
 
 // Published models are an overlay. Local drafts take precedence and never alter source data.
 let publicationTimer,refreshHistory=false
-import('./models.js?v=dated17').then(api=>api.watchModels((plans,id,original)=>{
+import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
  const plan=plans.get(id)
  const dated=/^past-(\d{4})-dev([1-9]\d{0,6})$/.exec(id)
  if(dated){
