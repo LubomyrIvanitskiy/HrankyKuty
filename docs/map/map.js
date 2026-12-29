@@ -4246,8 +4246,10 @@ function showBuildingTime(box,key,plan){
  cardNode(section,'p','Коди за картою умовні. Відомі дати й зв’язки можна уточнити в редакторі хати.')
 }
 let cardTitle='',cardPlace=null
-// The nearest named street. House numbers are not in the map data, so people add them.
-function streetOf(x,z){
+// House numbers known to OpenStreetMap (March 2026), only where the street is certain. People add the rest.
+const houseNumbers={"2":"39","9":"9","13":"37","15":"23а","17":"33","25":"2а","26":"17","28":"8","32":"44","36":"27","43":"2б","45":"36","46":"40","49":"42","50":"38","53":"17","64":"3","65":"31","66":"33а","67":"41","76":"11","190":"8а"}
+// The nearest named street.
+function streetOf(x,z,id){
  let best=120,name=''
  for(const [i,[,p]] of (village?.roads||[]).entries()){
   const street=streets?.roads[i]?.[1]
@@ -4258,7 +4260,7 @@ function streetOf(x,z){
   }
  }
  const kind=/проспект/.test(name)?'просп. ':'вул. '
- return name&&kind+name.replace(/проспект|вулиця/,'').trim()
+ return name&&kind+name.replace(/проспект|вулиця/,'').trim()+(houseNumbers[id]?', '+houseNumbers[id]:'')
 }
 function openHouse(i,forceModern=false,mode='family'){
  const ref=!forceModern&&!selectedSite?.church&&houseYear()?epochs.get(houseYear())?.details[i]?.contextId:null
@@ -4301,7 +4303,7 @@ function openHouse(i,forceModern=false,mode='family'){
  const points=old||church?null:houseOutline(i)
  const center=old?[h.x,h.z]:h.center
  const [x,z]=center
- cardPlace={get address(){return old&&!h.version?'':streetOf(x,z)},point:(49.472+z/111180).toFixed(6)+', '+(24.164+x/74100).toFixed(6)}
+ cardPlace={get address(){return old&&!h.version?'':streetOf(x,z,old?h.version.id:i)},point:(49.472+z/111180).toFixed(6)+', '+(24.164+x/74100).toFixed(6)}
  const area=points?Math.abs(HouseModel.area(points)):0
  const t=old||church?null:village.houses[i][1]
  const count=plan?.floors.length||(old||church?1:houseEdit(i)?.floors||village.localFloors?.[i]||village.levels?.[i]||(t===3?5:t===1?2:t===2?3:1))
