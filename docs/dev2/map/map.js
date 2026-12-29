@@ -383,10 +383,10 @@ uniform float sky,objects,clockTime,nostalgia,hasSky;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 void main(){
  color=c;finishUV=vec3(-1.,0.,0.);
- if(objects>1.5&&objects<2.5&&c.a>=1000.){
-  // Ground laid by hand: 1000 + light in hundredths + how much of it lies here.
+ if(objects>1.5&&objects<2.5&&c.a>=8000.){
+  // Ground laid by hand: 8000 + light in hundredths + how much of it lies here. Roofs take 64 to 3964.
   float k=floor(c.a);
-  finishUV=vec3((c.a-k)/.9,(k-1000.)*.01,0.);color.a=2.37;
+  finishUV=vec3((c.a-k)/.9,(k-8000.)*.01,0.);color.a=2.37;
  }else if(objects>1.5&&objects<2.5&&c.a>=64.){
   finishUV.yz=vec2(floor((c.a-64.)/64.),mod(c.a,64.))/30.-1.;color.a=2.;
  }else if(objects>1.5&&objects<2.5&&c.a>=6.){finishUV.x=c.a-6.;color.a=1.;}
@@ -11847,7 +11847,7 @@ function layGround(v,s){
   const a=(ground(x-1,z)-ground(x+1,z))/2,b=(ground(x,z-1)-ground(x,z+1))/2
   const light=clamp(.84+(-sunX*a-sunZ*b)/Math.sqrt(1+a*a+b*b),.4,1.3)*soilShade(soils,x,z)
   mix=mix.map(q=>q/(n||1))
-  p=[x,ground(x,z)+.035,z,mix[3]-mix[1],mix[4],mix[5],1000+floor(clamp(light,.3,1.4)*100)+min(1,n)*.9]
+  p=[x,ground(x,z)+.035,z,mix[3]-mix[1],mix[4],mix[5],8000+floor(clamp(light,.3,1.4)*100)+min(1,n)*.9]
   made.set(key,p);return p
  }
  for(let j=-1;j<h;j++)for(let i=-1;i<w;i++){
