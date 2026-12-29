@@ -1175,11 +1175,16 @@ float sunlight(){
  vec2 gradient=vec2(0.);
  float nearWeight=objects>1.5?1.-smoothstep(1024.,1600.,dot(ray,ray)):0.;
  bool closeWall=nearWeight>0.;
+ float spread=1.;
 #ifdef HAS_DERIVATIVES
- vec3 n=cross(dFdx(ray),dFdy(ray));
+ // Far away one pixel covers many texels: thin pickets need wider steps or they flicker.
+ vec3 ax=dFdx(ray),ay=dFdy(ray);
+ vec2 su=vec2(dot(ax,sunRight),dot(ax,sunVertical)),sv=vec2(dot(ay,sunRight),dot(ay,sunVertical));
+ spread=clamp(.45*sqrt(max(dot(su,su),dot(sv,sv)))/texel,1.,4.);
+ vec3 n=cross(ax,ay);
  float facing=dot(n,lightDir);
  float slope=abs(facing)*inversesqrt(max(1.e-18,dot(n,n)));
- bias+=texel*min(3.,1.15*(1.-slope)/max(slope,.18));
+ bias+=texel*spread*min(3.,1.15*(1.-slope)/max(slope,.18));
  nearBias=bias;
  // Project the receiver plane to each sample to avoid self-shadow on oblique walls.
  if(closeWall&&slope>.16&&abs(facing)>1.e-12){
@@ -1195,8 +1200,10 @@ float sunlight(){
  vec2 centre=uv-f*sunParams.y;
  float width=clamp(sunParams.z+.35,1.,1.5);
  vec3 wx=shadowWeights(f.x,width),wy=shadowWeights(f.y,width);
+ float even=min(1.,spread-1.);
+ wx=mix(wx,vec3(.33333333),even);wy=mix(wy,vec3(.33333333),even);
  for(int j=0;j<3;j++)for(int i=0;i<3;i++){
-  vec2 offset=vec2(float(i)-1.,float(j)-1.);
+  vec2 offset=spread*vec2(float(i)-1.,float(j)-1.);
   shade+=wx[i]*wy[j]*blocked(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
  }
  return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
@@ -2449,10 +2456,15 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
  const radius=(mobile?58:92)* (altitude>105?3:altitude>36?2:1)
  // Keep a stable grid while walking. Camera motion inside a cell reuses depth.
  const snap=radius/5
- const cx=Math.round((X-hx+F[0]*radius*.4)/snap)*snap
- const cz=Math.round((Z-hz+F[2]*radius*.4)/snap)*snap
- const cy=Math.round(ground/16)*16
+ let cx=Math.round((X-hx+F[0]*radius*.4)/snap)*snap
+ let cz=Math.round((Z-hz+F[2]*radius*.4)/snap)*snap
+ let cy=Math.round(ground/16)*16
  const len=hypot(east,north),right=[north/len,0,-east/len],vertical=[-east*up/len,len,-north*up/len]
+ // Move the centre to a whole texel seen from the sun, so that the edges of shadows
+ // stay where they were when the camera enters the next cell.
+ const texel=2*radius/size,part=v=>{const t=(cx*v[0]+cy*v[1]+cz*v[2])/texel;return (Math.round(t)-t)*texel}
+ const du=part(right),dv=part(vertical)
+ cx+=right[0]*du+vertical[0]*dv;cy+=vertical[1]*dv;cz+=right[2]*du+vertical[2]*dv
  const fine=ui('fine').checked
  const key=[shadowRevision,cx,cz,cy,radius,east,up,north,fine].join('/')
  if(key!==shadowKey){
