@@ -11611,7 +11611,7 @@ function mixPresent(){
  const percent=+presentMix.value
  if(selectedSite&&(percent===100)!==(+overlay.value===0))clearHouseSelection()
  overlay.value=100-percent
- ui('presentShare').textContent=percent===100?'Сьогодні':percent+'%'
+ ui('presentShare').textContent=percent+'%'
  presentMix.setAttribute('aria-valuetext',percent+'% сьогодення')
  if(strolling&&streetScene)streetWalls=percent===100?{walls:footWalls()}:null
  syncOpacity()
