@@ -52,13 +52,17 @@ globalThis.SchoolSled=(()=>{
   }
   function spawn(){
    return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,yaw:0,rate:0,slip:0,air:0,
-    shake:0,clock:0,time:0,fall:0,slide:0,rest:0,done:'',peak:0,steer:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
+    shake:0,clock:0,time:0,fall:0,slide:0,rest:0,done:'',peak:0,steer:0,turnBack:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
   }
   function step(c,dt,input){
    if(c.done)return
    c.time+=dt
    const steer=c.fall?0:clip(input.steer||0,-1,1)
-   c.steer+=(steer-c.steer)*(1-exp(-dt*7))
+   if(!steer||input.brake||steer*c.turnBack<0)c.turnBack=0
+   else if(!c.turnBack&&!c.air&&cos(c.yaw)<0&&(abs(c.steer)<.2||abs(c.rate)<1))c.turnBack=Math.sign(steer)
+   if(abs(c.turnBack)===1&&cos(c.yaw)>.55)c.turnBack*=2
+   const turning=abs(c.turnBack)===1,recovered=abs(c.turnBack)===2
+   c.steer+=((recovered?0:steer)-c.steer)*(1-exp(-dt*7))
    c.braking+=((input.brake&&!c.fall?1:0)-c.braking)*(1-exp(-dt*13))
    // Each leg has its own stroke. Holding through the plant quickens
    // the sweep. Releasing early leaves a softer, slower push.
@@ -93,14 +97,17 @@ globalThis.SchoolSled=(()=>{
     // Resolve snow friction perpendicular to the runners. The available grip
     // saturates, so the velocity keeps pointing downhill during a spin.
     const cross=c.side*cs-c.v*sn,along=c.v*cs+c.side*sn
-    const grip=3.35+1.1*c.braking
+    // Keep the chosen turn through broadside, where along changes sign.
+    // Once facing downhill, require a fresh press before another spin.
+    const grip=(turning ? .85 : 3.35)+1.1*c.braking
     const force=clip(-4*cross,-grip,grip)
-    c.v=max(0,c.v+dt*(thrust*cs-9.81*sin(slope)-drag-.43*planted-force*sn))
+    c.v=max(0,c.v+dt*(thrust*cs-9.81*sin(slope)-drag-(turning ? .1 : .43)*planted-force*sn))
     c.side+=dt*(force*cs+thrust*sn-1.35*c.side-.46*c.l-1.5*sin(old.roll*cs))
     // Boot drag applies yaw torque. Both ends of a straight runner can
     // track the fall line, with an unstable balance at 90 degrees.
-    const delta=c.yaw-atan2(c.side,c.v)
-    const torque=(1.9+.175*c.v*c.v)*c.steer*(.16+.84*planted)*clip(along/2,-.24,1)
+    const delta=c.yaw-atan2(c.side,max(.8,c.v))
+    const torque=turning ? -17*c.steer : recovered ? 0 :
+     (1.9+.175*c.v*c.v)*c.steer*(.16+.84*planted)*clip(along/2,-.24,1)
     c.rate+=dt*(torque+kickTorque-9*sin(2*delta)-(3.65+3*c.braking)*c.rate)
    }
    c.yaw+=dt*c.rate
