@@ -93,7 +93,8 @@ export async function list(){
 export async function open({id,name,key}){
  const own=key&&await secrets(name,key),{D,db}=await connect()
  const d=(await D.getDocFromServer(D.doc(db,'worlds',own?own.id:id))).data()
- if(!d||!own&&!d.public)return
+ if(!d)return
+ if(!own&&!d.public)return {closed:true}
  return {...await unpack(d.payload.toUint8Array(),d.public?null:own.box),id:own?own.id:id,public:d.public,rev:d.rev}
 }
 let last=0
