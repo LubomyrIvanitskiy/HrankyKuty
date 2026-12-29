@@ -308,7 +308,7 @@ Huts.crossingNote=y=>y&&y<1779?'Для цього періоду розташу�
  'Два сучасні переходи за свідченням мешканця. Положення другого оцінено за знімком Google Earth. Для проміжних років сучасне русло є орієнтиром.'
 ;(async()=>{
 World=TimeWorld.open(await bundles['history/world.json'])
-World.mount(await window.fetch('history/walks.json?v=1').then(r=>r.ok?r.json():{objects:[]}).catch(()=>({objects:[]})))
+World.mount(await window.fetch('history/walks.json?v=2').then(r=>r.ok?r.json():{objects:[]}).catch(()=>({objects:[]})))
 Huts.openRavine(World.get('stream.kuty').line)
 Huts.init(World.doc.objects.filter(o=>o.mark?.[0]===1779).map(o=>Array.isArray(o.at[0]?.v)?o.at[0].v:o.at))
 const location={hash:'',search:''}
