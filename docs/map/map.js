@@ -12218,21 +12218,23 @@ const watchers=(()=>{
    prev=''
   }).catch(()=>{retry=performance.now()+12000}).finally(()=>{loading=false})
  }
+ // Keep even a moving player outside the encounter. New paths start beyond the fade.
+ const hideAt=10,showAt=12
  function choose(actor,front){
   let high=-Infinity,choice=null
   for(const row of thickets)for(let j=0;j<row.length;j++){
    const p=row[j],dx=p[0]-X+hx,dz=p[1]-Z+hz,d=hypot(dx,dz)
-   if(d<2.25||d>40||cast.some(c=>c.path?.includes(p)))continue
+   if(d<showAt+1||d>40||cast.some(c=>c.path?.includes(p)))continue
    for(const q of [row[j-1],row[j+1]]){
     if(!q||cast.some(c=>c.path?.includes(q)))continue
     // Step out on the visible side, even when the run points away from the viewer.
     const vx=q[0]-p[0],vz=q[1]-p[1],side=dx*vz-dz*vx<0?-1:1
     const across=Math.min(1,Math.abs(dx*vz-dz*vx)/(d*hypot(vx,vz)))
-    const reach=min(d-2,.98-.63*across),lateral=side*(.6+.78*across)
+    const reach=.98-.63*across,lateral=side*(.6+.78*across)
     const x=p[0]-(dx*reach+dz*lateral)/d,z=p[1]+(dx*lateral-dz*reach)/d
     const ex=x-X+hx,ez=z-Z+hz,runX=q[0]-x,runZ=q[1]-z
     const t=clamp(-(ex*runX+ez*runZ)/(runX*runX+runZ*runZ))
-    if(hypot(ex+t*runX,ez+t*runZ)<2)continue
+    if(hypot(ex+t*runX,ez+t*runZ)<showAt)continue
     if(lakeEdge(x,z)<.65||lakeEdge(x+runX*.5,z+runZ*.5)<.65)continue
     const dot=(ex*front[0]+ez*front[2])/max(.01,hypot(ex,ez)*hypot(front[0],front[2]))
     const score=dot*9+smooth((dot-.84)/.12)*9-d*.24+Math.random()*1.7-(actor.old===p?2:0)
@@ -12256,9 +12258,10 @@ const watchers=(()=>{
    if(!c.path){if((c.wait-=elapsed)<=0)choose(c,front);continue}
    c.time+=elapsed
    const dx=c.peek[0]-X+hx,dz=c.peek[1]-Z+hz
-   const gaze=(dx*front[0]+dz*front[2])/max(.01,hypot(dx,dz))
+   const distance=hypot(dx,dz)
+   const gaze=(dx*front[0]+dz*front[2])/max(.01,distance)
    if(c.time>.65)c.look=max(0,c.look+elapsed*(gaze>.935?1:-1))
-   if(!c.escape&&(c.look>1.65||c.time>c.patience||hypot(dx,dz)<1.8||c.time>1.5&&gaze<.24))c.escape=c.time
+   if(!c.escape&&(c.look>1.65||c.time>c.patience||distance<showAt||c.time>1.5&&gaze<.24))c.escape=c.time
    if(c.escape&&c.time-c.escape>1.03*5/c.speed+.2){
     c.path=null;c.wait=2.5+Math.random()*3.5;prev=''
    }
@@ -12277,8 +12280,9 @@ const watchers=(()=>{
   const look=Math.atan2(X-hx-x,Z-hz-z),heading=Math.atan2(dx,dz)
   const yaw=look+Math.atan2(sin(heading-look),cos(heading-look))*turn
   const cs=cos(yaw),sn=sin(yaw),size=c.size
-  const vis=smooth(c.time/.56)*(1-smooth((u-.84)/.16))
-  if(vis<=0||hypot(X-hx-x,Z-hz-z)<1)return
+  const distance=hypot(X-hx-x,Z-hz-z)
+  const vis=smooth(c.time/.56)*(1-smooth((u-.84)/.16))*smooth((distance-hideAt)/(showAt-hideAt))
+  if(vis<=0)return
   const {n,f,ix,frames,material,spill,verts,norm,out}=mesh
   const idle=(clock*2.4)%8,step=(run*c.speed*12/(1.94*size))%12
   const a=floor(idle),b=(a+1)%8,r=floor(step),s=(r+1)%12
