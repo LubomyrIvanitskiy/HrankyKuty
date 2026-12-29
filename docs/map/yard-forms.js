@@ -9,11 +9,13 @@ globalThis.YardForms=(()=>{
   flowers:{name:'Квіти',group:'garden',type:'plant',height:.5,width:1.6,sizes:[size('width','Ширина',.5,8),size('height','Висота',.2,1.6)]},
   bed:{name:'Грядка',group:'garden',type:'plant',height:.35,width:5,depth:1.6,turn:0,sizes:[size('width','Довжина',1,20,.5),size('depth','Ширина',.8,8,.4),turn]},
   bench:{name:'Лавка',group:'build',type:'thing',height:.9,width:1.8,turn:0,sizes:[size('width','Довжина',.8,5),turn]},
+  // depth: how far the foot stands from under the top.
+  ladder:{name:'Драбина',group:'build',type:'thing',height:3,width:.5,depth:.8,turn:0,sizes:[size('height','Висота',1,20),size('depth','Відступ',0,8),turn]},
   ramp:{name:'Трамплін',group:'build',type:'thing',height:1,width:5,turn:0,sizes:[size('height','Висота',.3,3),size('width','Довжина',2,14,.5),turn]},
   fire:{name:'Ватра',group:'build',type:'thing',height:.9,width:1.4,sizes:[size('height','Висота',.4,3),size('width','Ширина',.8,4)]},
   hay:{name:'Копиця',group:'build',type:'thing',height:3.2,width:3,sizes:[size('height','Висота',1,6),size('width','Ширина',1.2,8)]}
  }
- const order=['bush','flowers','bed','bench','ramp','fire','hay']
+ const order=['bush','flowers','bed','bench','ladder','ramp','fire','hay']
  const noise=(i,seed)=>{const n=sin(i*127.1+seed*311.7+7.3)*43758.5453;return n-floor(n)}
  function cluster(v,x,y,z,r,light,tone){
   for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])v.push(x,y,z,s,t,light+4*tone,-10-r)
@@ -88,6 +90,11 @@ globalThis.YardForms=(()=>{
    for(const u of legs){
     beam([u,.18,-.06],[u,.18,.45],.03,.03,dark);beam([u,-.21,-.06],[u,-.33,.9],.03,.03,dark);beam([u,-.24,.4],[u,.2,.4],.025,.03,dark)
    }
+  }else if(species==='ladder'){
+   const pole=[.47,.35,.22],rung=[.56,.43,.28],L=W/2,D=o.depth||0,base=ground(...o.at),n=max(2,round((H-.25)/.31))
+   const S=(u,h)=>{const [x,z]=at(u,D*h/H);return [x,base+h,z]}
+   for(const s of [-1,1])timber(v,S(s*L,-.05),S(s*(L-.03),H),.035,.035,pole)
+   for(let i=0;i<n;i++){const h=.28+i*(H-.5)/(n-1);timber(v,S(-L-.04,h),S(L+.04,h),.02,.024,rung)}
   }else if(species==='fire'){
    // Stones around, ash inside, split logs leaning together. No flame here: see VillageFires in map.js.
    const R=W/2,n=max(8,round(R*11)),bark=[.2,.14,.1],coal=[.075,.06,.055]

@@ -47,3 +47,10 @@ console.log('Tunnel OK',n,stroke.length)
  for(let i=-1;i<1;i++)for(let k=-1;k<1;k++)for(let j=48;j<51;j++)for(const p of T.walls(g,i,j,k)){n++;assert.ok(Math.abs(g.at(...p))<.03,'on the wall '+g.at(...p));corner=Math.min(corner,Math.hypot(p[0]-3,p[1]-295,p[2]-2))}
  assert.ok(n>100&&corner<.01,'corner '+corner)
 }
+// A slope of 45 degrees, and earth back behind it.
+{
+ const dig=[0,0,29500,0,400,400,100,0,45],g=T.field([[dig]]),q=Math.SQRT1_2
+ assert.ok(T.valid([dig])&&g.at(0,295.4*1,0)<0&&g.at(0,295+1.9*q,-1.9*q)<0&&g.at(0,295+1.9*q,1.9*q)>.5)
+ const back=T.field([[[150,0,29500,0],[0,0,29500,0,-600,600,100,0,45]]])
+ assert.ok(back.at(0,295,0)>0&&back.at(0,295+q,q)<0)
+}

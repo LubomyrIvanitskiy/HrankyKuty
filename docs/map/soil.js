@@ -27,6 +27,16 @@ globalThis.VillageSoil=(()=>{
  function brush(b){
   if(typeof b==='number')b={width:2*b,length:2*b,turn:0}
   const t=(b.turn||0)*Math.PI/180,c=cos(t),s=sin(t),A=b.width/2,B=b.length/2,r=min(A,B)
+  if(b.sharp)return {
+   reach:[abs(c)*A+abs(s)*B,abs(s)*A+abs(c)*B],
+   at:(x,z)=>abs(x*c-z*s)<=A&&abs(x*s+z*c)<=B?1:0,
+   rim(n){
+    return Array.from({length:n},(_,i)=>{
+     const q=4*i/n,k=q%1*2-1,[u,v]=[[k*A,B],[A,-k*B],[-k*A,-B],[-A,k*B]][q|0]
+     return [u*c+v*s,v*c-u*s]
+    })
+   }
+  }
   return {
    reach:[abs(c)*(A-r)+abs(s)*(B-r)+r,abs(s)*(A-r)+abs(c)*(B-r)+r],
    // 1 in the middle, 0 at the edge and beyond.
@@ -62,6 +72,12 @@ globalThis.VillageSoil=(()=>{
  // tool: dig, heap, level or skin. amount: metres at the middle of the brush; for level a share 0..1.
  // ground(x,z) is the present height there. goal: the height to level to, or the number of the skin.
  // A goal may be a function of the place. Dig and heap then work only until they reach it: a slope.
+ // A pyramid: four straight sides over a square, up or down. The brush that makes it is the square itself.
+ function pyramid({width,length,turn=0,slope},x,z,ground,way){
+  const t=turn*Math.PI/180,s=sin(t),c=cos(t),A=width/2,B=length/2,from=ground(x,z),steep=Math.tan((slope||45)*Math.PI/180)*min(A,B)
+  const at=(a,b)=>{const u=a-x,v=b-z;return min(1-abs(u*c-v*s)/A,1-abs(u*s+v*c)/B)}
+  return (a,b)=>{const k=at(a,b);return k<=0?ground(a,b):from+way*steep*k}
+ }
  function stamp(s,tool,x,z,form,amount,ground,goal){
   const shape=brush(form),[r,t]=shape.reach
   if(!grow(s,x,z,shape.reach))return false
@@ -181,5 +197,5 @@ globalThis.VillageSoil=(()=>{
    at:[A+(W-1)/2,B+(H-1)/2],height:max(...real.map(s=>s.p.height)),width:max(W,H)-1}
  }
  const box=s=>[...s.corner,s.corner[0]+s.size[0],s.corner[1]+s.size[1]]
- return {skins,make,open,valid,lift,top,brush,incline,stamp,pack,box,basin,flood,steps,marks,stages,join}
+ return {skins,make,open,valid,lift,top,brush,incline,pyramid,stamp,pack,box,basin,flood,steps,marks,stages,join}
 })()
