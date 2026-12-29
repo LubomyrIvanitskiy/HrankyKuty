@@ -190,6 +190,22 @@ globalThis.TimeWorld=(()=>{
    const s=doc.sets[at]
    return open({...doc,sets:doc.sets.with(at,{...s,over:{...s.over,[id]:{...s.over?.[id],...next}}})},files,guests)
   }
+  // The object with the values of this year, or undefined when it does not stand.
+  function now(id,year){
+   const o=get(id),y=when(year)
+   return o&&lives(o,y)===true?value(o,y):undefined
+  }
+  // Lay a list of whole objects over this world: new ones join it, known ones change. This is how
+  // edits of one browser are added. The world itself stays as it was.
+  function amend(list,source={name:'Правка в цьому браузері',certainty:'probable'}){
+   const own=new Map(doc.objects.map(o=>[o.id,o])),next=doc.sets.map(s=>({...s,over:{...s.over}}))
+   for(const o of list){
+    const at=own.has(o.id)?-1:sets.findIndex(s=>s.find(o.id))
+    if(at>=0){const {id,type,parent,...rest}=o;next[at].over[id]={...next[at].over[id],...rest}}
+    else own.set(o.id,{...own.get(o.id),...o})
+   }
+   return open({...doc,sources:{...doc.sources,local:source},objects:[...own.values()],sets:next},files,guests)
+  }
   // What became different in from <= year <= to.
   function changed(from,to){
    const list=[]
@@ -249,7 +265,7 @@ globalThis.TimeWorld=(()=>{
    }
    return api
   }
-  const api={doc,all,on,at,where,get,tree,gone,never,set,changed,rows,slot,check,
+  const api={doc,all,on,at,where,get,tree,gone,never,now,amend,set,changed,rows,slot,check,
    file:(id,read)=>{files={...files,[id]:read};cache.clear()},
    mount:house=>{house.objects.forEach(note);for(const o of house.objects)guest.set(o.id,o.parent===undefined?{parent:'village',...o}:o);guests=[...guests,house];cache.clear();alive.clear();borders=null}}
   return api

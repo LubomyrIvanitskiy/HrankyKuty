@@ -183,6 +183,7 @@ return {sites,init,number,matches,key,jump,hint,route:route(),fields,nameOf,show
 
 // Every house, tree, stream, road, bridge and landmark with its years: history/world.json.
 let World=null
+let readyLeaves=null,treeEdits=new Map(),treeMode=null,ownMesh=null,ownKey='',treeRevision=0
 // The surveyed sheet that shows this year. World knows its window.
 Huts.sheet=y=>World.at(y,'survey')[0]
 Huts.satellite=y=>!!Huts.sheet(y)?.satellite
@@ -309,6 +310,7 @@ Huts.crossingNote=y=>y&&y<1779?'Для цього періоду розташу�
 ;(async()=>{
 World=TimeWorld.open(await bundles['history/world.json'])
 World.mount(await window.fetch('history/walks.json?v=2').then(r=>r.ok?r.json():{objects:[]}).catch(()=>({objects:[]})))
+const baseWorld=World
 Huts.openRavine(World.get('stream.kuty').line)
 Huts.init(World.doc.objects.filter(o=>o.mark?.[0]===1779).map(o=>Array.isArray(o.at[0]?.v)?o.at[0].v:o.at))
 const location={hash:'',search:''}
@@ -373,7 +375,7 @@ void main(){
   float r=-10.-c.a;
   ray+=r*((2.*c.r-1.)*side+(2.*c.g-1.)*up);
  }
- if(c.a< -4.&&objects>.5&&dot(ray,ray)<14000.){
+ if(c.a< -4.&&abs(c.a+7.5)>.1&&objects>.5&&dot(ray,ray)<14000.){
   float sway=sin(clockTime*1.28+dot(p.xz,vec2(.39,.27)))+.35*sin(clockTime*2.04+p.z);
   ray.x+=sway*.063*c.g;
  }
@@ -437,6 +439,12 @@ vec3 weatherFinish(vec3 base,vec2 q,float amount){
  float wear=smoothstep(.25,.52,wash+.54*chips);
  vec3 faded=mix(base,vec3(.69,.65,.58),.18*wear);
  return mix(base,faded*(1.+.17*wash+.09*chips-.18*stain),amount);
+}
+// Leaves of a named kind of tree carry the number of their colour in steps of 4 above the light.
+vec3 leafLight(float b){
+ float kind=floor(b/4.+.001),light=b-4.*kind;
+ vec3 tone=kind<.5?vec3(1.):kind<1.5?vec3(.86,.86,.72):kind<2.5?vec3(.92,1.,.86):kind<3.5?vec3(1.04,1.02,.78):kind<4.5?vec3(.84,.95,.9):kind<5.5?vec3(1.18,1.1,1.05):kind<6.5?vec3(1.14,1.1,.88):kind<7.5?vec3(.98,1.02,.9):vec3(.48,.68,.86);
+ return tone*light;
 }
 // How much of the pixel a cut-out leaf covers. The smoothing of edges works on it like on geometry.
 float leafCover(float a,float cut){
@@ -539,7 +547,7 @@ void renderVillage(){
    float cover=leafCover(.81-shape,0.);
    if(cover<.02)discard;
    float light=clamp(.58+.3*delta.y-.25*delta.x+.58*(speck.b-.5)+.32*(jag-.5),0.,1.);
-   vec3 leaf=mix(vec3(.074,.147,.092),vec3(.425,.547,.17),light)*color.b;
+   vec3 leaf=mix(vec3(.074,.147,.092),vec3(.425,.547,.17),light)*leafLight(color.b);
    leaf*=.71+.54*speck.r;
    gl_FragColor=vec4(mix(leaf,vec3(.76,.81,.81),1.-exp(-length(ray)*.0005)),cover);
    return;
@@ -551,22 +559,26 @@ void renderVillage(){
 #ifdef DETAIL_MAPS
   if(color.a< -4.){
    if(color.a< -7.&&color.a> -9.){
-    vec4 leaf=texture2D(foliage,vec2(fract(color.r),color.g));
-    float cover=leafCover(leaf.a,.32);
+    // -7.5: leaves and bark of a ready tree, from the other half of the sheet.
+    bool ready=color.a> -7.9;
+    vec4 leaf=texture2D(foliage,ready?color.rg:.5*vec2(fract(color.r),color.g));
+    float cover=leafCover(leaf.a,ready?.24:.32);
     if(cover<.02)discard;
-    gl_FragColor=vec4(leaf.rgb*color.b,cover);return;
+    vec3 tint=ready?leafLight(color.b):vec3(color.b);
+    if(ready)tint*=(1.+.22*(clamp(solarDir.y,0.,1.)-.5));
+    gl_FragColor=vec4(leaf.rgb*tint,cover);return;
    }
-   vec4 crown=texture2D(foliage,color.rg*.47+vec2(.015,.515));
+   vec4 crown=texture2D(foliage,.5*(color.rg*.47+vec2(.015,.515)));
    float cover=leafCover(crown.a,.34);
    if(cover<.02||(color.a> -10.&&length(ray)>185.))discard;
-   gl_FragColor=vec4(crown.rgb*color.b*vec3(.88,.96,.79),cover);return;
+   gl_FragColor=vec4(crown.rgb*leafLight(color.b)*vec3(.88,.96,.79),cover);return;
   }
 #endif
   if(color.a< -10.){
    vec2 p=color.rg*2.-1.;
    float n=texture2D(grain,p*.47).g;
    if(length(p)>.76+.28*(n-.5)+.07*sin(p.x*15.)*cos(p.y*12.))discard;
-   gl_FragColor=vec4(vec3(.24,.413,.129)*color.b*(.8+.44*n+.24*p.y),1.);return;
+   gl_FragColor=vec4(vec3(.24,.413,.129)*leafLight(color.b)*(.8+.44*n+.24*p.y),1.);return;
   }
   bool houseFinish=color.a<-.05&&color.a>-.45;
   if(pastPass>.5||houseFinish){
@@ -2401,7 +2413,7 @@ varying vec3 cut;
 void main(){
  vec3 d=p+translation;
  if(c.a< -10.)d+=(-10.-c.a)*(rightAxis*(2.*c.r-1.)+upAxis*(2.*c.g-1.));
- cut=vec3(c.rg,c.a< -10.?1.:c.a< -7.?2.:c.a< -4.?1.:0.);
+ cut=vec3(c.rg,c.a< -10.?1.:c.a< -7.9?2.:c.a< -7.?3.:c.a< -4.?1.:0.);
  gl_Position=vec4(dot(d,rightAxis)/radius,dot(d,upAxis)/radius,-dot(d,sun)/256.,1.);
 }`,fragmentSource:`
 precision highp float;
@@ -2412,7 +2424,7 @@ uniform sampler2D leaves;
 void main(){
  if(cut.z>.5){
 #ifdef DETAIL_MAPS
-  vec2 uv=cut.z>1.5?vec2(fract(cut.x),cut.y):cut.xy*.47+vec2(.015,.515);
+  vec2 uv=cut.z>2.5?cut.xy:.5*(cut.z>1.5?vec2(fract(cut.x),cut.y):cut.xy*.47+vec2(.015,.515));
   if(texture2D(leaves,uv).a<.35)discard;
 #else
   if(length(cut.xy-.5)>.38)discard;
@@ -2480,6 +2492,7 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
    depthFx.setFloat3('translation',t.x-hx-cx,-cy,t.z-hz-cz)
    use(t.b);triangles(0,t.n)
   }
+  if(ownMesh){depthFx.setFloat3('translation',-cx,-cy,-cz);use(ownMesh.b);triangles(0,ownMesh.n)}
   engine.unBindFramebuffer(shadowTarget,true)
   engine.setViewport(screenPort,W,H)
   engine.enableEffect(fx)
@@ -3271,6 +3284,8 @@ function syncToday(){
  const year=todayStands(displayYear)?displayYear:0,same=(a,b)=>a.size===b.size&&[...a].every(i=>b.has(i))
  const trees=World.gone('trees.today',year),fences=World.gone('fences.today',year)
  absentHouses=World.gone('houses.today',year)
+ // An edited tree is drawn with its own shape.
+ for(const id of treeEdits.keys())if(/^t\d+$/.test(id))trees.add(+id.slice(1)-1)
  if(!same(trees,absentTrees)){absentTrees=trees;clearGroves();atlas=null}
  if(!same(fences,absentFences)){absentFences=fences;clearMesh()}
 }
@@ -4287,7 +4302,7 @@ async function loadVillage(){
   data.levels[220]=data.levels[48]=5
   data.houses[220][1]=3
   window.KutyHomes?.rectangle(data,pitchedRoof)
-  village=data;World.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,omittedBuildings)
+  village=data;for(const w of new Set([baseWorld,World]))w.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,omittedBuildings)
   const baseRGB=data.roofRGB
 
 
@@ -7093,6 +7108,7 @@ function drawAtlas(){
  for(const f of land.fences){path(f);c.stroke()}
  c.fillStyle='#488357'
  if(canopy)for(let i=0;i<canopy.length;i+=3)if(!absentTrees.has(i/3)){c.beginPath();c.arc(canopy[i],canopy[i+1],widths?.[i/3]/10||min(6,1.5+canopy[i+2]*.29),0,Math.PI*2);c.fill()}
+ for(const o of ownTrees(todayStands(displayYear)?displayYear:0)){c.beginPath();c.arc(...o.at,o.width/2,0,Math.PI*2);c.fill()}
  for(const [index,[p,t]] of village.houses.entries()){if(omittedBuildings.has(index))continue;const f=village.forms?.[index];path(f?f[1].slice(0,f[0]):p);c.fillStyle='rgb('+rgbAt(index).join(',')+')';c.fill()}
  if(streets){
   for(const p of streets.entries){path(p);c.lineWidth=2.9;c.strokeStyle='#c2ae8b';c.stroke()}
@@ -8340,7 +8356,7 @@ function setMode(mode){
 modeNow.onclick=()=>{showMode();if(ui('walkMenu').hidden)openModes(modeMenu.hidden);ui('walkMenu').hidden=true}
 for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
 ui('modeSwitch').onkeydown=e=>{
- const at=[...modeItems,ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ const at=[...modeItems,ui('walksOpen'),ui('treesOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
  if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
  else if(e.key!=='Enter'&&e.key!==' ')return
@@ -8846,6 +8862,13 @@ view.onpointerup=e=>{
 }
 function pickTerrain(e,tap){
  if(!tap||tap.id!==e.pointerId||hypot(tap.x-e.clientX,tap.y-e.clientY)>tap.limit)return
+ if(treeMode){
+  const o=pickTree(tap.x,tap.y)
+  if(o?.id===treeMode.draft?.id)return
+  if(treeMode.draft)doneTree()
+  if(o)selectTree(o)
+  return
+ }
  if(!canPickHouse()||eraTime!==tap.time||houseYear()!==tap.year)return
  const r=view.getBoundingClientRect()
  const anchor=[]
@@ -9739,9 +9762,9 @@ function buildPast(period){
  }
  const ground=(x,z)=>height(hx+x,hz+z)
  // kind 0 bush, 1 grove, 2 tall wood, 3 fruit tree. The seed keeps the same shape in every year.
- function tree({x,z,kind,seed:i}){
-  const fruit=kind===3
-  const h=fruit?4+hash(i,33)*3:kind===2?10+hash(i,12)*8:kind===1?6+hash(i,12)*6:4+hash(i,12)*7
+ function tree({id,x,z,kind,seed:i}){
+  if(treeEdits.has(id))return
+  const {fruit,h}=pastTree({kind,seed:i})
   const reach=fruit?.83:.79
   stroke([x,z],[x+sunX*h*reach,z+sunZ*h*reach],h*(leafless?.055:fruit?.55:.47),1)
   orchard(v,x,z,ground(x,z)-(fruit?.25:.4),h,h*(fruit?.43:.35),hash(i,fruit?80:34))
@@ -10457,6 +10480,10 @@ function buildPast(period){
   if(['home','krupahut','estate','courtyard'].includes(o.mesh))rememberHouse(start,x,z,ground(x,z),cos(a),-sin(a),5,3.6,'site-'+o.id.slice(6))
  }
  for(const t of World.at(year,'tree','trees.past'))if(t.kind!==3)tree(t)
+ if(sheetOf(year)||!backfill)for(const id of treeEdits.keys()){
+  const o=World.now(id,year)
+  if(o?.at)stroke(o.at,[o.at[0]+sunX*o.height*.8,o.at[1]+sunZ*o.height*.8],o.width*(leafless?.12:.42),1)
+ }
  if(backfill&&village){
   let count=0
   village.houses.forEach(([p],id)=>{
@@ -10671,13 +10698,14 @@ function loop(now){
    if(treesNear(clearance))drawGroves()
    fx.setFloat('pastPass',1)
   }
-  if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);drawPeople();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
+  if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);drawPeople();drawOwnTrees();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   epoch=null;return
  }
  drawVillage(cleanToday||eraTime===today,cleanToday?null:absentHouses)
  if(treesNear(clearance))drawGroves()
+ fx.setFloat(objects,2);drawOwnTrees();fx.setFloat(objects,0)
  if(!leafless&&clearance<34)drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
@@ -10972,8 +11000,10 @@ function surfaceTextures(){
   fx.setFloat('hasSky',1);prev=''
  }).catch(()=>{})
  const foliage=make(15,[255,255,255,0])
- const sheet=document.createElement('canvas');sheet.width=sheet.height=512
+ const sheet=document.createElement('canvas');sheet.width=sheet.height=1024
  const paint=sheet.getContext('2d')
+ // The lower left quarter holds the common leaves, the upper half waits for the ready trees.
+ paint.translate(0,512);paint.beginPath();paint.rect(0,0,512,512);paint.clip()
  let seed=2841
  const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  // Branchlets with paired leaves. Keep holes between sprays.
@@ -11022,6 +11052,12 @@ function surfaceTextures(){
   }
  }
  upload(15,foliage,sheet);shadowRevision++;prev=''
+ readyLeaves=img=>{
+  g.activeTexture(g.TEXTURE0+15);g.bindTexture(g.TEXTURE_2D,foliage)
+  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,true)
+  g.texSubImage2D(g.TEXTURE_2D,0,0,512,g.RGBA,g.UNSIGNED_BYTE,img)
+  g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.generateMipmap(g.TEXTURE_2D)
+ }
  let next=0
  function read(){
   const i=next++
@@ -11259,6 +11295,298 @@ function drawPeople(){
  peopleMesh=v.length?buf(v):null
  if(peopleMesh){bind(peopleMesh);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,v.length/7)}
 }
+
+// Trees that someone edited or planted in this browser. Each is an object of the village with the
+// same fields as in history/world.json, so it stands only in its own years.
+const treeYear=()=>epoch?epoch.year:todayStands(displayYear)?displayYear:0
+function treesChanged(){
+ World=baseWorld.amend([...treeEdits.values()])
+ treeRevision++;epochs.size&&invalidateHistory();syncToday();clearGroves();atlas=null;prev=''
+}
+// The tree under edit is drawn with its panel values, even in a year where it does not stand.
+function ownTrees(year){
+ const list=[]
+ for(const id of treeEdits.keys())if(id!==treeMode?.draft?.id){const o=World.now(id,year);if(o?.at)list.push(o)}
+ if(treeMode?.draft)list.push(treeMode.draft)
+ return list
+}
+// Ready trees with real branches, leaves and bark: tools/trees/bake.mjs. They load with the first
+// named tree. Until then, and on devices without the leaf sheet, a simple shape stands in.
+let readyTrees=null,readyAsked=false
+async function askTrees(){
+ if(readyAsked||!rich)return
+ readyAsked=true
+ try{
+  const image=new Image();image.src='trees.webp?v=1'
+  const [data]=await Promise.all([window.fetch('trees.bin?v=1').then(r=>{if(!r.ok)throw Error('trees.bin '+r.status);return r.arrayBuffer()}),image.decode()])
+  while(!readyLeaves)await new Promise(r=>setTimeout(r,200))
+  const size=new DataView(data).getUint32(0,true),index=JSON.parse(new TextDecoder().decode(new Uint8Array(data,4,size)))
+  readyLeaves(image)
+  for(const k of Object.values(index)){
+   const from=4+size+k.at
+   k.p=new Int16Array(data,from,k.verts*6);k.c=new Uint16Array(data,from,k.verts*6);k.i=new Uint16Array(data,from+k.verts*12,k.tri)
+  }
+  readyTrees=index;treeRevision++;prev=''
+ }catch{setTimeout(()=>readyAsked=false,20000)}
+}
+function readyTree(v,k,tone,{x,y,z,height,width,seed}){
+ const {p,c,i}=k,cs=cos(seed*6.28),sn=sin(seed*6.28),w=width/12000,h=height/12000
+ const n=leafless&&tone!==TreeForms.kinds.spruce.tone?k.wood:k.tri
+ for(let j=0;j<n;j++){
+  const q=6*i[j],a=p[q]*w,b=p[q+2]*w
+  // Bark keeps the colour of its picture.
+  v.push(x+a*cs-b*sn,y+p[q+1]*h-.12,z+a*sn+b*cs,c[q+3]/65535,c[q+4]/65535,(j<k.wood?.9:1.12)*c[q+5]/65535+(j<k.wood?0:4*tone),-7.5)
+ }
+}
+function prepareOwnTrees(){
+ const year=treeYear(),key=[year,leafless,treeRevision].join()
+ if(key===ownKey)return
+ ownKey=key;shadowRevision++
+ if(ownMesh)freeBuffer(ownMesh.b)
+ const v=[]
+ for(const o of ownTrees(year)){
+  const [x,z]=o.at,y=surface(hx+x,hz+z),seed=hash(floor(x*7),floor(z*7))
+  if(o.species)askTrees()
+  if(o.species&&readyTrees?.[o.species])readyTree(v,readyTrees[o.species],TreeForms.kinds[o.species].tone,{x,y,z,height:o.height,width:o.width,seed})
+  else if(o.species)TreeForms.build(v,{x,y,z,height:o.height,width:o.width,species:o.species,seed,leafless})
+  else orchard(v,x,z,y,o.height,o.width/2,seed)
+ }
+ // A ring on the ground shows which tree is being changed.
+ const d=treeMode?.draft
+ if(d){
+  const r=max(.9,d.width*.53),w=max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,surface(hx+x,hz+z)+.14,z,.62,1.15,1,0]}
+  for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
+ }
+ ownMesh=v.length?{b:buf(v),n:v.length/7}:null
+}
+function drawOwnTrees(){
+ prepareOwnTrees()
+ if(!ownMesh)return
+ bind(ownMesh.b);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,ownMesh.n)
+}
+// Where a point of the village is on the screen, in CSS pixels. s: pixels in one metre there.
+function onScreen(x,y,z){
+ const {F,R,B,lx,ly,shift}=cardLens,d=[x-cardLens.x,y-cardLens.y,z-cardLens.z]
+ const dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2],k=dot(F)
+ if(k<1)return null
+ return {x:(1+dot(R)*lx/k)*.5*innerWidth,y:(1-(dot(B)*ly/k+shift))*.5*view.clientHeight,s:ly/k*.5*view.clientHeight,k}
+}
+function groundUnder(px,py){
+ const {F,R,B,lx,ly,shift}=cardLens,u=2*px/innerWidth-1,w=1-2*py/view.clientHeight-shift
+ const d=F.map((v,i)=>v+u*R[i]/lx+w*B[i]/ly),above=t=>cardLens.y+d[1]*t-surface(hx+cardLens.x+d[0]*t,hz+cardLens.z+d[2]*t)
+ let a=0,b=2
+ while(above(b)>0){a=b;b*=1.12;if(b>2500)return null}
+ for(let i=0;i<14;i++){const m=(a+b)/2;if(above(m)>0)a=m;else b=m}
+ return [cardLens.x+d[0]*b,cardLens.z+d[2]*b]
+}
+// Every tree that stands now near the middle of the view, whichever list it comes from.
+function standingTrees(){
+ const year=treeYear(),list=[],cx=pivotX-hx,cz=pivotZ-hz,reach=min(420,60+navRange*1.6)
+ const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
+ for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&near(...o.at))list.push(o)}
+ if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
+  const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
+  if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})
+ }
+ if(year)for(const t of World.at(year,'tree','trees.past'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
+  const {h,r}=pastTree(t)
+  list.push({id:t.id,type:'tree',at:[t.x,t.z],height:h,width:2*r})
+ }
+ return list
+}
+function pastTree({kind,seed:i}){
+ const fruit=kind===3
+ const h=fruit?4+hash(i,33)*3:kind===2?10+hash(i,12)*8:kind===1?6+hash(i,12)*6:4+hash(i,12)*7
+ return {fruit,h,r:h*(fruit?.43:.35)}
+}
+function pickTree(px,py){
+ let best=null,near=1e9
+ for(const o of standingTrees()){
+  const p=onScreen(o.at[0],surface(hx+o.at[0],hz+o.at[1])+o.height*.55,o.at[1])
+  if(!p)continue
+  const w=max(13,o.width*.5*p.s),h=max(15,o.height*.52*p.s),d=((px-p.x)/w)**2+((py-p.y)/h)**2
+  if(d<1.15&&p.k*(.8+.2*d)<near){near=p.k*(.8+.2*d);best=o}
+ }
+ return best
+}
+const treePanel=ui('treePanel'),treeBar=ui('treeBar')
+const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
+for(const id of TreeForms.order){
+ const b=document.createElement('button')
+ b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
+ b.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+treeLeaf[id]+'"/></svg><span></span>'
+ b.lastChild.textContent=TreeForms.kinds[id].name
+ b.onclick=()=>{
+  const d=treeMode.draft,k=TreeForms.kinds[id]
+  // A measured tree keeps its height. A new one takes the usual size of its kind.
+  if(treeMode.fresh&&!treeMode.sized){d.height=k.height;d.width=k.width}
+  else d.width=Number(clamp(d.height*k.width/k.height,1,26).toFixed(1))
+  d.species=id;treeMode.touched=true;treeFields();redrawDraft()
+ }
+ ui('treeKinds').append(b)
+}
+function redrawDraft(){treeRevision++;prev=''}
+function treeFields(){
+ const d=treeMode.draft
+ for(const b of ui('treeKinds').children)b.setAttribute('aria-checked',String(b.dataset.species===d.species))
+ ui('treeHigh').value=d.height;ui('treeHighText').textContent=Math.round(d.height)+' м'
+ ui('treeWide').value=d.width;ui('treeWideText').textContent=Math.round(d.width)+' м'
+ ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
+}
+for(const [field,key] of [['treeHigh','height'],['treeWide','width']])ui(field).oninput=()=>{
+ treeMode.draft[key]=+ui(field).value;treeMode.touched=treeMode.sized=true;treeFields();redrawDraft()
+}
+for(const [field,key] of [['treeFrom','from'],['treeTo','to']])ui(field).onchange=()=>{
+ const n=parseInt(ui(field).value,10)
+ treeMode[key]=n>=1000&&n<=2100?n:null;treeMode.touched=treeMode.dated=true
+ if(treeMode.from!==null&&treeMode.to!==null&&treeMode.to<=treeMode.from)treeMode.to=null
+ treeFields()
+}
+// The years of a tree as steps. gaps: slices from which it was taken away.
+const LONG_AGO=-9000
+function treeLife(from,to,gaps=[]){
+ let list=[{from:from??LONG_AGO,to:to??null,v:true,src:'local'}]
+ for(const [a,b] of gaps)list=list.flatMap(s=>{
+  const end=s.to??Infinity
+  if(!s.v||end<=a||s.from>=(b??Infinity))return [s]
+  const out=[]
+  if(s.from<a)out.push({...s,to:a})
+  out.push({from:max(s.from,a),to:b===null?s.to:min(end,b),v:false,src:'local'})
+  if(b!==null&&end>b)out.push({...s,from:b})
+  return out
+ })
+ return list
+}
+function selectTree(o,fresh=false){
+ // The full object with all its years, not only its look in this one.
+ const whole=World.get(o.id),life=whole?.life||treeLife(displayYear||1976,null),stands=life.filter(s=>s.v!==false)
+ treeMode.draft={...o,at:[...o.at],width:Number(o.width.toFixed(1)),height:Number(o.height.toFixed(1))}
+ delete treeMode.draft.life
+ Object.assign(treeMode,{fresh,sized:false,touched:fresh,dated:fresh,gaps:whole?.gaps||[],
+  from:stands.length&&stands[0].from>LONG_AGO?stands[0].from:null,to:stands.at(-1)?.to??null})
+ if(!fresh&&!treeEdits.has(o.id))treeMode.life=life
+ else treeMode.life=null
+ treePanel.hidden=false;treeBar.hidden=true;ui('treeAway').hidden=true;ui('treeMain').hidden=false
+ treeFields()
+ // The original leaves its list while its copy is under edit.
+ if(!fresh&&!treeEdits.has(o.id)){treeEdits.set(o.id,{...treeMode.draft});treeMode.borrowed=o.id;treesChanged()}
+ else{treeMode.borrowed=null;redrawDraft()}
+}
+function treeRecord(){
+ const m=treeMode,d=m.draft,o={id:d.id,type:'tree',parent:'woods',at:d.at,height:d.height,width:d.width}
+ if(d.species)o.species=d.species
+ if(m.gaps.length)o.gaps=m.gaps
+ o.life=!m.dated&&m.life?m.life:treeLife(m.from,m.to,m.gaps)
+ return o
+}
+async function keepTree(o,old){
+ treeMode.undo={id:o.id,old}
+ treeEdits.set(o.id,o);treesChanged()
+ try{await journalOp('readwrite',s=>s.put({key:'tree:'+o.id,house:'trees',tree:o}))}
+ catch{houseTip('Браузер не дав зберегти дерево.',true)}
+}
+const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(treeMode.draft.id)||null
+function closeTree(){
+ treeMode.draft=null;treeMode.borrowed=null;treeRevision++
+ treePanel.hidden=true;treeBar.hidden=false;ui('treeUndo').hidden=!treeMode.undo
+ redrawDraft()
+}
+function cancelTree(){
+ if(treeMode.borrowed){treeEdits.delete(treeMode.borrowed);treeMode.draft=null;treesChanged()}
+ closeTree()
+}
+function doneTree(){
+ if(!treeMode?.draft)return
+ // A year typed a moment ago has not left its field yet.
+ if([ui('treeFrom'),ui('treeTo')].includes(document.activeElement))document.activeElement.blur()
+ if(!treeMode.touched)return cancelTree()
+ const o=treeRecord(),old=savedTree();closeTree();keepTree(o,old);ui('treeUndo').hidden=false
+}
+async function forgetTree(id){
+ treeEdits.delete(id);treesChanged()
+ try{await journalOp('readwrite',s=>s.delete('tree:'+id))}catch{}
+}
+ui('treeDone').onclick=doneTree
+ui('treeCancel').onclick=cancelTree
+ui('treeUndo').onclick=async()=>{
+ const {id,old}=treeMode.undo;treeMode.undo=null;ui('treeUndo').hidden=true
+ if(old){await keepTree(old,null);treeMode.undo=null}else await forgetTree(id)
+}
+// Felled: only in the shown slice, from this year on, or as if it never grew.
+ui('treeRemove').onclick=()=>{
+ const year=displayYear,next=periods.map(p=>p.year).filter(y=>y>year).sort((a,b)=>a-b)[0]??null
+ const choices=year?[['Лише в зрізі '+(year<0?abs(year)+' до н. е.':year),()=>{treeMode.gaps=[...treeMode.gaps,[year,next]]}],['Від '+year+' і далі',()=>{treeMode.to=year}]]:
+  [['Сьогодні вже нема',()=>{treeMode.to=new Date().getFullYear()}]]
+ const never=['Ніколи не росло',()=>{treeMode.gaps=[[LONG_AGO,null]]}]
+ ui('treeAway').replaceChildren(...[...choices,never,['Назад',null]].map(([text,act])=>{
+  const b=document.createElement('button');b.type='button';b.textContent=text
+  b.onclick=()=>{
+   if(!act){ui('treeAway').hidden=true;ui('treeMain').hidden=false;return}
+   const id=treeMode.draft.id
+   if(act===never[1]&&id.startsWith('tree.own.')){
+    const old=savedTree();closeTree();treeMode.undo=old&&{id,old};ui('treeUndo').hidden=!old
+    return forgetTree(id)
+   }
+   act();treeMode.dated=treeMode.touched=true;doneTree()
+  }
+  return b
+ }))
+ ui('treeMain').hidden=true;ui('treeAway').hidden=false
+}
+ui('treeAdd').onclick=()=>{
+ // Plant in the middle of the free part of the screen.
+ const at=groundUnder(innerWidth/2,view.clientHeight*.42)||[pivotX-hx,pivotZ-hz],k=TreeForms.kinds.oak
+ selectTree({id:'tree.own.'+Date.now().toString(36),type:'tree',at:at.map(n=>Math.round(n*10)/10),species:'oak',height:k.height,width:k.width},true)
+}
+function openTrees(){
+ if(walk)leaveWalk()
+ if(strolling)leaveStreet()
+ if(selectedSite)clearHouseSelection()
+ openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
+ explore();release()
+ treeMode={draft:null,undo:null}
+ document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true
+}
+function closeTrees(){
+ if(!treeMode)return
+ if(treeMode.draft)doneTree()
+ treeMode=null;document.body.classList.remove('trees')
+ treeBar.hidden=treePanel.hidden=true;redrawDraft();showMode()
+}
+ui('treesOpen').onclick=openTrees
+ui('treesClose').onclick=closeTrees
+// A finger that starts on the chosen tree carries the tree, not the map.
+let carried=null
+view.addEventListener('pointerdown',e=>{
+ const d=treeMode?.draft
+ if(!d||fingers.size||!e.isPrimary)return
+ const y=surface(hx+d.at[0],hz+d.at[1]),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
+ if(!foot||!crown||((e.clientX-crown.x)/max(24,d.width*.55*crown.s))**2+((e.clientY-crown.y)/max(30,d.height*.6*crown.s))**2>1)return
+ e.stopImmediatePropagation();e.preventDefault()
+ try{view.setPointerCapture(e.pointerId)}catch{}
+ carried={id:e.pointerId,dx:foot.x-e.clientX,dy:foot.y-e.clientY}
+},{capture:true})
+view.addEventListener('pointermove',e=>{
+ if(carried?.id!==e.pointerId)return
+ e.stopImmediatePropagation()
+ const at=groundUnder(e.clientX+carried.dx,e.clientY+carried.dy)
+ if(!at||!treeMode?.draft||hypot(at[0]-treeMode.draft.at[0],at[1]-treeMode.draft.at[1])<.05)return
+ treeMode.draft.at=at.map(n=>Math.round(n*10)/10);treeMode.touched=true;redrawDraft()
+},{capture:true})
+for(const event of ['pointerup','pointercancel'])view.addEventListener(event,e=>{
+ if(carried?.id!==e.pointerId)return
+ e.stopImmediatePropagation();carried=null
+},{capture:true})
+async function loadTrees(){
+ try{
+  for(const r of await journalOp('readonly',s=>s.index('house').getAll('trees'))){
+   const o=r.tree
+   if(o?.id&&Array.isArray(o.at)&&o.at.every(Number.isFinite)&&o.height>0&&o.width>0&&Array.isArray(o.life))treeEdits.set(o.id,o)
+  }
+  if(treeEdits.size)treesChanged()
+ }catch{}
+}
+loadTrees()
 
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 function advanceFlight(){

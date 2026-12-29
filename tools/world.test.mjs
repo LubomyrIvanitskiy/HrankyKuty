@@ -60,3 +60,15 @@ assert.ok([...w.rows()].every(r=>r.id&&r.type&&r.property))
 assert.throws(()=>TimeWorld.open({...doc,version:2}))
 assert.throws(()=>TimeWorld.open({...doc,objects:[...doc.objects,{id:'x',parent:'nobody',type:'house'}]}).check())
 console.log('World OK:',[...w.all()].length,'objects')
+// Edits of one browser: a new tree, a felled one and one with another shape.
+{
+ const life=[{from:1950,to:1990,v:true,src:'local'}]
+ const next=w.amend([{id:'tree.own.1',type:'tree',parent:'woods',species:'oak',height:18,width:14,at:[5,6],life},
+  {id:'t7',type:'tree',species:'poplar',height:24,width:4},{id:'t8',type:'tree',life:[{from:1976,to:null,v:false,src:'local'}]}])
+ next.check()
+ assert.equal(next.now('tree.own.1',1960).species,'oak')
+ assert.equal(next.now('tree.own.1',1995),undefined)
+ assert.equal(next.now('t7',0).species,'poplar')
+ assert.ok(next.gone('trees.today',0).has(7)&&!next.gone('trees.today',0).has(6))
+ assert.equal(w.now('tree.own.1',1960),undefined)
+}
