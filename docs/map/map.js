@@ -7376,7 +7376,7 @@ function drawDriveMap(now,car){
  if(now<nextDriveMap)return
  nextDriveMap=now+90
  // A still view needs no redraw. Satellite tiles arrive later, so that layer stays live.
- const seen=[car.x.toFixed(1),car.z.toFixed(1),car.a.toFixed(2),miniSpan,landReady,caveCut].join()
+ const seen=[car.x.toFixed(1),car.z.toFixed(1),car.a.toFixed(2),miniSpan,landReady,caveCut,flagRevision].join()
  if(!miniKind&&seen===lastDriveMap)return
  lastDriveMap=seen
  const c=drivePen,w=driveMini.width,s=w/miniSpan
@@ -7397,6 +7397,7 @@ function drawDriveMap(now,car){
  surveyPaths(c,car.x,car.z,miniSpan)
  cavePaths(c,car.x,car.z,w)
  scaleBar(c,w,miniSpan,true)
+ flagsNear(c,car.x,car.z,w)
  c.save();c.translate(w/2,w/2);c.rotate(car.a)
  c.beginPath();c.moveTo(0,-24);c.lineTo(16,17);c.lineTo(0,10);c.lineTo(-16,17);c.closePath()
  c.lineJoin='round';c.lineWidth=6;c.strokeStyle='#102837';c.stroke();c.fillStyle='#53eaff';c.fill();c.restore()
@@ -7662,7 +7663,39 @@ let miniSpan=480,miniKind='',paper=null
 ui('routeHeader').append(ui('closeMap'))
 ui('routeFilters').append(miniBase,streetPick)
 ui('routeSurface').append(radar)
-ui('routeButtons').append(ui('less'),ui('more'),ui('miniHome'),ui('go'))
+ui('routeButtons').append(ui('less'),ui('more'),ui('miniHome'),ui('flagHere'),ui('go'))
+// Flags of this person: places to come back to. They stay in this browser, [x,z] of the village.
+let flags=[],flagRevision=0
+try{flags=JSON.parse(localStorage.getItem(/*site*/''+'mapFlags')||'[]').filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(0,200)}catch{}
+const flagAt=p=>p&&flags.find(q=>q[0]===p[0]&&q[1]===p[1])
+ui('flagHere').onclick=()=>{
+ const old=flagAt(pick)
+ if(old){flags.splice(flags.indexOf(old),1);pick=null}
+ else{pick=(pick||mapOrigin()).map(v=>Math.round(v*10)/10);if(!flagAt(pick))flags.push(pick)}
+ flagRevision++;nextMap=nextDriveMap=0
+ try{localStorage.setItem(/*site*/''+'mapFlags',JSON.stringify(flags))}catch{}
+ placeHint();routeHint.textContent=old?'Прапорець знято':'Прапорець стоїть · '+streetName(...pick)
+}
+// The foot of the staff is the place.
+function flagSign(c,x,y,k,chosen){
+ c.save();c.translate(x,y);c.scale(k,k);c.lineJoin=c.lineCap='round'
+ const shape=()=>{c.beginPath();c.moveTo(0,0);c.lineTo(0,-40);c.lineTo(25,-31);c.lineTo(0,-21)}
+ shape();c.lineWidth=10;c.strokeStyle='#102837';c.stroke()
+ shape();c.fillStyle=chosen?'#ffca64':'#ff5a4d';c.fill();c.lineWidth=4;c.strokeStyle='#fff';c.stroke()
+ c.beginPath();c.arc(0,0,4.5,0,Math.PI*2);c.fillStyle='#fff';c.fill();c.restore()
+}
+// On the small map a flag that is farther away waits at the edge, on its side.
+function flagsNear(c,x,z,w){
+ const s=w/miniSpan,m=20
+ for(const [a,b] of flags){
+  const u=(a-x)*s,v=(z-b)*s,far=max(abs(u),abs(v))/(w/2-m)
+  if(far<=1)flagSign(c,w/2+u,max(44,w/2+v),1.15)
+  else{
+   c.beginPath();c.arc(w/2+u/far,w/2+v/far,9,0,Math.PI*2)
+   c.fillStyle='#ff5a4d';c.fill();c.lineWidth=4;c.strokeStyle='#fff';c.stroke()
+  }
+ }
+}
 radar.setAttribute('aria-label','Вибрати точку на карті')
 ui('miniHome').title='Показати моє місце'
 ui('miniHome').setAttribute('aria-label','Показати моє місце')
@@ -7692,6 +7725,9 @@ function placeHint(){
  ui('routeLocation').textContent=historic?historic+' р. · Шляхи позначені жовтим':(walk||strolling?'Ви тут · ':'Центр огляду · ')+streetName(x,z)
  routeHint.textContent=pick?'Вибрано · '+streetName(...pick):'Торкніться карти, щоб вибрати точку'
  ui('go').disabled=!pick
+ const own=!!flagAt(pick)
+ if(own)routeHint.textContent='Прапорець · '+streetName(...pick)
+ ui('flagHere').setAttribute('aria-pressed',String(own));ui('flagHere').setAttribute('aria-label',own?'Зняти прапорець':'Поставити прапорець')
  const link=ui('driveLink')
  link.hidden=!(walk?.car||strolling||walk?.free)
  link.title=walk?.wagon?'Скопіювати посилання на віз':walk?.car?'Скопіювати посилання на авто':'Скопіювати посилання на прогулянку'
@@ -7909,6 +7945,9 @@ function pickMini(e){
  if(!expanded)return
  const r=mapCanvas.getBoundingClientRect()
  pick=[mapX+((e.clientX-r.left)/r.width-.5)*spanM,mapZ-((e.clientY-r.top)/r.height-.5)*spanM]
+ // A touch on a flag takes the flag itself. Its cloth hangs over the place.
+ const m=spanM/r.width,near=flags.map(p=>[hypot(p[0]-pick[0],p[1]+12*m-pick[1])/m,p]).filter(q=>q[0]<24).sort((a,b)=>a[0]-b[0])[0]
+ if(near)pick=near[1]
  nextMap=0;placeHint()
 }
 radar.onpointercancel=radar.onlostpointercapture=e=>endMini(e,true)
@@ -8113,7 +8152,8 @@ function drawMap(now){
  pen.lineWidth=5;pen.strokeStyle='#102837';pen.stroke();pen.fillStyle='#53eaff';pen.fill();pen.restore()
  caption('Пн',w-31,26,23)
  if(expanded){
-  if(pick){
+  for(const p of flags)flagSign(pen,sx(p[0]),sy(p[1]),1.7,p===flagAt(pick))
+  if(pick&&!flagAt(pick)){
    pen.beginPath();pen.arc(sx(pick[0]),sy(pick[1]),21,0,Math.PI*2)
    pen.strokeStyle='#082c31';pen.lineWidth=13;pen.stroke();pen.strokeStyle='#ffca64';pen.lineWidth=7;pen.stroke()
   }
