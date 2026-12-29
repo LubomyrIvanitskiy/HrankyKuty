@@ -1356,7 +1356,7 @@ vec3 torchLight(vec3 base){
  float core=1.-smoothstep(.068,.205,slope);
  float spill=1.-smoothstep(.135,.40,slope);
  // The flood setting spreads the light across a wider area with a soft edge.
- float profile=torch.w>1.5?.52*(1.-smoothstep(.0,.81,slope)):.74*core+.26*spill;
+ float profile=torch.w<1.5?.52*(1.-smoothstep(.0,.81,slope)):.74*core+.26*spill;
  float beam=profile*smoothstep(.02,.16,along);
  float d2=max(.0001,dot(delta,delta));
  float incidence=1.;
@@ -11035,7 +11035,7 @@ function loop(now){
   const forward=[ax/len,ay/len,az/len]
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
   const v=cross(forward,R),scale=1/hypot(...v),vertical=v.map(n=>n*scale)
-  torchView={pos:[X-hx+ox,Y+oy,Z-hz+oz],forward,right:cross(vertical,forward),vertical,width:torchMode===2?.84:.42}
+  torchView={pos:[X-hx+ox,Y+oy,Z-hz+oz],forward,right:cross(vertical,forward),vertical,width:torchMode===1?.84:.42}
   fx.setFloat3('torchOrigin',ox,oy,oz)
   fx.setFloat4('torch',ax/len,ay/len,az/len,torchMode)
  }else fx.setFloat4('torch',0,0,0,0)
@@ -12189,6 +12189,7 @@ const watchers=(()=>{
 })()
 
 const torchButton=ui('torchButton')
+// 0 off, 1 wide (default), 2 focused. The shadow cone follows the beam.
 let torchManual=null,torchAuto=false
 torchButton.onclick=()=>{torchManual=((torchManual??Number(torchAuto))+1)%3;prev=''}
 function updateTorch(locked){
@@ -12202,8 +12203,8 @@ function updateTorch(locked){
  if(torchButton.dataset.beam!==String(mode)){
   torchButton.dataset.beam=String(mode)
   torchButton.setAttribute('aria-pressed',String(mode!==0))
-  torchButton.setAttribute('aria-label',['Ліхтарик вимкнено','Ліхтарик, вузький промінь','Ліхтарик, розсіяне світло'][mode])
-  torchButton.title=['Увімкнути ліхтарик','Розсіяти світло','Вимкнути ліхтарик'][mode]+' (L)'
+  torchButton.setAttribute('aria-label',['Ліхтарик вимкнено','Ліхтарик, розсіяне світло','Ліхтарик, вузький промінь 2×'][mode])
+  torchButton.title=['Увімкнути широке світло','Звузити промінь 2×','Вимкнути ліхтарик'][mode]+' (L)'
  }
  return mode
 }
