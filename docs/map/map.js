@@ -12062,7 +12062,7 @@ function buildCaves(){
    c=[...q,clay*(1-stone)*(.72+.28*band),.1*band*clay,stone,8200+100*clamp(caveLight(...q)*shape,.05,1.2)]
    made.set(q,c);return c
   }
-  const under=q=>landAt(q[0],q[2])+.05-q[1]
+  const under=q=>landAt(q[0],q[2])-q[1]
   for(let n=0;n<p.length;n+=3){
    const a=point(p[n]),b=point(p[n+1]),c=point(p[n+2])
    if(min(under(a),under(b),under(c))>0)v.push(...a,...b,...c)
@@ -12133,6 +12133,7 @@ function settleDown(){
 }
 function stepInside(dx,dz){
  const T=VillageTunnel,f=caves.field
+ const tight=(x,y,z)=>{let n=0;for(let i=0;i<8;i++)if(!T.open(f,footAt,x+.27*sin(i*Math.PI/4),y,z+.27*cos(i*Math.PI/4)))n++;return n}
  const free=(x,z)=>{
   const land=footAt(x,z),here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
   if(abs(x)>1890||abs(z)>1590||!inside&&solid(hx+x,hz+z))return null
@@ -12141,7 +12142,10 @@ function stepInside(dx,dz){
   const y=T.footing(f,footAt,x,feetY,z,.65,60)
   if(y===null||T.headroom(f,footAt,x,y,z,1.5)<1.25)return null
   // Shoulders do not go into the wall, but whoever stands too close may step away from it.
-  for(const h of [.8,1.3]){const g=T.gap(f,footAt,x,y+h,z);if(g<.28&&g<T.gap(f,footAt,X-hx,feetY+h,Z-hz)+.004)return null}
+  for(const h of [.8,1.3]){
+   const n=tight(x,y+h,z)
+   if(n&&(n>tight(X-hx,feetY+h,Z-hz)||T.gap(f,footAt,x,y+h,z)<T.gap(f,footAt,X-hx,feetY+h,Z-hz)-.004))return null
+  }
   return y
  }
  const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(y>feetY-.7)feetY=y}
@@ -12149,7 +12153,10 @@ function stepInside(dx,dz){
  if(dz)go(X,Z+dz)
 }
 function standInside(dt,bob){
- const T=VillageTunnel,f=caves.field,x=X-hx,z=Z-hz,g=f.near(x,z)?T.footing(f,footAt,x,feetY,z,.65,60)??feetY:footAt(x,z)
+ const T=VillageTunnel,f=caves.field,x=X-hx,z=Z-hz
+ let g=f.near(x,z)?T.footing(f,footAt,x,feetY,z,.65,60):footAt(x,z)
+ // The earth came back around the person: up to the first floor where there is room.
+ for(let y=feetY;g===null;y+=.5)g=y>footAt(x,z)?footAt(x,z):T.footing(f,footAt,x,y,z,.65,1)
  if(feetY-g>.7){falling+=9.8*dt;feetY=max(g,feetY-falling*dt)}
  else{falling=0;feetY=g}
  const room=f.near(x,z)?T.headroom(f,footAt,x,feetY,z,2):2,target=feetY+max(.7,min(1.68,room-.24))+bob
@@ -12171,17 +12178,29 @@ function takeDrill(){
  if(selectedSite)clearHouseSelection()
  showPalette(false)
 }
-function drillAim(){
- const T=VillageTunnel,r=drill.bore/2,p=[X-hx,feetY+T.drop(r),Z-hz],d=sight(innerWidth/2,innerHeight*.45)
- // Almost level is level.
- if(abs(d[1])<.08)d[1]=0
- // The slope begins at the near edge of the hole, not under the feet: nobody digs the floor away from themselves.
- p[1]-=d[1]*r
- const t=T.ray(caves?.field||noCaves,landAt,p,d,3.2+r)
- if(t===null&&!drill.fill)return null
- // Earth is put back as a plug in front of the person.
- const k=drill.fill?min(t??99,r+1.7):max(r+.1,t-r+.18)
- return {r:drill.fill?r*1.2:r,slope:abs(d[1])<.85?d[1]/hypot(d[0],d[2]):null,near:drill.fill&&k<r+.75,at:p.map((v,i)=>v+d[i]*k),mark:p.map((v,i)=>v+d[i]*max(1.6,drill.fill?k:t))}
+function drillAim(first){
+ const T=VillageTunnel,r=drill.bore/2,look=sight(innerWidth/2,innerHeight*.45),flat=hypot(look[0],look[2])||.001
+ // Whoever looks over the hole at the horizon still wants to dig. Then the spade takes the bank in front of
+ // the knees, and without a bank the nearest earth below the look.
+ for(let pitch=Math.asin(clamp(look[1],-1,1));pitch>-1.5;pitch-=.1){
+  const d=[look[0]/flat*cos(pitch),sin(pitch),look[2]/flat*cos(pitch)]
+  // Almost level is level.
+  if(abs(d[1])<.08)d[1]=0
+  // The slope begins at the near edge of the hole, not under the feet: nobody digs the floor away from themselves.
+  const p=[X-hx,feetY+T.drop(r)-d[1]*r,Z-hz]
+  const field=caves?.field||noCaves
+  let t=T.ray(field,landAt,p,d,3.2+r)
+  for(let low=.325;t===null&&!drill.fill&&low<.7;low+=.325){
+   t=T.ray(field,landAt,[p[0],p[1]-low*r,p[2]],d,3.2+r)
+   // A bank is higher than the feet: the edge of a pit is not one.
+   if(t!==null&&landAt(p[0]+d[0]*(t+.4),p[2]+d[2]*(t+.4))<feetY+d[1]*(t-r)+.3)t=null
+  }
+  if(t===null&&!drill.fill)continue
+  // Earth is put back as a plug in front of the person.
+  const k=drill.fill?min(t??99,r+1.7):max(r+.1,t-r+(first?.5:.18))
+  return {r:drill.fill?r*1.2:r,slope:abs(d[1])<.85?d[1]/hypot(d[0],d[2]):null,near:drill.fill&&k<r+.75,at:p.map((v,i)=>v+d[i]*k),mark:p.map((v,i)=>v+d[i]*max(1.6,drill.fill?k:t))}
+ }
+ return null
 }
 let drilling=null
 function startDrill(){
@@ -12197,9 +12216,9 @@ function moveDrill(){
  const now=performance.now()
  if(now-drilling.last<100)return
  drilling.last=now
- const a=drillAim(),w=drilling
+ const w=drilling,a=drillAim(!w.done)
  if(!a||a.near){
-  if(!w.told&&!w.done){w.told=true;houseTip(a?'Стоїш заблизько. Відійди на крок.':'Подивись у схил або собі під ноги.')}
+  if(a&&!w.told&&!w.done){w.told=true;houseTip('Стоїш заблизько. Відійди на крок.')}
   return
  }
  if(a.at[1]<landAt(a.at[0],a.at[2])-60)return
@@ -12247,10 +12266,15 @@ drillHold.onpointerup=drillHold.onpointercancel=drillHold.onlostpointercapture=d
 drillHold.oncontextmenu=e=>e.preventDefault()
 drillHold.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)startDrill()}}
 drillHold.onkeyup=e=>{if([' ','Enter'].includes(e.key))stopDrill()}
+const drillUndo=ui('drillUndo')
+drillUndo.onclick=()=>ui('treeUndo').onclick()
 // A round mark shows where the earth will give way.
 function drawDrill(){
  const works=strolling&&treeMode.folded&&(!treeMode.draft||!!drilling)
  if(drillHold.hidden===works)drillHold.hidden=!works
+ const back=works&&!drilling&&!!treeMode.undos?.length
+ if(drillUndo.hidden===back)drillUndo.hidden=!back
+ treeBar.classList.toggle('drills',works)
  const word=drill.fill?'Засипати':'Копати'
  if(drillHold.lastChild.textContent!==word)drillHold.lastChild.textContent=word
  const a=works&&drillAim(),p=a&&onScreen(...a.mark),show=!!p
@@ -12417,7 +12441,7 @@ function panelParts(){
  for(const b of ui('soilKinds').children)b.setAttribute('aria-checked',String(b.dataset.skin===skinKind))
  treeBar.hidden=!blank&&!treeMode.folded
  // Undo belongs to the last saved change, not to the thing in hand.
- ui('treeUndo').hidden=!!d||!treeMode.undo
+ ui('treeUndo').hidden=!!d||!treeMode.undos?.length
 }
 const treeNow=()=>displayYear||new Date().getFullYear()
 // The kept shapes of a place or the levels of a pond: [[year, shape or level],…].
@@ -13134,7 +13158,7 @@ function aimSpot(){
 }
 function drawRing(){
  if(boring()){drawDrill();return}
- if(!drillHold.hidden)drillHold.hidden=true
+ if(!drillHold.hidden){drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills')}
  const show=digs()&&!walk&&!strolling
  if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
  if(!show){ringKey='';return}
@@ -13421,8 +13445,10 @@ function pickRecords(){
  for(const o of TimeWorld.pick([...records.values()],branchNow))treeEdits.set(o.id,o)
  treesChanged()
 }
-async function keepTree(o,old){
- treeMode.undo={id:o.id,old}
+// Every change can be taken back, one after another.
+function noteUndo(id,old){(treeMode.undos??=[]).push({id,old});if(treeMode.undos.length>60)treeMode.undos.shift()}
+async function keepTree(o,old,note=true){
+ if(note)noteUndo(o.id,old)
  const {branch,...rest}=o,key=recordKey(branchNow,o.id)
  o=branchNow?{...rest,branch:branchNow}:rest
  records.set(key,o);pickRecords();touchBranch()
@@ -13432,7 +13458,7 @@ async function keepTree(o,old){
 const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(treeMode.draft.id)||null
 function closeTree(){
  treeMode.draft=null;treeMode.borrowed=null;treeRevision++
- treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undo
+ treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undos?.length
  if(strolling&&treeMode.glance!==undefined){tilt=treeMode.glance;delete treeMode.glance;levelCamera();prev=''}
  showPalette(!strolling&&!treeMode.folded)
 }
@@ -13470,8 +13496,11 @@ ui('treeBack').onclick=()=>{
 }
 ui('treeCancel').onclick=cancelTree
 ui('treeUndo').onclick=async()=>{
- const {id,old}=treeMode.undo;treeMode.undo=null;ui('treeUndo').hidden=true
- if(old&&(old.branch||'')===branchNow){await keepTree(old,null);treeMode.undo=null}else await forgetTree(id)
+ const step=treeMode?.undos?.pop()
+ if(!step)return
+ const {id,old}=step
+ ui('treeUndo').hidden=!treeMode.undos.length
+ if(old&&(old.branch||'')===branchNow)await keepTree(old,null,false);else await forgetTree(id)
 }
 // Felled: only in the shown slice, from this year on, or as if it never grew.
 ui('treeRemove').onclick=()=>{
@@ -13485,7 +13514,7 @@ ui('treeRemove').onclick=()=>{
    if(!act){ui('treeAway').hidden=true;ui('treeMain').hidden=false;return}
    const id=treeMode.draft.id
    if(act===never[1]&&id.includes('.own.')&&!common(id)){
-    const old=savedTree();closeTree();treeMode.undo=old&&{id,old};ui('treeUndo').hidden=!old
+    const old=savedTree();closeTree();if(old)noteUndo(id,old);ui('treeUndo').hidden=!treeMode.undos?.length
     return forgetTree(id)
    }
    act();treeMode.dated=treeMode.touched=true;doneTree()
@@ -13504,7 +13533,7 @@ function openTrees(){
  if(selectedSite)clearHouseSelection()
  openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
  if(!foot){explore();release()}
- treeMode={draft:null,undo:null,tool:null,group:'trees',strokes:[],fresh:false}
+ treeMode={draft:null,undos:[],tool:null,group:'trees',strokes:[],fresh:false}
  document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true
  showPalette(true)
 }
@@ -13514,7 +13543,7 @@ function closeTrees(){
  if(selectedSite)clearHouseSelection()
  const home=treeMode.home
  treeMode=null;document.body.classList.remove('trees')
- treeBar.hidden=treePanel.hidden=drillHold.hidden=true;digRing.setAttribute('hidden','');redrawDraft();comeDown(home);showMode()
+ treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');redrawDraft();comeDown(home);showMode()
 }
 ui('treesOpen').onclick=openTrees
 ui('treesClose').onclick=closeTrees
@@ -13613,7 +13642,7 @@ function setBranch(id,redraw=false,remember=true){
  if(id===branchNow&&!redraw)return showBranch()
  burning.clear()
  if(treeMode?.draft)doneTree()
- if(treeMode){treeMode.undo=null;ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
+ if(treeMode){treeMode.undos=[];ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
  branchNow=id;if(remember)localStorage.setItem(/*site*/''+'hranky.branch',id)
  showBranch();pickRecords()
 }
