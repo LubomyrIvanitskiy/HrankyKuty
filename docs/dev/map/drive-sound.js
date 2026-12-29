@@ -43,11 +43,11 @@ globalThis.DriveSound=(()=>{
    }
    // Catch the rising edge of a spring load, not sustained cornering.
    const j=c.jolt||0
-   if(quiet<=0&&speed>.45&&j>1.12&&j>peak+.12){
-    knock=sat((j-.95)/3)
-    quiet=.12+.09*knock
+   if(quiet<=0&&speed>.45&&j>1.52&&j>peak+.19){
+    knock=sat((j-1.25)/3.3)
+    quiet=.18+.13*knock
     if(creakWait<=0&&abs(c.rollRate)+abs(c.pitchRate)>.10){
-     creak=.3+.7*knock;creakWait=.67+.47*knock
+     creak=.3+.7*knock;creakWait=1.12+.56*knock
     }
    }
    peak=max(j,peak*exp(-dt*8))
@@ -95,22 +95,31 @@ globalThis.DriveSound=(()=>{
   const intake=band(255,1.3),road=band(300,.75),brake=band(1050,2.1),air=band(1450,.62)
   sources.push(engine,hiss)
   for(const s of sources)s.start()
-  // Short, reusable body resonances. Keep midrange harmonics for phone speakers.
-  function sample(duration,fn){
+  // Aperiodic rubber, trim and sheet-metal transients. Two cascaded
+  // low passes remove the hiss without a pitched, ringing oscillator.
+  function texture(duration,hz,decay,flex=false){
    const b=a.createBuffer(1,Math.ceil(duration*a.sampleRate),a.sampleRate)
    const d=b.getChannelData(0)
+   const alpha=f=>1-exp(-2*Math.PI*f/a.sampleRate)
+   const k=alpha(hz),hp=alpha(hz*.19),slow=alpha(47)
+   let low=0,mid=0,dc=0,friction=0,peak=.001
    for(let i=0;i<d.length;i++){
-    const t=i/a.sampleRate
-    d[i]=fn(t,t*2*Math.PI)*min(1,t*650,(duration-t)*90)
+    const t=i/a.sampleRate,n=Math.random()*2-1
+    low+=k*(n-low);mid+=k*(low-mid);dc+=hp*(mid-dc)
+    friction+=slow*(n-friction)
+    const env=flex?sin(Math.PI*t/duration)**2*(.12+min(1,abs(friction)*14)):
+     exp(-decay*t)*min(1,t*800)
+    d[i]=(mid-dc)*env*min(1,(duration-t)*250)
+    peak=max(peak,abs(d[i]))
    }
+   for(let i=0;i<d.length;i++)d[i]/=peak
    return b
   }
-  const knock=sample(.18,(t,w)=>exp(-33*t)*(.55*sin(149*w)+.34*sin(327*w)+.14*sin(542*w)))
-  const drop=sample(.41,(t,w)=>exp(-14*t)*(.55*sin(81*w)+.36*sin(172*w)+.22*sin(263*w)))
-  const crunch=sample(.32,(t,w)=>exp(-19*t)*(.4*sin(213*w)+.36*sin(474*w)+
-   .22*sin(771*w)+.55*(Math.random()-.5)))
-  const squeak=sample(.17,(t,w)=>sin(t*18)**2*(.62+.38*sin(137*w))*
-   (.68*sin(414*w+5*sin(6*w))+.24*sin(832*w+10*sin(6*w))))
+  const rubber=[280,365,430,320].map(hz=>texture(.07,hz,76))
+  const trim=[910,1450,1190].map(hz=>texture(.036,hz,130))
+  const drop=texture(.17,190,29),crunch=texture(.13,1230,36)
+  const flex=texture(.12,850,0,true)
+  const pick=bank=>bank[Math.floor(Math.random()*bank.length)]
   function play(buffer,gain,delay=0){
    const s=a.createBufferSource()
    s.buffer=buffer;s.playbackRate.value=.88+.24*Math.random()
@@ -123,12 +132,15 @@ globalThis.DriveSound=(()=>{
    const set=(p,value,tau=.055)=>p.setTargetAtTime(value,t,tau)
    if(m.hit||m.land){
     const force=max(m.hit,m.land)
-    play(drop,.115+.35*force)
-    play(knock,.066+.14*force,.048)
+    play(drop,.10+.33*force)
+    play(pick(rubber),.05+.115*force,.016+.012*Math.random())
     if(m.hit)play(crunch,.09+.32*m.hit)
    }
-   if(m.knock)play(knock,.034+.13*m.knock)
-   if(m.creak)play(squeak,.054*m.creak,.035)
+   if(m.knock){
+    play(pick(rubber),.017+.071*m.knock)
+    if(m.knock>.32)play(pick(trim),.031*m.knock,.008+.022*Math.random())
+   }
+   if(m.creak)play(flex,.031*m.creak,.014)
    set(engine.frequency,m.rpm/60*(1+.006*sin(t*13)+.003*sin(t*21)),.026)
    set(intake.amount,m.intake);set(intake.hz,m.intakeHz)
    set(motor,m.motor);set(filter.frequency,m.cutoff,.13)
