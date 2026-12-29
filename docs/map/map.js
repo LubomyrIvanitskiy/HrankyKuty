@@ -7627,7 +7627,7 @@ function mapMode(open){
   if(returnToFlight)pause(false)
  }
 }
-ui('miniOpen').onclick=ui('mapOpen').onclick=()=>mapMode(true)
+ui('miniOpen').onclick=()=>mapMode(true)
 ui('closeMap').onclick=()=>mapMode(false)
 routeMap.oncancel=e=>{e.preventDefault();mapMode(false)}
 routeMap.onkeydown=e=>{
@@ -11491,7 +11491,7 @@ function leaveStreet(){
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
  stopStreet();strolling=false;stickPad.hidden=true
  document.body.classList.remove('onFoot')
- streetButton.textContent='Пішки';streetButton.setAttribute('aria-pressed','false')
+ streetButton.title=streetButton.ariaLabel='Пішки';streetButton.setAttribute('aria-pressed','false')
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
  streetScene=streetWalls=null
 }
@@ -11525,7 +11525,7 @@ streetButton.onclick=()=>{
  X=px;Z=pz;Y=walkSurface(X,Z)+1.68;tilt=-.05;bearing=heading;levelCamera()
  strolling=true;prev='';stepClock=performance.now();stickPad.hidden=false
  document.body.classList.add('onFoot')
- streetButton.textContent='Згори';streetButton.setAttribute('aria-pressed','true')
+ streetButton.title=streetButton.ariaLabel='Згори';streetButton.setAttribute('aria-pressed','true')
  streetButton.blur()
 }
 function moveStick(e){
