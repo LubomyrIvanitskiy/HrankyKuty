@@ -2,8 +2,10 @@
 // has a roof cannot live in it. It is an object of its own, "tunnel": bores = [[r,x,y,z,x,y,z,…],…] in whole
 // centimetres of the village. Each one is the way of a drill of radius r, with a flat floor. A negative r
 // puts the earth back. They count in the order in which they were made.
-// A box has flat walls: [0,x,y,z,width,length,height,degrees], x y z is the middle of its floor. A negative
-// width puts earth back. A spade that levels makes them in pairs: one takes what sticks out, one fills the hollows.
+// A box has flat walls: [0,x,y,z,width,length,thickness,degrees,pitch], x y z is its middle. Its thickness goes along
+// the direction (degrees, pitch): pitch 90 is up, 0 is level. A negative width puts earth back. A spade that levels
+// makes them in pairs: one takes what sticks out, one fills the hollows. The first boxes had no pitch: they lie
+// flat and x y z is the middle of the floor.
 // The relief itself does not know about them: they only take out of it what lies inside.
 globalThis.VillageTunnel=(()=>{
  const {floor,ceil,min,max,abs,round,hypot,sin,cos,exp}=Math
@@ -11,24 +13,28 @@ globalThis.VillageTunnel=(()=>{
  const size=SIDE*STEP
  // The floor is this much below the way of the drill.
  const drop=r=>r*FLOOR
- const room=s=>s.length===8&&s.every(Number.isInteger)&&[abs(s[4]),s[5],s[6]].every(v=>v>=30&&v<=6000)&&s.slice(1,4).every(v=>abs(v)<300000)&&abs(s[7])<=360
+ const room=s=>(s.length===8||s.length===9&&abs(s[8])<=90)&&s.every(Number.isInteger)&&[abs(s[4]),s[5],s[6]].every(v=>v>=30&&v<=6000)&&s.slice(1,4).every(v=>abs(v)<300000)&&abs(s[7])<=360
  const valid=b=>Array.isArray(b)&&b.length>0&&b.length<2000&&b.every(s=>Array.isArray(s)&&(s[0]===0?room(s):s.length>3&&s.length<2000&&s.length%3===1&&s.every(Number.isInteger)&&abs(s[0])>=60&&abs(s[0])<=1200&&s.every((v,i)=>!i||abs(v)<300000)))
+ // Across, along and through a flat piece.
+ const frame=(deg,pitch)=>{
+  const t=deg*Math.PI/180,u=sin(t),v=cos(t),q=pitch*Math.PI/180,p=abs(pitch)===90?0:cos(q),n=sin(q)
+  return [[v,0,-u],[-n*u,p,-n*v],[p*u,n,p*v]]
+ }
  const parts=stroke=>{
   if(stroke[0]===0){
-   const [x,y,z,w,l,h]=stroke.slice(1,7).map((v,i)=>(i===3?abs(v):v)/100),t=stroke[7]*Math.PI/180,u=sin(t),v=cos(t),k=max(0,l-w)/2
-   return [{box:[w/2,l/2,h],u,v,y,r:hypot(w,l)/2,fill:stroke[4]<0,a:[x-u*k,y+h/2,z-v*k],b:[x+u*k,y+h/2,z+v*k]}]
+   const [x,y,z,w,l,h]=stroke.slice(1,7).map((v,i)=>(i===3?abs(v):v)/100),e=frame(stroke[7],stroke[8]??90)
+   const c=[x,stroke.length===8?y+h/2:y,z],k=max(0,l-w)/2
+   return [{box:[w/2,l/2,h/2],c,e,r:hypot(w,l)/2,fill:stroke[4]<0,a:c.map((v,i)=>v-e[1][i]*k),b:c.map((v,i)=>v+e[1][i]*k)}]
   }
   const r=stroke[0]/100,out=[],n=(stroke.length-1)/3,p=i=>[1,2,3].map(k=>stroke[i*3+k]/100)
   if(n===1)return [{r:abs(r),fill:r<0,a:p(0),b:p(0)}]
   for(let i=1;i<n;i++)out.push({r:abs(r),fill:r<0,a:p(i-1),b:p(i)})
   return out
  }
- const boxOf=({r,a,b,box},m=0)=>box?[(a[0]+b[0])/2-r-m,a[1]-box[2]/2-m,(a[2]+b[2])/2-r-m,(a[0]+b[0])/2+r+m,a[1]+box[2]/2+m,(a[2]+b[2])/2+r+m]:[min(a[0],b[0])-r-m,min(a[1],b[1])-r-m,min(a[2],b[2])-r-m,max(a[0],b[0])+r+m,max(a[1],b[1])+r+m,max(a[2],b[2])+r+m]
+ const boxOf=({r,a,b,box,c,e},m=0)=>box?[-1,1].flatMap(g=>c.map((v,i)=>v+g*(abs(e[0][i])*box[0]+abs(e[1][i])*box[1]+abs(e[2][i])*box[2]+m))):[min(a[0],b[0])-r-m,min(a[1],b[1])-r-m,min(a[2],b[2])-r-m,max(a[0],b[0])+r+m,max(a[1],b[1])+r+m,max(a[2],b[2])+r+m]
  // How far a place is outside of each of the three pairs of walls of a room.
- const faces=(s,x,y,z)=>{
-  const dx=x-(s.a[0]+s.b[0])/2,dz=z-(s.a[2]+s.b[2])/2,h=s.box[2]/2
-  return [abs(dx*s.v-dz*s.u)-s.box[0],abs(y-s.y-h)-h,abs(dx*s.u+dz*s.v)-s.box[1]]
- }
+ const inside=(s,x,y,z)=>{const a=x-s.c[0],b=y-s.c[1],c=z-s.c[2];return s.e.map(q=>a*q[0]+b*q[1]+c*q[2])}
+ const faces=(s,x,y,z)=>inside(s,x,y,z).map((v,i)=>abs(v)-s.box[i])
  function away(s,x,y,z){
   if(s.box){
    const q=faces(s,x,y,z),most=max(...q)
@@ -82,10 +88,9 @@ globalThis.VillageTunnel=(()=>{
    for(const s of cells.get(floor(p[0]/CELL)+floor(p[2]/CELL)*4096)||[]){
     if(!s.box)continue
     const q=faces(s,...p)
-    if(max(...q)>.36||!q.some(v=>abs(v)<.36))continue
-    const cx=(s.a[0]+s.b[0])/2,cz=(s.a[2]+s.b[2])/2,dx=p[0]-cx,dz=p[2]-cz,h=s.box[2]/2
-    const go=[dx*s.v-dz*s.u,p[1]-s.y-h,dx*s.u+dz*s.v].map((v,i)=>abs(q[i])<.36?(v<0?-1:1)*[s.box[0],h,s.box[1]][i]:v)
-    const w=[cx+go[0]*s.v+go[2]*s.u,s.y+h+go[1],cz-go[0]*s.u+go[2]*s.v]
+    if(max(...q)>.52||!q.some(v=>abs(v)<.52))continue
+    const go=inside(s,...p).map((v,i)=>abs(q[i])<.52?(v<0?-1:1)*s.box[i]:v)
+    const w=s.c.map((v,i)=>v+go[0]*s.e[0][i]+go[1]*s.e[1][i]+go[2]*s.e[2][i])
     if(w.every((v,i)=>v>cell[i]-.04&&v<cell[i]+STEP+.04)&&abs(at(...w))<.02)return w
    }
    return p
@@ -251,5 +256,5 @@ globalThis.VillageTunnel=(()=>{
   const [r,x,y,z]=dug[0]
   return {bores,at:[x/100,z/100],level:round(y-r*FLOOR)/100,height:round(10*(b[4]-b[1]))/10,width:round(10*max(b[3]-b[0],b[5]-b[2]))/10}
  }
- return {size,drop,valid,parts,boxOf,field,open,footing,headroom,gap,ray,drill,daylight,walls,clip,pack}
+ return {size,frame,drop,valid,parts,boxOf,field,open,footing,headroom,gap,ray,drill,daylight,walls,clip,pack}
 })()
