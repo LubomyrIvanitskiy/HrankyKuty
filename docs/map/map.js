@@ -1259,7 +1259,7 @@ float sunlight(){
  return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
 }
 
-uniform vec4 vehiclePos,vehicleDir;
+uniform vec4 vehiclePos,vehicleDir,torch;
 // A pair of local lights. Each row of three tiles holds +/- X, +/- Y, +/- Z.
 uniform vec4 hearth0,hearth1;
 uniform vec3 hearthPower;
@@ -1329,11 +1329,26 @@ vec4 flame(){
  return vec4(c,a*.91);
 }
 
+// Camera-centred cone. Depth testing occludes surfaces behind the first visible one.
+vec3 torchLight(vec3 base){
+ float dist=max(.01,length(ray));
+ float axis=dot(ray,torch.xyz)/dist;
+ float spot=.29*smoothstep(.914,.989,axis)+.71*smoothstep(.976,.999,axis);
+ float reach=(1.-smoothstep(19.,38.,dist))/(1.+.0048*dist*dist);
+ return vec3(1.,.949,.828)*(.038+1.34*base)*spot*reach;
+}
+float cloudNight(){
+ return atmosphere.x>=0.&&atmosphere.y==1.?1.-smoothstep(.0,.32,atmosphere.z):0.;
+}
 void main(){
  if(objects==4.){gl_FragColor=flame();return;}
  if(objects==4.5){
   if(color.a<.999&&sparkHash(floor(gl_FragCoord.xy))>color.a)discard;
   vec3 c=color.rgb;
+  if(c.r<.9){
+   c*=1.-.77*cloudNight();
+   if(torch.w>.5)c+=torchLight(color.rgb);
+  }
   if(hearthPower.x>0.&&c.r<.9){
    c+=fireLight(hearth0,hearthPower.x,0.,vec3(0.,1.,0.),c);
    if(hearthPower.y>0.)c+=fireLight(hearth1,hearthPower.y,1.,vec3(0.,1.,0.),c);
@@ -1362,7 +1377,10 @@ void main(){
   }
   gl_FragColor.rgb*=1.-.46*shade;
  }
- if(atmosphere.x<0.)return;
+ if(atmosphere.x<0.){
+  if(torch.w>.5&&sky<.5)gl_FragColor.rgb+=torchLight(gl_FragColor.rgb);
+  return;
+ }
  float season=atmosphere.x,weather=atmosphere.y,day=atmosphere.z;
  float overcast=step(.5,weather),warm=atmosphere.w*(1.-.8*overcast);
  vec3 d=normalize(ray);
@@ -1371,6 +1389,7 @@ void main(){
  vec3 horizon=mix(vec3(.105,.155,.262),vec3(.815,.884,.91),day);
  horizon=mix(horizon,vec3(1.,.555,.298),glow);
  horizon=mix(horizon,vec3(.68,.745,.79)*(.23+.77*day),overcast*.86);
+ float dark=cloudNight();
  vec3 c=gl_FragColor.rgb;
  if(sky>.5){
   float high=smoothstep(.0,.72,d.y);
@@ -1426,6 +1445,7 @@ void main(){
   }
   float disc=(1.-smoothstep(.012,.016,solarDistance))*smoothstep(-.006,.004,d.y)*smoothstep(-.014,.0,solarDir.y);
   c=mix(c,vec3(1.,.98,.86)-vec3(0.,.21,.37)*warm,disc*(1.-overcast));
+  c*=1.-.84*dark;
  }else{
   float dist=length(ray);
   float value=dot(c,vec3(.27,.62,.11));
@@ -1482,6 +1502,7 @@ void main(){
   c*=mix(ambient,vec3(1.),day)*(1.-overcast*.18);
   c+=vec3(.011,.023,.055)*(1.-day);
   c=mix(c,c*vec3(1.29,.83,.59)+vec3(.042,.012,.023),warm);
+  c*=1.-.92*dark;
   if(objects>1.5&&objects<2.5&&abs(color.a-1.5)<.03){
    vec2 house=floor((ray.xz+district.xy)/16.);
    float lit=step(.32,fract(dot(house,vec2(.618,.382))));
@@ -1490,7 +1511,8 @@ void main(){
   float density=weather==2.?.0065:weather==3.?.0019:weather==4.?.0027:.00024*overcast;
   density+=warm*.0013;
   float fog=1.-exp(-dist*density);
-  c=mix(c,horizon,min(.94,fog));
+  c=mix(c,horizon*(1.-.84*dark),min(.94,fog));
+  if(torch.w>.5)c+=torchLight(gl_FragColor.rgb);
  }
  if(vehicleDir.w>.01&&sky<.5){
   vec3 p=ray-vehiclePos.xyz;
@@ -1517,7 +1539,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -10917,6 +10939,8 @@ function loop(now){
   state+='|'+[c.spin,c.brake,c.stopping,...c.F,...c.U].join(',')
  }
  fireFrame(locked)
+ const torchOn=updateTorch(locked)
+ state+='|torch'+Number(torchOn)
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches))state+='|mochylo'+floor(now*.04)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev)return
@@ -10961,6 +10985,9 @@ function loop(now){
  const lens=walk?.chase?max(1.34,W/H*1.15):walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
+ // Cancel the walking camera's horizon shift to aim through the screen centre.
+ const ct=cos(shiftAngle),st=sin(shiftAngle)
+ fx.setFloat4('torch',F[0]*ct-B[0]*st,F[1]*ct-B[1]*st,F[2]*ct-B[2]*st,torchOn?1:0)
  cardLens={F,R,B,lx:lens*H/W,ly:lens,shift,x:X-hx,y:Y,z:Z-hz,above:Y-ground}
  if(aiming)updateCameraReadout()
  if(selectedSite)positionHouse()
@@ -12110,6 +12137,23 @@ const watchers=(()=>{
  return {update,draw}
 })()
 
+const torchButton=ui('torchButton')
+let torchManual=null,torchAuto=false
+torchButton.onclick=()=>{torchManual=!(torchManual??torchAuto);prev=''}
+function updateTorch(locked){
+ const foot=(strolling||walk?.free)&&!walk?.car&&!sled?.riding&&!boats?.riding&&!fishing?.riding
+ const auto=!!(foot&&climate.enabled&&climate.weather===1&&sunPosition()[5]<-.075)
+ if(!foot||auto!==torchAuto)torchManual=null
+ torchAuto=auto
+ const on=!!(foot&&(torchManual??auto))
+ const hide=!foot||locked||waiting||expanded||treeMode||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open
+ if(torchButton.hidden!==!!hide)torchButton.hidden=!!hide
+ if(torchButton.getAttribute('aria-pressed')!==String(on)){
+  torchButton.setAttribute('aria-pressed',String(on))
+  torchButton.title=(on?'Вимкнути':'Увімкнути')+' ліхтарик (L)'
+ }
+ return on
+}
 const burning=new Map()
 const kindle=document.createElement('button')
 kindle.id='kindle'
@@ -13643,6 +13687,10 @@ window.onkeydown=e=>{
  if(e.code==='KeyM'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!editCamera&&!choosing&&!document.querySelector('dialog[open]')&&!e.target.closest?.('input,select,textarea,[contenteditable]')){
   e.preventDefault();mapMode(true);return
  }
+ if(e.code==='KeyL'&&!torchButton.hidden&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.target.closest?.('input,textarea,select,[contenteditable]')&&!document.querySelector('dialog[open]')){
+  e.preventDefault();torchButton.click();return
+ }
+ if(e.target===torchButton&&(e.key==='Enter'||e.key===' '))return
  if(walk?.car)return carKey(e)
  if(editCamera||choosing&&e.key==='Escape'){
   if(e.key==='Escape'){e.preventDefault();if(editCamera)finishBuilder();else clearHouseSelection()}
