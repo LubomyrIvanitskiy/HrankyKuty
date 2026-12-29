@@ -3579,35 +3579,14 @@ function houseYears(ref){
  }
 }
 // One Add button instead of a separate form link in every section.
-function closeAdding(){
- ui('addMenu').hidden=true;ui('addEntry').setAttribute('aria-expanded','false')
- ui('photoPlace').open=ui('notePlace').open=false
+// One dialog, two faces: the family page and the technical page behind the pencil.
+let editTarget=null
+function closeAdding(){ui('photoPlace').open=ui('notePlace').open=false}
+function reveal(id){
+ ui(id).open=true;ui(id).scrollIntoView({block:'start'})
 }
-ui('addEntry').onclick=()=>{
- const show=ui('addMenu').hidden
- closeAdding()
- ui('addMenu').hidden=!show;ui('addEntry').setAttribute('aria-expanded',show)
- if(show)ui('addMenu').scrollIntoView({block:'nearest'})
-}
-function addMenu(publicPlace){
- const root=ui('addMenu')
- root.replaceChildren()
- const reveal=id=>()=>{ui(id).open=true;ui(id).scrollIntoView({block:'start'})}
- const family=kind=>()=>FamilyPage.add(kind)
- for(const [title,hint,go] of [
-  ['Старе фото самої хати','Щоб відтворити на карті, як вона виглядала',reveal('photoPlace')],
-  ...(publicPlace?[]:[
-   ['Людину','Хто тут живе або жив раніше',family('person')],
-   ['Фото в альбом','Родина, свята, подвір’я',family('photo')],
-   ['Розповідь про хату','Хто збудував, як її називали',family('story')]]),
-  ['Спогад або документ','Текст, аудіо, PDF чи посилання',reveal('notePlace')]
- ]){
-  const b=cardNode(root,'button')
-  b.type='button';cardNode(b,'strong',title);cardNode(b,'small',hint)
-  b.onclick=()=>{closeAdding();go()}
- }
- cardNode(root,'small','Спершу запис бачите лише ви, у цьому браузері. Щоб його побачили всі, надішліть його на схвалення.')
-}
+ui('addEntry').onclick=()=>reveal('notePlace')
+ui('addPhoto').onclick=()=>reveal('photoPlace')
 function versionPanel(id,old,h){
  const root=ui('versionPanel')
  root.replaceChildren()
@@ -3802,23 +3781,29 @@ const card=ui('houseCard')
 function endCard(){
  clearLinkedCard(card)
  window.FamilyPublication?.close()
- ui('family').replaceChildren();ui('familyDialog').replaceChildren()
+ ui('family').replaceChildren();ui('familyEvents').replaceChildren();ui('familyDialog').replaceChildren()
  cardEpoch++;clearCardURLs()
  if(cardResume&&!expanded&&!waiting)pause(false)
- cardResume=false;directEditor=false;cardId=-1
+ cardResume=false;directEditor=false;cardId=-1;editTarget=null
 }
 function closeCard(){card.close();endCard()}
 ui('closeCard').onclick=closeCard
 card.oncancel=e=>{e.preventDefault();closeCard()}
 function finishBuilder(){ui('builder').hidden=true;leaveEditor();if(directEditor){if(expanded)pick=shells[cardId]?.center||pick;endCard()}}
 ui('cardModel').onclick=()=>{
- const id=cardSite,church=cardId===185,year=typeof cardId==='number'?0:sceneYear(slot())
+ const {id,year}=editTarget||{id:cardSite,year:typeof cardId==='number'?0:sceneYear(slot())},church=cardId===185
+ if(!church&&(!window.PlanBridge||!window.HouseModel))return cardStatus('Планувальник не завантажився. Оновіть карту.')
  closeCard()
  if(church)window.location.href='church.html?v=26'
  else openEditor(id,year)
 }
-function openSelected(){if(selectedSite&&selectedSite.time===eraTime)openHouse(selectedSite.church?185:selectedSite.id,!selectedSite.year)}
-ui('houseInfo').onclick=()=>selectedSite?.church?openSelected():editSelected()
+function openSelected(mode='family'){
+ if(!selectedSite||selectedSite.time!==eraTime)return
+ const {id,year,church}=selectedSite
+ openHouse(church?185:id,!year,mode)
+ if(mode==='model')editTarget={id,year}
+}
+ui('houseInfo').onclick=()=>openSelected()
 card.addEventListener('keydown',e=>e.stopPropagation())
 let journal
 function journalOp(mode,operation){
@@ -3843,10 +3828,15 @@ async function cardRefresh(){
  try{
   const all=await journalOp('readonly',s=>s.index('house').getAll(cardId))
   if(epoch!==cardEpoch)return
-  const rows=all.filter(r=>!r.family)
-  if(!ui('family').hidden)FamilyPage.render({house:cardId,all,journalOp,cardRefresh,cardURLs,photoView:albumView})
-  ui('cardEmpty').hidden=!!all.length||cardId===185
-  if(rows.length)cardNode(list,'h4','Мої спогади й документи · '+rows.length)
+  const technical=card.dataset.mode==='model'
+  // Photos for the 3D reconstruction stay with the pencil, out of the family album.
+  const rows=all.filter(r=>!r.family&&!!r.reconstruction===technical)
+  if(!technical&&!ui('family').hidden){
+   FamilyPage.render({house:cardId,all,journalOp,cardRefresh,cardURLs,photoView:albumView})
+   const name=all.find(r=>r.family==='story')?.title
+   ui('cardName').textContent=name||cardTitle
+   card.querySelector('header small').textContent=name?cardTitle:'Гранки-Кути'
+  }
   for(const row of rows.reverse()){
    const el=cardNode(list,'article')
    if(row.reconstruction)el.dataset.photo=row.key
@@ -4274,9 +4264,10 @@ function showBuildingTime(box,key,plan){
  }
  cardNode(section,'p','Коди за картою умовні. Відомі дати й зв’язки можна уточнити в редакторі хати.')
 }
-function openHouse(i,forceModern=false){
+let cardTitle=''
+function openHouse(i,forceModern=false,mode='family'){
  const ref=!forceModern&&!selectedSite?.church&&houseYear()?epochs.get(houseYear())?.details[i]?.contextId:null
- if(ref!=null)return openHouse(ref,true)
+ if(ref!=null)return openHouse(ref,true,mode)
  if(aiming)return
  const old=!!sceneYear(slot())&&!forceModern&&!selectedSite?.church,year=dates[slot()],houses=old?epochs.get(sceneYear(slot()))?.details:shells
  const h=houses?.[i]||(!old&&i===185?{center:[226,156]}:null)
@@ -4289,11 +4280,13 @@ function openHouse(i,forceModern=false){
  const publicPlace=!old&&[185,186,187,194,659,805].includes(i+1)
  ui('churchAlbum').hidden=!church;ui('churchAlbum').replaceChildren();if(church)churchAlbum()
  ui('family').hidden=publicPlace
- ui('family').replaceChildren()
+ ui('family').replaceChildren();ui('familyEvents').replaceChildren()
  ui('building').open=publicPlace&&!church
- ui('building').parentNode.insertBefore(ui('building'),publicPlace?ui('memories'):ui('familyDialog'))
- card.querySelector('header small').textContent=displayYear&&(old||datedHouses.has(i))?'Вигляд за '+displayYear+' рік':'Сьогодні'
+ card.dataset.mode=mode;card.dataset.place=publicPlace&&!church?'public':'home'
+ card.querySelector('header small').textContent=mode==='family'?'Гранки-Кути':displayYear&&(old||datedHouses.has(i))?'Вигляд за '+displayYear+' рік':'Сьогодні'
  ui('cardName').textContent=h.version?'Хата №'+(h.version.id+1)+' · '+displayYear:old?'Хата · '+dateNames[slot()]:church?'Церква':(publicPlace?'Будівля №':'Хата №')+(i+1)
+ cardTitle=ui('cardName').textContent
+ if(mode==='family'&&h.version)cardTitle=ui('cardName').textContent='Хата №'+(h.version.id+1)
  const box=ui('houseHistory');box.replaceChildren()
  if(!old&&!church){
   showHistory(i)
@@ -4343,8 +4336,8 @@ function openHouse(i,forceModern=false){
   for(const [label,r] of [['2009',10],['2015',239],['2016–18',4756]])cardNode(links,'a',label+' ↗').href=photoCenter(i,r,center).url
  }
  for(const a of links.children){a.target='_blank';a.rel='noopener noreferrer'}
- ui('cardModel').textContent=church?'Увійти в церкву':'Редагувати хату'
- closeAdding();addMenu(publicPlace);ui('addEntry').hidden=church;ui('cardEmpty').hidden=true
+ ui('cardModel').textContent=church?'Увійти в церкву':'Редагувати в 3D'
+ closeAdding();ui('addEntry').hidden=church
  resetPhotoPose();ui('photoForm').reset();ui('photoPlace').open=false;ui('photoResult').textContent=''
  ui('photoYear').value=displayYear||''
  ui('photoAnchor').textContent=(h.version?'Будівля №'+(h.version.id+1):old?'Зріз '+displayYear+' · '+h.key:'Будівля №'+(i+1))+' · X '+x.toFixed(1)+' · Z '+z.toFixed(1)
@@ -12000,7 +11993,7 @@ function houseTip(text,sticky=false){
 }
 function clearHouseSelection(){
  selectedSite=null;choosing=false
- ui('houseInfo').hidden=houseButton.hidden=ui('churchDoor').hidden=ui('housePin').hidden=true
+ ui('houseInfo').hidden=houseButton.hidden=ui('houseLabel').hidden=ui('churchDoor').hidden=ui('housePin').hidden=true
  houseTip('')
 }
 function positionHouse(){
@@ -12014,15 +12007,17 @@ function positionHouse(){
  const u=(1+lx*project(R)/depth)/2,w=(1-shift-ly*project(B)/depth)/2
  if(u<0||u>1||w<0||w>1)return clearHouseSelection()
  const rect=view.getBoundingClientRect(),px=rect.left+u*rect.width,py=rect.top+w*rect.height
- const pin=ui('housePin'),btn=selectedSite.church?ui('churchDoor'):houseButton
+ const pin=ui('housePin')
  pin.style.left=px+'px';pin.style.top=py+'px'
- const half=(btn.offsetWidth+50)/2+8
- const mid=clamp(px,half,innerWidth-half)
- const info=ui('houseInfo')
- info.style.left=mid+btn.offsetWidth/2-3+'px'
- info.style.top=(py<110?py+19:py-62)+'px'
- btn.style.left=mid-25+'px'
- btn.style.top=(py<110?py+19:py-62)+'px'
+ // The name, then the two round buttons, centred together over the house.
+ const row=[selectedSite.church?ui('churchDoor'):ui('houseLabel'),ui('houseInfo'),houseButton].filter(b=>!b.hidden)
+ const gap=6,total=row.reduce((sum,b)=>sum+b.offsetWidth+gap,-gap)
+ let left=clamp(px,total/2+8,innerWidth-total/2-8)-total/2
+ for(const b of row){
+  b.style.left=left+b.offsetWidth/2+'px'
+  b.style.top=(py<110?py+19:py-62)+'px'
+  left+=b.offsetWidth+gap
+ }
 }
 function selectHouse(id,anchor){
  clearHouseSelection()
@@ -12030,28 +12025,24 @@ function selectHouse(id,anchor){
  const year=houseYear(),church=!year?id===185:!!epochs.get(year)?.details[id]?.construction
  selectedSite={id,anchor,church,year,time:eraTime};choosing=true
  ui('houseInfo').hidden=ui('housePin').hidden=false
- // The wide button opens the card. The round one edits, except for the church.
- ui('houseInfo').innerHTML=church?'ⓘ':'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg>'
- ui('houseInfo').setAttribute('aria-label',church?'Відкрити картку':'Редагувати 3D-модель')
  if(church){
   const door=ui('churchDoor')
   door.hidden=false;door.textContent=!year?'Увійти в церкву →':'Фото будівництва'
   door.onclick=!year?null:e=>{e.preventDefault();openHouse(185)}
  }
  else{
-  const label=!year?'Хата №'+(id+1):'Хата · '+dateNames[slot()]
-  houseButton.querySelector('span').textContent=label+' →'
-  houseButton.setAttribute('aria-label','Відкрити картку · '+label)
-  houseButton.hidden=false
+  const h=year?epochs.get(year).details[id]:null,ref=h?h.contextId??h.version?.id:id
+  const base=ref!=null?'Хата №'+(ref+1):'Хата · '+dateNames[slot()]
+  const name=text=>{ui('houseLabel').textContent=text;ui('houseInfo').setAttribute('aria-label','Родинна сторінка · '+text);houseButton.setAttribute('aria-label','Редагувати вигляд · '+text)}
+  name(base);ui('houseLabel').hidden=houseButton.hidden=false
+  const site=selectedSite
+  if(ref!=null)journalOp('readonly',s=>s.get('story:'+ref)).then(row=>{
+   if(row?.title&&site===selectedSite){name(row.title);positionHouse()}
+  }).catch(()=>{})
  }
  positionHouse()
 }
-houseButton.onclick=()=>openSelected()
-function editSelected(){
- if(!selectedSite||!canPickHouse()||selectedSite.time!==eraTime||selectedSite.year!==houseYear()||selectedSite.church)return
- if(!window.PlanBridge||!window.HouseModel)return houseTip('Планувальник не завантажився. Оновіть карту.')
- openEditor(selectedSite.id,selectedSite.year)
-}
+houseButton.onclick=()=>openSelected('model')
 function houseOutline(id){
  const f=village.forms?.[id]
  return f?f[1].slice(0,f[0]):village.houses[id][0]
