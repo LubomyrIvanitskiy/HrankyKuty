@@ -40,6 +40,12 @@ globalThis.VillageSoil=(()=>{
    }
   }
  }
+ // An even slope: it starts on the ground at one end of the brush and goes along its turn, down or up.
+ // way: -1 down, 1 up. middle: the height is taken in the middle of the brush instead of its end.
+ function incline({length,turn=0,slope},x,z,ground,way,middle){
+  const t=turn*Math.PI/180,s=sin(t),c=cos(t),half=middle?0:length/2,from=ground(x-s*half,z-c*half),rise=way*Math.tan(slope*Math.PI/180)
+  return (a,b)=>from+rise*((a-x)*s+(b-z)*c+half)
+ }
  // Room for a brush. false = the place would grow too large.
  function grow(s,x,z,[r,q]){
   const [a,b]=s.corner,[w,h]=s.size,x0=floor(x-r)-1,z0=floor(z-q)-1,x1=ceil(x+r)+1,z1=ceil(z+q)+1
@@ -55,6 +61,7 @@ globalThis.VillageSoil=(()=>{
  }
  // tool: dig, heap, level or skin. amount: metres at the middle of the brush; for level a share 0..1.
  // ground(x,z) is the present height there. goal: the height to level to, or the number of the skin.
+ // A goal may be a function of the place. Dig and heap then work only until they reach it: a slope.
  function stamp(s,tool,x,z,form,amount,ground,goal){
   const shape=brush(form),[r,t]=shape.reach
   if(!grow(s,x,z,shape.reach))return false
@@ -64,7 +71,12 @@ globalThis.VillageSoil=(()=>{
    if(q<=0)continue
    const k=(j-b)*w+i-a,f=q*q
    if(tool==='skin'){s.skin[k]=goal;continue}
-   if(tool==='level')s.cells[k]+=(goal-ground(i,j))*100*min(1,amount*min(1,f*1.6))
+   const to=typeof goal==='function'?goal(i,j):goal
+   if(tool==='level')s.cells[k]+=(to-ground(i,j))*100*min(1,amount*min(1,f*1.6))
+   else if(to!==goal){
+    const left=(ground(i,j)-to)*(tool==='dig'?1:-1)
+    if(left>0)s.cells[k]+=(tool==='dig'?-100:100)*min(left,amount*min(1,f*1.6))
+   }
    else s.cells[k]+=(tool==='dig'?-100:100)*amount*f
    s.cells[k]=max(-DEEP,min(DEEP,s.cells[k]))
   }
@@ -169,5 +181,5 @@ globalThis.VillageSoil=(()=>{
    at:[A+(W-1)/2,B+(H-1)/2],height:max(...real.map(s=>s.p.height)),width:max(W,H)-1}
  }
  const box=s=>[...s.corner,s.corner[0]+s.size[0],s.corner[1]+s.size[1]]
- return {skins,make,open,valid,lift,top,brush,stamp,pack,box,basin,flood,steps,marks,stages,join}
+ return {skins,make,open,valid,lift,top,brush,incline,stamp,pack,box,basin,flood,steps,marks,stages,join}
 })()
