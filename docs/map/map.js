@@ -10998,7 +10998,7 @@ function loop(now){
  fireFrame(locked);seatFrame(locked)
  const torchMode=updateTorch(locked)
  state+='|torch'+torchMode
- if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches))state+='|mochylo'+floor(now*.04)
+ if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches,R))state+='|mochylo'+floor(now*.04)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev)return
  engine.enableEffect(fx)
@@ -12139,10 +12139,10 @@ function rampLift(x,z){
 }
 globalThis.VillageRamps={lift:rampLift,get revision(){return ownKey}}
 // The journal owns the wood, while fire is transient and local to this visit.
-// Start the audio context only on the player's own ignition gesture.
+// Share one audio context for the fire and the night sounds.
 const logFire=(()=>{
  let ctx,level,pan,clip,loading,source,retire
- function arm(){
+ function unlock(){
   try{
    if(!ctx){
     ctx=new (window.AudioContext||window.webkitAudioContext)()
@@ -12152,6 +12152,12 @@ const logFire=(()=>{
     else level.connect(ctx.destination)
    }
    if(ctx.state!=='running')ctx.resume().catch(()=>{})
+   return ctx
+  }catch{}
+ }
+ function arm(){
+  if(!unlock())return
+  try{
    if(!clip&&!loading)loading=window.fetch('vatra.mp3?v=1').then(r=>r.arrayBuffer()).then(data=>ctx.decodeAudioData(data))
     .then(b=>{clip=b;prev=''}).catch(()=>{}).finally(()=>{loading=null})
   }catch{}
@@ -12182,7 +12188,7 @@ const logFire=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet();prev=''})
  window.addEventListener('pagehide',quiet)
- return {arm,mix}
+ return {arm,mix,unlock}
 })()
 
 // Shelters lie on dry ground, outside the pond polygon. The two ends of
@@ -12197,6 +12203,41 @@ const watchers=(()=>{
  let mesh=null,buffer=null,loading=false,retry=0,clock=0,last=0,active=false
  const cast=[{wait:.7,size:1},{wait:5.3,size:.83}]
  const dim=[[.046,.049,.06],[.23,.22,.208],[.48,.43,.37],[1,.055,.014],[.016,.005,.009]]
+ // Short mono cues, placed at each rustle or footfall rather than at the camera.
+ let ctx,sounds,pending=false,listener=[1,0,0],soundRetry=0
+ const playing=new Set()
+ function armSounds(){
+  if(!active)return
+  ctx=logFire.unlock()
+  if(!ctx||sounds||pending||performance.now()<soundRetry)return
+  pending=true
+  window.fetch('brush.mp3?v=1').then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+   .then(data=>ctx.decodeAudioData(data)).then(b=>{sounds=b})
+   .catch(()=>{soundRetry=performance.now()+15000}).finally(()=>{pending=false})
+ }
+ for(const event of ['pointerup','keydown'])window.addEventListener(event,armSounds,true)
+ function silence(){
+  for(const source of playing)source.stop()
+  playing.clear()
+ }
+ window.addEventListener('pagehide',silence)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()})
+ function cue(x,z,at,duration,volume){
+  if(!sounds||ctx.state!=='running'||document.hidden)return
+  const dx=x-X+hx,dz=z-Z+hz,d=hypot(dx,dz)
+  if(d>=39)return
+  const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
+  source.buffer=sounds;source.playbackRate.value=.93+Math.random()*.13
+  gain.gain.value=volume*min(1,13/max(1,d))*(1-smooth((d-22)/17))
+  source.connect(gain)
+  if(pan){
+   pan.pan.value=.87*clamp((dx*listener[0]+dz*listener[2])/max(1,d),-1,1)
+   gain.connect(pan).connect(ctx.destination)
+  }else gain.connect(ctx.destination)
+  playing.add(source)
+  source.onended=()=>{playing.delete(source);source.disconnect();gain.disconnect();pan?.disconnect()}
+  source.start(0,at,duration)
+ }
  function request(){
   if(loading||mesh||performance.now()<retry)return
   loading=true
@@ -12241,22 +12282,38 @@ const watchers=(()=>{
     if(score>high){high=score;choice=[p,q];actor.peek=[x,z]}
    }
   }
-  actor.path=choice;actor.wait=.85;actor.time=0;actor.look=0;actor.escape=0
+  actor.path=choice;actor.wait=.85;actor.time=0;actor.look=0;actor.escape=0;actor.litSince=null;actor.retryLight=0
+  actor.step=0;actor.rasp=Math.random()<.3
   if(choice){actor.old=choice[0];actor.patience=2.6+Math.random()*2.4;actor.speed=4.5+Math.random()*1.8}
  }
- function update(now,front,allow){
+ function update(now,front,allow,right){
   const near=allow&&climate.enabled&&eraTime===today&&!scan3.enabled&&!treeMode&&
    hypot(X-hx-259,Z-hz-365)<39&&abs(Y-mochyloLevel)<16&&sunPosition()[5]<-.075
   if(!near){
-   if(active){for(const [j,c] of cast.entries()){c.path=null;c.wait=.7+j*4.6}prev=''}
+   if(active){silence();for(const [j,c] of cast.entries()){c.path=null;c.wait=.7+j*4.6}prev=''}
    active=false;last=0;return false
   }
+  listener=right
+  if(!active){
+   active=true
+   if(navigator.userActivation?.hasBeenActive)armSounds()
+  }
   if(!mesh){request();return false}
-  active=true
   const elapsed=last?min(.12,(now-last)*.001):0;last=now;clock+=elapsed
   for(const c of cast){
    if(!c.path){if((c.wait-=elapsed)<=0)choose(c,front);continue}
+   const prior=c.time
    c.time+=elapsed
+   if(prior<.18&&c.time>=.18)cue(...c.path[0],.04,.91,.14)
+   if(c.rasp&&!c.escape&&prior<.88&&c.time>=.88)cue(...c.peek,1.04,1.25,.075)
+   if(c.escape){
+    const u=clamp((c.time-c.escape)*c.speed/5),[x,z]=c.peek,[qx,qz]=c.path[1]
+    if(c.step<5&&u>=c.step*.22){
+     cue(x+(qx-x)*u,z+(qz-z)*u,c.step%2?2.69:2.39,.25,.23)
+     c.step++
+    }
+    if(c.step===5){cue(qx,qz,.04,.91,.19);c.step++}
+   }
    const dx=c.peek[0]-X+hx,dz=c.peek[1]-Z+hz
    const distance=hypot(dx,dz)
    const gaze=(dx*front[0]+dz*front[2])/max(.01,distance)
@@ -12267,6 +12324,36 @@ const watchers=(()=>{
    }
   }
   return cast.some(c=>c.path)
+ }
+ // Use the same hand position, cone and depth tile as the flashlight shader.
+ function reactToLight(beam,visible){
+  if(!active)return
+  for(const c of cast){
+   if(!c.path||c.escape||c.time<.84)continue
+   if(!beam){c.litSince=null;continue}
+   const [x,z]=c.peek,[ox,oy,oz]=beam.pos
+   const dx=x-ox,dz=z-oz,base=surface(hx+x,hz+z)-oy
+   const slope=beam.width===.84?.81:.40
+   let hit=false
+   for(const h of [1.3,.85,.38]){
+    const dy=base+h*c.size
+    const project=v=>dx*v[0]+dy*v[1]+dz*v[2]
+    const depth=project(beam.forward)
+    if(depth<=0)continue
+    const u=project(beam.right)/depth,v=project(beam.vertical)/depth
+    const edge=hypot(u,v)/slope
+    if(edge>=1||hypot(dx,dy,dz)>=38)continue
+    hit=true
+    c.litSince??=clock
+    if(clock-c.litSince<.18||clock<c.retryLight)break
+    if(!visible(u/beam.width,v/beam.width,depth))continue
+    c.escape=c.time
+    c.speed=max(6.3,c.speed)
+    break
+   }
+   if(!hit)c.litSince=null
+   else if(!c.escape&&clock-c.litSince>=.18&&clock>=c.retryLight)c.retryLight=clock+.35
+  }
  }
  function draw(){
   if(!active||!mesh)return
@@ -12331,7 +12418,7 @@ const watchers=(()=>{
   fx.setFloat(objects,4.5);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
   bind(buffer);triangles(0,f*3);fx.setFloat(objects,0)
  }
- return {update,draw}
+ return {update,draw,reactToLight}
 })()
 
 const torchButton=ui('torchButton')
@@ -12454,6 +12541,23 @@ function localShadows(lights,beam,W,H){
  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,fireAtlas.texture._hardwareTexture.underlyingResource)
  return true
 }
+// Only read the packed depth after sustained illumination, never on every frame.
+const lightSample=new Uint8Array(4)
+function checkWatcherLight(beam,cast,W,H){
+ let bound=false
+ watchers.reactToLight(beam,(u,v,depth)=>{
+  if(!cast)return true
+  if(!bound){engine.bindFramebuffer(fireAtlas);bound=true}
+  g.readPixels(floor(1024+256*u),floor(256+256*v),1,1,g.RGBA,g.UNSIGNED_BYTE,lightSample)
+  const blocker=40*(lightSample[0]+lightSample[1]/255)/255
+  return depth<=blocker+.04
+ })
+ if(bound){
+  engine.unBindFramebuffer(fireAtlas,true);engine.setViewport(screenPort,W,H)
+  engine.enableEffect(fx)
+  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,fireAtlas.texture._hardwareTexture.underlyingResource)
+ }
+}
 let visibleFires=[]
 function illuminate(now,W,H,day,beam){
  if(beam&&!epoch&&!scan3.enabled)prepareOwnTrees()
@@ -12470,6 +12574,7 @@ function illuminate(now,W,H,day,beam){
  }
  const lights=visibleFires.slice(0,2)
  const cast=localShadows(lights,beam,W,H),power=[0,0]
+ if(!epoch)checkWatcherLight(beam,cast,W,H)
  if(cast&&beam)fx.setFloat4('torchRight',...beam.right,beam.width)
  else fx.setFloat4('torchRight',0,0,0,0)
  for(const [i,o] of lights.entries()){
