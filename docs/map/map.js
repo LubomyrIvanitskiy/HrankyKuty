@@ -2670,6 +2670,7 @@ function schedule(x,z,item){
  if(!blocks.has(id))blocks.set(id,[])
  blocks.get(id).push(item)
 }
+let driveSoil=null
 let courts=null
 async function loadLand(){
  if(landPending||landReady)return
@@ -2753,6 +2754,7 @@ async function loadLand(){
    }
   }catch{canopy=null}
   g.activeTexture(g.TEXTURE0+4);g.bindTexture(g.TEXTURE_2D,landTexture)
+  driveSoil=VillageMotor.soilMap(pixels)
   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,2048,2048,0,g.RGBA,g.UNSIGNED_BYTE,pixels)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
@@ -8067,7 +8069,14 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  if(!scene)village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(...collisionPolygons(i,houseOutline(i)))})
  if(!scene&&!houseEdit(896)&&window.KutyHomes?.garagePlan)footprints.push(KutyHomes.garagePlan)
  footprints.push(grpYard)
- const motor=VillageMotor.create({roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
+ const motor=VillageMotor.create({soil:(x,z)=>{
+  if(scene&&!todayStands(displayYear))return 0
+  const cover=driveSoil?.(x,z)??0
+  // Match the two close-up garden strips in the terrain material.
+  if(abs(x-459+.024*z)<9&&z> -116&&z<10)return 1
+  if(x> -780&&x< -707&&z>872&&z<956)return .9
+  return cover
+ },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
   terrain:(u,v)=>surface(hx+u,hz+v),roadHeight:(u,v)=>height(hx+u,hz+v,true)})
  if(scene)motor.wet=scene.wet
  const result=here?relocate(motor,x,z,heading):motor.spawn(x,z,heading,motor.wet||blockedSite)
