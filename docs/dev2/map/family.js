@@ -36,7 +36,6 @@ globalThis.FamilyPage=(()=>{
   for(const p of [...roots,...top,...[...people].sort(order)])if(!seen.has(p))out.push(branch(p))
   return {roots:out,parents,partners,children:p=>people.filter(c=>parents(c).includes(p)).sort(order)}
  }
- const hearth='<svg class="hearth" viewBox="0 0 400 170" aria-hidden="true"><rect width="400" height="170" fill="#f6dfb4"/><circle cx="318" cy="52" r="24" fill="#fff3cf"/><path d="M0 118q70-52 150-22t130-14 120 20v68H0z" fill="#b9c49a"/><path d="M0 140q110-28 210-10t190-8v48H0z" fill="#8fa777"/><path d="M150 88h100v50H150z" fill="#fffaf0"/><path d="M138 92l24-40h76l24 40z" fill="#a5633c"/><path d="M216 40h11v18h-11z" fill="#8a4c2f"/><path d="M222 34c-8-8 8-12 0-22" fill="none" stroke="#fffaf0" stroke-width="4" stroke-linecap="round" opacity=".8"/><g fill="#f0a63c" stroke="#5f3f2a" stroke-width="2.5"><path d="M162 102h17v16h-17zM221 102h17v16h-17z"/></g><path d="M192 104h17v34h-17z" fill="#5f7d6b"/><path d="M80 138V84M330 140V96" stroke="#7a5236" stroke-width="6"/><circle cx="80" cy="76" r="27" fill="#6f9160"/><circle cx="330" cy="88" r="21" fill="#7c9b64"/><path d="M96 142h34M270 142h42M100 134v14M112 134v14M124 134v14M276 134v14M288 134v14M300 134v14" stroke="#b98d5c" stroke-width="3"/></svg>'
  function render({house,all,journalOp,cardRefresh,cardURLs,photoView}){
   const root=document.getElementById('family'),dlg=document.getElementById('familyDialog')
   const later=document.getElementById('familyEvents')
@@ -186,6 +185,12 @@ globalThis.FamilyPage=(()=>{
    const a=node(bar,'a','Завантажити');a.href=url(file);a.download=file.name
    if(photos.length>1)button(bar,'→',()=>show((i+1)%photos.length))
   }
+  // A quiet line per section: its name, and what can be done there.
+  function section(root,title,action,fn,sign='＋'){
+   const head=node(root,'div',null,'section')
+   node(head,'h4',title)
+   button(head,sign,fn,sign==='＋'?'plus':'familyEdit').setAttribute('aria-label',action)
+  }
   function portrait(root,p){
    if(p.files?.length)picture(root,p.files[0],p.title)
    else node(root,'span',p.title[0].toUpperCase(),'initial')
@@ -226,9 +231,8 @@ globalThis.FamilyPage=(()=>{
   }
   const cover=profile?.files?.[0]
   if(cover)picture(root,cover,profile.title||'Хата').className='cover'
-  else root.insertAdjacentHTML('beforeend',hearth)
 
-  node(root,'h4','Родинні фото')
+  section(root,'Фото','Додати фото',()=>edit('photo'))
   if(photos.length){
    const grid=node(root,'div',null,'album')
    photos.forEach(({row,file},i)=>{
@@ -236,21 +240,16 @@ globalThis.FamilyPage=(()=>{
     const b=button(cell,'',()=>show(i));picture(b,file,row.text||'Фото '+(i+1))
     if(row.date)node(b,'span',row.date)
    })
-  }else node(root,'p','Свята, подвір’я, діти на порозі. Почніть з одного знімка з альбому.','hint')
-  button(root,'＋ Додати фото',()=>edit('photo'),'soft')
+  }
 
-  node(root,'h4','Родовід')
+  section(root,'Родовід','Додати людину',()=>edit('person'))
   if(people.length){const ul=node(root,'ul',null,'kin');for(const b of kin.roots)branch(ul,b)}
-  else node(root,'p','Почніть з найстаршої людини, яку пам’ятаєте. Далі додасте її пару, дітей та онуків.','hint')
-  button(root,people.length?'＋ Додати людину':'＋ Додати першу людину',()=>edit('person'),'soft')
 
-  node(root,'h4','Історія хати')
+  section(root,'Історія',profile?'Змінити назву, історію чи обкладинку':'Додати назву, історію чи обкладинку',()=>edit('story',profile),profile?'Змінити':'＋')
   if(profile?.text)node(root,'p',profile.text,'lead')
-  else node(root,'p','Хто її збудував, як її називали в селі, чим жили господарі.','hint')
   if(profile)window.FamilyPublication?.offer(root,profile)
-  button(root,profile?'Змінити назву, історію чи обкладинку':'＋ Дати назву й розповісти',()=>edit('story',profile),'soft')
 
-  node(later,'h4','Події')
+  section(later,'Події','Додати подію',()=>edit('event'))
   if(events.length){
    const ol=node(later,'ol',null,'events')
    for(const event of events){
@@ -261,9 +260,8 @@ globalThis.FamilyPage=(()=>{
     if(event.files?.length)picture(li,event.files[0],event.title)
     button(li,'Змінити',()=>edit('event',event),'familyEdit')
    }
-  }else node(later,'p','Весілля, хрестини, від’їзди й повернення. Усе, що варто пам’ятати.','hint')
-  button(later,'＋ Додати подію',()=>edit('event'),'soft')
-  node(later,'small','Усе на цій сторінці бачите лише ви, у цьому браузері.').style.marginTop='16px'
+  }
+  node(later,'small','Бачите лише ви, у цьому браузері.').className='private'
  }
  return {render,tree}
 })()
