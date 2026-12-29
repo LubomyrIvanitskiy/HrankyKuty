@@ -9,11 +9,12 @@ globalThis.FamilyPage=(()=>{
  function button(root,text,fn,cls){
   const b=node(root,'button',text,cls);b.type='button';b.onclick=fn;return b
  }
+ let add,story
  const year=v=>Number(v?.match(/\d{4}/)?.[0])||0
  function render({house,all,journalOp,cardRefresh,cardURLs,photoView}){
   const root=document.getElementById('family'),dlg=document.getElementById('familyDialog')
   root.replaceChildren()
-  const profile=all.find(a=>a.family==='story')
+  const profile=story=all.find(a=>a.family==='story')
   const residents=all.filter(a=>a.family==='person').sort((a,b)=>Number(b.now)-Number(a.now)||year(b.from)-year(a.from))
   const photos=[]
   const url=file=>{const u=URL.createObjectURL(file);cardURLs.push(u);return u}
@@ -116,11 +117,13 @@ globalThis.FamilyPage=(()=>{
    const a=node(bar,'a','Завантажити');a.href=url(file);a.download=file.name
    if(photos.length>1)button(bar,'→',()=>show((i+1)%photos.length))
   }
-  node(root,'small','Мої чернетки · лише в цьому браузері')
+  add=edit
+  const own=residents.length+photos.filter(p=>p.row.family).length+(profile?1:0)
+  if(own)node(root,'small','Мої чернетки · бачите лише ви')
   if(profile?.files?.length)picture(root,profile.files[0],profile.title||'Хата').className='cover'
-  node(root,'h4',profile?.title||'Історія хати')
+  if(profile)node(root,'h4',profile.title||'Історія хати')
   if(profile?.text)node(root,'p',profile.text)
-  button(root,profile?'Змінити опис і обкладинку':'＋ Додати опис та фото хати',()=>edit('story',profile),'familyEdit')
+  if(profile)button(root,'Змінити опис і обкладинку',()=>edit('story',profile),'familyEdit')
   if(profile)window.FamilyPublication?.offer(root,profile)
   for(const now of [true,false]){
    const group=residents.filter(p=>p.now===now)
@@ -139,10 +142,8 @@ globalThis.FamilyPage=(()=>{
     button(bio,'Змінити',()=>edit('person',person),'familyEdit')
    }
   }
-  if(!residents.length)node(root,'h4','Хто тут живе й жив раніше')
-  button(root,'＋ Додати людину',()=>edit('person'),'familyEdit')
-  node(root,'h4','Родинний альбом')
   if(photos.length){
+   node(root,'h4','Фото')
    const grid=node(root,'div',null,'album')
    photos.forEach(({row,file},i)=>{
     const cell=node(grid,'div',null,'albumCell')
@@ -151,8 +152,8 @@ globalThis.FamilyPage=(()=>{
     viewpoint(cell,row,true)
    })
   }
-  button(root,'＋ Додати фото',()=>edit('photo'),'familyEdit')
   if(photos.length)node(root,'small','Щоб запропонувати фото до публікації, відкрийте його.')
  }
- return {render}
+ // The card has one Add menu. An existing story is changed, never overwritten by an empty one.
+ return {render,add:kind=>add?.(kind,kind==='story'?story:undefined)}
 })()

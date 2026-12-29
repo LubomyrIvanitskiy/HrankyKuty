@@ -6,7 +6,7 @@ globalThis.HouseRevisions=(()=>{
  const label=y=>y?String(y):'Сьогодні'
  // Eight ground-floor openings on the three unphotographed walls. Check
  // the surveyed slots before linking. Never match another house by position.
- const slots=[[3,0,12.63],[4,0,8.065],[7,4,1.875],[8,4,5.625],[9,4,9.375],[10,4,13.125],[11,5,-3.085],[12,5,-10]]
+ const slots=[[3,0,12.63],[4,0,8.065],[7,4,1.875],[8,4,4.35],[9,4,8.065],[10,4,12.625],[11,5,-3.085],[12,5,-10]]
  function survey(plan){
   if(!plan?.exact)return plan
   const parts=plan.parts.slice()

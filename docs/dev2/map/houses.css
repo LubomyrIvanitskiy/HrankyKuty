@@ -110,3 +110,18 @@ body.editing #builder{height:49dvh}
 #houseCard .reviewLink{display:block;font-size:14px;padding:16px 0}
 #houseCard .familyFrame label.check{display:flex;align-items:center;gap:12px;margin:16px 0}
 #houseCard .familyFrame input[type=checkbox]{flex:none}
+
+/* The house card: years, what is known, one Add button, then the details. */
+#houseCard :is(#photoPlace,#notePlace)>summary,#houseCard :is(#photoPlace,#notePlace):not([open]){display:none}
+#houseCard #houseYears:not(:empty){padding-bottom:14px;border-bottom:1px solid #dcd8ca;margin-bottom:12px}
+#houseCard .yearRow{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 2px}
+#houseCard .yearRow button{flex:none;min-height:44px;padding:8px 15px;border-radius:22px}
+#houseCard .yearRow button[aria-pressed=true]{background:#16473f;color:#fff;border-color:#16473f}
+#houseCard #cardEmpty{color:#58665f}
+#houseCard #cardEmpty[hidden],#houseCard #addMenu[hidden],#houseCard #addEntry[hidden]{display:none}
+#houseCard #addEntry{width:100%;min-height:48px;margin-top:12px}
+#houseCard #addMenu{display:grid;gap:8px;margin-top:10px}
+#houseCard #addMenu button{text-align:left;padding:11px 14px;font-weight:400}
+#houseCard #addMenu strong{display:block}
+#houseCard #family>h4:first-of-type{margin-top:4px}
+#houseCard #publishedFamily:empty,#houseCard #cardStatus:empty,#houseCard #modelOffer:empty{display:none}
