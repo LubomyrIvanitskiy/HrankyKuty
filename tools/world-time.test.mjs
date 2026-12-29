@@ -158,3 +158,47 @@ assert.equal(Math.min(...kitchenEdges),-12.6)
 assert.equal(Math.max(...bathEdges),0)
 assert.equal(kitchen893.length,4)
 assert.ok(!stages893[3].parts.some(p=>p.name.includes('ромбові')))
+
+// Unaffected geometry is shared. A single changed pane must survive all
+// three later extensions without mutating the archived or modern version.
+const history893=dated893.tracks.get(892)
+const partByKey=(plan,key)=>plan.parts.find(p=>p.historyId===key)
+for(const key of ['Хата','Дах і піддашшя','Комин','Південь · вхід і тераса','Схід · вікна й бічний вхід','Захід · вікна й балкон мансарди']){
+ const origin=partByKey(veranda,key)
+ assert.ok(origin)
+ for(const row of history893)assert.equal(partByKey(row.plan,key),origin)
+}
+const changeWindow=(row,color)=>{
+ const plan=structuredClone(row.plan)
+ const east=partByKey(plan,'Схід · вікна й бічний вхід')
+ east.paint[0]=color
+ east.points[0][0]+=.025
+ return {id:892,year:row.year,source:'test',plan}
+}
+const edit80=changeWindow(history893[0],'#aabbcc')
+const edit95=changeWindow(history893[2],'#332211')
+const inherited=BuildingHistory.index([...BuildingHistory.published,edit80])
+const pinned=BuildingHistory.index([...BuildingHistory.published,edit80,edit95])
+const eastOf=row=>partByKey(row.plan,'Схід · вікна й бічний вхід')
+for(const {year} of history893){
+ assert.deepEqual(eastOf(inherited.at(892,year)),eastOf(edit80))
+ assert.deepEqual(eastOf(pinned.at(892,year)),eastOf(year<1995?edit80:edit95))
+ HouseGeometry.validate(inherited.at(892,year).plan)
+}
+assert.notEqual(eastOf(history893[0]).paint[0],'#aabbcc')
+assert.equal(inherited.at(892,0),undefined)
+assert.equal(partByKey(inherited.at(892,1995).plan,'porch-post'),undefined)
+assert.ok(partByKey(inherited.at(892,1992).plan,'porch-post'))
+assert.equal(partByKey(inherited.at(892,2016).plan,'left-bay'),undefined)
+assert.equal(partByKey(inherited.at(892,2016).plan,'Закритий ґанок'),partByKey(inherited.at(892,1995).plan,'Закритий ґанок'))
+
+// Forward edits and reverse reconstruction must agree on every unaffected
+// component, including the perimeter and the roofs over the extensions.
+for(const row of history893){
+ const actual=inherited.at(892,row.year).plan
+ assert.deepEqual(actual.floors,row.plan.floors)
+ assert.equal(new Set(actual.parts.map(p=>p.historyId)).size,row.plan.parts.length)
+ for(const p of row.plan.parts){
+  if(p!==eastOf(row))assert.deepEqual(partByKey(actual,p.historyId),p)
+ }
+}
