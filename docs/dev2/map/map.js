@@ -8744,6 +8744,25 @@ function canMoveMap(){
  return !comparing&&browse&&!waiting&&!expanded&&!help.open&&!Huts.dialog.open&&!hit&&(!walk||activeBrowse())
 }
 let fingerStart=null,mapDragged=false
+// Two fingers side by side that go up or down together tilt the view. Anything else moves,
+// turns and zooms at once. The choice is made after the first few pixels.
+let pair=null
+function pairKind(id){
+ const [[i,a],[j,b]]=fingers
+ if(!pair||pair.i!==i||pair.j!==j)pair={i,j,a:{...a},b:{...b},moved:new Set(),kind:null}
+ pair.moved.add(id)
+ const ax=a.x-pair.a.x,ay=a.y-pair.a.y,bx=b.x-pair.b.x,by=b.y-pair.b.y
+ const wide=hypot(pair.b.x-pair.a.x,pair.b.y-pair.a.y),spread=abs(hypot(b.x-a.x,b.y-a.y)-wide)
+ if(pair.kind==='tilt'&&spread>36)pair.kind='map'
+ if(pair.kind)return pair.kind
+ const far=max(hypot(ax,ay),hypot(bx,by))
+ if(far<6||pair.moved.size<2&&far<22)return null
+ const level=abs(pair.b.x-pair.a.x)>abs(pair.b.y-pair.a.y)
+ const together=ay*by>0&&min(abs(ay),abs(by))>.6*max(abs(ay),abs(by))&&abs(ay+by)>2*abs(ax+bx)&&spread<12
+ // One finger may have reported alone so far: give the other a moment.
+ if(level&&!together&&far<22&&abs(ay+by)>2*abs(ax+bx)&&spread<6)return null
+ return pair.kind=level&&together?'tilt':'map'
+}
 function gesture(){
  const [a,b]=fingers.values()
  if(!b)return {x:a.x,y:a.y}
@@ -8802,7 +8821,8 @@ view.onpointerdown=e=>{
  terrainTap.down(e,!fingers.size&&!walk&&!orbit&&canMoveMap())
  if(!canMoveMap()||fingers.size>=2||(e.button>0&&!orbit))return
  e.preventDefault();(e.currentTarget||view).setPointerCapture(e.pointerId)
- fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,orbit})
+ fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,orbit});pair=null
+ if(fingers.size===2){const [[i,a],[j,b]]=fingers;pair={i,j,a:{...a},b:{...b},moved:new Set(),kind:null}}
 }
 view.onpointermove=e=>{
  if(fingers.has(e.pointerId)&&canMoveMap()&&terrainTap.move(e)){
@@ -8852,13 +8872,16 @@ view.onpointermove=e=>{
   const k=navRange/focal(),along=dy*k/max(.47,sin(tilt))
   moveAnchor(-dx*k*cos(bearing)+along*sin(bearing),dx*k*sin(bearing)+along*cos(bearing))
  }else{
-  const before=planeAt(a.x,a.y)
-  const da=b.angle-a.angle
-  bearing-=Math.atan2(sin(da),cos(da))
-  navRange=clamp(navRange*a.d/b.d,16,1800)
-  tilt=clamp(tilt+(b.y-a.y)*2.65/innerHeight,.25,Math.PI/2)
-  const after=planeAt(a.x,a.y)
-  moveAnchor(before[0]-after[0],before[1]-after[1])
+  const kind=pairKind(e.pointerId)
+  if(kind==='tilt'){tilt=clamp(tilt+(b.y-a.y)*2.65/innerHeight,.25,Math.PI/2);placeEye()}
+  else if(kind){
+   // The map is held like a photograph: the ground between the fingers stays between them.
+   const before=planeAt(a.x,a.y),da=b.angle-a.angle
+   bearing-=Math.atan2(sin(da),cos(da))
+   navRange=clamp(navRange*a.d/b.d,16,1800)
+   const after=planeAt(b.x,b.y)
+   moveAnchor(before[0]-after[0],before[1]-after[1])
+  }
  }
  noteEye()
 }
@@ -8876,9 +8899,10 @@ function pickTerrain(e,tap){
  if(!tap||tap.id!==e.pointerId||hypot(tap.x-e.clientX,tap.y-e.clientY)>tap.limit)return
  if(treeMode){
   const o=pickTree(tap.x,tap.y)
-  if(o?.id===treeMode.draft?.id)return
+  if(o&&o.id===treeMode.draft?.id)return
   if(treeMode.draft)doneTree()
   if(o)selectTree(o)
+  else markSpot(groundUnder(tap.x,tap.y))
   return
  }
  if(!canPickHouse()||eraTime!==tap.time||houseYear()!==tap.year)return
@@ -11364,10 +11388,11 @@ function prepareOwnTrees(){
   else orchard(v,x,z,y,o.height,o.width/2,seed)
  }
  // A ring on the ground shows which tree is being changed.
- const d=treeMode?.draft
+ const spot=treeMode?.spot,d=treeMode?.draft||spot&&{at:spot}
  if(d){
-  const r=max(.9,d.width*.53),w=max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,surface(hx+x,hz+z)+.14,z,.62,1.15,1,0]}
-  for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
+  const r=d===treeMode.draft?max(.9,d.width*.53):treeMode.reach,w=max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,surface(hx+x,hz+z)+.14,z,.62,1.15,1,0]}
+  for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)
+   if(spot)v.push(...p(0,0),...p(a,r*.3),...p(b,r*.3))}
  }
  ownMesh=v.length?{b:buf(v),n:v.length/7}:null
 }
@@ -11470,6 +11495,7 @@ function treeLife(from,to,gaps=[]){
  return list
 }
 function selectTree(o,fresh=false){
+ markSpot(null)
  // The full object with all its years, not only its look in this one.
  const whole=World.get(o.id),life=whole?.life||treeLife(displayYear||1976,null),stands=life.filter(s=>s.v!==false)
  treeMode.draft={...o,at:[...o.at],width:Number(o.width.toFixed(1)),height:Number(o.height.toFixed(1))}
@@ -11545,9 +11571,14 @@ ui('treeRemove').onclick=()=>{
  }))
  ui('treeMain').hidden=true;ui('treeAway').hidden=false
 }
+// The place for a new tree: touched first, planted with the button after that.
+function markSpot(at){
+ treeMode.spot=at;treeMode.reach=clamp(navRange*.021,.8,7)
+ ui('treeAdd').classList.toggle('ready',!!at);redrawDraft()
+}
 ui('treeAdd').onclick=()=>{
- // Plant in the middle of the free part of the screen.
- const at=groundUnder(innerWidth/2,view.clientHeight*.42)||[pivotX-hx,pivotZ-hz],k=TreeForms.kinds.oak
+ const at=treeMode.spot,k=TreeForms.kinds.oak
+ if(!at){houseTip('Спершу торкнися місця на землі.');return}
  selectTree({id:'tree.own.'+Date.now().toString(36),type:'tree',at:at.map(n=>Math.round(n*10)/10),species:'oak',height:k.height,width:k.width},true)
 }
 function openTrees(){
@@ -11556,7 +11587,7 @@ function openTrees(){
  if(selectedSite)clearHouseSelection()
  openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
  explore();release()
- treeMode={draft:null,undo:null}
+ treeMode={draft:null,undo:null};markSpot(null)
  document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true
 }
 function closeTrees(){
