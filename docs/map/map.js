@@ -402,7 +402,10 @@ void main(){
  }
  if(c.a< -4.&&abs(c.a+7.5)>.1&&objects>.5&&dot(ray,ray)<14000.){
   float sway=sin(clockTime*1.28+dot(p.xz,vec2(.39,.27)))+.35*sin(clockTime*2.04+p.z);
-  ray.x+=sway*.063*c.g;
+  float wind=sway*.063*c.g;
+  // The cached shadow map stores clusters at rest, before wind displacement.
+  if(c.a< -10.)finishUV.z=wind;
+  ray.x+=wind;
  }
  if(objects>.5&&objects<1.5){
   float fade=smoothstep(treeReach*.74,treeReach,length(ray.xz));
@@ -1332,8 +1335,12 @@ vec4 flame(){
 }
 
 // The flashlight owns a 512 px perspective tile beside the two campfire cubes.
-float torchVisibility(vec3 delta,float along,float incidence){
- if(torchRight.w<=0.||along<.06)return 1.;
+float torchVisibility(vec3 delta,float incidence){
+ if(torchRight.w<=0.)return 1.;
+ bool cluster=objects>.5&&color.a< -10.;
+ if(cluster)delta.x-=finishUV.z;
+ float along=dot(delta,torch.xyz);
+ if(along<.06)return 1.;
  vec3 vertical=cross(torch.xyz,torchRight.xyz);
  vec2 uv=vec2(dot(delta,torchRight.xyz),dot(delta,vertical))/(along*torchRight.w);
  vec2 pixel=vec2(1024.,256.)+256.*uv;
@@ -1343,7 +1350,11 @@ float torchVisibility(vec3 delta,float along,float incidence){
  float sum=0.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
   vec2 p=pixel+vec2(float(i),float(j))*1.15;
-  sum+=hearthTap(p/vec2(1280.,1024.),depth);
+  vec3 sampleDepth=texture2D(parcelMap,clamp(p,vec2(768.5,.5),vec2(1279.5,511.5))/vec2(1280.,1024.)).rgb;
+  float gap=depth-dot(sampleDepth.rg,vec2(1.,1./255.));
+  // Nearby overlapping leaf cards transmit a little scattered light.
+  if(cluster&&sampleDepth.b>.5)sum+=1.-smoothstep(0.,.016,gap);
+  else sum+=step(gap,0.);
  }
  return sum/9.;
 }
@@ -1368,7 +1379,7 @@ vec3 torchLight(vec3 base){
  float reach=(1.-smoothstep(22.,38.,sqrt(d2)))/(1.+.009*d2);
  float diffuse=.12+.88*sqrt(incidence);
  if(beam<=0.||reach<=0.)return vec3(0.);
- return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse*torchVisibility(delta,along,incidence);
+ return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse*torchVisibility(delta,incidence);
 }
 float cloudNight(){
  return atmosphere.x>=0.&&atmosphere.y==1.?1.-smoothstep(.0,.32,atmosphere.z):0.;
@@ -2656,11 +2667,17 @@ const depthFx=engine.createEffect({vertexSource:`
 attribute vec3 p;
 attribute vec4 c;
 uniform vec3 translation,sun,rightAxis,upAxis;
+uniform vec3 viewSide,viewUp;
 uniform float radius;
 varying vec3 cut;
 void main(){
  vec3 d=p+translation;
- if(c.a< -10.)d+=(-10.-c.a)*(rightAxis*(2.*c.r-1.)+upAxis*(2.*c.g-1.));
+ if(c.a< -10.){
+  // The handheld light sees the same camera-facing leaf cards as the main pass.
+  bool handheld=radius<0.&&radius> -1.;
+  vec3 side=handheld?viewSide:rightAxis,top=handheld?viewUp:upAxis;
+  d+=(-10.-c.a)*(side*(2.*c.r-1.)+top*(2.*c.g-1.));
+ }
  cut=vec3(c.rg,c.a< -10.?1.:c.a< -7.9?2.:c.a< -7.?3.:c.a< -4.?1.:0.);
  if(radius<0.){
   float z=dot(d,sun);
@@ -2685,8 +2702,8 @@ void main(){
 #endif
  }
  float d=(radius<0.?1./((radius== -1.?24.:40.)*gl_FragCoord.w):gl_FragCoord.z)*255.;
- gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);
-}`},['p','c'],['translation','sun','rightAxis','upAxis','radius'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
+ gl_FragColor=vec4(floor(d)/255.,fract(d),step(.5,cut.z),1.);
+}`},['p','c'],['translation','sun','rightAxis','upAxis','viewSide','viewUp','radius'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
 engine.enableEffect(fx)
 let shadowRevision=0,shadowKey='',shadowTarget=null,shadeTex=ecologyTexture
 const clearSun=new BAB.Color4(1,1,1,1)
@@ -11035,7 +11052,7 @@ function loop(now){
   const forward=[ax/len,ay/len,az/len]
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
   const v=cross(forward,R),scale=1/hypot(...v),vertical=v.map(n=>n*scale)
-  torchView={pos:[X-hx+ox,Y+oy,Z-hz+oz],forward,right:cross(vertical,forward),vertical,width:torchMode===1?.84:.42}
+  torchView={pos:[X-hx+ox,Y+oy,Z-hz+oz],forward,right:cross(vertical,forward),vertical,viewSide:R,viewUp:B,width:torchMode===1?.84:.42}
   fx.setFloat3('torchOrigin',ox,oy,oz)
   fx.setFloat4('torch',ax/len,ay/len,az/len,torchMode)
  }else fx.setFloat4('torch',0,0,0,0)
@@ -12205,15 +12222,21 @@ const watchers=(()=>{
   let high=-Infinity,choice=null
   for(const row of thickets)for(let j=0;j<row.length;j++){
    const p=row[j],dx=p[0]-X+hx,dz=p[1]-Z+hz,d=hypot(dx,dz)
-   if(d<3||d>32||cast.some(c=>c.path?.includes(p)))continue
+   if(d<2.25||d>40||cast.some(c=>c.path?.includes(p)))continue
    for(const q of [row[j-1],row[j+1]]){
     if(!q||cast.some(c=>c.path?.includes(q)))continue
-    const ex=q[0]-X+hx,ez=q[1]-Z+hz
-    const t=clamp(-(dx*(ex-dx)+dz*(ez-dz))/((ex-dx)**2+(ez-dz)**2))
-    if(hypot(dx+t*(ex-dx),dz+t*(ez-dz))<2.2)continue
-    const dot=(dx*front[0]+dz*front[2])/d
-    const score=dot*6-d*.41+Math.random()*2.2-(actor.old===p?4:0)
-    if(score>high){high=score;choice=[p,q]}
+    // Step out on the visible side, even when the run points away from the viewer.
+    const vx=q[0]-p[0],vz=q[1]-p[1],side=dx*vz-dz*vx<0?-1:1
+    const across=Math.min(1,Math.abs(dx*vz-dz*vx)/(d*hypot(vx,vz)))
+    const reach=min(d-2,.98-.63*across),lateral=side*(.6+.78*across)
+    const x=p[0]-(dx*reach+dz*lateral)/d,z=p[1]+(dx*lateral-dz*reach)/d
+    const ex=x-X+hx,ez=z-Z+hz,runX=q[0]-x,runZ=q[1]-z
+    const t=clamp(-(ex*runX+ez*runZ)/(runX*runX+runZ*runZ))
+    if(hypot(ex+t*runX,ez+t*runZ)<2)continue
+    if(lakeEdge(x,z)<.65||lakeEdge(x+runX*.5,z+runZ*.5)<.65)continue
+    const dot=(ex*front[0]+ez*front[2])/max(.01,hypot(ex,ez)*hypot(front[0],front[2]))
+    const score=dot*9+smooth((dot-.84)/.12)*9-d*.24+Math.random()*1.7-(actor.old===p?2:0)
+    if(score>high){high=score;choice=[p,q];actor.peek=[x,z]}
    }
   }
   actor.path=choice;actor.wait=.85;actor.time=0;actor.look=0;actor.escape=0
@@ -12231,14 +12254,13 @@ const watchers=(()=>{
   const elapsed=last?min(.12,(now-last)*.001):0;last=now;clock+=elapsed
   for(const c of cast){
    if(!c.path){if((c.wait-=elapsed)<=0)choose(c,front);continue}
-   const [p,q]=c.path
    c.time+=elapsed
-   const dx=p[0]+(q[0]-p[0])*.19-X+hx,dz=p[1]+(q[1]-p[1])*.19-Z+hz
+   const dx=c.peek[0]-X+hx,dz=c.peek[1]-Z+hz
    const gaze=(dx*front[0]+dz*front[2])/max(.01,hypot(dx,dz))
    if(c.time>.65)c.look=max(0,c.look+elapsed*(gaze>.935?1:-1))
-   if(!c.escape&&(c.look>.76||c.time>c.patience||hypot(dx,dz)<2.8||c.time>1.5&&gaze<.24))c.escape=c.time
+   if(!c.escape&&(c.look>1.65||c.time>c.patience||hypot(dx,dz)<1.8||c.time>1.5&&gaze<.24))c.escape=c.time
    if(c.escape&&c.time-c.escape>1.03*5/c.speed+.2){
-    c.path=null;c.wait=4+Math.random()*6;prev=''
+    c.path=null;c.wait=2.5+Math.random()*3.5;prev=''
    }
   }
   return cast.some(c=>c.path)
@@ -12248,10 +12270,10 @@ const watchers=(()=>{
   for(const c of cast)if(c.path)drawOne(c)
  }
  function drawOne(c){
-  const [p,q]=c.path,dx=q[0]-p[0],dz=q[1]-p[1],dist=hypot(dx,dz)
+  const [p,q]=c.path,[px,pz]=c.peek,dx=q[0]-px,dz=q[1]-pz
   const run=c.escape?c.time-c.escape:0,turn=smooth(run/.19)
-  const lean=smooth(c.time/.84),u=.195*lean+.805*clamp(run*c.speed/5)
-  const x=p[0]+dx*u,z=p[1]+dz*u,ground=surface(hx+x,hz+z)
+  const lean=smooth(c.time/.84),u=clamp(run*c.speed/5)
+  const x=px+(p[0]-px)*(1-lean)+dx*u,z=pz+(p[1]-pz)*(1-lean)+dz*u,ground=surface(hx+x,hz+z)
   const look=Math.atan2(X-hx-x,Z-hz-z),heading=Math.atan2(dx,dz)
   const yaw=look+Math.atan2(sin(heading-look),cos(heading-look))*turn
   const cs=cos(yaw),sn=sin(yaw),size=c.size
@@ -12357,7 +12379,7 @@ function fireFrame(locked){
 function localShadows(lights,beam,W,H){
  if((!lights.length&&!beam)||epoch||scan3.enabled||ui('bounds').checked||!depthFx.isReady()||!localMesh)return false
  const key=[shadowRevision,soilRevision,...lights.flatMap(o=>[o.id,...o.pos])].join('/')
- const aim=beam?[shadowRevision,soilRevision,...beam.pos,...beam.forward,...beam.right,beam.width].join('/'):''
+ const aim=beam?[shadowRevision,soilRevision,...beam.pos,...beam.forward,...beam.right,...beam.viewUp,beam.width].join('/'):''
  const firesChanged=lights.length&&key!==fireKey,aimChanged=beam&&aim!==torchKey
  if(firesChanged||aimChanged){
   if(!fireAtlas){
@@ -12414,6 +12436,8 @@ function localShadows(lights,beam,W,H){
    clearTiles(768,512,512)
    engine.setViewport(new BAB.Viewport(.6,0,.4,.5),1280,1024)
    depthFx.setFloat('radius',-beam.width)
+   depthFx.setFloat3('viewSide',...beam.viewSide)
+   depthFx.setFloat3('viewUp',...beam.viewUp)
    depthFx.setFloat3('sun',...beam.forward)
    depthFx.setFloat3('rightAxis',...beam.right)
    depthFx.setFloat3('upAxis',...beam.vertical)
