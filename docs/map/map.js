@@ -12296,8 +12296,7 @@ const filled=b=>!!b.cloud||!b.main||worldRecords(b.id).length>0
 function showBranch(){
  const b=ownWorld(branchNow)
  const name=returning?'Відкриваю світ…':b?.name||guests.get(branchNow)?.name||'Гранки-Кути',button=ui('eyesNow')
- // Tried on the preview first.
- button.hidden=!/*site*/''
+ button.hidden=false
  button.textContent=name;button.setAttribute('aria-label','Світ: '+name)
  if(!returning)linkWorld(b?b.cloud?.id||'':branchNow.startsWith('w:')?branchNow.slice(2):branches.some(filled)?'common':'')
 }
