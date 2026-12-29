@@ -134,7 +134,7 @@ globalThis.SchoolSled=(()=>{
   const reach=Math.sqrt(max(0,.38**2-length**2/4))/hypot(...normal)
   return {hip,ankle,knee:hip.map((v,i)=>v+.5*delta[i]+reach*normal[i])}
  }
- function model(c,rider){
+ function model(c,rider,eyes=false){
   const v=[],p=path(c.s,c.l),a=p.a+.09*c.steer,b=c.bank,t=c.pitch
   const red=[.84,.105,.065],gold=[1,.59,.12],blue=[.055,.36,.43],dark=[.105,.14,.2],cream=[1,.88,.67]
   function at(x,y,z){
@@ -151,6 +151,8 @@ globalThis.SchoolSled=(()=>{
    for(let i=0;i<5;i++)for(let j=0;j<10;j++)
     quad(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j+1),col,.84-.18*cos((i+.5)*PI/5)+.07*sin(j*PI/5))
   }
+  if(globalThis.Craft&&globalThis.Rowing)Rowing.emit(v,Craft.sled,at)
+  else{
   for(const x of [-.26,.26]){
    rod([x,0,-.71],[x,0,.5],.025,red)
    for(let i=0;i<6;i++){
@@ -171,6 +173,7 @@ globalThis.SchoolSled=(()=>{
     quad(Q(-.045,y,-.55),Q(-.045,y,.55),Q(.045,y,.55),Q(.045,y,-.55),col)
    }
   }
+  }
   if(rider){
    const u=c.steer*.124,y=.71-.04*c.shake-.05*sin(PI*c.kick/.54)
    for(const k of [-1,1]){
@@ -185,6 +188,7 @@ globalThis.SchoolSled=(()=>{
     rod([x*1.61,.63,-.15],[x*1.6,.4,.03],.068,blue)
     oval(x*1.6,.38,.03,.08,.09,.08,red)
    }
+   if(!eyes){
    oval(u*.5,y-.06,-.14,.255,.34,.21,blue)
    oval(u,y+.355,-.075,.162,.195,.163,[.84,.57,.39])
    for(const side of [-1,1])oval(u+side*.056,y+.35,.075,.014,.019,.014,dark)
@@ -194,6 +198,7 @@ globalThis.SchoolSled=(()=>{
    oval(u,y+.46,-.095,.185,.151,.183,red)
    oval(u,y+.394,-.095,.195,.056,.195,cream)
    oval(u,y+.62,-.095,.068,.068,.068,cream)
+   }
   }
   return new Float32Array(v)
  }
@@ -207,6 +212,7 @@ globalThis.SchoolSled=(()=>{
    #sledUI button{pointer-events:auto;touch-action:none;cursor:pointer}
    #sledUI button:active,#sledUI button.primary{background:#92f0da;color:#092c37}
    #sledUI div{position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px}
+   #sledUI .top button,#sledUI .top output{padding:11px 12px;font-size:14px}
    #sledUI .top{top:calc(18px + env(safe-area-inset-top))}
    #sledUI .bottom{bottom:calc(50px + env(safe-area-inset-bottom))}
    body.sledding #sledUI{pointer-events:auto;touch-action:none}
@@ -222,17 +228,21 @@ globalThis.SchoolSled=(()=>{
   `
   root.innerHTML=`<div class="bottom"><button class="primary">Сісти на санчата</button><output></output></div>
    <button aria-label="Сісти" class="hit"></button>
-   <section hidden><div class="top"><output></output><button>Встати</button></div>
+   <section hidden><div class="top"><output></output><button>Очима</button><button>Встати</button></div>
    <div class="bottom controls"><button class="arrow" aria-label="Ліворуч" data-key="ArrowLeft">←</button><button data-key="ArrowUp">Розгін</button><button data-key="Space">Гальмо</button><button class="arrow" aria-label="Праворуч" data-key="ArrowRight">→</button></div>
    <div class="bottom"><button class="primary">Ще раз</button></div><button class="center" hidden>За спину</button></section>`
   root.hidden=true
   document.head.append(style);document.body.append(root)
   const [prompt,hit,ride]=root.children,[start,hint]=prompt.children
-  const [bar,pad,replay,center]=ride.children,[status,leave]=bar.children
+  const [bar,pad,replay,center]=ride.children,[status,mode,leave]=bar.children
   let m,c,last,track,body,moving,ready=false
-  let look=null,yaw=0,pitch=.34,dirty=false
+  let eyes=false,look=null,yaw=0,pitch=.34,dirty=false
   const keys=new Set(),top=path(0),clear=()=>{keys.clear();look=null}
-  center.onclick=()=>{yaw=0;pitch=.34;center.hidden=true;dirty=true}
+  center.onclick=()=>{yaw=0;pitch=eyes?.48:.34;center.hidden=true;dirty=true}
+  mode.onclick=()=>{
+   eyes=!eyes;mode.textContent=eyes?'Ззовні':'Очима'
+   center.textContent=eyes?'Вперед':'За спину';center.onclick()
+  }
   root.onpointerdown=e=>{
    if(!c||look||e.target.closest('button'))return
    look={id:e.pointerId,x:e.clientX,y:e.clientY}
@@ -241,7 +251,7 @@ globalThis.SchoolSled=(()=>{
   root.onpointermove=e=>{
    if(e.pointerId!==look?.id)return
    yaw-=(e.clientX-look.x)*4.6/innerWidth
-   pitch=clip(pitch-(e.clientY-look.y)*2.5/innerHeight,.04,1.32)
+   pitch=clip(pitch-(e.clientY-look.y)*2.5/innerHeight,eyes?-.95:.04,1.32)
    look.x=e.clientX;look.y=e.clientY;center.hidden=false;dirty=true
   }
   root.onpointerup=root.onpointercancel=root.onlostpointercapture=e=>{if(e.pointerId===look?.id)look=null}
@@ -310,10 +320,17 @@ globalThis.SchoolSled=(()=>{
    const p=path(c.s,c.l),shake=api.calm()||c.done?0:c.shake
    const a=p.a+yaw,r=3.6*cos(pitch),cx=p.x-r*sin(a),cz=p.z-r*cos(a)
    const target=c.y+.66,cy=max(api.ground(cx,cz)+.65,target+3.6*sin(pitch))
-   api.camera(cx,cy+shake*.08*sin(57*c.time),cz,a,atan2(cy-target,r)+shake*.014*sin(41*c.time))
+   if(eyes){
+    const angle=p.a+.09*c.steer
+    const lean=.124*c.steer*cos(c.bank)-.49*sin(c.bank)
+    const up=.62+.49*cos(c.bank)-.045*sin(PI*c.kick/.54)
+    const ex=p.x+cos(angle)*lean-.075*sin(angle),ez=p.z-sin(angle)*lean-.075*cos(angle)
+    api.camera(ex,max(api.ground(ex,ez)+.25,c.y+up+shake*.06*sin(57*c.time)),ez,
+     angle+yaw,pitch-.62*c.pitch+shake*.017*sin(41*c.time))
+   }else api.camera(cx,cy+shake*.08*sin(57*c.time),cz,a,atan2(cy-target,r)+shake*.014*sin(41*c.time))
    status.value=c.done||Math.round(c.v*3.6)+' км/год'
    pad.hidden=!!c.done;replay.hidden=!c.done
-   moving=api.update(moving,model(c,true))
+   moving=api.update(moving,model(c,true,eyes))
    return true
   }
   function draw(){
@@ -322,7 +339,7 @@ globalThis.SchoolSled=(()=>{
    if(hypot(x-top.x,z-top.z)>220)return
    api.paint(track);api.paint(moving||body)
   }
-  return {frame,draw,cancel,get riding(){return !!c}}
+  return {frame,draw,cancel,get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return c.bank*.8-c.steer*.075}}
  }
  return {course,path,mount,leg}
 })()
