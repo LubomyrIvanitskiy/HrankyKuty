@@ -8,14 +8,14 @@ globalThis.BuildingHistory=(()=>{
   const bath=stage!=='open',kitchen=stage==='kitchen',enclosed=stage==='closed'||kitchen
   if(!['open','bath','closed','kitchen'].includes(stage))throw Error('Невідомий етап')
   // The later kitchen reaches the bathroom. Keep the old rear wall,
-  // the gables and ridge fixed for all three phases.
+  // the gables and ridge fixed for all four phases.
   const W=10.6,D=9.5,P=2.2
-  // Approximate width and depth from the north-west return in the current plan.
-  const projection=-1.2*D/13.8,entry=kitchen?projection:0,bathStart=W-3.1*W/12.6
+  // Approximate square bathroom from the remembered shape and measured width.
+  const bathWidth=3.1,projection=-bathWidth*D/13.8,bathStart=W-bathWidth*W/12.6
   const front=(u,d,h)=>[1.2+13.8*d/D,12.6*(u/W-1),h+.43]
   let pt=front
-  const left=kitchen?[[0,entry],[3.8,entry],[3.8,0]]:enclosed?[[0,0]]:[[0,P],[3.8,P],[3.8,0]]
-  const right=bath?[[bathStart,0],[bathStart,projection],[W,projection]]:[[W,0]]
+  const left=kitchen?[[0,projection]]:enclosed?[[0,0]]:[[0,P],[3.8,P],[3.8,0]]
+  const right=kitchen?[[W,projection]]:bath?[[bathStart,0],[bathStart,projection],[W,projection]]:[[W,0]]
   const plan=HouseModel.create([...left,...right,[W,D],[0,D]].map(([u,d])=>pt(u,d,0).slice(0,2)))
   Object.assign(plan,{exact:true,noAutoEaves:true,parts:[],color:'#e3dac3',roof:'#878783',rise:2.5})
   plan.floors[0].height=3.65
@@ -86,11 +86,15 @@ globalThis.BuildingHistory=(()=>{
    windowBay(1.06,P-.06,1.27,1.38,2.99,3,false)
   }else{
    part(kitchen?'Північна кухня':'Закритий ґанок')
-   box(0,entry,-1,3.8,P-entry,1.38,'#776d5e')
-   box(0,entry,.38,3.8,P-entry,3.05,plan.color)
-   for(const u of [0,3.8])face(pt(u,entry,3.42),pt(u,P,3.42),pt(u,P,4.04),pt(u,entry,kitchen?3.46:3.61),'#cbbca5')
+   box(0,0,-1,3.8,P,1.38,'#776d5e')
+   box(0,0,.38,3.8,P,3.05,plan.color)
+   for(const u of [0,3.8])face(pt(u,0,3.42),pt(u,P,3.42),pt(u,P,4.04),pt(u,0,3.57),'#cbbca5')
    if(kitchen){
-    windowBay(1.02,entry-.05,1.25,1.67,3.07,3,false)
+    // Fill the entire strip between the east wall and the bathroom.
+    box(0,projection,-1,bathStart,-projection,1.38,'#776d5e')
+    box(0,projection,.38,bathStart,-projection,3.08,plan.color)
+    face(pt(0,projection,3.45),pt(0,0,3.45),pt(0,0,3.72),pt(0,projection,3.46),'#cbbca5')
+    for(const fraction of [.25,.75])windowBay(bathStart*fraction-.835,projection-.05,1.25,1.67,3.07,3,false)
    }else{
     windowBay(.37,-.09,1.25,2.04,3.08,4,false)
     door(2.59,.39,2.62)
@@ -101,14 +105,16 @@ globalThis.BuildingHistory=(()=>{
    const width=W-bathStart
    box(bathStart,projection,-1,width,-projection,1.38,'#776d5e')
    box(bathStart,projection,.38,width,-projection,3.08,plan.color)
-   for(const u of [bathStart,W])face(pt(u,projection,3.45),pt(u,0,3.45),pt(u,0,3.61),pt(u,projection,3.46),'#cbbca5')
+   for(const u of [bathStart,W])face(pt(u,projection,3.45),pt(u,0,3.45),pt(u,0,3.72),pt(u,projection,3.46),'#cbbca5')
    windowBay(bathStart+width/2-.46,projection-.05,1.94,.92,3.08,2,false)
-   windowBay(7.33,-.01,1.35,bathStart-7.39,3.25,2,false)
+   if(!kitchen)part('Вікно біля ванної')
+   if(!kitchen)windowBay(7.33,-.01,1.35,bathStart-7.39,3.25,2,false)
   }
-  for(const x of bath?[3.82]:[3.82,7.33]){
+  for(const x of kitchen?[]:bath?[3.82]:[3.82,7.33]){
    part('Веранда · ромбові фрамуги')
    for(let i=0;i<2;i++)windowBay(x+i*(x<7?1.6:1.48),-.01,1.35,x<7?1.6:1.48,3.25,4,true)
   }
+  part('Карниз веранди')
   box(3.8,0,3.25,W-3.8,P,.17,'#d6cbb1')
   for(const u of [3.59,W]){
    face(pt(u,0,3.36),pt(u,P,3.36),pt(u,P,4.04),pt(u,0,3.52),'#beaf95')
@@ -121,21 +127,26 @@ globalThis.BuildingHistory=(()=>{
   for(const d of [P-.32,D+.36]){
    for(const u of [0,W])tri([pt(u,d,3.64),pt(u,ridge,6.16),pt(u,ridge,3.64)],'#b4a48c')
   }
-  function slope(a,b,h,k){
+  function slope(a,b,h,k,leftEdge=-.33,rightEdge=W+.33){
    const p=(u,t,off=0)=>pt(u,a+(b-a)*t,h+(k-h)*t+off)
-   face(p(-.33,0),p(W+.33,0),p(W+.33,1),p(-.33,1),plan.roof)
-   face(p(-.33,0),p(W+.33,0),p(W+.33,0,-.12),p(-.33,0,-.12),'#6a645a')
-   for(const u of [-.33,W+.33])
+   face(p(leftEdge,0),p(rightEdge,0),p(rightEdge,1),p(leftEdge,1),plan.roof)
+   face(p(leftEdge,0),p(rightEdge,0),p(rightEdge,0,-.12),p(leftEdge,0,-.12),'#6a645a')
+   for(const u of [leftEdge,rightEdge])
     face(p(u,0),p(u,1),p(u,1,-.13),p(u,0,-.13),'#554e43')
-   for(let u=-.32;u<W+.31;u+=.145)
+   for(let u=leftEdge+.01;u<rightEdge-.04;u+=.145)
     face(p(u,0,.008),p(u+.045,0,.026),p(u+.045,1,.026),p(u,1,.008),'#a9aaa3')
    for(let i=1;i<=3;i++){
     const t=i/4
-    face(p(-.33,t,.03),p(W+.33,t,.03),p(W+.33,t+.008,.03),p(-.33,t+.008,.03),'#696965')
+    face(p(leftEdge,t,.03),p(rightEdge,t,.03),p(rightEdge,t+.008,.03),p(leftEdge,t+.008,.03),'#696965')
    }
   }
   slope(P-.32,ridge,3.67,6.16);slope(D+.36,ridge,3.67,6.16)
-  slope(bath?projection-.16:-.28,P+.53,3.44,4.19)
+  if(!bath)slope(-.28,P+.53,3.44,4.19)
+  else{
+   const edge=bathStart-.20
+   if(!kitchen)slope(-.28,P+.53,3.44,4.19,-.33,edge)
+   slope(projection-.22,P+.53,3.44,4.19,kitchen?-.33:edge)
+  }
   box(-.36,ridge-.09,6.12,W+.72,.18,.12,'#666665')
   // Continue the approved opening rhythm on the three unphotographed sides.
   // Coordinates below are metres along the facade, positive depth goes inside.
