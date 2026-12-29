@@ -35,3 +35,8 @@ differences, begin again, rebase the work onto current plans and retest before
 checking again. Do not refresh the baseline just to clear a failed check.
 
 For historical reconstruction read [HISTORICAL_TIME.md](HISTORICAL_TIME.md). Baseline tag `pre-time-v1`. Work in `feature/historical-time` and publish only the static DEV build under `docs/dev/` on main.
+
+`docs/map/` and `docs/house-editor/` are the live site. Storage keys written as
+`/*site*/''+'key'` are renamed by `tools/build-dev2.mjs` for the preview at `docs/dev2/`,
+which must not share drafts with the live map. Keep that marker on every new key.
+`docs/index.html` is the real home page; the start page of the preview is `tools/dev2-index.html`.

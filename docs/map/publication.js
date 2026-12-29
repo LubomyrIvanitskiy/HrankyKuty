@@ -1,19 +1,5 @@
 import {firebaseConfig} from '../dialect/community-config.js'
 const $=id=>document.getElementById(id)
-const home=$('home')
-if(home){
- const nav=document.createElement('nav')
- home.replaceWith(nav)
- home.removeAttribute('id')
- nav.id='home'
- nav.style.cssText='display:flex;padding:0;font-size:clamp(12px,3.5vw,15px)'
- nav.append(home)
- const desk=add(nav,'a','Редактор')
- desk.href='review.html#models'
- desk.setAttribute('aria-label','Кабінет редактора')
- for(const a of [home,desk])a.style.cssText='padding:13px 10px;color:inherit;text-decoration:none'
- desk.style.borderLeft='1px solid #ffffff55'
-}
 const kinds={story:'Історія хати',person:'Мешканці',photo:'Родинний альбом'}
 function add(root,tag,label,cls){
  const el=document.createElement(tag)
@@ -185,7 +171,7 @@ function preview(row,key,status,trigger){
 }
 window.FamilyPublication={open,close,offer}
 
-import {reviewModels} from './models.js?v=life1'
+import {reviewModels} from './models.js?v=main1'
 async function review(){
  const {inboxId,link,unpack}=await import('../suggest/letter.js')
  const {D,A,db,auth}=await connect(),root=$('requests'),note=$('reviewNote'),login=$('reviewLogin')

@@ -1716,11 +1716,11 @@ const sx=[-1,1,1,-1],sz=[-1,-1,1,1],spin=[1,-1,1,-1]
 let gas=hover,paused=false,hit=false,accum=0,waiting=true
 const stepTime=1/240
 const rateControl=document.getElementById('rate')
-try{const saved=localStorage.getItem('dev.'+'acroRate');if(['60','100','180','480'].includes(saved))rateControl.value=saved}catch{}
+try{const saved=localStorage.getItem(/*site*/''+'acroRate');if(['60','100','180','480'].includes(saved))rateControl.value=saved}catch{}
 let maxRate=(Number(rateControl.value)||100)*Math.PI/180
 rateControl.onchange=()=>{
  maxRate=Number(rateControl.value)*Math.PI/180
- try{localStorage.setItem('dev.'+'acroRate',rateControl.value)}catch{}
+ try{localStorage.setItem(/*site*/''+'acroRate',rateControl.value)}catch{}
 }
 function orient(v){
  const [w,x,y,z]=q,[a,b,c]=v
@@ -1868,7 +1868,7 @@ function crash(message){
  pauseButton.textContent='↺'
 }
 let guideOn=true
-try{guideOn=localStorage.getItem('dev.'+'villageGuide')!=='off'}catch{}
+try{guideOn=localStorage.getItem(/*site*/''+'villageGuide')!=='off'}catch{}
 const guideSwitch=ui('guideSwitch')
 function syncGuide(){
  guideSwitch.setAttribute?.('aria-checked',String(guideOn))
@@ -1876,7 +1876,7 @@ function syncGuide(){
 }
 guideSwitch.onclick=()=>{
  guideOn=!guideOn
- try{localStorage.setItem('dev.'+'villageGuide',guideOn?'on':'off')}catch{}
+ try{localStorage.setItem(/*site*/''+'villageGuide',guideOn?'on':'off')}catch{}
  cardTap=null;nextMap=0;prev='';syncGuide()
 }
 let pace=1
@@ -2376,10 +2376,10 @@ async function toggleBounds(){
   ui('bounds').checked=false;ui('boundsStatus').textContent='Помилка завантаження. Увімкни ще раз.'
  }finally{parcelPending=false}
 }
-ui('bounds').onchange=()=>{try{localStorage.setItem('dev.'+'parcelView',ui('bounds').checked?'yes':'no')}catch{}toggleBounds()}
+ui('bounds').onchange=()=>{try{localStorage.setItem(/*site*/''+'parcelView',ui('bounds').checked?'yes':'no')}catch{}toggleBounds()}
 let streets=null,countryside=null,land=null,landPending=false,landReady=false
 const enhance=ui('enhance')
-try{enhance.checked=localStorage.getItem('dev.'+'karpaty.enhance')!=='off'}catch{enhance.checked=true}
+try{enhance.checked=localStorage.getItem(/*site*/''+'karpaty.enhance')!=='off'}catch{enhance.checked=true}
 const aniso=g.getExtension('EXT_texture_filter_anisotropic')
 const surfaceMaps=new Map()
 const filterLevel=aniso?min(4,g.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1
@@ -2391,7 +2391,7 @@ function filterSurfaces(){
  }
 }
 enhance.onchange=()=>{
- try{localStorage.setItem('dev.'+'karpaty.enhance',enhance.checked?'on':'off')}catch{}
+ try{localStorage.setItem(/*site*/''+'karpaty.enhance',enhance.checked?'on':'off')}catch{}
  filterSurfaces();relight();prev=''
 }
 // Approximate local placement from the marked view between the playground and ditch.
@@ -2522,7 +2522,7 @@ const climate={...skyDefaults}
 // A new key: the atmosphere starts switched on, whatever an earlier version had stored.
 const climateKey='hranky.atmosphere.2'
 try{
- const saved=JSON.parse(localStorage.getItem('dev.'+climateKey))
+ const saved=JSON.parse(localStorage.getItem(/*site*/''+climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
  for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
@@ -2675,7 +2675,7 @@ function freeClose(){
 const drawDistance=ui('drawDistance')
 drawDistance.value=matchMedia('(pointer:fine)').matches?'long':'auto'
 try{
- const saved=localStorage.getItem('dev.'+'karpaty.drawDistance')
+ const saved=localStorage.getItem(/*site*/''+'karpaty.drawDistance')
  if(['auto','long','light'].includes(saved))drawDistance.value=saved
 }catch{}
 function shortRange(){
@@ -2685,7 +2685,7 @@ function distanceInfo(){
  ui('distanceInfo').textContent='Дерева в селі до '+(drawDistance.value==='long'?900:320)+' м · Будинки до '+(shortRange()?840:1450)+' м'
 }
 drawDistance.onchange=()=>{
- try{localStorage.setItem('dev.'+'karpaty.drawDistance',drawDistance.value)}catch{}
+ try{localStorage.setItem(/*site*/''+'karpaty.drawDistance',drawDistance.value)}catch{}
  drawDistance.blur();distanceInfo();prev=''
 }
 ui('fine').onchange=()=>{if(!ui('fine').checked)freeClose();prev=''}
@@ -3269,7 +3269,7 @@ function drawCap(F,scale){
 const localKey='hranky.local.v1'
 let custom={houses:{},items:[]},undoState=null,editIndex=-1,itemIndex=-1,storageOK=true
 try{
- const raw=localStorage.getItem('dev.'+localKey)
+ const raw=localStorage.getItem(/*site*/''+localKey)
  if(raw){const saved=JSON.parse(raw);if(saved.houses&&Array.isArray(saved.items))custom=saved}
 }catch{storageOK=false}
 const versionKey=(id,year)=>'building:'+id+':'+year
@@ -3602,7 +3602,7 @@ card.addEventListener('keydown',e=>e.stopPropagation())
 let journal
 function journalOp(mode,operation){
  if(!journal)journal=new Promise((ok,no)=>{
-  const req=indexedDB.open('dev.hranky-house-journal',1)
+  const req=indexedDB.open(/*site*/''+'hranky-house-journal',1)
   req.onupgradeneeded=()=>req.result.createObjectStore('entries',{keyPath:'key',autoIncrement:true}).createIndex('house','house')
   req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)
  })
@@ -4198,7 +4198,7 @@ let undoHouse=-1
 function applyEdit(next,undo=false){
  undoHouse=editIndex;preview=null
  undoState=undo?null:custom;custom=next
- try{localStorage.setItem('dev.'+localKey,JSON.stringify(custom));storageOK=true}catch{storageOK=false}
+ try{localStorage.setItem(/*site*/''+localKey,JSON.stringify(custom));storageOK=true}catch{storageOK=false}
  clearMesh();relight();atlas=null;nextMap=0;prev='';finishBuilder();archiveLinks()
  houseTip(!storageOK?'Не вдалося зберегти. Зміни діють до перезавантаження.':undo?'Зміну скасовано.':custom.houses[editIndex]?'Збережено в цьому браузері.':'Початковий вигляд відновлено.')
  ui('editPlace').textContent=storageOK?'Змінити':'На сеанс'
@@ -6996,8 +6996,8 @@ function drawProps(dt){
 
 let prev='',last=performance.now()
 const lensMenu=ui('fpvLens')
-try{const saved=localStorage.getItem('dev.'+'fpv.fov');if(['85°','95°','110°','123°'].includes(saved))lensMenu.value=saved}catch{}
-lensMenu.onchange=()=>{prev='';try{localStorage.setItem('dev.'+'fpv.fov',lensMenu.value)}catch{}}
+try{const saved=localStorage.getItem(/*site*/''+'fpv.fov');if(['85°','95°','110°','123°'].includes(saved))lensMenu.value=saved}catch{}
+lensMenu.onchange=()=>{prev='';try{localStorage.setItem(/*site*/''+'fpv.fov',lensMenu.value)}catch{}}
 // quality is for a moving camera, sharpness for a still one.
 let quality=compactGPU?.75:1,sharpness=1,wasStill=false,fps=0,frames=0,elapsed=0,fastWindows=0
 distanceInfo()
@@ -7023,7 +7023,7 @@ const driveMini=ui('driveMini'),drivePen=driveMini.getContext('2d')
 let nextDriveMap=0,lastDriveMap=''
 // The compass switches the small map in every mode. Until it is first used, only rides show it.
 let pip=null
-try{pip=localStorage.getItem('dev.'+'miniMap')}catch{}
+try{pip=localStorage.getItem(/*site*/''+'miniMap')}catch{}
 function showPip(){
  const on=pip?pip==='on':!!walk?.car
  ui('miniOpen').hidden=!on||expanded||aiming
@@ -7033,7 +7033,7 @@ function showPip(){
 }
 ui('mapCompass').onclick=ui('rideCompass').onclick=()=>{
  pip=document.body.classList.contains('pip')?'off':'on'
- try{localStorage.setItem('dev.'+'miniMap',pip)}catch{}
+ try{localStorage.setItem(/*site*/''+'miniMap',pip)}catch{}
  nextDriveMap=0;showPip()
 }
 function surveyPaths(c,x,z,span){
@@ -8715,7 +8715,7 @@ function chooseCamera(on){
  }
  help.open=false;notice.hidden=true;pauseButton.textContent='Ⅱ'
  last=performance.now();prev='';navUI();audioFrame(0)
- try{localStorage.setItem('dev.'+modeKey,on?'browse':'fpv')}catch{}
+ try{localStorage.setItem(/*site*/''+modeKey,on?'browse':'fpv')}catch{}
 }
 ui('explore').onclick=()=>chooseCamera(true)
 ui('returnFPV').onclick=()=>chooseCamera(false)
@@ -8945,12 +8945,12 @@ function padUI(){
 }
 ui('padOptions').hidden=!matchMedia('(any-pointer:fine)').matches
 try{
- if(localStorage.getItem('dev.'+'karpaty.input')==='mouse')padDevice.value='mouse'
- padFlip.checked=localStorage.getItem('dev.'+'karpaty.padFlip')==='1'
+ if(localStorage.getItem(/*site*/''+'karpaty.input')==='mouse')padDevice.value='mouse'
+ padFlip.checked=localStorage.getItem(/*site*/''+'karpaty.padFlip')==='1'
 }catch{}
 padDevice.onchange=padFlip.onchange=()=>{
  clearPad();padUI()
- try{localStorage.setItem('dev.'+'karpaty.input',padDevice.value);localStorage.setItem('dev.'+'karpaty.padFlip',padFlip.checked?'1':'0')}catch{}
+ try{localStorage.setItem(/*site*/''+'karpaty.input',padDevice.value);localStorage.setItem(/*site*/''+'karpaty.padFlip',padFlip.checked?'1':'0')}catch{}
 }
 padUI()
 view.addEventListener('gesturestart',e=>{
@@ -11624,7 +11624,30 @@ for(const event of ['pointerup','pointercancel'])view.addEventListener(event,e=>
  if(carried?.id!==e.pointerId)return
  e.stopImmediatePropagation();carried=null
 },{capture:true})
+// Trees planted while the map lived at /dev2/ move to the live map once. The preview keeps its own copy.
+async function bringTrees(){
+ const own=/*site*/'',mark='hranky.trees.moved'
+ if(own||localStorage.getItem(mark)||!indexedDB.databases)return
+ const from='dev2.hranky-house-journal'
+ if((await indexedDB.databases()).some(d=>d.name===from)){
+  const rows=await new Promise((ok,no)=>{
+   const req=indexedDB.open(from)
+   req.onerror=()=>no(req.error)
+   req.onsuccess=()=>{
+    const db=req.result
+    try{
+     const all=db.transaction('entries').objectStore('entries').index('house').getAll('trees')
+     all.onsuccess=()=>{db.close();ok(all.result)};all.onerror=()=>{db.close();no(all.error)}
+    }catch(e){db.close();no(e)}
+   }
+  })
+  const known=new Set((await journalOp('readonly',s=>s.index('house').getAll('trees'))).map(r=>r.key))
+  for(const r of rows)if(!known.has(r.key))await journalOp('readwrite',s=>s.put(r))
+ }
+ localStorage.setItem(mark,'1')
+}
 async function loadTrees(){
+ await bringTrees().catch(()=>{})
  try{
   for(const r of await journalOp('readonly',s=>s.index('house').getAll('trees'))){
    const o=r.tree
@@ -11931,7 +11954,7 @@ function displayClimate(){
 function applyClimate(){
  displayClimate()
  precipitation()
- try{localStorage.setItem('dev.'+climateKey,JSON.stringify(climate))}catch{}
+ try{localStorage.setItem(/*site*/''+climateKey,JSON.stringify(climate))}catch{}
  // Real-time depth follows input. Refresh static facade colours on release.
  const [x,z]=sunPosition()
  const winter=climate.enabled&&climate.season===3
@@ -12129,7 +12152,7 @@ function openCottage(id){
   }
   if(plan)next.houses[key]={plan}
   else delete next.houses[key]
-  try{localStorage.setItem('dev.'+localKey,JSON.stringify(next))}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
+  try{localStorage.setItem(/*site*/''+localKey,JSON.stringify(next))}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
   custom=next;undoState=null
   invalidateHistory()
   const t=plan?.timeline
@@ -12258,7 +12281,7 @@ function openEditor(id,year,version=null){
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[id]=PlanBridge.legacy(plan)
   else delete next.houses[id]
-  try{localStorage.setItem('dev.'+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
+  try{localStorage.setItem(/*site*/''+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
   custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
   houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
  },reviewId,baseline?[]:details,!!version,linked?revisionEditor(id,version):null)
@@ -12334,7 +12357,7 @@ window.onkeydown=e=>{
 
 // Published models are an overlay. Local drafts take precedence and never alter source data.
 let publicationTimer,refreshHistory=false
-import('./models.js?v=dated17').then(api=>api.watchModels((plans,id,original)=>{
+import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
  const plan=plans.get(id)
  const dated=/^past-(\d{4})-dev([1-9]\d{0,6})$/.exec(id)
  if(dated){

@@ -1,12 +1,102 @@
 <!doctype html>
-<html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<script src="map/visitor-log.js?v=2" data-page="site"></script>
-<title>Гранки-Кути · DEV</title>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f3e8">
+<title>Вас вітають Гранки-Кути</title>
+<script defer src="/visits.js"></script>
 <style>
-body{margin:0;min-height:100svh;display:grid;place-items:center;background:#132d38;color:white;font:18px/1.5 system-ui}
-main{max-width:32em;padding:2em}small{color:#96efda;letter-spacing:.14em}h1{line-height:1.1}a{display:inline-block;color:#132d38;background:#96efda;border-radius:2em;padding:.7em 1.2em;text-decoration:none;font-weight:650}
+*{box-sizing:border-box}
+body{margin:0;background:#f7f3e8;color:#173e36}
+main{position:relative;isolation:isolate;min-height:100vh;min-height:calc(100svh - 46px);display:grid;place-items:center;align-content:center;gap:clamp(24px,6vh,64px);padding:5rem 0 23vh;overflow:hidden}
+h1{text-align:center;margin:0;font:normal clamp(2rem,13vw,7rem)/1.07 Georgia,serif;letter-spacing:-.05em}
+span{display:block;margin-bottom:1.2rem;font:600 clamp(.78rem,1.8vw,1.05rem)/1.5 system-ui,sans-serif;text-transform:uppercase;letter-spacing:.24em;color:#805322}
+svg{position:absolute;bottom:0;left:0;width:100%;height:24vh;z-index:-1}
+
+nav{width:min(87vw,460px);font:16px system-ui,sans-serif}
+nav>*{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:16px;padding:16px;border-bottom:1px solid #173e3633}
+nav a{color:inherit;text-decoration:none}
+nav a:hover,nav a:focus-visible{color:#854626}
+nav a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+nav svg{position:static;height:25px;width:25px;z-index:auto;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linejoin:round;stroke-linecap:round}
+b{font-weight:600;font-size:18px}
+small{display:block;font-size:13px;margin-top:3px;font-weight:400}
+em{font:12px system-ui;color:#73552e}
+@media(max-width:420px){nav>*{padding:13px 10px;gap:9px}nav a b{font-size:16px}}
+.cabinet{position:absolute;right:5vw;top:18px;padding:11px 16px;border-radius:24px;border:1px solid #173e3655;font:600 14px system-ui;color:inherit;text-decoration:none}
+.cabinet:hover,.cabinet:focus-visible{background:#173e36;color:white}
+aside{background:#173e36;color:#fcf9ef;font:15px/1.45 system-ui,sans-serif;display:flex;align-items:center;min-height:46px;padding:0 clamp(10px,3vw,44px);gap:12px}
+aside a{flex:none;color:#ffe1a2;font-size:14px;font-weight:600;text-underline-offset:4px;padding:12px 0}
+aside button{color:inherit;background:none;border:0;cursor:pointer;font:inherit;padding:0;min-height:44px;min-width:44px}
+aside button::before{content:'Ⅱ';font-weight:bold}
+aside button[aria-expanded=true]::before{content:'▶'}
+aside :focus-visible{outline:2px solid #ffe1a2;outline-offset:-2px}
+#notice{flex:1;min-width:0;overflow:hidden}
+#notice p{margin:0;padding:12px 0}
+#notice p+p{display:none}
+@keyframes crawl{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:no-preference){
+ .moving #notice{mask-image:linear-gradient(90deg,transparent,#000 8px,#000 calc(100% - 10px),transparent)}
+ .moving #notice div{display:flex;width:max-content;animation:crawl 39s linear infinite}
+ .moving #notice p{display:block;white-space:nowrap;padding-inline:10px 42px}
+ .moving #notice p::after{content:'  ✦';color:#edcb88;margin-left:42px}
+ @media(hover:hover){.moving #notice:hover div{animation-play-state:paused}}
+}
+@media(prefers-reduced-motion:reduce){aside button{display:none}}
+@media(max-width:600px){
+ aside{gap:4px;font-size:14px;padding-left:4px}
+ aside a{font-size:13px;padding-inline:6px}
+ aside:not(.moving){flex-wrap:wrap;padding:8px 14px}
+ aside:not(.moving) a{flex-basis:100%;text-align:right}
+}
 </style>
-<main><small>ГРАНКИ-КУТИ · DEV</small><h1>Село в часі</h1>
-<p>Тестова карта. Вибери період, щоб порівняти село із сьогоденням. Умовні двори можна приховати. Прогалини в даних не означають, що земля була порожньою.</p>
-<p>Зміни зберігаються лише в цьому браузері.</p><a href="map/">Відкрити карту →</a></main></html>
+</head>
+<body>
+<aside aria-label="Оголошення">
+<button hidden type="button" aria-controls="notice" aria-expanded="false" aria-label="Зупинити й прочитати оголошення"></button>
+<div id="notice"><div><p>Сайт ще в розробці й може працювати нестабільно. Будівлі та подвір’я на 3D-карті відтворено приблизно. Поки що ми детальніше опрацювали лише початок вулиці Гайової. Вітаємо будь-які пропозиції, фото й уточнення!</p></div></div>
+<a href="suggest/#letter">Написати редактору</a>
+</aside>
+<script>
+{
+ const bar=document.querySelector('aside'),toggle=bar.querySelector('button')
+ const copy=bar.querySelector('p').cloneNode(true)
+ copy.setAttribute('aria-hidden','true')
+ bar.querySelector('#notice div').append(copy)
+ const motion=matchMedia('(prefers-reduced-motion: no-preference)')
+ function updateNotice(){
+  const open=toggle.getAttribute('aria-expanded')==='true'
+  toggle.hidden=!motion.matches
+  bar.classList.toggle('moving',motion.matches&&!open)
+  toggle.setAttribute('aria-label',open?'Відновити рух рядка':'Зупинити й прочитати оголошення')
+ }
+ toggle.onclick=()=>{
+  toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'))
+  updateNotice()
+ }
+ updateNotice()
+ motion.addEventListener?.('change',updateNotice)
+}
+</script>
+<main>
+<a class="cabinet" href="map/review.html#models">Кабінет редактора</a>
+<h1><span>Вас вітають</span>Гранки-Кути</h1>
+<nav aria-label="Розділи">
+<a href="map/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 2 7v10l10 5 10-5V7zM2 7l10 5 10-5M12 12v10"/></svg><b>3D-реконструкція<small>Прогулянка селом у різні часи</small></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+<a href="maps/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17m6-14v17"/></svg><b>Карти<small>2D · Порівняти карти різних часів</small></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+<a href="dialect/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10a9 8 0 0 1-9 8H9l-6 4 1-8a9 8 0 1 1 17-4ZM8 9h8m-8 4h5"/></svg><b>Говірка<small>Аливо́ · Родинний словник за темами</small></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+<a href="people/"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/><path d="M12 8v4m-7 4v-4h14v4"/></svg><b>Люди<small>Родоводи й документи · 1374–1494</small></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+<a href="places/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><b>Місця і назви<small>Звідки взялася назва Гранки-Кути</small></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+<a href="suggest/"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/></svg><b>Надіслати пропозицію<small>Додати слово, фото, статтю або виправлення</small></b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></a>
+</nav>
+<svg viewBox="0 0 1440 330" preserveAspectRatio="none" aria-hidden="true">
+<path fill="#ddd9b6" d="M0 89Q180 0 430 96T952 77T1440 81V330H0Z"/>
+<path fill="#a4b99a" d="M0 54Q146 45 427 171T1000 120T1440 69V330H0Z"/>
+<path fill="#587e68" d="M0 156Q218 75 635 223T1440 129V330H0Z"/>
+<path fill="#214e43" d="M0 222Q411 324 830 232T1440 214V330H0Z"/>
+<path fill="#d3b675" d="M598 330Q630 296 752 281T805 238Q913 266 765 289Q687 303 680 330Z"/>
+</svg>
+</main>
+</body>
+</html>

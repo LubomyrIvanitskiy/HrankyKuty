@@ -27,7 +27,7 @@ function sample(){
  f.inside.push({a:[3,0],b:[3,6],w},{a:[6.3,0],b:[6.3,6],w:structuredClone(w)})
  return m
 }
-const key=sampleMode?'dev.house-editor.sample.v1':'dev.house-editor.demo.v1'
+const key=sampleMode?/*site*/''+'house-editor.sample.v1':/*site*/''+'house-editor.demo.v1'
 let model,original,saved,level=0,mode='pick',index=-1,hole=-1,start=null,drag=null
 let panX=0,panY=0
 let camera,three=false,az=.52,tilt=.59,zoom=1,cut=false,render,faces
@@ -96,7 +96,7 @@ function reviewMessage(msg){
  $('receipt').textContent=msg
  $('tip').textContent=msg
 }
-const modelAPI=()=>import('../map/models.js?v=dated14')
+const modelAPI=()=>import('../map/models.js?v=main1')
 const promptBox=$('reviewPrompt')
 let savingDraft=false,afterSave=false,lastSent
 function changedModel(){
@@ -119,7 +119,7 @@ function offerModel(local=false){
  if(!reviewHouse||submitting||placement)return
  afterSave=local
  const note=local?'Зміни збережено лише в цьому браузері. Редактор їх ще не бачить. ':''
- showReview('Запропонувати зміни до публікації?',note+'Версія за '+HouseTime.identity(reviewHouse).period+' рік. На розгляд надійде лише цей зріз. Зміни з’являться на DEV для всіх лише після схвалення.',
+ showReview('Запропонувати зміни до публікації?',note+(datedVersion?'Версія за '+HouseTime.identity(reviewHouse).period+' рік. На розгляд надійде лише цей зріз. ':'Редактор перевірить модель. ')+'Зміни з’являться на карті для всіх лише після схвалення.',
   'Надіслати на розгляд',local?'Залишити лише в браузері':'Назад')
 }
 function dismissReview(){
@@ -138,7 +138,7 @@ $('reviewSend').onclick=async()=>{
   const copy=structuredClone(model)
   await (await modelAPI()).sendModel(reviewHouse,original,copy)
   lastSent=JSON.stringify(copy)
-  const message='Редактор отримав модель на розгляд. Зміни з’являться на DEV для всіх після схвалення.'
+  const message='Редактор отримав модель на розгляд. Зміни з’являться на карті для всіх після схвалення.'
   reviewMessage(message)
   showReview('Надіслано на розгляд',message,null,'Готово')
  }catch(e){
@@ -152,7 +152,7 @@ $('reviewSend').onclick=async()=>{
  }
 }
 $('submitModel').onclick=()=>{
- if(!datedVersion||!reviewHouse)return
+ if(!reviewHouse)return
  if(!changedModel())return reviewMessage('Спершу внесіть зміни в модель.')
  if(lastSent===JSON.stringify(model))return reviewMessage('Цю версію вже надіслано на розгляд.')
  offerModel()
@@ -217,10 +217,10 @@ function load(data){
  datedVersion=!!data.dated
  $('reset').hidden=datedVersion||!!revision?.hasActions
  reviewHouse=embedded&&data.original.exact?data.house:null
- if(datedVersion&&reviewHouse)modelAPI().then(api=>api.lastDecision(reviewHouse)).then(msg=>{
+ if(reviewHouse)modelAPI().then(api=>api.lastDecision(reviewHouse)).then(msg=>{
   if(msg&&!lastSent)reviewMessage(msg)
  }).catch(()=>{})
- $('submitModel').hidden=!datedVersion||!reviewHouse||!!placement
+ $('submitModel').hidden=!reviewHouse||!!placement
  vertices=false;partId=faceId=0;original=data.original
  model=structuredClone(data.model||original)
  detailRanges=data.details||[]
@@ -276,7 +276,7 @@ $('save').onclick=()=>{
   if(!datedVersion&&reviewHouse&&($('life-validFrom').value==='')!==($('life-validTo').value===''))throw Error('Заповніть обидва роки або очистьте обидва поля.')
   G.validate(model)
   if(revision&&JSON.stringify(model)!==saved)return askScope()
-  if(datedVersion&&reviewHouse&&lastSent!==JSON.stringify(model)&&changedModel()){
+  if(reviewHouse&&lastSent!==JSON.stringify(model)&&changedModel()){
    if(JSON.stringify(model)===saved)return offerModel(true)
    savingDraft=true
    showReview('Зберігаємо зміни…','Записуємо копію в цьому браузері.',null,'Зачекайте')
@@ -335,7 +335,7 @@ function refresh(fit=false){
  if(model.exact){cut=false;if(mode!=='floor'&&!(three&&mode==='roof'))mode='parts'}
  $('stopPlacement').hidden=!placement
  $('save').disabled=!!placement
- $('submitModel').hidden=!datedVersion||!reviewHouse||!!placement
+ $('submitModel').hidden=!reviewHouse||!!placement
  $('drawer').disabled=!!placement
  $('meshMode').disabled=!!placement
  $('cut').disabled=!!placement

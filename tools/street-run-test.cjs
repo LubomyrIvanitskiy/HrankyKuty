@@ -9,7 +9,7 @@ const ui=()=>stick
 const listeners={},window={addEventListener(k,f){listeners[k]=f}},document={addEventListener(){}}
 let X=0,Y=0,Z=0,bearing=0,now=0,wall=false
 const performance={now:()=>now},walkSurface=()=>0,solid=(x,z)=>wall&&z>=.2&&z<=.55
-eval(part("const streetButton=ui('street')",'function solid(')+part('function moveStick(e)',"for(const type of ['pointerdown'")+part('function stepOnFoot()', 'let flightTime=')+`
+eval(part("const streetButton=ui('street')",'function solid(')+part('function moveStick(e)',"for(const type of ['pointerdown'")+part('function stepOnFoot()','// A walk plays itself')+`
 function tick(){now+=1000/60;stepOnFoot()}
 function frames(n){while(n--)tick()}
 const at=(right,up)=>({pointerId:1,clientX:52+right,clientY:52-up,preventDefault(){}})
