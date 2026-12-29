@@ -57,7 +57,7 @@ async function decode(bytes){
  return validate(data.model)
 }
 export async function watchModels(update){
- const edits=import('./approved-edits.js?v=106').catch(()=>null)
+ const edits=import('./approved-edits.js?v=108').catch(()=>null)
  const {D,db}=await connect()
  const plans=new Map(),versions=new Map()
  return D.onSnapshot(D.collection(db,'modelPublished'),snap=>{

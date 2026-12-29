@@ -247,6 +247,9 @@ globalThis.BuildingHistory=(()=>{
  // The slider uses the reported years as cutoffs. The dates of the three
  // alterations are approximate. Stage names also preserve comparison links.
  const builtins=new WeakSet()
+ // The map reads №893 from history/b893.json. Call before the first plan is used.
+ let reader
+ const useTimeProps=house=>{reader=house}
  const published=[
   [1980,'open','Фото 1980 року · веранда й відкритий ґанок до прибудови ванної. Інші фасади й кольори приблизні.'],
   [1992,'bath','За спогадами, близько 1992 року добудували ванну праворуч із вузьким вікном на схід. Ґанок ще відкритий.'],
@@ -256,7 +259,7 @@ globalThis.BuildingHistory=(()=>{
   const newer=rows[0]
   let plan
   const row={id:892,year,source,stage,approximate:year!==1980,
-   get plan(){return plan??=revise893(stage,newer?.plan)}}
+   get plan(){return plan??=reader?{...reader.plan(year),historyStage:stage}:revise893(stage,newer?.plan)}}
   builtins.add(row)
   rows.unshift(row)
   return rows
@@ -287,11 +290,10 @@ globalThis.BuildingHistory=(()=>{
      parts.push(...row.plan.parts.filter(p=>!before.has(p.historyId)))
      const next={...parent,historyStage:row.stage,parts,floors:structuredClone(parent.floors)}
      const floor=next.floors[0],target=row.plan.floors[0]
-     const start=row.stage==='bath'?3:0
-     const drop=row.stage==='bath'?1:3
-     const add=row.stage==='bath'?3:1
-     for(const field of ['points','walls'])
-      floor[field].splice(start,drop,...structuredClone(target[field].slice(start,start+add)))
+     // Take the new outline, and keep every wall that stands on the same line as before.
+     const wallAt=new Map(floor.points.map((p,i)=>[JSON.stringify([p,floor.points[(i+1)%floor.points.length]]),floor.walls[i]]))
+     floor.points=structuredClone(target.points)
+     floor.walls=target.points.map((p,i)=>wallAt.get(JSON.stringify([p,target.points[(i+1)%target.points.length]]))||structuredClone(target.walls[i]))
      HouseGeometry.validate(next)
      return result=next
     }catch{
@@ -352,5 +354,5 @@ globalThis.BuildingHistory=(()=>{
   return names.has('Вікно під ґанком')&&names.has('Мурування веранди')&&
    names.has('Веранда · ромбові фрамуги')&&!names.has('Ванна · північна прибудова')
  }
- return {index,validYear,published,house893,oldVerandaDraft}
+ return {index,validYear,published,house893,oldVerandaDraft,useTimeProps}
 })()

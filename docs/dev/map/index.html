@@ -17,14 +17,15 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#shotDialog,#cameraPick,#routeMap,#sceneTools,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#runStreet,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
+#legacy,body>:not(#shotDialog,#cameraPick,#routeMap,#miniOpen,#journey,#modeSwitch,#sceneTools,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
 body:not(.ready) #timeline,#timeline [hidden]{display:none}
-#mapCompass{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border-radius:20px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 2px 7px #071b2638;pointer-events:none;font:600 12px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap}
-#mapCompass svg{width:27px;height:27px}
-#timeline:has(#climate:not([hidden])) #mapCompass{display:none}
+#timeline #mapCompass{width:50px;height:50px}
+:is(#mapCompass,#rideCompass)[aria-pressed=true] circle:first-child{fill:#2c7d6d;stroke:#97efdc}
+#mapCompass svg{width:28px;height:28px}
+#timeline:has(#period:not([hidden])) #mapCompass{align-self:flex-end;width:36px;height:46px;margin:4px 0}
 #timeline button{display:grid;place-items:center;width:46px;height:46px;flex:none;border:0;background:none;color:inherit;border-radius:50%;cursor:pointer;padding:0}
 #timeline button:disabled{opacity:.35}
 #timeline button:active{background:#ffffff22}
@@ -65,8 +66,23 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #timeline #clockBtn{color:#ffe3a1;width:50px;height:50px}
 #timeline #clockBtn[aria-expanded=true]{color:#97efdc}
 #timeline :focus-visible{outline:2px solid #97efdc}
-#timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;margin-bottom:17px}
-#period{width:min(420px,100vw - 84px);padding:3px 7px 5px 0}
+#timeline:has(#period:not([hidden])) #clockBtn{align-self:flex-end;width:46px;margin:2px 0}
+#period{width:min(420px,100vw - 108px)}
+/* Behind the dots there is only the blend with today. */
+#timeMore{margin-left:-82px;border-bottom:1px solid #ffffff30}
+#timeline #timeMore>:not(#compareRow){display:none!important}
+#timeline:has(#compareRow[hidden]) :is(#timeMore,#moreTime){display:none}
+#timeline #timeMore #compareRow:not([hidden]){display:flex;align-items:center;gap:12px;height:46px;margin:0 20px;padding:0;border:0}
+#timeMore #compareRow span{flex:none;gap:8px;font-size:14px}
+#timeMore #presentShare{min-width:4ch;text-align:right}
+#timeMore #compareRow input{flex:1;min-width:0}
+#period #timeRow{height:54px}
+#timeline #timeRow button{width:36px;height:46px}
+#timeline #moreTime{font:700 20px/1 system-ui}
+#timeline #moreTime[aria-expanded=true]{color:#97efdc}
+#timeScale{flex:1;min-width:0;display:block;text-align:center}
+#period #timeScale output{display:block;font-size:14px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#period #timeScale input{width:100%;height:26px;margin:0}
 #familyDialog .familyFrame [hidden]{display:none!important}
 #familyDialog .familyFrame img{display:block;width:100%;border-radius:10px;margin:10px auto}
 #familyDialog .familyFrame .photoChoice{display:flex;gap:10px;align-items:flex-start;line-height:1.4;padding:12px;border-radius:12px;background:#e4efe8;margin-top:12px}
@@ -86,7 +102,7 @@ body.onFoot #houseTools:has(#houseCard[open]){display:block!important}
 #cameraSummary,#cameraLive{white-space:pre-line;font-variant-numeric:tabular-nums;display:block}
 #houseCard #setCamera{color:#125548;border-color:#508073}
 #cameraForm [hidden],#cameraPick[hidden]{display:none!important}
-body.aiming :is(#home,#timeline,#motorStart,#wagonStart,#sceneTools,#readStone,#churchWalk,#houseStatus,#miniOpen){display:none!important}
+body.aiming :is(#modeSwitch,#home,#timeline,#motorStart,#wagonStart,#sceneTools,#readStone,#churchWalk,#houseStatus,#miniOpen){display:none!important}
 #cameraPick{position:fixed;inset:0;pointer-events:none;z-index:15;font:600 14px/1.4 system-ui;color:white;text-align:center}
 .aimMark{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #102935,0 1px 8px #10293588;display:grid;place-items:center}
 .aimMark:after{content:"";width:5px;height:5px;background:#99f5d9;border-radius:50%;box-shadow:0 0 0 1px #102935}
@@ -124,13 +140,12 @@ body.aiming :is(#home,#timeline,#motorStart,#wagonStart,#sceneTools,#readStone,#
 #compareRow #presentShare{flex:none}
 #compareRow input{touch-action:none;user-select:none;-webkit-user-select:none;width:100%;accent-color:#ffdf98;margin:0}
 #period input::-webkit-slider-thumb{transform:scale(1.3)}
-#runStreet{-webkit-touch-callout:none;display:none;right:max(20px,env(safe-area-inset-right));bottom:calc(158px + env(safe-area-inset-bottom));border-radius:26px;padding:0 19px;height:50px;z-index:3;cursor:pointer;font:600 16px system-ui}
-body.onFoot:not(.driving):not(:has(#period:not([hidden]))) #runStreet{display:flex;gap:7px;align-items:center}
-#runStreet[aria-pressed=true]{background:#9df1dc;color:#102935;border-color:#ddfff8}
-#street,#joystick,#runStreet{position:absolute;touch-action:none;color:#fff;background:#102935dc;box-shadow:0 3px 14px #12231445;border:1px solid #ffffff60}
-#street{right:16px;top:max(16px,env(safe-area-inset-top));border-radius:24px;padding:11px 18px;font:600 16px system-ui;cursor:pointer}
+#street,#joystick{position:absolute;touch-action:none;color:#fff;background:#102935dc;box-shadow:0 3px 14px #12231445;border:1px solid #ffffff60}
+#street{right:16px;top:max(16px,env(safe-area-inset-top));border-radius:50%;width:44px;height:44px;padding:0;display:grid;place-items:center;cursor:pointer}
+#street[hidden],#street[aria-pressed=false] .toSky,#street[aria-pressed=true] .toStreet{display:none}
 body:not(.ready) #street,body:has(#period:not([hidden])) #joystick{display:none!important}
-#joystick{bottom:calc(105px + env(safe-area-inset-bottom));left:20px;width:104px;height:104px;border-radius:50%;background:#12243468;cursor:grab}
+#joystick.running{background:#1b5a50a8;border-color:#9df1dc}
+#joystick{bottom:calc(105px + env(safe-area-inset-bottom));right:max(24px,env(safe-area-inset-right));width:104px;height:104px;border-radius:50%;background:#12243468;cursor:grab}
 #joystick i{display:block;margin:32px;width:40px;height:40px;background:#9df1dcd9;border-radius:50%;box-shadow:0 1px 6px #08262455}
 #home a{color:inherit;text-decoration:none;padding:12px}#home a+a{border-left:1px solid #ffffff55}#home{display:flex;position:absolute;z-index:4;left:14px;top:max(16px,env(safe-area-inset-top));padding:0;background:#102935dc;border-radius:24px;color:white;text-decoration:none;font:600 15px system-ui}
 body h1,body.explore h1{font:500 17px system-ui;opacity:1;visibility:visible;align-content:center;gap:16px;transition:none}
@@ -190,6 +205,9 @@ async function download(file,size,optional=false){
   return data.buffer
  }finally{clearTimeout(timer)}
 }
+// Every object of the village with its years. Everything in the scene is asked from it.
+bundles['history/world.json']=fetch('history/world.json?v=2').then(r=>{if(!r.ok)throw Error('world.json '+r.status);return r.json()})
+bundles['history/world.json'].catch(mapFailed)
 for(const [file,size] of Object.entries(coreFiles)){
  bundles[file]=download(file,size)
  bundles[file].catch(mapFailed)
@@ -202,25 +220,31 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=park1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=3"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=13"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=1"></script><script type="module" src="photo-request.js?v=6"></script><script defer src="family.js?v=family30"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=time11"></script><link rel="stylesheet" href="houses.css?v=eraedit1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
-#motorStart{position:absolute;right:111px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=ride1"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=time6"></script><script defer src="world-time.js?v=4"></script><script defer onerror="mapFailed()" src="world.js?v=2"></script><script defer onerror="mapFailed()" src="walks.js?v=1"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=6"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="photo-request.js?v=7"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=1"></script><script defer src="kuty-homes.js?v=106"></script><script defer onerror="mapFailed()" src="map.js?v=ride1-rows1"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+#motorStart{position:absolute;right:68px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
 #drivePanel button{pointer-events:auto;min-width:44px;padding:0 14px}
 #drivePanel button:is(.pressed,.chosen,[aria-pressed=true],:active){background:#a2f4d8;color:#103437;border-color:#e2fff6}
 #drivePanel .rideTop,.rideStatus,#pilotSpeed,.rideLeft,.rideRight{display:flex;position:absolute;gap:7px;align-items:center}
-#drivePanel .rideTop{top:max(12px,env(safe-area-inset-top));left:12px;right:12px}
-#drivePanel #resetCar{padding:0}
-#drivePanel #carCamera{position:absolute;top:calc(max(12px,env(safe-area-inset-top)) + var(--miniSize) + 7px);right:var(--miniRight);padding:0}
+#drivePanel .rideTop{top:var(--barTop);left:calc(var(--barLeft) + 50px)}
+#drivePanel .rideTop button{padding:0;width:44px;height:44px;display:grid;place-items:center}
+#cruise[data-gait] .pilot,#cruise:not([data-gait]) .gait,#carExit{display:none!important}
+#cruise[data-gait='0'] path:nth-child(n+2),#cruise[data-gait='1'] path:nth-child(3){opacity:.3}
+#drivePanel #carCamera{position:absolute;top:var(--barTop);right:calc(var(--barRight) + 118px);width:44px;height:44px;padding:0}
+#drivePanel #carCamera[aria-pressed=true]{background:#102935e8;color:#fff;border-color:#ffffff59}
+#drivePanel #rideCompass{position:absolute;top:var(--barTop);right:calc(var(--barRight) + 68px);padding:0;width:44px;height:44px}
+#rideCompass svg{width:28px;height:28px}
 #carCamera[aria-busy=true] svg{display:none}
 #carCamera[aria-busy=true]::before{content:"…";font-size:22px}
-@media(max-height:305px){#drivePanel #carCamera{right:calc(var(--miniRight) + var(--miniSize) + 8px);top:65px}}
-#drivePanel{--miniSize:clamp(102px,31vmin,170px);--miniRight:max(12px,env(safe-area-inset-right))}
+body{--barTop:max(16px,env(safe-area-inset-top));--barLeft:max(14px,env(safe-area-inset-left));--barRight:max(14px,env(safe-area-inset-right));--miniSize:clamp(102px,31vmin,170px);--miniRight:var(--barRight);--miniTop:calc(max(16px,env(safe-area-inset-top)) + 54px)}
+body:has(#readStone:not([hidden])){--miniTop:calc(max(16px,env(safe-area-inset-top)) + 112px)}
 #driveMini{position:absolute;top:max(12px,env(safe-area-inset-top));right:var(--miniRight);width:var(--miniSize);height:var(--miniSize);box-sizing:border-box;border:2px solid #d5ede7cb;border-radius:18px;background:#203f39;box-shadow:0 3px 12px #08191d66;pointer-events:none}
-#drivePanel .rideStatus{top:calc(max(12px,env(safe-area-inset-top)) + 51px);left:12px;padding:0 12px;font-size:12px;min-height:37px;gap:5px;max-width:calc(100% - var(--miniSize) - var(--miniRight) - 50px);white-space:nowrap}
+#drivePanel .rideStatus{top:calc(var(--barTop) + 54px);left:var(--barLeft);padding:0 12px;font-size:12px;min-height:37px;gap:5px;max-width:calc(100% - var(--miniSize) - var(--miniRight) - 40px);white-space:nowrap}
 #driveInfo{border-left:1px solid #fff5;margin-left:5px;padding-left:10px;overflow:hidden;text-overflow:ellipsis}
 #limitCar{font:700 20px system-ui;font-variant-numeric:tabular-nums;color:#a2f4d8}
-#pilotSpeed{top:calc(max(12px,env(safe-area-inset-top)) + 95px);left:12px}
+#pilotSpeed{top:calc(var(--barTop) + 99px);left:var(--barLeft)}
+#pilotTarget{min-width:30px;text-align:center;font:700 18px system-ui;color:#a2f4d8;text-shadow:0 1px 4px #000}
 #pilotSpeed[hidden]{display:none}
 #pilotSpeed button{font-size:21px;padding:0}
 .rideLeft,.rideRight{bottom:calc(31px + env(safe-area-inset-bottom))}
@@ -232,29 +256,47 @@ for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event
 #drivePanel #gasCar{height:clamp(80px,13vh,110px);color:#adffde;border-color:#99f1d0;background:#135542dc}
 #drivePanel #stopCar{color:#ffd8bd;font-size:13px}
 #drivePanel [data-action].pressed,#drivePanel #gasCar.pressed,#drivePanel #stopCar.pressed,#drivePanel #handCar.pressed{background:#98f1d3;color:#103437}
-@media(max-width:385px){#motorStart{top:70px;right:16px}#drivePanel button{padding:0 10px}}
-@media(max-width:410px){#drivePanel .rideTop button{padding:0 7px;font-size:13px}#drivePanel .rideTop{gap:4px}}
-@media(max-width:354px){#drivePanel{--miniSize:90px}#drivePanel .rideTop button{padding:0 4px;font-size:12px}}
-@media(max-height:500px){.rideLeft,.rideRight{bottom:18px}#drivePanel{--miniSize:clamp(78px,26vh,130px)}}
-@media(max-height:500px) and (min-width:560px){#pilotSpeed{top:max(12px,env(safe-area-inset-top));left:270px}#drivePanel .rideStatus{max-width:310px}}
-#sceneTools{position:absolute;z-index:3;right:163px;top:max(16px,env(safe-area-inset-top));width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid #fff5;background:#102935e8;color:#fff;box-shadow:0 2px 10px #08191d35;cursor:pointer}
-@media(max-width:450px){#sceneTools{right:111px;top:calc(max(16px,env(safe-area-inset-top)) + 52px)}}
-@media(max-width:385px){#sceneTools{right:68px}#motorStart{top:calc(max(16px,env(safe-area-inset-top)) + 52px)}}
-body:has(#readStone:not([hidden])) #sceneTools,body:not(.ready) #sceneTools,body:is(.driving,.editing,.picking) #sceneTools,body:has(#period:not([hidden])) #sceneTools{display:none}
-#drivePanel #miniOpen{position:absolute;right:var(--miniRight);top:max(12px,env(safe-area-inset-top));height:var(--miniSize);width:var(--miniSize);padding:0;border:0;background:none;border-radius:18px;cursor:zoom-in}
+@media(max-width:385px){#drivePanel button{padding:0 10px}}
+@media(max-width:410px){#drivePanel .rideStatus{gap:3px}}
+@media(max-width:354px){body{--miniSize:90px}#drivePanel .rideTop{left:calc(var(--barLeft) + 46px);gap:2px}#drivePanel #carCamera{right:calc(var(--barRight) + 110px)}#drivePanel #rideCompass{right:calc(var(--barRight) + 65px)}}
+@media(max-height:500px){.rideLeft,.rideRight{bottom:18px}body{--miniSize:clamp(78px,26vh,130px)}}
+@media(max-height:500px) and (min-width:560px){#pilotSpeed{top:var(--barTop);left:calc(var(--barLeft) + 166px)}#drivePanel .rideStatus{max-width:310px}}
+#sceneTools{position:absolute;z-index:8;left:calc(var(--barLeft) + 86px);top:var(--barTop);width:44px;height:44px;display:grid;place-items:center;border-radius:50%;border:1px solid #fff5;background:#102935e8;color:#fff;box-shadow:0 2px 10px #08191d35;cursor:pointer}
+body:not(.ready) #sceneTools,body:is(.editing,.picking) #sceneTools,body:has(#period:not([hidden])) #sceneTools{display:none}
+body.driving:not(.pip) #drivePanel .rideStatus{max-width:calc(100% - 28px)}
+#miniOpen[hidden],body:not(.ready) #miniOpen,body:is(.picking,.editing) #miniOpen{display:none}
+#miniOpen{position:absolute;z-index:8;right:var(--miniRight);top:var(--miniTop);height:var(--miniSize);width:var(--miniSize);padding:0;border:0;background:none;border-radius:18px;cursor:zoom-in}
 #miniOpen #driveMini{inset:0}
-#wagonStart{position:absolute;top:max(16px,env(safe-area-inset-top));right:111px;width:44px;padding:0;z-index:3;color:#ffda98}
+#wagonStart{position:absolute;top:max(16px,env(safe-area-inset-top));right:172px;width:44px;padding:0;z-index:3;color:#ffda98}
 #wagonStart[hidden],body:not(.ready) #wagonStart,body:is(.driving,.editing,.picking) #wagonStart,body:has(#period:not([hidden])) #wagonStart{display:none}
-body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
-@media(min-width:521px){body:has(#wagonStart:not([hidden])) #sceneTools{right:215px}}
-@media(max-width:520px){
- body:has(#wagonStart:not([hidden])) #sceneTools{right:120px;top:calc(max(16px,env(safe-area-inset-top)) + 52px)}
- #wagonStart{right:68px;top:calc(max(16px,env(safe-area-inset-top)) + 52px)}
- body:has(#wagonStart:not([hidden])) #motorStart{right:16px;top:calc(max(16px,env(safe-area-inset-top)) + 52px)}
-}
+body:has(#motorStart[hidden]) #wagonStart{right:68px}
+/* One button for the way of moving. The three old buttons stay in the page for their logic only. */
+#street,#motorStart,#wagonStart,#drivePanel #carExit{display:none!important}
+#modeSwitch{position:absolute;z-index:12;right:var(--barRight);top:var(--barTop);touch-action:manipulation}
+body:not(.ready) #modeSwitch,body:is(.picking,.editing) #modeSwitch{display:none}
+#modeSwitch button{display:flex;align-items:center;color:#fff;cursor:pointer;font:600 15px system-ui}
+#modeNow{height:44px;width:62px;justify-content:center;gap:5px;padding:0;border-radius:24px;border:1px solid #ffffff60;background:#102935e8;box-shadow:0 2px 10px #08191d35}
+#modeNow:after{content:'';width:6px;height:6px;margin-top:-3px;border:solid #b9d3d2;border-width:0 2px 2px 0;transform:rotate(45deg)}
+#modeNow[aria-expanded=true]:after{transform:rotate(225deg);margin-top:4px}
+#modeMenu,#walkMenu{position:absolute;right:0;top:51px;padding:5px;border-radius:20px;background:#102935f7;border:1px solid #ffffff50;box-shadow:0 8px 26px #04141b66}
+#modeMenu button,#walkMenu button{gap:12px;width:100%;min-width:134px;height:48px;padding:0 14px;border:0;border-radius:15px;background:none}
+#modeMenu button[hidden],#modeMenu[hidden],#walkMenu[hidden]{display:none}
+#walkMenu button{white-space:nowrap}
+#journey{position:absolute;z-index:12;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:6px;width:min(420px,calc(100vw - 28px));box-sizing:border-box;padding:6px;border-radius:28px;background:#102935e8;color:#fff;overflow:hidden;font:16px/1.25 system-ui;box-shadow:0 2px 14px #08191d50}
+#journey[hidden]{display:none}
+#journey button{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;background:none;color:#fff;cursor:pointer}
+#journey p{flex:1;min-width:0;margin:0;text-align:center}
+#journey b{display:block;color:#9df1dc;font-size:18px}
+#journey span{display:block;min-height:1.25em}
+#journeyBar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#9df1dc;transform-origin:0 0;transform:scaleX(0)}
+body.journey :is(#modeSwitch,#period,#timeline){display:none!important}
+#modeMenu svg{flex:none;width:26px}
+#modeMenu button[aria-checked=true]{background:#9df1dc;color:#102935}
+#modeSwitch :focus-visible{outline:2px solid #97efdc;outline-offset:1px}
+/* One line of icons on top. The camera stays on the left, far from the mode button. */
+body.driving #sceneTools{left:var(--barLeft)}
 #sceneTools{overflow:visible}
 #sceneTools button{display:grid;place-items:center;width:44px;height:44px;cursor:pointer;color:white;border-radius:50%;border:1px solid #fff5;background:#102935ed;padding:0}
-#sceneTools #mapOpen{position:absolute;right:51px;top:0}
 #sceneTools #snapCamera{color:#a4f5dd;background:transparent;border:none}
 #shotDialog{margin:auto;box-sizing:border-box;width:min(94vw,640px);max-width:96vw;max-height:94dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px;border:1px solid #ffffff40;border-radius:22px;background:#102935;color:#fff;font:600 15px/1.4 system-ui;text-align:center}
 #shotDialog::backdrop{background:#06191fd6}
@@ -318,8 +360,8 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
   <img src="landscape.jpg" alt="" fetchpriority="low" draggable="false">
 </picture>
 <canvas id="precipitation" hidden></canvas><canvas id="view" tabindex="0" aria-label="Інтерактивна 3D-карта Гранок-Кутів"></canvas>
-<nav id="home"><a href="../">‹ DEV</a><a href="reconstruct.html">Редактор</a></nav><h1 role="status"><span id="stage">Завантажуємо карту…</span><progress id="meter" max="1" value="0"></progress></h1><small>© OpenStreetMap contributors</small>
-<div id="sceneTools"><button id="mapOpen" type="button" aria-label="Відкрити карту села" aria-haspopup="dialog" title="Карта села (M)"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z M9 3v16m6-14v16"/></svg></button><button id="snapCamera" aria-label="Зробити фото" title="Зробити фото" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h4l2-3h6l2 3h4a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 19V8A1.5 1.5 0 0 1 3 6.5Z"/><circle cx="12" cy="13" r="4.4"/></svg></button></div>
+<nav id="home"><a href="/" aria-label="На головну сторінку сайту">‹ DEV</a></nav><h1 role="status"><span id="stage">Завантажуємо карту…</span><progress id="meter" max="1" value="0"></progress></h1><small>© OpenStreetMap contributors</small>
+<div id="sceneTools"><button id="snapCamera" aria-label="Зробити фото" title="Зробити фото" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h4l2-3h6l2 3h4a1.5 1.5 0 0 1 1.5 1.5v11a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 19V8A1.5 1.5 0 0 1 3 6.5Z"/><circle cx="12" cy="13" r="4.4"/></svg></button></div>
 <dialog id="shotDialog" aria-labelledby="shotTitle">
  <header><strong id="shotTitle"></strong><button id="shotGallery">Галерея</button><button id="shotClose" aria-label="Закрити">✕</button></header>
  <section id="shotPreview">
@@ -345,30 +387,32 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
  <div id="routeButtons"></div>
  <div id="routeHint" role="status"></div>
 </dialog>
+<button id="miniOpen" type="button" hidden aria-label="Розгорнути карту села" aria-haspopup="dialog"><canvas id="driveMini" width="300" height="300" role="img" aria-label="Карта села. Північ угорі, стрілка показує напрямок погляду"></canvas></button>
+<div id="modeSwitch"><button type="button" id="modeNow" aria-haspopup="menu" aria-expanded="false" aria-controls="modeMenu"></button><div id="modeMenu" role="menu" aria-label="Як дивитися" hidden><button type="button" role="menuitemradio" aria-checked="false" data-mode="sky"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11V2M8.5 5.5L12 2l3.5 3.5M7 12l-4.5 3 9.5 6 9.5-6L17 12"/></svg><span>Згори</span></button><button type="button" role="menuitemradio" aria-checked="false" data-mode="foot"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="3.7" r="1.9"/><path d="M12.5 8.5l-1 6 3.5 3 1 5M11.5 14.5L10 18l-3 4.5M12.5 8.5L8.5 10 7 13.5M12.5 8.5l2.5 3.5 3.5 1"/></svg><span>Пішки</span></button><button type="button" role="menuitemradio" aria-checked="false" data-mode="car"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17v-5l2-2 2-5h10l2 5 2 2v5zM5 10h14M6 13.5h2m8 0h2M5 17v2m14-2v2"/></svg><span>Авто</span></button><button type="button" role="menuitemradio" aria-checked="false" data-mode="wagon"><svg viewBox="0 0 36 28" width="32" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 10h13l-2 7H4zM13 16l7-1m2-4 4-1 2-7 1 2 5 4-1 3-4-2-2 6h-7l-2-4 1-1zM20 15l-2 8m5-7 1 6m3-6 3 7m-11-12-3-2"/><circle cx="6" cy="20" r="3"/><circle cx="13" cy="20" r="2.5"/></svg><span>Віз</span></button><button type="button" role="menuitem" id="walksOpen" aria-haspopup="menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8a4 4 0 0 0 0-8H9a3 3 0 0 1 0-6h8"/></svg><span>Прогулянки</span></button></div><div id="walkMenu" role="menu" aria-label="Прогулянки" hidden></div></div>
+<section id="journey" aria-label="Прогулянка" hidden><button type="button" id="journeyPlay" aria-label="Пауза"></button><p aria-live="polite"><b id="journeyYear"></b><span id="journeyText"></span></p><button type="button" id="journeyEnd" aria-label="Завершити прогулянку"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><i id="journeyBar"></i></section>
 <button id="wagonStart" hidden title="Віз із кіньми" aria-label="Віз із кіньми"><svg viewBox="0 0 36 28" width="32" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 10h13l-2 7H4zM13 16l7-1m2-4 4-1 2-7 1 2 5 4-1 3-4-2-2 6h-7l-2-4 1-1zM20 15l-2 8m5-7 1 6m3-6 3 7m-11-12-3-2"/><circle cx="6" cy="20" r="3"/><circle cx="13" cy="20" r="2.5"/></svg></button>
 <button id="motorStart" title="Авто" aria-label="Авто"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17v-5l2-2 2-5h10l2 5 2 2v5zM5 10h14M6 13.5h2m8 0h2M5 17v2m14-2v2"/></svg></button>
 <section id="drivePanel" aria-label="Керування авто" hidden>
-<button id="carCamera" type="button" aria-label="Камера позаду (C)" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6.5h4L9 4h6l2 2.5h4a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7.5a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button>
-<button id="miniOpen" type="button" aria-label="Розгорнути карту села" aria-haspopup="dialog"><canvas id="driveMini" width="300" height="300" role="img" aria-label="Карта села. Північ угорі, стрілка показує напрямок авто"></canvas></button>
-<div class="rideTop"><button id="carExit">Вийти</button><button id="cruise" aria-pressed="false">Автопілот</button>
+<button id="carCamera" type="button" aria-label="Вид ззаду (C)" aria-pressed="false"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"/><circle cx="12" cy="12" r="2.8"/></svg></button>
+<button type="button" id="rideCompass" aria-label="Мала карта" aria-pressed="false" aria-controls="miniOpen">
+<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#10252f" stroke="#b6cece"/>
+<path d="M1 16h3m24 0h3M16 1v3m0 24v3" stroke="#b6cece" stroke-width="1.5"/>
+<g class="northNeedle"><path fill="#ff675b" d="M16 2l5 14H11Z"/><path fill="#edf5ef" d="M16 30l5-14H11Z"/><circle cx="16" cy="16" r="2" fill="#12333d"/></g></svg>
+</button>
+<div class="rideTop"><button id="carExit">Вийти</button><button id="cruise" aria-label="Автопілот" aria-pressed="false"><svg class="pilot" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 18a9 9 0 1 1 15.6 0M12 13.5l4-4.5M5.5 13.5h1M17.5 13.5h1M12 6.5v1"/><circle cx="12" cy="13.5" r="1.5"/></svg><svg class="gait" viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6l5 6-5 6"/><path d="M10 6l5 6-5 6"/><path d="M16 6l5 6-5 6"/></svg></button>
 <button id="resetCar" aria-label="Повернути авто на дорогу" title="Повернути на дорогу"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5v6h6M4 11a8 8 0 1 1 2 7"/></svg></button></div>
 <div class="rideStatus"><b id="limitCar">0</b> км/год <span id="driveInfo"></span></div>
-<div id="pilotSpeed" hidden><button id="slowCar" aria-label="Повільніше">−</button><button id="fastCar" aria-label="Швидше">+</button></div>
+<div id="pilotSpeed" hidden><button id="slowCar" aria-label="Повільніше">−</button><b id="pilotTarget"></b><button id="fastCar" aria-label="Швидше">+</button></div>
 <div class="rideLeft"><button id="leftCar" data-action="left" aria-label="Ліворуч">‹</button><button id="rightCar" data-action="right" aria-label="Праворуч">›</button></div>
 <div class="rideRight"><button data-action="hand" id="handCar">Ручник</button><button data-action="stop" aria-label="Гальмо і задній хід" id="stopCar">Гальмо<br>↓ R</button><button data-action="gas" id="gasCar">Газ</button></div>
 </section>
-<button id="street" aria-pressed="false">Пішки</button><button id="runStreet" type="button" aria-pressed="false" title="Утримуйте кнопку або Shift, щоб бігти"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="2"/><path d="M5 10l3-3 5 1 3 4h5M13 8l-3 6 5 2 2 6M10 14l-3 5H2"/></svg>Біг</button><div id="joystick" hidden><i></i></div>
+<button id="street" type="button" aria-pressed="false" aria-label="Пішки" title="Пішки"><svg class="toStreet" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="3.7" r="1.9"/><path d="M12.5 8.5l-1 6 3.5 3 1 5M11.5 14.5L10 18l-3 4.5M12.5 8.5L8.5 10 7 13.5M12.5 8.5l2.5 3.5 3.5 1"/></svg><svg class="toSky" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11V2M8.5 5.5L12 2l3.5 3.5M7 12l-4.5 3 9.5 6 9.5-6L17 12"/></svg></button><div id="joystick" hidden><i></i></div>
 <button id="readStone" hidden>Прочитати напис</button>
 <dialog id="stoneDialog" aria-label="Напис на хресті"><strong tabindex="-1" autofocus>Напис на хресті · 1848</strong>
 <canvas id="stoneText" width="112" height="312" aria-label="Обриси дванадцяти рядків напису"></canvas>
 <p>На пам’ять про скасування панщини за цісаря Фердинанда. Обриси літер відтворено з відеокадру.</p>
 <button id="closeStone">Закрити</button></dialog>
 <div id="timeline">
-<div id="mapCompass" role="img" aria-label="Компас">
-<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#10252f" stroke="#b6cece"/>
-<path d="M1 16h3m24 0h3M16 1v3m0 24v3" stroke="#b6cece" stroke-width="1.5"/>
-<g id="northNeedle"><path fill="#ff675b" d="M16 2l5 14H11Z"/><path fill="#edf5ef" d="M16 30l5-14H11Z"/><circle cx="16" cy="16" r="2" fill="#12333d"/></g></svg>
-<span id="viewDirection"></span></div>
 <button id="sunBtn" aria-label="Пора року, час доби й погода" aria-expanded="false" aria-controls="climate">
 <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg>
 </button>
@@ -384,20 +428,28 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <div role="group" aria-label="Погода" id="weather"><button data-weather="0"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Ясно</button><button data-weather="1"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18a4.5 4.5 0 0 1-.5-9 6.5 6.5 0 0 1 12.5 1 4 4 0 0 1 0 8Z"/></svg>Хмарно</button><button data-weather="2"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h14M6 10h15M2 14h14M7 18h13"/></svg>Туман</button><button data-weather="3"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 3.6 3.6 0 0 1 1 7H5m3 3-1 3m6-3-1 4m6-4-1 3"/></svg>Дощ</button><button data-weather="4"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-.4L7 6m10 12-1-3.6 4-.4M4 14l4 .4L7 18M17 6l-1 3.6 4 .4"/></svg>Сніг</button></div>
 </section>
 <button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
+<button type="button" id="mapCompass" aria-label="Мала карта" aria-pressed="false" aria-controls="miniOpen">
+<svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#10252f" stroke="#b6cece"/>
+<path d="M1 16h3m24 0h3M16 1v3m0 24v3" stroke="#b6cece" stroke-width="1.5"/>
+<g class="northNeedle"><path fill="#ff675b" d="M16 2l5 14H11Z"/><path fill="#edf5ef" d="M16 30l5-14H11Z"/><circle cx="16" cy="16" r="2" fill="#12333d"/></g></svg>
+<span id="viewDirection" hidden></span></button>
 <dialog id="timeEvidence" aria-labelledby="timeHeading"><form method="dialog"><button aria-label="Закрити">×</button></form><h3 id="timeHeading"></h3><article id="timeBody"></article></dialog>
 <div id="period" hidden>
+<section id="timeMore" hidden>
 <div id="timeOptions"><button type="button" id="allDates" aria-pressed="false">Усі дати</button>
-<button type="button" id="contextYards" aria-pressed="true" hidden>Контекст</button><button type="button" id="timeSources" hidden>Джерела</button></div>
+<button type="button" id="timeSources" hidden>Джерела</button></div>
 <p id="timeNote" hidden></p>
 <button hidden id="constructionPhotos">Фото будівництва ↗</button>
 <section id="compareRow" hidden>
-<span>Прозорість минулого <output id="presentShare" for="presentMix"></output></span>
+<span>Прозорість <output id="presentShare" for="presentMix"></output></span>
 <input id="presentMix" type="range" min="0" max="100" step="1" value="0" aria-label="Прозорість минулого">
 </section>
-<div><button id="earlier" aria-label="Попередній період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M13 4L7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
-<output id="stamp" for="scrub"></output>
-<button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button></div>
-<input id="scrub" type="range" min="0" step="1" aria-label="Період на карті">
+</section>
+<div id="timeRow"><button id="earlier" aria-label="Попередній період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M13 4L7 10l6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<label id="timeScale"><output id="stamp" for="scrub"></output>
+<input id="scrub" type="range" min="0" step="1" aria-label="Період на карті"></label>
+<button id="later" aria-label="Наступний період"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+<button type="button" id="moreTime" aria-label="Більше про час" aria-expanded="false" aria-controls="timeMore">⋯</button></div>
 </div></div>
 <div id="cameraPick" hidden>
 <div class="aimGrid" aria-hidden="true"></div><div class="aimMark" aria-hidden="true"></div>
@@ -406,8 +458,14 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 </div>
 <div id="houseTools">
 <dialog id="houseCard" aria-labelledby="cardName">
-<header><div><small>ГРАНКИ-КУТИ · МОЯ ЗБІРКА</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
+<header><div><small>Гранки-Кути</small><h3 id="cardName"></h3></div><button id="closeCard" aria-label="Закрити">✕</button></header>
 <main>
+<div id="modelTop"><button type="button" id="cardModel" class="mint">Редагувати в 3D</button>
+<h4>Фото для реконструкції</h4><p>Старі знімки самої хати, за якими її відтворюють на карті.</p>
+<button type="button" id="addPhoto">＋ Додати фото хати</button></div>
+<div id="churchAlbum" hidden></div><div id="publishedFamily"></div><div id="family"></div>
+<div id="memories"><div id="cardList"></div><div id="modelOffer"></div></div>
+<button type="button" id="addEntry" >Додати спогад, аудіо чи документ</button>
 <details id="photoPlace"><summary>＋ Фото для реконструкції</summary>
 <form id="photoForm" class="datedForm">
 <span>1 з 2 · Фото й опис</span><strong id="photoAnchor"></strong>
@@ -426,23 +484,17 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 <small>Далі ви перевірите фото й виберете, хто його побачить. Чернетка залишиться в цьому браузері.</small>
 <button class="mint" id="keepPhoto">Далі · Перевірити фото</button>
 <p id="photoResult" role="status"></p></form></details>
-<div id="versionPanel"></div>
-<div id="churchAlbum" hidden></div><div id="publishedFamily"></div><div id="family"></div>
-<div id="memories"><h4>Спогади й документи</h4>
-<details><summary>＋ Додати спогад чи документ</summary><form id="cardForm">
+<details id="notePlace"><summary>＋ Додати спогад чи документ</summary><form id="cardForm">
 <div class="actions"><select id="cardKind" aria-label="Тип запису"><option>Нотатка</option><option>Історія</option><option>Фото</option><option>Документ</option><option>Аудіо</option></select><input id="cardDate" aria-label="Дата або рік" placeholder="Рік або дата" maxlength="40"></div>
 <input type="url" id="sourceURL" aria-label="Посилання на джерело" placeholder="Посилання на джерело (за бажанням)" maxlength="1500"><textarea id="cardText" rows="3" placeholder="Що пам’ятаєте про життя в цій хаті?" maxlength="6000"></textarea>
 <label>Фото, аудіо або документи<input type="file" id="cardFiles" multiple accept="image/*,audio/*,.pdf,.doc,.docx,.txt,.odt"></label>
 <button class="mint" id="cardSave">Зберегти у себе</button>
-</form></details>
-<small>Ваші чернетки зберігаються в цьому браузері. Надіслані записи стають публічними лише після схвалення редактором.</small>
-<div id="modelOffer" style="margin:10px 0"></div><p id="cardStatus" role="status"></p>
-<div id="cardList"></div></div>
-<details id="building"><summary>Будівля й розташування</summary><canvas id="cardMap" width="720" height="280" aria-label="Розташування серед сусідніх будівель"></canvas><p id="cardStats"></p><div class="actions"><button class="mint" id="cardModel">Редагувати хату</button></div><div id="cardPast"></div>
+</form></details><p id="cardStatus" role="status"></p>
+<details id="building"><summary>Про будівлю</summary><canvas id="cardMap" width="720" height="280" aria-label="Розташування серед сусідніх будівель"></canvas><p id="cardStats"></p><div id="versionPanel"></div><div id="cardPast"></div>
 <div id="houseHistory" style="margin:14px 0"></div><p id="cardInfo" style="margin-top:9px"></p>
 </details>
 <dialog id="familyDialog" aria-labelledby="familyTitle"></dialog>
-</main></dialog><button hidden id="houseInfo" aria-label="Відкрити картку">ⓘ</button><button id="editHouse" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg> <span>Редагувати хату</span></button><a id="churchDoor" href="church.html?v=26" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
+</main></dialog><div id="houseLabel" hidden></div><button hidden id="houseInfo" aria-label="Відкрити картку"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.2v.1"/></svg></button><button id="editHouse" hidden><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 21l1-5L17 3a2.8 2.8 0 0 1 4 4L8 20zM15 5l4 4"/></svg></button><a id="churchDoor" href="church.html?v=26" hidden>Увійти в церкву →</a><i id="housePin" hidden></i>
 </div>
 <a id="churchWalk" href="church.html?v=26" hidden>Увійти в церкву →</a><div id="houseStatus" role="status" hidden></div>
 <section id="builder" hidden role="dialog" aria-labelledby="edTitle">
@@ -469,7 +521,7 @@ body:has(#wagonStart:not([hidden])) #motorStart{right:163px}
 #timeOpen,#timePanel{position:fixed;z-index:4;background:#102832ed;color:#ffdf9d;border:1px solid #ffffff45;border-radius:22px;font:bold 14px system-ui;box-shadow:0 4px 16px #0003}
 #timeOpen{left:calc(10px + env(safe-area-inset-left));top:calc(150px + env(safe-area-inset-top));padding:9px 13px}
 #timePanel{bottom:calc(23px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);text-align:center}
-#timePanel #fitKuty button{padding:5px;font-size:13px}#timePanel #fitKuty button[aria-pressed=true]{background:#9cebd8;color:#133936;border-radius:16px}#timePanel div{display:flex;align-items:center;justify-content:space-between}
+#timePanel div{display:flex;align-items:center;justify-content:space-between}
 #timePanel #kin{font:600 13px system-ui;border-top:1px solid #ffffff35;margin-top:5px;padding-top:4px}#timePanel #kin button{font-size:12px;color:#a9f1db}#eraMarks .hutDot{position:absolute;pointer-events:auto;transform:translate(-50%,-50%);padding:0;border:1px solid #fffa;background:#143b3ee6;color:#fff3cd;min-width:22px;height:22px;border-radius:13px;font:600 11px system-ui;cursor:pointer}
 #eraMarks .hutDot.hot{background:#ffe2a1;color:#213636;padding:0 6px}#eraMarks .hutDot.field{color:white;background:#803d24}
 #timePanel button{padding:6px;color:white;background:none;font:bold 14px system-ui;border:0}
@@ -601,11 +653,10 @@ body:has(#timeOpen[hidden]) #mapPicker,body:has(#radar.wide) #mapPicker{display:
 <section id="timePanel" aria-label="Шкала часу" hidden>
 <div hidden id="stinkaNav" style="gap:4px;align-items:center;justify-content:center;font-size:12px"><button data-site="stinka">Над Стінкою</button><button data-site="distillery">Ґуральня</button><button data-site="farmstead">Фільварок</button><a style="color:#adf3d8">Карта ↗</a></div>
 <section id="eraInfo" aria-label="Подробиці реконструкції" hidden>
-<div id="eraOptions"><button id="fitMode" style="font:inherit;color:inherit;padding:2px 5px"><small id="eraMode"></small></button><button id="unlockTime" title="Закрити шкалу часу">Сховати шкалу</button></div>
+<div id="eraOptions"><small id="eraMode"></small><button id="unlockTime" title="Закрити шкалу часу">Сховати шкалу</button></div>
 <div id="kin"><a id="layers177" style="color:#acf4dc">Дві карти ↗</a><a id="kinLink">Хати й родини</a><button id="kinSwitch" aria-pressed="true">Дахи ✓</button><button id="kinRoute" hidden>Межа</button></div><span id="eraNote"></span><div><a id="eraRef" target="_blank" rel="noopener">Джерело ↗</a><button id="eraBack" hidden></button><button id="eraPhoto" hidden>Знімок</button><a id="study" target="_blank" rel="noopener">Чому так?</a><a id="mapDates">Карти ↗</a></div>
 </section>
 <div><button id="eraPrev" aria-label="Попередній період">◀</button><select id="eraPick" aria-label="Період"></select><button id="eraNext" aria-label="Наступний період">▶</button><select id="eraPlace" aria-label="Місце"><option value="">Усе село</option></select><button id="eraClose" aria-label="Закрити шкалу й відпустити ракурс">✕</button></div>
-<div id="fitKuty" hidden style="flex-wrap:wrap;border-block:1px solid #ffffff27;padding:3px 0"><button id="kBase">Попередня</button><button id="kTrial">Яр і мости</button><button id="kValley">Долина</button><button id="kSlope">Схили</button><button id="kRoad">Дорога 1861</button><a id="fitStudy" style="color:#ffe09b;font-size:13px">Збіг ↗</a></div>
 <div id="eraTrack"><small>14 млн</small><input type="range" id="timeDial" min="0" max="2800" value="2800" aria-label="Час у селі"><small>Нині</small></div>
 <div id="landTrack" hidden><button id="landPlay" type="button">▶ Пуск</button><input id="landRange" type="range" min="0" max="2800" value="0" aria-label="Гіпотетичне формування рельєфу"><span id="landStage"></span><a>Відео ↗</a></div>
 <div id="eraBottom"><div id="eraCompare"><span id="eraCompareTitle">Сьогодні</span><input class="scanFade" id="eraBlendFade" type="range" min="0" max="100" value="35" aria-label="Прозорість карти"><input type="range" min="0" max="100" value="100" id="eraBlend" aria-label="Видимість минулого на сучасному тлі"><output id="eraOpacity">100%</output><b id="compareYear"></b></div><small id="eraFixed">Огляд карти</small><a id="eraChurch" hidden>Увійти в храм</a><button id="eraMore" type="button" aria-controls="eraInfo" aria-expanded="false"><span id="eraMoreText">Деталі</span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3 10 5-5 5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>

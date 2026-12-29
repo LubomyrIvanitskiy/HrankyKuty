@@ -4,7 +4,36 @@ globalThis.VillageMotor=(()=>{
  const clamp=(x,a,b)=>min(b,max(a,x))
  const approach=(x,to,k)=>x+clamp(to-x,-k,k)
  const key=(x,z)=>Math.floor(x/24)+4096*Math.floor(z/24)
- function create({roads,metadata,footprints,terrain,roadHeight}){
+ const smooth=t=>t*t*(3-2*t)
+ // Read the ground shader's bare-soil and path masks once. Keep a 1 MiB
+ // signed grid, rather than the full RGBA texture. Coordinates are metres.
+ function soilMap(pixels){
+  const grid=new Int8Array(1024*1024)
+  for(let j=0,k=0;j<2048;j+=2)for(let i=0;i<2048;i+=2){
+   const a=(j*2048+i)*4,b=a+8192
+   const soil=pixels[a]+pixels[a+4]+pixels[b]+pixels[b+4]
+   const path=pixels[a+3]+pixels[a+7]+pixels[b+3]+pixels[b+7]
+   grid[k++]=Math.round(clamp((soil-1.4*path)/6,-127,127))
+  }
+  return (x,z)=>{
+   const u=x/3+511.5,v=z/3+424.5
+   if(u<0||u>=1023||v<0||v>=1023)return 0
+   const i=Math.floor(u),j=Math.floor(v),a=i+j*1024,s=u-i,t=v-j
+   return ((grid[a]*(1-s)+grid[a+1]*s)*(1-t)+(grid[a+1024]*(1-s)+grid[a+1025]*s)*t)/127
+  }
+ }
+ // Small-scale relief belongs to the ground, never to the frame clock.
+ // Both axles therefore cross the same bumps, even in reverse.
+ function sample(i,j){
+  let n=Math.imul(i,1597334677)^Math.imul(j,3812015801)
+  n=Math.imul(n^(n>>>16),0x7feb352d)
+  return (n^(n>>>15))/2147483648
+ }
+ function bumps(x,z){
+  const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j)
+  return (sample(i,j)*(1-u)+sample(i+1,j)*u)*(1-v)+(sample(i,j+1)*(1-u)+sample(i+1,j+1)*u)*v
+ }
+ function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0}){
   const grid=new Map(),segments=[]
   function insert(x,z,X,Z,kind,item){
    for(let i=Math.floor(x/24);i<=Math.floor(X/24);i++)for(let j=Math.floor(z/24);j<=Math.floor(Z/24);j++){
@@ -41,14 +70,15 @@ globalThis.VillageMotor=(()=>{
    }
    return best
   }
-  function ground(x,z){
-   const e=road(x,z)
+  function ground(x,z,e=road(x,z)){
    if(!e)return terrain(x,z)
    if(e.bridge){
     const t=project(x,z,e)
     return e.low+(e.high-e.low)*t+.21+.68*sin(Math.PI*t)
    }
-   return max(terrain(x,z),roadHeight(x,z)+.14)
+   const base=terrain(x,z),rise=max(0,roadHeight(x,z)+.14-base)
+   const inside=e.r-Math.sqrt(distance2(x,z,e,project(x,z,e)))
+   return base+rise*smooth(min(1,inside/.38))
   }
   // Closest point on a footprint. Five overlapping discs sweep the chassis.
   function contact(x,z,r){
@@ -98,9 +128,24 @@ globalThis.VillageMotor=(()=>{
     a[i]=u*c+v*s;b[i]=v*c-u*s
    }
   }
-  function wheelHeight(c,w){
+  function wheelHeight(c,w,dt){
    const {R,U,F}=c
-   return ground(c.x+w.x*R[0]+w.z*F[0]-cg*U[0],c.z+w.x*R[2]+w.z*F[2]-cg*U[2])
+   const x=c.x+w.x*R[0]+w.z*F[0]-cg*U[0],z=c.z+w.x*R[2]+w.z*F[2]-cg*U[2]
+   const e=road(x,z)
+   w.base=ground(x,z,e)
+   w.drag=0
+   if(e&&(!e.dirt||e.bridge)){w.relief=0;return w.base}
+   const cover=e?0:clamp(soil(x,z),-1,1),ploughed=max(0,cover)
+   const strength=e ? .28 : 1+.55*ploughed+.7*min(0,cover)
+   // Long undulations rock the body, shorter clods work the suspension.
+   const hollows=bumps(.32*x+.13*z,.32*z-.13*x)
+   const clods=bumps(x*1.17-24,z*1.17+17)
+   const ridges=ploughed?sin(8.2*(x+.024*z)+1.2*hollows+.4*sin(z*.71)):0
+   w.drag=e ? .5 : 1+.95*ploughed+.7*min(0,cover)
+   // Tyre flex filters fast bumps without smoothing the actual slope.
+   const relief=strength*(.062*hollows+.029*clods)+ploughed*.026*ridges
+   w.relief=dt?w.relief+(relief-w.relief)*(1-exp(-dt/.037)):relief
+   return w.base+w.relief
   }
   // Preserve the chosen heading. A nearby free centre is allowed only if
   // the exact pose would overlap a building, water or an unsafe slope.
@@ -175,10 +220,12 @@ globalThis.VillageMotor=(()=>{
   function suspension(c,dt){
    const {R,U,F}=c
    let load=0,pitch=0,roll=0
+   c.resistance=0
    c.contacts=0
    for(const [i,w] of wheels.entries()){
-    const h=wheelHeight(c,w),dh=clamp((h-w.h)/dt,-16,16)
+    const h=wheelHeight(c,w,dt),dh=clamp((h-w.h)/dt,-16,16)
     w.h=h
+    c.resistance+=w.drag*.25
     const compression=h-c.y-cg*(1-U[1])-w.x*R[1]-w.z*F[1]
     c.travel[i]=clamp(compression,-.115,.095)
     if(compression<-.13||U[1]<.18)continue
@@ -228,7 +275,8 @@ globalThis.VillageMotor=(()=>{
   function step(dt,input,weather){
    const c=car,{R,U,F}=c,s=sin(c.a),b=cos(c.a),e=road(c.x,c.z)
    const f=c.vx*s+c.vz*b,side=c.vx*b-c.vz*s,v=abs(f)
-   const grip=weather*(e?e.dirt?.77:1:.56)
+   const load=suspension(c,dt),soft=c.resistance
+   const grip=weather*max(.39,(e?e.dirt?.77:1:.56)-.14*max(0,soft-1))
    const gas=+!!input.gas,stop=+!!input.stop,hand=input.hand
    // Read-only cues for engine load and tyre noise, including autopilot.
    c.track=e?(e.dirt?'dirt':'paved'):'field'
@@ -236,7 +284,6 @@ globalThis.VillageMotor=(()=>{
    c.brake=!!(hand||stop&&f>0||gas&&f<0)
    c.steer=approach(c.steer,input.steer??(+!!input.right- +!!input.left),dt*4.8)
    c.crash=max(0,c.crash-dt)
-   const load=suspension(c,dt)
    if(load>0){
     const traction=min(1.45,load/gravity)
     const steer=c.steer*(.075+.55/(1+.021*v*v))
@@ -247,11 +294,13 @@ globalThis.VillageMotor=(()=>{
     if(input.accel!=null)speed+=dt*input.accel*traction
     else if(power*f<0)speed=approach(f,0,dt*13*grip*traction)
     else if(power)speed+=power*dt*(power>0?8.1:4.8)*Math.sqrt(grip)*max(0,1-v/(power>0?42:11))*traction
-    const grade=clamp((wheels[1].h+wheels[3].h-wheels[0].h-wheels[2].h)/(4*half),-.8,.8)
-    const cross=clamp((wheels[2].h+wheels[3].h-wheels[0].h-wheels[1].h)/(4*track),-.8,.8)
+    const grade=clamp((wheels[1].base+wheels[3].base-wheels[0].base-wheels[2].base)/(4*half),-.8,.8)
+    const cross=clamp((wheels[2].base+wheels[3].base-wheels[0].base-wheels[1].base)/(4*track),-.8,.8)
     const tireAccel=(speed-f)/dt
     speed-=dt*load*grade
-    speed=approach(speed,0,dt*((hand?6:0)+(e?.32:1.1)+(e?.002:.012)*v*v)*traction)
+    // Rolling resistance rises progressively as each wheel leaves the road.
+    const drag=.32+.83*soft+(.002+.032*soft*soft)*v*v
+    speed=approach(speed,0,dt*((hand?6:0)+drag)*traction)
     if(input.hold||(!power&&input.accel==null&&v<.14&&abs(grade)<.2))speed=0
     const slip=side-cross*load*dt
     const limit=load*grip*(hand?.48:1.06)
@@ -294,5 +343,5 @@ globalThis.VillageMotor=(()=>{
   }
   return {car,spawn,place,advance,ground,contact,hit,cg,laneOffset}
  }
- return {create}
+ return {create,soilMap}
 })()

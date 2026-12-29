@@ -11,6 +11,80 @@ export function workingPlan(id, entry, published, plan, registry=edits) {
   return copy
 }
 
+// Remove faces of a mesh part and keep every per-face list in step.
+function dropFaces(part,test){
+  const kept=[],old=part.colors.length
+  for(let i=0;i<old;i++)if(!test(part.indices.slice(3*i,3*i+3)))kept.push(i)
+  const place=new Map(kept.map((i,j)=>[i,j])),ink=part.ink.length===old*12
+  part.indices=kept.flatMap(i=>part.indices.slice(3*i,3*i+3))
+  if(ink)part.ink=kept.flatMap(i=>part.ink.slice(12*i,12*i+12))
+  part.colors=kept.map(i=>part.colors[i])
+  part.near=part.near.filter(i=>place.has(i)).map(i=>place.get(i))
+  for(const key of ['paint','coats'])part[key]=Object.fromEntries(Object.entries(part[key]||{}).filter(([i])=>place.has(+i)).map(([i,v])=>[place.get(+i),v]))
+}
+// The owner's account, 29.12.2026: the ridge stands over the middle of the two side
+// windows, the north slope breaks where the kitchen and bathroom begin, and the
+// bathroom does not project beyond the kitchen. The height is unchanged.
+function brokenRoof893(plan){
+  const part=plan.parts[0],points=part.points,ridge=10.35,kink=5,kinkZ=6.1
+  // 4162..4197: the short wall beside the old projection. 4088..4097: the roof.
+  const beside=i=>i>=4162&&i<=4197||i>=4080&&i<=4083
+  // The survey stores each roof face's shading beside its colour. Reuse it for the new slopes.
+  const shading=color=>part.ink.slice(12*part.colors.indexOf(color),12*part.colors.indexOf(color)+12)
+  const ink=Object.fromEntries(['#802931','#9f323d','#a53440'].map(c=>[c,shading(c)]))
+  dropFaces(part,f=>f.every(i=>i>=4088&&i<=4097)||f.every(beside))
+  const front=p=>p[0]>.9&&p[0]<1.3&&p[1]<-3
+  for(let i=4048;i<points.length;i++){
+    const p=points[i]
+    if(front(p))p[0]-=1.2
+    if(i>=4447&&i<=4462)p[0]+=ridge-8.06 // chimney stays on the ridge
+  }
+  const at=points.length
+  points.push([15,0,5.1],[14.916,-12.6,5.1],[ridge,-12.47,9.04],[ridge,.19,9.04],[kink,-12.566,kinkZ],[kink,.049,kinkZ],[.016,-12.608,5.1],[0,0,5.1])
+  const face=(a,b,c,color,gable)=>{
+    const i=part.colors.length
+    part.indices.push(at+a,at+b,at+c);part.colors.push(color)
+    if(gable){part.paint[i]=gable;part.coats[i]=0}
+    if(part.ink.length)part.ink.push(...ink[color])
+  }
+  for(const [a,b,c,d,color] of [[0,1,2,3,'#802931'],[4,5,3,2,'#9f323d'],[6,7,5,4,'#9f323d']]){face(a,b,c,color);face(a,c,d,color)}
+  for(const [q,tone] of [[[1,6,4,2],'#9c9c9c'],[[0,3,5,7],'#ababab']]){face(q[0],q[1],q[2],'#a53440',tone);face(q[0],q[2],q[3],'#a53440',tone)}
+  // Two-tone paint and the dark base belong to the first house only.
+  // The additions north of 5.7 are plain grey plaster, as the owner says.
+  const from=5.7,within=(i,list)=>list.some(([lo,hi])=>i>=lo&&i<=hi)
+  dropFaces(part,f=>f.every(i=>within(i,[[4118,4145],[4158,4161],[4198,4225],[4238,4241]])))
+  for(let i=4052;i<=4285;i++)if(within(i,[[4052,4079],[4114,4117],[4242,4269],[4282,4285]])&&points[i][0]<1.5)points[i][0]=from
+  const plaster=HouseGeometry.surface('Штукатурка прибудови'),add=HouseGeometry.builder(plaster)
+  function panel(a,b){
+    const q=[[...a,-2.43],[...b,-2.43],[...b,5.04],[...a,5.04]]
+    for(const t of [[0,1,2],[0,2,3]]){
+      plaster.coats[plaster.colors.length]=13;plaster.paint[plaster.colors.length]='#a3a4a1'
+      add(t.map(i=>q[i]),'#a3a4a1')
+    }
+  }
+  panel([from,-12.622],[-.04,-12.622]);panel([-.04,-12.622],[-.04,.015]);panel([-.04,.015],[from,.015])
+  plan.parts.push(plaster)
+  function shift(i,d){
+    const p=plan.parts[i]
+    for(const v of p.points)v[0]+=d
+    if(p.mount)p.mount.origin[0]+=d
+  }
+  for(const i of [5,6,17,18])shift(i,-1.2)
+  shift(13,ridge-8.262);shift(14,ridge-7.938);shift(24,ridge-8.11)
+  // The west side has the same two house windows as the east side. The others belong to the additions.
+  for(const [i,x] of [[8,4.35],[9,8.065],[10,12.625]]){
+    const o=plan.parts[i].opening
+    shift(i,x-o.at);o.at=x
+  }
+  // Keep six edges, so every opening stays on its own wall.
+  const outline=plan.floors[0].points
+  outline[1][0]-=1.2;outline[2][0]-=1.2;outline[3]=[-.01,-1.5]
+  for(const p of plan.parts)if(p.opening){
+    const a=outline[p.opening.wall],b=outline[(p.opening.wall+1)%6],l=Math.hypot(b[0]-a[0],b[1]-a[1])
+    p.opening.length=l;p.opening.axis=[(b[0]-a[0])/l,(b[1]-a[1])/l]
+  }
+}
+
 // №893. Part zero also contains the garden, grape arbor and side path.
 // The first foundation vertex in this specific approved mesh is 4048.
 edits.set(JSON.stringify(['892','W3vDWcSuzHKoUvl2R5GA','2026-12-28T16:29:57.734Z']), plan=>{
@@ -47,6 +121,7 @@ edits.set(JSON.stringify(['892','W3vDWcSuzHKoUvl2R5GA','2026-12-28T16:29:57.734Z
   box(mid,.222,.576,.185,-.81,-.612,'#797570')
   box(9.35,.65,2.51,.649,.895,.909,'#787977')
   plan.parts.push(door)
+  brokenRoof893(plan)
 })
 
 // №401. Keep the owner's yard door and both windows. The hatch faces the

@@ -34,11 +34,12 @@ body.editing #builder{height:49dvh}
  body.editing #builder{height:100dvh}
 }
 #editHouse[hidden]{display:none}
-#editHouse,#churchDoor,#churchWalk{position:fixed;transform:translateX(-50%);z-index:7;font:600 14px system-ui;border:1px solid #ffffffa6;background:#16473f;color:white;box-shadow:0 3px 12px #12231450;min-height:44px;padding:0 15px;border-radius:24px;text-decoration:none;display:flex;align-items:center;white-space:nowrap}
+#houseLabel,#churchDoor,#churchWalk{position:fixed;transform:translateX(-50%);z-index:7;font:600 14px system-ui;border:1px solid #ffffffa6;background:#16473f;color:white;box-shadow:0 3px 12px #12231450;min-height:44px;padding:0 15px;border-radius:24px;text-decoration:none;display:flex;align-items:center;white-space:nowrap}
 #housePin{position:fixed;pointer-events:none;transform:translate(-50%,-50%);background:#bb5127;width:12px;height:12px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px #15473f88}
 #churchWalk{left:50%;bottom:calc(98px + env(safe-area-inset-bottom))}
-#churchWalk[hidden],#churchDoor[hidden],#housePin[hidden],#editHouse[hidden],body:not(.ready) #churchWalk{display:none!important}
-#houseInfo{position:fixed;z-index:7;transform:translateX(-50%);background:#fffaf0;color:#16473f;border:1px solid #16473f55;border-radius:50%;font:26px/1 Georgia,serif;width:44px;height:44px;box-shadow:0 3px 12px #12231450;cursor:pointer}
+#churchWalk[hidden],#churchDoor[hidden],#housePin[hidden],#editHouse[hidden],#houseLabel[hidden],#houseInfo[hidden],body:not(.ready) #churchWalk{display:none!important}
+#houseInfo,#editHouse{position:fixed;z-index:7;transform:translateX(-50%);display:grid;place-items:center;background:#16473f;color:#fff;border:1px solid #ffffffa6;border-radius:50%;width:44px;height:44px;min-height:0;padding:0;box-shadow:0 3px 12px #12231450;cursor:pointer}
+#houseLabel{display:block;box-sizing:border-box;max-width:calc(100vw - 122px);overflow:hidden;text-overflow:ellipsis;font:18px/42px Georgia,serif;background:#fffaf0;color:#173e36;border-color:#16473f40;cursor:default;user-select:none}
 #houseCard{width:min(470px,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;border:none;border-radius:20px;padding:0;background:#fcf9ef;color:#173e36;font:15px/1.5 system-ui;box-shadow:0 14px 50px #0005}
 #houseCard::backdrop{background:#10271eb0}
 #houseCard header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:13px 18px;background:#fcf9ef;border-bottom:1px solid #ddd8c9;z-index:1}
@@ -110,3 +111,76 @@ body.editing #builder{height:49dvh}
 #houseCard .reviewLink{display:block;font-size:14px;padding:16px 0}
 #houseCard .familyFrame label.check{display:flex;align-items:center;gap:12px;margin:16px 0}
 #houseCard .familyFrame input[type=checkbox]{flex:none}
+
+/* The family page, and the technical page behind the pencil. */
+#houseCard :is(#photoPlace,#notePlace)>summary,#houseCard :is(#photoPlace,#notePlace):not([open]){display:none}
+#houseCard[data-mode=family] :is(#modelTop,#photoPlace,#modelOffer,#cardMap,#cardStats,#versionPanel,#cardPast,#houseHistory),
+#houseCard[data-mode=family][data-place=home] #building,
+#houseCard[data-mode=model] :is(#churchAlbum,#publishedFamily,#family,#notePlace,#addEntry),
+#houseCard[data-mode=model] header>div:not(:first-child),#houseCard #addEntry[hidden]{display:none!important}
+#houseCard :is(#publishedFamily,#cardStatus,#modelOffer,#cardList):empty{display:none}
+#houseCard #modelTop>button{width:100%;min-height:48px}
+#houseCard #modelTop>h4{margin-top:20px}
+#houseCard[data-mode=family] header small{font:13px/1.3 system-ui;letter-spacing:0}
+#houseCard .section{display:flex;align-items:center;justify-content:space-between;min-height:54px;border-top:1px solid #e2dccb}
+#houseCard .fact{display:flex;align-items:center;min-height:38px;overflow-wrap:anywhere;font-size:16px}
+#houseCard .fact>:first-child{margin:0;min-width:0}
+#houseCard .fact:first-child:has(p){padding-bottom:4px;align-items:flex-start}
+#houseCard .fact p{font-size:17px;padding:4px 0}
+#houseCard .fact.quiet{font-size:14px;color:#66736b;margin-bottom:12px;font-variant-numeric:tabular-nums}
+#houseCard button.blank{color:#66736b;font-weight:400;border:0;background:none;padding:0;min-height:38px;text-align:left}
+#houseCard .mini{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;min-height:0;padding:0;border:0;background:none;color:#a0633f;font:18px/1 system-ui}
+#houseCard .mini svg{width:16px;height:16px}
+#houseCard h3:has(.mini){display:flex;align-items:center;min-width:0;overflow-wrap:anywhere}
+#houseCard h3 span{min-width:0}
+#houseCard h3 .mini{width:34px}
+#houseCard .inline{flex:1;margin:6px 0;font:16px/1.4 system-ui}
+#houseCard h3:has(.inline){grid-column:1/-1;order:9}
+#houseCard .relatives{display:flex;flex-wrap:wrap;gap:8px}
+#houseCard .timeline{list-style:none;margin:0 -8px 18px 0;padding:0 8px 8px 0;max-height:62dvh;overflow-y:auto;touch-action:pan-y;background:linear-gradient(#cdbb95,#cdbb95) 56px 0/2px 100% no-repeat local}
+#houseCard .timeline li{position:relative;padding-left:76px}
+#houseCard .timeline b{position:absolute;left:0;width:44px;text-align:right;margin-top:11px;font:600 15px/1.3 system-ui;color:#8a4527}
+#houseCard .timeline b:after{content:'';position:absolute;left:51px;top:4px;width:12px;height:12px;border-radius:50%;background:#8a4527}
+#houseCard .timeline i{position:absolute;left:0;width:44px;text-align:right;transform:translateY(-50%);font:12px/1 system-ui;color:#8f8a7c}
+#houseCard .timeline i:after{content:'';position:absolute;left:52px;top:5px;width:10px;height:2px;background:#cdbb95}
+#houseCard .bubble{display:block;width:100%;text-align:left;font-weight:400;padding:9px 13px;border-radius:4px 16px 16px 16px;background:#f3ecdc;border:0;overflow-wrap:anywhere}
+#houseCard .bubble strong{display:block;font:18px/1.3 Georgia,serif}
+#houseCard .bubble span{display:block;white-space:pre-line}
+#houseCard .bubble img{max-height:220px;object-fit:cover}
+#houseCard .section h4{margin:0;font-size:20px}
+#houseCard .section .plus{width:44px;height:44px;min-height:0;padding:0;margin-right:-10px;border:0;background:none;color:#8a4527;font:300 25px/1 system-ui}
+#houseCard .section .familyEdit{min-height:44px;font-weight:400}
+#houseCard .section+:not(.section){margin-top:0;margin-bottom:18px}
+#houseCard #addEntry{border:0;background:none;color:#8a4527;font-weight:400;padding:0;margin:-6px 0 14px;min-height:44px;text-align:left}
+#houseCard .private{border-top:1px solid #e2dccb;padding-top:12px}
+#houseCard .kin,#houseCard .kin ul{list-style:none;margin:0;padding:0}
+#houseCard .kin ul{margin-left:22px}
+#houseCard .kin ul>li{position:relative;padding-left:20px}
+#houseCard .kin ul>li:before{content:'';position:absolute;left:0;top:0;width:16px;height:34px;border:solid #c9b997;border-width:0 0 2px 2px;border-bottom-left-radius:12px}
+#houseCard .kin ul>li:not(:last-child):after{content:'';position:absolute;left:0;top:0;bottom:0;border-left:2px solid #c9b997}
+#houseCard .kin .pair{display:grid;gap:4px;padding:5px 0}
+#houseCard .kin .person{display:grid;grid-template-columns:50px minmax(0,1fr);gap:12px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:4px 0;font-weight:400;min-height:58px}
+#houseCard .kin .person.partner{margin-top:-2px}
+#houseCard .kin .person :is(img,.initial){width:50px;height:50px;border-radius:50%;object-fit:cover;margin:0}
+#houseCard .kin strong{display:block;font:20px/1.2 Georgia,serif;overflow-wrap:anywhere}
+#houseCard .kin small{color:#8a4527}
+#houseCard .kin .also{color:#58665f;padding:2px 0 6px 62px}
+#familyDialog .relatives{display:flex;flex-wrap:wrap;gap:8px}
+#familyDialog .portrait{border-radius:12px}
+#familyDialog select{width:100%}
+#houseCard[data-mode=model] #closeCard{grid-column:3}
+#familyDialog .familyFrame>small{margin-top:14px}
+#familyDialog .familyFrame>.familyEdit{margin-top:12px}
+#houseCard[data-mode=family] header{padding:12px 10px 10px 18px}
+#houseCard[data-mode=family] #closeCard{border:0;background:none;font-size:18px}
+#houseCard[data-mode=family] main{padding-top:10px}
+#houseCard .album{gap:4px;margin:0 0 18px}
+#houseCard .album button{display:block;width:100%;border-radius:8px;background:#ece5d5}
+#houseCard .album img{border-radius:0}
+#houseCard .album[data-count="1"]{grid-template-columns:1fr}
+#houseCard .album[data-count="1"] button{aspect-ratio:auto;min-height:150px}
+#houseCard .album[data-count="1"] img{height:auto;max-height:64dvh}
+#houseCard .album[data-count="2"]{grid-template-columns:1fr 1fr}
+#houseCard .album[data-count="3"]>:first-child{grid-column:1/-1}
+#houseCard .album[data-count="3"]>:first-child button{aspect-ratio:3/2}
+#houseCard .album span{background:linear-gradient(#0000,#0009);padding:22px 10px 7px;text-align:left;font:600 14px/1.2 system-ui}
