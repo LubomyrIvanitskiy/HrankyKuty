@@ -139,3 +139,15 @@ for(const m of stages893.slice(2))assert.deepEqual(bathPart(m),bathPart(stages89
 const kitchenPart=stages893[3].parts.find(p=>p.name==='Північна кухня')
 const wallLine=p=>Math.min(...p.points.filter(v=>v[2]<0).map(v=>v[0]))
 assert.equal(wallLine(kitchenPart),wallLine(bathPart(stages893[3])))
+
+// Check actual plinth dimensions in metres, excluding trim and window sills.
+const strip893=p=>p.points.filter(([x,,h])=>h<0&&x<1.21)
+const section893=p=>strip893(p).filter(([x])=>x<0).map(([,y])=>y)
+const bathroom893=bathPart(stages893[3])
+const bathEdges=section893(bathroom893),kitchenEdges=section893(kitchenPart)
+assert.ok(Math.abs(Math.max(...bathEdges)-Math.min(...bathEdges)-(1.2-wallLine(bathroom893)))<.01)
+assert.ok(Math.abs(Math.max(...kitchenEdges)-Math.min(...bathEdges))<.001)
+assert.equal(Math.min(...kitchenEdges),-12.6)
+assert.equal(Math.max(...bathEdges),0)
+assert.equal(kitchen893.length,4)
+assert.ok(!stages893[3].parts.some(p=>p.name.includes('ромбові')))
