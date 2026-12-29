@@ -7,6 +7,7 @@ globalThis.DriveSound=(()=>{
  const ratio=[145,87,56,37]
  function model(){
   let gear=0,rpm=850,load=0,shift=0,reverse=false
+  let quiet=0,creakWait=0,hitWait=0,peak=0
   return function update(c,dt,outside){
    const v=abs(c.speed),k=v*3.6,ground=c.contacts>0&&!c.overturned
    const side=abs(c.vx*cos(c.a)-c.vz*sin(c.a))
@@ -33,12 +34,29 @@ globalThis.DriveSound=(()=>{
    const skid=ground?sat((side-1.2)/5):0
    const brakingNoise=ground&&braking?sat((speed-.8)/9):0
    const rough=c.track==='paved'?0:c.track==='dirt'?.55:1
-   return {gear:reverse?-1:gear+1,rpm,load,
-    motor:(.023+.038*load+.016*sat((rpm-900)/3500))*(1-.27*(1-coupling)),
-    intake:.014+.034*load,intakeHz:175+rpm*.08,
-    road:roll*(.067+.09*rough),roadHz:260+speed*14-rough*97,
-    brake:.058*brakingNoise+.104*skid,brakeHz:780+min(25,speed)*18-rough*430,
-    air:.042*sat((speed-9)/27),cutoff:outside?3300:1150,level:outside?.84:.66}
+   quiet-=dt;creakWait-=dt;hitWait-=dt
+   let hit=0,land=0,knock=0,creak=0
+   if(hitWait<=0){
+    hit=sat(((c.impact||0)-.65)/7)
+    land=sat(((c.landing||0)-.85)/6)
+    if(hit||land){hitWait=.23;quiet=.31}
+   }
+   // Catch the rising edge of a spring load, not sustained cornering.
+   const j=c.jolt||0
+   if(quiet<=0&&speed>.45&&j>1.12&&j>peak+.12){
+    knock=sat((j-.95)/3)
+    quiet=.12+.09*knock
+    if(creakWait<=0&&abs(c.rollRate)+abs(c.pitchRate)>.10){
+     creak=.3+.7*knock;creakWait=.67+.47*knock
+    }
+   }
+   peak=max(j,peak*exp(-dt*8))
+   return {hit,land,knock,creak,gear:reverse?-1:gear+1,rpm,load,
+    motor:(.03+.047*load+.019*sat((rpm-900)/3500))*(1-.27*(1-coupling)),
+    intake:.005+.012*load,intakeHz:175+rpm*.08,
+    road:roll*(.019+.016*rough),roadHz:260+speed*14-rough*97,
+    brake:.026*brakingNoise+.064*skid,brakeHz:780+min(25,speed)*18-rough*430,
+    air:.009*sat((speed-9)/27),cutoff:outside?3300:1150,level:outside?.84:.66}
   }
  }
  let ctx,live,timer
@@ -77,10 +95,40 @@ globalThis.DriveSound=(()=>{
   const intake=band(255,1.3),road=band(300,.75),brake=band(1050,2.1),air=band(1450,.62)
   sources.push(engine,hiss)
   for(const s of sources)s.start()
+  // Short, reusable body resonances. Keep midrange harmonics for phone speakers.
+  function sample(duration,fn){
+   const b=a.createBuffer(1,Math.ceil(duration*a.sampleRate),a.sampleRate)
+   const d=b.getChannelData(0)
+   for(let i=0;i<d.length;i++){
+    const t=i/a.sampleRate
+    d[i]=fn(t,t*2*Math.PI)*min(1,t*650,(duration-t)*90)
+   }
+   return b
+  }
+  const knock=sample(.18,(t,w)=>exp(-33*t)*(.55*sin(149*w)+.34*sin(327*w)+.14*sin(542*w)))
+  const drop=sample(.41,(t,w)=>exp(-14*t)*(.55*sin(81*w)+.36*sin(172*w)+.22*sin(263*w)))
+  const crunch=sample(.32,(t,w)=>exp(-19*t)*(.4*sin(213*w)+.36*sin(474*w)+
+   .22*sin(771*w)+.55*(Math.random()-.5)))
+  const squeak=sample(.17,(t,w)=>sin(t*18)**2*(.62+.38*sin(137*w))*
+   (.68*sin(414*w+5*sin(6*w))+.24*sin(832*w+10*sin(6*w))))
+  function play(buffer,gain,delay=0){
+   const s=a.createBufferSource()
+   s.buffer=buffer;s.playbackRate.value=.88+.24*Math.random()
+   layer(s).value=gain
+   s.start(a.currentTime+delay)
+  }
   const update=model()
   function tick(c,dt,outside){
    const m=update(c,dt,outside),t=a.currentTime
    const set=(p,value,tau=.055)=>p.setTargetAtTime(value,t,tau)
+   if(m.hit||m.land){
+    const force=max(m.hit,m.land)
+    play(drop,.115+.35*force)
+    play(knock,.066+.14*force,.048)
+    if(m.hit)play(crunch,.09+.32*m.hit)
+   }
+   if(m.knock)play(knock,.034+.13*m.knock)
+   if(m.creak)play(squeak,.054*m.creak,.035)
    set(engine.frequency,m.rpm/60*(1+.006*sin(t*13)+.003*sin(t*21)),.026)
    set(intake.amount,m.intake);set(intake.hz,m.intakeHz)
    set(motor,m.motor);set(filter.frequency,m.cutoff,.13)
