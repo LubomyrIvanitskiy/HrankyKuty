@@ -12,7 +12,8 @@ h1{font:normal clamp(26px,6vw,36px) Georgia,serif;margin:18px 0 12px}
 section{background:#ebebe1;border-radius:18px;overflow:hidden;position:relative}
 canvas{display:block;width:100%;height:clamp(270px,48dvh,490px);touch-action:none;cursor:grab}
 button{font:600 14px/1.25 system-ui;min-height:48px;border-radius:12px;border:1px solid #b3c6b9;background:#fffef9;color:inherit;padding:8px;cursor:pointer}
-nav{margin:12px 0}
+nav{display:grid;grid-template-columns:repeat(4,1fr);margin:12px 0}
+@media(max-width:520px){nav{grid-template-columns:1fr 1fr}}
 nav button{flex:1;align-self:stretch}
 button[aria-pressed=true]{background:#125748;color:white;border-color:#125748}
 #reset{position:absolute;right:8px;top:8px;min-height:38px;font-size:13px}
@@ -23,17 +24,17 @@ p{margin:14px 0 8px}
 <header><a href="./#camera/1980/462.813/277.958/-156.335/188.246/-17.704/16.49">‹ На карту 1980 року</a><b>Хата №893</b></header>
 <h1>Як змінювався ґанок</h1>
 <section><canvas aria-label="Модель хати з півночі. Потягніть, щоб повернути."></canvas><button id="reset">Північний фасад</button></section>
-<nav aria-label="Етап перебудови"><button id="open">Відкритий ґанок</button><button id="closed">Закритий ґанок</button><button id="kitchen">Кухня</button></nav>
+<nav aria-label="Етап перебудови"><button id="open">Відкритий ґанок</button><button id="bath">Ванна</button><button id="closed">Закритий ґанок</button><button id="kitchen">Кухня</button></nav>
 <p role="status"></p>
 <small>Потягніть модель, щоб оглянути її з різних боків. Під час перемикання ракурс зберігається.</small>
-<p><small>Фото засвідчує вигляд 1980 року. Послідовність перебудов відома зі спогадів. Розміри кухні, вікна, двері й кольори приблизні.</small></p>
+<p><small>Фото засвідчує вигляд 1980 року. Послідовність перебудов відома зі спогадів, дати ще не встановлені. Розміри ванної та кухні, вікна, двері й кольори приблизні.</small></p>
 </main>
 <script src="babylon.js"></script><script src="../house-editor/model.js?v=hata33"></script>
 <script src="../house-editor/geometry.js?v=drain1"></script><script src="../house-editor/preview.js?v=sky1"></script>
-<script src="building-history.js?v=7"></script>
+<script src="building-history.js?v=8"></script>
 <script>
 (()=>{
- const labels={open:'1980 рік. Ліворуч відкритий ґанок, праворуч засклена веранда.',closed:'Спершу ґанок закрили в межах піддашшя. Рік уточнюється.',kitchen:'Згодом кухню добудували на північ до лінії виступу праворуч. Рік уточнюється.'}
+ const labels={open:'1980 рік. Ліворуч відкритий ґанок, праворуч засклена веранда.',bath:'Праворуч добудували ванну. Ґанок ліворуч іще відкритий.',closed:'Потім закрили ґанок. Ванна все ще виступає вперед.',kitchen:'Останньою ліворуч добудували кухню. Її північна стіна стала врівень зі стіною ванної.'}
  const canvas=document.querySelector('canvas'),note=document.querySelector('[role=status]')
  const buttons=[...document.querySelectorAll('nav button')]
  let az=-2.12,tilt=.38,faces,draw,drag

@@ -5,16 +5,18 @@ globalThis.BuildingHistory=(()=>{
  // points south. u runs left to right in the photograph, d into the house.
  // Unseen walls, pitch and colours are estimates. No inferred end date.
  function house893(stage='open'){
-  const enclosed=stage!=='open',kitchen=stage==='kitchen'
-  if(!['open','closed','kitchen'].includes(stage))throw Error('Невідомий етап')
-  // The later kitchen reaches the existing projection. Keep the old rear wall,
+  const bath=stage!=='open',kitchen=stage==='kitchen',enclosed=stage==='closed'||kitchen
+  if(!['open','bath','closed','kitchen'].includes(stage))throw Error('Невідомий етап')
+  // The later kitchen reaches the bathroom. Keep the old rear wall,
   // the gables and ridge fixed for all three phases.
-  const projection=-1.2*9.5/13.8,entry=kitchen?projection:0
+  const W=10.6,D=9.5,P=2.2
+  // Approximate width and depth from the north-west return in the current plan.
+  const projection=-1.2*D/13.8,entry=kitchen?projection:0,bathStart=W-3.1*W/12.6
   const front=(u,d,h)=>[1.2+13.8*d/D,12.6*(u/W-1),h+.43]
   let pt=front
-  const W=10.6,D=9.5,P=2.2
   const left=kitchen?[[0,entry],[3.8,entry],[3.8,0]]:enclosed?[[0,0]]:[[0,P],[3.8,P],[3.8,0]]
-  const plan=HouseModel.create([...left,[W-.26,0],[W-.26,projection],[W,projection],[W,D],[0,D]].map(([u,d])=>pt(u,d,0).slice(0,2)))
+  const right=bath?[[bathStart,0],[bathStart,projection],[W,projection]]:[[W,0]]
+  const plan=HouseModel.create([...left,...right,[W,D],[0,D]].map(([u,d])=>pt(u,d,0).slice(0,2)))
   Object.assign(plan,{exact:true,noAutoEaves:true,parts:[],color:'#e3dac3',roof:'#878783',rise:2.5})
   plan.floors[0].height=3.65
   let tri
@@ -48,7 +50,6 @@ globalThis.BuildingHistory=(()=>{
   box(.22,-.04,3.29,W-.42,.23,.27,'#c5b898')
   if(!enclosed)box(2.48,0,.39,.08,.09,2.92,wood)
   box(3.59,0,.38,.27,P,2.99,'#d6cbb1')
-  box(W-.26,projection,-.9,.26,-projection,4.32,plan.color)
   part('Мурування веранди')
   box(3.8,0,-.9,W-3.8,P,2.26,'#877e6d')
   box(W-.24,0,1.35,.24,P,2.13,'#c2b599')
@@ -95,7 +96,16 @@ globalThis.BuildingHistory=(()=>{
     door(2.59,.39,2.62)
    }
   }
-  for(const x of [3.82,7.33]){
+  if(bath){
+   part('Ванна · північна прибудова')
+   const width=W-bathStart
+   box(bathStart,projection,-1,width,-projection,1.38,'#776d5e')
+   box(bathStart,projection,.38,width,-projection,3.08,plan.color)
+   for(const u of [bathStart,W])face(pt(u,projection,3.45),pt(u,0,3.45),pt(u,0,3.61),pt(u,projection,3.46),'#cbbca5')
+   windowBay(bathStart+width/2-.46,projection-.05,1.94,.92,3.08,2,false)
+   windowBay(7.33,-.01,1.35,bathStart-7.39,3.25,2,false)
+  }
+  for(const x of bath?[3.82]:[3.82,7.33]){
    part('Веранда · ромбові фрамуги')
    for(let i=0;i<2;i++)windowBay(x+i*(x<7?1.6:1.48),-.01,1.35,x<7?1.6:1.48,3.25,4,true)
   }
@@ -125,7 +135,7 @@ globalThis.BuildingHistory=(()=>{
    }
   }
   slope(P-.32,ridge,3.67,6.16);slope(D+.36,ridge,3.67,6.16)
-  slope(-.95,P+.53,3.44,4.19)
+  slope(bath?projection-.16:-.28,P+.53,3.44,4.19)
   box(-.36,ridge-.09,6.12,W+.72,.18,.12,'#666665')
   // Continue the approved opening rhythm on the three unphotographed sides.
   // Coordinates below are metres along the facade, positive depth goes inside.
@@ -179,7 +189,7 @@ globalThis.BuildingHistory=(()=>{
   box(3.51,4.91,6.69,.58,.64,.13,'#786457')
   return plan
  }
- const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й ґанок. Інші фасади та балкони умовно відтворено за сучасною хатою. Кольори приблизні.',plan:house893()}]
+ const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й відкритий ґанок до прибудови ванної. Інші фасади та балкони умовно відтворено за сучасною хатою. Кольори приблизні.',plan:house893()}]
  const validYear=y=>Number.isInteger(y)&&y>=1739&&y<=new Date().getFullYear()
  function index(rows){
   const byId=new Map(),years=new Set()
