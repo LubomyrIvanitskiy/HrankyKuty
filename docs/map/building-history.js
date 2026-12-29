@@ -200,14 +200,27 @@ globalThis.BuildingHistory=(()=>{
   box(3.51,4.91,6.69,.58,.64,.13,'#786457')
   return plan
  }
- const published=[{id:892,year:1980,source:'Фото 1980 року · веранда й відкритий ґанок до прибудови ванної. Інші фасади та балкони умовно відтворено за сучасною хатою. Кольори приблизні.',plan:house893()}]
+ // The slider uses the reported years as cutoffs. The dates of the three
+ // alterations are approximate. Stage names also preserve comparison links.
+ const builtins=new WeakSet()
+ const published=[
+  [1980,'open','Фото 1980 року · веранда й відкритий ґанок до прибудови ванної. Інші фасади й кольори приблизні.'],
+  [1992,'bath','За спогадами, близько 1992 року добудували ванну праворуч. Ґанок ще відкритий.'],
+  [1995,'closed','За спогадами, близько 1995 року закрили ґанок. Ванна вже була.'],
+  [2016,'kitchen','За спогадами, близько 2016 року добудували кухню від лівого кута до ванної.']
+ ].map(([year,stage,source])=>{
+  let plan
+  const row={id:892,year,source,stage,approximate:year!==1980,get plan(){return plan??=house893(stage)}}
+  builtins.add(row)
+  return row
+ })
  const validYear=y=>Number.isInteger(y)&&y>=1739&&y<=new Date().getFullYear()
  function index(rows){
   const byId=new Map(),years=new Set()
   for(const row of rows){
    const {id,year,until}=row
    if(!Number.isInteger(id)||id<0||!validYear(year)||!row.source?.trim()||
-      !row.plan||until!=null&&(!Number.isInteger(until)||until<=year))throw Error('Перевірте номер, рік і джерело версії.')
+      (!builtins.has(row)&&!row.plan)||until!=null&&(!Number.isInteger(until)||until<=year))throw Error('Перевірте номер, рік і джерело версії.')
    if(!byId.has(id))byId.set(id,new Map())
    byId.get(id).set(year,row)
    years.add(year)

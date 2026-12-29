@@ -116,7 +116,14 @@ for(const side of ['Схід','Захід']){
  }
 }
 
-// Do not date any of the three later stages until evidence is available.
+// Recalled dates use the ordinary building timeline, with no separate clock.
+for(const [year,expected] of [[1979,undefined],[1980,1980],[1991,1980],[1992,1992],
+ [1994,1992],[1995,1995],[2005,1995],[2015,1995],[2016,2016],[2025,2016],[0,undefined]]){
+ const row=dated893.scene(year).get(892)
+ assert.equal(row?.year,expected)
+ if(row)assert.equal(row.approximate,expected!==1980)
+}
+assert.deepEqual(dated893.tracks.get(892).map(r=>r.stage),['open','bath','closed','kitchen'])
 const stages893=['open','bath','closed','kitchen'].map(stage=>BuildingHistory.house893(stage))
 for(const m of stages893){
  HouseGeometry.validate(m)
