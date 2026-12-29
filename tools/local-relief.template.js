@@ -3,6 +3,7 @@
 globalThis.LocalRelief=(()=>{
  const grid=Int8Array.from(atob('GRID_DATA'),c=>c.charCodeAt(0))
  const line=ROAD_LINE
+ const spread=Uint8Array.from(atob('RMS_DATA'),c=>c.charCodeAt(0))
  function fade(t){return t<=0?0:t>=1?1:t*t*(3-2*t)}
  // Resident account: raised road to Horishnie. Height and extent estimated.
  // Rasterize once at 1 m; the asphalt and both verges share a flat lift.
@@ -43,5 +44,9 @@ globalThis.LocalRelief=(()=>{
    y+=.01*sample(bank,W,x,z+80)
   return y
  }
- return {offset}
+ function disagreement(x,z){
+  if(x<=-1536||x>=1536||z<=-1280||z>=1792)return null
+  return .1*sample(spread,193,(x+1536)/16,(z+1280)/16)
+ }
+ return {offset,disagreement}
 })()
