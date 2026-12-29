@@ -8,7 +8,7 @@ const root=fileURLToPath(new URL('..',import.meta.url)),out=process.argv[2]&&res
 if(!out||existsSync(out))throw Error('Usage: node tools/build-claude.mjs NEW_DIRECTORY')
 const git=(...a)=>execFileSync('git',a,{cwd:root,maxBuffer:256*1024*1024})
 // The same set of folders that docs/dev carries, without the live operator pages.
-const wanted=['docs/map/','docs/house-editor/','docs/suggest/','docs/dialect/community-config.js','docs/maps/layers/sat.webp','docs/index.html']
+const wanted=['docs/map/','docs/house-editor/','docs/suggest/letter.js','docs/dialect/community-config.js','docs/maps/layers/sat.webp','docs/index.html']
 const skip=new Set(['docs/map/review.html','docs/map/setup-family.html','docs/map/publication.js'])
 const files=git('ls-tree','-r','--name-only','-z','HEAD','--',...wanted).toString().split('\0').filter(f=>f&&!skip.has(f))
 const vendor=/\/(babylon|astronomy\.browser\.min)\.js$/
