@@ -39,14 +39,14 @@ globalThis.SchoolSled=(()=>{
   }
   function spawn(){
    return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,yaw:0,rate:0,slip:0,air:0,
-    shake:0,clock:0,time:0,fall:0,done:'',peak:0,steer:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
+    shake:0,clock:0,time:0,fall:0,slide:0,done:'',peak:0,steer:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
   }
   function step(c,dt,input){
    if(c.done)return
    c.time+=dt
-   const steer=clip(input.steer||0,-1,1)
+   const steer=c.fall?0:clip(input.steer||0,-1,1)
    c.steer+=(steer-c.steer)*(1-exp(-dt*7))
-   c.braking+=((input.brake?1:0)-c.braking)*(1-exp(-dt*13))
+   c.braking+=((input.brake&&!c.fall?1:0)-c.braking)*(1-exp(-dt*13))
    // Each leg has its own stroke. Holding through the plant quickens
    // the sweep. Releasing early leaves a softer, slower push.
    const ready=!c.air&&!c.fall&&!input.brake&&cos(c.yaw)>.8&&abs(c.steer)<.3&&c.s<end-21
@@ -126,8 +126,16 @@ globalThis.SchoolSled=(()=>{
    }
    if(c.fall){
     c.rate*=exp(-4*dt);c.v*=exp(-3.2*dt);c.side*=exp(-dt*6)
-    c.bank+=c.fall*dt*6.8
-    if(abs(c.bank)>=PI){c.bank=Math.sign(c.bank)*PI;c.done='Перекинулися'}
+    // Pivot onto the outer runner. Snow absorbs the roll on contact.
+    c.bank=c.fall*min(PI/2,c.fall*c.bank+dt*6.8)
+    if(abs(c.bank)>=PI/2&&!c.air){
+     c.slide+=dt
+     c.v=max(0,c.v-3.8*dt)
+     if(c.slide>.42&&c.v<.08&&abs(c.side)<.08){
+      c.v=c.side=c.rate=c.spin=c.vy=0
+      c.done='Перекинулися'
+     }
+    }
    }else{
     c.bank+=c.spin*dt
     if(c.v<.08||c.s>=end)c.done=c.s>end-22?'Фініш':'Зупинка'
@@ -169,12 +177,14 @@ globalThis.SchoolSled=(()=>{
   const reach=Math.sqrt(max(0,.38**2-length**2/4))/hypot(...normal)
   return {hip,ankle,knee:hip.map((v,i)=>v+.5*delta[i]+reach*normal[i])}
  }
- function model(c,rider,eyes=false){
+ function model(c,rider,eyes=false,snowHeight,ground){
   const v=[],p=path(c.s,c.l),a=p.a+c.yaw,b=c.bank,t=c.pitch
   const red=[.84,.105,.065],gold=[1,.59,.12],blue=[.055,.36,.43],dark=[.105,.14,.2],cream=[1,.88,.67]
+  let release=0
   function at(x,y,z){
+   y+=release
    const u=x*cos(b)-y*sin(b),w=x*sin(b)+y*cos(b),f=z*cos(t)-w*sin(t)
-   return [p.x+u*cos(a)+f*sin(a),c.y+.026+.61*(1-cos(b))+w*cos(t)+z*sin(t),p.z-u*sin(a)+f*cos(a)]
+   return [p.x+u*cos(a)+f*sin(a),c.y+.026+(c.fall?.26*abs(sin(b)):.61*(1-cos(b)))+w*cos(t)+z*sin(t),p.z-u*sin(a)+f*cos(a)]
   }
   function quad(A,B,C,D,col,k=1){
    const r=col[0]*k,g=col[1]*k,b=col[2]*k
@@ -209,9 +219,36 @@ globalThis.SchoolSled=(()=>{
    }
   }
   }
+  const split=v.length
+  if(c.fall)release=.43*(1-exp(-6*c.slide))
+  function settle(mesh){
+   if(!c.fall||c.air||!snowHeight)return mesh
+   // Find the first contact of each independent mesh with the snow grid.
+   const sa=sin(p.a),ca=cos(p.a)
+   const verge=new Map()
+   function edgeHeight(x,z){
+    const i=Math.round(x*8),j=Math.round(z*8),key=i*65536+j
+    if(!verge.has(key))verge.set(key,ground(i/8,j/8))
+    return verge.get(key)
+   }
+   function land(start,end){
+    if(start===end)return
+    let gap=Infinity
+    for(let i=start;i<end;i+=7){
+     const dx=mesh[i]-p.x,dz=mesh[i+2]-p.z
+     const lateral=c.l+ca*dx-sa*dz
+     const surface=abs(lateral)>2.25?edgeHeight(mesh[i],mesh[i+2]):snowHeight(c.s+sa*dx+ca*dz,lateral)
+     gap=min(gap,mesh[i+1]-surface)
+    }
+    for(let i=start+1;i<end;i+=7)mesh[i]+=.005-gap
+   }
+   if(c.slide){land(0,split);land(split,mesh.length)}
+   else land(0,mesh.length)
+   return mesh
+  }
   if(rider&&globalThis.RiderRig&&globalThis.Riders){
    const kick=sin(PI*c.kick/.54)
-   return RiderRig.render(v,at,'kid',{
+   return settle(RiderRig.render(v,at,'kid',{
     lean:c.steer*.225-.044*c.rate,bend:.13+.17*kick+.07*c.shake-.09*c.braking,
     look:.37*c.steer-.11*c.rate+.044*sin(c.time*1.7),
     wrist:k=>[k*.23,.438,-.03+.045*k*c.steer],
@@ -219,7 +256,7 @@ globalThis.SchoolSled=(()=>{
      const [x,y,z]=leg(c,k).ankle
      return [x*.91,y+.024,z*.85]
     }
-   },eyes)
+   },eyes))
   }else if(rider){
    const u=c.steer*.124,y=.71-.04*c.shake-.05*sin(PI*c.kick/.54)
    for(const k of [-1,1]){
@@ -246,7 +283,7 @@ globalThis.SchoolSled=(()=>{
    oval(u,y+.62,-.095,.068,.068,.068,cream)
    }
   }
-  return new Float32Array(v)
+  return settle(new Float32Array(v))
  }
  function mount(api){
   const root=document.createElement('div'),style=document.createElement('style')
@@ -367,12 +404,13 @@ globalThis.SchoolSled=(()=>{
    m.advance(c,dt,{steer:Number(has('ArrowRight')||has('KeyD'))-Number(has('ArrowLeft')||has('KeyA')),leftFoot:has('KeyZ')||taps.has('KeyZ'),rightFoot:has('KeyX')||taps.has('KeyX'),push:has('ArrowUp')||has('KeyW'),brake:has('Space')||has('KeyS')})
    taps.clear()
    const p=path(c.s,c.l),shake=api.calm()||c.done?0:c.shake
-   const a=p.a+yaw,r=3.6*cos(pitch),cx=p.x-r*sin(a),cz=p.z-r*cos(a)
+   const focus=c.fall?-.58*sin(c.bank):0
+   const a=p.a+yaw,r=3.6*cos(pitch),cx=p.x-r*sin(a)+focus*cos(p.a+c.yaw),cz=p.z-r*cos(a)-focus*sin(p.a+c.yaw)
    const target=c.y+.66,cy=max(api.ground(cx,cz)+.65,target+3.6*sin(pitch))
    if(eyes){
     const angle=p.a+c.yaw
-    const lean=.124*c.steer*cos(c.bank)-.49*sin(c.bank)
-    const up=.62+.49*cos(c.bank)-.045*sin(PI*c.kick/.54)
+    const lean=c.fall?-sin(c.bank)*(.98+.43*(1-exp(-6*c.slide))):.124*c.steer*cos(c.bank)-.49*sin(c.bank)
+    const up=c.fall?.27+.84*cos(c.bank):.62+.49*cos(c.bank)-.045*sin(PI*c.kick/.54)
     const ex=p.x+cos(angle)*lean-.075*sin(angle),ez=p.z-sin(angle)*lean-.075*cos(angle)
     api.camera(ex,max(api.ground(ex,ez)+.25,c.y+up+shake*.06*sin(57*c.time)),ez,
      angle+yaw,pitch-.62*c.pitch+shake*.017*sin(41*c.time))
@@ -380,7 +418,7 @@ globalThis.SchoolSled=(()=>{
    const reverse=c.v*cos(c.yaw)+c.side*sin(c.yaw)<-.5
    status.value=c.done||(reverse?'↶ ':'')+Math.round(hypot(c.v,c.side)*3.6)+' км/год'
    pad.hidden=!!c.done;replay.hidden=!c.done
-   moving=api.update(moving,model(c,true,eyes))
+   moving=api.update(moving,model(c,true,eyes,m.h,api.ground))
    return true
   }
   function draw(){
