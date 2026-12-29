@@ -12298,23 +12298,31 @@ function drillAim(first){
  const T=VillageTunnel,r=drill.bore/2,look=sight(innerWidth/2,innerHeight*.45),flat=hypot(look[0],look[2])||.001
  // Whoever looks over the hole at the horizon still wants to dig. Then the spade takes the bank in front of
  // the knees, and without a bank the nearest earth below the look.
+ // Who looks up digs up: a shaft over the head may be made from the floor, until the sky is seen.
+ const eye=[X-hx,Y,Z-hz],high=look[1]>.4,over=high?T.ray(caves?.field||noCaves,landAt,eye,look,16):null
+ if(high&&over===null){
+  // The last turf around the first glimpse of the sky goes too, so the shaft is as wide above as below.
+  const w=drilling?.at,rest=w&&!drill.fill?landAt(w[0],w[2])+.2-w[1]:0
+  return rest>0&&rest<3?{r,slope:null,at:w.map((v,i)=>v+look[i]*.4),mark:eye.map((v,i)=>v+look[i]*3)}:null
+ }
  for(let pitch=Math.asin(clamp(look[1],-1,1));pitch>-1.5;pitch-=.1){
   const d=[look[0]/flat*cos(pitch),sin(pitch),look[2]/flat*cos(pitch)]
   // Almost level is level.
   if(abs(d[1])<.08)d[1]=0
   // The slope begins at the near edge of the hole, not under the feet: nobody digs the floor away from themselves.
-  const p=[X-hx,feetY+T.drop(r)-d[1]*r,Z-hz]
+  const p=[X-hx,d[1]>.75?Y:feetY+max(d[1]>0?.35:-9,T.drop(r)-d[1]*r),Z-hz]
   const field=caves?.field||noCaves
-  let t=T.ray(field,landAt,p,d,3.2+r)
-  for(let low=.325;t===null&&!drill.fill&&low<.7;low+=.325){
+  let t=T.ray(field,landAt,p,d,high?17:3.2+r)
+  for(let low=.325;t===null&&!high&&!drill.fill&&low<.7;low+=.325){
    t=T.ray(field,landAt,[p[0],p[1]-low*r,p[2]],d,3.2+r)
    // A bank is higher than the feet: the edge of a pit is not one.
    if(t!==null&&landAt(p[0]+d[0]*(t+.4),p[2]+d[2]*(t+.4))<feetY+d[1]*(t-r)+.3)t=null
   }
+  if(t===null&&high)return null
   if(t===null&&!drill.fill)continue
   // Earth is put back as a plug in front of the person.
   const k=drill.fill?min(t??99,r+1.7):max(r+.1,t-r+(first?.5:.18))
-  return {r:drill.fill?r*1.2:r,slope:abs(d[1])<.85?d[1]/hypot(d[0],d[2]):null,near:drill.fill&&k<r+.75,at:p.map((v,i)=>v+d[i]*k),mark:p.map((v,i)=>v+d[i]*max(1.6,drill.fill?k:t))}
+  return {r:drill.fill?r*1.2:r,slope:abs(d[1])<.85?d[1]/hypot(d[0],d[2]):null,near:drill.fill&&k<r+.75,at:p.map((v,i)=>v+d[i]*k),mark:high&&!drill.fill?eye.map((v,i)=>v+look[i]*max(1.2,over-.05)):p.map((v,i)=>v+d[i]*max(1.6,drill.fill?k:t))}
  }
  return null
 }
