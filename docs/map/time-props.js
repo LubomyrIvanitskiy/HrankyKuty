@@ -205,16 +205,16 @@ globalThis.TimeProps=(()=>{
    for(let i=0;i<=count;i++)box(x+i*(w-.055)/count,-depth,z,.055,.055,1,wood)
    for(const u of [x,x+w-.055])for(let y=-depth+.17;y<0;y+=.17)box(u,y,z,.055,.055,1,wood)
   },
-  stones({panel},{left,right}){
+  stones({panel},{left,right,y=0}){
    for(let j=0;j<6;j++)for(let i=0;i<14;i++){
     const u=left+i*.53-(j%2)*.265,x=Math.max(u,left)
-    if(x<right)panel(x,-.016,j*.226,Math.min(u+.51,right)-x,.204,['#bbaf98','#cdc2aa','#ada48f','#bfb59e'][(i*7+j*3+i*j)%4])
+    if(x<right)panel(x,y-.016,j*.226,Math.min(u+.51,right)-x,.204,['#bbaf98','#cdc2aa','#ada48f','#bfb59e'][(i*7+j*3+i*j)%4])
    }
   },
-  pillars({box,panel},{at,color}){
+  pillars({box,panel},{at,color,y=0}){
    for(const x of at){
-    box(x,-.04,-.7,.31,.38,4.13,color)
-    for(let j=0;j<37;j++)panel(x,-.05,.09*j,.31,.012,'#c5af90')
+    box(x,y-.04,-.7,.31,.38,4.13,color)
+    for(let j=0;j<37;j++)panel(x,y-.05,.09*j,.31,.012,'#c5af90')
    }
   },
   gables({tri,pt},{eaves,sides,ridge,low,high,color}){
