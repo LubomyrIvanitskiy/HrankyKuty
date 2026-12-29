@@ -11966,7 +11966,7 @@ const thickets=[
 const watchers=(()=>{
  let mesh=null,buffer=null,loading=false,retry=0,clock=0,last=0,active=false
  const cast=[{wait:.7,size:1},{wait:5.3,size:.83}]
- const dim=[[.294,.024,.042],[.44,.415,.38],[.62,.57,.47],[.009,.007,.014],[.035,.009,.016]]
+ const dim=[[.046,.049,.06],[.23,.22,.208],[.48,.43,.37],[1,.055,.014],[.016,.005,.009]]
  function request(){
   if(loading||mesh||performance.now()<retry)return
   loading=true
@@ -11978,7 +11978,13 @@ const watchers=(()=>{
     for(let j=0;j<3;j++)ix[3*i+j]=raw.getUint16(4+i*7+j*2,true)
     material[i]=raw.getUint8(10+i*7)
    }
-   mesh={n,f,ix,material,frames:new Int16Array(data,start),verts:new Float32Array(n*3),norm:new Float32Array(n*3),out:new Float32Array(f*21)}
+   // Bake the red spill onto the face in rest space, so it follows head motion.
+   const frames=new Int16Array(data,start),spill=new Float32Array(n)
+   for(let i=0;i<n;i++){
+    const j=i*60,d2=(abs(frames[j])-77)**2+(frames[j+1]-1330)**2+(frames[j+2]-682)**2
+    spill[i]=.38*Math.exp(-d2/5900)
+   }
+   mesh={n,f,ix,material,frames,spill,verts:new Float32Array(n*3),norm:new Float32Array(n*3),out:new Float32Array(f*21)}
    prev=''
   }).catch(()=>{retry=performance.now()+12000}).finally(()=>{loading=false})
  }
@@ -12038,7 +12044,7 @@ const watchers=(()=>{
   const cs=cos(yaw),sn=sin(yaw),size=c.size
   const vis=smooth(c.time/.56)*(1-smooth((u-.84)/.16))
   if(vis<=0||hypot(X-hx-x,Z-hz-z)<1)return
-  const {n,f,ix,frames,material,verts,norm,out}=mesh
+  const {n,f,ix,frames,material,spill,verts,norm,out}=mesh
   const idle=(clock*2.4)%8,step=(run*c.speed*12/(1.94*size))%12
   const a=floor(idle),b=(a+1)%8,r=floor(step),s=(r+1)%12
   for(let i=0;i<n*3;i++){
@@ -12071,15 +12077,14 @@ const watchers=(()=>{
    const x=norm[l],y=norm[l+1],z=norm[l+2]
    const m=1/Math.sqrt(x*x+y*y+z*z+1e-20)
    norm[l]=.66+.56*m*(.42*x+.78*y-.46*z)
-   norm[l+1]=.76*Math.pow(max(0,m*(.42*x+.5*y-.757*z)),28)
   }
   let k=0
   for(let i=0;i<f;i++){
    const mat=material[i],rgb=dim[mat],j=i*3
    for(let v=j;v<j+3;v++){
-    const l=ix[v]*3,light=norm[l],glint=mat===3?norm[l+1]:0
+    const l=ix[v]*3,light=mat===3?1:norm[l],red=mat===0?spill[ix[v]]:0
     out[k++]=verts[l];out[k++]=verts[l+1];out[k++]=verts[l+2]
-    out[k++]=rgb[0]*light+glint;out[k++]=rgb[1]*light+glint;out[k++]=rgb[2]*light+glint;out[k++]=vis
+    out[k++]=rgb[0]*light+red;out[k++]=rgb[1]*light;out[k++]=rgb[2]*light;out[k++]=vis
    }
   }
   if(!buffer)buffer=engine.createDynamicVertexBuffer(out)
