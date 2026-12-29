@@ -20,7 +20,8 @@ test('centre line accelerates, bounces and stops before the junction',()=>{
 test('a single runner hitting the snow bank can roll the sled',()=>{
  const c=ride(60,.25)
  assert.equal(c.done,'Перекинулися')
- assert.equal(Math.abs(c.bank),Math.PI)
+ assert.equal(Math.abs(c.bank),Math.PI/2)
+ assert.ok(c.slide>.42&&!c.v&&!c.side&&!c.spin)
  assert.ok(c.air>.15)
 })
 test('braking stops the sled near the start',()=>{
