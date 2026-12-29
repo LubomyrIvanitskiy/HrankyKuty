@@ -49,10 +49,13 @@ globalThis.Rowing=(()=>{
    }
   }
  }
+ // Bound heel even when repeatedly rowing on one side. The inner sole
+ // stays above the lake at the lowest point of the heave cycle.
+ const heel=c=>max(-.05,min(.05,.018*sin(c.time*2.6)+.04*c.spin))
+ const lift=(c,x,z)=>.021*sin(3*c.time)+heel(c)*x+.013*z*sin(2.4*c.time)
  function mesh(c,index,level,riding,eyes=false){
   const v=[],cs=cos(c.a),sn=sin(c.a),t=c.time
-  const roll=.018*sin(t*2.6)+.04*c.spin
-  const at=(x,y,z)=>[c.x+cs*x+sn*z,level+.021*sin(3*t)+y+roll*x+.013*z*sin(2.4*t),c.z-sn*x+cs*z]
+  const at=(x,y,z)=>[c.x+cs*x+sn*z,level+y+lift(c,x,z),c.z-sn*x+cs*z]
   const oak=[.75,.45,.2],honey=[.94,.65,.3],ink=[.085,.16,.22],skin=[.79,.52,.34],shirt=[.92,.69,.25],hat=[.86,.24,.12]
   const beam=(a,b,w,d,col)=>PeriodLand.timber(v,at(...a),at(...b),w,d,col)
   emit(v,Craft.boat,at,index===1)
@@ -92,7 +95,7 @@ globalThis.Rowing=(()=>{
   if(globalThis.RiderRig&&globalThis.Riders){
    return RiderRig.render(v,at,'fisherman',{
     sweep,lean:.045*(pulls[0]-pulls[1]),bend,look:-c.spin*.35+.09*sin(t*.94),
-    boot:k=>[k*.19,.22,.267],
+    boot:k=>[k*.19,.264,.267],
     wrist:k=>{const [x,y,z]=handles[k>0?0:1];return [-x,y+.012,-z-.068]}
    },eyes)
   }
@@ -224,7 +227,7 @@ globalThis.Rowing=(()=>{
    if(distance()<200)parked.forEach((p,i)=>{if(!c||i!==id)api.paint(p.buffer)})
    if(c&&moving)api.paint(moving)
   }
-  return {frame,draw,cancel,get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return (.018*sin(c.time*2.6)+.04*c.spin)*(forward?1:-1)}}
+  return {frame,draw,cancel,get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return heel(c)*(forward?1:-1)}}
  }
- return {mount,spawn,advance,emit}
+ return {mount,spawn,advance,emit,lift}
 })()

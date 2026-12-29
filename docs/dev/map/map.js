@@ -4452,7 +4452,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  const grey=[.48,.505,.51],darkIron=[.165,.18,.19],cream=[.81,.77,.66]
- let flags,roadCount
+ let flags,roadCount,barStart=0,barEnd=0
  if(only<0){
  // Haiova meadow, 38539 16–20s. Approximate placement relative to the road.
  {
@@ -4972,7 +4972,9 @@ function buildVillage(only=-1,source=false){
    }
   }
   for(const [poly,idx,h] of countryside[1]){
+   const lakeStart=v.length
    for(const j of idx)wet(poly[j],h)
+   if(poly.some(([x,z])=>x< -550&&z>1430)){barStart=lakeStart;barEnd=v.length}
    for(let j=0;j<poly.length;j++){
     const a=poly[j],b=poly[(j+1)%poly.length],n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/4)
     for(let k=0;k<n;k++){
@@ -6707,7 +6709,7 @@ function buildVillage(only=-1,source=false){
  // Only roads and independent scenery may be split on the spatial grid.
  const groups=[],baseEnd=v.length/7,flat=new Float32Array(v.length+closeFaces.length+flags.length)
  let cursor=0
- function packScenery(src,start,end){
+ function packScenery(src,start,end,lake=false){
   const buckets=new Map(),cell=src===closeFaces?120:300
   for(let n=start;n<end;n+=21){
    const x=floor(src[n]/cell),z=floor(src[n+2]/cell),key=x+z*100
@@ -6715,7 +6717,7 @@ function buildVillage(only=-1,source=false){
    buckets.get(key).ix.push(n)
   }
   for(const b of buckets.values()){
-   groups.push({x:b.x,z:b.z,start:cursor/7,n:b.ix.length*3})
+   groups.push({x:b.x,z:b.z,start:cursor/7,n:b.ix.length*3,lake})
    for(const n of b.ix)for(let k=n;k<n+21;k++)flat[cursor++]=src[k]
   }
  }
@@ -6732,7 +6734,11 @@ function buildVillage(only=-1,source=false){
    else{home.start=start/7;home.n=(cursor-start)/7}
   }
  }
- packScenery(v,0,roadCount*7)
+ // Keep the lake at its physical depth. The road polygon offset pulls
+ // oblique water triangles through the boat at low camera angles.
+ packScenery(v,0,barStart)
+ packScenery(v,barEnd,roadCount*7)
+ packScenery(v,barStart,barEnd,true)
  packScenery(v,roadCount*7,houseStart)
  packHomes(v,false)
  packScenery(closeFaces,0,detailStart)
@@ -6844,8 +6850,9 @@ function drawVillage(showFlags,exclude){
  bind(localMesh.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
  engine.setZOffset(-2);engine.setZOffsetUnits(-3)
  const radius=shortRange()?840:1450
- for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
+ for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  engine.setZOffset(0);engine.setZOffsetUnits(0)
+ for(const t of localMesh.groups)if(t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  // Facades remain visible even when optional yard vegetation and props are off.
  const facadeRange=shortRange()?195:340
  for(const t of localMesh.groups){
