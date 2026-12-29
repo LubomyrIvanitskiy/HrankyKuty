@@ -1,11 +1,11 @@
 // Build the separate preview of this branch from the current commit.
-// node tools/build-claude.mjs OUTPUT   (OUTPUT must not exist yet)
+// node tools/build-dev2.mjs OUTPUT   (OUTPUT must not exist yet)
 import {execFileSync} from 'node:child_process'
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs'
 import {dirname,join,resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 const root=fileURLToPath(new URL('..',import.meta.url)),out=process.argv[2]&&resolve(process.argv[2])
-if(!out||existsSync(out))throw Error('Usage: node tools/build-claude.mjs NEW_DIRECTORY')
+if(!out||existsSync(out))throw Error('Usage: node tools/build-dev2.mjs NEW_DIRECTORY')
 const git=(...a)=>execFileSync('git',a,{cwd:root,maxBuffer:256*1024*1024})
 // The same set of folders that docs/dev carries, without the live operator pages.
 const wanted=['docs/map/','docs/house-editor/','docs/suggest/letter.js','docs/dialect/community-config.js','docs/maps/layers/sat.webp','docs/index.html']
@@ -18,10 +18,10 @@ for(const f of files){
  if(f.endsWith('/visitor-log.js'))data='// This preview does not report to the shared error journal.\n'
  else if(/\.(js|mjs|html)$/.test(f)&&!vendor.test(f))data=data.toString()
   // Own drafts: never read or overwrite those of /dev/, which shares this origin.
-  .replace(/(['"`])dev\./g,(m,q)=>{keys++;return q+'claude.'})
-  .replace(/\bDEV\b/g,'CLAUDE')
+  .replace(/(['"`])dev\./g,(m,q)=>{keys++;return q+'dev2.'})
+  .replace(/\bDEV\b/g,'DEV2')
  const to=join(out,f.slice(5))
  mkdirSync(dirname(to),{recursive:true});writeFileSync(to,data)
 }
 if(keys<20)throw Error('Storage prefix not found')
-console.log(files.length+' files, '+keys+' storage keys moved to claude.')
+console.log(files.length+' files, '+keys+' storage keys moved to dev2.')
