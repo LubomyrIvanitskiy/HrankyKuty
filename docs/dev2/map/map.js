@@ -1261,6 +1261,7 @@ float sunlight(){
 
 uniform vec4 vehiclePos,vehicleDir,torch;
 uniform vec3 torchOrigin;
+uniform vec4 torchRight;
 // A pair of local lights. Each row of three tiles holds +/- X, +/- Y, +/- Z.
 uniform vec4 hearth0,hearth1;
 uniform vec3 hearthPower;
@@ -1277,7 +1278,7 @@ float fireVisibility(vec3 d,float slot,float incidence){
  else if(axis==a.y){tile=vec2(1.,step(0.,d.y));q=d.xz;}
  else{tile=vec2(2.,step(0.,d.z));q=d.xy;}
  tile.y+=slot*2.;
- vec2 span=vec2(768.,1024.);
+ vec2 span=vec2(1280.,1024.);
  vec2 center=tile*256.+128.;
  vec2 p=center+q*(128./axis);
  float z=(axis-.022-axis*.009*(1.-incidence))/24.;
@@ -1330,6 +1331,22 @@ vec4 flame(){
  return vec4(c,a*.91);
 }
 
+// The flashlight owns a 512 px perspective tile beside the two campfire cubes.
+float torchVisibility(vec3 delta,float along,float incidence){
+ if(torchRight.w<=0.||along<.06)return 1.;
+ vec3 vertical=cross(torch.xyz,torchRight.xyz);
+ vec2 uv=vec2(dot(delta,torchRight.xyz),dot(delta,vertical))/(along*torchRight.w);
+ vec2 pixel=vec2(1024.,256.)+256.*uv;
+ float texel=along*torchRight.w/256.;
+ float bias=.006+texel*(.6+min(4.,(1.-incidence)/max(.12,incidence)));
+ float depth=(along-bias)/40.;
+ float sum=0.;
+ for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+  vec2 p=pixel+vec2(float(i),float(j))*1.15;
+  sum+=hearthTap(p/vec2(1280.,1024.),depth);
+ }
+ return sum/9.;
+}
 // Intersect the handheld cone with each visible surface in camera-relative metres.
 vec3 torchLight(vec3 base){
  vec3 delta=ray-torchOrigin;
@@ -1339,7 +1356,7 @@ vec3 torchLight(vec3 base){
  float core=1.-smoothstep(.068,.205,slope);
  float spill=1.-smoothstep(.135,.40,slope);
  // The flood setting spreads the light across a wider area with a soft edge.
- float profile=torch.w>1.5?.52*(1.-smoothstep(.0,.81,slope)):.74*core+.26*spill;
+ float profile=torch.w<1.5?.52*(1.-smoothstep(.0,.81,slope)):.74*core+.26*spill;
  float beam=profile*smoothstep(.02,.16,along);
  float d2=max(.0001,dot(delta,delta));
  float incidence=1.;
@@ -1350,7 +1367,8 @@ vec3 torchLight(vec3 base){
 #endif
  float reach=(1.-smoothstep(22.,38.,sqrt(d2)))/(1.+.009*d2);
  float diffuse=.12+.88*sqrt(incidence);
- return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse;
+ if(beam<=0.||reach<=0.)return vec3(0.);
+ return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse*torchVisibility(delta,along,incidence);
 }
 float cloudNight(){
  return atmosphere.x>=0.&&atmosphere.y==1.?1.-smoothstep(.0,.32,atmosphere.z):0.;
@@ -1559,7 +1577,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['torchRight','torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 if(!fx.isReady())await new Promise((yes,no)=>{
  const timer=setTimeout(()=>no(Error('Babylon shader timeout')),20000)
@@ -1705,19 +1723,19 @@ let raisedRoad=true
 // Shkilna, triangle to lower junction. Estimated from the resident's profile.
 // Metre corrections every 10 m along the street, relative to the old school.
 // A short cubic interpolation keeps grades continuous across sample boundaries.
-const schoolLift=[0,0,0,-.12,-.23,-.28,-.24,-.1,.1,.32,.55,.84,1.08,1.37,1.7,2.14,2.52,2.89,2.8,2.63,2.38,2.01,1.66,1.16,.63,-.12,-.88,-1.39,-1.44,-1.04,-.53,-.05,.24,.35,.3,.08,0,0]
+// A gentle climb above the school, then the steeper run from its uphill corner.
+// Blend into the existing survey corrections at both ends of the street.
+const schoolLift=[0,0,0,-.12,-.23,-.28,-.24,-.12,-.13,-.16,-.11,-.11,-.03,-.09,0,-.22,-.45,-.78,-.92,-.81,-.66,-.50,-.11,.06,.19,-.12,-.88,-1.39,-1.44,-1.04,-.53,-.05,.24,.35,.3,.08,0,0]
 function schoolGrade(x,z){
  const u=x+144,v=z+152,t=15+(.6*u+.8*v)*.1
  if(t<1||t>=schoolLift.length-2)return 0
  const i=floor(t),k=t-i,a=schoolLift[i-1],b=schoolLift[i],c=schoolLift[i+1],d=schoolLift[i+2]
  const lift=b+.5*k*(c-a+k*(2*a-5*b+4*c-d+k*(3*(b-c)+d-a)))
  const side=.8*u-.6*v+max(0,10-t)*2.5-max(0,t-31)*.95
- // The plateau breaks beside the old school (house 805). Round the lip
- // over four metres, then blend back into the estimated lower approach.
+ // Round the transition at the old school's uphill corner, about 6 m before the sled.
  const s=10*(t-15)
- const ramp=d=>d<=-2?0:d>=2?d:(d+2)**2/8
- const lip=smooth((s+10)/16)*.23-.112*(ramp(s-6)-ramp(s-21))
- return (lift+lip*smooth((98-s)/74))*smooth((66-abs(side))/49)
+ const shoulder=.085*smooth((s+12)/6)*smooth(-s/6)
+ return (lift+shoulder)*smooth((66-abs(side))/49)
 }
 // The relief with what people dug and heaped in the shown year.
 function height(x,z,uncut=false){
@@ -2646,7 +2664,9 @@ void main(){
  cut=vec3(c.rg,c.a< -10.?1.:c.a< -7.9?2.:c.a< -7.?3.:c.a< -4.?1.:0.);
  if(radius<0.){
   float z=dot(d,sun);
-  gl_Position=vec4(dot(d,rightAxis),dot(d,upAxis),z*1.00501253-.12030075,z);
+  // Negative radius is minus the tangent of the light's half-angle.
+  float farZ=radius== -1.?24.:40.;
+  gl_Position=vec4(vec2(dot(d,rightAxis),dot(d,upAxis))/(-radius),((farZ+.06)*z-.12*farZ)/(farZ-.06),z);
  }else gl_Position=vec4(dot(d,rightAxis)/radius,dot(d,upAxis)/radius,-dot(d,sun)/256.,1.);
 }`,fragmentSource:`
 precision highp float;
@@ -2664,7 +2684,7 @@ void main(){
   if(length(cut.xy-.5)>.38)discard;
 #endif
  }
- float d=(radius<0.?1./(24.*gl_FragCoord.w):gl_FragCoord.z)*255.;
+ float d=(radius<0.?1./((radius== -1.?24.:40.)*gl_FragCoord.w):gl_FragCoord.z)*255.;
  gl_FragColor=vec4(floor(d)/255.,fract(d),0.,1.);
 }`},['p','c'],['translation','sun','rightAxis','upAxis','radius'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
 engine.enableEffect(fx)
@@ -11006,11 +11026,16 @@ function loop(now){
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
  // Right hand below eye level. Converge on the centre sightline at walking distance.
+ let torchView=null
  if(torchMode){
   const ct=cos(shiftAngle),st=sin(shiftAngle)
   const dx=F[0]*ct-B[0]*st,dy=F[1]*ct-B[1]*st,dz=F[2]*ct-B[2]*st
   const ox=.27*R[0]+.32*dx,oy=.27*R[1]+.32*dy-.52,oz=.27*R[2]+.32*dz
   const ax=7*dx-ox,ay=7*dy-oy,az=7*dz-oz,len=hypot(ax,ay,az)
+  const forward=[ax/len,ay/len,az/len]
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
+  const v=cross(forward,R),scale=1/hypot(...v),vertical=v.map(n=>n*scale)
+  torchView={pos:[X-hx+ox,Y+oy,Z-hz+oz],forward,right:cross(vertical,forward),vertical,width:torchMode===1?.84:.42}
   fx.setFloat3('torchOrigin',ox,oy,oz)
   fx.setFloat4('torch',ax/len,ay/len,az/len,torchMode)
  }else fx.setFloat4('torch',0,0,0,0)
@@ -11032,7 +11057,7 @@ function loop(now){
  fx.setFloat('geoStage',relief?(eraTime<=100?eraTime/100:eraTime<=200?1+.0072*(eraTime-100):Math.min(2,1.72+.0028*(eraTime-200))):2)
  if(year||scan3.enabled&&!cleanToday)fx.setFloat('shaded',0)
  else shadowPass(...light,ground,F,W,H,strength,climate.weather?1.52:.65)
- const fireCast=illuminate(now,W,H,daylight)
+ const fireCast=illuminate(now,W,H,daylight,torchView)
  logFire.mix(visibleFires[0],R)
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,lunarMap)
  engine.clear(null,false,true,false);engine.setDepthBuffer(false);fx.setFloat(U.sky,1);bind(skybuf);triangles(0,3)
@@ -12284,6 +12309,7 @@ const watchers=(()=>{
 })()
 
 const torchButton=ui('torchButton')
+// 0 off, 1 wide (default), 2 focused. The shadow cone follows the beam.
 let torchManual=null,torchAuto=false
 torchButton.onclick=()=>{torchManual=((torchManual??Number(torchAuto))+1)%3;prev=''}
 function updateTorch(locked){
@@ -12297,8 +12323,8 @@ function updateTorch(locked){
  if(torchButton.dataset.beam!==String(mode)){
   torchButton.dataset.beam=String(mode)
   torchButton.setAttribute('aria-pressed',String(mode!==0))
-  torchButton.setAttribute('aria-label',['Ліхтарик вимкнено','Ліхтарик, вузький промінь','Ліхтарик, розсіяне світло'][mode])
-  torchButton.title=['Увімкнути ліхтарик','Розсіяти світло','Вимкнути ліхтарик'][mode]+' (L)'
+  torchButton.setAttribute('aria-label',['Ліхтарик вимкнено','Ліхтарик, розсіяне світло','Ліхтарик, вузький промінь 2×'][mode])
+  torchButton.title=['Увімкнути широке світло','Звузити промінь 2×','Вимкнути ліхтарик'][mode]+' (L)'
  }
  return mode
 }
@@ -12307,7 +12333,7 @@ const kindle=document.createElement('button')
 kindle.id='kindle'
 kindle.hidden=true
 document.body.append(kindle)
-let fireChoice=null,fireAtlas=null,fireKey='',fireBuffer=null,fireCount=0
+let fireChoice=null,fireAtlas=null,fireKey='',torchKey='',fireBuffer=null,fireCount=0
 kindle.onclick=()=>{
  if(!fireChoice)return
  if(burning.has(fireChoice))burning.delete(fireChoice)
@@ -12328,56 +12354,81 @@ function fireFrame(locked){
  if(kindle.textContent!==label)kindle.textContent=label
  if(kindle.hidden!==!pick)kindle.hidden=!pick
 }
-function hearthShadows(lights,W,H){
- if(!lights.length||epoch||ui('bounds').checked||!depthFx.isReady()||!localMesh)return false
+function localShadows(lights,beam,W,H){
+ if((!lights.length&&!beam)||epoch||scan3.enabled||ui('bounds').checked||!depthFx.isReady()||!localMesh)return false
  const key=[shadowRevision,soilRevision,...lights.flatMap(o=>[o.id,...o.pos])].join('/')
- if(key!==fireKey){
+ const aim=beam?[shadowRevision,soilRevision,...beam.pos,...beam.forward,...beam.right,beam.width].join('/'):''
+ const firesChanged=lights.length&&key!==fireKey,aimChanged=beam&&aim!==torchKey
+ if(firesChanged||aimChanged){
   if(!fireAtlas){
    const unit=g.getParameter(g.ACTIVE_TEXTURE),old=g.getParameter(g.TEXTURE_BINDING_2D)
-   fireAtlas=engine.createRenderTargetTexture({width:768,height:1024},{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:false,samplingMode:BAB.Constants.TEXTURE_NEAREST_SAMPLINGMODE})
+   fireAtlas=engine.createRenderTargetTexture({width:1280,height:1024},{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:false,samplingMode:BAB.Constants.TEXTURE_NEAREST_SAMPLINGMODE})
    g.activeTexture(unit);g.bindTexture(g.TEXTURE_2D,old)
   }
   engine.bindFramebuffer(fireAtlas)
-  engine.enableEffect(depthFx);engine.setDepthBuffer(true);engine.clear(clearSun,true,true,false)
+  engine.enableEffect(depthFx);engine.setDepthBuffer(true)
   if(rich)depthFx.setInt('leaves',15)
   const use=b=>engine.bindBuffersDirectly(b,null,layout,28,depthFx)
-  depthFx.setFloat('radius',-1)
-  for(const [slot,o] of lights.entries()){
+  function clearTiles(x,w,h){
+   g.enable(g.SCISSOR_TEST);g.scissor(x,0,w,h)
+   engine.clear(clearSun,true,true,false)
+   g.disable(g.SCISSOR_TEST)
+  }
+  function cast(o,range){
    const [x,y,z]=o.pos
-   const near=(a,b,r)=>abs(a-x)<r+22&&abs(b-z)<r+22
-   for(let i=0;i<6;i++){
-    const axis=i>>1,sign=i%2?1:-1
-    engine.setViewport(new BAB.Viewport(axis/3,(slot*2+i%2)/4,1/3,1/4),768,1024)
-    depthFx.setFloat3('sun',axis===0?sign:0,axis===1?sign:0,axis===2?sign:0)
-    depthFx.setFloat3('rightAxis',axis===0?0:1,0,axis===0?1:0)
-    depthFx.setFloat3('upAxis',0,axis===1?0:1,axis===1?1:0)
-    depthFx.setFloat3('translation',-x,-y,-z)
-    use(localMesh.b)
-    for(const t of localMesh.groups)if(t.start>=localMesh.roadCount&&near(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
-    drawHomes(x,z,22,22,null,use)
-    for(const t of nearbyDetail.values())if(t.n&&near(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
-    // Do not let the logs surrounding the emitter black out the entire yard.
-    if(ownMesh){
-     use(ownMesh.b)
+   const near=(a,b,r)=>abs(a-x)<r+range&&abs(b-z)<r+range
+   depthFx.setFloat3('translation',-x,-y,-z)
+   use(localMesh.b)
+   for(const t of localMesh.groups)if(t.start>=localMesh.roadCount&&near(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
+   drawHomes(x,z,range,range,null,use)
+   for(const t of nearbyDetail.values())if(t.n&&near(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
+   if(ownMesh){
+    use(ownMesh.b)
+    // Only a fire excludes its own logs. They still block a flashlight.
+    if(o===beam)triangles(0,ownMesh.n)
+    else{
      if(o.first)triangles(0,o.first)
      if(ownMesh.n>o.end)triangles(o.end,ownMesh.n-o.end)
     }
-    for(const t of groves.values()){
-     if(!t.b||t.far||!near(t.x+48-hx,t.z+48-hz,48))continue
-     depthFx.setFloat3('translation',t.x-hx-x,-y,t.z-hz-z)
-     use(t.b);triangles(0,t.n)
-    }
    }
+   for(const t of groves.values()){
+    if(!t.b||t.far||!near(t.x+48-hx,t.z+48-hz,48))continue
+    depthFx.setFloat3('translation',t.x-hx-x,-y,t.z-hz-z)
+    use(t.b);triangles(0,t.n)
+   }
+  }
+  if(firesChanged){
+   clearTiles(0,768,1024)
+   depthFx.setFloat('radius',-1)
+   for(const [slot,o] of lights.entries())for(let i=0;i<6;i++){
+    const axis=i>>1,sign=i%2?1:-1
+    engine.setViewport(new BAB.Viewport(axis/5,(slot*2+i%2)/4,1/5,1/4),1280,1024)
+    depthFx.setFloat3('sun',axis===0?sign:0,axis===1?sign:0,axis===2?sign:0)
+    depthFx.setFloat3('rightAxis',axis===0?0:1,0,axis===0?1:0)
+    depthFx.setFloat3('upAxis',0,axis===1?0:1,axis===1?1:0)
+    cast(o,22)
+   }
+   fireKey=key
+  }
+  if(aimChanged){
+   clearTiles(768,512,512)
+   engine.setViewport(new BAB.Viewport(.6,0,.4,.5),1280,1024)
+   depthFx.setFloat('radius',-beam.width)
+   depthFx.setFloat3('sun',...beam.forward)
+   depthFx.setFloat3('rightAxis',...beam.right)
+   depthFx.setFloat3('upAxis',...beam.vertical)
+   cast(beam,39)
+   torchKey=aim
   }
   engine.unBindFramebuffer(fireAtlas,true);engine.setViewport(screenPort,W,H)
   engine.enableEffect(fx)
-  fireKey=key
  }
  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,fireAtlas.texture._hardwareTexture.underlyingResource)
  return true
 }
 let visibleFires=[]
-function illuminate(now,W,H,day){
+function illuminate(now,W,H,day,beam){
+ if(beam&&!epoch&&!scan3.enabled)prepareOwnTrees()
  visibleFires=[]
  if(burning.size&&!scan3.enabled){
   prepareOwnTrees()
@@ -12390,7 +12441,9 @@ function illuminate(now,W,H,day){
   visibleFires.sort((a,b)=>a.dist-b.dist)
  }
  const lights=visibleFires.slice(0,2)
- const cast=hearthShadows(lights,W,H),power=[0,0]
+ const cast=localShadows(lights,beam,W,H),power=[0,0]
+ if(cast&&beam)fx.setFloat4('torchRight',...beam.right,beam.width)
+ else fx.setFloat4('torchRight',0,0,0,0)
  for(const [i,o] of lights.entries()){
   const [x,y,z]=o.pos,t=calmMotion.matches?0:now*.001+o.x
   const pulse=1+.072*sin(8.2*t)+.043*sin(14.7*t)+.024*sin(26.3*t)
