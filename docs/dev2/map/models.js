@@ -56,7 +56,7 @@ async function decode(bytes){
  check(data.format==='hranky.hata'&&data.units==='m'&&data.version===2)
  return validate(data.model)
 }
-const receipt=h=>'dev2.'+'hranky.review.'+h
+const receipt=h=>((globalThis.sand||'')+'dev2.')+'hranky.review.'+h
 export async function sendModel(house,original,plan){
  HouseTime.read(house,plan)
  if(!globalThis.CompressionStream)throw Error('Оновіть браузер для стиснення 3D-моделі.')

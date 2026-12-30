@@ -10,9 +10,11 @@ globalThis.VillageFlood=(()=>{
  // base: heights in the squares before people dug. lift: what they changed. pond: number of a pond in a square, −1 for none.
  // fine: the squares of 8 m that are cut in 16, with fineBase, fineLift and finePond, 16 values each.
  // levels: of the ponds. lines: the streams, water goes under the roads along them. pipes: tunnels {a,b,sill,length,area,high}.
+ // sources: springs [x,z,cubic metres in a second]. soak: how much faster than usual the ground of each square drinks.
+ // thin: a layer of water thinner than this is not shown.
  // ways: streams that are blocked or dug into {id,line,from,width,flow,end}: points by a metre or so, the water comes at the
  // first of them, from is the number of the first dug one, at the last it goes on by itself if end is true.
- function make({base,lift,pond,fine=[],fineBase=[],fineLift=[],finePond=[],levels=[],falls=[],lines=[],pipes=[],ways=[]}){
+ function make({base,lift,pond,fine=[],fineBase=[],fineLift=[],finePond=[],levels=[],falls=[],lines=[],pipes=[],ways=[],sources=[],soak=null,thin=.06}){
   const m=n+fine.length*16,g=new Float32Array(m),up=new Float32Array(m),id=new Int16Array(m).fill(-1),d=new Float32Array(m),brim=new Float32Array(m).fill(-1e9)
   const start=new Int32Array(n).fill(-1);fine.forEach((k,b)=>start[k]=n+b*16)
   g.set(base);if(lift)up.set(lift);if(pond)id.set(pond)
@@ -58,6 +60,13 @@ globalThis.VillageFlood=(()=>{
    if(w.end){const [x,z]=w.line.at(-1);for(const q of [-6,0,6])for(const o of [-6,0,6]){const k=at(x+q,z+o);if(k>=0)drain.push(k)}}
    return cells
   })
+  for(const [x,z,flow] of sources){const c=around(x,z);for(const k of c)springs.push([k,flow/c.length])}
+  // Water poured by hand.
+  let tap=[]
+  function pour(t){
+   tap=t?around(t[0],t[1]).map((k,_,c)=>[k,t[2]/c.length]):[]
+   if(tap.some(([k])=>!on[k]))gather()
+  }
   // The water that was in the bed when it was blocked.
   function begin(known=[]){ways.forEach((w,i)=>{if(!known.includes(w.id))runs[i].forEach((k,q)=>{if(k>=0)d[k]=max(d[k],q<w.from?.2:.1)})});tick=0;gather()}
   // Neighbours of the small squares: to the right and below. joints: between a small and a big one.
@@ -73,6 +82,7 @@ globalThis.VillageFlood=(()=>{
    }
   }
   const jf=new Float32Array(joints.length)
+  function around(x,z){const k=at(x,z);return k<0?[]:k<n?[k]:[...new Set([-2,0,2].flatMap(b=>[-2,0,2].map(a=>at(x+a,z+b))))].filter(q=>q>=n)}
   // The squares round a mouth, those as low as itself.
   function round9([x,z],k){return k<n?[k]:[...new Set([-2,0,2].flatMap(b=>[-2,0,2].map(a=>at(x+a,z+b))))].filter(q=>q>=n&&g[q]<g[k]+.7)}
   for(const p of pipes){p.p=at(p.a[0],p.a[1]);p.q=at(p.b[0],p.b[1]);p.pp=round9(p.a,p.p);p.qq=round9(p.b,p.q);p.v=0;p.fill=0}
@@ -136,6 +146,7 @@ globalThis.VillageFlood=(()=>{
    for(let k=n;k<m&&damp.length;k++){const r=R[k-n],b=B[k-n];if(r>=0){if(d[k]>.001)add(r);if(d[r]>.001)add(k)}if(b>=0){if(d[k]>.001)add(b);if(d[b]>.001)add(k)}}
    for(const [a,b] of joints){if(d[a]>.001)add(b);if(d[b]>.001)add(a)}
    for(const [k] of springs)add(k)
+   for(const [k] of tap)add(k)
    for(const p of tubes){if(d[p.p]>.001)p.qq.forEach(add);if(d[p.q]>.001)p.pp.forEach(add)}
    next.sort((a,b)=>a-b);little.sort((a,b)=>a-b)
    size=next.length;list.set(next);many=little.length;small.set(little)
@@ -209,16 +220,17 @@ globalThis.VillageFlood=(()=>{
   }
   // rain: millimetres in an hour.
   function step(rain){
-   if(tick++%16===0)gather()
+   if(tick++%(fine.length?size>4000?8:2:16)===0)gather()
    time+=DT;rained+=rain*DT/3600
    // The ground takes a weak rain whole. The slopes give the rest within some ten minutes.
    store+=max(0,rain-WEAK)*.8/3.6e6*DT
    const give=store*DT/600;store-=give
    const drink=SOAK/3.6e6*DT
-   const pour=k=>{if(feed[k])d[k]+=give*feed[k]*D*D/area(k);const rest=id[k]>=0?levels[id[k]]-g[k]:0;if(d[k]>rest)d[k]=max(rest,0,d[k]-drink)}
+   const pour=k=>{if(feed[k])d[k]+=give*feed[k]*D*D/area(k);const rest=id[k]>=0?levels[id[k]]-g[k]:0;if(d[k]>rest)d[k]=max(rest,0,d[k]-(soak?drink*soak[k]:drink))}
    for(let q=0;q<size;q++)pour(list[q])
    for(let q=0;q<many;q++)pour(small[q])
    for(const [k,flow] of springs)d[k]+=flow*DT/area(k)
+   for(const [k,flow] of tap)d[k]+=flow*DT/area(k)
    // Beside the small squares the big ones go in half steps, or a pond would begin to shake.
    if(!many&&!tubes.length)broad(DT)
    else for(let q=0;q<SUB;q++){if(q%(SUB/2)===0)broad(DT/2);if(many)fineStep(DT/SUB);for(const p of tubes)pipe(p,DT/SUB)}
@@ -227,7 +239,7 @@ globalThis.VillageFlood=(()=>{
   }
   function seen(k){
    const o=id[k],l=g[k]+d[k]
-   return o>=0&&!low[o]?l>levels[o]+.03?l:NaN:d[k]>(quiet[k]?.5:.06)?l:NaN
+   return o>=0&&!low[o]?l>levels[o]+.03?l:NaN:d[k]>(quiet[k]?.5:thin)?l:NaN
   }
   // What has changed since the last time: parts of the land [number, levels], small squares [their big one, 16 levels],
   // the ponds that are not full any more, the tunnels that run.
@@ -268,7 +280,7 @@ globalThis.VillageFlood=(()=>{
    old.low.forEach((v,o)=>{if(o<low.length)low[o]=v})
    time=old.time;rained=old.rained;store=old.store;tick=0;gather()
   }
-  return {step,news,take,fall,begin,ids:ways.map(w=>w.id),sent,at,low,pipes,depth:d,ground:g,feed,cut,get time(){return time},get rained(){return rained},get wet(){return size+many},get store(){return store}}
+  return {step,news,take,fall,begin,pour,ids:ways.map(w=>w.id),sent,at,low,pipes,depth:d,ground:g,feed,cut,get time(){return time},get rained(){return rained},get wet(){return size+many},get store(){return store}}
  }
  // The drawn surface. levels: of all squares, NaN where it is dry. blocks: of the small ones, by their big square.
  // A dry square beside a wet one shares its level, so the water ends where the ground comes out of it. Where the water
@@ -355,6 +367,7 @@ if(typeof importScripts==='function'){
   if(m.base){const old=m.keep&&water;water=VillageFlood.make(m);if(old)water.take(old);water.begin(old?old.ids:[]);water.fall(m.falls||[]);postMessage({ready:m.id});return}
   if(!water)return
   // So many seconds of the weather, or fewer when the phone is slow.
+  water.pour(m.tap)
   const start=performance.now(),until=water.time+m.seconds
   while(water.time<until&&performance.now()-start<m.most)for(let i=0;i<2&&water.time<until;i++)water.step(m.rain)
   postMessage({id:m.id,time:water.time,rained:water.rained,took:performance.now()-start,...water.news()})
