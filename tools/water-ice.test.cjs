@@ -50,3 +50,37 @@ const a=patch.stats()
 console.log('Stavysko sample',a)
 assert(a.volume>0&&a.area>0&&a.max>.1)
 assert(Math.abs(a.volume+patch.out+patch.vapor+patch.retained-patch.input)<.1)
+// A storm on real relief should not draw a blanket over the sampled area.
+const verts=[]
+patch.surface(verts,[0,0,1],[1,1,1])
+const count=patch.depth.reduce((n,d,i)=>n+(patch.margin(i)>0),0)
+console.log('wet surface samples',count,'of',patch.depth.length,'triangles',verts.length/21)
+assert(count>0&&count<patch.depth.length*.4)
+assert(verts.length%21===0&&verts.every(Number.isFinite))
+assert.equal(patch.level(patch.x,patch.z),undefined)
+for(let k=0;k<verts.length;k+=7)assert(Math.hypot(verts[k]-337,verts[k+2]+240)<141)
+const elements={}
+global.document={hidden:false,getElementById:id=>elements[id]??={}}
+global.window={addEventListener(){}}
+global.localStorage={getItem(){return null},setItem(){}}
+require('../docs/map/hydro-ui.js')
+let year=2026,now=0,rows=[],dives=0
+const climate={enabled:true,season:1,weather:3}
+WaterLab.mount({year:()=>year,climate,here:()=>[0,0],terrain:r=>rows=r,key:()=>0,
+ ground:()=>0,water:()=>2,walking:()=>true,dive:()=>dives++,flow(){},invalidate(){},connect(){},apply(){WaterLab.weather(climate)}})
+function advance(n){while(n--)WaterLab.tick(now+=61)}
+advance(12)
+elements.hydroRain.oninput({target:{value:'110'}});elements.hydroRain.onchange()
+assert.equal(WaterLab.rate,110)
+assert.match(elements.rainValue.textContent,/Злива/)
+WaterLab.place('spring',[0,0],80)
+WaterLab.place('dam',[10,0],3);assert.equal(rows.length,1)
+WaterLab.place('dam',[10,14],3);assert.equal(rows.length,2)
+advance(12);assert.equal(WaterLab.grid.bed[WaterLab.grid.index(10,4)],3)
+year=1939;advance(12);assert.equal(rows.length,0)
+year=2026;advance(12);assert.equal(rows.length,2)
+WaterLab.place('eraseFlow',[10,7]);assert.equal(rows.length,1)
+climate.season=3;climate.weather=4;WaterLab.weather(climate)
+advance(90);assert(WaterLab.grid.frozen(0,0))
+elements.hydroLab.onclick();assert(!WaterLab.grid.frozen(0,0));assert.equal(dives,1)
+console.log('3D controls, construction, year switch and drilling OK')

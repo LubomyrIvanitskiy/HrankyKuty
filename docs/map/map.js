@@ -1103,7 +1103,7 @@ if(finishKind<-.9){
    }
    if(color.a<3.12&&hydro.z>0.){
     vec2 loc=p-hydro.xy+1.;
-    if(min(loc.x,loc.y)>=0.&&max(loc.x,loc.y)<hydro.z)discard;
+    if(length(loc-vec2(hydro.z*.5))<hydro.z*.5-24.)discard;
     if(hydro.w>=.08){
      float grainIce=texture2D(grain,p*.093).r;
      gl_FragColor=vec4(mix(vec3(.52,.74,.82),vec3(.83,.94,.96),grainIce),1.);return;
@@ -2290,27 +2290,9 @@ function hydroPaint(){
   hydraulicDirty=false
   const v=[]
   function quad(a,b,c,d,rgb,id=1){for(const p of [a,b,c,a,c,d])v.push(...p,...rgb,id)}
-  const aqua=[.09,.29,.31],ice=[.64,.84,.9],edge=[.27,.59,.68]
+  const aqua=[.09,.29,.31],ice=[.64,.84,.9]
   const sheet=(x,z,y,s,t,c,id)=>quad([x,y,z],[x+s,y,z],[x+s,y,z+t],[x,y,z+t],c,id)
-  const solid=l.ice>=.08
-  for(let k=0;k<l.depth.length;k++){
-   if(l.depth[k]<=.022)continue
-   const [x,z]=l.point(k),y=l.bed[k]+l.depth[k],s=l.s,r=s/2
-   const near=solid&&l.holes.some(h=>hypot(x-h.x,z-h.z)<4)
-   if(near){
-    for(let a=-1;a<1;a+=.25)for(let b=-1;b<1;b+=.25){
-     const cold=l.frozen(x+a+.125,z+b+.125)
-     sheet(x+a,z+b,cold?y+.055:y,.25,.25,cold?ice:aqua,cold?3.4:3.25)
-    }
-   }else sheet(x-r,z-r,solid?y+.055:y,s,s,solid?ice:aqua,solid?3.4:3.25)
-   for(const j of [k+1,k+l.n]){
-    if(j>=l.depth.length||j===k+1&&j%l.n===0||l.depth[j]<=.022)continue
-    const h=l.bed[j]+l.depth[j]
-    if(abs(y-h)<.005)continue
-    const a=j===k+1?x+r:x-r,b=j===k+1?z-r:z+r,q=solid?.055:0
-    quad([a,y+q,b],[x+r,y+q,z+r],[x+r,h+q,z+r],[a,h+q,b],solid?edge:aqua,solid?3.4:3.25)
-   }
-  }
+  l.surface(v,aqua,ice)
   for(const o of hydraulicCaves)for(const [x,z] of o.tops)sheet(x-.25,z-.25,o.level-.01,.5,.5,aqua,3.25)
   for(const o of l.objects){
    const {x,z}=o,h=landAt(x,z)
@@ -2350,24 +2332,12 @@ function hydroPaint(){
 }
 function mountHydrology(){
  WaterLab.mount({
-  years:dates.map(y=>y||2026),year:()=>dates[slot()]||2026,
-  era(y){if(strolling)leaveStreet();overlay.value=y===2026?0:100;overlay.oninput();setTime(y===2026?today:atDate(y))},
-  walking:()=>strolling&&!swim&&!seat&&!air&&abs(feetY-iceFloor(X-hx,Z-hz))<.4,
-  here:()=>strolling?[X-hx,Z-hz]:groundUnder(innerWidth/2,view.clientHeight*.5)||[pivotX-hx,pivotZ-hz],
-  go(x,z){if(strolling)leaveStreet();explore();browse=true;pivotX=hx+x;pivotZ=hz+z;bearing=0;navRange=94;tilt=.87;heightBias=0;placeEye()},
-  stand(x,z){
-   const h=iceFloor(x,z)
-   if(h===-Infinity||walk||treeMode||solid(hx+x,hz+z))return false
-   if(strolling)leaveStreet()
-   explore();browse=true;X=hx+x;Z=hz+z;Y=h+1.68;tilt=.22;bearing=0
-   setMode('foot');prev=''
-   return strolling
-  },
+  climate,apply:applyClimate,preview:precipitation,year:()=>dates[slot()]||2026,
+  walking:()=>strolling&&!treeMode&&skyPanel.hidden&&!swim&&!seat&&!air&&abs(feetY-iceFloor(X-hx,Z-hz))<.4,
+  here:()=>strolling?[X-hx,Z-hz]:cardLens&&groundUnder(innerWidth/2,view.clientHeight*.5)||[pivotX-hx,pivotZ-hz],
   dive(){const x=X-hx,z=Z-hz,h=hydroLevel(x,z);if(h==null||h-landAt(x,z)<DEEP){houseTip('Тут мілко для пірнання');return}
    feetY=h-1.3;Y=h-.43;air=null;deepHere();prev=''},
   key:()=>[soilRevision,caveCut,pondCount,!!riverBed,!!countryside].join('/'),
-  sky(q){climate.enabled=true;climate.weather=q.weather
-   if(climate.season!==q.season)selectDate(SkyClock.dates[q.season]);else applyClimate()},
   terrain(rows){
    const old=hydraulicWorks
    hydraulicWorks=rows.filter(o=>o.kind==='cut'||o.kind==='dam').map(o=>{
@@ -2386,14 +2356,7 @@ function mountHydrology(){
    for(const [k,o] of l.mills)o.spin=(o.spin||0)+min(1.2,l.speed[k]*30)
   },
   invalidate(){hydraulicDirty=true;prev=''},
-  plan(ctx,px,py,l){
-   ctx.fillStyle='#39363198';ctx.strokeStyle='#fff9';ctx.lineWidth=.8
-   if(!shownYear())for(const [pts] of village.houses){
-    if(!pts.length||!pts.some(p=>l.index(...p)>=0))continue
-    ctx.beginPath();for(const [x,z] of pts)ctx.lineTo(px(x),py(z))
-    ctx.closePath();ctx.fill();ctx.stroke()
-   }
-  }
+
  })
 }
 
@@ -10760,7 +10723,7 @@ function pickTerrain(e,tap){
   if(digs()){
    const at=groundUnder(tap.x,tap.y)
    if(!at)return
-   const o=!treeMode.draft&&(pickTunnel(tap.x,tap.y)||(brushTool==='water'?pondUnder(at):soilUnder(at)))
+   const o=!hydroTool()&&!treeMode.draft&&(pickTunnel(tap.x,tap.y)||(brushTool==='water'?pondUnder(at):soilUnder(at)))
    if(o)selectTree(o)
    if(o?.species==='tunnel')return
    slideTo(at,()=>aim().y,()=>digs());return
@@ -12485,7 +12448,7 @@ function loop(now){
  const ground=surface(X,Z)
  below=!!caves&&(strolling?Y<ground+(swim?-.1:.5):delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
  syncWater()
- if(WaterLab.active)WaterLab.tick(now)
+ if(WaterLab.active&&cardLens)WaterLab.tick(now)
  const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood,awash=flood!==null&&Y<flood+.3
  diver.frame(now,dived,[X-hx+.9*sin(bearing),Y-.5,Z-hz+.9*cos(bearing)],flood,[X-hx,Y,Z-hz],below?.35:1)
  showDepth(dived,flood)
@@ -12555,7 +12518,7 @@ function loop(now){
  fx.setFloat4('moonInfo',.024*.00257/moon.distance,transmission,moonlight*(.14+.86*transmission),0)
  fx.setFloat3('solarDir',east,up,north)
  const basinGrid=WaterLab.grid
- fx.setFloat4('hydro',basinGrid?.x??0,basinGrid?.z??0,basinGrid?322:0,basinGrid?.ice??0)
+ fx.setFloat4('hydro',basinGrid?.x??0,basinGrid?.z??0,basinGrid?basinGrid.n*basinGrid.s:0,basinGrid?.ice??0)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
  if(awash)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),1)
@@ -14923,7 +14886,7 @@ function waterOver(x,y,z){
   if(!caves.field.near(x,z))return null
   if(WaterLab.grid){
    for(const q of hydraulicCaves)if(VillageWater.holds(q,x,min(y,q.level-.05),z)&&y<q.level+.5)return q.level
-   if(WaterLab.grid.index(x,z)>=0)return null
+   if(WaterLab.grid.weight[WaterLab.grid.index(x,z)]>0)return null
   }
   for(const o of ponds)if(o.seep&&VillageWater.holds(o.seep,x,min(y,o.level-.05),z)&&y<o.level+.5)return o.level
   return null
@@ -15072,9 +15035,14 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])plotMarks.
 })
 // The height is one for every open panel, so the ring stays on its place when the panel grows.
 const aim=()=>({x:innerWidth/2,y:innerHeight*(treeMode?.folded?.46:.27)})
-const ringForm=()=>brushTool==='water'?{width:2.4,length:2.4}:{...brushSize,sharp:brushSharp&&['dig','heap'].includes(brushTool)}
+const hydroTool=()=>['spring','dam','mill','eraseFlow'].includes(brushTool)
+const ringForm=()=>hydroTool()||brushTool==='water'?{width:2.4,length:2.4}:{...brushSize,sharp:brushSharp&&['dig','heap'].includes(brushTool)}
 function startBrush(){
  if(brush||!digs())return
+ if(hydroTool()){
+  houseTip(WaterLab.place(brushTool,aimSpot().at,+ui(brushTool==='spring'?'springRate':'damHeight').value))
+  treeFields();ringKey='';prev='';return
+ }
  brush={last:0,at:null,goal:0,worked:false,full:false}
  ui('digHold').classList.add('held')
  requestAnimationFrame(moveBrush)
@@ -15166,7 +15134,9 @@ function panelParts(){
  }
  const works=digs()
  ui('digHold').hidden=!works
- if(works)ui('digHold').lastChild.textContent={dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:'Налити'}[brushTool]
+ ui('flowControls').hidden=!works||!['spring','dam'].includes(brushTool)
+ ui('springSize').hidden=brushTool!=='spring';ui('damSize').hidden=brushTool!=='dam'
+ if(works)ui('digHold').lastChild.textContent={spring:'Додати джерело',dam:WaterLab.first?'Завершити греблю':'Почати греблю',mill:'Поставити млин',eraseFlow:'Прибрати під кільцем',dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:'Налити'}[brushTool]
  const plot=plotting(),plotIn=plot&&d
  ui('soilKinds').hidden=!plot&&(!works||brushTool!=='skin')
  for(const b of ui('soilKinds').children){b.setAttribute('aria-checked',String(b.dataset.skin===(plotIn?VillageSoil.skins[d.skin]:skinKind)));b.hidden=plot&&!b.dataset.skin}
@@ -15240,10 +15210,11 @@ function comeDown(home=treeMode?.home){
  bearing=home.bearing;tilt=home.tilt;if(home.level!==undefined)goDown(home.level);levelCamera();prev=''
 }
 function setTool(id){
+ WaterLab.cancel()
  if(id==='tunnel'){takeDrill();return}
  // Land and water are two things: what was begun is kept before the other one starts.
  const d=treeMode.draft,entering=!digs()
- if(d&&soilTools[id]&&((d.species==='pond')!==(id==='water')||d.species==='plot'))doneTree()
+ if(d&&soilTools[id]&&(['spring','dam','mill','eraseFlow'].includes(id)||(d.species==='pond')!==(id==='water')||d.species==='plot'))doneTree()
  treeMode.tool=id;treeMode.group=groupOf(id)
  if(soilTools[id])brushTool=id;else comeDown()
  // On foot the thing goes where the finger shows, so the land must be free to see.
@@ -15965,14 +15936,18 @@ function drawRing(){
  ringKey=key
  let path=''
  if(at){
-  const level=pondAt(...at)??-9999,rim=VillageSoil.brush(ringForm()).rim(56).map(([u,w])=>{
+  const level=hydroLevel(...at)??-9999,rim=VillageSoil.brush(ringForm()).rim(56).map(([u,w])=>{
    const x=at[0]+u,z=at[1]+w
    return onScreen(x,max(surface(hx+x,hz+z),level),z)
   })
   if(rim.every(Boolean))path='M'+rim.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z'
  }
  // A slope has a direction: a small arrow outside of the ring shows where it leads.
- if(at&&path&&brushSize.slope&&!ringForm().sharp&&brushTool!=='skin'&&brushTool!=='water'){
+ if(at&&brushTool==='dam'&&WaterLab.first){
+  const points=[WaterLab.first,at].map(([x,z])=>onScreen(x,max(surface(hx+x,hz+z),hydroLevel(x,z)??-9999),z))
+  if(points.every(Boolean))path+='M'+points.map(q=>q.x+' '+q.y).join('L')
+ }
+ if(at&&path&&!hydroTool()&&brushSize.slope&&!ringForm().sharp&&brushTool!=='skin'&&brushTool!=='water'){
   const t=brushSize.turn*Math.PI/180,s=sin(t),c=cos(t),n=broad()*.07,end=brushSize.length/2+n
   const tip=[[-n,0],[0,n],[n,0]].map(([u,v])=>{const x=at[0]+u*c+(end+v)*s,z=at[1]-u*s+(end+v)*c;return onScreen(x,surface(hx+x,hz+z),z)})
   if(tip.every(Boolean))path+='M'+tip.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')
@@ -16057,7 +16032,7 @@ function pickTree(px,py){
 }
 const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
-const soilTools={dig:{name:'Копати'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},water:{name:'Вода'},tunnel:{name:'Тунель'}}
+const soilTools={dig:{name:'Копати'},spring:{name:'Джерело'},dam:{name:'Гребля'},mill:{name:'Млин'},eraseFlow:{name:'Прибрати'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},water:{name:'Вода'},tunnel:{name:'Тунель'}}
 const pondSizes=[{key:'height',label:'Глибина',low:.1,high:12,step:.1}]
 // One size for everyday work, the rest unfolds. A wide range moves unevenly: fine steps for small places.
 const curve={low:0,high:1,step:.002,curve:true},onCurve=v=>Math.round(2*(BROAD/2)**v),toCurve=n=>Math.log(n/2)/Math.log(BROAD/2)
@@ -16070,7 +16045,7 @@ function setBrush(key,n){
 const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]||soilTools[id]||{height:1,width:4}
 const groupOf=id=>id==='soil'||id==='pond'||id==='tunnel'||id==='plot'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
-const thingLeaf={tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
+const thingLeaf={spring:'M2 20h20M12 17V8Q9 1 3 9M12 11Q17 2 21 10M5 13v2M19 14v2',dam:'M2 20h20M4 20l4-15h7l5 15M8 5l3 15M2 10h4M2 14h3',mill:'M2 10L12 2l10 8M5 8v13h7M20 8v3M16 11a5 5 0 1 0 .1 0M16 11v10M11 16h10',eraseFlow:'M3 6h18M9 6V3h6v3M5 6l2 15h10l2-15M10 10v7M14 10v7',tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
 for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)]){
  const b=document.createElement('button')
  b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
@@ -16110,7 +16085,7 @@ ui('plotSoft').onclick=()=>{const d=plotDraft();if(!d)return;plotKeep();d.soft=!
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
  const d=treeMode.draft,group=d?groupOf(d.species):treeMode.group,soil=group==='land',pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=plotting()?[]:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ const sizes=plotting()?[]:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil&&hydroTool()?[]:soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
  for(const b of ui('treeKinds').children){
   b.setAttribute('aria-checked',String(b.dataset.species===picked));b.hidden=groupOf(b.dataset.species)!==group
  }
@@ -16119,7 +16094,7 @@ function treeFields(){
  panelParts()
  const box=ui('treeSizes')
  box.classList.toggle('pairs',soil&&!pond&&!(tunnel&&d))
- const more=soil&&!pond&&!tunnel&&!plotting()&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(brushMore&&['dig','heap'].includes(brushTool))+tunnel+(tunnel?treeMode.fresh+drill.mode+lining()+!!lineOf():'')+(d?.species||group)
+ const more=soil&&!hydroTool()&&!pond&&!tunnel&&!plotting()&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(brushMore&&['dig','heap'].includes(brushTool))+tunnel+(tunnel?treeMode.fresh+drill.mode+lining()+!!lineOf():'')+(d?.species||group)
  if(box.dataset.shape!==shape){
   box.dataset.shape=shape
   box.replaceChildren(...sizes.map(q=>{
@@ -16196,7 +16171,7 @@ function selectTree(o,fresh=false){
  delete treeMode.draft.life
  treeMode.strokes=[];treeMode.shaped=treeMode.always=false
  if(o.species==='pond')brushTool=treeMode.tool='water'
- if(o.species==='soil'&&brushTool==='water')brushTool=treeMode.tool='dig'
+ if(o.species==='soil'&&(brushTool==='water'||hydroTool()))brushTool=treeMode.tool='dig'
  if(o.species==='soil')Object.assign(treeMode.draft,o.cells?VillageSoil.open(o):VillageSoil.make(o.at))
  Object.assign(treeMode,{fresh,years:false,sized:false,touched:fresh,dated:fresh,gaps:whole?.gaps||[],
   from:stands.length&&stands[0].from>LONG_AGO?stands[0].from:null,to:stands.at(-1)?.to??null})
@@ -16794,7 +16769,7 @@ function prepareSplash(){
 }
 const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
  ground:(x,z)=>max(iceFloor(x,z),localMesh?.sledSurface(x,z,false)??walkSurface(hx+x,hz+z)),
- wet:(x,z)=>iceFloor(x,z)>-Infinity?false:WaterLab.grid?.index(x,z)>=0?(hydroLevel(x,z)??false):localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
+ wet:(x,z)=>iceFloor(x,z)>-Infinity?false:WaterLab.grid?.weight[WaterLab.grid.index(x,z)]>0?(hydroLevel(x,z)??false):localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
  blocked:(x,z)=>solid(hx+x,hz+z)
 })
 const boats=globalThis.Rowing?.mount({...rideAPI,
@@ -17148,11 +17123,12 @@ function applyClimate(){
 }
 ui('churchWalk').onclick=()=>{ui('churchWalk').href=churchPage()}
 ui('skyEnabled').onchange=e=>{climate.enabled=e.target.checked;applyClimate()}
-ui('resetSky').onclick=()=>{Object.assign(climate,skyDefaults);applyClimate()}
+ui('resetSky').onclick=()=>{Object.assign(climate,skyDefaults);WaterLab.weather(climate,true);applyClimate()}
 ui('hour').oninput=e=>{climate.minutes=+e.target.value;displayClimate();prev=''}
 ui('hour').onchange=applyClimate
 for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
  b.onclick=()=>{
+  climate.enabled=true
   if(key==='season')selectDate(SkyClock.dates[+b.dataset.season])
   else{climate.weather=+b.dataset.weather;applyClimate()}
  }
@@ -17653,7 +17629,7 @@ window.addEventListener('hashchange',()=>{
  start()
 })
 if(window.location.hash)readCardLink()
-if(!new URLSearchParams(location.search).has('plan'))mountHydrology()
+mountHydrology()
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})
 engine.runRenderLoop(()=>{
