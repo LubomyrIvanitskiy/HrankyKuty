@@ -85,8 +85,30 @@ globalThis.VillageFlood=(()=>{
   function around(x,z){const k=at(x,z);return k<0?[]:k<n?[k]:[...new Set([-2,0,2].flatMap(b=>[-2,0,2].map(a=>at(x+a,z+b))))].filter(q=>q>=n)}
   // The squares round a mouth, those as low as itself.
   function round9([x,z],k){return k<n?[k]:[...new Set([-2,0,2].flatMap(b=>[-2,0,2].map(a=>at(x+a,z+b))))].filter(q=>q>=n&&g[q]<g[k]+.7)}
-  for(const p of pipes){p.p=at(p.a[0],p.a[1]);p.q=at(p.b[0],p.b[1]);p.pp=round9(p.a,p.p);p.qq=round9(p.b,p.q);p.v=0;p.fill=0}
-  const tubes=pipes.filter(p=>p.p>=0&&p.q>=0&&p.p!==p.q)
+  // A cave can be a vessel under the ground (room: how much it holds by each half a metre, doors: its mouths). Water runs in
+  // at the mouths, thin as it is, stands in it, and runs out where a mouth is lower than its level.
+  const mouth=([x,z],floor)=>[...new Set([-3,-1,1,3].flatMap(b=>[-3,-1,1,3].map(a=>at(x+a,z+b))))].filter(q=>q>=0&&g[q]<floor+.6)
+  const tanks=pipes.filter(p=>p.room)
+  for(const t of tanks){t.has=0;t.level=t.base;for(const o of t.doors){o.near=mouth(o.at,o.sill);o.wide=o.near.reduce((s,k)=>s+area(k),0);o.flow=0}}
+  function settle(t){
+   let q=0;while(q<t.room.length-1&&t.room[q]<t.has)q++
+   const under=q?t.room[q-1]:0
+   t.level=t.base+(q+min(1,(t.has-under)/max(.01,t.room[q]-under)))*.5
+  }
+  function tank(t,dt){
+   for(const o of t.doors){
+    let h=-1e9,have=0
+    for(const k of o.near)if(d[k]>0){have+=d[k]*area(k);if(d[k]>.01)h=max(h,g[k]+d[k])}
+    const top=max(h,t.level),over=top-max(o.sill,min(h,t.level));o.flow=0
+    if(over<=.01||!o.wide)continue
+    const v=o.area*min(1,over/1.5)*.6*sqrt(2*G*over)*dt
+    if(h>t.level){const f=min(v,have*.4,t.room.at(-1)-t.has);if(f<=0)continue;for(const k of o.near)d[k]-=f*d[k]/have;t.has+=f;o.flow=f/dt}
+    else{const f=min(v,over*o.wide*.2,t.has*.2);for(const k of o.near)d[k]+=f/o.wide;t.has-=f;o.flow=-f/dt}
+    settle(t)
+   }
+  }
+  for(const p of pipes)if(!p.room){p.p=at(p.a[0],p.a[1]);p.q=at(p.b[0],p.b[1]);p.pp=round9(p.a,p.p);p.qq=round9(p.b,p.q);p.v=0;p.fill=0}
+  const tubes=pipes.filter(p=>!p.room&&p.p>=0&&p.q>=0&&p.p!==p.q)
   const fx=new Float32Array(m),fz=new Float32Array(m)
   let list=new Int32Array(n),size=0,small=new Int32Array(m-n),many=0,tick=0,store=0,rained=0,time=0
   const on=new Uint8Array(m),sent=new Float32Array(m).fill(NaN),gone=[]
@@ -138,7 +160,7 @@ globalThis.VillageFlood=(()=>{
    const add=k=>{if(k>=0&&!on[k]&&!cut(k)){on[k]=1;(k<n?next:little).push(k)}}
    for(let q=0;q<size;q++)on[list[q]]=0
    for(let q=0;q<many;q++)on[small[q]]=0
-   const look=k=>{if(d[k]>.001||feed[k]>1)add(k);else{d[k]=0;fx[k]=fz[k]=0;if(wetness(sent[k]))gone.push(k)}}
+   const look=k=>{if(d[k]>.001||feed[k]>1)add(k);else{if(!soak)d[k]=0;fx[k]=fz[k]=0;if(wetness(sent[k]))gone.push(k)}}
    if(!tick)for(let k=0;k<m;k++){if((d[k]>0||feed[k]>1)&&!cut(k))add(k)}
    else{for(let q=0;q<size;q++)look(list[q]);for(let q=0;q<many;q++)look(small[q])}
    const wet=next.slice(),damp=little.slice()
@@ -148,6 +170,7 @@ globalThis.VillageFlood=(()=>{
    for(const [k] of springs)add(k)
    for(const [k] of tap)add(k)
    for(const p of tubes){if(d[p.p]>.001)p.qq.forEach(add);if(d[p.q]>.001)p.pp.forEach(add)}
+   for(const t of tanks)if(t.has>0)for(const o of t.doors)if(t.level>o.sill)o.near.forEach(add)
    next.sort((a,b)=>a-b);little.sort((a,b)=>a-b)
    size=next.length;list.set(next);many=little.length;small.set(little)
   }
@@ -232,8 +255,8 @@ globalThis.VillageFlood=(()=>{
    for(const [k,flow] of springs)d[k]+=flow*DT/area(k)
    for(const [k,flow] of tap)d[k]+=flow*DT/area(k)
    // Beside the small squares the big ones go in half steps, or a pond would begin to shake.
-   if(!many&&!tubes.length)broad(DT)
-   else for(let q=0;q<SUB;q++){if(q%(SUB/2)===0)broad(DT/2);if(many)fineStep(DT/SUB);for(const p of tubes)pipe(p,DT/SUB)}
+   if(!many&&!tubes.length&&!tanks.length)broad(DT)
+   else for(let q=0;q<SUB;q++){if(q%(SUB/2)===0)broad(DT/2);if(many)fineStep(DT/SUB);for(const p of tubes)pipe(p,DT/SUB);for(const t of tanks)tank(t,DT/SUB)}
    for(const k of drain)d[k]=id[k]<0?0:min(d[k],max(0,levels[id[k]]-g[k]))
    for(const k of kept)d[k]=max(d[k],levels[id[k]]-g[k])
   }
@@ -261,7 +284,7 @@ globalThis.VillageFlood=(()=>{
     for(let j=0;j<CHUNK&&j0+j<H;j++)for(let i=0;i<CHUNK&&i0+i<W;i++){const k=(j0+j)*W+i0+i;v[j*CHUNK+i]=cut(k)?sent[k]:sent[k]=on[k]?seen(k):NaN}
     out.push([p,v])
    }
-   return {parts:out,blocks:little,low:low.slice(),pipes:pipes.map(p=>[p.fill,p.v]),ways:runs.map(w=>Uint8Array.from(w,k=>k<0||d[k]>.06?1:0))}
+   return {parts:out,blocks:little,low:low.slice(),pipes:pipes.map(p=>p.room?[p.has>.05?p.level:-1e9,0,p.doors.map(o=>o.flow)]:[p.fill,p.v]),ways:runs.map(w=>Uint8Array.from(w,k=>k<0||d[k]>.06?1:0))}
   }
   const fall=list=>{for(const [x,z,level] of list){const k=at(x,z);if(k>=0)d[k]=max(d[k],level-g[k])}tick=0;gather()}
   // The land has changed under the water: a dam, a ditch. The water that was there stays.
@@ -277,6 +300,7 @@ globalThis.VillageFlood=(()=>{
     // A full pond stays full when its squares are cut anew.
     if((o<n)!==(k<n)&&id[k]>=0&&id[k]<old.low.length&&!old.low[id[k]])d[k]=max(d[k],levels[id[k]]-g[k])
    }
+   for(const o of old.pipes)if(o.has>0){const t=tanks.find(t=>t.doors.some(a=>o.doors.some(b=>hypot(a.at[0]-b.at[0],a.at[1]-b.at[1])<4)));if(t){t.has=min(t.has+o.has,t.room.at(-1));settle(t)}}
    old.low.forEach((v,o)=>{if(o<low.length)low[o]=v})
    time=old.time;rained=old.rained;store=old.store;tick=0;gather()
   }
