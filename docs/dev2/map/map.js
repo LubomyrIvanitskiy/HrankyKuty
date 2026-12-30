@@ -205,9 +205,9 @@ function linkWorld(mark){
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
 let caves=null,caveCut=0,cavesKey='',below=false
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
-const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','hay','soil','pond'])
+const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','hay','soil','pond','plot'])
 // The surveyed sheet that shows this year. World knows its window.
 Huts.sheet=y=>World.at(y,'survey')[0]
 Huts.satellite=y=>!!Huts.sheet(y)?.satellite
@@ -3416,7 +3416,7 @@ function detailBlock(items,driveIn=false){
     }))continue
     const pos=(i,k)=>[x+dx*i/n+k*dz/len,z+dz*i/n-k*dx/len]
     // Nothing grows in rows where the ground was dug, covered or flooded.
-    if(soils.length&&[0,.5,1].some(e=>changedGround(...pos(j+e,0))))continue
+    if((soils.length||plots.length)&&[0,.5,1].some(e=>changedGround(...pos(j+e,0))))continue
     const y=level(pos(j,0)),b=level(pos(j+1,0))
     for(const [e,k] of [[0,-1],[1,-1],[1,1],[0,-1],[1,1],[0,1]])
      {const a=pos(j+e,k*.67);v.push(a[0],level(a)+.052,a[1],(k+1)*.5,1,0,-2)}
@@ -7473,6 +7473,7 @@ function drawAtlas(){
   const [w,h]=o.size
   for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=+o.skin[j*w+i];if(k){c.fillStyle=['','#6d8f4f','#6b5842','#a87b50','#d4bf8c','#a3a199'][k];c.fillRect(o.corner[0]+i-.5,o.corner[1]+j-.5,1.05,1.05)}}
  }
+ for(const o of plots){path(o.edge);c.fillStyle=['','#6d8f4f','#6b5842','#a87b50','#d4bf8c','#a3a199'][o.skin];c.fill()}
  c.fillStyle='#398cad'
  for(const o of ponds)for(const [z,a,b] of o.strips)c.fillRect(a-.5,z-.5,b-a+1,1.05)
  c.lineJoin='round';c.lineCap='round'
@@ -9447,6 +9448,7 @@ function pickTerrain(e,tap){
  if(treeMode){
   if(delving())return
   if(lining()){lineTap(tap.x,tap.y);return}
+  if(plotting()){plotTap(tap.x,tap.y);return}
   // The land under the finger moves into the ring, where nothing covers it.
   if(digs()){
    const at=groundUnder(tap.x,tap.y)
@@ -9463,6 +9465,8 @@ function pickTerrain(e,tap){
   if(o){if(selectedSite)clearHouseSelection();treeMode.folded=false;selectTree(o);return}
   pickHouse(e,tap)
   if(selectedSite?.church)clearHouseSelection()
+  // The ground itself comes last: whatever stands on it is nearer.
+  if(!selectedSite&&!busy&&!treeMode.tool){const at=groundUnder(tap.x,tap.y),q=at&&plotAt(...at);if(q){plotPoint=-1;treeMode.folded=false;selectTree(q.o);return}}
   // A touch beside the finished thing only finishes it. The next one puts another.
   if(!selectedSite&&!busy&&treeMode.tool)putTool(groundUnder(tap.x,tap.y))
   return
@@ -11308,7 +11312,7 @@ function loop(now){
  if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
  if(drains&&clearance<65&&abs(X-hx)<1490&&abs(Z-hz-280)<1490)step=clearance<23&&(quality>=.8||walk)?1:2
  // A pit of a few metres needs a finer net than the open land.
- if(step>2&&drains&&clearance<170&&soils.some(s=>abs(s.corner[0]+s.size[0]/2-X+hx)<s.size[0]/2+260&&abs(s.corner[1]+s.size[1]/2-Z+hz)<s.size[1]/2+260))step=2
+ if(step>2&&drains&&clearance<170&&soils.some(s=>abs(s.corner[0]+s.size[0]/2-X+hx)<s.size[0]/2+260&&abs(s.corner[1]+s.size[1]/2-Z+hz)<s.size[1]/2+260)||step>2&&clearance<170&&plots.some(({box:b})=>X-hx>b[0]-260&&X-hx<b[2]+260&&Z-hz>b[1]-260&&Z-hz<b[3]+260))step=2
  rings(X,Z,step,(x,z,d,size,mask)=>{
  const a=x+size/2-X,b=z+size/2-Z,radius=size*.708
  if(hypot(a,b)-radius>(quality<.8?48000:110000)||x+size < -2*mx||x>2*mx||z+size < -1.5*mz||z>1.5*mz)return
@@ -11861,6 +11865,8 @@ function touchOnFoot(px,py){
  if(o&&at&&treeMode.tool&&far(at)+1<far(o.at))o=null
  if(o&&o.id===treeMode.draft?.id)return
  if(busy)doneTree()
+ if(!o&&!busy&&!treeMode.tool&&!below&&at?.length===2)o=plotAt(...at)?.o
+ if(o?.species==='plot'){plotPoint=-1;showWhole(o);return}
  if(o?.species==='tunnel'){showTunnel(o,at?.length>2&&at);return}
  if(o){selectTree(o);showPalette(true);faceDraft();return}
  if(busy||!treeMode.tool)return
@@ -11869,16 +11875,19 @@ function touchOnFoot(px,py){
 // Its form is seen only from outside: up over the land, which lets it shine through. Afterwards back to the feet.
 function showTunnel(o,at){
  const part=at?partAt(o,[at[0],at[2]+1,at[1]]):-1
+ showWhole(o);choosePart(part)
+}
+function showWhole(o){
  riseUp();treeMode.looked=true
- const p=o.bores.flatMap(b=>b[0]?Array.from({length:(b.length-1)/3},(_,i)=>[b[3*i+1]/100,b[3*i+3]/100]):[[b[1]/100,b[3]/100]]),mid=k=>(min(...p.map(q=>q[k]))+max(...p.map(q=>q[k])))/2,size=k=>max(...p.map(q=>q[k]))-min(...p.map(q=>q[k])),to=[mid(0),mid(1)]
+ const p=o.outline?P2.points(o):o.bores.flatMap(b=>b[0]?Array.from({length:(b.length-1)/3},(_,i)=>[b[3*i+1]/100,b[3*i+3]/100]):[[b[1]/100,b[3]/100]]),mid=k=>(min(...p.map(q=>q[k]))+max(...p.map(q=>q[k])))/2,size=k=>max(...p.map(q=>q[k]))-min(...p.map(q=>q[k])),to=[mid(0),mid(1)]
  pivotX=hx+to[0];pivotZ=hz+to[1];navRange=clamp(9+.42*max(size(0),size(1)),15,600);tilt=1.1;placeEye()
- selectTree(o);showPalette(true);choosePart(part)
+ selectTree(o);showPalette(true)
  slideTo(to,()=>treePanel.getBoundingClientRect().top*.55,()=>treeMode?.draft?.id===o.id,1.1)
 }
 // Turn the head so that the chosen thing stays above the panel.
 function faceDraft(){
  const d=treeMode?.draft,start=performance.now(),before=tilt
- if(!d||d.species==='tunnel')return
+ if(!d||d.species==='tunnel'||d.species==='plot')return
  treeMode.glance=before
  // Of a ladder in a pit the part next to the person.
  const y=groundOf(d),h=d.species==='ladder'?clamp(feetY+.6-y,min(1,d.height*.4),d.height-.3):min(1,d.height*.4),lean=d.species==='ladder'?(d.depth||0)*h/d.height:0,a=(d.turn||0)*Math.PI/180
@@ -13031,7 +13040,7 @@ let lineKnobs='',lineDrag=null
 function drawLine(){
  const on=lining()
  if(lineMarks.hasAttribute('hidden')===on)lineMarks.toggleAttribute('hidden',!on)
- const b=lineOf(),text=!on||treeMode.draft||!treeMode.folded?'':liner.start?'Тепер торкніться місця, де вихід':'Торкніться місця, де вхід'
+ const b=lineOf(),text=!on?plotHint():treeMode.draft||!treeMode.folded?'':liner.start?'Тепер торкніться місця, де вихід':'Торкніться місця, де вхід'
  if(lineHint.textContent!==text){lineHint.textContent=text;lineHint.hidden=!text}
  if(!on){lineKnobs='';return}
  const n=b?(b.length-1)/3:liner.start?1:0,inner=b&&liner.point>0&&liner.point<n-1,key=[n,!!b,liner.point].join()
@@ -13152,6 +13161,9 @@ function syncSoil(){
   for(const o of changed)freeSoil(VillageSoil.box(o))
   settleSoil()
  }
+ plots=ownTrees(year).filter(o=>o.species==='plot'&&VillageSoil.plot.valid(o)).map(o=>{const edge=VillageSoil.plot.edge(o);return {id:o.id,skin:o.skin,edge,box:VillageSoil.plot.bounds(edge),o}})
+ const laid=plots.map(q=>[q.skin,q.o.soft,q.o.outline].join()).join('|')
+ if(laid!==plotsKey&&!plotDrag){plotsKey=laid;soilRevision++;settleSoil()}
  // A pond keeps its place and level. Its outline follows the land of the shown year.
  ponds=ownTrees(treeYear()).filter(o=>o.species==='pond').flatMap(o=>{
   const b=basinAt(o.at),level=b&&min(o.level,b.spill-.03)
@@ -13171,8 +13183,10 @@ function basinAt(at){
 const pondOver=(x,z)=>{x=Math.round(x);z=Math.round(z);return ponds.find(o=>o.strips.some(q=>q[0]===z&&x>=q[1]&&x<=q[2]))}
 // The level of a hand-made pond at a point of the village, or null.
 const pondAt=(x,z)=>ponds.length?pondOver(x,z)?.level??null:null
-const changedGround=(x,z)=>soils.some(o=>VillageSoil.top(o,x,z)||abs(VillageSoil.lift(o,x,z))>.25)
-const bareGround=(x,z)=>inMouth(x,z)||pondAt(x,z)!==null||soils.some(o=>VillageSoil.top(o,x,z)>1)
+// The plot on top at a point: a later one lies over an earlier one.
+const plotAt=(x,z)=>plots.findLast(({box:b,edge})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&VillageSoil.plot.inside(edge,x,z))
+const changedGround=(x,z)=>!!plotAt(x,z)||soils.some(o=>VillageSoil.top(o,x,z)||abs(VillageSoil.lift(o,x,z))>.25)
+const bareGround=(x,z)=>inMouth(x,z)||pondAt(x,z)!==null||plotAt(x,z)?.skin>1||soils.some(o=>VillageSoil.top(o,x,z)>1)
 function freeSoil([x0,z0,x1,z1]){
  for(const [k,t] of tiles){
   const m=2*t.size/N+6,x=t.x-hx,z=t.z-hz
@@ -13186,7 +13200,110 @@ function settleSoil(){clearGroves();clearMesh();resetNearLand();if(displayYear)i
 // Fingers on the map move the land under the ring, also during the work.
 // The drill of a tunnel works in front of the person, not in a ring on the land.
 const boring=()=>!!treeMode&&(treeMode.draft?treeMode.draft.species==='tunnel':treeMode.tool==='tunnel')
-const digs=()=>!!treeMode&&!boring()&&(treeMode.draft?groupOf(treeMode.draft.species)==='land':!!soilTools[treeMode.tool])
+const digs=()=>!!treeMode&&!boring()&&!plotting()&&(treeMode.draft?groupOf(treeMode.draft.species)==='land':!!soilTools[treeMode.tool])
+// A plot is drawn by its points. The oval of the brush stays for quick work.
+let skinForm='oval',plotPoint=-1,plotKnobs=''
+const plotDraft=()=>treeMode?.draft?.species==='plot'?treeMode.draft:null
+const plotting=()=>!!treeMode&&!walk&&(treeMode.draft?!!plotDraft():treeMode.tool==='skin'&&brushTool==='skin'&&skinForm==='form'&&!strolling)
+const plotMarks=ui('plotMarks'),P2=VillageSoil.plot
+function plotKeep(){treeMode.strokes.push({outline:[...plotDraft().outline],open:plotDraft().open,soft:plotDraft().soft});if(treeMode.strokes.length>60)treeMode.strokes.shift()}
+function plotSet(points,settled=true){
+ const d=plotDraft()
+ d.outline=points.flat().map(v=>Math.round(v*100))
+ const b=P2.bounds(points)
+ d.at=[(b[0]+b[2])/2,(b[1]+b[3])/2].map(v=>Math.round(v*10)/10);d.width=max(1,Math.round(max(b[2]-b[0],b[3]-b[1])*10)/10)
+ treeMode.touched=true
+ if(settled)treeFields()
+ redrawDraft()
+}
+function plotClose(){
+ const d=plotDraft(),p=P2.points(d)
+ if(p.length<3)return false
+ if(P2.crosses(p)){houseTip('Так лінії перетнуться. Постав ще одну точку.');return false}
+ plotKeep();d.open=false;plotSet(p);return true
+}
+function plotTap(px,py){
+ const at=groundUnder(px,py),d=plotDraft()
+ if(!at||abs(at[0])>1880||abs(at[1])>1580)return
+ if(!d){
+  const old=plotAt(...at)
+  plotPoint=-1
+  if(old){selectTree(old.o);return}
+  selectTree({id:newId(),type:'land',species:'plot',at,height:.1,width:1,skin:max(1,VillageSoil.skins.indexOf(skinKind)),outline:[],open:true},true)
+  plotKeep();plotSet([at]);return
+ }
+ const p=P2.points(d)
+ if(!d.open){if(!P2.inside(P2.edge(d),...at)){doneTree();plotPoint=-1}else if(plotPoint>=0){plotPoint=-1;prev=''}return}
+ const first=onScreen(p[0][0],surface(hx+p[0][0],hz+p[0][1]),p[0][1])
+ if(p.length>2&&first&&hypot(px-first.x,py-first.y)<30){plotClose();return}
+ if(P2.crosses([...p,at],false)){houseTip('Лінії не можуть перетинатися.');return}
+ const b=P2.bounds([...p,at])
+ if(p.length>=80||max(b[2]-b[0],b[3]-b[1])>470){houseTip('Далі вже почни нову ділянку: збережи цю й додай ще одну.');return}
+ plotKeep();plotSet([...p,at])
+}
+const plotHint=()=>{const d=plotDraft();return !plotting()?'':!d?'Торкніться землі, де перший кут':!d.open?'':P2.points(d).length<3?'Торкніться наступного кута':'Щоб замкнути, торкніться першої точки'}
+function drawPlot(){
+ const on=plotting(),d=on&&plotDraft()
+ if(plotMarks.hasAttribute('hidden')===!!d)plotMarks.toggleAttribute('hidden',!d)
+ if(!d){plotKnobs='';return}
+ const p=P2.points(d),n=p.length,key=[n,d.open,plotPoint].join()
+ if(plotKnobs!==key){
+  plotKnobs=key
+  const knob=(kind,i,label,more='')=>'<g class="knob '+kind+more+'" data-kind="'+kind+'" data-i="'+i+'" role="button" aria-label="'+label+'">'+knobForms[kind]+'</g>'
+  plotMarks.innerHTML='<path class="rimDark"/><path class="rim"/>'+(d.open?'':p.map((_,i)=>knob('plus',i,'Додати точку')).join(''))+p.map((_,i)=>knob('end',i,'Кут '+(i+1),i===plotPoint||d.open&&!i&&n>2?' on':'')).join('')+(!d.open&&plotPoint>=0&&n>3?knob('less',plotPoint,'Прибрати кут'):'')
+ }
+ const spot=(x,z)=>onScreen(x,surface(hx+x,hz+z)+.05,z),place=(e,q,show=true)=>{e.style.display=q&&show?'':'none';if(q)e.setAttribute('transform','translate('+q.x.toFixed(1)+' '+q.y.toFixed(1)+')')}
+ let path='',pen=false
+ const rim=d.open?p:P2.edge(d),m=d.open?rim.length-1:rim.length
+ const go=q=>{if(q)path+=(pen?'L':'M')+q.x.toFixed(1)+' '+q.y.toFixed(1);pen=!!q}
+ for(let i=0;i<m;i++){
+  const a=rim[i],b=rim[(i+1)%rim.length],k=min(40,max(1,Math.ceil(hypot(b[0]-a[0],b[1]-a[1])/4)))
+  for(let t=i?1:0;t<=k;t++)go(spot(a[0]+(b[0]-a[0])*t/k,a[1]+(b[1]-a[1])*t/k))
+ }
+ for(const e of plotMarks.querySelectorAll('.rim,.rimDark'))e.setAttribute('d',path)
+ for(const e of plotMarks.querySelectorAll('.knob')){
+  const i=+e.dataset.i,q=spot(...p[i])
+  if(e.dataset.kind==='plus'){
+   const w=p[(i+1)%n],z=spot(...w);place(e,spot((p[i][0]+w[0])/2,(p[i][1]+w[1])/2),!!q&&!!z&&hypot(q.x-z.x,q.y-z.y)>70)
+  }else if(e.dataset.kind==='less')place(e,q&&{x:q.x+(q.x<70?46:-46),y:q.y})
+  else place(e,q)
+ }
+}
+plotMarks.addEventListener('pointerdown',e=>{
+ const k=e.target.closest('.knob'),d=plotDraft()
+ if(!k||!d||plotDrag||!e.isPrimary)return
+ e.preventDefault();e.stopPropagation();revealing++
+ const p=P2.points(d),kind=k.dataset.kind,i=+k.dataset.i
+ if(kind==='less'){
+  const rest=p.filter((_,q)=>q!==i)
+  if(P2.crosses(rest)){houseTip('Без цього кута лінії перетнуться.');return}
+  plotKeep();plotPoint=-1;plotSet(rest);return
+ }
+ try{plotMarks.setPointerCapture(e.pointerId)}catch{}
+ const at=kind==='plus'?p[i].map((v,q)=>(v+p[(i+1)%p.length][q])/2):p[i],q=onScreen(at[0],surface(hx+at[0],hz+at[1]),at[1])
+ if(!q)return
+ plotDrag={id:e.pointerId,i,x:e.clientX,y:e.clientY,dx:q.x-e.clientX,dy:q.y-e.clientY,moved:false,first:d.open&&!i&&p.length>2}
+ if(kind==='plus'){plotKeep();plotDrag.moved=true;plotDrag.i=i+1;p.splice(i+1,0,at);plotSet(p,false)}
+ plotPoint=d.open?-1:plotDrag.i;prev=''
+})
+plotMarks.addEventListener('pointermove',e=>{
+ const w=plotDrag,d=plotDraft()
+ if(!w||w.id!==e.pointerId||!d)return
+ if(!w.moved){if(hypot(e.clientX-w.x,e.clientY-w.y)<6)return;w.moved=true;plotKeep()}
+ const at=groundUnder(e.clientX+w.dx,e.clientY+w.dy)
+ if(!at)return
+ const p=P2.points(d);p[w.i]=[clamp(at[0],-1880,1880),clamp(at[1],-1580,1580)]
+ const b=P2.bounds(p)
+ if(P2.crosses(p,!d.open)||max(b[2]-b[0],b[3]-b[1])>475)return
+ plotSet(p,false)
+})
+for(const event of ['pointerup','pointercancel','lostpointercapture'])plotMarks.addEventListener(event,e=>{
+ const w=plotDrag
+ if(!w||w.id!==e.pointerId)return
+ plotDrag=null
+ if(!w.moved&&w.first&&event==='pointerup'){plotClose();return}
+ if(plotDraft()){treeFields();redrawDraft()}
+})
 // The height is one for every open panel, so the ring stays on its place when the panel grows.
 const aim=()=>({x:innerWidth/2,y:innerHeight*(treeMode?.folded?.46:.27)})
 const ringForm=()=>brushTool==='water'?{width:2.4,length:2.4}:{...brushSize,sharp:brushSharp&&['dig','heap'].includes(brushTool)}
@@ -13284,17 +13401,22 @@ function panelParts(){
  const works=digs()
  ui('digHold').hidden=!works
  if(works)ui('digHold').lastChild.textContent={dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:'Налити'}[brushTool]
- ui('soilKinds').hidden=!works||brushTool!=='skin'
- for(const b of ui('soilKinds').children)b.setAttribute('aria-checked',String(b.dataset.skin===skinKind))
+ const plot=plotting(),plotIn=plot&&d
+ ui('soilKinds').hidden=!plot&&(!works||brushTool!=='skin')
+ for(const b of ui('soilKinds').children){b.setAttribute('aria-checked',String(b.dataset.skin===(plotIn?VillageSoil.skins[d.skin]:skinKind)));b.hidden=plot&&!b.dataset.skin}
+ ui('skinForms').hidden=!!d||!(plot||works&&brushTool==='skin')
+ for(const b of ui('skinForms').children)b.setAttribute('aria-checked',String(b.dataset.form===skinForm))
+ ui('plotSoft').hidden=!plotIn||d.open||P2.points(d).length<3
+ if(plotIn)ui('plotSoft').setAttribute('aria-pressed',String(!!d.soft))
  // While the land is worked the button must not run away from the finger: the bar under it stays,
  // and what a stroke adds comes in the row of the groups, above.
  treePanel.classList.toggle('digging',works)
- if(works&&!blank&&brushTool!=='water'&&!brushMore&&treeMode.fresh)ui('treeYears').hidden=true
+ if(works&&!blank&&brushTool!=='water'&&!brushMore&&treeMode.fresh||plotIn&&treeMode.fresh)ui('treeYears').hidden=true
  treeBar.hidden=!blank&&!treeMode.folded&&!works
  // With empty hands the pencil itself is the way out.
  ui('treesClose').hidden=!d&&!treeMode.tool
  // A thing that stands stays what it is.
- ui('treeKinds').hidden=!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
+ ui('treeKinds').hidden=!!plotIn||!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
  // Undo belongs to the last saved change, not to the thing in hand.
  ui('treeUndo').hidden=d?!lining()||!treeMode.strokes.length:!treeMode.undos?.length
  const whole=standing(),many=whole&&d.bores.length>1
@@ -13355,7 +13477,7 @@ function setTool(id){
  if(id==='tunnel'){takeDrill();return}
  // Land and water are two things: what was begun is kept before the other one starts.
  const d=treeMode.draft,entering=!digs()
- if(d&&soilTools[id]&&(d.species==='pond')!==(id==='water'))doneTree()
+ if(d&&soilTools[id]&&((d.species==='pond')!==(id==='water')||d.species==='plot'))doneTree()
  treeMode.tool=id;treeMode.group=groupOf(id)
  if(soilTools[id])brushTool=id;else comeDown()
  // On foot the thing goes where the finger shows, so the land must be free to see.
@@ -13364,7 +13486,7 @@ function setTool(id){
  if(selectedSite)clearHouseSelection()
  const middle=raised||groundUnder(innerWidth/2,innerHeight*.5)
  showPalette(true);spot=null
- if(raised){requestAnimationFrame(()=>requestAnimationFrame(()=>slideTo(raised,()=>aim().y,digs,STEEP,true)));return}
+ if(raised){requestAnimationFrame(()=>requestAnimationFrame(()=>slideTo(raised,()=>aim().y,()=>digs()||plotting(),STEEP,true)));return}
  if(!digs()||!entering)return
  // The ring needs a view from above, or it stands far away at the horizon.
  const p=aim(),at=groundUnder(p.x,p.y)
@@ -13373,7 +13495,7 @@ function setTool(id){
 function showPalette(open){
  const p=aim(),spot=digs()&&treeMode.folded===open&&groundUnder(p.x,p.y)
  treeMode.folded=!open;treePanel.hidden=!open&&!digs();treePanel.classList.toggle('slim',!open);ui('treeFold').setAttribute('aria-label',open?'Згорнути панель':'Розгорнути панель');ui('treeAway').hidden=true;ui('treeMain').hidden=false
- const d=treeMode.draft,id=boring()?'tunnel':d&&groupOf(d.species)==='land'?brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
+ const d=treeMode.draft,id=boring()?'tunnel':d&&groupOf(d.species)==='land'?d.species==='plot'?'skin':brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
  b.setAttribute('aria-expanded',String(open))
  const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id).firstChild.cloneNode(true)
  if(icon){icon.setAttribute('width',24);icon.setAttribute('height',24)}
@@ -13415,7 +13537,7 @@ function prepareOwnTrees(){
  props.sort((a,b)=>isDeep(a)-isDeep(b))
  for(const o of props){
   const [x,z]=o.at,y=groundOf(o),seed=hash(floor(x*7),floor(z*7))
-  if(o.species==='soil'||o.species==='pond'||o.species==='tunnel')continue
+  if(o.species==='soil'||o.species==='pond'||o.species==='tunnel'||o.species==='plot')continue
   if(isDeep(o)){
    if(top<0)top=v.length/7
    deep.push([v.length/7,0,max(.05,caveLight(x,y+.6,z))])
@@ -13438,7 +13560,7 @@ function prepareOwnTrees(){
  if(deep.length)deep.at(-1)[1]=v.length/7-deep.at(-1)[0]
  const end=v.length/7
  // A ring on the ground shows what is being changed.
- const d=!digs()&&treeMode?.draft?.species!=='tunnel'&&treeMode?.draft
+ const d=!digs()&&!plotting()&&treeMode?.draft?.species!=='tunnel'&&treeMode?.draft
  if(d){
   const r=max(.9,d.width*.53),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
   for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
@@ -13952,11 +14074,12 @@ globalThis.VillageFires={get revision(){return ownKey},list:()=>fires.map(o=>({i
 let landKey='',landTime=0
 function prepareLand(){
  const key=[treeYear(),treeRevision,soilRevision,caveCut,floor(sunX*20),floor(sunZ*20)].join(),now=performance.now()
- if(key===landKey||brush&&now-landTime<150)return
+ if(key===landKey||(brush||plotDrag)&&now-landTime<120)return
  landKey=key;landTime=now
  if(landMesh)freeBuffer(landMesh.b)
  let v=[]
  for(const s of soils)if(s.skin)layGround(v,s)
+ plots.forEach((q,i)=>layPlot(v,q,.045+min(i,30)*.002))
  if(caves&&v.length)v=cutAll(v)
  for(const o of ponds)for(const [z,a,b] of o.strips){
   const p=(x,z)=>v.push(x,o.level,z,.09,.29,.31,3)
@@ -13964,6 +14087,21 @@ function prepareLand(){
   // The bank hides the spare half metre on each side.
  }
  landMesh=v.length?{b:buf(v),n:v.length/7}:null
+}
+function layPlot(v,{edge,skin,box:b},over){
+ const mix=[0,0,0,0,0,0],made=new Map(),ground=(x,z)=>surface(hx+x,hz+z)
+ mix[skin]=1
+ const point=([x,z])=>{
+  const key=Math.round(x*200)+4e5+(Math.round(z*200)+4e5)*1e6
+  let p=made.get(key)
+  if(p)return p
+  const a=(ground(x-1,z)-ground(x+1,z))/2,c=(ground(x,z-1)-ground(x,z+1))/2
+  const light=clamp(.84+(-sunX*a-sunZ*c)/Math.sqrt(1+a*a+c*c),.4,1.3)*soilShade(soils,x,z)
+  p=[x,ground(x,z)+over,z,mix[3]-mix[1],mix[4],mix[5],8000+floor(clamp(light,.3,1.4)*100)+.9]
+  made.set(key,p);return p
+ }
+ const large=(b[2]-b[0])*(b[3]-b[1])
+ for(const q of P2.pieces(edge,large>4e4?3:large>1e4?2:1)){const a=point(q[0]);for(let i=2;i<q.length;i++)v.push(...a,...point(q[i-1]),...point(q[i]))}
 }
 function layGround(v,s){
  const [w,h]=s.size,[X0,Z0]=s.corner,made=new Map(),ground=(x,z)=>surface(hx+x,hz+z)
@@ -14022,7 +14160,7 @@ function aimSpot(){
  return spot={key,at,y:at?surface(hx+at[0],hz+at[1]):0}
 }
 function drawRing(){
- drawLine()
+ drawLine();drawPlot()
  if(boring()){drawDrill();return}
  if(!drillHold.hidden){drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills')}
  const show=digs()&&!walk&&!strolling
@@ -14070,7 +14208,7 @@ function groundUnder(px,py){
 function standingTrees(){
  const year=treeYear(),list=[],cx=(strolling?X:pivotX)-hx,cz=(strolling?Z:pivotZ)-hz,reach=strolling?70:min(420,60+navRange*1.6)
  const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
- for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&o.species!=='tunnel'&&near(...o.at))list.push(o)}
+ for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&o.species!=='tunnel'&&o.species!=='plot'&&near(...o.at))list.push(o)}
  if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
   if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})
@@ -14136,7 +14274,7 @@ function setBrush(key,n){
  if(key!=='turn'&&key!=='slope'&&key!=='power')fitRing()
 }
 const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]||soilTools[id]||{height:1,width:4}
-const groupOf=id=>id==='soil'||id==='pond'||id==='tunnel'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
+const groupOf=id=>id==='soil'||id==='pond'||id==='tunnel'||id==='plot'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
 const thingLeaf={tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
 for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)]){
@@ -14161,13 +14299,24 @@ for(const [id,name,colour] of [['','Як було',''],['grass','Трава','#6
  const b=document.createElement('button')
  b.type='button';b.dataset.skin=id;b.setAttribute('role','radio');b.innerHTML='<i></i>';b.append(name)
  if(colour)b.firstChild.style.background=colour
- b.onclick=()=>{skinKind=id;treeFields()}
+ b.onclick=()=>{
+  if(id)skinKind=id
+  const d=plotDraft()
+  if(d){d.skin=VillageSoil.skins.indexOf(id);treeMode.touched=true;redrawDraft()}else skinKind=id
+  treeFields()
+ }
  ui('soilKinds').append(b)
 }
+for(const b of ui('skinForms').children)b.onclick=()=>{
+ skinForm=b.dataset.form
+ if(skinForm==='form'&&!skinKind)skinKind='earth'
+ spot=null;treeFields();prev=''
+}
+ui('plotSoft').onclick=()=>{const d=plotDraft();if(!d)return;plotKeep();d.soft=!d.soft;plotPoint=-1;plotSet(P2.points(d))}
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
  const d=treeMode.draft,group=d?groupOf(d.species):treeMode.group,soil=group==='land',pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ const sizes=plotting()?[]:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
  for(const b of ui('treeKinds').children){
   b.setAttribute('aria-checked',String(b.dataset.species===picked));b.hidden=groupOf(b.dataset.species)!==group
  }
@@ -14176,7 +14325,7 @@ function treeFields(){
  panelParts()
  const box=ui('treeSizes')
  box.classList.toggle('pairs',soil&&!pond&&!(tunnel&&d))
- const more=soil&&!pond&&!tunnel&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(brushMore&&['dig','heap'].includes(brushTool))+tunnel+(tunnel?treeMode.fresh+drill.mode+lining()+!!lineOf():'')+(d?.species||group)
+ const more=soil&&!pond&&!tunnel&&!plotting()&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(brushMore&&['dig','heap'].includes(brushTool))+tunnel+(tunnel?treeMode.fresh+drill.mode+lining()+!!lineOf():'')+(d?.species||group)
  if(box.dataset.shape!==shape){
   box.dataset.shape=shape
   box.replaceChildren(...sizes.map(q=>{
@@ -14322,6 +14471,11 @@ function treeRecord(){
    Object.assign(o,{level:VillageSoil.steps(list,true),drawn:list.length>1?undefined:list[0][0],width:max(1,...VillageSoil.flood(q,d.level).map(([,a,b])=>b-a+1))})
   }
  }
+ if(d.species==='plot'){
+  const q={outline:[...d.outline],skin:d.skin}
+  if(!P2.valid(q)||P2.crosses(P2.points(q)))return null
+  Object.assign(o,q,{type:'land',parent:'land'},d.soft&&{soft:true})
+ }
  if(d.species==='soil'){
   const whole=m.shaped?VillageSoil.join(withStage(d.id,d).map(([year,s])=>({...s,year}))):kept
   if(!whole)return null
@@ -14389,6 +14543,10 @@ ui('treeBack').onclick=()=>{
  const d=treeMode.draft,last=treeMode.strokes.pop()
  if(!last)return
  if(d.species==='tunnel'){d.bores=last.bores;liner.part=-1;lineSet();return}
+ if(d.species==='plot'){
+  if(!last.outline.length){cancelTree();return}
+  Object.assign(d,last);plotPoint=-1;plotSet(P2.points(d));return
+ }
  if(d.species==='soil')freeSoil(VillageSoil.box(d))
  Object.assign(d,last);soilRevision++;clearGroves();treeFields();redrawDraft()
 }
@@ -14409,7 +14567,7 @@ ui('treeUndo').onclick=async()=>{
 ui('treeRemove').onclick=()=>{
  // What people put there themselves goes at one touch, and the arrow brings it back.
  const own=treeMode.draft
- if((YardForms.kinds[own.species]||own.species==='tunnel')&&own.id.includes('.own.')&&!common(own.id)&&!displayYear){
+ if((YardForms.kinds[own.species]||own.species==='tunnel'||own.species==='plot')&&own.id.includes('.own.')&&!common(own.id)&&!displayYear){
   const old=savedTree();closeTree();if(old)noteUndo(own.id,old);ui('treeUndo').hidden=!treeMode.undos?.length
   if(old)forgetTree(own.id)
   return
@@ -14455,7 +14613,7 @@ function closeTrees(){
  delveHome();digRing.querySelector('text').textContent=''
  const home=treeMode.home
  treeMode=null;document.body.classList.remove('trees');ui('treesOpen').setAttribute('aria-pressed','false')
- treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;redrawDraft();comeDown(home);showMode()
+ treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');plotDrag=null;plotMarks.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;redrawDraft();comeDown(home);showMode()
 }
 // The pencil is a switch: lit, a touch takes a thing in hand. Not lit, people just walk.
 ui('treesOpen').onclick=()=>treeMode?closeTrees():openTrees()
@@ -14464,7 +14622,7 @@ ui('treesClose').onclick=closeTrees
 let carried=null
 function draftUnder(e){
  const d=treeMode?.draft
- if(!d||digs()||boring()||fingers.size||!e.isPrimary)return
+ if(!d||digs()||boring()||plotting()||fingers.size||!e.isPrimary)return
  if(d.species==='ladder')return onRungs(d,e.clientX,e.clientY)?.d<1.2?onScreen(d.at[0],groundOf(d),d.at[1])||{x:e.clientX,y:e.clientY}:undefined
  const y=groundOf(d),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
  if(!foot||!crown||((e.clientX-crown.x)/max(24,d.width*.55*crown.s))**2+((e.clientY-crown.y)/max(30,d.height*.6*crown.s))**2>1)return
@@ -14518,7 +14676,7 @@ const worldCloud=()=>import('./worlds.js?v=3')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
-const sound=o=>o?.id&&Array.isArray(o.at)&&o.at.length===2&&o.at.every(Number.isFinite)&&o.height>0&&o.height<200&&o.width>0&&o.width<500&&Array.isArray(o.life)&&(o.level===undefined||typeof o.level!=='number'||Number.isFinite(o.level))&&(o.species!=='tunnel'||VillageTunnel.valid(o.bores))&&(o.species!=='soil'||VillageSoil.valid(o))&&(o.species!=='pond'||VillageSoil.marks(o.level).every(q=>Number.isFinite(q[1])))
+const sound=o=>o?.id&&Array.isArray(o.at)&&o.at.length===2&&o.at.every(Number.isFinite)&&o.height>0&&o.height<200&&o.width>0&&o.width<500&&Array.isArray(o.life)&&(o.level===undefined||typeof o.level!=='number'||Number.isFinite(o.level))&&(o.species!=='tunnel'||VillageTunnel.valid(o.bores))&&(o.species!=='plot'||VillageSoil.plot.valid(o))&&(o.species!=='soil'||VillageSoil.valid(o))&&(o.species!=='pond'||VillageSoil.marks(o.level).every(q=>Number.isFinite(q[1])))
 const branchRow=b=>({key:'branch:'+b.id,house:'branches',branch:b})
 async function keepBranch(b){
  try{await journalOp('readwrite',s=>s.put(branchRow(b)))}
