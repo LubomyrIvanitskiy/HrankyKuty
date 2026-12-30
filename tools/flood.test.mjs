@@ -137,4 +137,25 @@ const mass=m=>{let s=0;for(let k=0;k<m.depth.length;k++)if(!m.cut(k))s+=m.depth[
  assert.equal(area,49*64);assert.ok(v.every(Number.isFinite))
  for(const [x,z] of [[19.5,20.3],[20.05,20.01],[21,20.7],[20.9,19.1]])assert.ok(Math.abs(F.level(levels,X0+x*D,Z0+z*D,blocks)-250.25)<.2)
 }
+// Squares of 1 m, as on the empty slope: the front runs as fast as its water, and a narrow slanting ditch is not torn.
+{
+ const F=globalThis.VillageFlood,{W,H,X0,Z0}=F,n=W*H,slope=z=>100-.06*z,fine=[]
+ for(let j=-8;j<=8;j++)for(let i=-8;i<=8;i++)fine.push((Math.round(-Z0/8)+j)*W+Math.round(-X0/8)+i)
+ const run=(land,spring,seconds)=>{
+  const fineBase=new Float32Array(fine.length*64)
+  fine.forEach((c,b)=>{for(let s=0;s<64;s++)fineBase[b*64+s]=land(X0+c%W*8-3.5+s%8,Z0+Math.floor(c/W)*8-3.5+(s>>3))})
+  const w=F.make({base:Float32Array.from({length:n},(_,k)=>slope(Z0+Math.floor(k/W)*8)),fine,fineBase,fineLift:new Float32Array(fineBase.length),finePond:new Int16Array(fineBase.length).fill(-1),sources:[[...spring,-1]],soak:new Float32Array(n+fineBase.length),thin:.02,side:8})
+  while(w.time<seconds)w.step(0)
+  return w
+ }
+ const w=run((x,z)=>slope(z),[0,-50,.5],60);let far=-99,deep=0
+ for(let z=-50;z<64;z++)for(let x=-20;x<21;x++){const d=w.depth[w.at(x,z)];if(d>.005)far=Math.max(far,z);if(z>-40)deep=Math.max(deep,d)}
+ if(far<-20||deep>.08)throw Error('the front of the water stands: '+[far,deep])
+ let water=0;for(let k=0;k<w.depth.length;k++)water+=w.depth[k]*(k<n?64:1)
+ if(Math.abs(water-30)>.1)throw Error('water is lost: '+water)
+ // A ditch of 2 m that goes down at 45 degrees, 1 m deep.
+ const cut=(x,z)=>slope(z)-(Math.abs(x-z)/Math.SQRT2<1&&z>-30&&z<30?1:0),q=run(cut,[-25,-25,.2],120)
+ if(q.depth[q.at(20,20)]<.03)throw Error('the ditch is torn')
+ for(const z of [-10,0,10])if(q.depth[q.at(z+4,z)]>.005||q.depth[q.at(z-4,z)]>.005)throw Error('the ditch runs over')
+}
 console.log('flood ok')
