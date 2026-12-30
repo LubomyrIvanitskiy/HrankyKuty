@@ -13,7 +13,7 @@ globalThis.VillageTunnel=(()=>{
  const size=SIDE*STEP
  // The floor is this much below the way of the drill.
  const drop=r=>r*FLOOR
- const room=s=>(s.length===8||s.length===9&&abs(s[8])<=90)&&s.every(Number.isInteger)&&[abs(s[4]),s[5],s[6]].every(v=>v>=30&&v<=6000)&&s.slice(1,4).every(v=>abs(v)<300000)&&abs(s[7])<=360
+ const room=s=>(s.length===8||(s.length===9||s.length===10&&s[9]===1)&&abs(s[8])<=90)&&s.every(Number.isInteger)&&[abs(s[4]),s[5],s[6]].every(v=>v>=30&&v<=6000)&&s.slice(1,4).every(v=>abs(v)<300000)&&abs(s[7])<=360
  const valid=b=>Array.isArray(b)&&b.length>0&&b.length<2000&&b.every(s=>Array.isArray(s)&&(s[0]===0?room(s):s.length>3&&s.length<2000&&s.length%3===1&&s.every(Number.isInteger)&&abs(s[0])>=60&&abs(s[0])<=1200&&s.every((v,i)=>!i||abs(v)<300000)))
  // Across, along and through a flat piece.
  const frame=(deg,pitch)=>{
@@ -24,7 +24,7 @@ globalThis.VillageTunnel=(()=>{
   if(stroke[0]===0){
    const [x,y,z,w,l,h]=stroke.slice(1,7).map((v,i)=>(i===3?abs(v):v)/100),e=frame(stroke[7],stroke[8]??90)
    const c=[x,stroke.length===8?y+h/2:y,z],k=max(0,l-w)/2
-   return [{box:[w/2,l/2,h/2],c,e,r:hypot(w,l)/2,fill:stroke[4]<0,a:c.map((v,i)=>v-e[1][i]*k),b:c.map((v,i)=>v+e[1][i]*k)}]
+   return [{box:[w/2,l/2,h/2],...stroke[9]&&{round:w/2},c,e,r:hypot(w,l)/2,fill:stroke[4]<0,a:c.map((v,i)=>v-e[1][i]*k),b:c.map((v,i)=>v+e[1][i]*k)}]
   }
   const r=stroke[0]/100,out=[],n=(stroke.length-1)/3,p=i=>[1,2,3].map(k=>stroke[i*3+k]/100)
   if(n===1)return [{r:abs(r),fill:r<0,a:p(0),b:p(0)}]
@@ -36,6 +36,11 @@ globalThis.VillageTunnel=(()=>{
  const inside=(s,x,y,z)=>{const a=x-s.c[0],b=y-s.c[1],c=z-s.c[2];return s.e.map(q=>a*q[0]+b*q[1]+c*q[2])}
  const faces=(s,x,y,z)=>inside(s,x,y,z).map((v,i)=>abs(v)-s.box[i])
  function away(s,x,y,z){
+  if(s.round){
+   // A bite of the spade: a round layer, lying as the ground lies. In a wall it does not go under the floor.
+   const [a,b,c]=inside(s,x,y,z),e=hypot(a,b)-s.round,f=abs(c)-s.box[2],n=abs(s.e[2][1])<.4?s.c[1]-s.round*FLOOR-y:-FAR,most=max(e,f,n)
+   return most>0?hypot(max(0,e),max(0,f),max(0,n)):most
+  }
   if(s.box){
    const q=faces(s,x,y,z),most=max(...q)
    return most>0?hypot(...q.map(v=>max(0,v))):most
@@ -77,7 +82,7 @@ globalThis.VillageTunnel=(()=>{
     const e=s.edge,far=max(e[0]-x,x-e[3],e[1]-y,y-e[4],e[2]-z,z-e[5])
     if(s.fill?far>=(d<0?-d:0):far>=d||far>1.7)continue
     const q=away(s,x,y,z)
-    if(s.fill){if(-q>d){d=-q;even=!!s.box}}else if(q<d){d=q;even=!!s.box}
+    if(s.fill){if(-q>d){d=-q;even=!!s.box&&!s.round}}else if(q<d){d=q;even=!!s.box&&!s.round}
    }
    if(d<best){best=d;flat=even}
    // Spades leave no smooth pipe. The floor is trodden, so it stays even.
@@ -86,7 +91,7 @@ globalThis.VillageTunnel=(()=>{
   // Corners of a room are sharp: a knot of the net close to an edge goes to the edge.
   function snap(p,cell){
    for(const s of cells.get(floor(p[0]/CELL)+floor(p[2]/CELL)*4096)||[]){
-    if(!s.box)continue
+    if(!s.box||s.round)continue
     const q=faces(s,...p)
     if(max(...q)>.52||!q.some(v=>abs(v)<.52))continue
     const go=inside(s,...p).map((v,i)=>abs(q[i])<.52?(v<0?-1:1)*s.box[i]:v)
