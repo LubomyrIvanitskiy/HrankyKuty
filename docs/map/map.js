@@ -204,9 +204,10 @@ function linkWorld(mark){
  if(mark===worldLink)return
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let caves=null,caveCut=0,cavesKey='',below=false
+let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,soils=[],soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
-const FLAT=new Set(['flowers','bed','bench','ramp','fire','hay','soil','pond'])
+const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','hay','soil','pond'])
 // The surveyed sheet that shows this year. World knows its window.
 Huts.sheet=y=>World.at(y,'survey')[0]
 Huts.satellite=y=>!!Huts.sheet(y)?.satellite
@@ -389,6 +390,8 @@ void main(){
   // Ground laid by hand: 8000 + light in hundredths + how much of it lies here. Roofs take 64 to 3964.
   float k=floor(c.a);
   finishUV=vec3((c.a-k)/.9,(k-8000.)*.01,0.);color.a=2.37;
+  // The walls of a tunnel: 8200 + light in hundredths.
+  if(c.a>=8199.)finishUV=vec3(2.,max(0.,(c.a-8200.)*.01),1.);
  }else if(objects>1.5&&objects<2.5&&c.a>=64.){
   finishUV.yz=vec2(floor((c.a-64.)/64.),mod(c.a,64.))/30.-1.;color.a=2.;
  }else if(objects>1.5&&objects<2.5&&c.a>=6.){finishUV.x=c.a-6.;color.a=1.;}
@@ -454,6 +457,8 @@ const fragmentSource=`
 precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
+// How much of the daylight reaches this place under the ground.
+uniform float underLight;float cave=1.;
 uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
 float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
@@ -816,6 +821,14 @@ if(finishKind<-.9){
    if(color.a>2.36&&color.a<2.38){
     // r clay, g sand, b stones, hollow grass, the rest is dark earth.
     vec2 p=ray.xz+district.xy;
+    bool below=finishUV.z>.5;
+#ifdef HAS_DERIVATIVES
+    if(below){
+     vec3 wall=abs(cross(dFdx(ray),dFdy(ray)));
+     float high=ray.y+district.z;
+     if(wall.y<max(wall.x,wall.z))p=wall.x>wall.z?vec2(p.y,high):vec2(p.x,high);
+    }
+#endif
     vec3 broad=texture2D(grain,p/19.).rgb-.5,fine=texture2D(grain,p/2.3).rgb-.5,grit=texture2D(grain,p/.71).rgb-.5;
     if(finishUV.x+.45*broad.g+.5*fine.r+.12*grit.b<.48)discard;
     float close=1.-smoothstep(18.,70.,length(ray));
@@ -824,7 +837,7 @@ if(finishKind<-.9){
     vec3 sand=vec3(.80,.70,.49)*(1.+.14*broad.r+.16*fine.g+.2*close*grit.b);
     vec3 lawn=mix(vec3(.25,.37,.13),vec3(.42,.49,.2),clamp(.5+1.1*broad.g+.7*fine.r,0.,1.))*(1.+.8*close*grit.g);
     vec3 stones=vec3(.52,.51,.48)*(1.+.3*broad.g+.6*fine.r);
-    if(color.b>.02&&close>.01){
+    if(color.b>.02&&close>.01&&!below){
      vec2 q=p*2.6,id=floor(q),best=id;
      float a=9.,b=9.;
      for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
@@ -836,6 +849,8 @@ if(finishKind<-.9){
      stones=mix(stones,mix(vec3(.2,.185,.15),cobble,smoothstep(.02,.16,b-a)),close);
     }
     shade=earth*max(0.,1.-color.r-color.g-color.b-hollow)+clay*color.r+sand*color.g+stones*color.b+lawn*hollow;
+    if(below){
+     cave=finishUV.y;gl_FragColor=vec4(shade,1.);return;}
     gl_FragColor=vec4(shade*finishUV.y,1.);return;
    }
    if(color.a>2.16&&color.a<2.35){
@@ -1205,9 +1220,9 @@ vec3 discOffset(vec3 body){
 }
 uniform vec3 moonPrime,moonEast,moonPole;
 uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
-float blocked(vec2 uv,float depth){
+float sunGap(vec2 uv,float depth){
  vec2 rg=texture2D(shadeMap,uv).rg;
- return step(dot(rg,vec2(1.,1./255.)),depth);
+ return (depth-dot(rg,vec2(1.,1./255.)))*512.;
 }
 // Compare packed depth at texel centres, then interpolate visibility, not depth.
 vec3 shadowWeights(float f,float softness){
@@ -1249,7 +1264,7 @@ float sunlight(){
 #endif
  float depth=.5-(z+nearBias)/512.;
  depth=mix(.5-(z+bias)/512.,depth,nearWeight);
- float shade=0.;
+ float shade=0.,gapSum=0.,hits=0.;
  vec2 grid=uv/sunParams.y;
  vec2 f=fract(grid)-.5;
  vec2 centre=uv-f*sunParams.y;
@@ -1259,8 +1274,37 @@ float sunlight(){
  wx=mix(wx,vec3(.33333333),even);wy=mix(wy,vec3(.33333333),even);
  for(int j=0;j<3;j++)for(int i=0;i<3;i++){
   vec2 offset=spread*vec2(float(i)-1.,float(j)-1.);
-  shade+=wx[i]*wy[j]*blocked(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
+  float gap=sunGap(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
+  float hit=step(0.,gap);
+  shade+=wx[i]*wy[j]*hit;
+  gapSum+=clamp(gap,0.,110.);
+  hits+=hit;
  }
+ // Reuse the contact filter as a blocker search. The sun subtends about
+ // 0.0093 radians. Convert its projected radius from metres to texels.
+ float separation=gapSum/max(hits,1.);
+ float penumbra=separation*.00465*(1.+.36*sunParams.z)/texel;
+ float blend=smoothstep(.45,1.85,penumbra/spread);
+ if(blend>0.){
+  float radius=min(8.,sqrt(spread*spread+penumbra*penumbra));
+  float visibility=0.;
+  // Golden-angle disk. Anchor the rotation to the shadow map so moving
+  // the camera does not change the sample pattern on a stationary surface.
+  float angle=6.2831853*fract(52.982*fract(dot(floor(grid),vec2(.06711,.00584))));
+  vec2 dir=vec2(cos(angle),sin(angle));
+  for(int k=0;k<16;k++){
+   vec2 tap=dir*(radius*sqrt((float(k)+.5)/16.));
+   vec2 delta=floor(f+tap+.5)-f;
+   float gap=sunGap(uv+tap*sunParams.y,depth+dot(gradient,delta));
+   visibility+=step(0.,gap);
+   dir=mat2(-.737369,.675490,-.675490,-.737369)*dir;
+  }
+  shade=mix(shade,visibility/16.,blend);
+ }
+ // Sky fill on snow and atmospheric scatter soften long low-sun shadows.
+ float lowSun=1.-smoothstep(.05,.36,lightDir.y);
+ float distant=smoothstep(2.,78.,separation);
+ shade*=1.-distant*(.09+.20*lowSun+(atmosphere.x==3. ? .09 : 0.));
  return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
 }
 
@@ -1380,8 +1424,10 @@ vec3 torchLight(vec3 base){
 #endif
  float reach=(1.-smoothstep(22.,38.,sqrt(d2)))/(1.+.009*d2);
  float diffuse=.12+.88*sqrt(incidence);
- if(beam<=0.||reach<=0.)return vec3(0.);
- return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse*torchVisibility(delta,incidence);
+ // Between walls the light comes back from everywhere.
+ vec3 around=vec3(1.,.93,.8)*base*(1.-min(1.,cave))*(.1+.12*incidence)/(1.+.03*d2);
+ if(beam<=0.||reach<=0.)return around;
+ return vec3(1.,.949,.828)*(.045+1.52*base)*beam*reach*diffuse*torchVisibility(delta,incidence)+around;
 }
 float cloudNight(){
  return atmosphere.x>=0.&&atmosphere.y==1.?1.-smoothstep(.0,.32,atmosphere.z):0.;
@@ -1410,6 +1456,7 @@ void main(){
   float width=mix(.42,1.48,t);
   if(dot(sideGap,sideGap)<width*width)discard;
  }
+ if(sky<.5)cave=underLight;
  renderVillage();
  if(vehiclePos.w>.5&&sky<.5){
   vec3 p=ray-vehiclePos.xyz;
@@ -1424,7 +1471,9 @@ void main(){
   gl_FragColor.rgb*=1.-.46*shade;
  }
  if(atmosphere.x<0.){
-  if(torch.w>.5&&sky<.5)gl_FragColor.rgb+=torchLight(gl_FragColor.rgb);
+  vec3 own=gl_FragColor.rgb;
+  gl_FragColor.rgb*=cave;
+  if(torch.w>.5&&sky<.5)gl_FragColor.rgb+=torchLight(own);
   return;
  }
  float season=atmosphere.x,weather=atmosphere.y,day=atmosphere.z;
@@ -1538,12 +1587,13 @@ void main(){
     float lit=smoothstep(.1,.54,value);
     if(roof)lit=.39+.61*max(0.,dot(snowNormal,lightDir));
     vec3 snow=mix(vec3(.45,.56,.70),vec3(.95,.96,.96),lit)*(.91+.15*drift);
-    c=mix(c,snow,cover*.93);
+    if(cave<.999)cover*=smoothstep(.7,.98,cave);
+   c=mix(c,snow,cover*.93);
    }
    if(weather==3.)c=mix(c*.81,horizon,top*(.06+.27*noise)*pow(1.-abs(d.y),3.));
   }
   c=mix(c,vec3(value),overcast*.31);
-  c*=sunlight();
+  if(cave>.98)c*=sunlight();
   vec3 ambient=vec3(.165,.235,.375)+moonInfo.z*vec3(.24,.315,.398);
   c*=mix(ambient,vec3(1.),day)*(1.-overcast*.18);
   c+=vec3(.011,.023,.055)*(1.-day);
@@ -1558,6 +1608,7 @@ void main(){
   density+=warm*.0013;
   float fog=1.-exp(-dist*density);
   c=mix(c,horizon*(1.-.84*dark),min(.94,fog));
+  c*=cave;
   if(torch.w>.5)c+=torchLight(gl_FragColor.rgb);
  }
  if(vehicleDir.w>.01&&sky<.5){
@@ -1590,7 +1641,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['torchRight','torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['underLight','torchRight','torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -1601,7 +1652,7 @@ if(!fx.isReady())await new Promise((yes,no)=>{
  fx.executeWhenCompiled(()=>{clearTimeout(timer);yes()})
  fx.onErrorObservable.add(()=>{clearTimeout(timer);no(Error(fx.getCompilationError()))})
 })
-engine.enableEffect(fx)
+engine.enableEffect(fx);fx.setFloat('underLight',1)
 const loc=k=>k,U=Object.fromEntries(['offset','side','up','front','sky','lens'].map(k=>[k,k]))
 for(const [n,name] of channels.entries())fx.setInt(name,n)
 const layout=[3,4]
@@ -1845,7 +1896,7 @@ function nearby(x,z){
 function buf(a){return engine.createVertexBuffer(a instanceof Float32Array?a:new Float32Array(a))}
 const skybuf=buf([-1,-1,0,0,0,0,1,3,-1,0,0,0,0,1,-1,3,0,0,0,0,1])
 // Collapse odd boundary vertices onto the adjacent coarse lattice.
-const N=32,D=8,indices=[],indexCount=N*N*6
+const N=32,D=8,indices=[],indexLists=[],indexCount=N*N*6
 function vertex(i,j,mask){
  if((i===0&&(mask&1))||(i===N&&(mask&2)))j-=j%2
  if((j===0&&(mask&4))||(j===N&&(mask&8)))i-=i%2
@@ -1857,7 +1908,7 @@ for(let mask=0;mask<16;mask++){
  let a=vertex(i,j,mask),b=vertex(i+1,j,mask),c=vertex(i,j+1,mask),d=vertex(i+1,j+1,mask)
  ix.push(a,b,c,b,d,c)
  }
- indices.push(engine.createIndexBuffer(new Uint16Array(ix)))
+ indices.push(engine.createIndexBuffer(new Uint16Array(ix)));indexLists.push(ix)
 }
 // Downsample the local height field once. Integral sums keep the three
 // moving-window means independent of the render tile size and camera height.
@@ -1944,7 +1995,7 @@ function tile(x,z,D,relief=false){
  v.push(u,h,w,trench>.01?-trench:r*light,gc*light,bl*light,light*(1-.54*trench))
  }
 
- return {b:buf(v),x,z,size:S}
+ return {b:buf(v),x,z,size:S,...D<=8&&!relief&&mouthNear(x-hx,z-hz,x-hx+S,z-hz+S)&&{v}}
 }
 // Each outer level has a precisely aligned rectangular hole for its child.
 function rings(X,Z,step,visit){
@@ -3489,7 +3540,9 @@ function detailBlock(items,driveIn=false){
    box(chimney,.275,top,k,[.48,.28,.20]);box(chimney,.34,k,k+.16,[.24,.23,.22])
   }
  }
- return {b:buf(v),n:v.length/7}
+ // Beds and paths do not hang over the mouth of a tunnel.
+ const kept=cutAll(v)
+ return {b:buf(kept),n:kept.length/7}
 }
 function drawClose(){
  if(!landReady||!ui('fine').checked)return
@@ -3501,10 +3554,10 @@ function drawClose(){
   if(!items)continue
   let t=nearbyDetail.get(id)
   const driveIn=a===3&&b===-2&&!!walk?.car&&!walk.scene
-  if(t&&t.driveIn!==driveIn){freeBuffer(t.b);nearbyDetail.delete(id);t=null}
+  if(t&&(t.driveIn!==driveIn||t.cut!==caveCut&&(t.holed||mouthNear(a*120-20,b*120-20,a*120+140,b*120+140)))){freeBuffer(t.b);nearbyDetail.delete(id);t=null}
   if(!t){
    if(builds>=2){prev='';continue}
-   t=detailBlock(items,driveIn);t.driveIn=driveIn;t.cx=(a+.5)*120;t.cz=(b+.5)*120
+   t=detailBlock(items,driveIn);t.driveIn=driveIn;t.cut=caveCut;t.holed=mouthNear(a*120-20,b*120-20,a*120+140,b*120+140);t.cx=(a+.5)*120;t.cz=(b+.5)*120
    nearbyDetail.set(id,t);builds++
    if(t.n)casterAdded(t.cx,t.cz,60)
   }
@@ -4002,7 +4055,7 @@ function captureShot(){
   const url=sharedWorld(new URL('./',window.location.href))
   // From a cabin the link opens the same view on foot, at the same place on the road.
   const seated=walk?.car&&!walk.chase,level=strolling||seated
-  url.hash=level?PhotoCamera.footHash(displayYear,pose[0],pose[2],pose[4],-pose[5]*Math.PI/180)
+  url.hash=level?PhotoCamera.footHash(displayYear,pose[0],pose[2],pose[4],-pose[5]*Math.PI/180,below?feetY:undefined)
    :PhotoCamera.aerialHash(displayYear,pose,navRange)
   const origin=(level?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
   url.searchParams.set('sky',[+climate.enabled,climate.date,climate.season,climate.minutes,climate.weather].join('_'))
@@ -4550,7 +4603,7 @@ function clearMesh(){
  shadowRevision++
  for(const t of nearbyDetail.values())freeBuffer(t.b)
  nearbyDetail.clear()
- if(localMesh){for(const h of localMesh.homes)if(h.swap)freeBuffer(h.swap.b);freeBuffer(localMesh.b);freeBuffer(localMesh.relief);freeBuffer(localMesh.wires)}
+ if(localMesh){for(const h of localMesh.homes)if(h.swap)freeBuffer(h.swap.b);freeBuffer(localMesh.b);if(localMesh.patch)freeBuffer(localMesh.patch.b);freeBuffer(localMesh.relief);freeBuffer(localMesh.wires)}
  localMesh=null
 }
 // Redraw only these houses after a year change. The village buffer stays on the GPU, and
@@ -7031,7 +7084,7 @@ function buildVillage(only=-1,source=false){
  packHomes(closeFaces,true)
  flat.set(flags,cursor)
  prev=''
- localMesh={sledSurface,wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,edits,baseEnd};clearGroves()
+ localMesh={sledSurface,wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,roads:flat.slice(0,roadCount*7),cut:0,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,edits,baseEnd};clearGroves()
 }
 // One continuous strip per conductor. Adjacent triangles share the projected
 // tangent at each sample, including on the sagging sections of long spans.
@@ -7136,6 +7189,8 @@ function drawVillage(showFlags,exclude){
  engine.setZOffset(-2);engine.setZOffsetUnits(-3)
  const radius=shortRange()?840:1450
  for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
+ if(localMesh.cut!==caveCut)cutRoads()
+ if(localMesh.patch){bind(localMesh.patch.b);triangles(0,localMesh.patch.n);bind(localMesh.b)}
  engine.setZOffset(0);engine.setZOffsetUnits(0)
  for(const t of localMesh.groups)if(t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  // Facades remain visible even when optional yard vegetation and props are off.
@@ -7354,7 +7409,7 @@ function drawDriveMap(now,car){
  if(now<nextDriveMap)return
  nextDriveMap=now+90
  // A still view needs no redraw. Satellite tiles arrive later, so that layer stays live.
- const seen=[car.x.toFixed(1),car.z.toFixed(1),car.a.toFixed(2),miniSpan,landReady].join()
+ const seen=[car.x.toFixed(1),car.z.toFixed(1),car.a.toFixed(2),miniSpan,landReady,caveCut,flagRevision].join()
  if(!miniKind&&seen===lastDriveMap)return
  lastDriveMap=seen
  const c=drivePen,w=driveMini.width,s=w/miniSpan
@@ -7373,7 +7428,9 @@ function drawDriveMap(now,car){
  c.restore()
  if(miniKind)satellite(c,car.x,car.z,miniSpan)
  surveyPaths(c,car.x,car.z,miniSpan)
+ cavePaths(c,car.x,car.z,w)
  scaleBar(c,w,miniSpan,true)
+ flagsNear(c,car.x,car.z,w)
  c.save();c.translate(w/2,w/2);c.rotate(car.a)
  c.beginPath();c.moveTo(0,-24);c.lineTo(16,17);c.lineTo(0,10);c.lineTo(-16,17);c.closePath()
  c.lineJoin='round';c.lineWidth=6;c.strokeStyle='#102837';c.stroke();c.fillStyle='#53eaff';c.fill();c.restore()
@@ -7639,7 +7696,39 @@ let miniSpan=480,miniKind='',paper=null
 ui('routeHeader').append(ui('closeMap'))
 ui('routeFilters').append(miniBase,streetPick)
 ui('routeSurface').append(radar)
-ui('routeButtons').append(ui('less'),ui('more'),ui('miniHome'),ui('go'))
+ui('routeButtons').append(ui('less'),ui('more'),ui('miniHome'),ui('flagHere'),ui('go'))
+// Flags of this person: places to come back to. They stay in this browser, [x,z] of the village.
+let flags=[],flagRevision=0
+try{flags=JSON.parse(localStorage.getItem(/*site*/''+'mapFlags')||'[]').filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(0,200)}catch{}
+const flagAt=p=>p&&flags.find(q=>q[0]===p[0]&&q[1]===p[1])
+ui('flagHere').onclick=()=>{
+ const old=flagAt(pick)
+ if(old){flags.splice(flags.indexOf(old),1);pick=null}
+ else{pick=(pick||mapOrigin()).map(v=>Math.round(v*10)/10);if(!flagAt(pick))flags.push(pick)}
+ flagRevision++;nextMap=nextDriveMap=0
+ try{localStorage.setItem(/*site*/''+'mapFlags',JSON.stringify(flags))}catch{}
+ placeHint();routeHint.textContent=old?'Прапорець знято':'Прапорець стоїть · '+streetName(...pick)
+}
+// The foot of the staff is the place.
+function flagSign(c,x,y,k,chosen){
+ c.save();c.translate(x,y);c.scale(k,k);c.lineJoin=c.lineCap='round'
+ const shape=()=>{c.beginPath();c.moveTo(0,0);c.lineTo(0,-40);c.lineTo(25,-31);c.lineTo(0,-21)}
+ shape();c.lineWidth=10;c.strokeStyle='#102837';c.stroke()
+ shape();c.fillStyle=chosen?'#ffca64':'#ff5a4d';c.fill();c.lineWidth=4;c.strokeStyle='#fff';c.stroke()
+ c.beginPath();c.arc(0,0,4.5,0,Math.PI*2);c.fillStyle='#fff';c.fill();c.restore()
+}
+// On the small map a flag that is farther away waits at the edge, on its side.
+function flagsNear(c,x,z,w){
+ const s=w/miniSpan,m=20
+ for(const [a,b] of flags){
+  const u=(a-x)*s,v=(z-b)*s,far=max(abs(u),abs(v))/(w/2-m)
+  if(far<=1)flagSign(c,w/2+u,max(44,w/2+v),1.15)
+  else{
+   c.beginPath();c.arc(w/2+u/far,w/2+v/far,9,0,Math.PI*2)
+   c.fillStyle='#ff5a4d';c.fill();c.lineWidth=4;c.strokeStyle='#fff';c.stroke()
+  }
+ }
+}
 radar.setAttribute('aria-label','Вибрати точку на карті')
 ui('miniHome').title='Показати моє місце'
 ui('miniHome').setAttribute('aria-label','Показати моє місце')
@@ -7669,6 +7758,9 @@ function placeHint(){
  ui('routeLocation').textContent=historic?historic+' р. · Шляхи позначені жовтим':(walk||strolling?'Ви тут · ':'Центр огляду · ')+streetName(x,z)
  routeHint.textContent=pick?'Вибрано · '+streetName(...pick):'Торкніться карти, щоб вибрати точку'
  ui('go').disabled=!pick
+ const own=!!flagAt(pick)
+ if(own)routeHint.textContent='Прапорець · '+streetName(...pick)
+ ui('flagHere').setAttribute('aria-pressed',String(own));ui('flagHere').setAttribute('aria-label',own?'Зняти прапорець':'Поставити прапорець')
  const link=ui('driveLink')
  link.hidden=!(walk?.car||strolling||walk?.free)
  link.title=walk?.wagon?'Скопіювати посилання на віз':walk?.car?'Скопіювати посилання на авто':'Скопіювати посилання на прогулянку'
@@ -7689,9 +7781,10 @@ function startDriveLink(){
  return startCar(...village.roads[18][1][1])
 }
 function footTarget(hash){
- const m=/^#foot\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)\/(-?\d(?:\.\d+)?)$/.exec(hash)
+ const m=/^#foot\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)\/(-?\d(?:\.\d+)?)(?:\/(-?\d{1,4}(?:\.\d+)?))?$/.exec(hash)
  if(!m||abs(+m[1])>1900||abs(+m[2])>1600||abs(+m[3])>360||abs(+m[4])>1.42)return null
- return {x:+m[1],z:+m[2],heading:+m[3]*Math.PI/180,tilt:+m[4]}
+ // The last number is written only for a place under the ground: the height of its floor.
+ return {x:+m[1],z:+m[2],heading:+m[3]*Math.PI/180,tilt:+m[4],...m[5]!==undefined&&{level:+m[5]}}
 }
 function footUnavailable(a,b){
  if(strolling&&streetScene&&!streetWalls)return solid(hx+a,hz+b)||surveyWater(streetScene,a,b)
@@ -7705,7 +7798,7 @@ ui('driveLink').onclick=async()=>{
  const point=x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
  const year=displayYear
  const prefix=year?year+'/':''
- url.hash=driving?(walk.wagon?'wagon/':'drive/')+prefix+point:PhotoCamera.footHash(year,x,z,degrees,tilt)
+ url.hash=driving?(walk.wagon?'wagon/':'drive/')+prefix+point:PhotoCamera.footHash(year,x,z,degrees,tilt,below&&!pick?feetY:undefined)
  const valid=year?periodTarget(url.hash):driving?driveTarget(url.hash):footTarget(url.hash)
  if(walk?.wagon&&pick&&!walk.motor.canPlace(x,z,walk.motor.car.a)){
   routeHint.textContent='Тут тісно для запрягу. Виберіть вільне місце';return
@@ -7885,6 +7978,9 @@ function pickMini(e){
  if(!expanded)return
  const r=mapCanvas.getBoundingClientRect()
  pick=[mapX+((e.clientX-r.left)/r.width-.5)*spanM,mapZ-((e.clientY-r.top)/r.height-.5)*spanM]
+ // A touch on a flag takes the flag itself. Its cloth hangs over the place.
+ const m=spanM/r.width,near=flags.map(p=>[hypot(p[0]-pick[0],p[1]+12*m-pick[1])/m,p]).filter(q=>q[0]<24).sort((a,b)=>a[0]-b[0])[0]
+ if(near)pick=near[1]
  nextMap=0;placeHint()
 }
 radar.onpointercancel=radar.onlostpointercapture=e=>endMini(e,true)
@@ -7917,8 +8013,8 @@ function satellite(c,cx,cz,span){
 function blockedSite(x,z){
  return lakeEdge(x,z)<.1||pondAt(x,z)!==null||land?.water?.some(p=>withinRing(p,x,z))
 }
-function relocate(motor,x,z,heading){
- if(!motor.place(x,z,heading,motor.wet||blockedSite,1.35))return false
+function relocate(motor,x,z,heading,level){
+ if(level!==undefined?!motor.descend(level,x,z,heading,()=>false,1.35):!motor.place(x,z,heading,motor.wet||blockedSite,1.35))return false
  return hypot(motor.car.x-x,motor.car.z-z)>.01?'Поруч · точка зайнята':'Готово'
 }
 ui('go').onclick=()=>{
@@ -8089,7 +8185,8 @@ function drawMap(now){
  pen.lineWidth=5;pen.strokeStyle='#102837';pen.stroke();pen.fillStyle='#53eaff';pen.fill();pen.restore()
  caption('Пн',w-31,26,23)
  if(expanded){
-  if(pick){
+  for(const p of flags)flagSign(pen,sx(p[0]),sy(p[1]),1.7,p===flagAt(pick))
+  if(pick&&!flagAt(pick)){
    pen.beginPath();pen.arc(sx(pick[0]),sy(pick[1]),21,0,Math.PI*2)
    pen.strokeStyle='#082c31';pen.lineWidth=13;pen.stroke();pen.strokeStyle='#ffca64';pen.lineWidth=7;pen.stroke()
   }
@@ -8252,7 +8349,8 @@ async function startWagon(x,z,heading){
   const scene=oldRoads(year)
   const terrain=(a,b)=>scene.lanes.surface(a,b,surface(hx+a,hz+b))+rampLift(a,b)
   const {contact}=VillageMotor.create({...scene,terrain,roadHeight:terrain})
-  const motor=wagonModule.createTeam({...scene,terrain,contact,sound:wagonModule.sound})
+  const pit=(x,z,r)=>inMouth(x,z)&&caves.field.at(x,landAt(x,z)-.4,z)<0?[-sin(walk?.motor?.car?.a||0),-cos(walk?.motor?.car?.a||0)]:contact(x,z,r)
+  const motor=wagonModule.createTeam({...scene,terrain,contact:pit,sound:wagonModule.sound})
   if(!motor.place(x,z,heading)){
    houseTip('Тут тісно для запрягу. Виберіть вільне місце.');return
   }
@@ -8362,6 +8460,13 @@ function followCar(w,dt){
  const r=k.distance
  X=hx+c.x-r*s;Z=hz+c.z-r*b
  const target=c.y+w.motor.cg+.25
+ // In a tunnel the camera stays inside, behind the car.
+ if(caves&&c.y<landAt(c.x,c.z)-.9){
+  const lift=min(k.elevation,.3),p=[c.x,target+.5,c.z],d=[-s*cos(lift),sin(lift),-b*cos(lift)]
+  const t=max(1.2,(VillageTunnel.ray(caves.field,landAt,p,d,distance)??distance)-.35)
+  X=hx+p[0]+d[0]*t;Y=p[1]+d[1]*t;Z=hz+p[2]+d[2]*t
+  tilt=Math.atan2(Y-target,t)-.05;levelCamera();return
+ }
  let height=target+distance*sin(k.elevation)+max(0,3.4-r)
  for(let i=1;i<=6;i++){
   const t=i/6
@@ -8407,10 +8512,10 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
   if(x> -780&&x< -707&&z>872&&z<956)return .9
   return cover
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
-  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)})
+  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v),hollow:carFloor,bank:carBank})
  if(scene)motor.wet=scene.wet
  // The car stands where the person is. Only a place where it cannot stand sends it to a road.
- const result=here&&relocate(motor,x,z,heading)||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
+ const result=here&&(below&&strolling&&relocate(motor,x,z,heading,feetY)||relocate(motor,x,z,heading))||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
  if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
  if(strolling)leaveStreet()
  walk={car:true,motor,scene,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
@@ -8664,7 +8769,7 @@ function showMode(){
   }
  }
 }
-// Winter offers a sled at the current position, water near by offers a boat.
+// Winter offers a sled on the slope of Shkilna, water near by offers a boat.
 const sledding=()=>!!globalThis.SchoolSled&&climate.enabled&&climate.season===3&&eraTime===today&&!scan3.enabled
 let boatPlace=null
 function waters(){
@@ -8729,6 +8834,7 @@ function setMode(mode){
   // Step out where the car stands.
   if(car){pivotX=hx+car.x;pivotZ=hz+car.z;bearing=car.a;dismounting=true}
   try{ui('street').click()}finally{dismounting=false}
+  if(car&&strolling&&caves&&car.y<landAt(car.x,car.z)-.6)goDown(car.y+.2)
  }
  showMode()
 }
@@ -9111,24 +9217,25 @@ function canMoveMap(){
  return !comparing&&browse&&!waiting&&!expanded&&!help.open&&!Huts.dialog.open&&!hit&&(!walk||activeBrowse())
 }
 let fingerStart=null,mapDragged=false
-// Two fingers side by side that go up or down together tilt the view. Anything else moves,
-// turns and zooms at once. The choice is made after the first few pixels.
+// Two fingers that go up or down together tilt the view, as in Google Earth. Anything else moves,
+// turns and zooms at once. Hands are not exact: what the pair does most of all decides, and in the
+// beginning the choice may still change.
 let pair=null
 function pairKind(id){
  const [[i,a],[j,b]]=fingers
  if(!pair||pair.i!==i||pair.j!==j)pair={i,j,a:{...a},b:{...b},moved:new Set(),kind:null}
  pair.moved.add(id)
  const ax=a.x-pair.a.x,ay=a.y-pair.a.y,bx=b.x-pair.b.x,by=b.y-pair.b.y
- const wide=hypot(pair.b.x-pair.a.x,pair.b.y-pair.a.y),spread=abs(hypot(b.x-a.x,b.y-a.y)-wide)
- if(pair.kind==='tilt'&&spread>36)pair.kind='map'
- if(pair.kind)return pair.kind
- const far=max(hypot(ax,ay),hypot(bx,by))
- if(far<6||pair.moved.size<2&&far<22)return null
- const level=abs(pair.b.x-pair.a.x)>abs(pair.b.y-pair.a.y)
- const together=ay*by>0&&min(abs(ay),abs(by))>.6*max(abs(ay),abs(by))&&abs(ay+by)>2*abs(ax+bx)&&spread<12
+ const px=pair.b.x-pair.a.x,py=pair.b.y-pair.a.y,qx=b.x-a.x,qy=b.y-a.y,wide=hypot(px,py)
+ const far=max(hypot(ax,ay),hypot(bx,by)),spread=abs(hypot(qx,qy)-wide)
+ const twist=abs(Math.atan2(px*qy-py*qx,px*qx+py*qy))*min(wide,160)*.5,side=abs(ax+bx)/2,rise=abs(ay+by)/2
+ const together=ay*by>0&&min(abs(ay),abs(by))>.35*max(abs(ay),abs(by)),other=max(spread*.8,twist*.8,side)
+ if(pair.kind==='tilt'){if(spread>44&&spread>rise)pair.kind='map';return pair.kind}
+ if(pair.kind){if(far<60&&together&&rise>14&&rise>2*other)pair.kind='tilt';return pair.kind}
  // One finger may have reported alone so far: give the other a moment.
- if(level&&!together&&far<22&&abs(ay+by)>2*abs(ax+bx)&&spread<6)return null
- return pair.kind=level&&together?'tilt':'map'
+ if(far<7||pair.moved.size<2&&far<22)return null
+ if(together&&rise>1.25*other)return pair.kind='tilt'
+ return far<16&&(together||pair.moved.size<2)?null:pair.kind='map'
 }
 function gesture(){
  const [a,b]=fingers.values()
@@ -9171,7 +9278,7 @@ function stepGlide(){
  if(!canMoveMap()||!browse||walk){glide=null;return}
  const now=performance.now(),dt=min(.05,(now-glide.clock)/1000),v=glide.v
  glide.clock=now
- bearing+=v[2]*dt;navRange=clamp(navRange*Math.exp(v[3]*dt),16,1800);tilt=clamp(tilt+v[4]*dt,.25,Math.PI/2)
+ bearing+=v[2]*dt;navRange=clamp(navRange*Math.exp(v[3]*dt),16,1800);tilt=clamp(tilt+v[4]*dt,.12,Math.PI/2)
  moveAnchor(v[0]*dt,v[1]*dt)
  const k=Math.exp(-dt/GLIDE)
  for(let i=0;i<5;i++)v[i]*=k
@@ -9215,7 +9322,7 @@ view.onpointermove=e=>{
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
   pointer.x=e.clientX;pointer.y=e.clientY
   bearing-=dx*.005
-  tilt=clamp(tilt+dy*2.65/innerHeight,.25,Math.PI/2)
+  tilt=clamp(tilt+dy*2.65/innerHeight,.12,Math.PI/2)
   placeEye();noteEye();return
  }
  const a=gesture()
@@ -9240,7 +9347,7 @@ view.onpointermove=e=>{
   moveAnchor(-dx*k*cos(bearing)+along*sin(bearing),dx*k*sin(bearing)+along*cos(bearing))
  }else{
   const kind=pairKind(e.pointerId)
-  if(kind==='tilt'){tilt=clamp(tilt+(b.y-a.y)*2.65/innerHeight,.25,Math.PI/2);placeEye()}
+  if(kind==='tilt'){tilt=clamp(tilt+(b.y-a.y)*2.65/innerHeight,.12,Math.PI/2);placeEye()}
   else if(kind){
    // The map is held like a photograph: the ground between the fingers stays between them.
    const before=planeAt(a.x,a.y),da=b.angle-a.angle
@@ -9269,8 +9376,9 @@ function pickTerrain(e,tap){
   if(digs()){
    const at=groundUnder(tap.x,tap.y)
    if(!at)return
-   const o=!treeMode.draft&&(brushTool==='water'?pondUnder(at):soilUnder(at))
+   const o=!treeMode.draft&&(pickTunnel(tap.x,tap.y)||(brushTool==='water'?pondUnder(at):soilUnder(at)))
    if(o)selectTree(o)
+   if(o?.species==='tunnel')return
    slideTo(at,()=>aim().y,()=>digs());return
   }
   const o=pickTree(tap.x,tap.y)
@@ -10927,7 +11035,13 @@ function buildPast(period){
   const flood=epoch.flood=new Uint8Array(data.length/32)
   for(let i=0;i<data.length;i+=4)if(data[i]>165&&data[i+2]<55)flood[i>>5]|=1<<((i>>2)&7)
  }
- Object.assign(epoch,{tex,b:buf(v),n:v.length/7});epochs.set(period,epoch)
+ // Old roads and paths over the mouth of a tunnel.
+ const holes=[[],[]]
+ overHoles(v,v.length,i=>{
+  VillageTunnel.clip(holes[Number(i/7>=epoch.dated&&i/7<epoch.datedEnd)],...corner3(v,i),solidLand)
+  for(let k=0;k<21;k++)v[i+k]=0
+ })
+ Object.assign(epoch,{tex,b:buf(v),n:v.length/7,patches:holes.map(q=>q.length?{b:buf(q),n:q.length/7}:null)});epochs.set(period,epoch)
  return epoch
 }
 function blendPast(w,h,alpha){
@@ -10975,8 +11089,9 @@ function loop(now){
  }
  if(!strolling&&!locked&&browse&&!walk&&!waiting&&Y<surface(X,Z)+2.2){Y=surface(X,Z)+2.2;prev=''}
 
- syncSoil()
+ syncSoil();syncCaves()
  const ground=surface(X,Z)
+ below=!!caves&&(strolling?Y<ground+.5:!!walk?.car&&Y<ground+.1)
  const velocity=locked?0:hypot(vx,vy,vz)
 
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
@@ -11011,7 +11126,7 @@ function loop(now){
  if(walk?.car)state+='|'+F.join(',')+'|'+R.join(',')
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
  const seated=!!walk?.car&&!walk.wagon&&!walk.chase
- if(seated!==inCabin){inCabin=seated;precipitation()}
+ if((seated||below)!==inCabin){inCabin=seated||below;precipitation()}
  if(seated&&climate.enabled&&climate.weather>2&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.024:.036))
  if(walk?.chase){
   const c=walk.motor.car
@@ -11129,7 +11244,9 @@ function loop(now){
  let t=tiles.get(k)
  if(!t){t=tile(x,z,d,relief);tiles.set(k,t)}
  t.used=generation
- fx.setFloat3(U.offset,x-X,-Y,z-Z);bind(t.b,indices[mask])
+ fx.setFloat3(U.offset,x-X,-Y,z-Z)
+ if(t.v){const q=tileWithHoles(t,mask);if(q.n){bind(q.b);triangles(0,q.n)}return}
+ bind(t.b,indices[mask])
  engine.drawElementsType(BAB.Constants.MATERIAL_TriangleFillMode,0,indexCount)
 
  })
@@ -11149,7 +11266,7 @@ function loop(now){
    if(treesNear(clearance))drawGroves()
    fx.setFloat('pastPass',1)
   }
-  if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);drawPeople();drawOwnTrees();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
+  if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);for(const [i,q] of epoch.patches.entries())if(q){fx.setFloat('pastPass',1-i);bind(q.b);triangles(0,q.n);fx.setFloat('pastPass',1)}drawPeople();drawOwnTrees();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   drawFlames(now,R,B)
@@ -11186,13 +11303,14 @@ function loop(now){
   wagonRenderer.draw(c,!!walk.chase,[hx+c.x-X,c.y-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light)
  }else if(walk?.chase){
   const c=walk.motor.car
-  exterior.draw(c,[hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light,walk.motor.cg)
+  exterior.draw(c,[hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,(climate.enabled?daylight:1)*(caves&&c.y<landAt(c.x,c.z)-.9?max(.3,min(1,caveLight(c.x,c.y+1,c.z))):1),light,walk.motor.cg)
  }else if(walk?.car){
   drawCabinRain(now)
   renderCabin.draw(walk.motor.car,walk.turn,walk.pitch,lens*H/W,lens,climate.enabled?daylight:1,light)
  }
  finishFrame(W,H)
  if(!browse&&!locked)drawProps(dt)
+ sweepCuts()
  for(let [k,t] of tiles)if(generation-t.used>22||tiles.size>1050&&generation!==t.used){freeBuffer(t.b);tiles.delete(k)}
 
 }
@@ -11597,7 +11715,7 @@ streetButton.onclick=()=>{
   }
   if(!free)return
  }
- X=px;Z=pz;Y=walkSurface(X,Z)+1.68;tilt=-.05;bearing=heading;levelCamera()
+ X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;tilt=-.05;bearing=heading;levelCamera()
  strolling=true;prev='';stepClock=performance.now();stickPad.hidden=false
  document.body.classList.add('onFoot')
  showMode()
@@ -11641,6 +11759,7 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
 }
 // Where a finger points for somebody who stands there: not through a wall, not under the own feet, not far away.
 function footGround(px,py){
+ if(caves&&(below||mouthNear(X-hx-9,Z-hz-9,X-hx+9,Z-hz+9))){const p=insideUnder(px,py);if(p||below)return p}
  const at=groundUnder(px,py)
  if(!at)return null
  const x=X-hx,z=Z-hz,far=hypot(at[0]-x,at[1]-z)||.01,u=(at[0]-x)/far,w=(at[1]-z)/far
@@ -11659,6 +11778,11 @@ function touchOnFoot(px,py){
  }
  const at=footGround(px,py),far=p=>hypot(p[0]-X+hx,p[1]-Z+hz),busy=!!treeMode.draft
  let o=pickTree(px,py)
+ if(boring()&&!o){
+  if(busy){doneTree();return}
+  o=at&&at.length>2&&tunnelAt(at)
+  if(!o)return
+ }
  // The land in front of a tree is still land.
  if(o&&at&&treeMode.tool&&far(at)+1<far(o.at))o=null
  if(o&&o.id===treeMode.draft?.id)return
@@ -11670,12 +11794,12 @@ function touchOnFoot(px,py){
 // Turn the head so that the chosen thing stays above the panel.
 function faceDraft(){
  const d=treeMode?.draft,start=performance.now(),before=tilt
- if(!d)return
+ if(!d||d.species==='tunnel')return
  treeMode.glance=before
  const step=()=>{
   if(!strolling||treeMode?.draft!==d||carried||lookId!==null||performance.now()-start>1500)return
   requestAnimationFrame(step)
-  const p=onScreen(d.at[0],surface(hx+d.at[0],hz+d.at[1])+min(1,d.height*.4),d.at[1])
+  const p=onScreen(d.at[0],groundOf(d)+min(1,d.height*.4),d.at[1])
   if(!p)return
   const dx=innerWidth/2-p.x,dy=max(90,treePanel.getBoundingClientRect().top*.62)-p.y
   if(abs(dx)<6&&(abs(dy)<8||tilt>=1.2))return
@@ -11688,14 +11812,14 @@ const EYE_SEATED=1.22
 const sitButton=ui('sitDown')
 function benchUnder(px,py){
  for(const o of benches){
-  const p=onScreen(o.at[0],surface(hx+o.at[0],hz+o.at[1])+.5,o.at[1])
+  const p=reachable(o)&&onScreen(o.at[0],groundOf(o)+.5,o.at[1])
   if(p&&hypot(o.at[0]-X+hx,o.at[1]-Z+hz)<8&&abs(px-p.x)<max(30,o.width*.5*p.s)&&abs(py-p.y)<max(28,.6*p.s))return o
  }
 }
 function sit(o){
  // Take the free place that is nearest, so a long bench has more than one.
  const a=(o.turn||0)*Math.PI/180,half=max(0,o.width/2-.4),u=clamp((X-hx-o.at[0])*cos(a)-(Z-hz-o.at[1])*sin(a),-half,half)
- seat={id:o.id,x:hx+o.at[0]+u*cos(a),z:hz+o.at[1]-u*sin(a),a}
+ seat={id:o.id,o,x:hx+o.at[0]+u*cos(a),z:hz+o.at[1]-u*sin(a),a}
  stopStreet();bearing=a;tilt=.02;levelCamera();prev=''
 }
 function stand(){
@@ -11706,7 +11830,7 @@ function stand(){
  stepClock=performance.now();prev=''
 }
 sitButton.onclick=()=>{if(seat)stand();else{const o=nearBench();if(o)sit(o)}}
-const nearBench=()=>benches.map(o=>[hypot(o.at[0]-X+hx,o.at[1]-Z+hz)-o.width/2,o]).filter(q=>q[0]<2.2).sort((a,b)=>a[0]-b[0])[0]?.[1]
+const nearBench=()=>benches.filter(reachable).map(o=>[hypot(o.at[0]-X+hx,o.at[1]-Z+hz)-o.width/2,o]).filter(q=>q[0]<2.2).sort((a,b)=>a[0]-b[0])[0]?.[1]
 function seatFrame(locked){
  if(seat&&(!strolling||!benches.some(o=>o.id===seat.id)))seat=null
  const show=strolling&&!locked&&!treeMode&&!walk&&!sled?.riding&&!boats?.riding&&!fishing?.riding&&ui('eyesMenu').hidden&&modeMenu.hidden&&!scan3.enabled&&!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open&&(seat||nearBench())
@@ -11714,16 +11838,214 @@ function seatFrame(locked){
  if(sitButton.textContent!==label)sitButton.textContent=label
  if(sitButton.hidden!==!show)sitButton.hidden=!show
 }
+const noCaves=VillageTunnel.field([])
+// Ladders. Who walks into one climbs it, who steps back over the edge above goes down.
+const ladderWay=o=>{const a=(o.turn||0)*Math.PI/180;return [sin(a),cos(a)]}
+const ladderTop=o=>max(.4,o.height-.9)
+// Where a person stands on it, h metres over its foot.
+function rungAt(o,h){
+ const d=ladderWay(o),t=(o.depth||0)*h/o.height-.3
+ return [o.at[0]+d[0]*t,groundOf(o)+h,o.at[1]+d[1]*t]
+}
+function onLadder(mx,mz,dt){
+ const move=hypot(mx,mz),x=X-hx,z=Z-hz
+ if(climb){
+  const o=ladders.find(o=>o.id===climb.id),p=o&&rungAt(o,climb.h)
+  if(!o||hypot(p[0]-x,p[2]-z)>2.5)climb=null
+ }
+ if(!climb&&move>.001)for(const o of ladders){
+  // One that lies on the grass is not climbed.
+  if(o.height<1.2)continue
+  const d=ladderWay(o),into=(mx*d[0]+mz*d[1])/move,h=ladderTop(o),low=rungAt(o,0),high=rungAt(o,h)
+  if(into>.6&&abs(feetY-low[1])<.8&&hypot(x-low[0],z-low[2])<.6){climb={id:o.id,h:max(0,feetY-low[1])};break}
+  const u=x-high[0],w=z-high[2],along=u*d[0]+w*d[1]
+  if(into<-.6&&abs(feetY-high[1])<1.1&&abs(u*d[1]-w*d[0])<.55&&along>-.2&&along<1){climb={id:o.id,h};break}
+ }
+ if(!climb)return false
+ const o=ladders.find(o=>o.id===climb.id),d=ladderWay(o),into=mx*d[0]+mz*d[1],top=ladderTop(o)
+ falling=0
+ if(climb.h<=0&&into<0){climb=null;return false}
+ if(climb.h>=top&&into>0){
+  const T=VillageTunnel,f=caves?.field||noCaves,p=rungAt(o,top)
+  for(let t=.5;t<2;t+=.15){
+   const a=p[0]+d[0]*t,b=p[2]+d[1]*t,y=f.near(a,b)?T.footing(f,footAt,a,p[1],b,1.1,1.2):footAt(a,b)
+   if(y===null||abs(y-p[1])>1.15||T.headroom(f,footAt,a,y,b,1.5)<1.25||y>footAt(a,b)-.6&&solid(hx+a,hz+b))continue
+   X=hx+a;Z=hz+b;feetY=y;climb=null
+   return false
+  }
+ }
+ const was=climb.h
+ climb.h=clamp(climb.h+clamp(into*.6,-2.4*dt,2.4*dt),0,top)
+ if(climb.h>was&&caves){const [a,b,c]=rungAt(o,climb.h);if(!VillageTunnel.open(caves.field,footAt,a,b+1.8,c))climb.h=was}
+ const p=rungAt(o,climb.h),k=min(1,dt*9)
+ X+=(hx+p[0]-X)*k;Z+=(hz+p[2]-Z)*k;feetY=p[1]
+ const eye=feetY+1.68
+ Y=abs(Y-eye)<.002?eye:Y+(eye-Y)*k
+ return true
+}
+// The length of a common ladder, as it was chosen last. A ladder for tunnels knows its own.
+const ladderForm={long:4}
+try{const q=JSON.parse(localStorage.getItem(/*site*/''+'ladderForm'));if(q?.long>=1&&q.long<=20)ladderForm.long=q.long}catch{}
+const ladderTool=[{key:'long',label:'Довжина',low:1,high:20,step:.5}]
+const ladderSize=o=>({...o,long:hypot(o.height,o.depth||0)})
+function setLadder(value){
+ const d=treeMode.draft
+ if(d?.level===undefined)ladderForm.long=value
+ if(d){
+  const k=value/hypot(d.height,d.depth||0)
+  // Hooks hold it on the wall of a tunnel. Outside it finds its rest again.
+  if(d.level!==undefined){d.height=Math.round(d.height*k*100)/100;d.depth=Math.round((d.depth||0)*k*100)/100}
+  else leanLadder(d,value)
+ }
+ try{localStorage.setItem(/*site*/''+'ladderForm',JSON.stringify(ladderForm))}catch{}
+}
+// Set upright, it falls forward until it touches a wall, a roof or the earth. Returns the angle from upright.
+function leanLadder(o,long,turn=o.turn||0){
+ const a=turn*Math.PI/180,s=sin(a),c=cos(a),[x,z]=o.at,y=groundOf(o),f=caves?.field||noCaves,year=houseYear(),near=[]
+ for(const h of (year?epochs.get(year)?.details:shells)||[])if(h&&hypot(h.cx-x,h.cz-z)<h.r+long&&(year||!omittedBuildings.has(h.index)))near.push(h.mesh??=cottageHitMesh(h))
+ // Whether the line from the foot to the top goes through a wall or a roof.
+ const hits=(dx,dy,dz,m)=>{
+  for(let j=0;j<m.length;j+=9){
+   const u=m[j+3]-m[j],v=m[j+4]-m[j+1],w=m[j+5]-m[j+2],l=m[j+6]-m[j],n=m[j+7]-m[j+1],k=m[j+8]-m[j+2]
+   const p=dy*k-dz*n,q=dz*l-dx*k,g=dx*n-dy*l,D=p*u+q*v+g*w
+   if(abs(D)<1e-9)continue
+   const A=x-m[j],B=y+.1-m[j+1],C=z-m[j+2],t=(A*p+B*q+C*g)/D
+   if(t<0||t>1)continue
+   const I=B*w-C*v,K=C*u-A*w,H=A*v-B*u,b=(dx*I+dy*K+dz*H)/D
+   if(b<0||b+t>1)continue
+   const far=(l*I+n*K+k*H)/D
+   if(far>0&&far<1)return true
+  }
+  return false
+ }
+ let lean=3
+ for(;lean<88;lean++){
+  const q=(lean+1)*Math.PI/180,out=long*sin(q),up=long*cos(q)
+  let stop=near.some(m=>hits(out*s,up,out*c,m))
+  for(let k=1;k<=12&&!stop;k++){const t=k/12;if(t*long>.7)stop=!VillageTunnel.open(f,landAt,x+out*t*s,y+up*t+.03,z+out*t*c)}
+  if(stop)break
+ }
+ o.turn=turn;o.height=Math.round(max(.12,long*cos(lean*Math.PI/180))*100)/100;o.depth=Math.round(long*sin(lean*Math.PI/180)*100)/100
+ return lean
+}
+// The fall itself, for the eyes only.
+let ladderFall=null
+function fallPose(o){
+ if(ladderFall?.id!==o.id)return o
+ const L=hypot(o.height,o.depth),end=Math.atan2(o.depth,o.height),t=min(1,(performance.now()-ladderFall.start)/ladderFall.time)
+ const q=min(end,.05)+(end-min(end,.05))*t**2.4
+ return {...o,height:L*cos(q),depth:L*sin(q)}
+}
+function fallStep(){
+ if(!ladderFall)return ''
+ prev=''
+ const t=(performance.now()-ladderFall.start)/ladderFall.time
+ if(t>=1)ladderFall=null
+ return Math.round(min(1,t)*14)
+}
+// How high it is free over a floor.
+function roomOver(x,z,y,most=24){
+ const f=caves?.field||noCaves
+ let h=.3
+ while(h<most&&VillageTunnel.open(f,landAt,x,y+h,z))h+=.15
+ return h
+}
+// In a tunnel or a dug pit it leans on the nearest edge, rather in front of the person. Where there is no edge yet it
+// goes to the roof. On the land it falls until something holds it.
+// from: [x,z,height of the floor] of the place with the way up.
+function fitLadder(o,look,from){
+ const T=VillageTunnel,f=caves?.field||noCaves
+ if(!from){
+  const [x,z]=o.at,land=landAt(x,z)
+  let y=o.level??land
+  if(o.level===undefined&&f.near(x,z)){const g=T.footing(f,landAt,x,land,z,.3,60);if(g!==null&&g<land-.6)y=g}
+  from=[x,z,y]
+ }
+ const [x,z,y]=from,under=y<landAt(x,z)-.6,put=(a,b,h)=>setPlace(o,under?[a,b,h]:[a,b])
+ const roof=roomOver(x,z,y),side=i=>look===undefined?0:.5*(1-cos(i*Math.PI/12-look))
+ let best=null
+ for(let i=0;i<24;i++){
+  const s=sin(i*Math.PI/12),c=cos(i*Math.PI/12),floorAt=t=>T.footing(f,landAt,x+s*t,y+roof-.4,z+c*t,0,60)
+  for(let t=.2;under&&t+side(i)<(best?.score??9);t+=.1){
+   const g=floorAt(t)
+   if(g===null)break
+   if(g<y+1)continue
+   const next=floorAt(t+.5)
+   if(next===null||next-g>.25)continue
+   best={i,t,s,c,rise:g-y,score:t+side(i),edge:true};break
+  }
+ }
+ if(!best&&under){
+  // Hooks: it hangs on the nearest wall and goes to the roof.
+  const h=min(roof-.3,18.5)
+  for(let i=0;i<24;i++){
+   const s=sin(i*Math.PI/12),c=cos(i*Math.PI/12)
+   for(let t=.1;t<3&&t+side(i)<(best?.score??9);t+=.05)if(!T.open(f,landAt,x+s*t,y+h,z+c*t)){best={i,t,s,c,rise:h,score:t+side(i)};break}
+  }
+  const i=((Math.round((look??0)*12/Math.PI)%24)+24)%24
+  best??={i,t:.6,s:sin(i*Math.PI/12),c:cos(i*Math.PI/12),rise:h}
+ }
+ if(!best||best.rise>19){
+  put(x,z,y)
+  const long=ladderForm.long
+  if(look!==undefined)leanLadder(o,long,(Math.round(look*180/Math.PI)%360+360)%360)
+  else{
+   // Seen from above it chooses the side where it has something to lean on.
+   let turn=0,least=99
+   for(let i=0;i<24;i++){const q=leanLadder(o,long,i*15);if(q<least&&q>4){least=q;turn=i*15}}
+   leanLadder(o,long,turn)
+  }
+  ladderFall=calmMotion.matches?null:{id:o.id,start:performance.now(),time:300+600*o.depth/long}
+  return o
+ }
+ const {t,s,c,rise,edge}=best,end=t-.05,floorAt=b=>T.footing(f,landAt,x+s*b,y,z+c*b,.4,1)
+ let foot=0
+ for(let b=end-.1;b>0;b-=.1){
+  const g=floorAt(b)
+  if(g===null||abs(g-y)>.35)continue
+  let clear=true
+  for(let h=.5;h<rise&&clear;h+=.25){const w=b+(end-b)*h/rise-.12;clear=T.open(f,landAt,x+s*w,y+h,z+c*w)}
+  if(clear){foot=b;break}
+ }
+ put(x+s*foot,z+c*foot,floorAt(foot)??y)
+ const tall=edge?rise+.9:rise,lean=(end-foot)*(edge?tall/rise:1)
+ o.height=Math.round(tall*10)/10;o.depth=Math.round(min(8,lean)*10)/10;o.turn=best.i*15
+ return o
+}
+// The button beside the spade: a ladder in front of the person. One that already stands here is made longer.
+const drillLadder=ui('drillLadder')
+const nearLadder=()=>ladders.find(o=>o.id===climb?.id)||ladders.filter(o=>abs(groundOf(o)-feetY)<1).map(o=>[hypot(o.at[0]-X+hx,o.at[1]-Z+hz),o]).filter(q=>q[0]<1.7).sort((a,b)=>a[0]-b[0])[0]?.[1]
+function wayUp(floorY){
+ const here=[X-hx,Z-hz]
+ return [1,.5,0].map(k=>[here[0]+sin(bearing)*k,here[1]+cos(bearing)*k]).map(p=>[roomOver(...p,floorY),p]).reduce((a,b)=>b[0]>a[0]+.5?b:a)
+}
+let ladderLook=0,ladderSeen=false
+function wantsLadder(now){
+ if(now<ladderLook)return ladderSeen
+ ladderLook=now+300
+ return ladderSeen=!!caves&&feetY<landAt(X-hx,Z-hz)-1&&(!!climb||wayUp(feetY)[0]>3)
+}
+drillLadder.onclick=()=>{
+ if(drilling||!strolling)return
+ const old=nearLadder(),y=old?groundOf(old):feetY,[,p]=wayUp(y),{life,...now}=old||{},k=YardForms.kinds.ladder
+ // Longer means up to the edge or to the roof.
+ const o=fitLadder(old?{...now,at:[...old.at]}:{id:newId(),type:'thing',species:'ladder',at:p,height:k.height,width:k.width,depth:k.depth,turn:0},bearing,[...p,y])
+ if(old&&o.height<=old.height+.25){houseTip('Драбина вже дістає. Лізь і копай далі.');return}
+ const {tool,group}=treeMode
+ selectTree(o,!old);treeMode.touched=true;doneTree()
+ Object.assign(treeMode,{tool,group});showPalette(false);ladderLook=0
+}
 function stepOnFoot(){
  const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
  stepClock=now
- const f=stickForward+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
+ const f=(drilling&&hypot(stickForward,stickRight)<.05?followSpade():0)+stickForward+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
  if(seat&&hypot(f,r)>.3)stand()
+ if(seat)feetY=Y-EYE_SEATED
  if(seat){
-  const k=min(1,dt*7),y=surface(seat.x,seat.z)+EYE_SEATED
+  const k=min(1,dt*7),y=groundOf(seat.o,seat.x-hx,seat.z-hz)+EYE_SEATED
   X+=(seat.x-X)*k;Z+=(seat.z-Z)*k;Y=abs(Y-y)<.002?y:Y+(y-Y)*k
   return
  }
@@ -11734,14 +12056,19 @@ function stepOnFoot(){
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  const k=dt*speed/(steps*max(1,hypot(f,r)))
  const dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
- for(let i=0;i<steps;i++){
+ settleDown()
+ if(onLadder(dx*steps,dz*steps,dt))return
+ if(caves)for(let i=0;i<steps;i++)stepInside(dx,dz)
+ else for(let i=0;i<steps;i++){
   if(!solid(X+dx,Z))X+=dx
   if(!solid(X,Z+dz))Z+=dz
  }
  const distance=hypot(X-x,Z-z),moving=distance>.001
  if(moving)stride+=distance*(10+9*boost)/speed
  const bob=moving&&!calmMotion.matches?(.032+.052*boost)*sin(stride)*min(1,distance/(dt*speed)):0
- const target=walkSurface(X,Z)+1.68+bob
+ if(caves){standInside(dt,bob);return}
+ feetY=walkSurface(X,Z)
+ const target=feetY+1.68+bob
  Y=abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
 }
 
@@ -11889,10 +12216,524 @@ function readyTree(v,k,tone,{x,y,z,height,width,seed}){
   v.push(x+a*cs-b*sn,y+p[q+1]*h-.12,z+a*sn+b*cs,c[q+3]/65535,c[q+4]/65535,(j<k.wood?.9:1.12)*c[q+5]/65535+(j<k.wood?0:4*tone),-7.5)
  }
 }
+// Under the ground. The relief has one height for a place. A tunnel (tunnel.js) is an object that takes a piece
+// out of it: its walls are drawn on their own, and the land gets a hole where it opens. Height is an axis that
+// is written only when needed. A thing without "level" stands on what carries it: the land. A thing in a tunnel
+// has the tunnel as "parent" and the height of the floor under it as "level", in metres above the sea.
+const landAt=(x,z)=>surface(hx+x,hz+z),footAt=(x,z)=>walkSurface(hx+x,hz+z)
+const boresId=new WeakMap();let boresCount=0
+const boresMark=b=>{if(!boresId.has(b))boresId.set(b,++boresCount);return boresId.get(b)}
+const cavesNow=()=>treeEdits.size||treeMode?.draft?ownTrees(displayYear).filter(o=>o.species==='tunnel'&&VillageTunnel.valid(o.bores)):[]
+let cavesAsked='',cutTiles=[]
+const MOUTH=4,NEAR_CAVES=190
+function syncCaves(keep=false){
+ const asked=[displayYear,treeRevision,soilRevision].join()
+ if(asked===cavesAsked&&!keep)return
+ cavesAsked=asked
+ const list=cavesNow(),key=list.length?[...list.map(o=>o.id+boresMark(o.bores)),soilRevision].join():''
+ if(caves)caves.list=list
+ if(key===cavesKey)return
+ cavesKey=key
+ // What was dug a moment ago is drawn already.
+ if(keep&&caves){caves.light=null;relightCaves();cutLand();return}
+ const old=caves?.mouths
+ for(const q of caves?.blocks.values()||[])if(q.b)freeBuffer(q.b)
+ caves=list.length?{list,field:VillageTunnel.field(list.map(o=>o.bores)),blocks:new Map(),need:new Set(),mouths:new Map(),light:null}:null
+ if(caves)for(const s of caves.field.all)markPiece(s)
+ if(old)freeMouths(old)
+ if(caves)freeMouths(caves.mouths)
+ if((old?.size||caves?.mouths.size)&&epochs.size)invalidateHistory()
+ cutLand()
+}
+// Blocks of the walls to be made anew, and the places where the land is open.
+function markPiece(s){
+ const T=VillageTunnel,b=T.boxOf(s,.8)
+ for(let i=floor(b[0]/T.size);i<=floor(b[3]/T.size);i++)for(let j=floor(b[1]/T.size);j<=floor(b[4]/T.size);j++)for(let k=floor(b[2]/T.size);k<=floor(b[5]/T.size);k++)caves.need.add(i+'/'+j+'/'+k)
+ if(s.box){
+  let opened=false
+  for(let x=b[0];x<=b[3];x+=.8)for(let z=b[2];z<=b[5];z+=.8)if(landAt(x,z)<b[4]+.2){opened=true;caves.mouths.set(floor(x/MOUTH)+','+floor(z/MOUTH),[floor(x/MOUTH),floor(z/MOUTH)])}
+  return opened
+ }
+ const n=max(1,Math.ceil(hypot(s.b[0]-s.a[0],s.b[1]-s.a[1],s.b[2]-s.a[2])/2)),R=s.r+.3
+ let opened=false
+ for(let i=0;i<=n;i++){
+  const [x,y,z]=s.a.map((v,k)=>v+(s.b[k]-v)*i/n)
+  if(![[0,0],[1,0],[-1,0],[0,1],[0,-1],[.7,.7],[-.7,.7],[.7,-.7],[-.7,-.7]].some(([u,w])=>y+R>landAt(x+u*R,z+w*R)-.4))continue
+  opened=true
+  for(let a=floor((x-R-1)/MOUTH);a<=floor((x+R+1)/MOUTH);a++)for(let c=floor((z-R-1)/MOUTH);c<=floor((z+R+1)/MOUTH);c++)caves.mouths.set(a+','+c,[a,c])
+ }
+ return opened
+}
+function mouthNear(x0,z0,x1,z1){
+ if(!caves?.mouths.size)return false
+ for(let a=floor(x0/MOUTH);a<=floor(x1/MOUTH);a++)for(let c=floor(z0/MOUTH);c<=floor(z1/MOUTH);c++)if(caves.mouths.has(a+','+c))return true
+ return false
+}
+const inMouth=(x,z)=>mouthNear(x,z,x,z)&&caves.field.at(x,landAt(x,z),z)<.15
+function freeMouths(mouths){
+ if(!mouths.size)return
+ for(const [k,t] of tiles){
+  const x=t.x-hx,z=t.z-hz
+  for(const [a,c] of mouths.values())if(x<=(a+1)*MOUTH&&x+t.size>=a*MOUTH&&z<=(c+1)*MOUTH&&z+t.size>=c*MOUTH){freeBuffer(t.b);tiles.delete(k);break}
+ }
+ prev=''
+}
+// Roads, grass and laid ground have to be cut again.
+function cutLand(){caveCut++;shadowRevision++;resetGrass();if(displayYear)resetNearLand();prev=''}
+// The turf hangs a little over the edge: no light shines through between it and the wall.
+const solidLand=v=>caves.field.at(v[0],v[1],v[2])+.09
+function tileWithHoles(t,mask){
+ t.cuts??={}
+ if(t.cuts[mask])return t.cuts[mask]
+ const out=[],ox=t.x-hx,oz=t.z-hz,list=indexLists[mask],at=i=>{const p=t.v.slice(7*i,7*i+7);p[0]+=ox;p[2]+=oz;return p}
+ for(let i=0;i<list.length;i+=3){
+  const a=at(list[i]),b=at(list[i+1]),c=at(list[i+2])
+  if(mouthNear(min(a[0],b[0],c[0]),min(a[2],b[2],c[2]),max(a[0],b[0],c[0]),max(a[2],b[2],c[2])))VillageTunnel.clip(out,a,b,c,solidLand)
+  else out.push(...a,...b,...c)
+ }
+ for(let i=0;i<out.length;i+=7){out[i]-=ox;out[i+2]-=oz}
+ const q={n:out.length/7,b:out.length?buf(out):null}
+ t.cuts[mask]=q;cutTiles.push([t,q])
+ return q
+}
+function sweepCuts(){
+ if(cutTiles.length&&generation%20===0)cutTiles=cutTiles.filter(([t,q])=>{
+  if(generation-t.used<=22&&(!caves||[...tiles.values()].includes(t)))return true
+  if(q.b)freeBuffer(q.b)
+  t.cuts={};return false
+ })
+}
+// Triangles that lie on the land and reach into a hole. visit(first number of the triangle)
+function overHoles(v,end,visit){
+ if(!caves?.mouths.size)return
+ const low=(i,k)=>min(v[i+k],v[i+7+k],v[i+14+k]),high=(i,k)=>max(v[i+k],v[i+7+k],v[i+14+k])
+ for(let i=0;i<end;i+=21){
+  if(!mouthNear(low(i,0),low(i,2),high(i,0),high(i,2)))continue
+  let flat=true
+  for(let k=0;k<21&&flat;k+=7)flat=abs(v[i+k+1]-landAt(v[i+k],v[i+k+2]))<.5
+  if(flat)visit(i)
+ }
+}
+const corner3=(v,i)=>[0,7,14].map(k=>Array.from(v.slice(i+k,i+k+7)))
+function cutAll(v){
+ const bad=new Set(),out=[]
+ overHoles(v,v.length,i=>{bad.add(i);VillageTunnel.clip(out,...corner3(v,i),solidLand)})
+ if(!bad.size)return v
+ for(let i=0;i<v.length;i+=21)if(!bad.has(i))for(let k=0;k<21;k++)out.push(v[i+k])
+ return out
+}
+// Roads are one large buffer: only the triangles over a hole are taken out of it and drawn apart.
+function cutRoads(){
+ const m=localMesh,put=(i,data)=>engine.updateDynamicVertexBuffer(m.b,data,i*4,84)
+ for(const i of m.taken||[])put(i,m.roads.slice(i,i+21))
+ if(m.patch)freeBuffer(m.patch.b)
+ const out=[];m.taken=[]
+ overHoles(m.roads,m.roads.length,i=>{m.taken.push(i);put(i,new Float32Array(21));VillageTunnel.clip(out,...corner3(m.roads,i),solidLand)})
+ m.patch=out.length?{b:buf(out),n:out.length/7}:null;m.cut=caveCut
+ bind(m.b)
+}
+const caveLight=(x,y,z)=>{
+ if(!caves)return 1
+ caves.light||=VillageTunnel.daylight(caves.field,landAt)
+ return caves.light(x,y,z)
+}
+function relightCaves(){for(const k of caves.blocks.keys())caves.need.add(k);prev=''}
+function buildCaves(){
+ if(!caves?.need.size)return
+ const T=VillageTunnel,start=performance.now(),x=X-hx,z=Z-hz,far=k=>{const [i,j,l]=k.split('/').map(n=>(+n+.5)*T.size);return hypot(i-x,j-Y,l-z)}
+ const list=[...caves.need].map(k=>[far(k),k]).filter(q=>q[0]<NEAR_CAVES).sort((a,b)=>a[0]-b[0])
+ // Close to the eye nothing may be missing, the rest comes with the next frames.
+ for(const [d,k] of list){
+  if(performance.now()-start>(d<9?60:9)){prev='';break}
+  caves.need.delete(k)
+  const [i,j,l]=k.split('/').map(Number),p=T.walls(caves.field,i,j,l),old=caves.blocks.get(k),v=[],made=new Map()
+  if(old?.b)freeBuffer(old.b)
+  // Topsoil, clay under it, then clay with stones.
+  const point=q=>{
+   let c=made.get(q)
+   if(c)return c
+   const deep=landAt(q[0],q[2])-q[1],band=noise(q[0]*.19+40,q[2]*.19-q[1]*.6),clay=smooth((deep-.35)/1.1),stone=smooth((deep-3.2-3*band)/3)*.55*(.4+.6*band)
+   const shape=.8+.2*noise(q[0]*.9+q[1],q[2]*.9-q[1])
+   // A trodden floor and a dark ceiling: it is clear where down is.
+   const lies=(caves.field.at(q[0],q[1]-.12,q[2])-caves.field.at(q[0],q[1]+.12,q[2]))/.24,floor_=smooth((lies-.45)/.45),roof=smooth((-lies-.4)/.5),dry=1-.62*floor_
+   c=[...q,clay*(1-stone)*(.72+.28*band)*dry*(1-.75*roof),.1*band*clay*dry+.5*floor_,stone*dry*(1-.75*roof),8200+100*clamp(caveLight(...q)*shape,.05,1.2)]
+   made.set(q,c);return c
+  }
+  const under=q=>landAt(q[0],q[2])-q[1]
+  for(let n=0;n<p.length;n+=3){
+   const a=point(p[n]),b=point(p[n+1]),c=point(p[n+2])
+   if(min(under(a),under(b),under(c))>0)v.push(...a,...b,...c)
+   else T.clip(v,a,b,c,under,2)
+  }
+  caves.blocks.set(k,{b:v.length?buf(v):null,n:v.length/7,x:(i+.5)*T.size,z:(l+.5)*T.size})
+  shadowRevision++
+ }
+}
+function drawCaves(){
+ buildCaves()
+ if(!caves)return
+ fx.setFloat('pastPass',0);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
+ for(const q of caves.blocks.values())if(q.n&&hypot(q.x-X+hx,q.z-Z+hz)<NEAR_CAVES){bind(q.b);triangles(0,q.n)}
+ fx.setFloat('pastPass',epoch?1:0)
+}
+function cavePaths(c,x,z,w){
+ if(!caves)return
+ c.save();c.translate(w/2,w/2);c.scale(w/miniSpan,-w/miniSpan);c.translate(-x,-z)
+ c.setLineDash([3,2.2]);c.lineCap='butt'
+ for(const [width,colour] of [[3.4,'#102837'],[1.9,'#ffd9a0']]){
+  c.lineWidth=width;c.strokeStyle=colour;c.beginPath()
+  for(const s of caves.field.all)if(!s.fill){c.moveTo(s.a[0],s.a[2]);c.lineTo(s.b[0]+.01,s.b[2])}
+  c.stroke()
+ }
+ c.restore()
+}
+// Where a thing stands. x, z: another point of it.
+function groundOf(o,x=o.at[0],z=o.at[1]){
+ if(o.level===undefined||o.species==='pond'||!caves)return landAt(x,z)
+ return VillageTunnel.footing(caves.field,landAt,x,o.level,z,.5,30)??o.level
+}
+const isDeep=o=>!!caves&&o.level!==undefined&&o.species!=='pond'&&o.species!=='tunnel'&&o.level<landAt(...o.at)-.6
+// Nobody takes a thing through the ground.
+const reachable=o=>!caves||!strolling||abs(groundOf(o)-feetY)<2.4||!below&&!isDeep(o)
+const tunnelAt=p=>caves?.list.map(o=>[VillageTunnel.field([o.bores]).at(p[0],p[2],p[1]),o]).filter(q=>q[0]<.8).sort((a,b)=>a[0]-b[0])[0]?.[1]
+// at = [x,z] on the land, or [x,z,height] on a floor under it.
+function setPlace(o,at){
+ o.at=at.slice(0,2).map(n=>Math.round(n*10)/10)
+ delete o.level;delete o.parent
+ if(at.length>2){o.level=Math.round(at[2]*100)/100;const t=tunnelAt([at[0],at[1],at[2]+.5]);if(t)o.parent=t.id}
+ return o
+}
+// The floor under a finger, for somebody who is in a tunnel or in front of one.
+function sight(px,py){
+ const {F,R,B,lx,ly,shift}=cardLens,u=2*px/innerWidth-1,w=1-2*py/view.clientHeight-shift
+ const d=F.map((v,i)=>v+u*R[i]/lx+w*B[i]/ly),n=hypot(...d)
+ return d.map(v=>v/n)
+}
+function insideUnder(px,py){
+ const T=VillageTunnel,p=[cardLens.x,cardLens.y,cardLens.z],d=sight(px,py),t=T.ray(caves.field,landAt,p,d,45)
+ if(t===null)return null
+ const back=max(0,t-.35),q=p.map((v,i)=>v+d[i]*back),floorY=T.footing(caves.field,landAt,q[0],q[1]-.1,q[2],.1,30)
+ return floorY===null||floorY>landAt(q[0],q[2])-.6?null:[q[0],q[2],floorY]
+}
+
+// Walking where there is a floor and a roof. feetY: the height of the feet.
+let feetY=0,falling=0,wantLevel=null
+function goDown(level){wantLevel={level,x:X,z:Z,until:performance.now()+20000};settleDown()}
+// A link into a tunnel may come before the tunnel itself is loaded.
+function settleDown(){
+ const w=wantLevel
+ if(!w)return
+ if(performance.now()>w.until||hypot(X-w.x,Z-w.z)>1){wantLevel=null;return}
+ syncCaves()
+ const y=caves&&VillageTunnel.footing(caves.field,landAt,X-hx,w.level,Z-hz,.6,3)
+ if(caves&&y!==null&&y<landAt(X-hx,Z-hz)-.6){feetY=y;falling=0;Y=y+1.68;below=true;wantLevel=null;prev=''}
+}
+function stepInside(dx,dz){
+ const T=VillageTunnel,f=caves.field
+ const tight=(x,y,z)=>{let n=0;for(let i=0;i<8;i++)if(!T.open(f,footAt,x+.27*sin(i*Math.PI/4),y,z+.27*cos(i*Math.PI/4)))n++;return n}
+ const free=(x,z)=>{
+  const land=footAt(x,z),here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
+  if(abs(x)>1890||abs(z)>1590||!inside&&solid(hx+x,hz+z))return null
+  // On the grass, away from every hole, it is an ordinary walk.
+  if(!f.near(x,z)||!inside&&feetY>here-.4&&f.at(x,land-.05,z)>.12)return land
+  const y=T.footing(f,footAt,x,feetY,z,.65,60)
+  if(y===null||T.headroom(f,footAt,x,y,z,1.5)<1.25)return null
+  // Shoulders do not go into the wall, but whoever stands too close may step away from it.
+  // Over an edge a person steps at their own height, and falls after that.
+  const at=max(y,feetY-.7)
+  for(const h of [.8,1.3]){
+   const n=tight(x,at+h,z)
+   if(n&&(n>tight(X-hx,feetY+h,Z-hz)||T.gap(f,footAt,x,at+h,z)<T.gap(f,footAt,X-hx,feetY+h,Z-hz)-.004))return null
+  }
+  return y
+ }
+ const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(y>feetY-.7)feetY=y}
+ if(dx)go(X+dx,Z)
+ if(dz)go(X,Z+dz)
+}
+function standInside(dt,bob){
+ const T=VillageTunnel,f=caves.field,x=X-hx,z=Z-hz
+ let g=f.near(x,z)?T.footing(f,footAt,x,feetY,z,.65,60):footAt(x,z)
+ // The earth came back around the person: up to the first floor where there is room.
+ for(let y=feetY;g===null;y+=.5)g=y>footAt(x,z)?footAt(x,z):T.footing(f,footAt,x,y,z,.65,1)
+ if(feetY-g>.7){falling+=9.8*dt;feetY=max(g,feetY-falling*dt)}
+ else{falling=0;feetY=g}
+ const room=f.near(x,z)?T.headroom(f,footAt,x,feetY,z,2):2,target=feetY+max(.7,min(1.68,room-.24))+bob
+ Y=falling?target:abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
+}
+
+// A car. It rolls into a pit and stands on the floor of a tunnel. y: the height of the wheel or of the hull.
+function carFloor(x,z,y,land){
+ if(!caves?.field.near(x,z))return land
+ const f=caves.field,up=.75
+ if((y===undefined||y>land-.3)&&f.at(x,land-.05,z)>.1)return land
+ const g=VillageTunnel.footing(f,()=>land,x,y??land,z,up,60)
+ // Inside of a wall there is no floor. The wall itself pushes the car away.
+ return g??(land-(y??land)<up?land:y-.01)
+}
+function carBank(x,z,y,r){
+ if(!caves?.field.near(x,z)||y>landAt(x,z)-.5)return
+ let nx=0,nz=0
+ for(let i=0;i<8;i++){
+  const u=sin(i*Math.PI/4),w=cos(i*Math.PI/4),a=x+u*r,b=z+w*r
+  if(!VillageTunnel.open(caves.field,landAt,a,y+.95,b)){nx-=u;nz-=w}
+ }
+ const n=hypot(nx,nz)
+ if(n>.01)return [nx/n,nz/n]
+}
+
+// The drill: it goes where the person looks. Its floor continues the floor under the feet.
+const drill={bore:3,flat:2,tilt:0,mode:'bore',get fill(){return this.mode==='fill'}}
+const drillSizes={bore:[{key:'bore',label:'Ширина',low:2.4,high:12,step:.2}],even:[{key:'flat',label:'Ширина',low:1,high:8,step:.2},{key:'tilt',label:'Нахил',low:0,high:85,step:5}]}
+drillSizes.fill=drillSizes.bore
+const drillWords={bore:'Копати',even:'Рівняти',fill:'Засипати'}
+const drillHold=ui('drillHold')
+function takeDrill(){
+ if(treeMode.draft)doneTree()
+ treeMode.tool='tunnel';treeMode.group='land'
+ if(!strolling){
+  if(treeMode.home)comeDown()
+  else{revealing++;dismounting=true;try{streetButton.onclick()}finally{dismounting=false}}
+ }
+ if(selectedSite)clearHouseSelection()
+ showPalette(false)
+}
+function drillAim(first){
+ const T=VillageTunnel,look=sight(innerWidth/2,innerHeight*.45),flat=hypot(look[0],look[2])||.001,steep=look[1]>.75
+ // A shaft over the head is narrower than a way to walk.
+ const r=drill.bore/2*(steep&&!drill.fill?.7:1)
+ // Whoever looks over the hole at the horizon still wants to dig. Then the spade takes the bank in front of
+ // the knees, and without a bank the nearest earth below the look.
+ // Who looks up digs up, as high as the spade reaches. Farther up one needs a ladder.
+ const eye=[X-hx,Y,Z-hz],high=look[1]>.4,over=high?T.ray(caves?.field||noCaves,landAt,eye,look,16):null
+ if(high&&over===null&&!drill.fill){
+  // The last turf around the first glimpse of the sky goes too, so the shaft is as wide above as below.
+  const w=drilling?.at,rest=w&&!drill.fill?landAt(w[0],w[2])+.2-w[1]:0
+  return rest>0&&rest<3?{r,slope:null,at:w.map((v,i)=>v+look[i]*.4),mark:eye.map((v,i)=>v+look[i]*3)}:null
+ }
+ const far={r,near:true,far:steep?'Зависоко. Постав драбину.':'Не дістаю. Підійди ближче або постав драбину.'}
+ if(steep&&!drill.fill&&over>2.5)return far
+ for(let pitch=Math.asin(clamp(look[1],-1,1));pitch>-1.5;pitch-=.1){
+  const d=[look[0]/flat*cos(pitch),sin(pitch),look[2]/flat*cos(pitch)]
+  // Almost level is level.
+  if(abs(d[1])<.08)d[1]=0
+  // The slope begins at the near edge of the hole, not under the feet: nobody digs the floor away from themselves.
+  const p=[X-hx,d[1]>.75?Y:feetY+max(d[1]>0?.35:-9,T.drop(r)-d[1]*r),Z-hz]
+  const field=caves?.field||noCaves
+  let t=T.ray(field,landAt,p,d,3.2+r),sunk=0
+  for(let low=.325;t===null&&!high&&!drill.fill&&low<.7;low+=.325){
+   t=T.ray(field,landAt,[p[0],p[1]-low*r,p[2]],d,3.2+r)
+   sunk=low*r
+   // A bank is higher than the feet: the edge of a pit is not one.
+   if(t!==null&&landAt(p[0]+d[0]*(t+.4),p[2]+d[2]*(t+.4))<feetY+d[1]*(t-r)+.3)t=null
+  }
+  if(t===null&&high&&!drill.fill)return far
+  if(t===null&&!drill.fill)continue
+  // Earth is put back as a plug in front of the person.
+  // Under a low roof the piece begins at the head, or a crust would stay between them.
+  const k=drill.fill?min(t??99,r+1.7):max(steep?.3:r+.1,t-r+(first?.5:.18))
+  return {r:drill.fill?r*1.2:r,slope:abs(d[1])<.85?d[1]/hypot(d[0],d[2]):null,near:drill.fill&&k<r+.75,at:p.map((v,i)=>v+d[i]*k),hit:t===null?null:steep?eye.map((v,i)=>v+look[i]*over):p.map((v,i)=>v+d[i]*t-(i===1?sunk:0)),face:t,mark:high&&!drill.fill?eye.map((v,i)=>v+look[i]*max(1.2,over-.05)):p.map((v,i)=>v+d[i]*max(1.6,drill.fill?k:t))}
+ }
+ return null
+}
+// The ring lies on the earth, and one touch takes a layer off all of it.
+const BITE=.5
+function biteAt(a){
+ if(!a.hit)return null
+ const T=VillageTunnel,f=caves?.field||noCaves,h=.35,g=[0,1,2].map(i=>{const p=[...a.hit],q=[...a.hit];p[i]+=h;q[i]-=h;return T.gap(f,landAt,...p)-T.gap(f,landAt,...q)}),n=hypot(...g)
+ if(!(n>.05))return null
+ const pitch=Math.round(Math.asin(clamp(g[1]/n,-1,1))*180/Math.PI),turn=hypot(g[0],g[2])/n>.05?Math.round(Math.atan2(g[0],g[2])*180/Math.PI):0
+ return {r:a.r,at:a.hit,e:T.frame(turn,pitch),turn,pitch}
+}
+const biteBox=q=>{const c=q.at.map((v,i)=>Math.round((v-q.e[2][i]*.05)*100)),w=Math.round(q.r*200);return [0,...c,w,w,Math.round(BITE*200)-10,q.turn,q.pitch,1]}
+// While the spade is held, the person walks right behind it, if there is a floor to walk on.
+function followSpade(){
+ const w=drilling
+ if(!w?.walk||climb||performance.now()-w.start<500)return 0
+ const x=X-hx+.8*sin(bearing),z=Z-hz+.8*cos(bearing),y=VillageTunnel.footing(caves?.field||noCaves,footAt,x,feetY,z,.65,2)
+ return y===null||feetY-y>.9?0:.62
+}
+// Levelling. The first touch chooses the plane: a floor, a wall, a slope or a ceiling. Then the spade goes over it
+// with the look, takes what sticks out and fills the hollows. A plane that is almost level, almost upright or
+// almost like one beside it becomes exactly so, and corners are straight.
+const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
+function evenPlane(){
+ const T=VillageTunnel,f=caves?.field
+ if(!f)return null
+ const eye=[X-hx,Y,Z-hz],d=sight(innerWidth/2,innerHeight*.45),t=T.ray(f,landAt,eye,d,7)
+ if(t===null)return null
+ const p=eye.map((v,i)=>v+d[i]*t),h=.3,g=[0,1,2].map(i=>{const a=[...p],b=[...p];a[i]+=h;b[i]-=h;return T.gap(f,landAt,...a)-T.gap(f,landAt,...b)}),n=hypot(...g)||1
+ const near=f.all.filter(s=>s.box&&hypot(s.c[0]-p[0],s.c[1]-p[1],s.c[2]-p[2])<9),round=v=>Math.round(v*180/Math.PI)
+ let pitch=round(Math.asin(clamp(g[1]/n,-1,1))),turn=hypot(g[0],g[2])/n>.25?round(Math.atan2(g[0],g[2])):round(Math.atan2(-d[0],-d[2]))
+ // An angle set by hand: below the eyes it leans away like the side of a pit, above them it hangs like a roof.
+ if(drill.tilt)pitch=(d[1]>.1?-1:1)*(90-drill.tilt)
+ else if(abs(pitch)>77)pitch=pitch<0?-90:90
+ else if(abs(pitch)<13)pitch=0
+ else for(const s of near){const old=round(Math.asin(s.e[2][1]));if(abs(abs(old)-abs(pitch))<9){pitch=Math.sign(pitch)*abs(old);break}}
+ for(const s of near){
+  // The direction across a piece is always level.
+  const old=round(Math.atan2(-s.e[0][2],s.e[0][0])),fit=old+90*Math.round((turn-old)/90)
+  if(abs(turn-fit)<(abs(pitch)===90?46:20)){turn=fit;break}
+ }
+ turn%=360
+ const e=T.frame(turn,pitch)
+ let at=dot3(p,e[2])
+ if(pitch===90&&abs(p[1]-feetY)<.4)at=feetY
+ for(const s of near){
+  const same=dot3(s.e[2],e[2])
+  if(abs(same)<.999)continue
+  const side=[-1,1].map(k=>dot3(s.c,e[2])+k*s.box[2]).find(v=>abs(v-at)<.25)
+  if(side!==undefined){at=side;break}
+ }
+ return {turn,pitch,e,at:Math.round(at*100)/100}
+}
+const evenPoint=(q,a,b,n=0)=>[0,1,2].map(i=>b*q.e[0][i]+a*q.e[1][i]+(q.at+n)*q.e[2][i])
+// The cell of the plane under the look: [along, across]. A cell is half a spade wide.
+function evenCell(q){
+ const p=[X-hx,Y,Z-hz],d=sight(innerWidth/2,innerHeight*.45),t=(q.at-dot3(p,q.e[2]))/dot3(d,q.e[2])
+ if(!(t>0&&t<9))return null
+ const at=p.map((v,i)=>v+d[i]*t)
+ return [dot3(at,q.e[1]),dot3(at,q.e[0])].map(n=>Math.round(n/(drill.flat/2)))
+}
+// Two boxes for a rectangle of cells: what goes away, and what is filled.
+function evenBoxes(q,a0,b0,a1,b1){
+ const R=drill.flat/2,D=clamp(R*.7,.5,1.6),c=n=>Math.round(n*100),up=q.e[1][1]
+ let low=a0*R-R,high=a1*R+R
+ // The floor stays where it is.
+ const floorA=up>.3?(feetY-q.at*q.e[2][1])/up:-1e9
+ if(low<floorA&&high>floorA+.5)low=floorA
+ return [1,-1].map(k=>[0,...evenPoint(q,(low+high)/2,(b0+b1)*R/2,k*D/2).map(c),k*c((b1-b0+2)*R),c(high-low),c(D),q.turn,q.pitch])
+}
+function evenStep(w,bores){
+ const q=w.plane,to=evenCell(q),out=[]
+ if(!to)return out
+ const from=w.cell||to,n=max(1,...to.map((v,i)=>abs(v-from[i])))
+ for(let i=0;i<=n;i++){
+  const [a,b]=to.map((v,k)=>Math.round(from[k]+(v-from[k])*i/n)),key=a+','+b,m=w.run
+  if(w.seen.has(key))continue
+  w.seen.add(key)
+  // Cells in one row make one long box.
+  const row=m&&m[1]===b&&m[3]===b&&a>=m[0]-1&&a<=m[2]+1,line=m&&m[0]===a&&m[2]===a&&b>=m[1]-1&&b<=m[3]+1
+  if(row||line){w.run=[min(m[0],a),min(m[1],b),max(m[2],a),max(m[3],b)];bores.splice(-2,2,...evenBoxes(q,...w.run))}
+  else{w.run=[a,b,a,b];bores.push(...evenBoxes(q,...w.run))}
+  out.push(...evenBoxes(q,a,b,a,b).flatMap(VillageTunnel.parts))
+ }
+ w.cell=to
+ return out
+}
+let drilling=null
+function startDrill(){
+ if(drilling||!boring()||!strolling)return
+ if(treeMode.draft)doneTree()
+ drilling={start:performance.now(),last:0,lit:0,done:false,stroke:null,told:false}
+ drillHold.classList.add('held');requestAnimationFrame(moveDrill)
+}
+function moveDrill(){
+ if(!drilling)return
+ if(!boring()||!strolling){stopDrill();return}
+ requestAnimationFrame(moveDrill)
+ const now=performance.now()
+ if(now-drilling.last<100)return
+ drilling.last=now
+ const w=drilling,even=drill.mode==='even',a=even?(w.plane??=evenPlane())&&{r:1,at:[X-hx,feetY+1,Z-hz]}:drillAim(!w.done)
+ if(even&&!a&&!w.told){w.told=true;houseTip('Рівняти можна в тунелі або в ямі.')}
+ w.walk=!even&&!drill.fill&&!!a&&!a.near&&a.face>2.1&&abs(sight(innerWidth/2,innerHeight*.45)[1])<.62
+ if(!a||a.near){
+  if(a&&!w.told&&(a.far||!w.done)){w.told=true;houseTip(a.far||'Стоїш заблизько. Відійди на крок.')}
+  return
+ }
+ if(a.at[1]<landAt(a.at[0],a.at[2])-60)return
+ if(!w.done){
+  // One tunnel goes on as long as it is dug in the same year. A later one is a thing of its own.
+  const year=treeNow(),old=caves?.list.filter(o=>treeEdits.has(o.id)&&World.get(o.id)?.life?.[0]?.from===year&&o.bores.length<1500).map(o=>[VillageTunnel.field([o.bores]).at(...a.at),o]).filter(q=>q[0]<a.r+.6).sort((p,q)=>p[0]-q[0])[0]?.[1]
+  if(!old&&(drill.fill||even)){if(!w.told){w.told=true;houseTip(even?'Рівняти можна в тунелі або в ямі.':'Тут немає чого засипати.')}return}
+  selectTree(old||{id:newId(),type:'tunnel',species:'tunnel',at:[a.at[0],a.at[2]],height:1,width:1},!old)
+  treeMode.draft.bores=structuredClone(old?.bores||[])
+  if(old)boresId.set(treeMode.draft.bores,boresMark(old.bores))
+  treeMode.touched=w.done=true
+ }
+ const d=treeMode.draft,T=VillageTunnel
+ let pieces
+ if(even){
+  w.seen??=new Set();pieces=evenStep(w,d.bores)
+  if(!pieces.length)return
+ }else if(!w.bitten&&!drill.fill&&(w.bitten=true)&&(w.bite=biteAt(a))){
+  const box=biteBox(w.bite);d.bores.push(box);pieces=T.parts(box)
+ }else{
+ // A touch is one layer. Who holds goes on.
+ if(w.bite&&now-w.start<350)return
+ // The slope is the slope of the look, also for somebody who walks right behind the spade.
+ if(w.at&&!drill.fill&&a.slope!==null){
+  const y=w.at[1]+a.slope*hypot(a.at[0]-w.at[0],a.at[2]-w.at[2])
+  if(abs(y-a.at[1])<1.4)a.at[1]=y
+ }
+ const jump=w.at&&hypot(...a.at.map((v,i)=>v-w.at[i]))>1.3
+ if(!w.stroke||jump||w.stroke.length>1500){w.stroke=[(drill.fill?-1:1)*Math.round(a.r*100)];d.bores.push(w.stroke)}
+ w.at=a.at
+ pieces=T.drill(w.stroke,a.at)
+ if(!pieces.length)return
+ }
+ const who=caves?caves.list.findIndex(o=>o.id===d.id):-1
+ if(who<0){boresId.delete(d.bores);treeRevision++;syncCaves()}
+ else{
+  let open=false
+  for(const s of pieces){caves.field.put(s,who);open=markPiece(s)||open}
+  if(open)freeMouths(caves.mouths)
+  if(now-w.lit>400&&caves.field.all.length<400){w.lit=now;caves.light=null;if(open){caveCut++;resetGrass()}}
+ }
+ prev=''
+}
+function stopDrill(){
+ const w=drilling
+ if(!w)return
+ drilling=null;drillHold.classList.remove('held')
+ if(!w.done||treeMode?.draft?.species!=='tunnel')return
+ const id=treeMode.draft.id
+ doneTree()
+ if(treeEdits.get(id)&&caves){cavesAsked='';syncCaves(true);caves.light=null;relightCaves();cutLand()}
+}
+drillHold.onpointerdown=e=>{if(e.button)return;e.preventDefault();try{drillHold.setPointerCapture(e.pointerId)}catch{}startDrill()}
+drillHold.onpointerup=drillHold.onpointercancel=drillHold.onlostpointercapture=drillHold.onblur=stopDrill
+drillHold.oncontextmenu=e=>e.preventDefault()
+drillHold.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)startDrill()}}
+drillHold.onkeyup=e=>{if([' ','Enter'].includes(e.key))stopDrill()}
+const drillUndo=ui('drillUndo')
+drillUndo.onclick=()=>ui('treeUndo').onclick()
+// A round mark shows where the earth will give way.
+function drawDrill(){
+ const works=strolling&&treeMode.folded&&(!treeMode.draft||!!drilling)
+ if(drillHold.hidden===works)drillHold.hidden=!works
+ const back=works&&!drilling&&!!treeMode.undos?.length
+ if(drillUndo.hidden===back)drillUndo.hidden=!back
+ treeBar.classList.toggle('drills',works)
+ const step=works&&!drilling&&wantsLadder(performance.now())
+ if(drillLadder.hidden===step)drillLadder.hidden=!step
+ const word=drillWords[drill.mode]
+ if(drillHold.lastChild.textContent!==word)drillHold.lastChild.textContent=word
+ if(works&&drill.mode==='even'){
+  // A square on the wall, the floor or the ceiling under the look.
+  const q=drilling?.plane||evenPlane(),c=q&&evenCell(q),R=drill.flat/2
+  const corners=c?[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>{
+   return onScreen(...evenPoint(q,(c[0]+i)*R,(c[1]+j)*R))
+  }):[]
+  const path=corners.length&&corners.every(Boolean)?'M'+corners.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L')+'Z':''
+  digRing.toggleAttribute('hidden',!path);ringKey=''
+  for(const line of digRing.children)line.setAttribute('d',path)
+  return
+ }
+ const a=works&&drillAim(),p=a?.mark&&onScreen(...a.mark),show=!!p
+ if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
+ ringKey=''
+ if(!show)return
+ const bite=!drilling&&!drill.fill&&biteAt(a),ring=bite?Array.from({length:32},(_,i)=>{const u=cos(i*Math.PI/16)*bite.r,v=sin(i*Math.PI/16)*bite.r;return onScreen(...bite.at.map((c,k)=>c+bite.e[0][k]*u+bite.e[1][k]*v+bite.e[2][k]*.05))}):[]
+ const R=a.r*p.s*.82,path=ring.length&&ring.every(Boolean)?'M'+ring.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z':'M'+(p.x-R)+' '+p.y+'a'+R+' '+R+' 0 1 0 '+2*R+' 0a'+R+' '+R+' 0 1 0 '+-2*R+' 0'
+ for(const line of digRing.children)line.setAttribute('d',path)
+}
+
 // Ground changed by hand. Everything asks surface() for the height, so a pit works for wheels,
 // feet, trees and the camera at once. Only the drawn copies of the land have to be renewed.
 const brushSize={width:14,length:14,turn:0,power:4,slope:0}
-let brushMore=false
+let brushMore=false,brushSharp=false
 const BROAD=200,broad=()=>max(brushSize.width,brushSize.length)
 let brushTool='dig',skinKind='earth'
 function syncSoil(){
@@ -11929,7 +12770,7 @@ const pondOver=(x,z)=>{x=Math.round(x);z=Math.round(z);return ponds.find(o=>o.st
 // The level of a hand-made pond at a point of the village, or null.
 const pondAt=(x,z)=>ponds.length?pondOver(x,z)?.level??null:null
 const changedGround=(x,z)=>soils.some(o=>VillageSoil.top(o,x,z)||abs(VillageSoil.lift(o,x,z))>.25)
-const bareGround=(x,z)=>pondAt(x,z)!==null||soils.some(o=>VillageSoil.top(o,x,z)>1)
+const bareGround=(x,z)=>inMouth(x,z)||pondAt(x,z)!==null||soils.some(o=>VillageSoil.top(o,x,z)>1)
 function freeSoil([x0,z0,x1,z1]){
  for(const [k,t] of tiles){
   const m=2*t.size/N+6,x=t.x-hx,z=t.z-hz
@@ -11941,10 +12782,12 @@ function freeSoil([x0,z0,x1,z1]){
 function settleSoil(){clearGroves();clearMesh();resetNearLand();if(displayYear)invalidateHistory();prev=''}
 // A ground tool works in a ring in the middle of the free part of the screen, while its button is held.
 // Fingers on the map move the land under the ring, also during the work.
-const digs=()=>!!treeMode&&(treeMode.draft?groupOf(treeMode.draft.species)==='land':!!soilTools[treeMode.tool])
+// The drill of a tunnel works in front of the person, not in a ring on the land.
+const boring=()=>!!treeMode&&(treeMode.draft?treeMode.draft.species==='tunnel':treeMode.tool==='tunnel')
+const digs=()=>!!treeMode&&!boring()&&(treeMode.draft?groupOf(treeMode.draft.species)==='land':!!soilTools[treeMode.tool])
 // The height is one for every open panel, so the ring stays on its place when the panel grows.
 const aim=()=>({x:innerWidth/2,y:innerHeight*(treeMode?.folded?.46:.27)})
-const ringForm=()=>brushTool==='water'?{width:2.4,length:2.4}:brushSize
+const ringForm=()=>brushTool==='water'?{width:2.4,length:2.4}:{...brushSize,sharp:brushSharp&&['dig','heap'].includes(brushTool)}
 function startBrush(){
  if(brush||!digs())return
  brush={last:0,at:null,goal:0,worked:false,full:false}
@@ -11960,22 +12803,22 @@ function moveBrush(){
  applyBrush(b.last?min(.3,(now-b.last)/1000):.05);b.last=now
 }
 function applyBrush(time){
- const b=brush,to=aimSpot().at
+ const b=brush,form=ringForm(),to=form.sharp&&b.at||aimSpot().at
  if(!to)return
  if(brushTool==='water'){pourWater(b,to,time);return}
  // The first touch opens a new place, or continues one that was changed before.
  if(!treeMode.draft){const old=soilUnder(to);selectTree(old||{id:newId(),type:'land',at:to,species:'soil',height:1,width:4},!old)}
- const d=treeMode.draft,shape=VillageSoil.brush(brushSize),[r,q]=shape.reach
+ const d=treeMode.draft,shape=VillageSoil.brush(form),[r,q]=shape.reach
  const from=b.at||to,far=hypot(to[0]-from[0],to[1]-from[1]),n=max(1,Math.ceil(far/(min(brushSize.width,brushSize.length)*.17)))
  const ground=(x,z)=>surface(hx+x,hz+z)
  if(!b.worked){
-  b.worked=true;b.goal=brushTool==='skin'?VillageSoil.skins.indexOf(skinKind):brushSize.slope?VillageSoil.incline(brushSize,...to,ground,brushTool==='heap'?1:-1,brushTool==='level'):ground(...to)
+  b.worked=true;b.goal=brushTool==='skin'?VillageSoil.skins.indexOf(skinKind):form.sharp?VillageSoil.pyramid(form,...to,ground,brushTool==='heap'?1:-1):brushSize.slope?VillageSoil.incline(brushSize,...to,ground,brushTool==='heap'?1:-1,brushTool==='level'):ground(...to)
   treeMode.strokes.push(VillageSoil.open(d));if(treeMode.strokes.length>20)treeMode.strokes.shift()
  }
- const amount=brushTool==='level'?min(1,time*brushSize.power*1.2/n):time*brushSize.power*.45/n
+ const amount=brushTool==='level'?min(1,time*brushSize.power*1.2/n):time*brushSize.power*.45/n*(form.sharp?max(1,min(form.width,form.length)/14):1)
  for(let i=1;i<=n;i++){
   const x=from[0]+(to[0]-from[0])*i/n,z=from[1]+(to[1]-from[1])*i/n
-  if(!VillageSoil.stamp(d,brushTool,x,z,brushSize,amount,ground,b.goal)){houseTip('Далі вже почни нове місце: збережи це й додай ще одне.',true);break}
+  if(!VillageSoil.stamp(d,brushTool,x,z,form,amount,ground,b.goal)){houseTip('Далі вже почни нове місце: збережи це й додай ще одне.',true);break}
   if(brushTool!=='skin')freeSoil([x-r,z-q,x+r,z+q])
  }
  if(!soils.includes(d))soilKey=''
@@ -12041,9 +12884,13 @@ function panelParts(){
  if(works)ui('digHold').lastChild.textContent={dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:'Налити'}[brushTool]
  ui('soilKinds').hidden=!works||brushTool!=='skin'
  for(const b of ui('soilKinds').children)b.setAttribute('aria-checked',String(b.dataset.skin===skinKind))
- treeBar.hidden=!blank&&!treeMode.folded
+ // While the land is worked the button must not run away from the finger: the bar under it stays,
+ // and what a stroke adds comes in the row of the groups, above.
+ treePanel.classList.toggle('digging',works)
+ if(works&&!blank&&brushTool!=='water'&&!brushMore&&treeMode.fresh)ui('treeYears').hidden=true
+ treeBar.hidden=!blank&&!treeMode.folded&&!works
  // Undo belongs to the last saved change, not to the thing in hand.
- ui('treeUndo').hidden=!!d||!treeMode.undo
+ ui('treeUndo').hidden=!!d||!treeMode.undos?.length
 }
 const treeNow=()=>displayYear||new Date().getFullYear()
 // The kept shapes of a place or the levels of a pond: [[year, shape or level],…].
@@ -12077,7 +12924,7 @@ function fitRing(){
  if(at)slideTo(at,()=>aim().y,digs,.6,true)
 }
 function riseUp(){
- const home={x:X,z:Z,bearing,tilt},to=[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]
+ const home={x:X,z:Z,bearing,tilt,...below&&{level:feetY}},to=[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]
  leaveStreet();treeMode.home=home
  pivotX=hx+to[0];pivotZ=hz+to[1];navRange=32;tilt=STEEP;placeEye()
  return to
@@ -12088,9 +12935,10 @@ function comeDown(home=treeMode?.home){
  if(strolling)return
  revealing++;pivotX=home.x;pivotZ=home.z;bearing=home.bearing;dismounting=true
  try{streetButton.onclick()}finally{dismounting=false}
- bearing=home.bearing;tilt=home.tilt;levelCamera();prev=''
+ bearing=home.bearing;tilt=home.tilt;if(home.level!==undefined)goDown(home.level);levelCamera();prev=''
 }
 function setTool(id){
+ if(id==='tunnel'){takeDrill();return}
  // Land and water are two things: what was begun is kept before the other one starts.
  const d=treeMode.draft,entering=!digs()
  if(d&&soilTools[id]&&(d.species==='pond')!==(id==='water'))doneTree()
@@ -12111,7 +12959,7 @@ function setTool(id){
 function showPalette(open){
  const p=aim(),spot=digs()&&treeMode.folded===open&&groundUnder(p.x,p.y)
  treeMode.folded=!open;treePanel.hidden=!open&&!digs();treePanel.classList.toggle('slim',!open);ui('treeFold').setAttribute('aria-label',open?'Згорнути панель':'Розгорнути панель');ui('treeAway').hidden=true;ui('treeMain').hidden=false
- const d=treeMode.draft,id=d&&groupOf(d.species)==='land'?brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
+ const d=treeMode.draft,id=boring()?'tunnel':d&&groupOf(d.species)==='land'?brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
  b.setAttribute('aria-expanded',String(open))
  const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id).firstChild.cloneNode(true)
  if(icon){icon.setAttribute('width',24);icon.setAttribute('height',24)}
@@ -12126,19 +12974,20 @@ function putTool(at){
   // It looks where the person looks, and a bench near a fire looks at the fire.
   const away=o=>hypot(o.at[0]-at[0],o.at[1]-at[1]),near=species==='bench'&&fires.filter(o=>away(o)<7).sort((a,b)=>away(a)-away(b))[0]
   // Too close to a fire nobody would sit.
-  if(near&&away(near)<2.4){const d=away(near)||1;at=[0,1].map(i=>near.at[i]+(at[i]-near.at[i])*2.4/d)}
+  if(near&&away(near)<2.4){const d=away(near)||1;at=[...[0,1].map(i=>near.at[i]+(at[i]-near.at[i])*2.4/d),...at.slice(2)]}
   if(k.turn!==undefined)k.turn=(Math.round((near?Math.atan2(near.at[0]-at[0],near.at[1]-at[1]):bearing)*180/Math.PI)%360+360)%360
  }
- selectTree({id:newId(),type:'tree',at:at.map(n=>Math.round(n*10)/10),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.turn!==undefined&&{turn:k.turn}},true)
+ const o={id:newId(),type:'tree',...setPlace({},at),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.turn!==undefined&&{turn:k.turn}}
+ selectTree(species==='ladder'?fitLadder(o,strolling?bearing:undefined):o,true)
  if(strolling)doneTree()
 }
 function prepareOwnTrees(){
- const year=treeYear(),key=[year,leafless,treeRevision].join()
+ const year=treeYear(),key=[year,leafless,treeRevision,caveCut,fallStep()].join()
  if(key===ownKey)return
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
  const v=[]
- ramps=[];fires=[];benches=[]
+ ramps=[];fires=[];benches=[];ladders=[]
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
@@ -12146,14 +12995,24 @@ function prepareOwnTrees(){
   const k=hash(...at),angle=k*6.28
   props.push({species:'bush',at:[at[0]+1.12*cos(angle),at[1]+1.12*sin(angle)],width:1.36+k,height:.55+k*.61})
  }
+ const deep=[]
+ let top=-1
+ // First what stands on the land, then what stands under it.
+ props.sort((a,b)=>isDeep(a)-isDeep(b))
  for(const o of props){
-  const [x,z]=o.at,y=surface(hx+x,hz+z),seed=hash(floor(x*7),floor(z*7))
-  if(o.species==='soil'||o.species==='pond')continue
+  const [x,z]=o.at,y=groundOf(o),seed=hash(floor(x*7),floor(z*7))
+  if(o.species==='soil'||o.species==='pond'||o.species==='tunnel')continue
+  if(isDeep(o)){
+   if(top<0)top=v.length/7
+   deep.push([v.length/7,0,max(.05,caveLight(x,y+.6,z))])
+   if(deep.length>1)deep.at(-2)[1]=v.length/7-deep.at(-2)[0]
+  }
   if(YardForms.kinds[o.species]){
    const first=v.length/7
-   YardForms.build(v,o,{ground:(a,b)=>surface(hx+a,hz+b),timber:PeriodLand.timber,seed,leafless})
+   YardForms.build(v,o.species==='ladder'?fallPose(o):o,{ground:(a,b)=>groundOf(o,a,b),timber:PeriodLand.timber,seed,leafless})
    if(o.species==='ramp')ramps.push(o)
    if(o.species==='bench')benches.push(o)
+   if(o.species==='ladder')ladders.push(o)
    if(o.species==='fire')fires.push({...o,first,end:v.length/7})
    continue
   }
@@ -12162,13 +13021,16 @@ function prepareOwnTrees(){
   else if(o.species)TreeForms.build(v,{x,y,z,height:o.height,width:o.width,species:o.species,seed,leafless})
   else orchard(v,x,z,y,o.height,o.width/2,seed)
  }
+ if(deep.length)deep.at(-1)[1]=v.length/7-deep.at(-1)[0]
+ const end=v.length/7
  // A ring on the ground shows what is being changed.
- const d=!digs()&&treeMode?.draft
+ const d=!digs()&&treeMode?.draft?.species!=='tunnel'&&treeMode?.draft
  if(d){
-  const r=max(.9,d.width*.53),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,surface(hx+x,hz+z)+.14,z,.62,1.15,1,0]}
+  const r=max(.9,d.width*.53),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
   for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
  }
- ownMesh=v.length?{b:buf(v),n:v.length/7}:null
+ if(v.length/7>end)deep.push([end,v.length/7-end,1])
+ ownMesh=v.length?{b:buf(v),n:v.length/7,top:top<0?end:top,deep}:null
 }
 // How much the jumps of this year raise the ground at a point of the village.
 // Anything that drives, slides or walks adds it to the height of the land.
@@ -12466,12 +13328,12 @@ const torchButton=ui('torchButton')
 let torchManual=null,torchAuto=false
 torchButton.onclick=()=>{torchManual=((torchManual??Number(torchAuto))+1)%3;prev=''}
 function updateTorch(locked){
- const foot=(strolling||walk?.free)&&!walk?.car&&!sled?.riding&&!boats?.riding
- const auto=!!(foot&&climate.enabled&&climate.weather===1&&sunPosition()[5]<-.075)
+ const foot=(strolling||walk?.free||walk?.car&&below)&&!(walk?.car&&!below)&&!sled?.riding&&!boats?.riding
+ const auto=!!(foot&&(climate.enabled&&climate.weather===1&&sunPosition()[5]<-.075||below&&caveLight(X-hx,Y,Z-hz)<.3))
  if(!foot||auto!==torchAuto)torchManual=null
  torchAuto=auto
  const mode=foot?(torchManual??Number(auto)):0
- const hide=!foot||locked||waiting||expanded||treeMode||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open
+ const hide=!foot||!!walk?.car||locked||waiting||expanded||treeMode||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open
  if(torchButton.hidden!==!!hide)torchButton.hidden=!!hide
  if(torchButton.dataset.beam!==String(mode)){
   torchButton.dataset.beam=String(mode)
@@ -12499,7 +13361,7 @@ function fireFrame(locked){
  if(ui('eyesMenu').hidden&&!locked&&!treeMode&&!expanded&&!walk?.car&&!scan3.enabled&&!sled?.riding&&!boats?.riding&&!fishing?.riding&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open){
   for(const o of fires){
    const d=hypot(o.at[0]-x,o.at[1]-z)
-   if(d<best&&d<4.5+o.width*.5&&abs(Y-surface(hx+o.at[0],hz+o.at[1]))<4.5){pick=o.id;best=d}
+   if(d<best&&d<4.5+o.width*.5&&abs(Y-groundOf(o))<(caves?2.6:4.5)){pick=o.id;best=d}
   }
  }
  fireChoice=pick
@@ -12535,6 +13397,7 @@ function localShadows(lights,beam,W,H){
    for(const t of localMesh.groups)if(t.start>=localMesh.roadCount&&near(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
    drawHomes(x,z,range,range,null,use)
    for(const t of nearbyDetail.values())if(t.n&&near(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
+   if(caves&&o!==beam)for(const q of caves.blocks.values())if(q.n&&near(q.x,q.z,5)){use(q.b);triangles(0,q.n)}
    if(ownMesh){
     use(ownMesh.b)
     // Only a fire excludes its own logs. They still block a flashlight.
@@ -12605,7 +13468,7 @@ function illuminate(now,W,H,day,beam){
  if(burning.size&&!scan3.enabled){
   prepareOwnTrees()
   for(const o of fires)if(burning.has(o.id)){
-   const [x,z]=o.at,y=surface(hx+x,hz+z),dist=hypot(x-X+hx,y-Y,z-Z+hz)
+   const [x,z]=o.at,y=groundOf(o),dist=hypot(x-X+hx,y-Y,z-Z+hz)
    if(dist>180)continue
    const start=calmMotion.matches?1:smooth((now-burning.get(o.id))/920)
    visibleFires.push({...o,x,y,z,dist,start,pos:[x,y+.24+.72*o.height,z]})
@@ -12613,9 +13476,10 @@ function illuminate(now,W,H,day,beam){
   visibleFires.sort((a,b)=>a.dist-b.dist)
  }
  const lights=visibleFires.slice(0,2)
- const cast=localShadows(lights,beam,W,H),power=[0,0]
+ // Under the ground the walls end the beam, not the houses above.
+ const cast=localShadows(lights,below?null:beam,W,H),power=[0,0]
  if(!epoch)checkWatcherLight(beam,cast,W,H)
- if(cast&&beam)fx.setFloat4('torchRight',...beam.right,beam.width)
+ if(cast&&beam&&!below)fx.setFloat4('torchRight',...beam.right,beam.width)
  else fx.setFloat4('torchRight',0,0,0,0)
  for(const [i,o] of lights.entries()){
   const [x,y,z]=o.pos,t=calmMotion.matches?0:now*.001+o.x
@@ -12669,16 +13533,17 @@ function drawFlames(now,R,B){
 
 // The woodpiles of the shown year. The flame is drawn by whoever needs it:
 // [{id,at:[x,y,z],height,width}], y is the height of the ground there.
-globalThis.VillageFires={get revision(){return ownKey},list:()=>fires.map(o=>({id:o.id,at:[o.at[0],surface(hx+o.at[0],hz+o.at[1]),o.at[1]],height:o.height,width:o.width}))}
+globalThis.VillageFires={get revision(){return ownKey},list:()=>fires.map(o=>({id:o.id,at:[o.at[0],groundOf(o),o.at[1]],height:o.height,width:o.width}))}
 // What lies on the ground and the water of the ponds. It has its own surfaces in every year.
 let landKey='',landTime=0
 function prepareLand(){
- const key=[treeYear(),treeRevision,soilRevision,floor(sunX*20),floor(sunZ*20)].join(),now=performance.now()
+ const key=[treeYear(),treeRevision,soilRevision,caveCut,floor(sunX*20),floor(sunZ*20)].join(),now=performance.now()
  if(key===landKey||brush&&now-landTime<150)return
  landKey=key;landTime=now
  if(landMesh)freeBuffer(landMesh.b)
- const v=[]
+ let v=[]
  for(const s of soils)if(s.skin)layGround(v,s)
+ if(caves&&v.length)v=cutAll(v)
  for(const o of ponds)for(const [z,a,b] of o.strips){
   const p=(x,z)=>v.push(x,o.level,z,.09,.29,.31,3)
   p(a-1,z-.5);p(b+1,z-.5);p(b+1,z+.5);p(a-1,z-.5);p(b+1,z+.5);p(a-1,z+.5)
@@ -12712,7 +13577,13 @@ function layGround(v,s){
 function drawOwnTrees(){
  prepareOwnTrees();prepareLand()
  fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
- if(ownMesh){bind(ownMesh.b);triangles(0,ownMesh.n)}
+ if(ownMesh){
+  bind(ownMesh.b);triangles(0,ownMesh.top)
+  // What stands under the ground gets only the light that comes down there.
+  for(const [first,n,light] of ownMesh.deep){fx.setFloat('underLight',light);triangles(first,n)}
+  if(ownMesh.deep.length)fx.setFloat('underLight',1)
+ }
+ drawCaves()
  drawRing()
  if(!landMesh)return
  fx.setFloat('pastPass',0)
@@ -12737,10 +13608,12 @@ function aimSpot(){
  return spot={key,at,y:at?surface(hx+at[0],hz+at[1]):0}
 }
 function drawRing(){
+ if(boring()){drawDrill();return}
+ if(!drillHold.hidden){drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills')}
  const show=digs()&&!walk&&!strolling
  if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
  if(!show){ringKey='';return}
- const {at,key:place}=aimSpot(),key=[place,brushTool,...Object.values(brushSize)].join()
+ const {at,key:place}=aimSpot(),key=[place,brushTool,brushSharp,...Object.values(brushSize)].join()
  if(key===ringKey)return
  ringKey=key
  let path=''
@@ -12752,7 +13625,7 @@ function drawRing(){
   if(rim.every(Boolean))path='M'+rim.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z'
  }
  // A slope has a direction: a small arrow outside of the ring shows where it leads.
- if(at&&path&&brushSize.slope&&brushTool!=='skin'&&brushTool!=='water'){
+ if(at&&path&&brushSize.slope&&!ringForm().sharp&&brushTool!=='skin'&&brushTool!=='water'){
   const t=brushSize.turn*Math.PI/180,s=sin(t),c=cos(t),n=broad()*.07,end=brushSize.length/2+n
   const tip=[[-n,0],[0,n],[n,0]].map(([u,v])=>{const x=at[0]+u*c+(end+v)*s,z=at[1]-u*s+(end+v)*c;return onScreen(x,surface(hx+x,hz+z),z)})
   if(tip.every(Boolean))path+='M'+tip.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')
@@ -12781,7 +13654,7 @@ function groundUnder(px,py){
 function standingTrees(){
  const year=treeYear(),list=[],cx=(strolling?X:pivotX)-hx,cz=(strolling?Z:pivotZ)-hz,reach=strolling?70:min(420,60+navRange*1.6)
  const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
- for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&near(...o.at))list.push(o)}
+ for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&o.species!=='tunnel'&&near(...o.at))list.push(o)}
  if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
   if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})
@@ -12797,19 +13670,29 @@ function pastTree({kind,seed:i}){
  const h=fruit?4+hash(i,33)*3:kind===2?10+hash(i,12)*8:kind===1?6+hash(i,12)*6:4+hash(i,12)*7
  return {fruit,h,r:h*(fruit?.43:.35)}
 }
+// A tunnel is taken by its entrance, from outside.
+function pickTunnel(px,py){
+ let best=null,near=1
+ for(const o of !below&&caves?.list||[]){
+  const b=o.bores?.[0],q=b&&onScreen(b[1]/100,landAt(b[1]/100,b[3]/100),b[3]/100),d=q?hypot(px-q.x,py-q.y)/max(26,q.s*abs(b[0])/100):9
+  if(d<near){near=d;best=o}
+ }
+ return best
+}
 function pickTree(px,py){
  let best=null,near=1e9
  for(const o of standingTrees()){
-  const p=onScreen(o.at[0],surface(hx+o.at[0],hz+o.at[1])+o.height*.55,o.at[1])
+  if(!reachable(o))continue
+  const p=onScreen(o.at[0],groundOf(o)+o.height*.55,o.at[1])
   if(!p)continue
   const w=max(13,o.width*.5*p.s),h=max(15,o.height*.52*p.s),d=((px-p.x)/w)**2+((py-p.y)/h)**2
   if(d<1.15&&p.k*(.8+.2*d)<near){near=p.k*(.8+.2*d);best=o}
  }
- return best
+ return best||pickTunnel(px,py)
 }
 const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
-const soilTools={dig:{name:'Копати'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},water:{name:'Вода'}}
+const soilTools={dig:{name:'Копати'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},water:{name:'Вода'},tunnel:{name:'Тунель'}}
 const pondSizes=[{key:'height',label:'Глибина',low:.1,high:12,step:.1}]
 // One size for everyday work, the rest unfolds. A wide range moves unevenly: fine steps for small places.
 const curve={low:0,high:1,step:.002,curve:true},onCurve=v=>Math.round(2*(BROAD/2)**v),toCurve=n=>Math.log(n/2)/Math.log(BROAD/2)
@@ -12820,9 +13703,9 @@ function setBrush(key,n){
  if(key!=='turn'&&key!=='slope'&&key!=='power')fitRing()
 }
 const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]||soilTools[id]||{height:1,width:4}
-const groupOf=id=>id==='soil'||id==='pond'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
+const groupOf=id=>id==='soil'||id==='pond'||id==='tunnel'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
-const thingLeaf={hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
+const thingLeaf={tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
 for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)]){
  const b=document.createElement('button')
  b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
@@ -12850,8 +13733,8 @@ for(const [id,name,colour] of [['','Як було',''],['grass','Трава','#6
 }
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
- const d=treeMode.draft,group=d?groupOf(d.species):treeMode.group,soil=group==='land',pond=d?.species==='pond',store=soil&&!pond?brushSize:d,picked=soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ const d=treeMode.draft,group=d?groupOf(d.species):treeMode.group,soil=group==='land',pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=soil&&digs()?brushTool:d?d.species:treeMode.tool
+ const sizes=tunnel?d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
  for(const b of ui('treeKinds').children){
   b.setAttribute('aria-checked',String(b.dataset.species===picked));b.hidden=groupOf(b.dataset.species)!==group
  }
@@ -12859,29 +13742,44 @@ function treeFields(){
  // An existing tree stays a tree: it can only change its kind.
  panelParts()
  const box=ui('treeSizes')
- box.classList.toggle('pairs',soil&&!pond)
- const more=soil&&!pond&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(d?.species||group)
+ box.classList.toggle('pairs',soil&&!pond&&!(tunnel&&d))
+ const more=soil&&!pond&&!tunnel&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(brushMore&&['dig','heap'].includes(brushTool))+tunnel+(tunnel?drill.mode:'')+(d?.species||group)
  if(box.dataset.shape!==shape){
   box.dataset.shape=shape
   box.replaceChildren(...sizes.map(q=>{
    const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
    Object.assign(input,{type:'range',min:q.low,max:q.high,step:q.step});input.dataset.key=q.key
-   input.oninput=()=>{if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
+   input.oninput=()=>{if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(boring())drill[q.key]=+input.value;else if(q.key==='long'){setLadder(+input.value);if(treeMode.draft)treeMode.touched=treeMode.sized=true}else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;if(rungs&&treeMode.draft.level===undefined)leanLadder(treeMode.draft,ladderSize(treeMode.draft).long);treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
    row.append(q.label,input,out);return row
   }))
+  if(tunnel&&!d){
+   const row=document.createElement('div');row.id='drillModes';row.setAttribute('role','radiogroup')
+   for(const [mode,name] of [['bore','Хід'],['even','Рівняти'],['fill','Засипати']]){
+    const b=document.createElement('button');b.type='button';b.dataset.drill=mode;b.setAttribute('role','radio');b.textContent=name
+    b.onclick=()=>{drill.mode=mode;treeFields();ui('drillModes').querySelector('[data-drill='+mode+']').focus({preventScroll:true})}
+    row.append(b)
+   }
+   box.prepend(row)
+  }
   if(more){
    const b=document.createElement('button');b.type='button';b.id='brushMore';b.textContent=brushMore?'Менше':'Більше';b.setAttribute('aria-expanded',String(brushMore))
    b.onclick=()=>{brushMore=!brushMore;treeFields();ui('brushMore').focus({preventScroll:true})}
-   box.append(b)
+   if(brushMore&&['dig','heap'].includes(brushTool)){
+    const c=document.createElement('button');c.type='button';c.id='brushSharp';c.textContent='Піраміда'
+    c.onclick=()=>{brushSharp=!brushSharp;if(brushSharp&&!brushSize.slope)brushSize.slope=45;else if(!brushSharp)brushSize.slope=0;treeFields();prev=''}
+    const both=document.createElement('div');both.className='both';both.append(c,b);box.append(both)
+   }else box.append(b)
   }
  }
  for(const row of box.querySelectorAll('label')){
   const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():store[key]??0,bent=+input.max===1
   // Rounded metres must not pull the slider from under the finger.
   if(!bent)input.value=n;else if(onCurve(+input.value)!==n)input.value=toCurve(n)
-  const text=row.children[1].textContent=key==='turn'||key==='slope'?Math.round(n)+'°':key==='power'?String(n):(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+' м'
+  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
   input.setAttribute('aria-valuetext',text)
  }
+ ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
+ for(const b of ui('drillModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.drill===drill.mode))
  ui('treeSince').textContent=soil?'Є від':group==='build'?'Стоїть від':'Росте від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
 }
@@ -12973,9 +13871,14 @@ function slideTo(to,y,wanted,steep=.6,fit=false){
 function treeRecord(){
  const m=treeMode,d=m.draft,o={id:d.id,type:YardForms.kinds[d.species]?.type||'tree',parent:'woods',at:d.at,height:d.height,width:d.width}
  for(const key of ['turn','depth'])if(d[key]!==undefined)o[key]=d[key]
+ if(d.level!==undefined&&d.species!=='pond'){o.level=d.level;o.parent=d.parent}
  if(d.species)o.species=d.species
  const kept=treeEdits.get(d.id)
- if(d.species==='pond'){
+ if(d.species==='tunnel'){
+  const whole=VillageTunnel.pack(d.bores)
+  if(!whole)return null
+  Object.assign(o,whole,{type:'tunnel',parent:'land'})
+ }else if(d.species==='pond'){
   const q=basinAt(d.at)
   if(!m.shaped&&!kept||m.shaped&&(!q||d.level-q.bottom<.05))return null
   Object.assign(o,{type:'water',parent:'land',level:kept?.level,drawn:kept?.drawn})
@@ -13002,8 +13905,10 @@ function pickRecords(){
  for(const o of TimeWorld.pick([...records.values()],branchNow))treeEdits.set(o.id,o)
  treesChanged()
 }
-async function keepTree(o,old){
- treeMode.undo={id:o.id,old}
+// Every change can be taken back, one after another.
+function noteUndo(id,old){(treeMode.undos??=[]).push({id,old});if(treeMode.undos.length>60)treeMode.undos.shift()}
+async function keepTree(o,old,note=true){
+ if(note)noteUndo(o.id,old)
  const {branch,...rest}=o,key=recordKey(branchNow,o.id)
  o=branchNow?{...rest,branch:branchNow}:rest
  records.set(key,o);pickRecords();touchBranch()
@@ -13013,7 +13918,7 @@ async function keepTree(o,old){
 const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(treeMode.draft.id)||null
 function closeTree(){
  treeMode.draft=null;treeMode.borrowed=null;treeRevision++
- treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undo
+ treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undos?.length
  if(strolling&&treeMode.glance!==undefined){tilt=treeMode.glance;delete treeMode.glance;levelCamera();prev=''}
  showPalette(!strolling&&!treeMode.folded)
 }
@@ -13051,8 +13956,11 @@ ui('treeBack').onclick=()=>{
 }
 ui('treeCancel').onclick=cancelTree
 ui('treeUndo').onclick=async()=>{
- const {id,old}=treeMode.undo;treeMode.undo=null;ui('treeUndo').hidden=true
- if(old&&(old.branch||'')===branchNow){await keepTree(old,null);treeMode.undo=null}else await forgetTree(id)
+ const step=treeMode?.undos?.pop()
+ if(!step)return
+ const {id,old}=step
+ ui('treeUndo').hidden=!treeMode.undos.length
+ if(old&&(old.branch||'')===branchNow)await keepTree(old,null,false);else await forgetTree(id)
 }
 // Felled: only in the shown slice, from this year on, or as if it never grew.
 ui('treeRemove').onclick=()=>{
@@ -13066,7 +13974,7 @@ ui('treeRemove').onclick=()=>{
    if(!act){ui('treeAway').hidden=true;ui('treeMain').hidden=false;return}
    const id=treeMode.draft.id
    if(act===never[1]&&id.includes('.own.')&&!common(id)){
-    const old=savedTree();closeTree();treeMode.undo=old&&{id,old};ui('treeUndo').hidden=!old
+    const old=savedTree();closeTree();if(old)noteUndo(id,old);ui('treeUndo').hidden=!treeMode.undos?.length
     return forgetTree(id)
    }
    act();treeMode.dated=treeMode.touched=true;doneTree()
@@ -13085,7 +13993,7 @@ function openTrees(){
  if(selectedSite)clearHouseSelection()
  openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
  if(!foot){explore();release()}
- treeMode={draft:null,undo:null,tool:null,group:'trees',strokes:[],fresh:false}
+ treeMode={draft:null,undos:[],tool:null,group:'trees',strokes:[],fresh:false}
  document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true
  showPalette(true)
 }
@@ -13095,7 +14003,7 @@ function closeTrees(){
  if(selectedSite)clearHouseSelection()
  const home=treeMode.home
  treeMode=null;document.body.classList.remove('trees')
- treeBar.hidden=treePanel.hidden=true;digRing.setAttribute('hidden','');redrawDraft();comeDown(home);showMode()
+ treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');redrawDraft();comeDown(home);showMode()
 }
 ui('treesOpen').onclick=openTrees
 ui('treesClose').onclick=closeTrees
@@ -13103,8 +14011,8 @@ ui('treesClose').onclick=closeTrees
 let carried=null
 function draftUnder(e){
  const d=treeMode?.draft
- if(!d||digs()||fingers.size||!e.isPrimary)return
- const y=surface(hx+d.at[0],hz+d.at[1]),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
+ if(!d||digs()||boring()||fingers.size||!e.isPrimary)return
+ const y=groundOf(d),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
  if(!foot||!crown||((e.clientX-crown.x)/max(24,d.width*.55*crown.s))**2+((e.clientY-crown.y)/max(30,d.height*.6*crown.s))**2>1)return
  return foot
 }
@@ -13120,7 +14028,7 @@ view.addEventListener('pointermove',e=>{
  e.stopImmediatePropagation()
  const at=(strolling?footGround:groundUnder)(e.clientX+carried.dx,e.clientY+carried.dy)
  if(!at||!treeMode?.draft||hypot(at[0]-treeMode.draft.at[0],at[1]-treeMode.draft.at[1])<.05)return
- treeMode.draft.at=at.map(n=>Math.round(n*10)/10);treeMode.touched=true;redrawDraft()
+ setPlace(treeMode.draft,at);treeMode.touched=true;redrawDraft()
 },{capture:true})
 for(const event of ['pointerup','pointercancel'])view.addEventListener(event,e=>{
  if(carried?.id!==e.pointerId)return
@@ -13150,11 +14058,11 @@ async function bringTrees(){
 }
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
-const worldCloud=()=>import('./worlds.js?v=2')
+const worldCloud=()=>import('./worlds.js?v=3')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
-const sound=o=>o?.id&&Array.isArray(o.at)&&o.at.length===2&&o.at.every(Number.isFinite)&&o.height>0&&o.height<200&&o.width>0&&o.width<500&&Array.isArray(o.life)&&(o.species!=='soil'||VillageSoil.valid(o))&&(o.species!=='pond'||VillageSoil.marks(o.level).every(q=>Number.isFinite(q[1])))
+const sound=o=>o?.id&&Array.isArray(o.at)&&o.at.length===2&&o.at.every(Number.isFinite)&&o.height>0&&o.height<200&&o.width>0&&o.width<500&&Array.isArray(o.life)&&(o.level===undefined||typeof o.level!=='number'||Number.isFinite(o.level))&&(o.species!=='tunnel'||VillageTunnel.valid(o.bores))&&(o.species!=='soil'||VillageSoil.valid(o))&&(o.species!=='pond'||VillageSoil.marks(o.level).every(q=>Number.isFinite(q[1])))
 const branchRow=b=>({key:'branch:'+b.id,house:'branches',branch:b})
 async function keepBranch(b){
  try{await journalOp('readwrite',s=>s.put(branchRow(b)))}
@@ -13194,7 +14102,7 @@ function setBranch(id,redraw=false,remember=true){
  if(id===branchNow&&!redraw)return showBranch()
  burning.clear()
  if(treeMode?.draft)doneTree()
- if(treeMode){treeMode.undo=null;ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
+ if(treeMode){treeMode.undos=[];ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
  branchNow=id;if(remember)localStorage.setItem(/*site*/''+'hranky.branch',id)
  showBranch();pickRecords()
 }
@@ -13627,6 +14535,7 @@ function visitFoot(footLink){
  pivotX=hx+footLink.x;pivotZ=hz+footLink.z;bearing=footLink.heading
  streetButton.click()
  if(strolling)tilt=footLink.tilt
+ if(strolling&&footLink.level!==undefined)goDown(footLink.level)
  else placeEye()
 }
 let pendingVersionEditor
@@ -13752,8 +14661,21 @@ function compassLabel(degrees){
  const a=(Math.round(degrees)+360)%360
  return ['Пн','ПнСх','Сх','ПдСх','Пд','ПдЗх','Зх','ПнЗх'][Math.round(a/45)%8]+' '+a+'°'
 }
-let lastHeading=-1
+let lastHeading=-1,lastLevel=null
+// Under the ground there is no horizon, so a level shows it: light is up, brown is down. A touch looks straight ahead.
+function showLevel(front){
+ const on=strolling&&below,button=ui('level')
+ if(button.hidden===on)button.hidden=!on
+ if(!on)return
+ const pitch=Math.round(Math.asin(clamp(front[1],-1,1))*180/Math.PI)
+ if(pitch===lastLevel)return
+ lastLevel=pitch
+ ui('levelLine').setAttribute('transform','translate(0 '+clamp(pitch*.33,-17,17).toFixed(1)+')')
+ button.setAttribute('aria-label','Рівень. Погляд '+(pitch>2?'вгору '+pitch+'°':pitch<-2?'вниз '+-pitch+'°':'рівно')+'. Торкніться, щоб дивитися рівно')
+}
+ui('level').onclick=()=>{tilt=0;levelCamera();prev=''}
 function showHeading(front,right){
+ showLevel(front)
  // The same east/north basis as the projected satellite tiles. At nadir use screen right.
  const yaw=hypot(front[0],front[2])>.01?Math.atan2(front[0],front[2]):Math.atan2(-right[2],right[0])
  const angle=(Math.round(yaw*180/Math.PI)+360)%360

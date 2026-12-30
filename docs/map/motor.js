@@ -33,7 +33,7 @@ globalThis.VillageMotor=(()=>{
   const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j)
   return (sample(i,j)*(1-u)+sample(i+1,j)*u)*(1-v)+(sample(i,j+1)*(1-u)+sample(i+1,j+1)*u)*v
  }
- function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0}){
+ function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,hollow,bank}){
   const grid=new Map(),segments=[]
   function insert(x,z,X,Z,kind,item){
    for(let i=Math.floor(x/24);i<=Math.floor(X/24);i++)for(let j=Math.floor(z/24);j<=Math.floor(Z/24);j++){
@@ -80,6 +80,10 @@ globalThis.VillageMotor=(()=>{
    const inside=e.r-Math.sqrt(distance2(x,z,e,project(x,z,e)))
    return base+rise*smooth(min(1,inside/.38))
   }
+  // Under the ground a place has more than one floor: the height of the car chooses. hollow(x,z,y,land)
+  // gives the floor, bank(x,z,y,r) the way out of a wall of earth.
+  let level=null
+  const deep=(x,z,y,e)=>{const g=ground(x,z,e);return hollow?hollow(x,z,level??y,g):g}
   // Closest point on a footprint. Five overlapping discs sweep the chassis.
   function contact(x,z,r){
    if(abs(x)>1900-r||abs(z)>1600-r)return abs(x)>1900-r?[-Math.sign(x),0]:[0,-Math.sign(z)]
@@ -104,7 +108,10 @@ globalThis.VillageMotor=(()=>{
    const spacing=(2.28-halfWidth)/2
    const dx=spacing*sin(a),dz=spacing*cos(a)
    for(let i=-2;i<=2;i++){
-    const h=contact(x+i*dx,z+i*dz,halfWidth)
+    const u=x+i*dx,v=z+i*dz,y=level??car.y+i*spacing*(car.F?.[1]||0),under=bank?.(u,v,y,halfWidth)
+    if(under)return under
+    // Houses stand on the land, not in the earth below them.
+    const h=!(hollow&&terrain(u,v)-y>2.4)&&contact(u,v,halfWidth)
     if(h)return h
    }
   }
@@ -132,7 +139,7 @@ globalThis.VillageMotor=(()=>{
    const {R,U,F}=c
    const x=c.x+w.x*R[0]+w.z*F[0]-cg*U[0],z=c.z+w.x*R[2]+w.z*F[2]-cg*U[2]
    const e=road(x,z)
-   w.base=ground(x,z,e)
+   w.base=deep(x,z,c.y+w.x*R[1]+w.z*F[1],e)
    w.drag=0
    if(e&&(!e.dirt||e.bridge)){w.relief=0;return w.base}
    const cover=e?0:clamp(soil(x,z),-1,1),ploughed=max(0,cover)
@@ -153,10 +160,10 @@ globalThis.VillageMotor=(()=>{
    if(!blocked)return !hit(u,v,a)
    const s=sin(a),b=cos(a)
    if(hit(u,v,a)||blocked(u,v))return false
-   const h=ground(u,v)
+   const h=deep(u,v)
    for(const w of wheels){
     const px=u+w.x*b+w.z*s,pz=v-w.x*s+w.z*b
-    if(blocked(px,pz)||abs(ground(px,pz)-h)>steep)return false
+    if(blocked(px,pz)||abs(deep(px,pz)-h)>steep)return false
    }
    return true
   }
@@ -165,11 +172,13 @@ globalThis.VillageMotor=(()=>{
     const n=i?max(12,4*i):1
     for(let j=0;j<n;j++){
      const t=a+j*2*Math.PI/n,u=x+.25*i*sin(t),v=z+.25*i*cos(t)
-     if(fits(u,v,a,blocked,steep))return park({x:u,z:v,y:ground(u,v),a})
+     if(fits(u,v,a,blocked,steep))return park({x:u,z:v,y:deep(u,v),a})
     }
    }
    return false
   }
+  // The same, but from a floor under the ground.
+  function descend(y,...at){level=y;try{return place(...at)}finally{level=null}}
   function spawn(x,z,facing,blocked){
    let best=Infinity,spot
    for(const e of segments){
@@ -251,7 +260,7 @@ globalThis.VillageMotor=(()=>{
     if(U[1]>.84&&y>0)continue
     const dx=x*R[0]+y*U[0]+z*F[0],dz=x*R[2]+y*U[2]+z*F[2]
     const dy=x*R[1]+y*U[1]+z*F[1]
-    const gap=c.y+cg+dy-ground(c.x+dx,c.z+dz)
+    const gap=c.y+cg+dy-deep(c.x+dx,c.z+dz,c.y+cg+dy)
     if(gap>.002)continue
     touch=true
     depth=max(depth,-gap)
@@ -347,7 +356,7 @@ globalThis.VillageMotor=(()=>{
    car.clock+=clamp(delta,0,.18)
    while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
   }
-  return {car,spawn,place,advance,ground,contact,hit,cg,laneOffset}
+  return {car,spawn,place,descend,advance,ground,contact,hit,cg,laneOffset}
  }
  return {create,soilMap}
 })()
