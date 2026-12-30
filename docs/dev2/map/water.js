@@ -207,9 +207,19 @@ globalThis.VillageWater=(()=>{
      const [u,v,w,need]=queue.pop(),id=key(u,v,w)
      for(const [a,c,e] of ways){const to=key(u+a,v+c,w+e);if(all.has(to)&&!from.has(to)){const n=max(need,(v+c)*S)+1e-5;from.set(to,[id,n]);queue.push([u+a,v+c,w+e,n])}}
     }
-    const doors=mouths.sort((a,b)=>b.length-a.length).slice(0,8).map(m=>{
-     const low=m.reduce((p,q)=>q[1]<p[1]?q:p),path=[];for(let id=key(...low);id!==null;id=from.get(id)[0])path.push(all.get(id))
-     const line=path.filter((_,q)=>q%4===0||q===path.length-1).map(([u,v,w])=>{while(all.has(key(u,v-1,w)))v--;return [u*S,v*S-S/2,w*S]})
+    // The floor itself under a knot, not the knot.
+    const floorAt=([u,v,w])=>{while(all.has(key(u,v-1,w)))v--;let y=v*S;while(y>v*S-S&&f.at(u*S,y-.05,w*S)<0)y-=.05;return y}
+    // A tunnel close under the land can be open along its way: such a mouth is some, one for each four metres.
+    const doors=mouths.flatMap(m=>{const by=new Map();for(const p of m){const id=floor(p[0]*S/4)+','+floor(p[2]*S/4);if(by.has(id))by.get(id).push(p);else by.set(id,[p])}return m.length<40?[m]:[...by.values()].filter(q=>q.length>2)}).sort((a,b)=>b.length-a.length).slice(0,24).map(m=>{
+     // The lip of a mouth: the lowest place where the water of the cave can step out on the land.
+     let low=m[0],lip=Infinity
+     for(const p of m){
+      const bottom=floorAt(p)
+      if(bottom<lip)for(const [a,c,e] of ways){const h=ground((p[0]+a)*S,(p[2]+e)*S);if((p[1]+c)*S>=h-.1&&max(bottom,h)<lip){lip=max(bottom,h);low=p}}
+     }
+     if(lip===Infinity)lip=floorAt(low)
+     const path=[];for(let id=key(...low);id!==null;id=from.get(id)[0])path.push(all.get(id))
+     const line=path.filter((_,q)=>q%4===0||q===path.length-1).map(p=>[p[0]*S,floorAt(p),p[2]*S])
      // The narrowest place on the way in: the hollow cut across.
      let tight=max(.4,m.length*S*S*.6)
      for(let q=4;q<path.length-4;q+=4){
@@ -221,7 +231,7 @@ globalThis.VillageWater=(()=>{
       tight=min(tight,max(.25,cut.length*S*S))
      }
      const e=path[min(6,path.length-1)],far=Math.hypot(low[0]-e[0],low[2]-e[2])||1
-     return {way:[(low[0]-e[0])/far,(low[2]-e[2])/far],at:[low[0]*S,low[2]*S],sill:from.get(key(...low))[1]-S/2,area:min(6,tight),path:line}
+     return {way:[(low[0]-e[0])/far,(low[2]-e[2])/far],at:[low[0]*S,low[2]*S],sill:path.reduce((h,p)=>max(h,floorAt(p)),lip),area:min(6,tight),path:line}
     })
     out.push({room,base:deep[1]*S-S/2,doors,cells,all});continue
    }
