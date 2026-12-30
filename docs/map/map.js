@@ -13856,7 +13856,8 @@ function buildCaves(){
  const list=[...caves.need].map(k=>[far(k),k]).filter(q=>q[0]<nearCaves()).sort((a,b)=>a[0]-b[0])
  // Close to the eye nothing may be missing, the rest comes with the next frames.
  for(const [d,k] of list){
-  if(performance.now()-start>(d<9?60:9)){prev='';break}
+  // Under the ground the light of day would shine through walls that are not there yet.
+  if(performance.now()-start>(d<9?60:below&&d<90?24:9)){prev='';break}
   caves.need.delete(k)
   const [i,j,l]=k.split('/').map(Number),p=T.walls(caves.field,i,j,l),old=caves.blocks.get(k),v=[],made=new Map()
   if(old?.b)freeBuffer(old.b)
@@ -16055,7 +16056,7 @@ async function bringTrees(){
 }
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
-const worldCloud=()=>import('./worlds.js?v=3')
+const worldCloud=()=>import('./worlds.js?v=4')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
@@ -16227,7 +16228,7 @@ async function sendWorld(b,open,name=b.cloud?.name){
  const W=await worldCloud(),key=b.cloud?.key||W.newKey(),sent=worldRecords(b.id)
  const r=await W.save({name,key,rev:b.cloud?.rev||0,records:sent,open})
  if(r.newer){newerSheet(b);return false}
- b.name=W.tidy(name);b.cloud={id:r.id,name:b.name,key,rev:r.rev,public:open}
+ b.name=W.tidy(name);b.cloud={id:r.id,name:b.name,key,rev:r.rev,public:open,whole:true}
  // Something may have changed while it was on its way.
  const now=worldRecords(b.id)
  if(now.length!==sent.length||now.some((o,i)=>o!==sent[i]))b.cloud.dirty=true
@@ -16279,6 +16280,8 @@ async function loadTrees(){
    for(const r of loose){r.tree={...r.tree,branch:me.id};s.delete(r.key);r.key='tree:'+recordKey(me.id,r.tree.id);s.put(r)}
   })
   for(const {tree:o} of rows)if(sound(o))records.set(recordKey(o.branch,o.id),o)
+  // Worlds uploaded before 2.23.5 lost the outlines of their plots. This browser still has them: offer to upload again.
+  for(const b of branches)if(b.cloud&&!b.cloud.whole&&!b.cloud.dirty&&worldRecords(b.id).some(o=>o.outline)){b.cloud.dirty=true;keepBranch(b)}
   const saved=localStorage.getItem(/*site*/''+'hranky.branch')
   // The link decides first, then the last choice. Somebody's world comes from the cloud a little later,
   // unless something else was chosen meanwhile.

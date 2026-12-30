@@ -14,4 +14,7 @@ assert.deepEqual((await unpack(await pack('Мій',[hay]))).records,[hay])
 const bad=[{...hay,species:'<img src=x>'},{...hay,at:[1,1e300]},{...hay,life:[{from:1,x:'a'}]},{at:[1,2]},null]
 assert.deepEqual(clean(bad),[])
 assert.deepEqual(clean([{...hay,onclick:'a'}]),[hay])
+// Every kind of a record goes to the cloud and back whole.
+const plot={id:'tree.own.2',type:'land',parent:'land',species:'plot',at:[-375.2,19.3],height:.1,width:26.4,skin:1,outline:[-38000,1000,-37000,1000,-37000,2500],soft:true,life}
+assert.deepEqual((await unpack(await pack('Мій',[plot]))).records,[plot])
 console.log('Worlds OK')
