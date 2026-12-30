@@ -8223,7 +8223,7 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
  for(const h of homes){
   const dx=h.x-x,dz=h.z-z,d2=dx*dx+dz*dz
   const r=h.swap?.r??h.r,far=range+r,near=nearRange+r
-  h.lod=exclude?.has(h.id)||d2>far*far?0:d2>near*near?1:2
+  h.lod=(h.id===776&&cityActive&&rozdil?.schoolVisible()&&!houseEdit(776))||exclude?.has(h.id)||d2>far*far?0:d2>near*near?1:2
  }
  for(let layer=1;layer<=2;layer++){
   let first=-1,end=0
@@ -8257,8 +8257,8 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js').then(m=>m.create({
-   houses:village.houses,ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=civic1').then(m=>m.create({
+   houses:village.houses,editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
@@ -12627,10 +12627,30 @@ for(const [key,[title,date,x,z,span]] of Object.entries(eventViews)){
 localViews['#event-church']=localViews['#church']
 localViews['#event-school']=localViews['#school']
 if(includeRozdil)localViews['#novyi-rozdil']=[-2147,-220,0,310,-.78]
+if(includeRozdil){
+ localViews['#nr-palace']=[-2149.221,81.257,0.54,17,-0.32]
+ localViews['#nr-shevchenko']=[-1418.358,-225.899,1.31,6,-0.32]
+ localViews['#nr-halychyna']=[-2898.676,106.754,0.72,110,-0.68]
+ localViews['#nr-mall']=[-1637.455,-233.935,2.45,24,-0.32]
+ localViews['#nr-wall']=[-1225.04,-443.776,-0.32,78,-0.366]
+ localViews['#nr-freedom']=[-1806,-104,0,9,-0.32]
+ localViews['#nr-church1']=[-1508.493,261.078,0.25,42,-0.32]
+ localViews['#nr-church2']=[-2364.012,-235.829,1.88,31,-0.32]
+ localViews['#nr-school1']=[-2511.099,318.848,-0.86,44,-0.429]
+ localViews['#nr-school2']=[-2104.536,242.05,-1,49,-0.413]
+ localViews['#nr-school3']=[-1936.821,-422.74,0.39,58,-0.442]
+ localViews['#nr-school4']=[-1377.443,-567.416,0.84,49,-0.392]
+ localViews['#nr-school5']=[-943.556,-254.767,0.39,43,-0.419]
+ localViews['#nr-hospital']=[-1582.083,-521.795,-1.17,54,-0.432]
+ localViews['#nr-clinic']=[-1683.283,-409.739,1.94,39,-0.441]
+ localViews['#nr-oval']=[-1996.918,-319.558,0.17,75,-0.644]
+ localViews['#nr-east']=[-911.668,-222.021,0.25,86,-0.592]
+ localViews['#nr-north']=[-2591.495,531.217,0.47,64,-0.645]
+}
 function houseView(){
  const key=window.location.hash
  // Recognize registered detail views at startup and on hash changes.
- return (key==='#novyi-rozdil'||key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
+ return (key.startsWith('#nr-')||key==='#novyi-rozdil'||key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
 }
 function localView(){return houseView()||localViews[location.hash]}
 let brickView=false,serial=0
