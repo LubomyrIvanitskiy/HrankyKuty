@@ -775,7 +775,7 @@ precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 // How much of the daylight reaches this place under the ground.
-uniform float underLight;uniform vec4 dive;float cave=1.;
+uniform vec4 hydro;uniform float underLight;uniform vec4 dive;float cave=1.;
 uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
 float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
@@ -1093,6 +1093,14 @@ if(finishKind<-.9){
   }
   if(objects>1.5&&color.a>2.5){
    vec2 p=ray.xz+district.xy;
+   if(color.a<3.12&&hydro.z>0.){
+    vec2 loc=p-hydro.xy+1.;
+    if(min(loc.x,loc.y)>=0.&&max(loc.x,loc.y)<hydro.z)discard;
+    if(hydro.w>=.08){
+     float grainIce=texture2D(grain,p*.093).r;
+     gl_FragColor=vec4(mix(vec3(.52,.74,.82),vec3(.83,.94,.96),grainIce),1.);return;
+    }
+   }
    vec2 wave=texture2D(grain,p/vec2(18.,9.)+clockTime*vec2(.004,.012)).ab-.5;
    wave+=.44*(texture2D(grain,p.yx/vec2(9.,24.)-clockTime*.006).ab-.5);
    vec3 normal=normalize(vec3(wave.x*.105,1.,wave.y*.145));
@@ -2057,7 +2065,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['hydro','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -2220,8 +2228,162 @@ function schoolGrade(x,z){
  return (lift+shoulder)*smooth((66-abs(side))/49)
 }
 // The relief with what people dug and heaped in the shown year.
+// Experimental hydrology. The authored soil stays intact under the dated earthworks.
+let hydraulicWorks=[],hydraulicMesh=null,hydraulicDirty=true,hydraulicCaves=[],hydroStamp='',hydroRev=0
+function hydroLift(x,z){
+ let fill=0,cut=0
+ for(const o of hydraulicWorks){
+  if(x<o.left||x>o.right||z<o.low||z>o.high)continue
+  const a=x-o.x,b=z-o.z,t=clamp((a*o.dx+b*o.dz)/o.den)
+  const h=o.value*clamp((3.6-hypot(a-o.dx*t,b-o.dz*t))/1.8)
+  if(o.kind==='dam')fill=max(fill,h);else cut+=h
+ }
+ return fill-cut
+}
+function hydroLevel(x,z){
+ const v=WaterLab.grid?.level(x,z)
+ return v===undefined?pondAt(x,z)??lakeOver(x,z):v
+}
+function iceFloor(x,z){
+ const l=WaterLab.grid
+ if(!l||l.ice<.08||!l.frozen(x,z))return -Infinity
+ const h=hydroLevel(x,z)
+ return h==null?-Infinity:h+.055
+}
+function hydroSeep(g){
+ hydraulicCaves=[];g.drains=[]
+ if(!caves)return
+ const mouths=[]
+ for(const s of caves.field.all){
+  if(s.fill)continue
+  const [x0,y0,z0,x1,y1,z1]=s.edge
+  for(let x=Math.floor(x0);x<=x1;x++)for(let z=Math.floor(z0);z<=z1;z++){
+   const y=landAt(x,z),k=g.index(x,z)
+   if(k<0||y>y1+1||y<y0-1||g.level(x,z)==null||!inMouth(x,z))continue
+   mouths.push([x,z,y,k])
+  }
+ }
+ const seen=new Set()
+ for(const [x,z,y,k] of mouths){
+  if(seen.has(k)||hydraulicCaves.length>=6)continue
+  seen.add(k)
+  const level=g.level(x,z)
+  if(level<=y)continue
+  const cells=mouths.filter(([a,b])=>hypot(x-a,z-b)<5).map(([a,b,h,i])=>{seen.add(i);return [a,b,h]}).sort((a,b)=>a[2]-b[2])
+  const seep=VillageWater.seep(caves.field,landAt,{cells},level)
+  if(seep.outlet)g.drains.push([k,seep.level,g.index(...seep.outlet)])
+  if(seep.wet.size)hydraulicCaves.push(seep)
+ }
+}
+function hydroPaint(){
+ const l=WaterLab.grid
+ if(!l)return
+ if(hydraulicDirty){
+  hydraulicDirty=false
+  const v=[]
+  function quad(a,b,c,d,rgb,id=1){for(const p of [a,b,c,a,c,d])v.push(...p,...rgb,id)}
+  const aqua=[.09,.29,.31],ice=[.64,.84,.9],edge=[.27,.59,.68]
+  const sheet=(x,z,y,s,t,c,id)=>quad([x,y,z],[x+s,y,z],[x+s,y,z+t],[x,y,z+t],c,id)
+  const solid=l.ice>=.08
+  for(let k=0;k<l.depth.length;k++){
+   if(l.depth[k]<=.022)continue
+   const [x,z]=l.point(k),y=l.bed[k]+l.depth[k],s=l.s,r=s/2
+   const near=solid&&l.holes.some(h=>hypot(x-h.x,z-h.z)<4)
+   if(near){
+    for(let a=-1;a<1;a+=.25)for(let b=-1;b<1;b+=.25){
+     const cold=l.frozen(x+a+.125,z+b+.125)
+     sheet(x+a,z+b,cold?y+.055:y,.25,.25,cold?ice:aqua,cold?1:3.25)
+    }
+   }else sheet(x-r,z-r,solid?y+.055:y,s,s,solid?ice:aqua,solid?1:3.25)
+   for(const j of [k+1,k+l.n]){
+    if(j>=l.depth.length||j===k+1&&j%l.n===0||l.depth[j]<=.022)continue
+    const h=l.bed[j]+l.depth[j]
+    if(abs(y-h)<.005)continue
+    const a=j===k+1?x+r:x-r,b=j===k+1?z-r:z+r,q=solid?.055:0
+    quad([a,y+q,b],[x+r,y+q,z+r],[x+r,h+q,z+r],[a,h+q,b],solid?edge:aqua,solid?1:3.25)
+   }
+  }
+  for(const o of hydraulicCaves)for(const [x,z] of o.tops)sheet(x-.25,z-.25,o.level-.01,.5,.5,aqua,3.25)
+  for(const o of l.objects){
+   const {x,z}=o,h=landAt(x,z)
+   if(o.kind==='spring'){
+    const y=(l.level(x,z)??h)+.02
+    for(let j=0;j<8;j++){
+     const a=j*.7854,b=a+.7854
+     quad([x+cos(a)*.48,y,z+sin(a)*.48],[x+cos(b)*.48,y,z+sin(b)*.48],[x+.12*cos(b),y+.46,z+.12*sin(b)],[x+.12*cos(a),y+.46,z+.12*sin(a)],[.58,.91,.94])
+    }
+   }
+   if(o.kind!=='mill')continue
+   const wood=[.43,.25,.13],trim=[.78,.57,.29],stone=[.48,.46,.39]
+   function box(a,b,w,d,lo,hi,col){
+    const p=[[a,b],[a+w,b],[a+w,b+d],[a,b+d]].map(([i,j])=>[x+i,h+lo,z+j]),t=p.map(([i,,j])=>[i,h+hi,j])
+    for(let j=0;j<4;j++){const u=(j+1)%4;quad(p[j],p[u],t[u],t[j],col.map(v=>v*(.74+.08*j)))}
+    quad(...t,col)
+   }
+   box(-2,1,4,3,-2,1,stone);box(-2,1,4,3,1,3.8,wood)
+   for(let j=0;j<10;j++)box(-2.05, .97,4.1,.12,1+j*.27,1.07+j*.27,trim)
+   for(const s of [-1,1])quad([x-2.4,h+3.7,z+2.5+1.95*s],[x+2.4,h+3.7,z+2.5+1.95*s],[x+2.4,h+5,z+2.5],[x-2.4,h+5,z+2.5],[.28,.19,.13])
+   const a0=o.spin||0
+   const p=(a,r,u)=>[x+r*cos(a),h+1.7+r*sin(a),z+u]
+   box(-.16,-.52,.32,1.6,1.56,1.84,wood)
+   for(let j=0;j<16;j++){
+    const a=j*Math.PI/8+a0,b=a+Math.PI/8
+    for(const u of [-.4,.4]){
+     quad(p(a,1.6,u),p(b,1.6,u),p(b,1.4,u),p(a,1.4,u),wood)
+     if(!(j%2))quad(p(a-.05,1.5,u),p(a+.05,1.5,u),p(a+.05,.1,u),p(a-.05,.1,u),trim)
+    }
+    quad(p(a,1.4,-.48),p(a,1.72,-.48),p(a,1.72,.48),p(a,1.4,.48),trim)
+   }
+  }
+  if(hydraulicMesh)freeBuffer(hydraulicMesh.b)
+  hydraulicMesh=v.length?{b:buf(v),n:v.length/7}:null
+ }
+ if(hydraulicMesh){fx.setFloat('pastPass',0);bind(hydraulicMesh.b);triangles(0,hydraulicMesh.n);fx.setFloat('pastPass',epoch?1:0)}
+}
+function mountHydrology(){
+ WaterLab.mount({
+  years:dates.map(y=>y||2026),year:()=>dates[slot()]||2026,
+  era(y){if(strolling)leaveStreet();overlay.value=y===2026?0:100;overlay.oninput();setTime(y===2026?today:atDate(y))},
+  walking:()=>strolling&&!swim&&!seat&&!air&&abs(feetY-iceFloor(X-hx,Z-hz))<.4,
+  here:()=>strolling?[X-hx,Z-hz]:groundUnder(innerWidth/2,view.clientHeight*.5)||[pivotX-hx,pivotZ-hz],
+  go(x,z){if(strolling)leaveStreet();explore();browse=true;pivotX=hx+x;pivotZ=hz+z;bearing=0;navRange=94;tilt=.87;heightBias=0;placeEye()},
+  dive(){const x=X-hx,z=Z-hz,h=hydroLevel(x,z);if(h==null||h-landAt(x,z)<DEEP){houseTip('Тут мілко для пірнання');return}
+   feetY=h-1.3;Y=h-.43;air=null;deepHere();prev=''},
+  key:()=>[soilRevision,caveCut,pondCount,!!riverBed,!!countryside].join('/'),
+  sky(q){climate.enabled=true;climate.weather=q.weather
+   if(climate.season!==q.season)selectDate(SkyClock.dates[q.season]);else applyClimate()},
+  terrain(rows){
+   const old=hydraulicWorks
+   hydraulicWorks=rows.filter(o=>o.kind==='cut'||o.kind==='dam').map(o=>{
+    const dx=o.u-o.x,dz=o.v-o.z
+    return {...o,dx,dz,den:dx*dx+dz*dz||1,left:min(o.x,o.u)-5,right:max(o.x,o.u)+5,low:min(o.z,o.v)-5,high:max(o.z,o.v)+5}
+   })
+   if(JSON.stringify(old)===JSON.stringify(hydraulicWorks))return
+   for(const q of old.concat(hydraulicWorks))freeSoil([q.left,q.low,q.right,q.high])
+   basins.clear();settleSoil()
+  },
+  ground:(x,z)=>landAt(x,z)-hydroLift(x,z),
+  water:(x,z)=>pondAt(x,z)??lakeOver(x,z),
+  connect:hydroSeep,
+  flow(l){
+   if(caves&&Math.floor(l.elapsed/15)!==hydroStamp){hydroStamp=Math.floor(l.elapsed/15);hydroSeep(l)}
+   for(const [k,o] of l.mills)o.spin=(o.spin||0)+min(1.2,l.speed[k]*30)
+  },
+  invalidate(){hydraulicDirty=true;hydroRev++;prev=''},
+  plan(ctx,px,py,l){
+   ctx.fillStyle='#39363198';ctx.strokeStyle='#fff9';ctx.lineWidth=.8
+   if(!shownYear())for(const [pts] of village.houses){
+    if(!pts.length||!pts.some(p=>l.index(...p)>=0))continue
+    ctx.beginPath();for(const [x,z] of pts)ctx.lineTo(px(x),py(z))
+    ctx.closePath();ctx.fill();ctx.stroke()
+   }
+  }
+ })
+}
+
 function height(x,z,uncut=false){
  let h=survey(x,z,uncut)
+ if(hydraulicWorks.length)h+=hydroLift(x-.164*mx,z-.972*mz)
  if(soils.length){
   const a=x-.164*mx,b=z-.972*mz
   for(const s of soils)h+=VillageSoil.lift(s,a,b)
@@ -3311,13 +3473,13 @@ const calmMotion=matchMedia('(prefers-reduced-motion: reduce)')
 let rainId=0,inCabin=false
 function precipitation(){
  cancelAnimationFrame(rainId)
- const snow=climate.weather===4
+ const snow=climate.weather===4,force=WaterLab.rate/30
  rainLayer.hidden=!climate.enabled||climate.weather<3||document.hidden||inCabin
  if(rainLayer.hidden){rainLayer.width=1;rainLayer.height=1;return}
  const scale=Math.min(1,Math.sqrt(540000/(innerWidth*innerHeight)))
  const w=rainLayer.width=Math.round(innerWidth*scale),h=rainLayer.height=Math.round(innerHeight*scale)
  const ctx=rainLayer.getContext('2d')
- const count=Math.min(compactGPU?136:280,Math.ceil(w*h/(snow?2600:1800)))
+ const count=Math.round(Math.min(compactGPU?320:680,w*h/(snow?2600:1800)*force))
  const drops=Array.from({length:count},()=>[Math.random()*w,Math.random()*h,.3+.7*Math.random()])
  let last=-100
  function draw(now){
@@ -3329,8 +3491,8 @@ function precipitation(){
   ctx.strokeStyle=snow?'#f4faff':'#c4e4f9'
   ctx.lineCap='round'
   for(const [a,b,z] of drops){
-   const y=(b+t*z*(snow?72:690))%(h+26)-13
-   const x=(a+w+t*z*(snow?14:92)+(snow?Math.sin(t*1.45+b)*10:0))%w
+   const y=(b+t*z*(snow?60+force*27:520+force*144))%(h+26)-13
+   const x=(a+w+t*z*(snow?14+force*force*17:56+force*40)+(snow?Math.sin(t*1.45+b)*10:0))%w
    ctx.globalAlpha=z*(snow?.86:.53)
    ctx.lineWidth=snow?3.6*z:.65+z*.55
    ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(snow?.2:2*z),y+(snow?.4:15*z));ctx.stroke()
@@ -5232,7 +5394,7 @@ function stairY(t){
  const end=hallGround(0,8)+.09
  return start+(end-start)*clamp(floor((t-2.1)/.39)/15)
 }
-function walkSurface(x,z){return bareSurface(x,z)+rampLift(x-hx,z-hz)}
+function walkSurface(x,z){return max(iceFloor(x-hx,z-hz),bareSurface(x,z)+rampLift(x-hx,z-hz))}
 function bareSurface(x,z){
  const h=surface(x,z),a=x-hx+45,b=z-hz+45
  if(streetScene?.lanes&&!streetWalls)return streetScene.lanes.surface(x-hx,z-hz,h)
@@ -9906,6 +10068,7 @@ function waters(){
 }
 // The nearest place where a boat has room: {x,z,water,shore}.
 function findBoatPlace(){
+ if(WaterLab.grid?.ice>=.08)return null
  if(!globalThis.Craft||shownYear()&&!pondsThen.length||scan3.enabled||boats?.riding)return null
  const from=walk||strolling?mapOrigin():groundUnder(innerWidth/2,innerHeight*.5)
  if(!from)return null
@@ -12306,6 +12469,7 @@ function loop(now){
  const ground=surface(X,Z)
  below=!!caves&&(strolling?Y<ground+(swim?-.1:.5):delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
  syncWater()
+ if(WaterLab.active)WaterLab.tick(now)
  const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood,awash=flood!==null&&Y<flood+.3
  diver.frame(now,dived,[X-hx+.9*sin(bearing),Y-.5,Z-hz+.9*cos(bearing)],flood,[X-hx,Y,Z-hz],below?.35:1)
  showDepth(dived,flood)
@@ -12374,6 +12538,8 @@ function loop(now){
  fx.setFloat4('lunar',...moon.dir,litFraction)
  fx.setFloat4('moonInfo',.024*.00257/moon.distance,transmission,moonlight*(.14+.86*transmission),0)
  fx.setFloat3('solarDir',east,up,north)
+ const basinGrid=WaterLab.grid
+ fx.setFloat4('hydro',basinGrid?.x??0,basinGrid?.z??0,basinGrid?322:0,basinGrid?.ice??0)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
  if(awash)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),1)
@@ -12978,7 +13144,7 @@ streetButton.onclick=()=>{
    // Whatever the height, the fall takes no more than about three seconds and a half.
    const h=sky.y-1.68-feetY
    feetY+=h;Y=sky.y;tilt=clamp(sky.tilt,-1.2,1.28);lookDown=true
-   air={v:0,u:[0,0],sky:true,g:max(9.8,2*h/3.4**2)}
+   air={v:0,u:[0,0],sky:true,g:max(9.8,2*h/3.4**2),start:feetY,duration:clamp(Math.sqrt(h*.22),.65,3.4),elapsed:0}
   }else feetY=floorAt(X-hx,Z-hz,max(feetY,sky.y-1.68))??feetY
  }
  strolling=true;swim=null;prev='';stepClock=performance.now();stickPad.hidden=false
@@ -13529,6 +13695,13 @@ function fallFrame(dt){
   const was=air.v
   air.v=air.sky?air.v-air.g*dt:max(-40,air.v-9.8*dt)
   let y=feetY+(was+air.v)/2*dt
+  if(air.sky){
+   air.elapsed+=dt
+   const t=min(1,air.elapsed/air.duration),q=t*t*t*(10+t*(6*t-15))
+   const end=max(floorAt(x,z)??footAt(x,z),hydroLevel(x,z)??-Infinity)
+   y=air.start+(end-air.start)*q;air.v=(y-feetY)/max(dt,.001)
+   if(t===1&&y>footAt(x,z)+.08&&iceFloor(x,z)===-Infinity&&hydroLevel(x,z)===end){y=end-1.2;air.v=-1}
+  }
   // The head does not go through the roof.
   const room=deep?T.headroom(f,footAt,x,feetY,z,3.4):3.4
   if(air.v>0&&y+1.68+EYE_ROOM>feetY+room){y=max(feetY,feetY+room-1.68-EYE_ROOM);air.v=0}
@@ -13550,7 +13723,15 @@ function fallFrame(dt){
 }
 let walkWay=[0,0]
 function leapUp(){
- if(swim){swim.v=min(3,swim.v+2.2);prev='';return}
+ if(swim){
+  const x=X-hx,z=Z-hz
+  if(Y>=swim.level-.28&&WaterLab.grid?.ice>=.08&&iceFloor(x,z)===-Infinity){
+   for(let i=0;i<16;i++){const a=x+2.3*sin(i*.393),b=z+2.3*cos(i*.393),h=iceFloor(a,b)
+    if(h>-Infinity&&!solid(hx+a,hz+b)){X=hx+a;Z=hz+b;feetY=h;Y=h+1.68;swim=null;prev='';return}
+   }
+  }
+  swim.v=min(3,swim.v+2.2);prev='';return
+ }
  if(!strolling||climb||seat)return
  const now=performance.now()
  if(air){
@@ -13573,11 +13754,12 @@ window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&strolling&
 // Swimming. The head stays over the water until the person looks down and goes forward: then they dive, and
 // the stick leads where they look. A tap of the stick pushes up. Where the feet reach the bottom, they walk.
 const DEEP=1.05,AFLOAT=.22
-const hollowAt=(x,y,z)=>y>footAt(x,z)||!!caves&&VillageTunnel.open(caves.field,footAt,x,y,z)
-const bedAt=(x,y,z)=>caves?.field.near(x,z)?VillageTunnel.footing(caves.field,footAt,x,y,z,.05,60)??y:footAt(x,z)
+const hollowAt=(x,y,z)=>y>landAt(x,z)||!!caves&&VillageTunnel.open(caves.field,landAt,x,y,z)
+const bedAt=(x,y,z)=>caves?.field.near(x,z)?VillageTunnel.footing(caves.field,landAt,x,y,z,.05,60)??y:landAt(x,z)
 let diveTold=false
 function deepHere(){
  const x=X-hx,z=Z-hz,level=waterOver(x,feetY+.3,z)
+ if(iceFloor(x,z)>-Infinity&&feetY>=level-.3)return false
  if(level===null||feetY>level-DEEP+.05||level-bedAt(x,feetY+.3,z)<DEEP)return false
  swim={level,v:air?air.v*.5:-min(4,falling*.5),phase:0,nod:0,time:0,far:false};diver.splash(min(1,.15+max(falling,air?-air.v:0)/6));air=null;falling=0
  if(!diveTold){diveTold=true;houseTip('Щоб пірнути, дивись униз і пливи вперед')}
@@ -13617,7 +13799,9 @@ function swimFrame(dt,f,r){
  }
  const x=X-hx,z=Z-hz,rest=dives?0:over||Y>swim.level-.5?clamp((top-Y)*3,-1,1):.1
  swim.v+=(lead+rest-swim.v)*(1-Math.exp(-dt*(flat?7:4)))
- const y=min(top,Y+swim.v*dt)
+ const ceiling=iceFloor(x,z)>-Infinity?swim.level-.32:top
+ const y=min(ceiling,Y+swim.v*dt)
+ if(y>=ceiling)swim.v=min(0,swim.v)
  if(can(x,y,z,tight(x,Y,z)))Y=y;else swim.v=0
  if(Y>=top)swim.v=min(0,swim.v)
  const level=waterOver(x,Y-.35,z),bed=bedAt(x,Y-.3,z)
@@ -13708,11 +13892,11 @@ function standEye(dt,bob){
  if(calmMotion.matches)knees.nod=0
  else{
   // In a fall the look goes a little down and trembles with the wind, on the bottom the head nods.
-  const lean=air?air.slide?.03+.012*sin(performance.now()*.031)*min(1,hypot(...air.u)/4):-min(.09,max(0,-air.v)*.009)+.0016*clamp(-air.v-3,0,25)*sin(performance.now()*.043):knees.y*.22
+  const lean=air?.sky?0:air?air.slide?.03+.012*sin(performance.now()*.031)*min(1,hypot(...air.u)/4):-min(.09,max(0,-air.v)*.009)+.0016*clamp(-air.v-3,0,25)*sin(performance.now()*.043):knees.y*.22
   knees.nod+=(lean-knees.nod)*(1-Math.exp(-dt*14))
   if(!air&&abs(knees.nod)<.0004&&!knees.y)knees.nod=0
  }
- Y=air||knees.y||knees.v?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
+ Y=air?.sky?high:air||knees.y||knees.v?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
  if(caves)clearEye()
  if(knees.y||knees.nod||air)prev=''
 }
@@ -13991,7 +14175,7 @@ function buildCaves(){
  // Close to the eye nothing may be missing, the rest comes with the next frames.
  for(const [d,k] of list){
   // Under the ground the light of day would shine through walls that are not there yet.
-  if(performance.now()-start>(d<9?60:(below||air?.sky)&&d<90?32:9)){prev='';break}
+  if(performance.now()-start>(air?.sky?4:d<9?24:below&&d<90?14:7)){prev='';break}
   caves.need.delete(k)
   const [i,j,l]=k.split('/').map(Number),p=T.walls(caves.field,i,j,l),old=caves.blocks.get(k),v=[],made=new Map()
   if(old?.b)freeBuffer(old.b)
@@ -14721,10 +14905,14 @@ function lakeOver(x,z){
 function waterOver(x,y,z){
  if(caves&&y<landAt(x,z)-.02){
   if(!caves.field.near(x,z))return null
+  if(WaterLab.grid){
+   for(const q of hydraulicCaves)if(VillageWater.holds(q,x,min(y,q.level-.05),z)&&y<q.level+.5)return q.level
+   if(WaterLab.grid.index(x,z)>=0)return null
+  }
   for(const o of ponds)if(o.seep&&VillageWater.holds(o.seep,x,min(y,o.level-.05),z)&&y<o.level+.5)return o.level
   return null
  }
- return pondAt(x,z)??lakeOver(x,z)
+ return hydroLevel(x,z)
 }
 // The search for a basin is the slow part, the level is quick: keep the basins while the land stays.
 const basins=new Map()
@@ -15721,6 +15909,7 @@ function drawOwnTrees(){
   if(ownMesh.deep.length)fx.setFloat('underLight',1)
  }
  drawCaves()
+ hydroPaint()
  drawRing()
  if(!landMesh&&!groundNow?.ponds.length)return
  fx.setFloat('pastPass',0)
@@ -16588,12 +16777,12 @@ function prepareSplash(){
  })
 }
 const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
- ground:(x,z)=>localMesh?.sledSurface(x,z,false)??walkSurface(hx+x,hz+z),
- wet:(x,z)=>localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
+ ground:(x,z)=>max(iceFloor(x,z),localMesh?.sledSurface(x,z,false)??walkSurface(hx+x,hz+z)),
+ wet:(x,z)=>iceFloor(x,z)>-Infinity?false:WaterLab.grid?.index(x,z)>=0?(hydroLevel(x,z)??false):localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
  blocked:(x,z)=>solid(hx+x,hz+z)
 })
 const boats=globalThis.Rowing?.mount({...rideAPI,
- active:()=>(!shownYear()||!!pondsThen.length)&&!scan3.enabled&&!!countryside,
+ active:()=>!(WaterLab.grid?.ice>=.08)&&(!shownYear()||!!pondsThen.length)&&!scan3.enabled&&!!countryside,
  moored:()=>!shownYear(),
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
  inside:withinRing,land:(x,z)=>surface(hx+x,hz+z)
@@ -16922,6 +17111,7 @@ function displayClimate(){
  ui('hour').setAttribute('aria-valuetext',ui('hourLabel').value)
 }
 function applyClimate(){
+ WaterLab.weather(climate)
  displayClimate()
  precipitation()
  keepSky()
@@ -17447,6 +17637,7 @@ window.addEventListener('hashchange',()=>{
  start()
 })
 if(window.location.hash)readCardLink()
+if(!new URLSearchParams(location.search).has('plan'))mountHydrology()
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})
 engine.runRenderLoop(()=>{

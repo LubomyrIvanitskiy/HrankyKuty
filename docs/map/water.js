@@ -38,7 +38,7 @@ globalThis.VillageWater=(()=>{
     for(let j=floor(g/S);j>=floor((g-1)/S);j--)if(hollow(i*S,j*S,k*S)){add(i,j,k,max(need,g));break}
    }
   }
-  let spill=Infinity
+  let spill=Infinity,outlet=null
   while(queue.size&&seen.size<MOST){
    const [i,j,k,need,air]=queue.pop()
    if(need>=level)break
@@ -47,7 +47,7 @@ globalThis.VillageWater=(()=>{
     const u=round(i*S),w=round(k*S)
     let own=false
     for(let p=-1;p<=1;p++)for(let q=-1;q<=1;q++)own||=from.get((u+p)+','+(w+q))<=level
-    if(!own){spill=need;break}
+    if(!own){spill=need;outlet=[u,w];break}
     continue
    }
    wet.set(key(i,j,k),[i,j,k,need])
@@ -59,7 +59,7 @@ globalThis.VillageWater=(()=>{
    knots.add(id)
    if(j*S>stay-.8)tops.set(i+','+k,[i*S,k*S])
   }
-  return {level:stay,wet:knots,tops:[...tops.values()]}
+  return {outlet,level:stay,wet:knots,tops:[...tops.values()]}
  }
  // Is a point of a tunnel in this water? The walls are rough, so the neighbours of a knot count too.
  function holds({level,wet},x,y,z){
