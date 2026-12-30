@@ -6251,7 +6251,7 @@ function buildVillage(only=-1,source=false){
    const H=old?5.06:barn?3.43:4.32,R=old?2.55:barn?2.87:4.33,E=H+R
    const wall=old?col('#dbd3bc'):barn?col('#d6caba'):col('#ffe49a')
    const tile=old?col('#745749'):barn?col('#895a48'):col('#713436')
-   const basement=old?col('#747278'):barn?col('#968875'):col('#d4a387')
+   const basement=old?col('#b7a18b'):barn?col('#968875'):col('#d4a387')
    const poly=(points,c,l=1)=>{
     for(let i=2;i<points.length;i++)for(const [u,d,h] of [points[0],points[i-1],points[i]])point(at(u,d),y+h,c,l)
    }
@@ -6286,12 +6286,15 @@ function buildVillage(only=-1,source=false){
     paint(0,t,3.37,.026,H-.52,H,col('#615544'))
     for(let j=0;j<8;j++)box(t-1.72+j*.48,-.46,.11,.92,H-.43,H-.31,dark)
     for(const u of [L*.15,L*.88])paint(0,u,.74,.029,.39,.96,col('#585453'))
-    for(const u of [.14*W,.79*W])paint(1,u,.29,.029,.87,1.1,col('#514b44'))
+    // The timber gable has a single sash and one basement vent.
+    paint(1,W/2,W,.018,curb+.05,H,col('#eae6e4'))
+    for(let j=0;j<5;j++)paint(1,W/2,W,.019,.08+j*.32,.10+j*.32,col('#a28d7c'))
+    paint(1,.49*W,.21,.029,.91,1.11,col('#514b44'))
     win(0,L*.303,2.68,1.07,1.47,col('#b7a893'))
     win(0,t-.79,1.84,.89,2.19,col('#bab2a1'))
     win(0,t+.56,2.53,1.04,1.51,col('#bbb09b'))
 
-    win(1,W*.51,2.53,1.27,1.38,wood)
+    win(1,W*.48,2.63,1.09,1.43,wood)
     for(const u of [t-1.73,t+1.73])box(u,-.86,.142,.14,1.69,H-.39,col('#9f9079'))
     box(t,-.49,3.7,1.05,1.65,1.83,col('#bbb4a3'))
     for(const h of [1.98,2.35,2.63])box(t,-1.02,3.53,.057,h,h+.042,col('#cabda2'))
@@ -6339,7 +6342,7 @@ function buildVillage(only=-1,source=false){
     }
    }
    const lip=old?.92:.67,hip=ochre?3.92:0
-   const surfaceAt=(t,s,a)=>proj(-lip+t*hip+a*(len+2*lip-2*t*hip),s===1?-lip+(rake+lip)*t:span+lip-(rake+lip)*t,H-lip*drop+(R+lip*drop)*t)
+   const surfaceAt=(t,s,a)=>proj(-lip+t*hip+a*(len+2*lip-2*t*hip-(old?Math.max(0,9*t-7)*.42:0)),s===1?-lip+(rake+lip)*t:span+lip-(rake+lip)*t,H-lip*drop+(R+lip*drop)*t)
    const rowCount=ochre?30:18
    roofSurface=true
    for(const s of [1,-1]){
@@ -6350,9 +6353,12 @@ function buildVillage(only=-1,source=false){
       poly([xyz(lo,0),xyz(lo,1),xyz(hi,1),xyz(hi,0)],tile,f*(s===1?.98:.81)*(.97+.065*hash(j,5)))
      }
     }
-    for(let j=1;j<29;j++)rail(xyz(0,j/29),xyz(1,j/29),.018,tile.map(c=>c*.82))
+    for(let j=1;j<29;j++){
+     const steps=old?[0,14/18,1]:[0,1]
+     for(let k=1;k<steps.length;k++)rail(xyz(steps[k-1],j/29),xyz(steps[k],j/29),.018,tile.map(c=>c*.82))
+    }
     rail(xyz(0,0),xyz(0,1),.115,dark)
-    for(const a of [0,1])rail(xyz(0,a),xyz(1,a),.112,ochre?tile:wood)
+    for(const a of [0,1])rail(xyz(0,a),xyz(old&&a?14/18:1,a),.112,ochre?tile:wood)
     if(!ochre){
      for(let j=0;j<=12;j++){
       const x=len*j/12
@@ -6360,6 +6366,12 @@ function buildVillage(only=-1,source=false){
      }
      for(const a of [0,1]){
       const u=a?len+lip:-lip
+      if(old&&a){
+       const p=xyz(14/18,1),q=xyz(1,1)
+       poly([xyz(0,a),p,[p[0],p[1],p[2]-.17],proj(u,s===1?-lip:span+lip,H-.19-drop*lip)],dark)
+       rail(p,q,.08,wood)
+       continue
+      }
       poly([xyz(0,a),xyz(1,a),proj(u,rake,E-.19),proj(u,s===1?-lip:span+lip,H-.19-drop*lip)],dark)
      }
     }
@@ -6369,6 +6381,11 @@ function buildVillage(only=-1,source=false){
      poly([surfaceAt(0,1,end),surfaceAt(0,-1,end),surfaceAt(1,1,end)],tile,end?.93:.7)
      rail(surfaceAt(0,1,end),surfaceAt(0,-1,end),.105,dark)
     }
+   }
+   if(old){
+    const a=surfaceAt(14/18,1,1),b=surfaceAt(14/18,-1,1)
+    poly([a,b,surfaceAt(1,1,1)],tile,.94)
+    rail(a,b,.09,dark)
    }
    rail(surfaceAt(1,1,0),surfaceAt(1,1,1),.11,tile)
    roofSurface=false
