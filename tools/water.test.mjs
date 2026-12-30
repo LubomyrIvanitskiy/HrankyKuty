@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import '../docs/map/world.js'
+import '../docs/map/soil.js'
+import '../docs/map/tunnel.js'
+import '../docs/map/water.js'
+const {seep,holds}=VillageWater,cm=v=>v.map(n=>Math.round(n*100))
+// A pit three metres deep in a slope that goes down to the east.
+const land=(x,z)=>{const d=Math.hypot(x,z);return 300-(x>12?.4*(x-12):0)-(d<6?3*Math.min(1,(6-d)/2):0)}
+const basin=VillageSoil.basin(land,0,0)
+assert.ok(basin.bottom===297&&basin.spill>299.9)
+const cave=(...q)=>VillageTunnel.field([[[120,...q.flatMap(cm)]]])
+// A gallery from the bottom of the pit down into the earth, blind: it fills, and the pond keeps its level.
+{
+ const w=seep(cave([0,297.3,3],[0,294,9],[0,294,16]),land,basin,299)
+ assert.equal(w.level,299);assert.ok(holds(w,0,294,15)&&!holds(w,0,299.1,9)&&!holds(w,9,294,9))
+}
+// The far end rises over the level: air stays there, with a surface of water in between.
+{
+ const w=seep(cave([0,297.3,3],[0,296,9],[0,298.6,20],[0,298.6,24]),land,basin,298)
+ assert.equal(w.level,298);assert.ok(holds(w,0,296,9)&&!holds(w,0,298.8,22)&&w.tops.some(([,z])=>z>14&&z<19))
+}
+// It comes out on the slope below: the water runs away to the highest step of the way.
+{
+ const out=seep(cave([3,297.2,0],[14,297.2,0],[30,292,0]),land,basin,299)
+ assert.ok(out.level<297.1&&out.level>=basin.bottom,'drained to '+out.level)
+ const step=seep(cave([3,297.3,0],[9,298.6,0],[26,293.5,0]),land,basin,299.4)
+ assert.ok(step.level>297.4&&step.level<298.6,'kept to '+step.level)
+}
+// Entrance over the level: the tunnel stays dry.
+{const w=seep(cave([3,299,0],[14,296,0]),land,basin,297.6);assert.ok(w.level===297.6&&!w.wet.size)}
+// A dam of heaped earth is land with years of its own. When it goes, so does the pond.
+{
+ const river=dam=>(x,z)=>300-.05*x+Math.min(4,.5*Math.abs(z))+(dam&&Math.abs(x-20)<3?3:0)
+ const b=VillageSoil.basin(river(true),14,0),c=VillageSoil.basin(river(false),14,0)
+ assert.ok(b.spill-b.bottom>1.5,'the dam holds');assert.ok(!c||c.spill-c.bottom<.1,'and lets go')
+}
+console.log('Water OK')
