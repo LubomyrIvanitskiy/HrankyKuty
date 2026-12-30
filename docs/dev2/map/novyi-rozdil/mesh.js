@@ -1,3 +1,4 @@
+import {drawSite} from './landmarks.js?v=nr80'
 import {area} from './data.js'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -33,7 +34,8 @@ export function mesh(rows,ground,detail){
  }
  function quad(a,b,c,d,...paint){tri(a,b,c,...paint);tri(a,c,d,...paint)}
  const floor=([x,z],h)=>[x,ground(x,z)+h,z]
- for(const [kind,cls,height,base,p] of rows){
+ for(const [kind,cls,height,base,p,id] of rows){
+  if(id){if(!detail)drawSite(id,p,ground,quad,tri,fill);continue}
   if(kind==='b'){
    const S=abs(area(p)),ys=p.map(([x,z])=>ground(x,z))
    const y=max(...ys)+base,low=base?y:min(...ys)-1.4

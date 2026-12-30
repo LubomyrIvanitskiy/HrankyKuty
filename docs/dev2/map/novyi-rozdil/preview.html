@@ -3,69 +3,105 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Новий Розділ · Перевірка геометрії</title>
+<title>Новий Розділ · Міські орієнтири</title>
 <style>
 body{max-width:1160px;margin:0 auto;padding:1rem;color:#15382e;background:#f5f6ef;font:16px system-ui}
 header,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 a{color:#165e50}canvas{width:100%;display:block;margin:1rem 0;background:#c2cdad;border-radius:8px}
 h1{font-size:1.35rem}footer{font-size:.85rem}
+nav{display:flex;flex-wrap:wrap;gap:6px;margin:1em 0}
+button{cursor:pointer;font:inherit;font-size:14px;border:1px solid #b7c8bf;border-radius:20px;background:#fff;color:#154c3b;padding:8px 13px}
+button[aria-pressed=true],header a{background:#165e50;color:#fff}header a{padding:.75rem 1rem;border-radius:14px;text-decoration:none}output{font-size:14px}
 </style>
-<header><h1>Новий Розділ · Контрольний вигляд</h1><a href="../#novyi-rozdil">Відкрити 3D-карту ↗</a></header>
-<output>Завантаження…</output>
+<header><h1>Новий Розділ · Міські орієнтири</h1><a href="../#novyi-rozdil">Відкрити 3D-карту ↗</a></header>
+<section style="line-height:1.5"><a id="compare" style="display:inline-block;border:1px solid #165e50;padding:6px 13px;border-radius:20px"></a>
+<span id="period"></span>
+<details><summary style="cursor:pointer;margin-top:10px">Що відомо про забудову</summary>
+<p>У 1964 році відкрили Палац культури. На <a href="https://youtu.be/0XEWjqNRf7g?t=171">архівних фото 02:51–02:56</a> видно браму стадіону «Хімік» і колесо огляду за трибунами. Їхнє розташування й розміри приблизні. Головний проспект до 1989 року називався Жовтневим.</p>
+<p>БАМ забудовували з 1970-х до 1990-х. У реконструкції залишено «Китайську стіну» з умовними відкритими балконами. Точний стан її секцій у 1980 році невідомий. Школу №5 відкрили 1983 року, будівництво греко-католицького храму почалося 1989-го, пам’ятник Шевченку відкрили 1997-го.</p>
+<p>Вуличні меблі, кольори, фасади й озеленення приблизні. Сітка доріг і більшість будинків за сучасною картою. Зміни стосуються лише Нового Роздолу.</p>
+<a href="https://visrozdil.lviv.ua/2023/05/29/novyj-rozdil-vihy-postupu-1953-2023-rr/">Хронологія міста</a> · <a href="https://visrozdil.lviv.ua/2022/12/23/novyj-rozdil-tsikavynky-krayeznavstva/">Історія БАМу</a> · <a href="https://youtu.be/0XEWjqNRf7g">Фото 1980-х</a> · <a href="https://youtube.com/shorts/0YWfSCjF1qw">БАМ на відео</a> · <a href="https://youtu.be/3Wqxf5UCMls?t=167">Весна 2020</a></details></section>
+<nav></nav><output>Завантаження…</output>
 <canvas width="1500" height="960"></canvas>
 <footer><span>Схематична проєкція без рельєфу. Фасади умовні.</span><span>OpenFreeMap · © OpenMapTiles · <a href="https://openstreetmap.org/copyright">© OpenStreetMap contributors</a></span></footer>
 <script type="module">
+import {archive,later} from './period.js'
 import {grid,download} from './data.js?v=2'
-import {mesh} from './mesh.js'
-const cfg=await (await fetch('city.json')).json(),cells=grid([-4900,-2100,-710,2400])
-const out=document.querySelector('output'),ctx=document.querySelector('canvas').getContext('2d')
-const rows=[],failed=[],markers=[],objects=[]
-for(const c of cells)c.inspect=(tags,pt)=>{
- if(tags.name||tags.housenumber)markers.push([tags.name||tags.housenumber,pt.map(Math.round)])
+import {mesh} from './mesh.js?v=nr80'
+import {identify} from './landmarks.js?v=nr80'
+const views={bam:['БАМ',-1320,-205,-.45,410,270,12],district:['Панорама центру',-2147,94,0,790,900,0],"palace":["Молодість",-2123,125,0.54,51,17,7],"shevchenko":["Тарас Шевченко",-1400,-221,1.31,19,6,3.8],"halychyna":["Стадіон «Галичина»",-2809,209,0.72,136,110,0],"mall":["ТЦ «Новий»",-1596,-284,2.45,65,24,4],"wall":["Китайська стіна",-1276,-290,-0.32,162,78,16],"freedom":["Борцям за волю України",-1806,-78,0,26,9,6],"church1":["Різдва Пресвятої Богородиці",-1484,357,0.25,99,42,16],"church2":["Святого Миколая",-2304,-255,1.88,63,31,11],"school1":["Ліцей ім. Володимира Труша",-2574,373,-0.86,83,44,6],"school2":["Школа №2",-2187,295,-1,98,49,6],"school3":["Школа №3",-1895,-321,0.39,110,58,6],"school4":["Школа №4",-1300,-498,0.84,104,49,6],"school5":["Школа №5",-912,-178,0.39,83,43,6],"hospital":["Міська лікарня",-1676,-482,-1.17,102,54,7],"clinic":["Поліклініка",-1618,-435,1.94,70,39,6],"oval":["Стадіон біля школи №3",-1980,-221,0.17,100,75,0],"east":["Стадіон біля школи №5",-880,-98,0.25,128,86,0],"north":["Спортивне поле на півночі",-2553,607,0.47,85,64,0]}
+const compare=document.querySelector('#compare')
+compare.textContent=archive?'Сьогодні ↗':'Близько 1980 ↗'
+document.querySelector('#period').textContent=archive?'Реконструкція ≈1980 · сучасна основа':'Сучасна забудова'
+if(archive){
+ for(const id of later)delete views[id]
+ views.halychyna=['Стадіон «Хімік»',-2826,192,.72,117,84,4]
+ views.school1[0]='Школа №1'
+ views.palace[0]='Палац культури'
 }
-let buildings=0,roads=0,done=0
+const cfg=await (await fetch('city.json')).json(),cells=grid(cfg.bounds)
+const out=document.querySelector('output'),ctx=document.querySelector('canvas').getContext('2d')
+const models={},failed=[],urban=[]
+let done=0
 async function work(){
  while(cells.length){
   const c=cells.shift()
   try{
    const data=cfg.local.includes(c.key)?await (await fetch(c.key+'.json')).json():await download(c,AbortSignal.timeout(20000))
-   for(const row of data){
-    const [k,,,,p]=row
-    if(['b','pitch','p'].includes(k))objects.push(row)
-    if(k==='b')buildings++
-    if(k==='r')roads++
-    if(p.some(([x,z])=>Math.abs(x+2147)<760&&Math.abs(z-94)<690))rows.push(row)
+   for(const row of identify(data,c)){
+    if(!row[5]){
+     if(row[0]!=='skip'&&row[4].some(([x,z])=>Math.abs(x+2000)<1060&&Math.abs(z-94)<820))urban.push(row)
+     continue
+    }
+    const v=mesh([row],()=>0,false)
+    if(!v.length||!v.every(Number.isFinite))throw Error(row[5])
+    ;(models[row[5]]??=[]).push(v)
    }
   }catch(e){failed.push(c.key+' '+e.message)}
-  out.textContent='Опрацьовано ділянок — '+(++done)
+  out.textContent='Завантажено ділянок — '+(++done)
  }
 }
 await Promise.all([work(),work()])
-out.textContent='Ділянок — '+(done-failed.length)+' з '+done+' · Контурів будівель — '+buildings+' · Відрізків доріг — '+roads+' · У центрі показано фрагмент 1,5 км. '+failed.join(', ')
-const triangles=[]
-for(const close of [false,true]){
- const v=mesh(rows,()=>0,close)
- if(!v.every(Number.isFinite))throw Error('Non-finite geometry')
- for(let i=0;i<v.length;i+=21){
-  const coords=[],color='rgb('+[4,5,6].map(k=>Math.round(v[i+k-1]*255)).join(',')+')'
-  let depth=0
-  for(const j of [i,i+7,i+14]){
-   const x=v[j]+2147,y=v[j+1],z=v[j+2]-94
-   coords.push(750+x,480-z*.75-y*.66);depth+=y*.75-z*.66
+const nav=document.querySelector('nav')
+for(const [id,[label]] of Object.entries(views)){
+ const b=document.createElement('button')
+ b.textContent=label;b.id='view-'+id;b.onclick=()=>location.hash=id;nav.append(b)
+}
+function show(){
+ const id=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'palace'
+ const [label,x,z,a,r,h,y]=views[id]
+ if((id==='district'||id==='bam')&&!models[id]){
+ const selected=urban.filter(row=>row[4].some(([u,v])=>Math.abs(u-x)<r*1.25&&Math.abs(v-z)<r*1.25))
+ models[id]=[...Object.entries(models).filter(([key])=>key!=='district'&&key!=='bam').flatMap(([,v])=>v),mesh(selected,()=>0,false)]
+}
+compare.href=(archive?'preview.html':'?nr=1980')+'#'+id
+ for(const b of nav.children)b.setAttribute('aria-pressed',b.id==='view-'+id)
+ document.querySelector('header a').href='../'+(archive?'?nr=1980':'')+(id==='district'?'#novyi-rozdil':'#nr-'+id)
+ const missing=Object.keys(views).filter(k=>k!=='district'&&k!=='bam'&&!models[k])
+ out.textContent=label+' · Змодельовано '+(Object.keys(views).length-2-missing.length)+' з '+(Object.keys(views).length-2)+(missing.length?' · Без даних — '+missing.join(', '):'')+' '+failed.join(', ')
+ const buffer=ctx.createImageData(1500,960),pixels=new Uint32Array(buffer.data.buffer),depth=new Float32Array(pixels.length).fill(-Infinity)
+ pixels.fill(0xffdfebe5)
+ const t=Math.atan2(h-y,r),c=Math.cos(a),s=Math.sin(a),st=Math.sin(t),ct=Math.cos(t),scale=(id==='freedom'?830:1130)/Math.hypot(h,r)
+ for(const v of models[id]||[]){
+  const project=i=>{
+   const u=v[i]-x,b=v[i+1]-y,w=v[i+2]-z,q=u*s+w*c
+   return [750+scale*(u*c-w*s),480-scale*(b*ct+q*st),b*st-q*ct]
   }
-  triangles.push([depth,color,coords])
+  for(let i=0;i<v.length;i+=21){
+   const [A,B,C]=[project(i),project(i+7),project(i+14)]
+   const [l,m,n]=A,u=B[0]-l,o=B[1]-m,j=C[0]-l,k=C[1]-m,D=u*k-o*j
+   if(Math.abs(D)<.0001)continue
+   const col=0xff000000|Math.round(v[i+3]*255)|Math.round(v[i+4]*255)<<8|Math.round(v[i+5]*255)<<16
+   const left=Math.max(0,Math.ceil(Math.min(l,B[0],C[0]))),right=Math.min(1499,Math.max(l,B[0],C[0])),end=Math.min(959,Math.max(m,B[1],C[1]))
+   for(let Y=Math.max(0,Math.ceil(Math.min(m,B[1],C[1])));Y<=end;Y++)for(let X=left;X<=right;X++){
+    const f=((X-l)*k-(Y-m)*j)/D,g=((Y-m)*u-(X-l)*o)/D
+    if(f<0||g<0||f+g>1)continue
+    const h=n+f*(B[2]-n)+g*(C[2]-n),idx=Y*1500+X
+    if(h>=depth[idx]){depth[idx]=h;pixels[idx]=col}
+   }
+  }
  }
+ ctx.putImageData(buffer,0,0)
 }
-triangles.sort((a,b)=>a[0]-b[0])
-for(const [,color,[a,b,c,d,e,f]] of triangles){
- ctx.fillStyle=ctx.strokeStyle=color;ctx.lineWidth=.5
- ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.lineTo(e,f);ctx.closePath();ctx.fill();ctx.stroke()
-}
-out.textContent+=' · Трикутників — '+triangles.length
-const table=document.createElement('pre')
-table.style='overflow:auto;max-height:28rem'
-const size=p=>Math.abs(p.reduce((s,[x,z],i)=>s+x*p[(i+1)%p.length][1]-z*p[(i+1)%p.length][0],0))/2
-table.textContent=markers.map(v=>v.join(' ')).join('\n')+'\n'+objects.filter(([k,,,,p])=>k!=='b'||size(p)>130).map(([k,c,h,,p])=>k+' '+Math.round(size(p))+' '+h+' '+p.map(q=>q.map(Math.round).join(',')).join(' ')).join('\n')
-document.body.append(table)
-</script>
-</html>
+window.onhashchange=show;show()
+</script></html>
