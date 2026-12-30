@@ -61,7 +61,7 @@ function line(a,b,box){
  }
  if(v>u)return [u,v].map(t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])
 }
-export function decode(bytes,{x,y,box}){
+export function decode(bytes,{x,y,box,inspect}){
  const rows=[]
  reader(bytes).fields((id,layer)=>{
   if(id!==3)return
@@ -74,7 +74,7 @@ export function decode(bytes,{x,y,box}){
    if(k===4)vals.push(value(b))
    if(k===5)extent=b
   })
-  if(!['building','transportation','landuse','landcover','water','park','waterway'].includes(name))return
+  if(!(inspect&&['poi','housenumber'].includes(name))&&!['building','transportation','landuse','landcover','water','park','waterway'].includes(name))return
   for(const raw of features){
    let type,geom
    const tags=Object.create(null)
@@ -83,6 +83,9 @@ export function decode(bytes,{x,y,box}){
     if(k===3)type=b
     if(k===4)geom=b
    })
+   if(inspect&&type===1&&geom){
+    const r=reader(geom);r.num();inspect(tags,point(x+delta(r.num())/extent,y+delta(r.num())/extent))
+   }
    if(!geom||type<2||tags.brunnel==='tunnel'||tags.hide_3d)continue
    const c=tags.class||'',kind=name==='building'?'b':name==='transportation'?(type===2?'r':'p'):name==='waterway'?'w':name==='water'?'lake':name==='park'?'park':c
    if(!['b','r','p','w','lake','park','wood','forest','grass','pitch','parking','playground','cemetery','garden'].includes(kind))continue
