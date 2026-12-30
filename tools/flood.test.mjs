@@ -93,6 +93,16 @@ const mass=m=>{let s=0;for(let k=0;k<m.depth.length;k++)if(!m.cut(k))s+=m.depth[
  const pond=none();for(let j=H-12;j<H-1;j++)for(let i=150;i<170;i++)pond[at(i,j)]=290
  const m=make(Float32Array.from({length:n},(_,k)=>k>=n-12*W&&k%W>=150&&k%W<170?288:291),pond,[]);run(m,5,0);assert.ok(!m.news().low[0]&&Math.abs(m.depth[at(160,H-6)]-2)<.05)
 }
+// A stream behind a dam: the bed below falls dry, the water rises above, and goes over in the end.
+{
+ const X=i=>X0+i*D,Z=j=>Z0+j*D,base=Float32Array.from({length:n},(_,k)=>{const i=k%W,j=k/W|0;return 280-i*.02+Math.min(6,Math.abs(j-100)*.5)}),lift=new Float32Array(n)
+ for(let j=90;j<111;j++)lift[at(120,j)]=2
+ const line=[];for(let x=X(100);x<=X(150);x+=2)line.push([x,Z(100)])
+ const way={id:'s',line,from:80,width:2,flow:.6,end:true},m=VillageFlood.make({base,lift,lines:[line.map(p=>p.slice())],ways:[way]})
+ m.begin();run(m,5,0);const wet=()=>m.news().ways[0],early=m.depth[at(118,100)]
+ run(m,40,0);assert.ok(wet()[10]&&!wet()[100],'the bed below the dam is dry');assert.ok(m.depth[at(118,100)]>early+.3,'the water rises')
+ run(m,500,0);assert.ok(wet()[110]&&wet()[170],'it goes over the dam')
+}
 // The net of small squares joins the big ones without a gap.
 {
  const levels=none(),blocks=new Map();for(let j=18;j<24;j++)for(let i=18;i<24;i++)levels[at(i,j)]=250+.01*i

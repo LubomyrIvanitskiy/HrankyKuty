@@ -775,7 +775,9 @@ precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 // How much of the daylight reaches this place under the ground.
-uniform float underLight;uniform vec4 dive,goneOne,goneTwo;float cave=1.;
+uniform float underLight;uniform vec4 dive,goneOne,goneTwo,dryBed[12];uniform float dryBeds;
+float dryAt(vec2 p){float dry=0.;for(int i=0;i<12;i++){if(float(i)>=dryBeds)break;vec4 b=dryBed[i];if(all(greaterThan(p,b.xy))&&all(lessThan(p,b.zw)))dry=1.;}return dry;}
+float cave=1.;
 uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
 float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
@@ -1095,6 +1097,8 @@ if(finishKind<-.9){
    // In a flood the pond that lies under the risen water is not seen.
    if(dive.w>1.5&&color.r<.95&&ray.y<dive.x-.02&&length(ray)<200.)discard;
    vec2 p=ray.xz+district.xy;
+   // Nor the stream below a dam.
+   if(color.b>.35&&color.r<.95&&dryAt(p)>.5)discard;
    // Nor the still water of a lake that has run out.
    if(color.r<.95&&(all(greaterThan(p,goneOne.xy))&&all(lessThan(p,goneOne.zw))||all(greaterThan(p,goneTwo.xy))&&all(lessThan(p,goneTwo.zw))))discard;
    vec2 wave=texture2D(grain,p/vec2(18.,9.)+clockTime*vec2(.004,.012)).ab-.5;
@@ -1268,6 +1272,7 @@ if(finishKind<-.9){
   vec2 pt=ray.xz+district.xy;
   vec4 historic=texture2D(shadeMap,(pt+vec2(1280.,1280.))/vec2(2560.,3276.8));
   vec3 m=historic.rgb;
+  if(m.r>.6&&dryAt(pt)>.5)m.r=.6;
   float n=texture2D(grain,pt*.07).r;
   vec3 soil=texture2D(grain,pt*.0047).rgb;
   float f=.24+.34*texture2D(grain,pt*.00037).g+.16*soil.b;
@@ -2067,7 +2072,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['gale','goneOne','goneTwo','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['gale','dryBed','dryBeds','goneOne','goneTwo','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -5926,7 +5931,7 @@ function* villageSteps(only=-1,source=false){
  }
  yield;
  if(countryside&&valley){
-  const wet=(p,h)=>v.push(p[0],elevation(h),p[1],.09,.29,.31,3)
+  const wet=(p,h,bed)=>v.push(p[0],elevation(h),p[1],.09,.29,bed?.4:.31,3)
   // Terrain-derived tributary and estimated second crossing. Keep the surveyed bridge on road 114.
   {
    const brook=World.get('stream.kuty').line,bridge=World.get('bridge.4')
@@ -5938,7 +5943,7 @@ function* villageSteps(only=-1,source=false){
      const [x,z]=mix(A,B,j/n),row=[-.78,.78].map(r=>[x+(B[1]-A[1])*r/d,z-(B[0]-A[0])*r/d])
      const level=Huts.ravineFloor[i-1]+(Huts.ravineFloor[i]-Huts.ravineFloor[i-1])*j/n+.075
      row.level=level
-     if(last)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])wet(p,p===row[0]||p===row[1]?level:last.level)
+     if(last)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])wet(p,p===row[0]||p===row[1]?level:last.level,true)
      last=row
     }
    }
@@ -6016,7 +6021,7 @@ function* villageSteps(only=-1,source=false){
     }
    }
    if(last)for(let k=0;k<3;k++)for(const p of [last[k],last[k+1],row[k],row[k],last[k+1],row[k+1]]){
-    if(k===1)wet(p,p[2])
+    if(k===1)wet(p,p[2],true)
     else{
      const outer=p===row[0]||p===row[3]||p===last[0]||p===last[3]
      const y=outer?max(elevation(p[2])+.08,ground(p)+.032):elevation(p[2])-.07
@@ -12485,7 +12490,7 @@ function loop(now){
  function drawWorld(year,cleanToday=false){
  epoch=year?pastScene(year):null
  if(epoch){epochs.delete(year);epochs.set(year,epoch)}
- fx.setFloat('pastPass',year?1:0)
+ fx.setFloat('pastPass',year?1:0);sayDry()
  const relief=year===-8000&&eraTime<300
  if(relief)requestRunoff()
  g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,relief&&runoffMap?runoffMap:ecologyTexture)
@@ -14807,6 +14812,50 @@ function waterOver(x,y,z){
 const landHeights=new Map(),surge=new Map()
 let floodSource='',calmLand='',landWas='',dugAt=-1e6
 const pours=()=>climate.enabled&&climate.weather===3&&VillageFlood.rain(climate.power)>VillageFlood.WEAK
+// The streams of the shown year that somebody blocked, or dug into. Such a stream is counted from a place above the
+// first dug one down to the next lake or stream, for there it has water again.
+let wayKey='',wayList=[]
+function streamsDug(){
+ const key=[shownYear(),soilRevision,restKey].join()
+ if(key===wayKey)return wayList
+ wayKey=key;wayList=[]
+ const own=soils.filter(o=>o.cells).map(o=>({o,box:VillageSoil.box(o)}))
+ if(!own.length)return wayList
+ const all=stormStreams(shownYear()).filter(o=>o.width),F=VillageFlood,rests=restWater()
+ const inside=(x,z)=>x>F.X0+16&&z>F.Z0+16&&x<F.X0+F.W*8-24&&z<F.Z0+F.H*8-24
+ for(const {id,line,width} of all){
+  if(!own.some(({box:b})=>line.some(([x,z],i)=>{const [u,w]=line[max(0,i-1)];return boxesMeet([min(x,u),min(z,w),max(x,u),max(z,w)],b,width)})))continue
+  const path=surface(hx+line[0][0],hz+line[0][1])<surface(hx+line.at(-1)[0],hz+line.at(-1)[1])?line.slice().reverse():line,p=[]
+  for(let i=1;i<path.length;i++){const [a,b]=path[i-1],[u,w]=path[i],n=max(1,Math.ceil(hypot(u-a,w-b)/2));for(let q=0;q<n;q++)p.push([a+(u-a)*q/n,b+(w-b)*q/n])}
+  p.push(path.at(-1).slice(0,2))
+  const raised=([x,z])=>own.some(({o,box:b})=>x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1&&abs(VillageSoil.lift(o,x,z))>.3)
+  const first=p.findIndex(q=>inside(...q)&&raised(q))
+  if(first<0)continue
+  const last=p.findLastIndex(q=>inside(...q)&&raised(q))
+  let from=first,to=last,way=0
+  while(from>0&&way<44&&inside(...p[from-1])){way+=hypot(p[from][0]-p[from-1][0],p[from][1]-p[from-1][1]);from--}
+  const met=([x,z])=>rests.some(o=>x>o.box[0]&&x<o.box[2]&&z>o.box[1]&&z<o.box[3]&&o.inside(x,z))||all.some(o=>o.id!==id&&[o.line[0],o.line.at(-1)].some(([a,b])=>hypot(a-x,b-z)<7))
+  while(to<p.length-1&&inside(...p[to+1])&&(to-last<12||!met(p[to])))to++
+  wayList.push({id,line:p.slice(from,to+1),from:first-from,width,flow:.14*width*width,end:to<p.length-1||met(p[to])})
+ }
+ return wayList
+}
+// Boxes round the pieces of the beds that have no water now.
+function dryBeds(q){
+ const runs=[]
+ q.ways?.forEach((w,i)=>{
+  const wet=q.runs?.[i];if(!wet)return
+  let run=null
+  for(let k=w.from;k<w.line.length;k++)if(!wet[k]){if(!run)runs.push(run={w,points:[]});run.points.push(w.line[k])}else run=null
+ })
+ runs.sort((a,b)=>b.points.length-a.points.length).splice(12)
+ const total=runs.reduce((n,r)=>n+r.points.length,0),out=[]
+ runs.forEach((r,i)=>{
+  const share=max(1,min(12-out.length-(runs.length-1-i),Math.round(12*r.points.length/total))),size=Math.ceil(r.points.length/share),m=r.w.width+1.6
+  for(let k=0;k<r.points.length;k+=size){const s=r.points.slice(k,k+size+1),x=s.map(p=>p[0]),z=s.map(p=>p[1]);out.push(min(...x)-m,min(...z)-m,max(...x)+m,max(...z)+m)}
+ })
+ return out
+}
 // All ponds and lakes of the shown year: {id,level,box,inside}.
 let restKey='',restList=[]
 function restWater(){
@@ -14842,7 +14891,7 @@ function stormFrame(now){
  restWater()
  const made=soilRevision+'|'+cavesKey+'|'+restKey
  if(landWas!==displayYear+'|'+made){if(treeMode&&landWas.startsWith(displayYear+'|'))dugAt=now;landWas=displayYear+'|'+made}
- const wakes=rains||surge.size>0||calmLand!==made&&dugByWater()
+ const wakes=rains||surge.size>0||calmLand!==made&&(dugByWater()||streamsDug().length>0)
  if(!storm&&!wakes)return
  const year=shownYear()
  if(storm&&storm.year!==year&&stormLand(year)!==storm.land){endStorm();if(!wakes)return}
@@ -14862,10 +14911,11 @@ function stormFrame(now){
  if(q.ready&&!q.busy&&!q.still&&now-q.asked>200){
   if(!rains&&q.sent===made&&now-q.moved>(q.wet?15000:3000)){
    q.still=true
-   if(!q.low.some(Boolean)){calmLand=made;endStorm();return}
+   if(!q.low.some(Boolean)&&!q.ways?.length){calmLand=made;endStorm();return}
   }else{
    // What has just been dug is seen almost as it goes. A minute of the storm takes a second, and later the time goes faster still.
-   const fresh=(now-dugAt)/1000,rate=fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
+   // A dammed stream fills its valley slowly, so there the time hurries sooner.
+   const slow=q.ways?.length&&!q.low.some(Boolean)?12:40,fresh=(now-dugAt)/1000,rate=dugAt<0&&!rains?1500:fresh<slow?6:min(rains?60:slow<40?600:240,6+(fresh-slow)*(slow<40?20:4))
    q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0})
    q.asked=now
   }
@@ -14958,14 +15008,15 @@ function* surveyLand(q,made,now){
  // The water of a pond that has just lost its bank stands where it was.
  const falls=[];for(const o of surge.values())for(const [z,a,b] of o.strips)if(z%2===0)for(let x=a;x<=b;x+=2)falls.push([x,z,o.level])
  surge.clear()
- q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null
- q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,pipes:pipes.map(({path,...p})=>p),keep:q.time>0})
+ const ways=streamsDug()
+ q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null;q.next=ways
+ q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,pipes:pipes.map(({path,...p})=>p),keep:q.time>0})
 }
 function stormNews(q,m){
  if(q!==storm)return
  if(m.ready){
   if(m.ready!==q.id)return
-  q.ready=true;q.asked=q.moved=performance.now()
+  q.ways=q.next;q.runs=null;q.ready=true;q.asked=q.moved=performance.now()
   for(const k of q.blocks.keys())if(!q.fine.has(k)){q.blocks.delete(k);tear(q,k)}
   return
  }
@@ -14983,6 +15034,7 @@ function stormNews(q,m){
  }
  if(m.low.join()!==q.low.join()){q.low=m.low;prev=''}
  runTunnels(q,m.pipes)
+ if(m.ways.length||q.dry?.length){const was=q.dry?.join();q.runs=m.ways;q.dry=dryBeds(q);if(q.dry.join()!==was)prev=''}
  showStorm()
 }
 // A square on the edge belongs to the surface of the next part as well.
@@ -15037,6 +15089,12 @@ function floodOver(x,z){
 function floodWater(){
  let level=0
  return {get level(){return level},inside(x,z){const l=waterOver(x,1e4,z);if(l!==null)level=l;return l!==null}}
+}
+// Two years are drawn over each other while one fades: only the one that is counted has a dry bed.
+function sayDry(){
+ const q=storm&&(groundNow?.key??'')===storm.earth&&!epoch===!storm.year?storm.dry:null
+ fx.setFloat('dryBeds',q?q.length/4:0)
+ if(q?.length)fx.setArray4('dryBed',q)
 }
 function drawStorm(){
  // The still water of a lake that runs out is not drawn: two of them at most.
