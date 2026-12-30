@@ -1,3 +1,4 @@
+import {archive} from './period.js'
 // Novyi Rozdil. Local axes along a frontage, up and outwards, in metres.
 const {hypot,round,min,max,abs,cos,sin,PI}=Math
 function frontage(at,quad,light=1){
@@ -132,13 +133,17 @@ function apartments({panel,block},l){
    panel(x-.04,x+.04,b,t,.15,0xd3cebc)
    if(balcony){
     block(x-1.41,x+1.41,y-1.11,y-.15,.02,1.04,[0xa9775a,0xc2b6a4,0x908a84,0xd6cebb][v%4])
-    if(v%3){
+    if(archive){
+     panel(x-1.38,x+1.38,y-.94,y-.24,1.06,0xdddace)
+     panel(x-1.41,x+1.41,y-.16,y+.02,1.08,0x625648)
+     for(let j=-4;j<=4;j++)panel(x+j*.31-.025,x+j*.31+.025,y-.99,y,1.09,0x746964)
+    }else if(v%3){
      panel(x-1.4,x+1.4,y-.15,y+1.76,1.02,0xe0ddcd)
      for(let j=-1;j<=1;j++)panel(x+.89*j-.4,x+.89*j+.4,y-.06,y+1.63,1.05,v%2?0x536976:0x738188)
     }
    }
   }
-  if(l>15&&bay!==3){
+  if(!archive&&l>15&&bay!==3){
    panel(x-w*.47,x+w*.47,.38,2.58,.12,0x485b65)
    panel(x-w*.49,x+w*.49,2.59,3.3,.17,[0x465a50,0x995453,0xc09553][Math.floor(i/6)%3])
   }
@@ -160,7 +165,7 @@ export function center(id,p,ground,quad,tri,fill){
   const {x,z,l,dx,dz}=edge
   const at=(u,b,d)=>[x+dx*u-dz*d,y+b,z+dz*u+dx*d]
   const face=frontage(at,quad,.8+.19*abs(dx))
-  face.panel(0,l,bottom,h,0,shop?0x7c7c78:0xd6c4a7)
+  face.panel(0,l,bottom,h,0,shop?0x7c7c78:archive?0xe1daca:0xd6c4a7)
   face.panel(0,l,bottom,.46,.035,0x746958)
   face.block(0,l,h-.18,h+.16,-.29,.15,shop?0x44464a:0x93897c)
   if(shop)mall(face,l,edge===main,edge===main||dx>.3||dz>.6)

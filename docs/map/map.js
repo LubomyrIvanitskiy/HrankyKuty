@@ -5108,7 +5108,9 @@ function selectedRoof(x,z){
 // Demolished corner garage. Retain source indices for saved edits.
 // Sheptytskoho 1, 1-A, 1-B in Novyi Rozdil, from the mapped address polygons.
 const fiveStoreyBlocks=new Set([20,62,42])
-const omittedBuildings=World.never('houses.today') // A demolished garage and a false footprint on the dam
+const archiveNR=new URLSearchParams(location.search).get('nr')==='1980'
+const neverBuilt=World.never('houses.today')
+const omittedBuildings=archiveNR?new Set([...neverBuilt,776]):neverBuilt
 let village=null,localMesh=null,loadingVillage=false
 const buildings=new Set()
 const cell=(x,z)=>floor((x-hx)/4)+4096*floor((z-hz)/4)
@@ -8251,6 +8253,13 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
 }
 // Optional modern district. Keep the village bundle independently usable.
 const includeRozdil=true
+if(archiveNR){
+ const link=document.createElement('a')
+ link.textContent='Новий Розділ · ≈1980 ↗'
+ link.href='./novyi-rozdil/preview.html?nr=1980'+(location.hash.startsWith('#nr-')?location.hash.replace('#nr-','#'):'#district')
+ link.style.cssText='position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:10px;z-index:6;background:#172e35ed;color:#fff;border-radius:16px;padding:6px 11px;font:12px system-ui;text-decoration:none'
+ document.body.append(link)
+}
 const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=-1200&&z>=-2100&&z<=2400
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
@@ -8260,7 +8269,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=walk3').then(m=>m.create({
+  import('./novyi-rozdil/scene.js?v=nr80').then(m=>m.create({
    onWallsReady:()=>{checkCitySpawn=true},houses:village.houses,editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -12648,6 +12657,7 @@ if(includeRozdil){
  localViews['#nr-shevchenko']=[-1418.358,-225.899,1.31,6,-0.32]
  localViews['#nr-halychyna']=[-2898.676,106.754,0.72,110,-0.68]
  localViews['#nr-mall']=[-1637.455,-233.935,2.45,24,-0.32]
+ localViews['#nr-bam']=[-1150,-645,-.45,152,-.43]
  localViews['#nr-wall']=[-1225.04,-443.776,-0.32,78,-0.366]
  localViews['#nr-freedom']=[-1806,-104,0,9,-0.32]
  localViews['#nr-church1']=[-1508.493,261.078,0.25,42,-0.32]

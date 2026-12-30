@@ -1,8 +1,9 @@
+import {archive,later} from './period.js'
 // OSM building anchors, survey metres. The eastern edge of the wall and school 5
 // cross the cut of the district, so their complete footprints are kept here.
 import {school} from './schools.js'
 import {church} from './churches.js'
-import {center} from './center.js?v=2'
+import {center} from './center.js?v=nr80'
 const footprints={
  school5:[[-925.7, -136.1], [-947.8, -191.4], [-951.9, -195.9], [-950.5, -196.4], [-942.7, -196.9], [-944.9, -202.9], [-940.6, -206.6], [-924.4, -212.8], [-923.2, -212.8], [-921.3, -214.5], [-915.7, -216.7], [-912.8, -216.8], [-909.5, -218.1], [-906.8, -215.1], [-904.7, -215.2], [-903.5, -213.9], [-901.1, -215.9], [-901, -214.6], [-895.4, -214.9], [-872.9, -158.6], [-877.3, -154.7], [-879.6, -153.9], [-879.4, -150.6], [-881.7, -150.5], [-886.4, -146.4], [-914, -135.9], [-915.7, -139.9]],
  wall:[[-1324,-300],[-1280,-289],[-1242,-270],[-1220,-259],[-1199,-242],[-1192,-250],[-1213,-267],[-1236,-280],[-1278,-299],[-1323,-310],[-1353,-314],[-1353,-316],[-1359,-317],[-1360,-301],[-1355,-300],[-1354,-304]]
@@ -42,7 +43,7 @@ export function identify(rows,cell){
    rows.push([id==='school5'?'b':'site','',0,0,footprints[id]||[[x,z]],id])
   }
  }
- return rows
+ return archive?rows.filter(row=>!later.has(row[5])):rows
 }
 export function drawSite(id,p,ground,quad,tri,fill){
  if(id.startsWith('church'))church(id,p,ground,quad,tri)
@@ -110,12 +111,29 @@ export function landmark(id,ground,quad,tri){
   }
   for(let i=0;i<6;i++)block((i-2.5)*4.55,3,.42,2.9,1.05,12.55,red)
   block(0,2.94,24.4,5.4,12.43,12.91,0x66372c)
+  // Indicative street furniture. Heights follow the plaza slope.
+  if(archive)for(const sign of [-1,1])for(const v of [14,31,48]){
+   const u=sign*19,h=land(u,v,0)[1]-y
+   const box=(x,z,w,d,b,t,col)=>block(u+x,v+z,w,d,h+b,h+t,col)
+   box(0,0,.33,.33,.1,1,0x928f81)
+   box(0,0,.15,.15,1,6.6,0x52595a)
+   for(const a of [-1,1]){
+    for(let k=0;k<5;k++)box(a*(.16+k*.28),0,.33,.11,6.5+k*.12,6.66+k*.12,0x52595a)
+    box(a*1.48,0,.76,.35,6.82,7.1,0x60666a)
+    box(a*1.48,0,.63,.29,6.7,6.85,0xffedbf)
+    for(const d of [-.94,.94])box(-sign*1.25,a*2+d,.53,.14,.1,.66,0x928f81)
+    for(let k=0;k<3;k++){
+     box(-sign*(1+k*.2),a*2,.17,2.4,.66,.73,0x925438)
+     box(-sign*.97,a*2,.1,2.4,.8+k*.16,.93+k*.16,0x925438)
+    }
+   }
+  }
   for(let side of [-1,1]){
    for(let j=0;j<4;j++)for(let i=0;i<3;i++){
     block(18.54*side,-2-j*3.9,.18,1.94,2+i*3.79,4.3+i*3.79,trim)
     block(18.66*side,-2-j*3.9,.09,1.68,2.12+i*3.79,4.18+i*3.79,glass)
    }
-   for(let i=0;i<5;i++){
+   if(!archive)for(let i=0;i<5;i++){
     const u=side*(5+i*5),v=56
     const offset=land(u,v,0)[1]-y
     loft([[offset+.08,.72,.72,u,v],[offset+1,1,1,u,v],[offset+1.14,.92,.92,u,v]],0xb3ae9e,8)
