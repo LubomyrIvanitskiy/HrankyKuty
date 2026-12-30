@@ -11947,7 +11947,7 @@ drillLadder.onclick=()=>{
 function stepOnFoot(){
  const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
  stepClock=now
- const f=stickForward+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
+ const f=(drilling&&hypot(stickForward,stickRight)<.05?followSpade():0)+stickForward+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
@@ -12429,9 +12429,10 @@ function drillAim(first){
   // The slope begins at the near edge of the hole, not under the feet: nobody digs the floor away from themselves.
   const p=[X-hx,d[1]>.75?Y:feetY+max(d[1]>0?.35:-9,T.drop(r)-d[1]*r),Z-hz]
   const field=caves?.field||noCaves
-  let t=T.ray(field,landAt,p,d,3.2+r)
+  let t=T.ray(field,landAt,p,d,3.2+r),sunk=0
   for(let low=.325;t===null&&!high&&!drill.fill&&low<.7;low+=.325){
    t=T.ray(field,landAt,[p[0],p[1]-low*r,p[2]],d,3.2+r)
+   sunk=low*r
    // A bank is higher than the feet: the edge of a pit is not one.
    if(t!==null&&landAt(p[0]+d[0]*(t+.4),p[2]+d[2]*(t+.4))<feetY+d[1]*(t-r)+.3)t=null
   }
@@ -12440,9 +12441,26 @@ function drillAim(first){
   // Earth is put back as a plug in front of the person.
   // Under a low roof the piece begins at the head, or a crust would stay between them.
   const k=drill.fill?min(t??99,r+1.7):max(steep?.3:r+.1,t-r+(first?.5:.18))
-  return {r:drill.fill?r*1.2:r,slope:abs(d[1])<.85?d[1]/hypot(d[0],d[2]):null,near:drill.fill&&k<r+.75,at:p.map((v,i)=>v+d[i]*k),mark:high&&!drill.fill?eye.map((v,i)=>v+look[i]*max(1.2,over-.05)):p.map((v,i)=>v+d[i]*max(1.6,drill.fill?k:t))}
+  return {r:drill.fill?r*1.2:r,slope:abs(d[1])<.85?d[1]/hypot(d[0],d[2]):null,near:drill.fill&&k<r+.75,at:p.map((v,i)=>v+d[i]*k),hit:t===null?null:steep?eye.map((v,i)=>v+look[i]*over):p.map((v,i)=>v+d[i]*t-(i===1?sunk:0)),face:t,mark:high&&!drill.fill?eye.map((v,i)=>v+look[i]*max(1.2,over-.05)):p.map((v,i)=>v+d[i]*max(1.6,drill.fill?k:t))}
  }
  return null
+}
+// The ring lies on the earth, and one touch takes a layer off all of it.
+const BITE=.5
+function biteAt(a){
+ if(!a.hit)return null
+ const T=VillageTunnel,f=caves?.field||noCaves,h=.35,g=[0,1,2].map(i=>{const p=[...a.hit],q=[...a.hit];p[i]+=h;q[i]-=h;return T.gap(f,landAt,...p)-T.gap(f,landAt,...q)}),n=hypot(...g)
+ if(!(n>.05))return null
+ const pitch=Math.round(Math.asin(clamp(g[1]/n,-1,1))*180/Math.PI),turn=hypot(g[0],g[2])/n>.05?Math.round(Math.atan2(g[0],g[2])*180/Math.PI):0
+ return {r:a.r,at:a.hit,e:T.frame(turn,pitch),turn,pitch}
+}
+const biteBox=q=>{const c=q.at.map((v,i)=>Math.round((v-q.e[2][i]*.05)*100)),w=Math.round(q.r*200);return [0,...c,w,w,Math.round(BITE*200)-10,q.turn,q.pitch,1]}
+// While the spade is held, the person walks right behind it, if there is a floor to walk on.
+function followSpade(){
+ const w=drilling
+ if(!w?.walk||climb||performance.now()-w.start<500)return 0
+ const x=X-hx+.8*sin(bearing),z=Z-hz+.8*cos(bearing),y=VillageTunnel.footing(caves?.field||noCaves,footAt,x,feetY,z,.65,2)
+ return y===null||feetY-y>.9?0:.62
 }
 // Levelling. The first touch chooses the plane: a floor, a wall, a slope or a ceiling. Then the spade goes over it
 // with the look, takes what sticks out and fills the hollows. A plane that is almost level, almost upright or
@@ -12516,7 +12534,7 @@ let drilling=null
 function startDrill(){
  if(drilling||!boring()||!strolling)return
  if(treeMode.draft)doneTree()
- drilling={last:0,lit:0,done:false,stroke:null,told:false}
+ drilling={start:performance.now(),last:0,lit:0,done:false,stroke:null,told:false}
  drillHold.classList.add('held');requestAnimationFrame(moveDrill)
 }
 function moveDrill(){
@@ -12528,6 +12546,7 @@ function moveDrill(){
  drilling.last=now
  const w=drilling,even=drill.mode==='even',a=even?(w.plane??=evenPlane())&&{r:1,at:[X-hx,feetY+1,Z-hz]}:drillAim(!w.done)
  if(even&&!a&&!w.told){w.told=true;houseTip('Рівняти можна в тунелі або в ямі.')}
+ w.walk=!even&&!drill.fill&&!!a&&!a.near&&a.face>2.1&&abs(sight(innerWidth/2,innerHeight*.45)[1])<.62
  if(!a||a.near){
   if(a&&!w.told&&(a.far||!w.done)){w.told=true;houseTip(a.far||'Стоїш заблизько. Відійди на крок.')}
   return
@@ -12547,7 +12566,11 @@ function moveDrill(){
  if(even){
   w.seen??=new Set();pieces=evenStep(w,d.bores)
   if(!pieces.length)return
+ }else if(!w.bitten&&!drill.fill&&(w.bitten=true)&&(w.bite=biteAt(a))){
+  const box=biteBox(w.bite);d.bores.push(box);pieces=T.parts(box)
  }else{
+ // A touch is one layer. Who holds goes on.
+ if(w.bite&&now-w.start<350)return
  // The slope is the slope of the look, also for somebody who walks right behind the spade.
  if(w.at&&!drill.fill&&a.slope!==null){
   const y=w.at[1]+a.slope*hypot(a.at[0]-w.at[0],a.at[2]-w.at[2])
@@ -12611,7 +12634,8 @@ function drawDrill(){
  if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
  ringKey=''
  if(!show)return
- const R=a.r*p.s*.82,path='M'+(p.x-R)+' '+p.y+'a'+R+' '+R+' 0 1 0 '+2*R+' 0a'+R+' '+R+' 0 1 0 '+-2*R+' 0'
+ const bite=!drilling&&!drill.fill&&biteAt(a),ring=bite?Array.from({length:32},(_,i)=>{const u=cos(i*Math.PI/16)*bite.r,v=sin(i*Math.PI/16)*bite.r;return onScreen(...bite.at.map((c,k)=>c+bite.e[0][k]*u+bite.e[1][k]*v+bite.e[2][k]*.05))}):[]
+ const R=a.r*p.s*.82,path=ring.length&&ring.every(Boolean)?'M'+ring.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z':'M'+(p.x-R)+' '+p.y+'a'+R+' '+R+' 0 1 0 '+2*R+' 0a'+R+' '+R+' 0 1 0 '+-2*R+' 0'
  for(const line of digRing.children)line.setAttribute('d',path)
 }
 
@@ -12769,7 +12793,11 @@ function panelParts(){
  if(works)ui('digHold').lastChild.textContent={dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:'Налити'}[brushTool]
  ui('soilKinds').hidden=!works||brushTool!=='skin'
  for(const b of ui('soilKinds').children)b.setAttribute('aria-checked',String(b.dataset.skin===skinKind))
- treeBar.hidden=!blank&&!treeMode.folded
+ // While the land is worked the button must not run away from the finger: the bar under it stays,
+ // and what a stroke adds comes in the row of the groups, above.
+ treePanel.classList.toggle('digging',works)
+ if(works&&!blank&&brushTool!=='water'&&!brushMore&&treeMode.fresh)ui('treeYears').hidden=true
+ treeBar.hidden=!blank&&!treeMode.folded&&!works
  // Undo belongs to the last saved change, not to the thing in hand.
  ui('treeUndo').hidden=!!d||!treeMode.undos?.length
 }
@@ -13648,9 +13676,8 @@ function treeFields(){
    if(brushMore&&['dig','heap'].includes(brushTool)){
     const c=document.createElement('button');c.type='button';c.id='brushSharp';c.textContent='Піраміда'
     c.onclick=()=>{brushSharp=!brushSharp;if(brushSharp&&!brushSize.slope)brushSize.slope=45;else if(!brushSharp)brushSize.slope=0;treeFields();prev=''}
-    box.append(c)
-   }
-   box.append(b)
+    const both=document.createElement('div');both.className='both';both.append(c,b);box.append(both)
+   }else box.append(b)
   }
  }
  for(const row of box.querySelectorAll('label')){

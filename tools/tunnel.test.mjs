@@ -36,6 +36,12 @@ for(let i=0;i<out.length;i+=12){const [a,,b,,c,,d,,e,,h]=out.slice(i,i+12);area+
 assert.ok(Math.abs(area-(200-Math.PI*9))<.6,'area '+area)
 const p=T.pack([stroke,shaft]);assert.ok(p.level===300&&p.width>30&&p.height>10);assert.equal(T.pack([[-150,0,0,0]]),null)
 assert.ok(T.ray(f,hill,[-20,301.08,0],[1,0,0],60)===null&&Math.abs(T.ray(f,hill,[-20,303,0],[1,0,0],60)-14)<.1)
+{
+ // One touch of the spade: a round layer of half a metre, as wide as the ring.
+ const bite=[0,0,-5,0,300,300,90,0,90,1],f=T.field([[bite]])
+ assert.ok(T.valid([bite])&&!T.valid([[...bite.slice(0,9),2]]))
+ assert.ok(f.at(1.3,-.05,0)<0&&f.at(1.7,-.05,0)>0&&f.at(1.2,-.05,1.2)>0&&f.at(0,-.4,0)<0&&f.at(0,-.65,0)>0)
+}
 console.log('Tunnel OK',n,stroke.length)
 // A room: flat floor, straight walls, sharp corners.
 {
