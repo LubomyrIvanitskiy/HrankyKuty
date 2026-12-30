@@ -1681,24 +1681,25 @@ float sunlight(){
 uniform vec4 vehiclePos,vehicleDir,torch;
 uniform vec3 torchOrigin;
 uniform vec4 torchRight;
-// A pair of local lights. Each row of three tiles holds +/- X, +/- Y, +/- Z.
-uniform vec4 hearth0,hearth1;
-uniform vec3 hearthPower;
+// Four local lights, two on each side of the torch. Each row of three tiles holds +/- X, +/- Y, +/- Z.
+uniform vec4 hearth0,hearth1,hearth2,hearth3,hearthPower;
+uniform float hearthCast;
 float hearthTap(vec2 uv,float z){
  vec2 rg=texture2D(parcelMap,uv).rg;
  return step(z,dot(rg,vec2(1.,1./255.)));
 }
 float fireVisibility(vec3 d,float slot,float incidence){
- if(hearthPower.z<.5)return 1.;
+ if(hearthCast<.5)return 1.;
  vec3 a=abs(d);
  float axis=max(a.x,max(a.y,a.z));
  vec2 tile,q;
  if(axis==a.x){tile=vec2(0.,step(0.,d.x));q=d.zy;}
  else if(axis==a.y){tile=vec2(1.,step(0.,d.y));q=d.xz;}
  else{tile=vec2(2.,step(0.,d.z));q=d.xy;}
- tile.y+=slot*2.;
- vec2 span=vec2(1280.,1024.);
+ tile.y+=mod(slot,2.)*2.;
+ vec2 span=vec2(2048.,1024.);
  vec2 center=tile*256.+128.;
+ if(slot>1.5)center.x+=1280.;
  vec2 p=center+q*(128./axis);
  float z=(axis-.022-axis*.009*(1.-incidence))/48.;
  float w=.8+min(2.5,axis*.34);
@@ -1708,7 +1709,7 @@ float fireVisibility(vec3 d,float slot,float incidence){
   sum+=hearthTap(pixel/span,z);
  }
  // Between earth walls the light bounces around and reaches behind corners as well.
- float bounce=mix(.055,.24,1.-cave);
+ float bounce=mix(.055,.17,1.-cave);
  return bounce+(1.-bounce)*sum/9.;
 }
 vec3 fireLight(vec4 source,float power,float slot,vec3 normal,vec3 albedo){
@@ -1726,6 +1727,13 @@ vec3 fireLight(vec4 source,float power,float slot,vec3 normal,vec3 albedo){
  float falloff=(1.-smoothstep(.52,1.,u))/(1.+54.*u*u);
  vec3 warmth=mix(vec3(1.,.53,.19),vec3(1.,.29,.075),smoothstep(.05,.7,u));
  return power*warmth*(.17+.83*sqrt(max(vec3(.0),albedo)))*falloff*(.38+.62*incidence)*visible;
+}
+vec3 fires(vec3 normal,vec3 albedo){
+ vec3 light=fireLight(hearth0,hearthPower.x,0.,normal,albedo);
+ if(hearthPower.y>0.)light+=fireLight(hearth1,hearthPower.y,1.,normal,albedo);
+ if(hearthPower.z>0.)light+=fireLight(hearth2,hearthPower.z,2.,normal,albedo);
+ if(hearthPower.w>0.)light+=fireLight(hearth3,hearthPower.w,3.,normal,albedo);
+ return light;
 }
 float sparkHash(vec2 p){
  vec3 v=fract(p.xyx*vec3(.1031,.1030,.0973));
@@ -1772,7 +1780,7 @@ float torchVisibility(vec3 delta,float incidence){
  float sum=0.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
   vec2 p=pixel+vec2(float(i),float(j))*1.15;
-  vec3 sampleDepth=texture2D(parcelMap,clamp(p,vec2(768.5,.5),vec2(1279.5,511.5))/vec2(1280.,1024.)).rgb;
+  vec3 sampleDepth=texture2D(parcelMap,clamp(p,vec2(768.5,.5),vec2(1279.5,511.5))/vec2(2048.,1024.)).rgb;
   float gap=depth-dot(sampleDepth.rg,vec2(1.,1./255.));
   // Nearby overlapping leaf cards transmit a little scattered light.
   if(cluster&&sampleDepth.b>.5)sum+=1.-smoothstep(0.,.016,gap);
@@ -1817,9 +1825,8 @@ void paint(){
    c*=1.-.77*cloudNight();
    if(torch.w>.5)c+=torchLight(color.rgb);
   }
-  if(hearthPower.x>0.&&c.r<.9){
-   c+=fireLight(hearth0,hearthPower.x,0.,vec3(0.,1.,0.),c);
-   if(hearthPower.y>0.)c+=fireLight(hearth1,hearthPower.y,1.,vec3(0.,1.,0.),c);
+  if(dot(hearthPower,vec4(1.))>0.&&c.r<.9){
+   c+=fires(vec3(0.,1.,0.),c);
   }
   gl_FragColor=vec4(c,1.);return;
  }
@@ -1996,14 +2003,13 @@ void paint(){
    *(1.-smoothstep(.7,2.5,abs(p.y-along*vehicleDir.y+.4)));
   c+=vec3(.48,.403,.245)*beam*vehicleDir.w;
  }
- if(sky<.5&&hearthPower.x>0.){
+ if(sky<.5&&dot(hearthPower,vec4(1.))>0.){
   vec3 normal=vec3(0.,1.,0.);
 #ifdef HAS_DERIVATIVES
   vec3 n=cross(dFdx(ray),dFdy(ray));
   normal=n*inversesqrt(max(1.e-20,dot(n,n)));
 #endif
-  vec3 light=fireLight(hearth0,hearthPower.x,0.,normal,gl_FragColor.rgb);
-  if(hearthPower.y>0.)light+=fireLight(hearth1,hearthPower.y,1.,normal,gl_FragColor.rgb);
+  vec3 light=fires(normal,gl_FragColor.rgb);
   // In a narrow passage every wall is close, the eye gets used to the glare.
   c+=light/(1.+light.r);
  }
@@ -2051,7 +2057,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -6350,6 +6356,8 @@ function* villageSteps(only=-1,source=false){
   })
   const cityBlock=fiveStoreyBlocks.has(index)||joined
   const form=village.forms?.[index]
+  // The panel blocks of Novyi Rozdil have flat bitumen roofs, grey from the air. A coloured roof there is a pitched one.
+  const tint=village.roofRGB[index],flatBlock=type===3&&!joined&&village.levels?.[index]>=5&&max(...tint)-min(...tint)<.2*max(...tint)
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
   const edit=source?null:houseEdit(index)
   const fix=!edit&&survey30[index+1]
@@ -7724,13 +7732,15 @@ function* villageSteps(only=-1,source=false){
    }
    const n=index===892&&i===5?2:type===2?0:min(18,floor(distance/3.5))
    smallFace=!!form&&type!==1&&type!==2&&!cityBlock
-   if(cityBlock){
+   if(cityBlock||flatBlock){
+    const near=smallFace
+    smallFace=false
     if(!joined&&(!edit?.shape||edit.shape==='auto'||edit.shape==='flat')){
      solid(a,b,.088,top-.11,top+.42,[.69,.68,.65])
      solid(a,b,.106,top+.42,top+.49,[.38,.40,.42])
     }
-    if(only<0)smallFace=true
-    for(let f=1;f<levels;f++){
+    smallFace=cityBlock?only<0:near
+    if(cityBlock)for(let f=1;f<levels;f++){
      const h=top-f*3.05
      face(at(0,.022),at(1,.022),h-.035,h+.035,[.56,.555,.535],l)
     }
@@ -7968,7 +7978,7 @@ function* villageSteps(only=-1,source=false){
     }
     continue
    }
-   const scale=edit?.shape==='flat'||(fiveStoreyBlocks.has(index)&&mode==='auto')?0:index===969?1:index===510?.83:index===968?.86:index===570?1:index===425?.51:index===184?.205:index===175?.45:index===932?.92:index===511&&!edit?.84/1.35:index===400?.73:min(type===2?.61:.62,(type===1?3.4:4.55)/max(.01,...nodes.map(t=>t[2])))
+   const scale=edit?.shape==='flat'||((fiveStoreyBlocks.has(index)||flatBlock)&&mode==='auto')?0:index===969?1:index===510?.83:index===968?.86:index===570?1:index===425?.51:index===184?.205:index===175?.45:index===932?.92:index===511&&!edit?.84/1.35:index===400?.73:min(type===2?.61:.62,(type===1?3.4:4.55)/max(.01,...nodes.map(t=>t[2])))
    if(index===295&&!edit&&fitted){
     const stack=mix(nodes[4],nodes[5],.53),h=top+.05+nodes[4][2]*scale
     post(stack,.24,h-.53,h+.85,[.44,.237,.159])
@@ -7995,6 +8005,21 @@ function* villageSteps(only=-1,source=false){
     solid([peak[0]-.2,peak[1]],[peak[0]+.2,peak[1]],.2,h-.74,h+.79,[.48,.31,.23])
     solid([peak[0]-.25,peak[1]],[peak[0]+.25,peak[1]],.245,h+.79,h+.9,grey)
     smallFace=false
+   }
+   if(flatBlock&&mode==='auto'){
+    // The housings over the stairs and the ventilation, in a row behind the longest wall.
+    smallFace=false
+    const side=k=>hypot(outline[(k+1)%outline.length][0]-outline[k][0],outline[(k+1)%outline.length][1]-outline[k][1])
+    const k=outline.reduce((b,_,j)=>side(j)>side(b)?j:b,0),L=side(k),a=outline[k],b=outline[(k+1)%outline.length],u=(b[0]-a[0])/L,w=(b[1]-a[1])/L
+    const turn=[[-w,u],[w,-u]].find(([p,q])=>withinRing(outline,(a[0]+b[0])/2+p*2,(a[1]+b[1])/2+q*2))||[0,0]
+    const n=max(1,Math.round(L/20))
+    for(let j=0;j<n;j++)for(const [shift,deep,long,half,high,c] of [[0,5.5,3.2,1.3,levels>5?2.5:2.1,walls.map(v=>v*.93)],[5,5.5,1.1,.35,.95,[.62,.61,.58]]]){
+     const t=(j+.5)*L/n+shift,at=d=>[a[0]+u*(t+d)+turn[0]*deep,a[1]+w*(t+d)+turn[1]*deep]
+     // Only where the whole housing stands on the roof.
+     if(![-1,1].every(d=>[-1,1].every(e=>{const p=at(d*(long/2+.6));return withinRing(outline,p[0]+e*turn[0]*(half+.6),p[1]+e*turn[1]*(half+.6))})))continue
+     solid(at(-long/2),at(long/2),half,top,top+high,c)
+     solid(at(-long/2-.12),at(long/2+.12),half+.12,top+high,top+high+.1,[.38,.40,.42])
+    }
    }
    roofSurface=true
    for(let j=0;j<tri.length;j+=3){
@@ -15334,7 +15359,7 @@ function localShadows(lights,beam,W,H){
  if(firesChanged||aimChanged){
   if(!fireAtlas){
    const unit=g.getParameter(g.ACTIVE_TEXTURE),old=g.getParameter(g.TEXTURE_BINDING_2D)
-   fireAtlas=engine.createRenderTargetTexture({width:1280,height:1024},{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:false,samplingMode:BAB.Constants.TEXTURE_NEAREST_SAMPLINGMODE})
+   fireAtlas=engine.createRenderTargetTexture({width:2048,height:1024},{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:false,samplingMode:BAB.Constants.TEXTURE_NEAREST_SAMPLINGMODE})
    g.activeTexture(unit);g.bindTexture(g.TEXTURE_2D,old)
   }
   engine.bindFramebuffer(fireAtlas)
@@ -15371,11 +15396,11 @@ function localShadows(lights,beam,W,H){
    }
   }
   if(firesChanged){
-   clearTiles(0,768,1024)
+   clearTiles(0,768,1024);clearTiles(1280,768,1024)
    depthFx.setFloat('radius',-1)
    for(const [slot,o] of lights.entries())for(let i=0;i<6;i++){
     const axis=i>>1,sign=i%2?1:-1
-    engine.setViewport(new BAB.Viewport(axis/5,(slot*2+i%2)/4,1/5,1/4),1280,1024)
+    engine.setViewport(new BAB.Viewport((axis+(slot>1?5:0))/8,(slot%2*2+i%2)/4,1/8,1/4),2048,1024)
     depthFx.setFloat3('sun',axis===0?sign:0,axis===1?sign:0,axis===2?sign:0)
     depthFx.setFloat3('rightAxis',axis===0?0:1,0,axis===0?1:0)
     depthFx.setFloat3('upAxis',0,axis===1?0:1,axis===1?1:0)
@@ -15385,7 +15410,7 @@ function localShadows(lights,beam,W,H){
   }
   if(aimChanged){
    clearTiles(768,512,512)
-   engine.setViewport(new BAB.Viewport(.6,0,.4,.5),1280,1024)
+   engine.setViewport(new BAB.Viewport(.375,0,.25,.5),2048,1024)
    depthFx.setFloat('radius',-beam.width)
    depthFx.setFloat3('viewSide',...beam.viewSide)
    depthFx.setFloat3('viewUp',...beam.viewUp)
@@ -15418,7 +15443,8 @@ function checkWatcherLight(beam,cast,W,H){
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,fireAtlas.texture._hardwareTexture.underlyingResource)
  }
 }
-let visibleFires=[]
+let visibleFires=[],glowTime=0
+const glow=new Map()
 function illuminate(now,W,H,day,beam){
  if(beam&&!epoch&&!scan3.enabled)prepareOwnTrees()
  visibleFires=[]
@@ -15435,19 +15461,24 @@ function illuminate(now,W,H,day,beam){
   }
   visibleFires.sort((a,b)=>a.dist-b.dist)
  }
- const lights=visibleFires.slice(0,2)
+ // Four fires light the walls. None of them starts or stops at once: the light follows the choice slowly,
+ // and it is already weak when another fire becomes nearer.
+ const next=visibleFires[4]?.dist??Infinity,dt=clamp((now-glowTime)/1000,0,.1);glowTime=now
+ const lights=visibleFires.filter((o,i)=>i<4).sort((a,b)=>a.id<b.id?-1:1),kept=new Set(lights.map(o=>o.id))
+ for(const id of glow.keys())if(!kept.has(id))glow.delete(id)
+ for(const o of lights){const was=glow.get(o.id)??0,aim=next===Infinity?1:smooth((next-o.dist)/(.3*next));glow.set(o.id,calmMotion.matches?aim:was+(aim-was)*(1-Math.exp(-dt*1.5)))}
  // Under the ground the walls end the beam, not the houses above.
- const cast=localShadows(lights,below?null:beam,W,H),power=[0,0]
+ const cast=localShadows(lights,below?null:beam,W,H),power=[0,0,0,0]
  if(!epoch)checkWatcherLight(beam,cast,W,H)
  if(cast&&beam&&!below)fx.setFloat4('torchRight',...beam.right,beam.width)
  else fx.setFloat4('torchRight',0,0,0,0)
  for(const [i,o] of lights.entries()){
   const [x,y,z]=o.pos,t=calmMotion.matches?0:now*.001+o.x
   const pulse=1+.072*sin(8.2*t)+.043*sin(14.7*t)+.024*sin(26.3*t)
-  power[i]=(.07+.93*o.start)*(climate.enabled?2.55-1.78*day*o.sky+.5*(1-o.sky):.8)*pulse*(1-smooth((o.dist-140)/40))
+  power[i]=(.07+.93*o.start)*(climate.enabled?(2.55-1.78*day)*o.sky+1.25*(1-o.sky):.8)*glow.get(o.id)*pulse*(1-smooth((o.dist-140)/40))
   fx.setFloat4('hearth'+i,x+hx-X,y-Y,z+hz-Z,o.reach)
  }
- fx.setFloat3('hearthPower',power[0],power[1],cast?1:0)
+ fx.setFloat4('hearthPower',...power);fx.setFloat('hearthCast',cast?1:0)
  return cast
 }
 function drawFlames(now,R,B){
