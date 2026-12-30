@@ -778,7 +778,15 @@ precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 // How much of the daylight reaches this place under the ground.
-uniform float underLight;uniform vec4 dive,goneOne,goneTwo,dryBed[12];uniform float dryBeds;
+uniform float underLight;uniform vec4 liveBox;
+// Soft lines on running water, like threads of foam.
+float knots(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float threads(vec2 p){
+ vec2 i=floor(mod(p,512.)),f=fract(p);f=f*f*(3.-2.*f);
+ float n=mix(mix(knots(i),knots(i+vec2(1.,0.)),f.x),mix(knots(i+vec2(0.,1.)),knots(i+1.),f.x),f.y);
+ n=1.-abs(2.*n-1.);return n*n*n;
+}
+uniform vec4 dive,goneOne,goneTwo,dryBed[12];uniform float dryBeds;
 float dryAt(vec2 p){float dry=0.;for(int i=0;i<12;i++){if(float(i)>=dryBeds)break;vec4 b=dryBed[i];if(all(greaterThan(p,b.xy))&&all(lessThan(p,b.zw)))dry=1.;}return dry;}
 float cave=1.;
 uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
@@ -1097,6 +1105,28 @@ if(finishKind<-.9){
    gl_FragColor=vec4(tint*(1.+closeMetal*(.14*panel+.12*grainVal-.43*seam)),1.);return;
   }
   if(objects>1.5&&color.a>2.5){
+   // Living water: a small map of it lies in the place of the parcels. rg: speed, b: root of the depth, a: foam.
+   vec2 livePlace=(ray.xz+district.xy-liveBox.xy)*liveBox.z;
+   vec2 liveRim=min(livePlace,1.-livePlace);
+   float living=color.r>.95&&liveBox.w>.5?clamp(min(liveRim.x,liveRim.y)*20.,0.,1.):0.;
+   vec4 stream=vec4(.5,.5,0.,0.);
+   float runs=0.,rippleB=0.,lines=0.;vec2 rippleA=vec2(0.);
+   if(living>0.){
+    // Four reads that make one smooth surface of the squares.
+    vec2 st=livePlace*liveBox.w-.5,at=floor(st),t=st-at;
+    vec2 w0=(1.-t)*(1.-t)*(1.-t)/6.,w1=(4.-6.*t*t+3.*t*t*t)/6.,w3=t*t*t/6.,w2=1.-w0-w1-w3;
+    vec2 g0=w0+w1,g1=w2+w3,h0=(at-.5+w1/g0)/liveBox.w,h1=(at+1.5+w3/g1)/liveBox.w;
+    stream=g0.y*(g0.x*texture2D(parcelMap,h0)+g1.x*texture2D(parcelMap,vec2(h1.x,h0.y)))+g1.y*(g0.x*texture2D(parcelMap,vec2(h0.x,h1.y))+g1.x*texture2D(parcelMap,h1));
+    vec2 go=(stream.rg-.50196)*12.;runs=length(go);
+    // The ripples go with the water: two of them in turn, each fades before it is stretched too far.
+    vec2 q=ray.xz+district.xy;
+    float c1=fract(clockTime*.55),c2=fract(clockTime*.55+.5),m=abs(2.*c1-1.);
+    vec2 q1=q-go*(c1-.5)*1.3,q2=q-go*(c2-.5)*1.3+vec2(3.7,1.9);
+    vec4 r1=texture2D(grain,q1/19.),r2=texture2D(grain,q2/19.),s1=texture2D(grain,q1/6.),s2=texture2D(grain,q2/6.);
+    rippleA=mix(r1.ab,r2.ab,m)-.5+.6*(mix(s1.ga,s2.ga,m)-.5);
+    rippleB=mix(s1.r*.6+r1.g*.4,s2.r*.6+r2.g*.4,m);
+    lines=mix(threads(q1/1.7)*.65+threads(q1/.62+7.)*.35,threads(q2/1.7)*.65+threads(q2/.62+7.)*.35,m)*(1.-smoothstep(60.,190.,length(ray)));
+   }
    // In a flood the pond that lies under the risen water is not seen.
    if(dive.w>1.5&&color.r<.95&&ray.y<dive.x-.02&&length(ray)<200.)discard;
    vec2 p=ray.xz+district.xy;
@@ -1106,6 +1136,7 @@ if(finishKind<-.9){
    if(color.r<.95&&(all(greaterThan(p,goneOne.xy))&&all(lessThan(p,goneOne.zw))||all(greaterThan(p,goneTwo.xy))&&all(lessThan(p,goneTwo.zw))))discard;
    vec2 wave=texture2D(grain,p/vec2(18.,9.)+clockTime*vec2(.004,.012)).ab-.5;
    wave+=.44*(texture2D(grain,p.yx/vec2(9.,24.)-clockTime*.006).ab-.5);
+   wave=mix(wave,wave*.35+rippleA*(.6+min(3.2,runs*2.2)),living);
    vec3 normal=normalize(vec3(wave.x*.105,1.,wave.y*.145));
    vec3 look=normalize(ray),ref=reflect(look,normal);
    float f=pow(1.-clamp(dot(-look,normal),0.,1.),3.);
@@ -1121,6 +1152,16 @@ if(finishKind<-.9){
    // On the empty slope a thin layer lets the ground through: b is half a metre more than the depth.
    float full=1.;
    if(color.r>.95&&color.b>.05){float deep=color.b-.5;if(deep<-.01)discard;full=mix(.5,.95,smoothstep(0.,.25,deep))*smoothstep(-.01,.015,deep);}
+   if(living>0.){
+    float deep=stream.b*stream.b*3.,edge=deep+(rippleB-.5)*.03;
+    float seen=smoothstep(.006,.05,edge)*mix(.42,.95,smoothstep(.02,.4,deep));
+    float white=clamp(stream.a*1.5-.9+rippleB*.5+lines*1.1,0.,1.)*smoothstep(.02,.2,stream.a);
+    water=mix(water,mix(water,vec3(.88,.92,.92),.85),white*living);
+    // Fine streaks show the way even where it is calm.
+    water+=living*vec3(.42,.5,.5)*lines*smoothstep(.04,1.4,runs);
+    full=mix(full,max(seen,white*.8*smoothstep(.006,.05,edge)),living);
+    if(full<.01)discard;
+   }
    gl_FragColor=vec4(water+shine*vec3(.73,.69,.58),full);return;
   }
   vec3 shade=color.rgb;
@@ -2078,7 +2119,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['gale','dryBed','dryBeds','goneOne','goneTwo','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['liveBox','gale','dryBed','dryBeds','goneOne','goneTwo','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -14973,10 +15014,11 @@ function stormFrame(now){
    q.asked=now
   }
  }
+ if(sand)liveWater(q,now)
  // The drawn water follows, a little in each frame.
  for(const start=performance.now();q.torn.size&&performance.now()-start<2.5;prev=''){
   const [part]=q.torn;q.torn.delete(part)
-  const old=q.skins.get(part),v=F.skin(q.levels,part,q.blocks,q.ground,q.tiny)
+  const old=q.skins.get(part),v=F.skin(q.levels,part,q.blocks,q.ground,q.tiny,sand)
   if(old)freeBuffer(old.b)
   if(!v.length){q.skins.delete(part);continue}
   const a=new Float32Array(v.length/3*7),mud=q.rained>1?2:1.45
@@ -15090,6 +15132,7 @@ function stormNews(q,m){
  q.busy=false;q.time=m.time;q.rained=m.rained;q.took=m.took
  if(m.parts.length)q.moved=performance.now()
  for(const [k,v] of m.blocks){if(q.fine.has(k)){q.blocks.set(k,v);tear(q,k)}}
+ if(sand&&m.blocks.length)liveNews(q,m.blocks)
  for(const [part,v] of m.parts){
   const i0=part%F.CW*F.CHUNK,j0=floor(part/F.CW)*F.CHUNK
   for(let j=0;j<F.CHUNK&&j0+j<F.H;j++)for(let i=0;i<F.CHUNK&&i0+i<F.W;i++){
@@ -15156,6 +15199,60 @@ function showStorm(){
  if(note.textContent!==text)note.textContent=text
  note.hidden=!text
 }
+// The map of the living water for the picture: speed, depth and foam in each small square of the slope. News come some
+// times in a second, and between them everything goes over smoothly.
+const LIVE=132,liveOf=k=>{const F=VillageFlood;return [k%F.W-Math.round(-F.X0/8)+16,floor(k/F.W)-Math.round(-F.Z0/8)+16]}
+let liveTex=null
+function liveNews(q,blocks){
+ const N=LIVE,l=q.live||={raw:new Float32Array(N*N*4),aim:new Float32Array(N*N*4),is:new Float32Array(N*N*4),out:new Uint8Array(N*N*4).map((_,i)=>i&2?0:128),foam:new Float32Array(N*N),at:0,moves:true,box:[N,N,0,0]}
+ let i0=N,j0=N,i1=0,j1=0
+ for(const [k,v] of blocks){
+  const [a,b]=liveOf(k),g=q.tiny.get(k)
+  if(!g||v.length<48||a<0||b<0||a>32||b>32)continue
+  i0=min(i0,a*4-1);j0=min(j0,b*4-1);i1=max(i1,a*4+5);j1=max(j1,b*4+5)
+  for(let s=0;s<16;s++){const i=((b*4+(s>>2))*N+a*4+(s&3))*4,h=v[s];l.raw[i]=v[16+s];l.raw[i+1]=v[32+s];l.raw[i+2]=h===h?max(0,h-g[s]):0;l.raw[i+3]=h===h?h:0}
+ }
+ // Each square takes a part of its neighbours, so the edge is a line and not a stair.
+ const {raw,aim}=l
+ i0=max(1,i0);j0=max(1,j0);i1=min(N-1,i1);j1=min(N-1,j1)
+ l.box=[min(l.box[0],i0),min(l.box[1],j0),max(l.box[2],i1),max(l.box[3],j1)]
+ for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){
+  const o=(j*N+i)*4;let x=0,z=0,d=0,w=0,steep=0
+  for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const e=o+(b*N+a)*4,t=(2-abs(a))*(2-abs(b)),h=raw[e+2];d+=h*t;if(h>0){x+=raw[e]*t;z+=raw[e+1]*t;w+=t;if(raw[o+2]>0)steep=max(steep,abs(raw[e+3]-raw[o+3])/hypot(a,b,.001)/2)}}
+  aim[o]=w?x/w:0;aim[o+1]=w?z/w:0;aim[o+2]=d/16
+  aim[o+3]=clamp((hypot(aim[o],aim[o+1])-1.3)/2.6)*.8+clamp((steep-.15)*1.2)
+ }
+ l.moves=true
+}
+function liveWater(q,now){
+ const l=q.live
+ if(!l)return
+ if(q.wet||l.moves)prev=''
+ const dt=min(.2,(now-l.at)/1000)
+ if(!l.moves||dt<.03)return
+ l.at=now
+ const {aim,is,out,foam}=l,N=LIVE,k=1-Math.exp(-dt/.3),stays=Math.exp(-dt/2.2);let most=0
+ const [i0,j0,i1,j1]=l.box
+ for(let j=j0;j<j1;j++)for(let i=j*N+i0;i<j*N+i1;i++)foam[i]=is[i*4+3]
+ for(let j=j0;j<j1;j++)for(let i=(j*N+i0)*4;i<(j*N+i1)*4;i+=4){
+  if(!aim[i+2]&&!is[i+2]&&!aim[i+3])continue
+  const d=aim[i+2]-is[i+2];if(abs(d)>most)most=abs(d)
+  is[i]+=(aim[i]-is[i])*k;is[i+1]+=(aim[i+1]-is[i+1])*k;is[i+2]=abs(d)<1e-4?aim[i+2]:is[i+2]+d*k;
+  // The foam goes with the water and melts.
+  const c=i>>2,a=clamp(c%N-is[i]*dt/2,0,N-1.01),b=clamp(floor(c/N)-is[i+1]*dt/2,0,N-1.01),u=floor(a),w=floor(b),s=a-u,t=b-w,o=w*N+u
+  const came=((foam[o]*(1-s)+foam[o+1]*s)*(1-t)+(foam[o+N]*(1-s)+foam[o+N+1]*s)*t)*stays
+  is[i+3]=is[i+2]>.004?max(came,is[i+3]+(aim[i+3]-is[i+3])*(aim[i+3]>is[i+3]?k:1)):0
+  out[i]=128+max(-127,min(127,is[i]*21.25));out[i+1]=128+max(-127,min(127,is[i+1]*21.25));out[i+2]=255*Math.sqrt(min(1,is[i+2]/3));out[i+3]=255*clamp(is[i+3])
+ }
+ if(most<.0005&&!q.wet)l.moves=false
+ g.activeTexture(g.TEXTURE0+5)
+ const fresh=!liveTex
+ if(fresh)liveTex=g.createTexture()
+ g.bindTexture(g.TEXTURE_2D,liveTex);g.pixelStorei(g.UNPACK_ALIGNMENT,4);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
+ g.texImage2D(g.TEXTURE_2D,0,g.RGBA,LIVE,LIVE,0,g.RGBA,g.UNSIGNED_BYTE,out)
+ if(fresh)for(const [a,b] of [[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,a,b)
+ g.bindTexture(g.TEXTURE_2D,parcelTex)
+}
 // Is the pond at a point not full any more? Then only the counted water is there.
 const runsOut=id=>{const i=storm?.low.length&&(groundNow?.key??'')===storm.earth?storm.rests.findIndex(o=>o.id===id):-1;return i>=0&&storm.low[i]}
 function floodOver(x,z){
@@ -15180,14 +15277,17 @@ function drawStorm(){
  for(const [i,name] of ['goneOne','goneTwo'].entries())fx.setFloat4(name,...(out[i]?.box||[0,0,0,0]))
  if(!storm||(groundNow?.key??'')!==storm.earth||!epoch!==!storm.year||!storm.skins.size&&!storm.tubes)return
  fx.setFloat('pastPass',0)
- if(sand){engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)}
+ if(sand){
+  engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
+  if(liveTex&&storm.live){const F=VillageFlood;g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex);fx.setFloat4('liveBox',F.X0+(Math.round(-F.X0/8)-16)*8-4,F.Z0+(Math.round(-F.Z0/8)-16)*8-4,1/(LIVE*2),LIVE)}
+ }
  const [a,,c]=cardLens?.F||[0,0,0]
  for(const o of storm.skins.values()){
   // What lies behind the back is not drawn, unless one looks down.
   if((o.x+hx-X)*a+(o.z+hz-Z)*c<-110-abs(Y-300))continue
   bind(o.b);triangles(0,o.n)
  }
- if(sand){engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true)}
+ if(sand){engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);fx.setFloat4('liveBox',0,0,0,0);g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)}
  if(storm.tubes){bind(storm.tubes.b);triangles(0,storm.tubes.n)}
  fx.setFloat('pastPass',epoch?1:0)
 }

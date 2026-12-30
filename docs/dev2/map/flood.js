@@ -89,7 +89,7 @@ globalThis.VillageFlood=(()=>{
   // at the mouths, thin as it is, stands in it, and runs out where a mouth is lower than its level.
   const mouth=([x,z],floor)=>[...new Set([-3,-1,1,3].flatMap(b=>[-3,-1,1,3].map(a=>at(x+a,z+b))))].filter(q=>q>=0&&g[q]<floor+.6)
   const tanks=pipes.filter(p=>p.room)
-  for(const t of tanks){t.has=0;t.level=t.base;for(const o of t.doors){o.near=mouth(o.at,o.sill);o.wide=o.near.reduce((s,k)=>s+area(k),0);o.flow=0}}
+  for(const t of tanks){t.has=0;t.level=t.base;for(const o of t.doors){o.near=mouth(o.at,o.sill);o.wide=o.near.reduce((s,k)=>s+area(k),0);o.flow=0;o.way||=[0,0]}}
   function settle(t){
    let q=0;while(q<t.room.length-1&&t.room[q]<t.has)q++
    const under=q?t.room[q-1]:0
@@ -103,7 +103,11 @@ globalThis.VillageFlood=(()=>{
     if(over<=.01||!o.wide)continue
     const v=o.area*min(1,over/1.5)*.6*sqrt(2*G*over)*dt
     if(h>t.level){const f=min(v,have*.4,t.room.at(-1)-t.has);if(f<=0)continue;for(const k of o.near)d[k]-=f*d[k]/have;t.has+=f;o.flow=f/dt}
-    else{const f=min(v,over*o.wide*.2,t.has*.2);for(const k of o.near)d[k]+=f/o.wide;t.has-=f;o.flow=-f/dt}
+    else{const f=min(v,over*o.wide*.2,t.has*.2);for(const k of o.near)d[k]+=f/o.wide;t.has-=f;o.flow=-f/dt
+     // It leaves the mouth with its speed, the way the tunnel looks.
+     const s=min(6,f/dt/max(.2,o.area*min(1,over/1.5)))
+     for(const k of o.near)if(k>=n){const x=2*d[k]*s*o.way[0],z=2*d[k]*s*o.way[1];if(abs(x)>abs(fx[k]))fx[k]=x;if(abs(z)>abs(fz[k]))fz[k]=z}
+    }
     settle(t)
    }
   }
@@ -199,24 +203,67 @@ globalThis.VillageFlood=(()=>{
    }
   }
   const sum=new Float32Array(m),out=new Float32Array(m)
-  function fineStep(dt){
+  // Living water keeps its run: what comes fast out of a narrow place goes on as a jet. ux, uz: speed over the right and
+  // the lower edge of a small square. The speed that the water brings along is taken from where it comes.
+  const live=!!soak,ux=live?new Float32Array(m):null,uz=live?new Float32Array(m):null,FULL=3
+  const left=live?new Int32Array(m-n).fill(-1):null,over=live?new Int32Array(m-n).fill(-1):null
+  if(live)for(let k=n;k<m;k++){const r=R[k-n],b=B[k-n];if(r>=0)left[r-n]=k;if(b>=0)over[b-n]=k}
+  let swift=0
+  // side: the flow over this edge, u: its speed. back, next: the squares before and after along it. cross: the other flow,
+  // up, down: the edges beside this one.
+  // The rub of the ground by the depth, in steps of 2 mm.
+  const rub=live?Float32Array.from({length:FULL*500+2},(_,i)=>{const e=max(.02,i/500);return G*ROUGH/(e*e*cbrt(e))}):null
+  function rush(f,u,k,q,back,next,cross,c1,c2,up,down,dt){
+   const x=d[k],y=d[q]
+   if(x<=.001&&y<=.001){u[k]=0;return 0}
+   const i=g[k],j=g[q],h=i+x,p=j+y;let deep=(h>p?h:p)-(i>j?i:j)
+   if(deep<=.001){u[k]=0;return 0}
+   if(deep>FULL)deep=FULL
+   const v=f[k]/2,e=deep>.02?deep:.02,b=back>=0?(f[back]+f[k])/4:v/2,a=next?(f[k]+f[q])/4:v/2
+   // How much comes over from each side, and with what speed.
+   const w1=((c1>=0?cross[c1]:0)+(c2>=0?cross[c2]:0))/4,w2=(cross[k]+cross[q])/4
+   let sum=0,with_=0
+   if(b>0){sum+=b;with_+=b*(back>=0?u[back]:0)}
+   if(a<0){sum-=a;with_-=a*(next?u[q]:0)}
+   if(w1>0){sum+=w1;with_+=w1*(up>=0?u[up]:0)}
+   if(w2<0){sum-=w2;with_-=w2*(down>=0?u[down]:0)}
+   const s=dt/(2*e),r=(v+G*deep*dt*(h-p)/2+s*with_*deep)/(1+s*sum+dt*rub[deep*500|0]*(v<0?-v:v))
+   // No faster than a fall of some metres gives.
+   const most=deep*9,o=r>most?most:r<-most?-most:r
+   u[k]=o/deep;const z=u[k],fast=(z<0?-z:z)+sqrt(G*deep);if(fast>swift)swift=fast
+   return o*2
+  }
+  const nx=live?new Float32Array(m):null,nz=live?new Float32Array(m):null
+  function living(dt){
    for(let q=0;q<many;q++){
+    const k=small[q],i=k-n,r=R[i],b=B[i],l=left[i],o=over[i]
+    nx[k]=r>=0&&on[r]?rush(fx,ux,k,r,l,R[r-n]>=0,fz,o,over[r-n],o,b,dt):0
+    nz[k]=b>=0&&on[b]?rush(fz,uz,k,b,o,B[b-n]>=0,fx,l,left[b-n],l,r,dt):0
+   }
+   for(let q=0;q<many;q++){const k=small[q];fx[k]=nx[k];fz[k]=nz[k]}
+  }
+  function fineStep(dt){
+   if(live)living(dt)
+   else for(let q=0;q<many;q++){
     const k=small[q],r=R[k-n],b=B[k-n]
     fx[k]=r>=0&&on[r]?push(fx[k]/2,k,r,2,dt)*2:0
     fz[k]=b>=0&&on[b]?push(fz[k]/2,k,b,2,dt)*2:0
    }
    for(let q=0;q<jf.length;q++){const [a,b]=joints[q];jf[q]=on[a]&&on[b]?push(jf[q]/2,a,b,5,dt)*2:0}
-   const give=(k,f)=>{if(f>0)out[k]+=f}
-   for(let q=0;q<many;q++){const k=small[q],r=R[k-n],b=B[k-n];give(k,fx[k]);give(k,fz[k]);if(r>=0)give(r,-fx[k]);if(b>=0)give(b,-fz[k])}
-   for(let q=0;q<jf.length;q++){give(joints[q][0],jf[q]);give(joints[q][1],-jf[q])}
-   // No square gives more than it has.
-   const part=k=>{const have=d[k]*area(k)/dt;return out[k]>have?have/out[k]:1}
    for(let q=0;q<many;q++){
-    const k=small[q],r=R[k-n],b=B[k-n]
-    if(fx[k])fx[k]*=part(fx[k]>0?k:r);if(fz[k])fz[k]*=part(fz[k]>0?k:b)
+    const k=small[q],x=fx[k],z=fz[k]
+    if(x>0)out[k]+=x;else if(x<0)out[R[k-n]]-=x
+    if(z>0)out[k]+=z;else if(z<0)out[B[k-n]]-=z
+   }
+   for(let q=0;q<jf.length;q++){const f=jf[q];if(f>0)out[joints[q][0]]+=f;else if(f<0)out[joints[q][1]]-=f}
+   // No square gives more than it has.
+   const part=k=>{const have=d[k]*(k<n?D*D:4)/dt;return out[k]>have?have/out[k]:1}
+   for(let q=0;q<many;q++){
+    const k=small[q],x=fx[k],z=fz[k]
+    if(x)fx[k]=x*part(x>0?k:R[k-n]);if(z)fz[k]=z*part(z>0?k:B[k-n])
    }
    for(let q=0;q<jf.length;q++)if(jf[q])jf[q]*=part(joints[q][jf[q]>0?0:1])
-   for(let q=0;q<many;q++){const k=small[q],r=R[k-n],b=B[k-n];sum[k]-=fx[k]+fz[k];if(r>=0)sum[r]+=fx[k];if(b>=0)sum[b]+=fz[k]}
+   for(let q=0;q<many;q++){const k=small[q],x=fx[k],z=fz[k];if(x){sum[k]-=x;sum[R[k-n]]+=x}if(z){sum[k]-=z;sum[B[k-n]]+=z}}
    for(let q=0;q<jf.length;q++){const [a,b]=joints[q];sum[a]-=jf[q];sum[b]+=jf[q];out[a]=out[b]=0}
    for(let q=0;q<many;q++){const k=small[q];d[k]=max(0,d[k]+sum[k]*dt/4);sum[k]=out[k]=0}
    for(let q=0;q<jf.length;q++){const b=joints[q][1];if(sum[b]){d[b]=max(0,d[b]+sum[b]*dt/(D*D));sum[b]=0}}
@@ -256,7 +303,11 @@ globalThis.VillageFlood=(()=>{
    for(const [k,flow] of tap)d[k]+=flow*DT/area(k)
    // Beside the small squares the big ones go in half steps, or a pond would begin to shake.
    if(!many&&!tubes.length&&!tanks.length)broad(DT)
-   else for(let q=0;q<SUB;q++){if(q%(SUB/2)===0)broad(DT/2);if(many)fineStep(DT/SUB);for(const p of tubes)pipe(p,DT/SUB);for(const t of tanks)tank(t,DT/SUB)}
+   else{
+    // As many small steps as the fastest water needs: two for a thin sheet, more for a deep or a rushing one.
+    const steps=live?2*min(5,max(1,ceil(swift*.42*DT))):SUB;swift=0
+    for(let q=0;q<steps;q++){if(q%(steps/2)===0)broad(DT/2);if(many)fineStep(DT/steps);for(const p of tubes)pipe(p,DT/steps);for(const t of tanks)tank(t,DT/steps)}
+   }
    for(const k of drain)d[k]=id[k]<0?0:min(d[k],max(0,levels[id[k]]-g[k]))
    for(const k of kept)d[k]=max(d[k],levels[id[k]]-g[k])
   }
@@ -266,6 +317,12 @@ globalThis.VillageFlood=(()=>{
   }
   // What has changed since the last time: parts of the land [number, levels], small squares [their big one, 16 levels],
   // the ponds that are not full any more, the tunnels that run.
+  // The speed of the water in a small square: along x and z.
+  const slow=live?new Float32Array((m-n)*2):null
+  function speed(k){
+   const l=left[k-n],o=over[k-n],e=max(d[k],.03)
+   return [((l>=0?fx[l]:0)+fx[k])/4/e,((o>=0?fz[o]:0)+fz[k])/4/e].map(v=>max(-6,min(6,v)))
+  }
   function news(){
    deepest.forEach((k,o)=>{if(k>=0&&!edge.has(o)){const l=g[k]+d[k];low[o]=low[o]?l<levels[o]-.015:l<levels[o]-.05}})
    const parts=new Set(),blocks=new Set(),out=[],little=[]
@@ -273,10 +330,11 @@ globalThis.VillageFlood=(()=>{
    for(const k of gone.splice(0))mark(k)
    const compare=k=>{const a=seen(k),b=sent[k];if(wetness(a)!==wetness(b)||abs(a-b)>.012)mark(k)}
    for(let q=0;q<size;q++)compare(list[q])
-   for(let q=0;q<many;q++)compare(small[q])
+   for(let q=0;q<many;q++){const k=small[q];compare(k);if(live&&d[k]>thin){const [x,z]=speed(k),i=(k-n)*2;if(abs(x-slow[i])+abs(z-slow[i+1])>.2+.15*(abs(x)+abs(z)))mark(k)}}
    for(const b of blocks){
-    const v=new Float32Array(16);let l=0,c=0
+    const v=new Float32Array(live?48:16);let l=0,c=0
     for(let q=0;q<16;q++){const k=n+b*16+q;v[q]=sent[k]=on[k]?seen(k):NaN;if(wetness(v[q])){l+=v[q];c++}}
+    if(live)for(let q=0;q<16;q++){const k=n+b*16+q,[x,z]=on[k]&&d[k]>thin?speed(k):[0,0];v[16+q]=slow[k*2-n*2]=x;v[32+q]=slow[k*2-n*2+1]=z}
     sent[fine[b]]=c?l/c:NaN;little.push([fine[b],v])
    }
    for(const p of parts){
@@ -319,14 +377,15 @@ globalThis.VillageFlood=(()=>{
  }
  // Small squares in one row over all the land: a, b count them.
  const raw=(levels,blocks,a,b)=>{const i=a>>2,j=b>>2,v=blocks.get(j*W+i);return v?v[(b&3)*4+(a&3)]:wetAt(levels,i,j)}
- function knot(levels,blocks,a,b,ground,tiny){
+ // soft: the front of the water lies on the ground before it, where the picture lets it fade.
+ function knot(levels,blocks,a,b,ground,tiny,soft){
   const v=raw(levels,blocks,a,b)
   if(wetness(v))return v
   let sum=0,c=0
   for(let q=-1;q<2;q++)for(let p=-1;p<2;p++){const o=raw(levels,blocks,a+p,b+q);if(wetness(o)){sum+=o;c++}}
   if(!c)return NaN
   const k=(b>>2)*W+(a>>2),g=tiny?.get(k)
-  return min(sum/c,g?g[(b&3)*4+(a&3)]-.04:ground?ground[k]-.06:1e9)
+  return min(sum/c,g?g[(b&3)*4+(a&3)]+(soft?.03:-.04):ground?ground[k]-.06:1e9)
  }
  const flat=(levels,x,z,ground)=>{
   const u=(x-X0)/D,w=(z-Z0)/D,i=min(W-2,max(0,floor(u))),j=min(H-2,max(0,floor(w))),s=u-i,t=w-j
@@ -334,24 +393,35 @@ globalThis.VillageFlood=(()=>{
   return mix(mix(node(levels,i,j,ground),node(levels,i+1,j,ground),s),mix(node(levels,i,j+1,ground),node(levels,i+1,j+1,ground),s),t)
  }
  // The level and whether it is wet right here, at a point of the net of small squares.
- function spot(levels,blocks,x,z,ground,tiny){
+ function spot(levels,blocks,x,z,ground,tiny,soft){
   const i=round((x-X0)/D),j=round((z-Z0)/D)
   if(!blocks.has(j*W+i))return [flat(levels,x,z,ground),wetness(wetAt(levels,i,j))]
   const u=(x-X0+3)/2,w=(z-Z0+3)/2;let sum=0,c=0,wet=false
-  for(const b of w%1?[floor(w),ceil(w)]:[w])for(const a of u%1?[floor(u),ceil(u)]:[u]){const v=knot(levels,blocks,a,b,ground,tiny);if(wetness(v)){sum+=v;c++}wet||=wetness(raw(levels,blocks,a,b))}
+  for(const b of w%1?[floor(w),ceil(w)]:[w])for(const a of u%1?[floor(u),ceil(u)]:[u]){const v=knot(levels,blocks,a,b,ground,tiny,soft);if(wetness(v)){sum+=v;c++}wet||=soft&&wetness(v)||wetness(raw(levels,blocks,a,b))}
   return [c?sum/c:NaN,wet]
  }
  const CUTS=[0,1,3,5,7,8]
  const fineBy=(blocks,k)=>blocks.size&&(blocks.has(k)||blocks.has(k+1)||blocks.has(k+W)||blocks.has(k+W+1))
+ // The speed of the water at a point, from the small squares around it: [along x, along z], or null where they are big.
+ function flow(blocks,x,z){
+  if(!blocks.has(round((z-Z0)/D)*W+round((x-X0)/D)))return null
+  const u=(x-X0+3)/2,w=(z-Z0+3)/2,i=floor(u),j=floor(w);let a=0,b=0,c=0
+  for(let q=0;q<4;q++){
+   const p=i+(q&1),r=j+(q>>1),v=blocks.get((r>>2)*W+(p>>2)),s=(r&3)*4+(p&3)
+   if(!v||v.length<48||!wetness(v[s]))continue
+   const t=(q&1?u-i:1-u+i)*(q>>1?w-j:1-w+j)+.001;a+=v[16+s]*t;b+=v[32+s]*t;c+=t
+  }
+  return c?[a/c,b/c]:[0,0]
+ }
  // Triangles of one part: x, level, z.
- function skin(levels,part,blocks=new Map(),ground,tiny){
+ function skin(levels,part,blocks=new Map(),ground,tiny,soft=false){
   const v=[],i0=part%CW*CHUNK,j0=floor(part/CW)*CHUNK
   for(let j=j0;j<j0+CHUNK&&j<H-1;j++)for(let i=i0;i<i0+CHUNK&&i<W-1;i++){
    const k=j*W+i,o=levels[k],q=levels[k+1],r=levels[k+W],t=levels[k+W+1]
    if(o!==o&&q!==q&&r!==r&&t!==t)continue
    const x=X0+i*D,z=Z0+j*D
    if(fineBy(blocks,k)){
-    const net=CUTS.map(b=>CUTS.map(a=>spot(levels,blocks,x+a,z+b,ground,tiny)))
+    const net=CUTS.map(b=>CUTS.map(a=>spot(levels,blocks,x+a,z+b,ground,tiny,soft)))
     for(let b=0;b<5;b++)for(let a=0;a<5;a++){
      const s=[net[b][a],net[b][a+1],net[b+1][a],net[b+1][a+1]]
      if(!s.some(e=>e[1])||s.some(e=>!wetness(e[0])))continue
@@ -383,7 +453,7 @@ globalThis.VillageFlood=(()=>{
  }
  // The rain by its strength of 0–100, in millimetres in an hour: from a drizzle to a downpour that happens once in years.
  const rain=power=>.6*Math.exp(.049*power)
- return {make,skin,level,rain,WEAK,X0,Z0,D,W,H,CHUNK,CW,CH,DT}
+ return {make,skin,flow,level,rain,WEAK,X0,Z0,D,W,H,CHUNK,CW,CH,DT}
 })()
 if(typeof importScripts==='function'){
  let water=null
