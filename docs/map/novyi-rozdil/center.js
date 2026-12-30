@@ -96,12 +96,12 @@ function mall({panel,block},l,main,front){
  // НОВИЙ in raised white strokes.
  const white=0xfff7eb
  for(let i=0;i<5;i++){
-  const a=m-4.12+i*1.74,b=a+1.28
+  const a=m-4.12+(4-i)*1.74,b=a+1.28
   panel(a,a+.23,5.22,7.01,.77,white)
   panel(b-.23,b,5.22,7.01,.77,white)
   if(i===0||i===2)panel(a,b,6,6.23,.78,white)
   if(i===1||i===2)for(const y of [5.22,6.78])panel(a,b,y,y+.23,.78,white)
-  if(i>=3)for(let j=0;j<13;j++)panel(a+j*.08,a+j*.08+.32,5.22+j*.12,5.54+j*.12,.78,white)
+  if(i>=3)for(let j=0;j<13;j++)panel(b-j*.08-.32,b-j*.08,5.22+j*.12,5.54+j*.12,.78,white)
   if(i===4)panel(a+.29,b-.29,7.2,7.38,.78,white)
  }
 }

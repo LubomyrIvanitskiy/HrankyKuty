@@ -19,19 +19,23 @@ button[aria-pressed=true],header a{background:#165e50;color:#fff}header a{paddin
 <footer><span>Схематична проєкція без рельєфу. Фасади умовні.</span><span>OpenFreeMap · © OpenMapTiles · <a href="https://openstreetmap.org/copyright">© OpenStreetMap contributors</a></span></footer>
 <script type="module">
 import {grid,download} from './data.js?v=2'
-import {mesh} from './mesh.js?v=civic1'
-import {identify} from './landmarks.js'
-const views={"palace":["Молодість",-2123,125,0.54,51,17,7],"shevchenko":["Тарас Шевченко",-1400,-221,1.31,19,6,3.8],"halychyna":["Стадіон «Галичина»",-2809,209,0.72,136,110,0],"mall":["ТЦ «Новий»",-1596,-284,2.45,65,24,4],"wall":["Китайська стіна",-1276,-290,-0.32,162,78,16],"freedom":["Борцям за волю України",-1806,-78,0,26,9,4],"church1":["Різдва Пресвятої Богородиці",-1484,357,0.25,99,42,16],"church2":["Святого Миколая",-2304,-255,1.88,63,31,11],"school1":["Ліцей ім. Володимира Труша",-2574,373,-0.86,83,44,6],"school2":["Школа №2",-2187,295,-1,98,49,6],"school3":["Школа №3",-1895,-321,0.39,110,58,6],"school4":["Школа №4",-1300,-498,0.84,104,49,6],"school5":["Школа №5",-912,-178,0.39,83,43,6],"hospital":["Міська лікарня",-1676,-482,-1.17,102,54,7],"clinic":["Поліклініка",-1618,-435,1.94,70,39,6],"oval":["Стадіон біля школи №3",-1980,-221,0.17,100,75,0],"east":["Стадіон біля школи №5",-880,-98,0.25,128,86,0],"north":["Спортивне поле на півночі",-2553,607,0.47,85,64,0]}
+import {mesh} from './mesh.js?v=civic2'
+import {identify} from './landmarks.js?v=2'
+const views={district:['Панорама центру',-2147,94,0,790,900,0],"palace":["Молодість",-2123,125,0.54,51,17,7],"shevchenko":["Тарас Шевченко",-1400,-221,1.31,19,6,3.8],"halychyna":["Стадіон «Галичина»",-2809,209,0.72,136,110,0],"mall":["ТЦ «Новий»",-1596,-284,2.45,65,24,4],"wall":["Китайська стіна",-1276,-290,-0.32,162,78,16],"freedom":["Борцям за волю України",-1806,-78,0,26,9,6],"church1":["Різдва Пресвятої Богородиці",-1484,357,0.25,99,42,16],"church2":["Святого Миколая",-2304,-255,1.88,63,31,11],"school1":["Ліцей ім. Володимира Труша",-2574,373,-0.86,83,44,6],"school2":["Школа №2",-2187,295,-1,98,49,6],"school3":["Школа №3",-1895,-321,0.39,110,58,6],"school4":["Школа №4",-1300,-498,0.84,104,49,6],"school5":["Школа №5",-912,-178,0.39,83,43,6],"hospital":["Міська лікарня",-1676,-482,-1.17,102,54,7],"clinic":["Поліклініка",-1618,-435,1.94,70,39,6],"oval":["Стадіон біля школи №3",-1980,-221,0.17,100,75,0],"east":["Стадіон біля школи №5",-880,-98,0.25,128,86,0],"north":["Спортивне поле на півночі",-2553,607,0.47,85,64,0]}
 const cfg=await (await fetch('city.json')).json(),cells=grid(cfg.bounds)
 const out=document.querySelector('output'),ctx=document.querySelector('canvas').getContext('2d')
-const models={},failed=[]
+const models={},failed=[],urban=[]
 let done=0
 async function work(){
  while(cells.length){
   const c=cells.shift()
   try{
    const data=cfg.local.includes(c.key)?await (await fetch(c.key+'.json')).json():await download(c,AbortSignal.timeout(20000))
-   for(const row of identify(data,c))if(row[5]){
+   for(const row of identify(data,c)){
+    if(!row[5]){
+     if(row[0]!=='skip'&&row[4].some(([x,z])=>Math.abs(x+2147)<850&&Math.abs(z-94)<820))urban.push(row)
+     continue
+    }
     const v=mesh([row],()=>0,false)
     if(!v.length||!v.every(Number.isFinite))throw Error(row[5])
     ;(models[row[5]]??=[]).push(v)
@@ -49,13 +53,14 @@ for(const [id,[label]] of Object.entries(views)){
 function show(){
  const id=Object.hasOwn(views,location.hash.slice(1))?location.hash.slice(1):'palace'
  const [label,x,z,a,r,h,y]=views[id]
+ if(id==='district'&&!models.district)models.district=[...Object.values(models).flat(),mesh(urban,()=>0,false)]
  for(const b of nav.children)b.setAttribute('aria-pressed',b.id==='view-'+id)
- document.querySelector('header a').href='../#nr-'+id
- const missing=Object.keys(views).filter(k=>!models[k])
- out.textContent=label+' · Змодельовано '+Object.keys(models).length+' з '+Object.keys(views).length+(missing.length?' · Без даних — '+missing.join(', '):'')+' '+failed.join(', ')
+ document.querySelector('header a').href=id==='district'?'../#novyi-rozdil':'../#nr-'+id
+ const missing=Object.keys(views).filter(k=>k!=='district'&&!models[k])
+ out.textContent=label+' · Змодельовано '+(18-missing.length)+' з 18'+(missing.length?' · Без даних — '+missing.join(', '):'')+' '+failed.join(', ')
  const buffer=ctx.createImageData(1500,960),pixels=new Uint32Array(buffer.data.buffer),depth=new Float32Array(pixels.length).fill(-Infinity)
  pixels.fill(0xffdfebe5)
- const t=Math.atan2(h-y,r),c=Math.cos(a),s=Math.sin(a),st=Math.sin(t),ct=Math.cos(t),scale=1130/Math.hypot(h,r)
+ const t=Math.atan2(h-y,r),c=Math.cos(a),s=Math.sin(a),st=Math.sin(t),ct=Math.cos(t),scale=(id==='freedom'?830:1130)/Math.hypot(h,r)
  for(const v of models[id]||[]){
   const project=i=>{
    const u=v[i]-x,b=v[i+1]-y,w=v[i+2]-z,q=u*s+w*c

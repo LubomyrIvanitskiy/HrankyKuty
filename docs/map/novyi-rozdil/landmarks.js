@@ -2,7 +2,7 @@
 // cross the cut of the district, so their complete footprints are kept here.
 import {school} from './schools.js'
 import {church} from './churches.js'
-import {center} from './center.js'
+import {center} from './center.js?v=2'
 const footprints={
  school5:[[-925.7, -136.1], [-947.8, -191.4], [-951.9, -195.9], [-950.5, -196.4], [-942.7, -196.9], [-944.9, -202.9], [-940.6, -206.6], [-924.4, -212.8], [-923.2, -212.8], [-921.3, -214.5], [-915.7, -216.7], [-912.8, -216.8], [-909.5, -218.1], [-906.8, -215.1], [-904.7, -215.2], [-903.5, -213.9], [-901.1, -215.9], [-901, -214.6], [-895.4, -214.9], [-872.9, -158.6], [-877.3, -154.7], [-879.6, -153.9], [-879.4, -150.6], [-881.7, -150.5], [-886.4, -146.4], [-914, -135.9], [-915.7, -139.9]],
  wall:[[-1324,-300],[-1280,-289],[-1242,-270],[-1220,-259],[-1199,-242],[-1192,-250],[-1213,-267],[-1236,-280],[-1278,-299],[-1323,-310],[-1353,-314],[-1353,-316],[-1359,-317],[-1360,-301],[-1355,-300],[-1354,-304]]
@@ -176,7 +176,13 @@ export function field(id,ground,quad,tri){
  if(stadium||id==='oval'||id==='north'){
   const half=stadium?42:d-w,r=w+(stadium?4:-.5)
   circle(r,stadium?5:2,0x996852,half,.015)
-  for(let i=0;i<=(stadium?4:2);i++)circle(r+i*(stadium?1.22:.95),.085,0xe9cfaf,half,.04)
+  for(let i=0;i<=(stadium?4:2);i++)circle(r+i*(stadium?1.22:.95),.17,0xe9cfaf,half,.04)
+ }
+ if(stadium){
+  for(let j=-77;j<77;j+=2){
+   const span=Math.sqrt(36*36-Math.max(0,Math.abs(j+1)-42)**2)
+   strip(-span,j,span,j+2,0x728f52,-.04)
+  }
  }
  for(let j=0;j<12;j++)strip(-w,d*(j/6-1),w,d*((j+1)/6-1),j%2?0x57834a:0x507d43,0)
  rect(-w,-d,w,d);strip(-w,-.09,w,.09);circle(Math.min(w*.28,9.15),.17,white)
