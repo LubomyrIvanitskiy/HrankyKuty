@@ -176,7 +176,13 @@ export function field(id,ground,quad,tri){
  if(stadium||id==='oval'||id==='north'){
   const half=stadium?42:d-w,r=w+(stadium?4:-.5)
   circle(r,stadium?5:2,0x996852,half,.015)
-  for(let i=0;i<=(stadium?4:2);i++)circle(r+i*(stadium?1.22:.95),.085,0xe9cfaf,half,.04)
+  for(let i=0;i<=(stadium?4:2);i++)circle(r+i*(stadium?1.22:.95),.17,0xe9cfaf,half,.04)
+ }
+ if(stadium){
+  for(let j=-77;j<77;j+=2){
+   const span=Math.sqrt(36*36-Math.max(0,Math.abs(j+1)-42)**2)
+   strip(-span,j,span,j+2,0x728f52,-.04)
+  }
  }
  for(let j=0;j<12;j++)strip(-w,d*(j/6-1),w,d*((j+1)/6-1),j%2?0x57834a:0x507d43,0)
  rect(-w,-d,w,d);strip(-w,-.09,w,.09);circle(Math.min(w*.28,9.15),.17,white)
