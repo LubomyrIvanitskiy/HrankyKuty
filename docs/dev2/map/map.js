@@ -15631,10 +15631,12 @@ if(sand){
  const speeds=[10,60,300],b=ui('sandTime')
  b.onclick=()=>{sandSpeed=speeds[(speeds.indexOf(sandSpeed)+1)%speeds.length];b.textContent='×'+sandSpeed;b.setAttribute('aria-label','Швидкість часу ×'+sandSpeed)}
  const clear=ui('sandClear');let sure=0
- clear.onclick=()=>{
+ clear.onclick=async()=>{
   if(!sure){clear.textContent='Стерти все?';sure=setTimeout(()=>{sure=0;clear.textContent='Спочатку'},3000);return}
   const own=((globalThis.sand||'')+'dev2.')+''
   for(const k of Object.keys(localStorage))if(own&&k.startsWith(own))localStorage.removeItem(k)
+  // The things and the dug land live in the journal. Without its own prefix it would be the journal of the village.
+  if(own)await journalOp('readwrite',s=>s.clear()).catch(()=>{})
   window.location.reload()
  }
 }
