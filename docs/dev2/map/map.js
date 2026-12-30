@@ -15037,9 +15037,9 @@ function* surveyLand(q,made,now){
  }
  const lines=stormStreams(q.year).map(o=>o.line)
  yield
- const pipes=caves?VillageWater.pipes(caves.field,landAt,tunnelBoxes().filter(b=>rests.some(o=>boxesMeet(b,o.box,40))||lines.some(l=>l.some(([x,z])=>x>b[0]-40&&x<b[2]+40&&z>b[1]-40&&z<b[3]+40)))):[]
+ const pipes=caves?VillageWater.pipes(caves.field,landAt,tunnelBoxes().filter(b=>sand||rests.some(o=>boxesMeet(b,o.box,40))||lines.some(l=>l.some(([x,z])=>x>b[0]-40&&x<b[2]+40&&z>b[1]-40&&z<b[3]+40))),sand):[]
  yield
- for(const p of pipes)for(const [x,z] of [p.a,p.b])eachIn([x,z,x,z],8,k=>dug.set(k,0))
+ for(const p of pipes)for(const [x,z] of p.room?p.doors.map(o=>o.at):[p.a,p.b])eachIn([x,z,x,z],8,k=>dug.set(k,0))
  // On the empty slope all the middle is of small squares.
  if(sand)for(let j=-16;j<=16;j++)for(let i=-16;i<=16;i++)dug.set((Math.round(-Z0/8)+j)*W+Math.round(-X0/8)+i,0)
  // Small squares: where it is dug and around, near the water first.
@@ -15076,7 +15076,7 @@ function* surveyLand(q,made,now){
  surge.clear()
  const ways=streamsDug()
  q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null;q.next=ways
- q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,...sand&&{sources:springs.map(([x,z,v])=>[x,z,v/1000]),soak,thin:.02},pipes:pipes.map(({path,...p})=>p),keep:q.time>0})
+ q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,...sand&&{sources:springs.map(([x,z,v])=>[x,z,v/1000]),soak,thin:.02},pipes:pipes.map(({path,cells,all,...p})=>p.room?{...p,doors:p.doors.map(({path,...o})=>o)}:p),keep:q.time>0})
 }
 function stormNews(q,m){
  if(q!==storm)return
@@ -15112,18 +15112,30 @@ function tear(q,k){
 function runTunnels(q,state){
  const v=[]
  q.running=[]
- state.forEach(([fill,speed],i)=>{
-  const t=q.tunnels[i]
-  if(!t||fill<.03||!speed)return
-  const way=speed>0?t.path:t.path.slice().reverse(),deep=.12+fill*t.high*.8
-  let top=-1e9;const tops=[]
+ const stream=(way,deep,high,least=-1e9)=>{
+  let top=least;const tops=[]
   for(let k=way.length-1;k>=0;k--){top=max(top,way[k][1]+deep);tops[k]=top}
-  q.running.push({way,tops,high:t.high})
-  const w=t.high*.5+.6
+  q.running.push({way,tops,high})
+  const w=high*.5+.6
   for(let k=1;k<way.length;k++){
    const a=way[k-1],b=way[k],l=hypot(b[0]-a[0],b[2]-a[2])||1,x=(b[2]-a[2])/l*w,z=(a[0]-b[0])/l*w,p=(o,s,y)=>v.push(o[0]+s*x,y,o[2]+s*z,1.6,.35,0,3)
    p(a,-1,tops[k-1]);p(a,1,tops[k-1]);p(b,1,tops[k]);p(a,-1,tops[k-1]);p(b,1,tops[k]);p(b,-1,tops[k])
   }
+ }
+ state.forEach(([fill,speed,flows],i)=>{
+  const t=q.tunnels[i]
+  if(t?.room){
+   // The water of a cave lies flat: a small square in each place of its hollow at that height.
+   if(fill<t.base)return
+   q.running.push({cave:t,level:fill})
+   flows.forEach((flow,n)=>{if(flow>.005)stream(t.doors[n].path,.06+min(.5,flow*.25),1.8,fill)})
+   const j=Math.round((fill-.06)*2),r=.34
+   for(const [i,k,e] of t.cells)if(k===j){const x=i/2,z=e/2;for(const [a,b] of [[-r,-r],[r,-r],[-r,r],[r,-r],[r,r],[-r,r]])v.push(x+a,fill,z+b,1.6,0,0,3)}
+   return
+  }
+  if(!t||fill<.03||!speed)return
+  const way=speed>0?t.path:t.path.slice().reverse(),deep=.12+fill*t.high*.8
+  stream(way,deep,t.high)
  })
  if(q.tubes)freeBuffer(q.tubes.b)
  q.tubes=v.length?{b:buf(v),n:v.length/7}:null
@@ -15131,7 +15143,7 @@ function runTunnels(q,state){
 }
 function tunnelWater(x,y,z){
  let best=null,d=9
- for(const t of storm?.running||[])for(let k=0;k<t.way.length;k++){
+ for(const t of storm?.running||[])if(t.cave){if(y<t.level+.3&&VillageWater.inside(t.cave.all,x,min(y,t.level-.3),z))return t.level}else for(let k=0;k<t.way.length;k++){
   const p=t.way[k],e=(p[0]-x)**2+(p[2]-z)**2
   if(e<d&&y>p[1]-1.5&&y<t.tops[k]+1){d=e;best=t.tops[k]}
  }
