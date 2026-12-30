@@ -88,6 +88,9 @@ globalThis.VillageDiver=(()=>{
     if(deep){wash('lowpass',900,240,.75,.5*power,.35);puff(2,at,.3)}
     else{wash('bandpass',620,1500,.24,.12*power,.6);wash('bandpass',900,320,.6,.3*power,.3)}
    },
+   // Feet on the bottom: a dull blow and a little loose earth. scrape: down a wall of earth.
+   thud(power){wash('lowpass',320+200*power,60,.16+.2*power,.35+1.3*power,.05);wash('bandpass',1100,420,.25+.3*power,.03+.16*power,.2)},
+   scrape(power){wash('bandpass',700+500*random(),380,.34,.06+.2*power,.4)},
    splash(power){wash('lowpass',2600,320,.55+.3*power,.35+.6*power,.08)},
    quiet(){murmur(false);under=false;box.hidden=true;for(const b of pool)if(b.live){b.live=false;b.el.hidden=true;free.push(b)}},
    // mouth: where the breath comes out. surface: the level of the water.
