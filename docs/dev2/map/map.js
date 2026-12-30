@@ -13538,6 +13538,7 @@ function stepOnFoot(){
   if(air&&!air.slide&&footAt(X-hx+a,Z-hz+b)>feetY+.35)continue
   X+=a;Z+=b
  }
+ if(caves&&feetY<footAt(X-hx,Z-hz)-.3&&!air&&(dx||dz)&&hypot(X-x,Z-z)<.12*parts*hypot(dx,dz))stepInside(dx,dz,true)
  const distance=hypot(X-x,Z-z),moving=distance>.001
  if(air){
   // A wall takes the speed that goes into it.
@@ -13942,7 +13943,7 @@ function settleDown(){
  const y=caves&&VillageTunnel.footing(caves.field,landAt,X-hx,w.level,Z-hz,.6,3)
  if(caves&&y!==null&&y<landAt(X-hx,Z-hz)-.6){feetY=y;falling=0;air=null;Y=y+1.68;below=true;wantLevel=null;prev=''}
 }
-function stepInside(dx,dz){
+function stepInside(dx,dz,aslant=false){
  const T=VillageTunnel,f=caves.field
  const tight=(x,y,z)=>{let n=0;for(let i=0;i<8;i++)if(!T.open(f,footAt,x+.27*sin(i*Math.PI/4),y,z+.27*cos(i*Math.PI/4)))n++;return n}
  const free=(x,z)=>{
@@ -13955,13 +13956,25 @@ function stepInside(dx,dz){
   // Shoulders do not go into the wall, but whoever stands too close may step away from it.
   // Over an edge a person steps at their own height, and falls after that.
   const at=max(y,feetY-.7)
+  // Where one passage opens into another below it, the rim is narrow at the shoulders. The way down is still free.
+  if(y<feetY-.42&&T.gap(f,footAt,x,at+.8,z)>.04&&T.gap(f,footAt,x,at+1.3,z)>.04)return y
   for(const h of [.8,1.3]){
    const n=tight(x,at+h,z)
-   if(n&&(n>tight(X-hx,feetY+h,Z-hz)||T.gap(f,footAt,x,at+h,z)<T.gap(f,footAt,X-hx,feetY+h,Z-hz)-.004))return null
+   const more=n&&T.gap(f,footAt,x,at+h,z)-T.gap(f,footAt,X-hx,feetY+h,Z-hz)
+   if(n&&(more<-.004||more<.001&&n>tight(X-hx,feetY+h,Z-hz)))return null
   }
   return y
  }
  const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(air){if(y>feetY){feetY=y;air.v=min(0,air.v)}}else if(y>feetY-.42)feetY=y}
+ const x=X,z=Z
+ if(aslant){
+  // Stopped in a corner: a little to the side of the wanted way, where there is more room.
+  for(const a of [.35,.7,1.05])for(const s of [1,-1]){
+   const u=cos(a)*(dx*cos(a)+s*dz*sin(a)),w=cos(a)*(dz*cos(a)-s*dx*sin(a))
+   go(X+u,Z+w);if(X!==x||Z!==z)return
+  }
+  return
+ }
  if(dx)go(X+dx,Z)
  if(dz)go(X,Z+dz)
 }
@@ -15258,6 +15271,11 @@ function updateTorch(locked){
  return mode
 }
 const burning=new Map()
+// A fire burns until somebody puts it out, also after the page was closed.
+const litKey='dev2.'+'hranky.fires'
+function keepFires(){try{localStorage.setItem(litKey,JSON.stringify([...burning.keys()].slice(-60)))}catch{}}
+function relitFires(){try{for(const id of JSON.parse(localStorage.getItem(litKey)||'[]'))if(typeof id==='string'&&!burning.has(id))burning.set(id,-1e5)}catch{}}
+relitFires()
 const kindle=document.createElement('button')
 kindle.id='kindle'
 kindle.hidden=true
@@ -15267,6 +15285,7 @@ kindle.onclick=()=>{
  if(!fireChoice)return
  if(burning.has(fireChoice))burning.delete(fireChoice)
  else {logFire.arm();burning.set(fireChoice,performance.now())}
+ keepFires()
  prev=''
 }
 function fireFrame(locked){
@@ -16098,7 +16117,6 @@ function setBranch(id,redraw=false,remember=true){
  returning=''
  openEyes(false)
  if(id===branchNow&&!redraw)return showBranch()
- burning.clear()
  if(treeMode?.draft)doneTree()
  if(treeMode){treeMode.undos=[];ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
  branchNow=id;if(remember)localStorage.setItem('dev2.'+'hranky.branch',id)
