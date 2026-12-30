@@ -63,8 +63,10 @@ globalThis.VillageFlood=(()=>{
   for(const [x,z,flow] of sources){const c=around(x,z);for(const k of c)springs.push([k,flow/c.length])}
   // Water poured by hand.
   let tap=[]
+  let into=null
   function pour(t){
-   tap=t?around(t[0],t[1]).map((k,_,c)=>[k,t[2]/c.length]):[]
+   into=t&&t[3]>=0?[pipes[t[3]],t[2]]:null
+   tap=t&&!into?around(t[0],t[1]).map((k,_,c)=>[k,t[2]/c.length]):[]
    if(tap.some(([k])=>!on[k]))gather()
   }
   // The water that was in the bed when it was blocked.
@@ -304,6 +306,7 @@ globalThis.VillageFlood=(()=>{
    for(let q=0;q<many;q++)pour(small[q])
    for(const [k,flow] of springs)d[k]+=flow*DT/area(k)
    for(const [k,flow] of tap)d[k]+=flow*DT/area(k)
+   if(into?.[0]?.room){const t=into[0];t.has=min(t.room.at(-1),t.has+into[1]*DT);settle(t)}
    // Beside the small squares the big ones go in half steps, or a pond would begin to shake.
    if(!many&&!tubes.length&&!tanks.length)broad(DT)
    else{
