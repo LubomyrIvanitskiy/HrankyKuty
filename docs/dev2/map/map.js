@@ -205,7 +205,7 @@ function linkWorld(mark){
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
 let caves=null,caveCut=0,cavesKey='',below=false
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
 const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','hay','soil','pond','plot'])
 // The surveyed sheet that shows this year. World knows its window.
@@ -458,7 +458,7 @@ precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 // How much of the daylight reaches this place under the ground.
-uniform float underLight;float cave=1.;
+uniform float underLight;uniform vec4 dive;float cave=1.;
 uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
 float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
@@ -1437,7 +1437,7 @@ vec3 torchLight(vec3 base){
 float cloudNight(){
  return atmosphere.x>=0.&&atmosphere.y==1.?1.-smoothstep(.0,.32,atmosphere.z):0.;
 }
-void main(){
+void paint(){
  if(objects==4.){gl_FragColor=flame();return;}
  if(objects==4.5){
   if(color.a<.999&&sparkHash(floor(gl_FragCoord.xy))>color.a)discard;
@@ -1642,11 +1642,38 @@ void main(){
  }
  gl_FragColor.rgb=c;
 }
+// The eye is under water. dive: how far up the surface is, how thick the water is, the daylight, on.
+// Things fade into the green, deeper ones are darker, and the surface is a bright window right above.
+void immerse(){
+ vec3 d=normalize(ray),c=gl_FragColor.rgb;
+ float dist=sky>.5?400.:length(ray),rise=d.y>.002?dive.x/d.y:1.e4;
+ float path=min(dist,rise);
+ if(rise<dist+.05){
+  vec2 p=d.xz*rise+district.xy;
+  vec2 wave=texture2D(grain,p/vec2(9.,7.)+clockTime*vec2(.012,.017)).ab+texture2D(grain,p.yx/vec2(4.1,5.3)-clockTime*.019).ab-1.;
+  wave*=exp(-.11*rise);
+  float up=d.y+.24*(wave.x+wave.y);
+  c=mix(vec3(.13,.31,.27),vec3(.66,.86,.87),smoothstep(.44,.86,up))*dive.z;
+  c+=.12*dive.z*smoothstep(.15,.6,wave.x+wave.y);
+ }else{
+  float deep=max(0.,dive.x-ray.y);
+  vec2 q=ray.xz+district.xy;
+  float play=texture2D(grain,q/3.1+clockTime*vec2(.021,.013)).a+texture2D(grain,q.yx/2.3-clockTime*.018).b-1.;
+  c*=mix(vec3(1.),exp(-deep*vec3(.24,.09,.13)),dive.z)*(1.+1.3*play*dive.z*exp(-.35*deep));
+ }
+ vec3 murk=vec3(.17,.37,.31)*dive.z*exp(-.10*max(0.,dive.x-d.y*min(path,7.)));
+ if(torch.w>.5)murk+=vec3(.05,.09,.075)*smoothstep(.55,1.,dot(d,torch.xyz));
+ gl_FragColor.rgb=mix(c,murk,1.-exp(-path*dive.y));
+}
+void main(){
+ paint();
+ if(dive.w>.5)immerse();
+}
 `
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['underLight','torchRight','torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -11181,7 +11208,9 @@ function loop(now){
 
  syncSoil();syncCaves()
  const ground=surface(X,Z)
- below=!!caves&&(strolling?Y<ground+.5:delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
+ below=!!caves&&(strolling?Y<ground+(swim?-.1:.5):delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
+ syncWater()
+ const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood
  const velocity=locked?0:hypot(vx,vy,vz)
 
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
@@ -11216,7 +11245,8 @@ function loop(now){
  if(walk?.car)state+='|'+F.join(',')+'|'+R.join(',')
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
  const seated=!!walk?.car&&!walk.wagon&&!walk.chase
- if((seated||below)!==inCabin){inCabin=seated||below;precipitation()}
+ if((seated||below||dived)!==inCabin){inCabin=seated||below||dived;precipitation()}
+ if(dived)state+='|'+floor(now*(compactGPU?.016:.025))
  if(seated&&climate.enabled&&climate.weather>2&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.024:.036))
  if(walk?.chase){
   const c=walk.motor.car
@@ -11247,6 +11277,8 @@ function loop(now){
  fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
+ if(dived)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),1)
+ else fx.setFloat4('dive',0,0,0,0)
  prev=state
  positionMaps(now)
  if(browse)ui('overhead').textContent=tilt>1.54?'Вид під кутом':'Вид згори'
@@ -11772,7 +11804,7 @@ function solid(x,z){
 function leaveStreet(){
  sled?.cancel();boats?.cancel();fishing?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
- stopStreet();strolling=false;seat=null;climb=null;stickPad.hidden=true
+ stopStreet();strolling=false;seat=null;climb=swim=null;stickPad.hidden=true
  document.body.classList.remove('onFoot')
  showMode()
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
@@ -11807,7 +11839,7 @@ streetButton.onclick=()=>{
   if(!free)return
  }
  X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;tilt=-.05;bearing=heading;levelCamera()
- strolling=true;prev='';stepClock=performance.now();stickPad.hidden=false
+ strolling=true;swim=null;prev='';stepClock=performance.now();stickPad.hidden=false
  document.body.classList.add('onFoot')
  showMode()
 }
@@ -12208,6 +12240,7 @@ ui('ladderLeave').onclick=()=>{climb=null;ladderAsk=0;prev=''}
 // A short touch of the stick: a jump, about a metre high. In the air the stick still leads.
 let air=null
 function leapUp(){
+ if(swim){swim.v=min(3,swim.v+2.2);prev='';return}
  if(!strolling||air||climb||seat||falling)return
  if(!caves)feetY=walkSurface(X,Z)
  air={v:4.7};stepClock=performance.now()
@@ -12230,6 +12263,50 @@ stickPad.addEventListener('pointerdown',e=>{padTap={x:e.clientX,y:e.clientY,time
 stickPad.addEventListener('pointermove',e=>{if(padTap&&hypot(e.clientX-padTap.x,e.clientY-padTap.y)>12)padTap=null},{capture:true})
 stickPad.addEventListener('pointerup',e=>{const t=padTap;padTap=null;if(t?.id===e.pointerId&&min(e.timeStamp-t.time,performance.now()-t.now)<400)leapUp()},{capture:true})
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,button,[role=button],dialog'))leapUp()})
+// Swimming. The head stays over the water until the person looks down and goes forward: then they dive, and
+// the stick leads where they look. A tap of the stick pushes up. Where the feet reach the bottom, they walk.
+const DEEP=1.25,AFLOAT=.17
+const hollowAt=(x,y,z)=>y>footAt(x,z)||!!caves&&VillageTunnel.open(caves.field,footAt,x,y,z)
+const bedAt=(x,y,z)=>caves?.field.near(x,z)?VillageTunnel.footing(caves.field,footAt,x,y,z,.05,60)??y:footAt(x,z)
+let diveTold=false
+function deepHere(){
+ const x=X-hx,z=Z-hz,level=waterOver(x,feetY+.3,z)
+ if(level===null||feetY>level-DEEP+.1||level-bedAt(x,feetY+.3,z)<DEEP)return false
+ swim={level,v:air?air.v*.5:-min(4,falling*.5)};air=null;falling=0
+ if(!diveTold){diveTold=true;houseTip('Щоб пірнути, дивись униз і пливи вперед')}
+ return true
+}
+function swimFrame(dt,f,r){
+ // How many sides of the body touch the earth.
+ const tight=(x,y,z)=>{let n=hollowAt(x,y-.4,z)?0:1;if(!hollowAt(x,y+.27,z))n++;for(let i=0;i<8;i++)if(!hollowAt(x+.34*sin(i*Math.PI/4),y,z+.34*cos(i*Math.PI/4)))n++;return n}
+ const can=(x,y,z,now)=>{const n=tight(x,y,z);return !n||n<now}
+ const top=swim.level+AFLOAT,over=Y>swim.level-.25,dives=f>.15&&tilt>.3,flat=over&&!dives
+ const speed=1.8+1.8*boost,n=max(1,hypot(f,r)),along=f/n*speed*(flat?1:cos(tilt)),aside=r/n*speed
+ const lead=flat?0:-f/n*speed*sin(tilt)
+ const steps=max(1,Math.ceil(dt*speed/.12)),h=dt/steps
+ const dx=h*(along*sin(bearing)+aside*cos(bearing)),dz=h*(along*cos(bearing)-aside*sin(bearing))
+ for(let i=0;i<steps;i++){
+  for(const [a,b] of [[dx,0],[0,dz]]){
+   if(!a&&!b||solid(X+a,Z+b))continue
+   const x=X-hx+a,z=Z-hz+b,now=tight(X-hx,Y,Z-hz)
+   if(can(x,Y,z,now)){X+=a;Z+=b;continue}
+   // A bottom that rises lifts the swimmer, and a low bank is climbed.
+   const up=[.08,.2,.4].find(q=>Y+q<=top&&can(x,Y+q,z,0))
+   if(up){X+=a;Z+=b;Y+=up;continue}
+   const bank=footAt(x+4*a,z+4*b)
+   if(over&&bank>swim.level-DEEP&&bank<swim.level+1.1&&!solid(X+4*a,Z+4*b)&&(!caves||bank>=footAt(X-hx,Z-hz)-.3)&&hollowAt(x+4*a,bank+1.3,z+4*b)){X+=4*a;Z+=4*b;feetY=bank;swim=null;prev='';return}
+  }
+ }
+ const x=X-hx,z=Z-hz,rest=dives?0:over||Y>swim.level-.5?clamp((top-Y)*3,-1,1):.1
+ swim.v+=(lead+rest-swim.v)*(1-Math.exp(-dt*(flat?7:4)))
+ const y=min(top,Y+swim.v*dt)
+ if(can(x,y,z,tight(x,Y,z)))Y=y;else swim.v=0
+ if(Y>=top)swim.v=min(0,swim.v)
+ const level=waterOver(x,Y-.35,z),bed=bedAt(x,Y-.3,z)
+ if(level===null||level-bed<DEEP-.12&&Y>level-.45){feetY=level===null?min(bed,Y):bed;if(level===null&&Y-1.68>bed)feetY=Y-1.68;falling=0;swim=null;prev='';return}
+ swim.level=level;feetY=max(min(bed,Y-.4),Y-1.4)
+ clearEye()
+}
 function stepOnFoot(){
  const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
  stepClock=now
@@ -12249,10 +12326,12 @@ function stepOnFoot(){
  boost=wish>boost?min(wish,boost+dt/.15):wish
  const speed=2.9+5.8*boost
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
- const k=dt*speed/(steps*max(1,hypot(f,r)))
+ // Water up to the waist slows the legs.
+ const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
  const dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
  settleDown()
- if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=null;clearEye();return}
+ if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=swim=null;clearEye();return}
+ if(swim||deepHere()){swimFrame(dt,f,r);return}
  if(caves)for(let i=0;i<steps;i++)stepInside(dx,dz)
  else for(let i=0;i<steps;i++){
   if(!solid(X+dx,Z))X+=dx
@@ -13177,8 +13256,38 @@ function syncSoil(){
  // A pond keeps its place and level. Its outline follows the land of the shown year.
  ponds=ownTrees(treeYear()).filter(o=>o.species==='pond').flatMap(o=>{
   const b=basinAt(o.at),level=b&&min(o.level,b.spill-.03)
-  return b&&level>b.bottom+.03?[{id:o.id,at:b.at,level,bottom:b.bottom,strips:VillageSoil.flood(b,level)}]:[]
+  return b&&level>b.bottom+.03?[{id:o.id,at:b.at,level,bottom:b.bottom,basin:b,full:level,strips:VillageSoil.flood(b,level)}]:[]
  })
+ pondCount++
+}
+// Water follows the tunnels of the same year. It fills what is lower than the pond, or runs away through it.
+let waterKey='',pondCount=0,waterRevision=0
+function syncWater(){
+ const key=pondCount+'|'+(ponds.length?cavesKey:'')
+ if(key===waterKey)return
+ waterKey=key
+ const before=ponds.map(o=>o.level+'/'+(o.seep?.tops.length||0)).join()
+ ponds=ponds.flatMap(o=>{
+  const seep=caves?VillageWater.seep(caves.field,landAt,o.basin,o.full):null,level=seep?seep.level-(seep.level<o.full?.03:0):o.full
+  return [{...o,seep,level,strips:level>o.bottom+.03?VillageSoil.flood(o.basin,level):[]}]
+ })
+ if(before!==ponds.map(o=>o.level+'/'+(o.seep?.tops.length||0)).join()){waterRevision++;prev=''}
+}
+// The lakes of today: {level,ring,box}.
+let lakeList=null
+function lakeOver(x,z){
+ if(eraTime!==today||scan3.enabled)return null
+ if(!lakeList&&countryside)lakeList=[...countryside[1].map(([ring,,level])=>({ring,level})),{ring:mochylo,level:mochyloLevel}].map(o=>({...o,box:VillageSoil.plot.bounds(o.ring)}))
+ return lakeList?.find(({ring,box:b})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&withinRing(ring,x,z))?.level??null
+}
+// The level of the water that a point at the height y belongs to, or null. y may be a little over the surface.
+function waterOver(x,y,z){
+ if(caves&&y<landAt(x,z)-.02){
+  if(!caves.field.near(x,z))return null
+  for(const o of ponds)if(o.seep&&VillageWater.holds(o.seep,x,min(y,o.level-.05),z)&&y<o.level+.5)return o.level
+  return null
+ }
+ return pondAt(x,z)??lakeOver(x,z)
 }
 // The search for a basin is the slow part, the level is quick: keep the basins while the land stays.
 const basins=new Map()
@@ -14083,7 +14192,7 @@ globalThis.VillageFires={get revision(){return ownKey},list:()=>fires.map(o=>({i
 // What lies on the ground and the water of the ponds. It has its own surfaces in every year.
 let landKey='',landTime=0
 function prepareLand(){
- const key=[treeYear(),treeRevision,soilRevision,caveCut,floor(sunX*20),floor(sunZ*20)].join(),now=performance.now()
+ const key=[treeYear(),treeRevision,soilRevision,caveCut,waterRevision,floor(sunX*20),floor(sunZ*20)].join(),now=performance.now()
  if(key===landKey||(brush||plotDrag)&&now-landTime<120)return
  landKey=key;landTime=now
  if(landMesh)freeBuffer(landMesh.b)
@@ -14095,6 +14204,11 @@ function prepareLand(){
   const p=(x,z)=>v.push(x,o.level,z,.09,.29,.31,3)
   p(a-1,z-.5);p(b+1,z-.5);p(b+1,z+.5);p(a-1,z-.5);p(b+1,z+.5);p(a-1,z+.5)
   // The bank hides the spare half metre on each side.
+ }
+ // The same water in the tunnels. The walls hide what is wider than the gallery.
+ for(const o of ponds)for(const [x,z] of o.seep?.tops||[]){
+  const p=(a,b)=>v.push(x+a,o.level-.004,z+b,.09,.29,.31,3)
+  p(-.5,-.5);p(.5,-.5);p(.5,.5);p(-.5,-.5);p(.5,.5);p(-.5,.5)
  }
  landMesh=v.length?{b:buf(v),n:v.length/7}:null
 }
