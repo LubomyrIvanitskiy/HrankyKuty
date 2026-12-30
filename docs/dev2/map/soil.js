@@ -196,6 +196,71 @@ globalThis.VillageSoil=(()=>{
   return {corner:[A,B],size:[W,H],cells:steps(list.map(s=>[s.year,fit(s.p,'cells')]),true),...dressed&&{skin:steps(list.map(s=>[s.year,fit(s.p,'skin')]))},
    at:[A+(W-1)/2,B+(H-1)/2],height:max(...real.map(s=>s.p.height)),width:max(W,H)-1}
  }
+ // A plot: ground of one kind inside of an outline, outline = [x1,z1,x2,z2,...] in centimetres of the village.
+ // soft: the corners are rounded when it is drawn, the points stay as they were set.
+ const plot=(()=>{
+  const points=o=>Array.from({length:o.outline.length>>1},(_,i)=>[o.outline[2*i]/100,o.outline[2*i+1]/100])
+  const edge=o=>{
+   let p=points(o)
+   if(o.soft&&p.length>2)for(let n=0;n<4;n++)p=p.flatMap((a,i)=>{const b=p[(i+1)%p.length];return [[a[0]*.75+b[0]*.25,a[1]*.75+b[1]*.25],[a[0]*.25+b[0]*.75,a[1]*.25+b[1]*.75]]})
+   return p
+  }
+  const side=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
+  const area=p=>p.reduce((n,a,i)=>{const b=p[(i+1)%p.length];return n+a[0]*b[1]-b[0]*a[1]},0)/2
+  const bounds=p=>[min(...p.map(q=>q[0])),min(...p.map(q=>q[1])),max(...p.map(q=>q[0])),max(...p.map(q=>q[1]))]
+  // Do two lines of it cross? closed: with the line from the last point to the first.
+  const crosses=(p,closed=true)=>{
+   const n=p.length,m=closed?n:n-1
+   for(let i=0;i<m;i++)for(let j=i+2;j<m;j++){
+    if(closed&&i===0&&j===n-1)continue
+    const a=p[i],b=p[i+1],c=p[j],d=p[(j+1)%n]
+    if(side(a,b,c)*side(a,b,d)<=0&&side(c,d,a)*side(c,d,b)<=0)return true
+   }
+   return false
+  }
+  const inside=(p,x,z)=>{let odd=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const a=p[i],b=p[j];if(a[1]>z!==b[1]>z&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])odd=!odd}return odd}
+  const valid=o=>Array.isArray(o?.outline)&&o.outline.length>5&&o.outline.length<=160&&o.outline.length%2===0&&o.outline.every(Number.isFinite)&&o.skin>0&&o.skin<skins.length&&(b=>b[2]-b[0]<=LIMIT&&b[3]-b[1]<=LIMIT)(bounds(points(o)))
+  // Ears are cut off one after another.
+  function triangles(p){
+   const q=area(p)<0?[...p].reverse():[...p],out=[]
+   while(q.length>3){
+    let ear=-1
+    for(let i=0;i<q.length&&ear<0;i++){
+     const a=q[(i+q.length-1)%q.length],b=q[i],c=q[(i+1)%q.length]
+     if(side(a,b,c)<=1e-9)continue
+     if(q.every(v=>v===a||v===b||v===c||side(a,b,v)<0||side(b,c,v)<0||side(c,a,v)<0))ear=i
+    }
+    if(ear<0){ear=q.findIndex((b,i)=>side(q[(i+q.length-1)%q.length],b,q[(i+1)%q.length])<=1e-9);if(ear<0)break;q.splice(ear,1);continue}
+    out.push([q[(ear+q.length-1)%q.length],q[ear],q[(ear+1)%q.length]]);q.splice(ear,1)
+   }
+   if(q.length===3)out.push(q)
+   return out
+  }
+  const cut=(p,k,v,sign)=>{
+   const out=[]
+   p.forEach((a,i)=>{
+    const b=p[(i+1)%p.length],u=sign*(a[k]-v),w=sign*(b[k]-v)
+    if(u>=0)out.push(a)
+    if(u>0&&w<0||u<0&&w>0){const t=u/(u-w);out.push(k?[a[0]+(b[0]-a[0])*t,v]:[v,a[1]+(b[1]-a[1])*t])}
+   })
+   return out
+  }
+  // The whole plot in small convex pieces, one step of the net each, so that it lies on uneven land.
+  function pieces(p,step=1){
+   const out=[]
+   for(const t of triangles(p)){
+    const [,z0,,z1]=bounds(t)
+    for(let j=floor(z0/step);j*step<z1;j++){
+     const row=cut(cut(t,1,j*step,1),1,(j+1)*step,-1)
+     if(row.length<3)continue
+     const [x0,,x1]=bounds(row)
+     for(let i=floor(x0/step);i*step<x1;i++){const q=cut(cut(row,0,i*step,1),0,(i+1)*step,-1);if(q.length>2)out.push(q)}
+    }
+   }
+   return out
+  }
+  return {points,edge,area,bounds,crosses,inside,valid,triangles,pieces}
+ })()
  const box=s=>[...s.corner,s.corner[0]+s.size[0],s.corner[1]+s.size[1]]
- return {skins,make,open,valid,lift,top,brush,incline,pyramid,stamp,pack,box,basin,flood,steps,marks,stages,join}
+ return {plot,skins,make,open,valid,lift,top,brush,incline,pyramid,stamp,pack,box,basin,flood,steps,marks,stages,join}
 })()
