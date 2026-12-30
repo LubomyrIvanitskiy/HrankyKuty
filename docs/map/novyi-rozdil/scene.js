@@ -1,6 +1,6 @@
-import {identify} from './landmarks.js'
+import {identify} from './landmarks.js?v=2'
 import {grid,download} from './data.js'
-import {mesh,inside} from './mesh.js?v=civic1'
+import {mesh,inside} from './mesh.js?v=civic2'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
