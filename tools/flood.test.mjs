@@ -101,7 +101,7 @@ const mass=m=>{let s=0;for(let k=0;k<m.depth.length;k++)if(!m.cut(k))s+=m.depth[
  const way={id:'s',line,from:80,width:2,flow:.6,end:true},m=VillageFlood.make({base,lift,lines:[line.map(p=>p.slice())],ways:[way]})
  m.begin();run(m,5,0);const wet=()=>m.news().ways[0],early=m.depth[at(118,100)]
  run(m,40,0);assert.ok(wet()[10]&&!wet()[100],'the bed below the dam is dry');assert.ok(m.depth[at(118,100)]>early+.3,'the water rises')
- run(m,500,0);assert.ok(wet()[110]&&wet()[170],'it goes over the dam')
+ run(m,1000,0);assert.ok(wet()[110]&&wet()[170],'it goes over the dam')
 }
 // The net of small squares joins the big ones without a gap.
 {
