@@ -11231,7 +11231,7 @@ function loop(now){
  // Shift the horizon for normal head movements. Rotate further for steep views.
  const eyes=sled?.eyes||boats?.eyes
  const shiftAngle=strolling&&!eyes?.48*Math.tanh(tilt/.48):0
- const camera=browse?shiftAngle-tilt+(swim?swim.nod:0):angle*Math.PI/180+shake
+ const camera=browse?shiftAngle-tilt+(swim?swim.nod:strolling?knees.nod:0):angle*Math.PI/180+shake
  const F=orient([0,sin(camera),-cos(camera)]),R=orient([1,0,0]),B=orient([0,cos(camera),sin(camera)])
  if(eyes){
   const roll=calmMotion.matches?0:sled?.eyes?sled.roll:boats.roll
@@ -11816,7 +11816,7 @@ function solid(x,z){
 function leaveStreet(){
  sled?.cancel();boats?.cancel();fishing?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
- stopStreet();strolling=false;seat=null;climb=swim=null;diver.quiet();stickPad.hidden=true
+ stopStreet();strolling=false;seat=null;climb=swim=air=null;diver.quiet();stickPad.hidden=true
  document.body.classList.remove('onFoot')
  showMode()
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
@@ -11850,7 +11850,7 @@ streetButton.onclick=()=>{
   }
   if(!free)return
  }
- X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;tilt=-.05;bearing=heading;levelCamera()
+ X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;air=null;knees.y=knees.v=knees.nod=stun=0;walkWay=[0,0];tilt=-.05;bearing=heading;levelCamera()
  strolling=true;swim=null;prev='';stepClock=performance.now();stickPad.hidden=false
  document.body.classList.add('onFoot')
  showMode()
@@ -12130,6 +12130,29 @@ function wayToGrass(x,z,y,look){
 // In a tunnel or a dug pit it goes up to the grass. Where no straight way leads there it leans on the nearest edge, rather in front of the person. Where there is no edge yet it
 // goes to the roof. On the land it falls until something holds it.
 // from: [x,z,height of the floor] of the place with the way up.
+// Up the bank of an open pit: the ladder lies over the slope and its top looks out over the rim.
+function bankWay(x,z,look){
+ let best=null
+ for(let i=0;i<24;i++){
+  const side=1.5*(1-cos(i*Math.PI/12-look))
+  if(side>.5)continue
+  const s=sin(i*Math.PI/12),c=cos(i*Math.PI/12),land=t=>landAt(x+s*t,z+c*t)
+  for(let b=.6;b>-2.5;b-=.2){
+   const low=land(b)
+   if(abs(low-land(0))>.5)continue
+   let steep=0,edge=null
+   for(let t=b+.2;t<b+14;t+=.1){
+    const rise=land(t)-low
+    steep=max(steep,(rise+.1)/(t-b))
+    if(rise>.9&&land(t+.4)-low-rise<.25&&land(t+1)-low-rise<.5){edge=t;break}
+   }
+   if(edge===null)continue
+   const score=abs(steep-1.9)+side+.25*abs(b)+.05*(edge-b)
+   if(score<(best?.score??99))best={score,i,at:[x+s*b,z+c*b],height:(edge-b)*steep+.9,depth:(edge-b)+.9/steep}
+  }
+ }
+ return best
+}
 function fitLadder(o,look,from){
  const T=VillageTunnel,f=caves?.field||noCaves
  if(!from){
@@ -12169,6 +12192,11 @@ function fitLadder(o,look,from){
   }
   const i=((Math.round((look??0)*12/Math.PI)%24)+24)%24
   best??={i,t:.6,s:sin(i*Math.PI/12),c:cos(i*Math.PI/12),rise:h}
+ }
+ const bank=!best&&!under&&look!==undefined&&feetY<landAt(x+sin(look)*3,z+cos(look)*3)-.8&&bankWay(x,z,look)
+ if(bank){
+  setPlace(o,bank.at);o.height=Math.round(bank.height*10)/10;o.depth=Math.round(bank.depth*10)/10;o.turn=bank.i*15
+  return o
  }
  if(!best||best.rise>62){
   put(x,z,y)
@@ -12211,8 +12239,9 @@ function nearLadder(){
 }
 // Earth before the face that no step can take, and room over it.
 function steepAhead(){
+ const x=X-hx,z=Z-hz,u=sin(bearing),w=cos(bearing),f=(caves||{field:noCaves}).field
+ if(wallAhead(u,w)&&wayUp(feetY)[0]>1.6)return true
  if(!caves)return false
- const x=X-hx,z=Z-hz,u=sin(bearing),w=cos(bearing),f=caves.field
  if(feetY>landAt(x+u*2,z+w*2)-.7)return false
  return [.6,1,1.4,1.8].some(d=>[.8,1.4].every(h=>!VillageTunnel.open(f,landAt,x+u*d,feetY+h,z+w*d)))&&wayUp(feetY)[0]>3
 }
@@ -12237,7 +12266,7 @@ ui('ladderPut').onclick=()=>{
  if(guestHere()){records.set(recordKey(branchNow,o.id),{...o,branch:branchNow});pickRecords()}else keepTree(o,null,false)
  // A step back, and the eyes go up along it: is it long enough?
  const d=ladderWay(o)
- for(let i=0;i<14&&hypot(X-hx-o.at[0],Z-hz-o.at[1])<1.3;i++)stepInside(-d[0]*.1,-d[1]*.1)
+ for(let i=0;i<14&&hypot(X-hx-o.at[0],Z-hz-o.at[1])<1.3;i++){if(caves)stepInside(-d[0]*.1,-d[1]*.1);else{X-=d[0]*.1;Z-=d[1]*.1;feetY=walkSurface(X,Z)}}
  bearing=o.turn*Math.PI/180;tilt=-.5;levelCamera()
  ladderAsk=0;prev=''
 }
@@ -12249,26 +12278,83 @@ ui('ladderClimb').onclick=()=>{
  bearing=(q[1].turn||0)*Math.PI/180;tilt=q[2]<ladderTop(q[1])/2?-.55:.5;levelCamera();ladderAsk=0;prev=''
 }
 ui('ladderLeave').onclick=()=>{climb=null;ladderAsk=0;prev=''}
-// A short touch of the stick: a jump, about a metre high. In the air the stick still leads.
-let air=null
+// Feet off the ground. air: v upwards, u the way over the land, which stays as it was at the last step.
+// slide: the body goes down a wall that is too steep to stand on. knees: how far the legs give way after landing.
+// A short touch of the stick is a jump, about a metre high.
+let air=null,stun=0
+const knees={y:0,v:0,nod:0},HOLD=.42,STEEP_WALL=1.15
+// The floor under a place, for feet at the height y. null = earth.
+function floorAt(x,z,y=feetY){
+ if(!caves||!caves.field.near(x,z))return footAt(x,z)
+ return VillageTunnel.footing(caves.field,footAt,x,y,z,.45,60)
+}
+// How the floor leans there: [rise to the east, rise to the north].
+function leanAt(x,z,y){
+ const d=.3,g=(a,b)=>floorAt(a,b,y+.3)??y+d,here=floorAt(x,z,y)??y
+ const side=(p,q)=>{const a=(q-p)/(2*d);return clamp(a,-6,6)}
+ const e=side(g(x-d,z),g(x+d,z)),n=side(g(x,z-d),g(x,z+d))
+ // The foot of a wall is flat enough to stand on.
+ return min(abs(g(x-d,z)-here),abs(g(x+d,z)-here))<.05&&min(abs(g(x,z-d)-here),abs(g(x,z+d)-here))<.05?[0,0]:[e,n]
+}
+function wallAhead(dx,dz){
+ const x=X-hx,z=Z-hz,n=hypot(dx,dz),here=footAt(x,z)
+ return abs(feetY-here)<.5&&footAt(x+dx/n*.35,z+dz/n*.35)>here+.35&&footAt(x+dx/n*.9,z+dz/n*.9)>here+1.15
+}
+function touchDown(impact){
+ const hard=clamp((impact-2)/8)
+ knees.v-=min(9,impact*1.05);stun=max(stun,impact>5?min(1,(impact-5)*.17):0)
+ if(impact>1.6)diver.thud(hard)
+ if(impact>4)try{navigator.vibrate?.(Math.round(18+60*hard))}catch{}
+}
+function fallFrame(dt){
+ const x=X-hx,z=Z-hz,T=VillageTunnel,f=caves?.field,deep=!!f?.near(x,z)
+ if(air.slide){
+  const g=floorAt(x,z)
+  if(g===null){air=null;return}
+  const [a,b]=leanAt(x,z,g),t=hypot(a,b),c=1/(1+t*t),way=hypot(...air.u)
+  // The wall ends in the air.
+  if(feetY-g>.35+way*t*dt*1.6){air={v:-min(8,way*t),u:air.u}}
+  else{
+   air.time+=dt
+   // The weight pulls down the wall, the earth holds against the way.
+   air.u=air.u.map((v,i)=>v-[a,b][i]*9.8*c*dt)
+   const go=hypot(...air.u),hold=HOLD*9.8*Math.sqrt(c)*dt*(t<HOLD*1.6?1.8:1)
+   air.u=air.u.map(v=>v*(go>hold?1-hold/go:0))
+   const now=hypot(...air.u)
+   if(now>9)air.u=air.u.map(v=>v*9/now)
+   feetY=g
+   if((air.scrape-=dt)<0){air.scrape=.22;diver.scrape(clamp(now/6))}
+   if(t<HOLD*1.6&&now<2.4||air.time>8||air.stuck>.35){touchDown(min(4,.8+way*.9));walkWay=air.u;air=null}
+  }
+ }else{
+  const was=air.v
+  air.v=max(-40,air.v-9.8*dt)
+  let y=feetY+(was+air.v)/2*dt
+  // The head does not go through the roof.
+  const room=deep?T.headroom(f,footAt,x,feetY,z,3.4):3.4
+  if(air.v>0&&y+1.68+EYE_ROOM>feetY+room){y=max(feetY,feetY+room-1.68-EYE_ROOM);air.v=0}
+  const g=floorAt(x,z)??feetY
+  if(y<=g){
+   y=g
+   if(air.v<=0){
+    const [a,b]=leanAt(x,z,g),t=hypot(a,b),v=air.v
+    if(t>STEEP_WALL){
+     // What goes into the wall is the blow, the rest goes on along it.
+     const c=1/(1+t*t),into=(air.u[0]*-a+v-air.u[1]*b)*c,u=[air.u[0]+into*a,air.u[1]+into*b]
+     touchDown(min(9,-into*Math.sqrt(1+t*t)*.85));air={v:0,u,slide:true,time:0,scrape:0,stuck:0}
+    }else{touchDown(-v);air=null}
+   }
+  }
+  feetY=y
+ }
+ falling=air&&!air.slide?max(0,-air.v):0
+}
+let walkWay=[0,0]
 function leapUp(){
  if(swim){swim.v=min(3,swim.v+2.2);prev='';return}
  if(!strolling||air||climb||seat||falling)return
  if(!caves)feetY=walkSurface(X,Z)
- air={v:4.7};stepClock=performance.now()
-}
-function leapFrame(dt){
- const x=X-hx,z=Z-hz,T=VillageTunnel,f=caves?.field,deep=!!f?.near(x,z)
- air.v-=9.8*dt
- let y=feetY+air.v*dt
- // The head does not go through the roof.
- const room=deep?T.headroom(f,footAt,x,feetY,z,3.4):3.4
- if(air.v>0&&y+1.68+EYE_ROOM>feetY+room){y=max(feetY,feetY+room-1.68-EYE_ROOM);air.v=0}
- const g=!caves?walkSurface(X,Z):deep?T.footing(f,footAt,x,feetY,z,.35,60)??feetY:footAt(x,z)
- if(y<=g){y=g;if(air.v<=0){air=null;falling=0}}
- feetY=y
- Y+=(feetY+max(.7,min(1.68,room-EYE_ROOM))-Y)*min(1,dt*28)
- clearEye()
+ air={v:4.7,u:walkWay.slice()};stepClock=performance.now()
 }
 let padTap=null
 stickPad.addEventListener('pointerdown',e=>{padTap={x:e.clientX,y:e.clientY,time:e.timeStamp,now:performance.now(),id:e.pointerId}},{capture:true})
@@ -12346,28 +12432,76 @@ function stepOnFoot(){
  }
  // Speed up over 150 ms. Easing the stick back slows down at once.
  const wish=hypot(f,r)>.04?footPace():0
+ stun=max(0,stun-dt)
  boost=wish>boost?min(wish,boost+dt/.15):wish
  const speed=2.9+5.8*boost
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  // Water up to the waist slows the legs.
  const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
- const dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
+ let dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
+ if(stun>0){dx*=1-.75*min(1,stun*2);dz*=1-.75*min(1,stun*2)}
  settleDown()
- if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=swim=null;clearEye();return}
- if(swim||deepHere()){swimFrame(dt,f,r);return}
- if(caves)for(let i=0;i<steps;i++)stepInside(dx,dz)
- else for(let i=0;i<steps;i++){
-  if(!solid(X+dx,Z))X+=dx
-  if(!solid(X,Z+dz))Z+=dz
+ if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=swim=null;walkWay=[0,0];knees.y=knees.v=0;clearEye();return}
+ if(swim||deepHere()){walkWay=[0,0];knees.y=knees.v=0;swimFrame(dt,f,r);return}
+ let parts=steps
+ if(air&&dt){
+  // Without the ground there is nothing to push from: the stick only bends the flight a little.
+  const push=hypot(dx,dz)>1e-5?min(1,dt*(air.v>0?5:1.6)):0
+  if(!air.slide)air.u=air.u.map((v,i)=>v+([dx,dz][i]*steps/dt-v)*push)
+  parts=max(1,Math.ceil(hypot(...air.u)*dt/.25));dx=air.u[0]*dt/parts;dz=air.u[1]*dt/parts
+ }
+ // Nobody walks up a wall of a pit: there is the jump for a low one and the ladder for a high one.
+ if(!air&&(dx||dz)&&wallAhead(dx,dz))dx=dz=0
+ if(caves)for(let i=0;i<parts;i++)stepInside(dx,dz)
+ else for(let i=0;i<parts;i++){
+  for(const [a,b] of [[dx,0],[0,dz]]){
+   if(!a&&!b||solid(X+a,Z+b))continue
+   if(air&&!air.slide&&footAt(X-hx+a,Z-hz+b)>feetY+.35)continue
+   X+=a;Z+=b
+  }
  }
  const distance=hypot(X-x,Z-z),moving=distance>.001
+ if(air){
+  // A wall takes the speed that goes into it.
+  if(dt){const go=[(X-x)/dt,(Z-z)/dt];if(air.slide)air.stuck=hypot(...go)<.25*hypot(...air.u)?air.stuck+dt:0;air.u=air.u.map((v,i)=>abs(go[i])<abs(v)*.5?go[i]:v)}
+  fallFrame(dt);standEye(dt,0);return
+ }
+ walkWay=dt?[(X-x)/dt,(Z-z)/dt]:walkWay
  if(moving)stride+=distance*(10+9*boost)/speed
- if(air){leapFrame(dt);return}
+ // Over an edge the ground goes away quicker than the feet can follow.
+ const ground=floorAt(X-hx,Z-hz)
+ if(ground!==null&&feetY-ground>max(.42,distance*STEEP_WALL+.08)){air={v:0,u:walkWay.slice()};fallFrame(dt);standEye(dt,0);return}
+ // On a wall the feet have no hold: down it goes.
+ if(moving&&ground!==null&&ground<feetY-.01){
+  const [a,b]=leanAt(X-hx,Z-hz,ground),t=hypot(a,b)
+  if(t>STEEP_WALL&&ground-(floorAt(X-hx-a/t*.8,Z-hz-b/t*.8,ground)??ground)>.7){
+   air={v:max(-6,(ground-feetY)/max(dt,.004)*.5),u:walkWay.slice()};fallFrame(dt);standEye(dt,0);return
+  }
+ }
  const bob=moving&&!calmMotion.matches?(.032+.052*boost)*sin(stride)*min(1,distance/(dt*speed)):0
- if(caves){standInside(dt,bob);clearEye();return}
- feetY=walkSurface(X,Z)
- const target=feetY+1.68+bob
- Y=abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
+ if(ground===null)liftOut()
+ else feetY=ground
+ standEye(dt,bob)
+}
+// The eyes over the feet. The legs are a spring: they bend after a fall and straighten again.
+function standEye(dt,bob){
+ for(let i=0,n=max(1,Math.ceil(dt/.012));i<n&&(knees.y||knees.v);i++){
+  const h=dt/n
+  knees.v+=(-62*knees.y-11.5*knees.v)*h;knees.y=clamp(knees.y+knees.v*h,-1.05,.12)
+  if(abs(knees.y)<.001&&abs(knees.v)<.01)knees.y=knees.v=0
+ }
+ const x=X-hx,z=Z-hz,f=caves?.field,room=f?.near(x,z)?VillageTunnel.headroom(f,footAt,x,feetY,z,2):2
+ const high=feetY+max(.5,min(1.68,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)+bob
+ if(calmMotion.matches)knees.nod=0
+ else{
+  // In a fall the look goes a little down and trembles with the wind, on the bottom the head nods.
+  const lean=air?air.slide?.03+.012*sin(performance.now()*.031)*min(1,hypot(...air.u)/4):-min(.09,max(0,-air.v)*.009)+.0016*max(0,-air.v-3)*sin(performance.now()*.043):knees.y*.22
+  knees.nod+=(lean-knees.nod)*(1-Math.exp(-dt*14))
+  if(!air&&abs(knees.nod)<.0004&&!knees.y)knees.nod=0
+ }
+ Y=air||knees.y||knees.v?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
+ if(caves)clearEye()
+ if(knees.y||knees.nod||air)prev=''
 }
 
 // A walk plays itself: walks.js says where the camera is and which year is on screen.
@@ -12726,7 +12860,7 @@ function settleDown(){
  if(performance.now()>w.until||hypot(X-w.x,Z-w.z)>1){wantLevel=null;return}
  syncCaves()
  const y=caves&&VillageTunnel.footing(caves.field,landAt,X-hx,w.level,Z-hz,.6,3)
- if(caves&&y!==null&&y<landAt(X-hx,Z-hz)-.6){feetY=y;falling=0;Y=y+1.68;below=true;wantLevel=null;prev=''}
+ if(caves&&y!==null&&y<landAt(X-hx,Z-hz)-.6){feetY=y;falling=0;air=null;Y=y+1.68;below=true;wantLevel=null;prev=''}
 }
 function stepInside(dx,dz){
  const T=VillageTunnel,f=caves.field
@@ -12747,7 +12881,7 @@ function stepInside(dx,dz){
   }
   return y
  }
- const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(air){if(y>feetY){feetY=y;air.v=min(0,air.v)}}else if(y>feetY-.7)feetY=y}
+ const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(air){if(y>feetY){feetY=y;air.v=min(0,air.v)}}else if(y>feetY-.42)feetY=y}
  if(dx)go(X+dx,Z)
  if(dz)go(X,Z+dz)
 }
@@ -12768,15 +12902,12 @@ function clearEye(){
   X=hx+a;Z=hz+b
  }
 }
-function standInside(dt,bob){
- const T=VillageTunnel,f=caves.field,x=X-hx,z=Z-hz
- let g=f.near(x,z)?T.footing(f,footAt,x,feetY,z,.65,60):footAt(x,z)
- // The earth came back around the person: up to the first floor where there is room.
- for(let y=feetY;g===null;y+=.5)g=y>footAt(x,z)?footAt(x,z):T.footing(f,footAt,x,y,z,.65,1)
- if(feetY-g>.7){falling+=9.8*dt;feetY=max(g,feetY-falling*dt)}
- else{falling=0;feetY=g}
- const room=f.near(x,z)?T.headroom(f,footAt,x,feetY,z,2):2,target=feetY+max(.7,min(1.68,room-EYE_ROOM))+bob
- Y=falling?target:abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
+// The earth came back around the person: up to the first floor where there is room.
+function liftOut(){
+ const x=X-hx,z=Z-hz
+ let g=null
+ for(let y=feetY;g===null;y+=.5)g=y>footAt(x,z)?footAt(x,z):floorAt(x,z,y)
+ feetY=g
 }
 
 // A car. It rolls into a pit and stands on the floor of a tunnel. y: the height of the wheel or of the hull.
