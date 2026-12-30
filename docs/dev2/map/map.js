@@ -14534,9 +14534,10 @@ function visitFoot(footLink){
  browse=true
  pivotX=hx+footLink.x;pivotZ=hz+footLink.z;bearing=footLink.heading
  streetButton.click()
- if(strolling)tilt=footLink.tilt
- if(strolling&&footLink.level!==undefined)goDown(footLink.level)
- else placeEye()
+ if(strolling){
+  tilt=footLink.tilt
+  if(footLink.level!==undefined)goDown(footLink.level)
+ }else placeEye()
 }
 let pendingVersionEditor
 const aerial=PhotoCamera.aerialTarget(window.location.hash)
