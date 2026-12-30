@@ -9823,7 +9823,7 @@ function showMode(){
 }
 // Winter offers a sled on the slope of Shkilna, water near by offers a boat.
 const sledding=()=>!!globalThis.SchoolSled&&climate.enabled&&climate.season===3&&eraTime===today&&!scan3.enabled
-let boatPlace=null
+let boatPlace=null,dropFrom=null,lookDown=false
 function waters(){
  const list=(countryside?.[1]||[]).map(([ring,,level])=>({level,inside:(x,z)=>withinRing(ring,x,z)}))
  list.push({level:mochyloLevel,inside:(x,z)=>withinRing(mochylo,x,z)})
@@ -9885,7 +9885,9 @@ function setMode(mode){
  else if(!strolling){
   // Step out where the car stands.
   if(car){pivotX=hx+car.x;pivotZ=hz+car.z;bearing=car.a;dismounting=true}
-  try{ui('street').click()}finally{dismounting=false}
+  // From the sky a person drops straight down from the place where the eye was.
+  else if(!walk&&abs(X-hx)<1890&&abs(Z-hz)<1590)dropFrom={x:X,y:Y,z:Z,tilt}
+  try{ui('street').click()}finally{dismounting=false;dropFrom=null}
   if(car&&strolling&&caves&&car.y<landAt(car.x,car.z)-.6)goDown(car.y+.2)
  }
  showMode()
@@ -12839,7 +12841,9 @@ streetButton.onclick=()=>{
  const key=sceneYear(slot())
  streetScene=key?(pastScene(key)):null
  let px=pivotX,pz=pivotZ,heading=bearing
- const targets=streetWalls||dismounting||periodTarget(window.location.hash)?[]:(streetScene?.entries||[])
+ const sky=dropFrom
+ if(sky){px=sky.x;pz=sky.z}
+ const targets=sky||streetWalls||dismounting||periodTarget(window.location.hash)?[]:(streetScene?.entries||[])
  let best=Infinity
  for(const [u,w,angle] of targets){
   const d=(px-hx-u)**2+(pz-hz-w)**2
@@ -12848,7 +12852,7 @@ streetButton.onclick=()=>{
  if(best<Infinity){
   const entry=targets.find(([u,w,a])=>a===heading&&(px-hx-u)**2+(pz-hz-w)**2===best)
   px=hx+entry[0];pz=hz+entry[1]
- }else if(solid(px,pz)){
+ }else if(solid(px,pz)&&!(sky&&roofOver(px-hx,pz-hz)!==null)){
   let free=false
   for(let r=1;r<=64&&!free;r++)for(let k=0;k<24;k++){
    const a=k*Math.PI/12,x=px+sin(a)*r,z=pz+cos(a)*r
@@ -12857,6 +12861,17 @@ streetButton.onclick=()=>{
   if(!free)return
  }
  X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;air=null;knees.y=knees.v=knees.nod=stun=0;walkWay=[0,0];tilt=-.05;bearing=heading;levelCamera()
+ lookDown=false
+ if(sky){
+  const deep=caves&&sky.y<landAt(X-hx,Z-hz)-.6
+  if(deep)goDown(sky.y-1.68)
+  else if(sky.y-1.68>feetY+1&&!calmMotion.matches){
+   // Whatever the height, the fall takes no more than about three seconds and a half.
+   const h=sky.y-1.68-feetY
+   feetY+=h;Y=sky.y;tilt=clamp(sky.tilt,-1.2,1.28);lookDown=true
+   air={v:0,u:[0,0],sky:true,g:max(9.8,2*h/3.4**2)}
+  }else feetY=floorAt(X-hx,Z-hz,max(feetY,sky.y-1.68))??feetY
+ }
  strolling=true;swim=null;prev='';stepClock=performance.now();stickPad.hidden=false
  document.body.classList.add('onFoot')
  showMode()
@@ -12886,7 +12901,7 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
    if(type==='pointermove'){
     // A tap may tremble a little. It must not turn the head.
     if(footTap&&hypot(e.clientX-footTap.x,e.clientY-footTap.y)<=8)return
-    footTap=null
+    footTap=null;lookDown=false
     bearing-=(e.clientX-turnX)*3/innerWidth
     tilt=clamp(tilt-(e.clientY-turnY)*2.3/innerHeight,-1.2,1.28)
     turnX=e.clientX;turnY=e.clientY;levelCamera();prev=''
@@ -13403,7 +13418,7 @@ function fallFrame(dt){
   }
  }else{
   const was=air.v
-  air.v=max(-40,air.v-9.8*dt)
+  air.v=air.sky?air.v-air.g*dt:max(-40,air.v-9.8*dt)
   let y=feetY+(was+air.v)/2*dt
   // The head does not go through the roof.
   const room=deep?T.headroom(f,footAt,x,feetY,z,3.4):3.4
@@ -13412,7 +13427,7 @@ function fallFrame(dt){
   if(y<=g){
    y=feetY=g
    if(air.v<=0){
-    const [a,b]=leanAt(x,z,g),t=hypot(a,b),v=air.v
+    const [a,b]=leanAt(x,z,g),t=hypot(a,b),v=air.sky?max(-7,air.v):air.v
     if(t>(onRoof()?roofGrip():STEEP_WALL)){
      // What goes into the wall is the blow, the rest goes on along it.
      const c=1/(1+t*t),into=(air.u[0]*-a+v-air.u[1]*b)*c,u=[air.u[0]+into*a,air.u[1]+into*b]
@@ -13532,7 +13547,7 @@ function stepOnFoot(){
  let parts=steps
  if(air&&dt){
   // Without the ground there is nothing to push from: the stick only bends the flight a little.
-  const push=hypot(dx,dz)>1e-5?min(1,dt*(air.v>0?5:1.6)):0
+  const push=hypot(dx,dz)>1e-5?min(1,dt*(air.sky?4:air.v>0?5:1.6)):0
   if(!air.slide)air.u=air.u.map((v,i)=>v+([dx,dz][i]*steps/dt-v)*push)
   parts=max(1,Math.ceil(hypot(...air.u)*dt/.25));dx=air.u[0]*dt/parts;dz=air.u[1]*dt/parts
  }
@@ -13572,6 +13587,8 @@ function stepOnFoot(){
 }
 // The eyes over the feet. The legs are a spring: they bend after a fall and straighten again.
 function standEye(dt,bob){
+ // On the way down the eyes hold the place of landing, then they rise to the horizon.
+ if(lookDown&&!air){tilt+=(-.05-tilt)*(1-Math.exp(-dt*3.5));prev='';if(abs(tilt+.05)<.01)lookDown=false}
  for(let i=0,n=max(1,Math.ceil(dt/.012));i<n&&(knees.y||knees.v);i++){
   const h=dt/n
   knees.v+=(-62*knees.y-11.5*knees.v)*h;knees.y=clamp(knees.y+knees.v*h,-1.05,.12)
@@ -13582,7 +13599,7 @@ function standEye(dt,bob){
  if(calmMotion.matches)knees.nod=0
  else{
   // In a fall the look goes a little down and trembles with the wind, on the bottom the head nods.
-  const lean=air?air.slide?.03+.012*sin(performance.now()*.031)*min(1,hypot(...air.u)/4):-min(.09,max(0,-air.v)*.009)+.0016*max(0,-air.v-3)*sin(performance.now()*.043):knees.y*.22
+  const lean=air?air.slide?.03+.012*sin(performance.now()*.031)*min(1,hypot(...air.u)/4):-min(.09,max(0,-air.v)*.009)+.0016*clamp(-air.v-3,0,25)*sin(performance.now()*.043):knees.y*.22
   knees.nod+=(lean-knees.nod)*(1-Math.exp(-dt*14))
   if(!air&&abs(knees.nod)<.0004&&!knees.y)knees.nod=0
  }
@@ -13865,7 +13882,7 @@ function buildCaves(){
  // Close to the eye nothing may be missing, the rest comes with the next frames.
  for(const [d,k] of list){
   // Under the ground the light of day would shine through walls that are not there yet.
-  if(performance.now()-start>(d<9?60:below&&d<90?24:9)){prev='';break}
+  if(performance.now()-start>(d<9?60:(below||air?.sky)&&d<90?32:9)){prev='';break}
   caves.need.delete(k)
   const [i,j,l]=k.split('/').map(Number),p=T.walls(caves.field,i,j,l),old=caves.blocks.get(k),v=[],made=new Map()
   if(old?.b)freeBuffer(old.b)
