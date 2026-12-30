@@ -72,15 +72,40 @@ globalThis.VillageWater=(()=>{
  // It goes down from the shore with a slope, evenly rounded, to the depth `most`.
  function bed(ring,slope,most){
   const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),X=floor(min(...xs))-1,Z=floor(min(...zs))-1,w=Math.ceil(max(...xs))-X+2,h=Math.ceil(max(...zs))-Z+2,cells=new Float32Array(w*h)
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-   const x=X+i,z=Z+j
-   let d=Infinity,inside=false
-   for(let n=0,m=ring.length-1;n<ring.length;m=n++){
-    const [a,b]=ring[m],[c,e]=ring[n],u=c-a,v=e-b,t=max(0,min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)))
-    d=min(d,(x-a-t*u)**2+(z-b-t*v)**2)
-    if((b>z)!==(e>z)&&x<a+(z-b)*u/v)inside=!inside
+  // The nearest point of the shore goes from cell to cell, so a big lake costs no more than its area.
+  const px=new Float32Array(w*h),pz=new Float32Array(w*h),far=new Float32Array(w*h).fill(Infinity)
+  const offer=(k,i,j,a,b)=>{const d=(X+i-a)**2+(Z+j-b)**2;if(d<far[k]){far[k]=d;px[k]=a;pz[k]=b}}
+  for(let n=0,m=ring.length-1;n<ring.length;m=n++){
+   const [a,b]=ring[m],[c,e]=ring[n],u=c-a,v=e-b,l=u*u+v*v||1,steps=Math.ceil(Math.sqrt(l)/.7)
+   for(let q=0;q<=steps;q++){
+    const ci=round(a+u*q/steps-X),cj=round(b+v*q/steps-Z)
+    for(let j=max(0,cj-1);j<=min(h-1,cj+1);j++)for(let i=max(0,ci-1);i<=min(w-1,ci+1);i++){
+     const t=max(0,min(1,((X+i-a)*u+(Z+j-b)*v)/l))
+     offer(j*w+i,i,j,a+t*u,b+t*v)
+    }
    }
-   if(inside)cells[j*w+i]=-100*most*Math.tanh(max(0,Math.sqrt(d)-1)*slope/most)
+  }
+  const take=(i,j,di,dj)=>{
+   const a=i+di,b=j+dj
+   if(a>=0&&b>=0&&a<w&&b<h&&far[b*w+a]<Infinity)offer(j*w+i,i,j,px[b*w+a],pz[b*w+a])
+  }
+  for(let j=0;j<h;j++){
+   for(let i=0;i<w;i++){take(i,j,-1,0);take(i,j,0,-1);take(i,j,-1,-1);take(i,j,1,-1)}
+   for(let i=w-1;i>=0;i--)take(i,j,1,0)
+  }
+  for(let j=h-1;j>=0;j--){
+   for(let i=w-1;i>=0;i--){take(i,j,1,0);take(i,j,0,1);take(i,j,1,1);take(i,j,-1,1)}
+   for(let i=0;i<w;i++)take(i,j,-1,0)
+  }
+  for(let j=0;j<h;j++){
+   const z=Z+j,cross=[]
+   for(let n=0,m=ring.length-1;n<ring.length;m=n++){
+    const [a,b]=ring[m],[c,e]=ring[n]
+    if((b>z)!==(e>z))cross.push(a+(z-b)*(c-a)/(e-b))
+   }
+   cross.sort((a,b)=>a-b)
+   for(let q=0;q+1<cross.length;q+=2)for(let i=max(0,Math.ceil(cross[q]-X));i<w&&X+i<cross[q+1];i++)
+    cells[j*w+i]=-100*most*Math.tanh(max(0,Math.sqrt(far[j*w+i])-1)*slope/most)
   }
   return {corner:[X,Z],size:[w,h],cells}
  }

@@ -353,6 +353,323 @@ async function jpeg(image,key){
  image.addEventListener('error',free,{once:true})
  image.src=url
 }
+const survey30={
+ "933": {
+  "wall": "#d3ad95",
+  "roof": "#514344",
+  "base": "#ce8b83"
+ },
+ "767": {
+  "wall": "#d9cec2",
+  "roof": "#66545a",
+  "base": "#948780",
+  "rows": [
+   [
+    [
+     0.5,
+     "garage",
+     2.68,
+     2.28,
+     "#ad655e"
+    ]
+   ]
+  ]
+ },
+ "969": {
+  "wall": "#caab9e",
+  "roof": "#98464a",
+  "base": "#8d7971",
+  "fence": {
+   "kind": "slats",
+   "color": "#ab774c",
+   "post": "#d9ba8a",
+   "height": 1.65
+  }
+ },
+ "308": {
+  "wall": "#af7160",
+  "roof": "#89584e",
+  "base": "#b7a59c",
+  "fence": {
+   "kind": "mesh",
+   "color": "#4c6d78",
+   "post": "#316778",
+   "height": 1.47
+  }
+ },
+ "725": {
+  "wall": "#d7c4b7",
+  "roof": "#594547",
+  "base": "#a79485"
+ },
+ "882": {
+  "wall": "#c2aea4",
+  "roof": "#6e5650",
+  "base": "#89736a",
+  "fence": {
+   "kind": "mesh",
+   "color": "#716861",
+   "post": "#ac9e8f",
+   "height": 1.07
+  }
+ },
+ "797": {
+  "wall": "#f0e9e5",
+  "roof": "#514747",
+  "base": "#82675e",
+  "fence": {
+   "kind": "solid",
+   "color": "#723f46",
+   "post": "#ab7566",
+   "height": 1.58
+  }
+ },
+ "327": {
+  "wall": "#e3e1e4",
+  "roof": "#434251",
+  "base": "#a8a3a2"
+ },
+ "403": {
+  "wall": "#efdf83",
+  "roof": "#ab4358",
+  "base": "#978578"
+ },
+ "387": {
+  "wall": "#eee7df",
+  "roof": "#465360",
+  "base": "#958980",
+  "fence": {
+   "kind": "mesh",
+   "color": "#888987",
+   "post": "#aba9a3",
+   "height": 1.58
+  }
+ },
+ "807": {
+  "wall": "#f0e9e5",
+  "roof": "#80564a",
+  "base": "#9e8b7e"
+ },
+ "296": {
+  "wall": "#c5c0ae",
+  "roof": "#78594a",
+  "base": "#948374"
+ },
+ "423": {
+  "wall": "#ede3db",
+  "roof": "#50484a",
+  "base": "#b89491",
+  "brick": true
+ },
+ "263": {
+  "wall": "#c48167",
+  "roof": "#645149",
+  "base": "#908079",
+  "brick": true,
+  "fence": {
+   "kind": "bars",
+   "color": "#796452",
+   "post": "#756052",
+   "height": 1.25
+  }
+ },
+ "555": {
+  "wall": "#aaa196",
+  "roof": "#534c50",
+  "base": "#857d77",
+  "fence": {
+   "kind": "mesh",
+   "color": "#d0cdbe",
+   "post": "#e1ddd2",
+   "height": 1.45
+  }
+ },
+ "926": {
+  "wall": "#e4ad90",
+  "roof": "#6c5449",
+  "base": "#a49684",
+  "fence": {
+   "kind": "bars",
+   "color": "#846857",
+   "post": "#796351",
+   "height": 1.35
+  }
+ },
+ "585": {
+  "wall": "#e4ded1",
+  "roof": "#70594b",
+  "base": "#928a80"
+ },
+ "384": {
+  "wall": "#e1dcc3",
+  "roof": "#81574a",
+  "base": "#787979",
+  "rows": [
+   [
+    [
+     0.32,
+     "window",
+     1.1,
+     1.5
+    ],
+    [
+     0.65,
+     "door",
+     1,
+     2.15,
+     "#825d4b"
+    ],
+    [
+     0.82,
+     "window",
+     1.15,
+     1.4
+    ]
+   ]
+  ]
+ },
+ "298": {
+  "wall": "#ded8cb",
+  "roof": "#805349",
+  "base": "#908476",
+  "fence": {
+   "kind": "bars",
+   "color": "#524842",
+   "post": "#d8b477",
+   "height": 1.35
+  }
+ },
+ "852": {
+  "wall": "#ede6dc",
+  "roof": "#593f40",
+  "base": "#ac9f93",
+  "floors": 2,
+  "rows": [
+   [
+    [
+     0.2,
+     "window",
+     1.95,
+     1.55
+    ],
+    [
+     0.5,
+     "door",
+     2.1,
+     2.55,
+     "#7a4d39"
+    ],
+    [
+     0.8,
+     "window",
+     1.95,
+     1.55
+    ]
+   ],
+   [
+    [
+     0.2,
+     "window",
+     1.95,
+     1.65
+    ],
+    [
+     0.5,
+     "balcony",
+     1.6,
+     2.3
+    ],
+    [
+     0.8,
+     "window",
+     1.95,
+     1.65
+    ]
+   ]
+  ],
+  "fence": {
+   "kind": "mesh",
+   "color": "#528e87",
+   "post": "#e1dbcc",
+   "height": 1.5
+  }
+ },
+ "584": {
+  "wall": "#f5db8e",
+  "roof": "#893f3a",
+  "base": "#c7a786",
+  "floors": 2,
+  "rows": [
+   [
+    [
+     0.27,
+     "window",
+     1.4,
+     1.6
+    ],
+    [
+     0.74,
+     "window",
+     1.4,
+     1.6
+    ]
+   ],
+   [
+    [
+     0.43,
+     "window",
+     0.95,
+     1.4
+    ],
+    [
+     0.57,
+     "window",
+     0.95,
+     1.4
+    ]
+   ]
+  ],
+  "fence": {
+   "kind": "solid",
+   "color": "#974e46",
+   "post": "#f0d79c",
+   "height": 1.8
+  }
+ },
+ "870": {
+  "wall": "#e3dccc",
+  "roof": "#a5afb6",
+  "base": "#958e81",
+  "fence": {
+   "kind": "solid",
+   "color": "#164643",
+   "post": "#20473f",
+   "height": 2.05
+  }
+ },
+ "659": {
+  "wall": "#e9d4c4",
+  "roof": "#843e4e",
+  "base": "#968578",
+  "fence": {
+   "kind": "slats",
+   "color": "#b59a80",
+   "post": "#967860",
+   "height": 1.25
+  }
+ },
+ "964": {
+  "wall": "#e1dac9",
+  "roof": "#514b4c",
+  "base": "#9c9284"
+ },
+ "365": {
+  "wall": "#c1aea5",
+  "roof": "#67564c",
+  "base": "#897d71"
+ }
+}
+const surveyRGB=s=>s.slice(1).match(/../g).map(h=>parseInt(h,16)/255)
 const BAB=window.BABYLON
 if(!BAB)throw Error('Babylon.js')
 const engine=new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
@@ -1925,7 +2242,11 @@ function nearby(x,z){
  const step=extra||a>=8&&a<=10&&b>=6&&b<=8?1:2,w=900/step
  pending.add(id)
  jobs.push(decode(a+'-'+b+(extra?'-full':''),w,w).then(data=>{
- grid.set(id,{data,w,step});clearGroves();clearMesh()
+ grid.set(id,{data,w,step});clearGroves()
+ // The village has a relief of its own. Only what lies at its rim also rests on this one.
+ const square=[(a-8)*mx/4,(5-b)*mz/4]
+ if(meshJob)lateRelief.push(square)
+ else if(outskirts(square))renewMesh()
  for(const [key,tile] of tiles){
  if(tile.x+tile.size<(a-8)*mx/4-1500||tile.z+tile.size<(5-b)*mz/4-1500||tile.x>(a-7)*mx/4+1500||tile.z>(6-b)*mz/4+1500)continue
  freeBuffer(tile.b);tiles.delete(key)
@@ -3229,7 +3550,75 @@ function detailBlock(items,driveIn=false){
   if(brickView&&(item.gate||item.fence)&&(item.gate||item.fence).every(([x,z])=>x===-1010.1&&z>=687&&z<=711))continue
   if(item.fence&&absentFences.has(item.row))continue
   if(item.gate||item.fence){
-   const [a,b]=item.gate||item.fence
+   let [a,b]=item.gate||item.fence
+   // Continuous frontage is built with the corner wall and perforated masonry return.
+   if([[10.9,-9.3],[7.6,-7.1],[2.4,-3.8],[15.1,-12],[24.5,-18.8]].some(p=>a[0]===p[0]&&a[1]===p[1]))continue
+
+   if(window.KutyHomes?.haiovaFront?.(a,b,v,level))continue
+   // Paired gate and perforated brick fence on the uphill side of the bend.
+   if([[34.738,-26.751],[31,-23.2],[27.7,-21],[24.5,-18.8]].some(([x,z])=>Math.abs(a[0]-x)+Math.abs(a[1]-z)<.01)){
+    const brick=[.85,.806,.755],cap=[.39,.33,.335],mint=[.33,.625,.57],wire=[.258,.293,.3]
+    const L=Math.hypot(b[0]-a[0],b[1]-a[1]),h=level(a),g=level(b)
+    const y=t=>h+(g-h)*t,at=t=>lerp(a,b,t)
+    const pier=t=>{
+     const p=at(t),H=y(t)
+     box(p,.199,H-.32,H+1.98,cap)
+     for(let j=0;j<19;j++)box(p,.215,H+.104*j,H+.104*j+.095,brick)
+     box(p,.256,H+1.965,H+2.07,cap)
+    }
+    pier(0)
+    if(item.gate){
+     for(const t of [0,1]){
+      const p=at(t),q=at(t===0?.12:.89),u=[q[0]+1.51*(b[1]-a[1])/L,q[1]-1.51*(b[0]-a[0])/L],m=y(t)
+      for(const dy of [.08,.35,1.36,1.64])panel(p,u,m+dy,m+dy+.064,mint)
+      for(let j=0;j<=19;j++){
+       const w=lerp(p,u,j/19)
+       box(w,j%19?.009:.044,m+.09,m+1.71,mint)
+      }
+     }
+    }else{
+     const N=Math.round(L/3.1)
+     for(let j=1;j<=N;j++)pier(j/N)
+     panel(a,b,h-.37,h+.21,[.54,.51,.47],1,g-h)
+     for(let row=0;row<6;row++){
+      const n=Math.ceil(L/.36)
+      for(let j=0;j<n;j++){
+       const t=(j+(row%2?.44:0))/n,r=Math.min(1,t+(row===5?.98:.76)/n),k=.22+row*.101
+       if(t<1)panel(at(t),at(r),y(t)+k,y(t)+k+.094,brick,row%2?.94:1,y(r)-y(t))
+      }
+     }
+     for(let j=0;j<=12;j++)panel(a,b,h+.83+.07*j,h+.835+.07*j,wire,1,g-h)
+     for(let j=0;j<L;j+=.075)panel(at(j/L),at((j+.006)/L),y(j/L)+.83,y(j/L)+1.69,wire)
+     for(const k of [.8,1.68])panel(a,b,h+k,h+k+.046,cap,1,g-h)
+    }
+    continue
+   }
+   const frontages={969:[422.95,426.85,428.16],308:[403.36,404.582],882:[370.94],797:[345.634],387:[235.62],852:[27.7,31,24.5],584:[15.1,10.9,7.6]}
+   const parcel=Object.keys(frontages).find(n=>frontages[n].some(x=>Math.abs(x-a[0])<.009)&&Math.abs(a[1]-({969:-198,308:-193,882:-185,797:-179,387:-160,263:-128,555:-124,926:-101,852:-21,584:-11})[n])<4)
+   if(parcel){
+    const {kind,color,post,height:h}=survey30[parcel].fence,c=surveyRGB(color),p=surveyRGB(post)
+    if(parcel==='852'&&item.gate){
+     const dx=b[0]-a[0],dz=b[1]-a[1]
+     b=[a[0]+dx*.21-dz*.86,a[1]+dz*.21+dx*.86]
+    }
+    const L=Math.hypot(b[0]-a[0],b[1]-a[1]),y=level(a),dh=level(b)-y
+    const rail=(lo,hi,col=c)=>panel(a,b,y+lo,y+hi,col,1,dh)
+    if(kind==='solid')rail(.07,h)
+    if(kind==='mesh')for(let j=.22;j<h;j+=.14)rail(j,j+.009)
+    for(const k of [.13,h-.09])rail(k,k+.044)
+    const count=Math.ceil(L/(kind==='slats'?.125:.16))
+    for(let j=0;j<count;j++){
+     const t=(j+.5)/count,m=y+dh*t,w=(kind==='mesh'?.005:kind==='slats'?.047:.017)/L
+     panel(lerp(a,b,t-w),lerp(a,b,t+w),m+.075,m+h,c,j%2?.93:.83)
+    }
+    const posts=item.gate?1:Math.ceil(L/2.7)
+    for(let j=0;j<=posts;j++){
+     const t=j/posts,m=y+dh*t,r=kind==='mesh'?.046:.095,u=lerp(a,b,t)
+     box(u,r,m-.18,m+h+.055,p)
+     box(u,r+.021,m+h+.055,m+h+.11,p)
+    }
+    continue
+   }
    if([-88.007,-85.982].includes(a[0])&&a[1]<-63&&a[1]>-67)continue // Shop frontage built with the facade
    if(!item.gate&&(a[0]===464.289&&a[1]===-203.086||a[0]===460.058&&a[1]===-202.896))continue
    // 38543 34.5–44s. Transparent roadside fencing opposite the burgundy gate.
@@ -3917,6 +4306,7 @@ ui('doorPlan').onpointerdown=e=>{ui('doorPlan').setPointerCapture(e.pointerId);m
 ui('doorPlan').onpointermove=e=>{if(ui('doorPlan').hasPointerCapture(e.pointerId))moveDoor(e)}
 ui('doorAuto').onclick=()=>{chosenDoor=null;planDoor()}
 // Keep the building shell triangles for picking with the same lens as the renderer.
+let streetFraming=Math.min(2.5,Math.max(.8,Number(new URLSearchParams(location.search).get('framing'))||1))
 let cardLens=null,cardTap=null,cardId=-1,cardResume=false,directEditor=false,cardEpoch=0
 let selectedSite=null
 const shells=[],cardURLs=[]
@@ -4099,6 +4489,7 @@ function captureShot(){
   const seated=walk?.car&&!walk.chase,level=strolling||seated
   url.hash=level?PhotoCamera.footHash(displayYear,pose[0],pose[2],pose[4],-pose[5]*Math.PI/180,below?feetY:undefined)
    :PhotoCamera.aerialHash(displayYear,pose,navRange)
+  if(strolling&&streetFraming!==1)url.searchParams.set('framing',streetFraming)
   const origin=(level?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
   url.searchParams.set('sky',[+climate.enabled,climate.date,climate.season,climate.minutes,climate.weather].join('_'))
   if(periods[selectedPeriod].phase===2)url.searchParams.set('phase','2')
@@ -4642,6 +5033,15 @@ let village=null,localMesh=null,loadingVillage=false
 const buildings=new Set()
 const cell=(x,z)=>floor((x-hx)/4)+4096*floor((z-hz)/4)
 function clearMesh(){
+ meshJob=null;meshAgain=false;lateHouses.clear();lateRelief.length=0
+ freeMesh()
+}
+// Whether a part of the village stands in this square of the regional relief and rests on it, beyond its own.
+function outskirts([x,z]){
+ const out=o=>min(2048-abs(o.x),o.z+1776,3600-o.z)<400&&hx+o.x>x-60&&hx+o.x<x+mx/4+60&&hz+o.z>z-60&&hz+o.z<z+mz/4+60
+ return !!localMesh&&(localMesh.homes.some(out)||localMesh.groups.some(out))
+}
+function freeMesh(){
  shadowRevision++
  for(const t of nearbyDetail.values())freeBuffer(t.b)
  nearbyDetail.clear()
@@ -4677,10 +5077,10 @@ function swapHouses(ids){
  if(work.length)shadowRevision++
  return true
 }
-function houseShell(index,cx,cz,v,start){
- const mesh=new Float32Array((v.length-start)*3/7)
+function houseShell(index,cx,cz,v,start,end=v.length){
+ const mesh=new Float32Array((end-start)*3/7)
  let r=0
- for(let k=start,j=0;k<v.length;k+=7){
+ for(let k=start,j=0;k<end;k+=7){
   const a=v[k]-cx,b=v[k+2]-cz;r=max(r,a*a+b*b)
   mesh[j++]=v[k];mesh[j++]=v[k+1];mesh[j++]=v[k+2]
  }
@@ -4788,7 +5188,36 @@ stoneImage.onload=()=>{
 }
 stoneImage.src='wayside.webp'
 
+// The whole village is a second of work on a phone. It is made in steps, so that the picture goes on meanwhile:
+// the old mesh stays on the map until the new one is ready. yield = a good place to stop for a frame.
+let meshJob=null,meshAgain=false,meshMade=false
+const lateHouses=new Set(),lateRelief=[]
 function buildVillage(only=-1,source=false){
+ const steps=villageSteps(only,source)
+ for(;;){const q=steps.next();if(q.done)return q.value}
+}
+// About as long as the rest of the frame takes: a slow phone with long frames would wait for ever otherwise.
+let meshSpent=0
+function meshFrame(frame,moving){
+ if(!meshJob){meshSpent=0;return}
+ const start=performance.now(),end=start+clamp((frame-meshSpent)*(moving?.5:1),8,moving?24:70)
+ try{
+  while((meshSpent=performance.now()-start)+start<end)if(meshJob.next().done){
+   meshJob=null;meshMade=true
+   const ids=[...lateHouses];lateHouses.clear()
+   if(meshAgain||lateRelief.splice(0).some(outskirts)||ids.length&&!swapHouses(ids))renewMesh()
+   return
+  }
+ }catch(e){meshJob=null;throw e}
+}
+// Something behind the village has changed, but nobody waits for it: it is made anew in the background.
+function renewMesh(){
+ if(meshJob){meshAgain=true;return}
+ meshAgain=false
+ if(localMesh)meshJob=villageSteps(-1,false)
+}
+function* villageSteps(only=-1,source=false){
+ const shapes=[]
  const openings=[]
  // Keep the render buffers intact. Only the editor needs the ranges of
  // custom-built details that do not use the standard opening generator.
@@ -4832,6 +5261,7 @@ function buildVillage(only=-1,source=false){
  let flags,roadCount,barStart=0,barEnd=0
  if(only<0){
  // Haiova meadow, 38539 16–20s. Approximate placement relative to the road.
+ yield;
  {
   const at=(x,z)=>[505+x,-222+z],y=ground(at(0,0))
   const yellow=[.94,.75,.18],red=[.77,.26,.16],steel=[.72,.74,.74],blue=[.15,.31,.44]
@@ -4860,6 +5290,7 @@ function buildVillage(only=-1,source=false){
   solid(at(-3.75,3.23),at(-2.96,3.23),.04,b+.05,b+.61,yellow)
  }
  // Hall yard, approximate location from the 2025 community report.
+ yield;
  {
   const at=(x,z)=>[-85+x,-12+z],y=ground(at(0,0)),red=[.72,.22,.125],blue=[.135,.37,.61],sun=[.95,.71,.19]
   for(const i of [-1,1]){
@@ -4873,6 +5304,7 @@ function buildVillage(only=-1,source=false){
   for(let i of [0,1,2,0,2,3])point(at(i<2?.43:2.62,i===1||i===2?.38:-.38),y+(i<2?1.2:.21),[.69,.71,.72])
  }
  // Approximate roadside shell seen on the right at 01:14.
+ yield;
  {
   const loc=(u,d)=>[-169+.28*u+.96*d,-675.9+.96*u-.28*d]
   const b=ground(loc(0,1.7)),wood=[.24,.192,.146],lime=[.808,.788,.72],voidCol=[.098,.094,.087]
@@ -4912,6 +5344,7 @@ function buildVillage(only=-1,source=false){
   post(pole,.095,y-.2,y+6.48,[.345,.314,.266])
  }
  // Open apron, facing wire fence and garage access.
+ yield;
  {
   function apron(map,n,m,col){
    for(let i=0;i<n;i++)for(let j=0;j<m;j++){
@@ -4940,7 +5373,46 @@ function buildVillage(only=-1,source=false){
    }
   }
  }
+ // Red panels with raised cream piers, following the corner around No. 584.
+ {
+  const sand=surveyRGB('#ffe6a7'),red=surveyRGB('#9d4e45'),dark=surveyRGB('#713836'),plinth=surveyRGB('#efc4a4')
+  const line=(a,b,n)=>{
+   const loc=t=>mix(a,b,t/n)
+   for(let j=0;j<=n;j++){
+    const p=loc(j),y=ground(p)
+    post(p,.186,y-.45,y+2.06,sand)
+    post(p,.227,y+2.05,y+2.11,dark)
+    for(let k=0;k<5;k++)post(p,.221-.038*k,y+2.11+k*.031,y+2.145+k*.031,red)
+    if(j===n)break
+    const q=loc(j+1),h=ground(q)
+    const top=(y+h)*.5
+    solid(p,q,.117,Math.min(y,h)-.4,top+.43,plinth)
+    solid(p,q,.15,top+.43,top+.5,red)
+    solid(p,q,.061,top+.5,top+1.85,red)
+    solid(p,q,.099,top+1.85,top+1.93,dark)
+    for(let k=1;k<22;k++)post(loc(j+k/22),.049,top+.5,top+1.85,[.52,.222,.196])
+   }
+  }
+  line([19,-14.5],[2.4,-3.8],5)
+  line([2.4,-3.8],[11.64,6.535],4)
+  // Trees flanking the yard, leaving both downstairs windows clear.
+  orchard(v,18.33,-10.53,ground([18.33,-10.53]),7.92,2.21,.61)
+  orchard(v,4.53,-3.86,ground([4.53,-3.86]),8.36,2.62,.36)
+  for(const [x,z] of [[6.72,-5.12],[7.66,-5.84]])haiovaThuja(v,x,z,ground([x,z]),false)
+  const cream=[.832,.755,.65],r=t=>mix([19,-14.5],[24.5,-18.8],t)
+  for(let j=0;j<8;j++){
+   const p=r(j/8),q=r((j+1)/8),y=(ground(p)+ground(q))/2
+   solid(p,q,.106,y-.45,y+.24,cream)
+   for(let k=0;k<4;k++)solid(r((j+.28*(k%2))/8),r((j+.78+.28*(k%2))/8),.106,y+.24+.13*k,y+.365+.13*k,cream)
+   solid(p,q,.145,y+.75,y+.81,cream)
+   if(j%4===0)post(p,.115,y+.74,y+1.52,sand)
+   for(let i=0;i<6;i++)solid(p,q,.012,y+.85+.11*i,y+.859+.11*i,[.49,.48,.455])
+   solid(p,q,.023,y+1.44,y+1.51,dark)
+   for(let k=0;k<9;k++)post(r((j+k/9)/8),.006,y+.8,y+1.49,dark)
+  }
+ }
  // Reverse drive 00:24 and 00:28. Measured by eye relative to the road.
+ yield;
  {
   const dark=[.175,.171,.19],cap=[.32,.326,.335]
   for(const east of [true,false]){
@@ -4948,13 +5420,17 @@ function buildVillage(only=-1,source=false){
    const stone=east?[.844,.828,.783]:[.84,.704,.441]
    if(!east)for(let i=0;i<=6;i++){
     const p=loc(i*2.68),q=loc((i+1)*2.68),h=ground(p),k=ground(q)
-    post(p,.148,h-.33,h+1.71,stone)
-    post(p,.179,h+1.71,h+1.79,cap)
+    if(i===0||i===2||i===6){
+     post(p,.148,h-.33,h+1.71,stone)
+     post(p,.179,h+1.71,h+1.79,cap)
+    }else post(p,.031,h-.34,h+1.44,dark)
     if(i===6)break
     const y=(h+k)/2
-    solid(p,q,.093,min(h,k)-.34,y+.22,cap)
-    solid(p,q,.045,y+.2,y+1.53,dark)
-    for(let j=1;j<14;j++)post(loc(i*2.68+j*.19),.016,y+.22,y+1.52,[.232,.226,.245])
+    const iron=[.248,.191,.161]
+    if(i<2||i>4)solid(p,q,.095,min(h,k)-.31,y+.14,cap)
+    for(const t of [.19,1.09,1.34])solid(p,q,.022,y+t,y+t+.038,iron)
+    for(let j=1;j<19;j++)post(loc((i+j/19)*2.68),.011,y+.2,y+1.44,iron)
+    if(i===0||i===2||i===6)for(let j=1;j<13;j++)post(p,.15,h+j*.123,h+j*.123+.012,[.63,.467,.292])
    }
    const pole=east?[80.3,-56.8]:[51,-39]
    const y=ground(pole)
@@ -4963,6 +5439,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  // Corner yard seen from the climb at 02:07.
+ yield;
  {
   const loc=t=>[68+.447*t,-46+.895*t]
   const ink=[.105,.108,.102],clinker=[.815,.669,.37]
@@ -4991,6 +5468,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  // Memorial opposite the People's House. The mound and staircase are estimated from the street view.
+ yield;
  {
   const loc=hallPoint,base=moundY(0,0),stone=[.77,.75,.685],metal=[.24,.21,.145]
   const lawn=(r,i)=>{
@@ -4999,6 +5477,7 @@ function buildVillage(only=-1,source=false){
   }
   for(let n=0;n<30;n++)for(let i=0;i<96;i++){
    const r=n/4
+   if(!i)yield
    lawn(r,i);lawn(r+.25,i);lawn(r+.25,i+1)
    lawn(r,i);lawn(r+.25,i+1);lawn(r,i+1)
   }
@@ -5034,6 +5513,7 @@ function buildVillage(only=-1,source=false){
  }
  // Flags in the 2026 view only. Keep them separate from the 2010 video reference.
  const flagStart=v.length
+ yield;
  for(const sign of [-1,1]){
   const u=sign*1.69,foot=hallPoint(u,0),bottom=moundY(u,0)
   post(foot,.15,bottom-.27,bottom+.12,[.56,.56,.53])
@@ -5050,6 +5530,7 @@ function buildVillage(only=-1,source=false){
  }
  flags=v.splice(flagStart)
  // Roadside details on Danyla Halytskoho, based on the parcel frontage.
+ yield;
  {
   const poles=[[-900.6,713],[-900.6,680],[-900.6,647],[-884,629]]
   for(let i=0;i<poles.length;i++){
@@ -5085,6 +5566,7 @@ function buildVillage(only=-1,source=false){
  // Pitch and end markings are aligned to the mapped long side.
  const field=(u,w)=>[-338.15+.9739*u+.2273*w,-678.2-.2273*u+.9739*w]
  const enamel=[.79,.801,.75]
+ yield;
  for(const end of [-1,1]){
   const p=field(end*51.5,0),h=ground(p)+2.44
   const a=field(end*51.5,-3.66),b=field(end*51.5,3.66)
@@ -5111,6 +5593,7 @@ function buildVillage(only=-1,source=false){
    point(p[i*2],e,cream);point(p[i*2+1],e,cream);point(i?b:a,e+.67,cream)
   }
  }
+ yield;
  if(streets){
   // Haiova, Частина 1, 00:22, 29, 41, 48, 57. Two crossarms per pole.
   const poles=window.KutyHomes?.haiovaPoles||[]
@@ -5180,6 +5663,7 @@ function buildVillage(only=-1,source=false){
    }
   }
  }
+ yield;
  for(const obj of custom.items){
   if(obj.kind==='garage'){garage(corners(obj),obj.color.map(k=>k/255));continue}
   const {x,z}=obj,h=ground([x,z]),s=obj.size
@@ -5205,16 +5689,20 @@ function buildVillage(only=-1,source=false){
    prior=row
   }
  }
+ yield;
  for(const [kind,line] of village.lanes||[]){
   if(kind==='pair'){worn(line,.38,-.74);worn(line,.38,.74)}
   else worn(line,kind==='ditch'?1.34:.48,0,kind==='ditch')
  }
+ yield;
  for(const [id,kind,line] of village.yardLinks||[])if(id!==963)worn(line,id<0?.85:.37,0)
  sledStart=v.length
  // Lay the carriageway on the original valley profile. Excavation belongs to the shoulders only.
  const roadBed=([x,z])=>height(hx+x,hz+z,true)+.137
  function vRoad(p,col,l){v.push(p[0],p[2],p[1],col[0]*l,col[1]*l,col[2]*l,col[0]>col[2]+.065?.54:.5)}
+ yield;
  for(const [ri,[width,path]] of village.roads.entries()){
+  yield
   if(width<0&&countryside?.[3])continue
   const [surf,,bridge]=streets?.roads[ri]||[]
   const dirt=['dirt','unpaved','compacted'].includes(surf)||(!surf&&width<=3)
@@ -5301,6 +5789,7 @@ function buildVillage(only=-1,source=false){
    }
   }
  }
+ yield;
  if(countryside&&valley){
   const wet=(p,h)=>v.push(p[0],elevation(h),p[1],.09,.29,.31,3)
   // Terrain-derived tributary and estimated second crossing. Keep the surveyed bridge on road 114.
@@ -5342,6 +5831,7 @@ function buildVillage(only=-1,source=false){
    }
   }
   for(let i=0;i<mochylo.length;i++){
+   if(!(i%20))yield
    const a=mochylo[i],b=mochylo[(i+1)%mochylo.length]
    for(const p of [[259,364],a,b])wet([259+(p[0]-259)*1.075,364+(p[1]-364)*1.075],mochyloLevel)
    for(let j=0;j<25;j++){
@@ -5351,6 +5841,7 @@ function buildVillage(only=-1,source=false){
    }
   }
   for(const [poly,idx,h] of countryside[1]){
+   yield
    const lakeStart=v.length
    for(const j of idx)wet(poly[j],h)
    if(poly.some(([x,z])=>x< -550&&z>1430)){barStart=lakeStart;barEnd=v.length}
@@ -5370,6 +5861,7 @@ function buildVillage(only=-1,source=false){
   const half=stream===countryside[2]?2.45:1.16
   let last
   for(let j=0;j<stream.length;j++){
+   if(!(j%20))yield
    const [x,z,h]=stream[j],a=stream[max(0,j-1)],b=stream[min(j+1,stream.length-1)]
    const dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)||1
    const breadth=half*(.94+.11*noise(x*.12,z*.12))
@@ -5403,6 +5895,7 @@ function buildVillage(only=-1,source=false){
  roadCount=v.length/7
  sledSurface=makeSledSurface(v,sledStart,deckStart)
  // Haiova meadow. Cabinet proportions from the photograph, former fence from recollection.
+ yield;
  {
   const at=grpPoint,base=ground(at(0,0))
   const unit=(a,b,z,r,lo,hi,c)=>solid(at(a,z),at(b,z),r,base+lo,base+hi,c)
@@ -5434,6 +5927,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  // Roadside crucifix. The location and proportions are estimates from the marked overhead view and two street photographs.
+ yield;
  {
   const {x,z}=wayside,base=ground([x,z])
   const at=(u,w=0)=>[x+.556*u+.831*w,z+.831*u-.556*w]
@@ -5747,7 +6241,6 @@ function buildVillage(only=-1,source=false){
   }
 
  }
- shells.length=0
  }
  // A roof can span two survey footprints. Keep both in one visibility unit.
  const edits=new Map(),units=new Map(),houseStart=v.length,detailStart=closeFaces.length
@@ -5756,16 +6249,26 @@ function buildVillage(only=-1,source=false){
   if(!previousHouse)return
   const {start,cx,cz,index,customPlan}=previousHouse
   if(!customPlan)PlanBridge.trimRoof(index,v,closeFaces,start)
-  shells[index]=houseShell(index,cx,cz,v,start)
+  if(previousHouse.skipPick){
+   const parts=[]
+   let k=start
+   for(const [lo,hi] of previousHouse.skipPick){
+    for(;k<lo;k++)parts.push(v[k])
+    k=hi
+   }
+   for(;k<v.length;k++)parts.push(v[k])
+   shapes[index]=houseShell(index,cx,cz,parts,0)
+  }else shapes[index]=houseShell(index,cx,cz,v,start,previousHouse.meshEnd)
   const {nearStart,joined}=previousHouse
   const id=joined?48:index
   if(!units.has(id))units.set(id,{id,x:cx,z:cz,r:0,parts:[],order:blockId(cx,cz)})
   const unit=units.get(id)
-  unit.r=max(unit.r,hypot(unit.x-cx,unit.z-cz)+shells[index].r)
+  unit.r=max(unit.r,hypot(unit.x-cx,unit.z-cz)+shapes[index].r)
   unit.parts.push({start,end:v.length,nearStart,nearEnd:closeFaces.length})
  }
  for(const [index,[p,type]] of village.houses.entries()){if(omittedBuildings.has(index))continue;
   if(only>=0&&only!==index)continue
+  if(only<0)yield
   const joined=index===48||index===220
   const continuousRoof=joined&&[48,220].every(id=>{
    const e=source?null:houseEdit(id)
@@ -5775,13 +6278,14 @@ function buildVillage(only=-1,source=false){
   const form=village.forms?.[index]
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
   const edit=source?null:houseEdit(index)
+  const fix=!edit&&survey30[index+1]
   if(edit)edits.set(index,edit)
   const utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
-  const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
+  const levels=fix?.floors||(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
   const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:
-   index===510&&!edit?max(ground(center)+.52,ground([433.9,-143.77])+.34):ground(center),top=base+(index===482&&!edit?.floors?2.82:index===969&&!edit?.floors?2.61:index===510&&!edit?.floors?3.94:index===570&&!edit?.floors?2.6:index===968&&!edit?.floors?4.49:index===307&&!edit?.floors?3.96:index===654&&!edit?.floors?5.48:index===796&&!edit?.floors?6.08:index===326&&!edit?.floors?5.44:index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
-  const walls=edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
-  const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
+   index===510&&!edit?max(ground(center)+.52,ground([433.9,-143.77])+.34):ground(center),top=base+(fix?.floors?fix.floors*3.05+.45:index===482&&!edit?.floors?2.82:index===969&&!edit?.floors?2.61:index===510&&!edit?.floors?3.94:index===570&&!edit?.floors?2.6:index===968&&!edit?.floors?4.49:index===307&&!edit?.floors?3.96:index===654&&!edit?.floors?5.48:index===796&&!edit?.floors?6.08:index===326&&!edit?.floors?5.44:index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
+  const walls=fix?surveyRGB(fix.wall):edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
+  const roof=fix?surveyRGB(fix.roof):(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
   const outline=form?form[1].slice(0,form[0]):p
   captureHouse();previousHouse={start:v.length,nearStart:closeFaces.length,joined,cx:x,cz:z,index,base,customPlan:!!edit?.plan}
@@ -5793,18 +6297,175 @@ function buildVillage(only=-1,source=false){
   }
   if((index===740||index===584||index===925||index===553||index===790||index===262)&&!edit&&window.KutyHomes){
    previousHouse.customPlan=true
-   KutyHomes.house(index,outline,base,bottom,v,closeFaces,wallLight,only>=0?openings:null)
+   KutyHomes.house(index,outline,base,bottom,v,closeFaces,wallLight,only>=0?openings:null,fix?{wall:walls,roof}:null)
+   continue
+  }
+  // Haiova. Distinguish the downhill veranda from the gable and follow the low eaves across the street facade.
+  if (!edit && (index===383 || index===297 || index===583)) {
+   previousHouse.customPlan=true
+   smallFace=false
+   roofSurface=false
+   const old=index===383,barn=index===297,ochre=index===583
+   const side=old?1:barn?0:2
+   const [A,B,C,D]=[0,1,2,3].map(j=>outline[(side+j)%4])
+   const L=Math.hypot(B[0]-A[0],B[1]-A[1]),W=Math.hypot(D[0]-A[0],D[1]-A[1])
+   const at=(u,d)=>mix(mix(A,B,u/L),mix(D,C,u/L),d/W)
+   const y=old?base-.23:barn?base-.48:base-.89
+   const light=wallLight((B[1]-A[1])/L,(A[0]-B[0])/L)
+   const col=surveyRGB,cream=col('#eee8d9'),dark=col('#453936'),wood=col('#78533c'),glass=old?col('#8f8880'):ochre?col('#eee5e7'):col('#8a8682')
+   const H=old?5.06:barn?3.43:4.32,R=old?2.55:barn?2.87:4.33,E=H+R
+   const wall=old?col('#dbd3bc'):barn?col('#d6caba'):col('#ffe49a')
+   const tile=old?col('#745749'):barn?col('#895a48'):col('#713436')
+   const basement=old?col('#747278'):barn?col('#968875'):col('#d4a387')
+   const poly=(points,c,l=1)=>{
+    for(let i=2;i<points.length;i++)for(const [u,d,h] of [points[0],points[i-1],points[i]])point(at(u,d),y+h,c,l)
+   }
+   const box=(u,d,w,s,h,k,c)=>solid(at(u-w/2,d),at(u+w/2,d),s/2,y+h,y+k,c)
+   const rail=(a,b,r,c)=>link([...at(a[0],a[1]),y+a[2]],[...at(b[0],b[1]),y+b[2]],r,c)
+   const wallPt=(i,u,d)=>[()=>at(u,-d),()=>at(L+d,u),()=>at(L-u,W+d),()=>at(-d,W-u)][i]()
+   const paint=(i,u,w,d,h,k,c,l=1)=>face(wallPt(i,u-w/2,d),wallPt(i,u+w/2,d),y+h,y+k,c,l)
+   const win=(i,u,h,w,k,frame=cream,depth=0)=>{
+    const band=(x,b,z,a,t,c)=>paint(i,u+x,b,depth+z,h+a,h+t,c)
+    if(ochre)band(0,w+.38,.028,-.15,k+.19,col('#c88d35'))
+    band(0,w+.1,.045,-.05,k+.05,dark)
+    band(0,w,.06,0,k,frame)
+    band(0,w-.14,.072,.07,k-.07,glass)
+    band(0,.064,.087,0,k,frame)
+    if(!ochre)band(0,w,.087,k*.71,k*.71+.051,frame)
+    if(ochre)band(-w*.18,.055,.084,.11,k-.14,col('#b4aaa2'))
+    band(0,w+.18,.114,-.066,.018,frame)
+   }
+   const curb=old?1.76:barn?.47:.48
+   for(let j=0;j<4;j++){
+    const length=j%2?W:L
+    paint(j,length/2,length,0,bottom-y,curb,basement,.9)
+    paint(j,length/2,length,0,curb,H,wall,j===0?light: j===3?.79:.9)
+    paint(j,length/2,length,.02,curb-.04,curb+.05,old?col('#aca7a0'):basement)
+   }
+   if(old){
+    // A raised gallery with a red cellar door below and two timber casements behind the stair rail.
+    const t=.60*L
+    paint(0,t,1.18,.038,-.18,1.57,col('#874f49'))
+    for(let j=-4;j<=4;j++)paint(0,t+j*.12,.018,.045,-.1,1.56,col('#603e3b'))
+    paint(0,t,3.37,.025,1.78,H,col('#827765'))
+    paint(0,t,3.37,.026,H-.52,H,col('#615544'))
+    for(let j=0;j<8;j++)box(t-1.72+j*.48,-.46,.11,.92,H-.43,H-.31,dark)
+    for(const u of [L*.15,L*.88])paint(0,u,.74,.029,.39,.96,col('#585453'))
+    for(const u of [.14*W,.79*W])paint(1,u,.29,.029,.87,1.1,col('#514b44'))
+    win(0,L*.303,2.68,1.07,1.47,col('#b7a893'))
+    win(0,t-.79,1.84,.89,2.19,col('#bab2a1'))
+    win(0,t+.56,2.53,1.04,1.51,col('#bbb09b'))
+
+    win(1,W*.51,2.53,1.27,1.38,wood)
+    for(const u of [t-1.73,t+1.73])box(u,-.86,.142,.14,1.69,H-.39,col('#9f9079'))
+    box(t,-.49,3.7,1.05,1.65,1.83,col('#bbb4a3'))
+    for(const h of [1.98,2.35,2.63])box(t,-1.02,3.53,.057,h,h+.042,col('#cabda2'))
+    for(let j=-8;j<=8;j++)box(t+j*.21,-1.01,.027,.038,1.79,2.66,col('#8a877e'))
+    for(let j=-3;j<=3;j++)rail([t+j*.43-.2,-1.03,2.02],[t+j*.43+.2,-1.03,2.59],.019,cream)
+    for(let j=0;j<8;j++)box(t+1.82+.245*j,-.52,.25,.94,-.21,1.74-.2*j,basement)
+    rail([t+1.7,-.97,2.67],[t+3.6,-.97,.98],.036,cream)
+   }else if(barn){
+    for(let j=0;j<12;j++)paint(0,L*.758+(j-5.5)*.238,.025,1.005,.07,1.77,col('#bdb4a9'))
+    paint(0,L*.387,1,.04,.36,2.47,dark)
+    paint(0,L*.387,.87,.06,.43,2.41,col('#c7c1b8'))
+    paint(0,L*.387,.81,.064,1.2,2.39,col('#4b4441'))
+    for(let j=-4;j<=4;j++)paint(0,L*.387+j*.084,.018,.072,1.21,2.35,col('#797573'))
+    box(L*.759,-.48,3.02,1.02,-.19,1.82,col('#ddd7c8'))
+    box(L*.759,-.52,3.06,1.25,1.82,1.96,col('#524846'))
+    box(L*.759,-.34,3.01,.54,1.96,2.19,col('#776556'))
+    box(L+.08,.21,.12,.13,.18,H-.05,dark)
+    paint(1,1.82,1.03,.058,.24,2.45,dark)
+    paint(1,1.82,.9,.073,.29,2.38,col('#856348'))
+    paint(1,W*.45,3.57,.045,.1,2.85,dark)
+    for(let j=0;j<30;j++)paint(1,W*.45+(j-14.5)*.115,.112,.063,.18,2.79,wood,j%2?.89:1.03)
+    paint(1,W*.45,.054,.084,.18,2.79,dark)
+    for(const h of [.6,2.37])paint(1,W*.45,3.45,.09,h,h+.072,dark)
+    win(1,W*.749,1.39,.87,1.02,wood)
+   }else{
+    for(const u of [L*.212,L*.805])win(0,u,1.19,1.64,1.84)
+    win(3,W*.73,1.23,1.3,1.73)
+    for(const u of [W*.19,W*.69])win(1,u,1.19,1.39,1.8)
+    for(const u of [L*.19,L*.72])win(2,u,1.19,1.44,1.8)
+   }
+   // Gables close the narrow ends of 298 and 384. Each course of tiles follows the rake.
+   const span=barn?L:W,len=barn?W:L,proj=(x,d,h)=>barn?[d,x,h]:[x,d,h]
+   const rake=span/2,drop=R/rake
+   if(!ochre){
+    for(const x of [0,len]){
+     const timber=barn?col('#795948'):col('#5c4334')
+     poly([proj(x,0,H),proj(x,span,H),proj(x,rake,E)],timber)
+     for(let j=0;j<48;j++){
+      const u=(j+.5)*span/48,t=x===0?-.013:len+.013
+      const h=H+Math.min(u,span-u)*drop-.12
+      if(h<=H)continue
+      poly([proj(t,u-.055,H),proj(t,u+.055,H),proj(t,u+.055,h),proj(t,u-.055,h)],timber,.86+.26*hash(j,19))
+     }
+     if(barn&&x===0)paint(0,L*.54,.38,.045,H+1.11,H+1.67,col('#807870'))
+    }
+   }
+   const lip=old?.92:.67,hip=ochre?3.92:0
+   const surfaceAt=(t,s,a)=>proj(-lip+t*hip+a*(len+2*lip-2*t*hip),s===1?-lip+(rake+lip)*t:span+lip-(rake+lip)*t,H-lip*drop+(R+lip*drop)*t)
+   const rowCount=ochre?30:18
+   roofSurface=true
+   for(const s of [1,-1]){
+    const xyz=(t,a)=>surfaceAt(t,s,a)
+    for(let j=0;j<rowCount;j++){
+     const t=j/rowCount,q=(j+1)/rowCount
+     for(const [lo,hi,f] of [[t,t+.16/rowCount,.57],[t+.16/rowCount,q,1]]){
+      poly([xyz(lo,0),xyz(lo,1),xyz(hi,1),xyz(hi,0)],tile,f*(s===1?.98:.81)*(.97+.065*hash(j,5)))
+     }
+    }
+    for(let j=1;j<29;j++)rail(xyz(0,j/29),xyz(1,j/29),.018,tile.map(c=>c*.82))
+    rail(xyz(0,0),xyz(0,1),.115,dark)
+    for(const a of [0,1])rail(xyz(0,a),xyz(1,a),.112,ochre?tile:wood)
+    if(!ochre){
+     for(let j=0;j<=12;j++){
+      const x=len*j/12
+      rail(proj(x,s===1?-lip:span+lip,H-lip*drop-.095),proj(x,s===1?0:span,H-.06),.065,wood)
+     }
+     for(const a of [0,1]){
+      const u=a?len+lip:-lip
+      poly([xyz(0,a),xyz(1,a),proj(u,rake,E-.19),proj(u,s===1?-lip:span+lip,H-.19-drop*lip)],dark)
+     }
+    }
+   }
+   if(ochre){
+    for(const end of [0,1]){
+     poly([surfaceAt(0,1,end),surfaceAt(0,-1,end),surfaceAt(1,1,end)],tile,end?.93:.7)
+     rail(surfaceAt(0,1,end),surfaceAt(0,-1,end),.105,dark)
+    }
+   }
+   rail(surfaceAt(1,1,0),surfaceAt(1,1,1),.11,tile)
+   roofSurface=false
+   if(ochre){
+    const t=L*.5,r=1.87,z=6.68
+    box(t,.92,2*r,2.18,H-.24,z,wall)
+    for(const u of [.12,L-.12])for(let j=0;j<8;j++)paint(0,u,.28,.025,.45+j*.46,.51+j*.46,col('#c19256'))
+    for(const s of [-1,1])win(0,t+s*.788,H+.35,.97,1.65,cream,.2)
+    for(const s of [-1,1]){
+     const edge=t+s*(r+.36)
+     poly([[edge,-.6,z],[edge,4.12,z],[t,4.12,z+1.12],[t,1.05,z+1.12]],tile,s===1?1:.79)
+     rail([edge,-.6,z],[t,1.05,z+1.12],.069,tile)
+    }
+    poly([[t-r-.36,-.6,z],[t+r+.36,-.6,z],[t,1.05,z+1.12]],tile)
+    rail([t-r-.36,-.6,z],[t+r+.36,-.6,z],.089,dark)
+    box(L*.8,W*.45,.46,.52,H+.3,E+.12,col('#98685a'))
+    for(const u of [.12,L-.12])box(u,-.086,.098,.11,.04,H,col('#864732'))
+   }
    continue
   }
   if(index===963&&!edit){
    // Roadside shop beside the 1848 cross. Local metres, u right and d towards road.
    const at=(u,d=0)=>[-91.6+.438*u+.899*d,-53.65+.899*u-.438*d]
    const y=ground(at(1,.4))+.22
-   const plaster=[.845,.818,.766],white=[.94,.938,.918],cement=[.51,.49,.455],dark=[.214,.204,.19]
+   const plaster=walls,white=[.94,.938,.918],cement=[.51,.49,.455],dark=[.214,.204,.19]
    const box=(u,d,w,r,b,h,c)=>solid(at(u-w/2,d),at(u+w/2,d),r/2,y+b,y+h,c)
    box(0,-5.15,13.7,10.3,bottom-y,.08,cement)
    box(0,-5.15,13.7,10.3,.08,3.05,plaster)
    box(0,-5.15,13.85,10.42,2.87,3.08,dark)
+   // Shop roof and central gable-side aerial.
+   post(at(-4.15,-5.17),.023,y+5.9,y+7.48,dark)
+   for(const h of [6.98,7.22])solid(at(-4.46,-5.17),at(-3.85,-5.17),.015,y+h,y+h+.022,dark)
    // Corrugated gable roof with shaded eaves and alternating sheet seams.
    for(const end of [-1,1]){
     for(const d of [0,-10.3,-5.15])point(at(end*6.85,d),y+(d===-5.15?5.86:3.05),[.85,.706,.657])
@@ -5813,7 +6474,7 @@ function buildVillage(only=-1,source=false){
      const a=-7.27+i*14.54/192,b=a+14.54/192
      const shade=(i%2?.95:1.06)*(.91+.12*hash(floor(i/12),7))
      for(const [u,r] of [[a,0],[b,0],[a,1],[a,1],[b,0],[b,1]])
-      point(at(u,r?edge:-5.15),y+(r?2.96:5.99)+(u===a?i%2:1-i%2)*.018,[.42,.421,.425],shade)
+      point(at(u,r?edge:-5.15),y+(r?2.96:5.99)+(u===a?i%2:1-i%2)*.018,roof,shade)
     }
     box(0,edge,14.56,.13,2.85,2.98,dark)
     box(end*6.68,.105,.09,.1,-.22,2.93,dark)
@@ -5836,6 +6497,8 @@ function buildVillage(only=-1,source=false){
    detail('door',null,()=>{
    box(.98,.063,2.23,.14,0,2.56,white)
    box(.98,.15,.99,.06,.02,2.44,cement)
+   box(3.67,.109,.061,.045,.4,2.38,white)
+   box(-3.65,.109,.061,.045,.4,2.38,white)
    box(.98,.19,.82,.035,.69,2.35,[.19,.224,.246])
    box(.98,.19,.82,.035,.12,.59,[.334,.36,.37])
    box(.68,.242,.038,.09,.95,1.29,white)
@@ -5845,6 +6508,8 @@ function buildVillage(only=-1,source=false){
    })
    box(-1.34,.24,.91,.44,2.16,2.77,[.76,.753,.73])
    for(let j=0;j<15;j++)box(-1.7+j*.033,.47,.021,.03,2.22,2.71,dark)
+   // Separate yard paving and the steel boundary from the facade hit area.
+   previousHouse.meshEnd=v.length
    // Keep the corrugated fence visible with the building, even before detail tiles load.
    const fence=t=>mix([-91.5,-71.622],[-82.489,-58.158],t)
    for(let k=0;k<=6;k++){
@@ -5853,6 +6518,7 @@ function buildVillage(only=-1,source=false){
     solid([p[0]-.2,p[1]],[p[0]+.2,p[1]],.2,h+1.69,h+1.77,dark)
     if(k===6)break
     const q=fence((k+1)/6),g=ground(q)
+    if(k===1)continue
     solid(p,q,.092,min(h,g)-.28,max(h,g)+.16,cement)
     for(let j=0;j<32;j++){
      const a=mix(p,q,j/32),b=mix(p,q,(j+1)/32)
@@ -5942,6 +6608,121 @@ function buildVillage(only=-1,source=false){
    const at=(t,d)=>{
     if(!form)return mix(center,mix(a,b,t),1.02)
     const u=mix(a,b,t);return [u[0]+d*ox,u[1]+d*oz]
+   }
+
+   if(fix){
+    const pt=(t,d)=>[a[0]+(b[0]-a[0])*t+ox*d,a[1]+(b[1]-a[1])*t+oz*d]
+    const paint=(t,w,d,y,h,c)=>face(pt(t-w/distance/2,d),pt(t+w/distance/2,d),base+y,base+y+h,c,l)
+    if(index===869){
+     smallFace=false
+     face(a,b,bottom,top,walls,l)
+     face(pt(0,.035),pt(1,.035),bottom,base+.5,grey,l)
+     solid(pt(0,.09),pt(1,.09),.09,top-.16,top+.025,darkIron)
+     if(i===2){
+      // The sheet-metal boundary turns down the lane without a gap at the corner.
+      const from=v.length
+      const start=outline[3],end=outline[0],len=hypot(start[0]-end[0],start[1]-end[1])
+      const a0=[start[0]+3.66*(end[1]-start[1])/len,start[1]-3.66*(end[0]-start[0])/len]
+      const a1=pt(-.68,2.08)
+      const green=surveyRGB(fix.fence.color)
+      for(let k=0;k<112;k++){
+       const l=mix(a0,a1,k/112),r=mix(a0,a1,(k+1)/112),y=ground(l)
+       face(l,r,y-.24,y+.29,[.58,.56,.53],.85)
+       face(l,r,y+.27,y+2.04,green,k%2?.78:.94)
+       if(k%16===0)post(l,.047,y-.28,y+2.08,green)
+      }
+      previousHouse.skipPick=[[from,v.length]]
+     }
+     if(i!==3)continue
+    }
+    if(i===3&&[658,869].includes(index)){
+     const from=v.length
+     const f=fix.fence,c=surveyRGB(f.color),p=surveyRGB(f.post),n=Math.ceil(distance/.14),d=index===658?4.35:3.66
+     for(let j=0;j<n;j++){
+      if(index===658&&Math.abs(j/n-.5)<.107)continue
+      const u=pt(j/n,d),v=pt((j+(index===869?1.01:.56))/n,d),y=ground(u)
+      if(index===869)face(pt(j/n,d+.025),pt((j+1.01)/n,d+.025),y-.27,y+.32,[.6,.57,.51],.95)
+      face(u,v,y-.07,y+f.height,c,j%2?.95:.87)
+      if(j%16===0)post(u,.08,y-.3,y+f.height+.1,p)
+      if(index!==869)for(const h of [.21,f.height-.18])face(u,pt((j+1)/n,d),y+h,y+h+.055,c,l)
+     }
+     ;(previousHouse.skipPick??=[]).push([from,v.length])
+    }
+    if(index===869)continue
+    if(index===297&&i===0){
+     for(let j=0;j<54;j++){
+      const t=(j+.5)/54
+      paint(t,distance/55,.038,top-base-.11,.09+2.06*(1-Math.abs(2*t-1)),[.35,.255,.21].map(v=>v*(j%2?.94:1)))
+     }
+     paint(.53,1.01,.12,.27,2.05,[.29,.20,.17])
+     for(let j=-4;j<=4;j++)paint(.53+j*.1/distance,.013,.126,.3,2,[.17,.12,.11])
+    }
+    if(index===766&&i===3){
+     const board=[.366,.291,.306]
+     paint(.5,distance,.093,2.47,top-base-2.46,[.235,.175,.173])
+     for(let j=0;j<32;j++)paint((j+.5)/32,distance/32.4,.105,2.49,top-base-2.475,board.map(c=>c*(.86+.13*cos(j*2.16))))
+     solid(pt(-.043,.125),pt(1.043,.125),.116,base+2.39,base+2.52,[.245,.191,.186])
+    }
+    if(index===422){
+     // Pale brickwork and projecting eave. Keep mortar behind the window frames.
+     paint(.5,distance,.013,.42,top-base-.42,[.93,.895,.86])
+     paint(.5,distance,.022,bottom-base,base-bottom+.89,[.67,.48,.45])
+     for(let row=0;row<37;row++){
+      const y=.92+row*.147
+      paint(.5,distance,.026,y,.014,[.887,.843,.806])
+     }
+     solid(pt(-.03,.18),pt(1.03,.18),.25,top-.18,top+.02,[.31,.27,.25])
+     paint(.5,distance,.03,top-base-.34,.09,[.79,.74,.70])
+     if(i===3){
+      for(let j=0;j<41;j++)paint((j+.5)/41,.115,.051,top-base-.48,.105,[.75,.7,.665])
+      for(const u of [.09,.5,.91])for(let j=-3;j<=3;j++){
+       const y=top-base-1.72+j*.115
+       for(const sign of [-1,1])paint(u+sign*(3-Math.abs(j))*.165/distance,.16,.055,y,.103,[.79,.72,.67])
+      }
+     }
+    }
+    if(index===851&&i===0){
+     for(let k=0;k<41;k++)paint(.5,distance,.014,.49+.14*k,.009,[.76,.732,.69])
+     paint(.5,distance,.023,.39,.66,[.774,.725,.689])
+     paint(.5,distance,.034,3.14,.076,[.72,.669,.63])
+     paint(.5,distance,.034,3.22,.064,[.92,.883,.832])
+     for(const x of [.18,.8])paint(x,1.22,.047,6.03,.21,[.35,.34,.316])
+    }
+    if(fix.rows&&i===({767:3,384:1,852:0,584:2})[index+1]){
+     smallFace=false
+     face(a,b,bottom,top,walls,l)
+     face(pt(0,.016),pt(1,.016),bottom,base+.43,surveyRGB(fix.base),l)
+     const white=[.95,.93,.88],glass=[.19,.235,.255]
+     fix.rows.forEach((row,k)=>row.forEach(([t,kind,w,h,color])=>{
+      const garage=kind==='garage',y=k*3.05+(kind==="window"?1.06:garage?.02:.26)+(index===383?.91:0)
+      if(index===851)paint(t,w+.25,.032,y-.11,h+.24,[.63,.501,.42])
+      if(index===583)paint(t,w+.38,.028,y-.14,h+.34,[.73,.48,.22])
+      paint(t,w+.2,.033,y-.06,h+.15,[.32,.29,.27])
+      paint(t,w+.11,.046,y,h+.07,white)
+      paint(t,w,.058,y,h,color?surveyRGB(color):index===851?[.585,.564,.56]:glass)
+      if(color){
+       if(index===851){
+        for(const u of [-.46,.46])paint(t+u/distance,.77,.062,y+.86,1.47,glass)
+        solid(pt(t-1.64/distance,.57),pt(t+1.64/distance,.57),.57,base+.01,base+.25,[.64,.6,.56])
+       }
+       for(let x=-w/2+.1;x<w/2;x+=.1)paint(t+x/distance,.012,.067,y,index===851?.81:h,[.31,.2,.18])
+       paint(t,.045,.072,y,h,[.21,.15,.14])
+       paint(t+.1/distance,.18,.083,y+1,.045,white)
+      }else{
+       for(const u of w>1.5?[-.165,.165]:[0])paint(t+w*u/distance,.044,.077,y,h,white)
+       paint(t,w,.076,y+.72*h,.042,white)
+       solid(pt(t-(w+.2)/distance/2,.11),pt(t+(w+.2)/distance/2,.11),.105,base+y-.08,base+y,white)
+      }
+      if(kind==='balcony'){
+       const u=(s,d)=>pt(t+s/distance,d),z=base+y
+       solid(u(-1.72,.59),u(1.72,.59),.62,z-.17,z,white)
+       for(let j=-10;j<=10;j++)post(u(j*.166,1.16),.024,z,z+.94,glass)
+       solid(u(-1.7,1.16),u(1.7,1.16),.043,z+.92,z+1,glass)
+       for(const x of [-1.66,1.66])solid(u(x,.02),u(x,1.16),.04,z+.92,z+1,glass)
+      }
+     }))
+     continue
+    }
    }
    // Open motor bay. The high edge faces the drive, the gutter runs along the house.
    if(index===511&&!edit){
@@ -6486,7 +7267,7 @@ function buildVillage(only=-1,source=false){
       block(sign*v,.79,.14,2.72,2.8,white)
       })
      }
-     const col=loc(sign*1.88,1.37)
+     const col=loc(sign*1.92,1.8)
      post(col,.153,base+.4,base+3.46,[.88,.755,.64])
      for(const y of [.43,3.28])post(col,.216,base+y,base+y+.17,cream)
     }
@@ -6505,23 +7286,35 @@ function buildVillage(only=-1,source=false){
      const r=k===null?0:.254,t=k*Math.PI/9
      point(loc(4.9+r*cos(t),.4),base+2.87+r*sin(t),grey)
     }
+    const treeStart=v.length
     for(const u of [-6.7]){
      const p=loc(u,5.25),y=ground(p)
      post(p,.25,y-.35,y+4.6,[.31,.24,.18])
-     orchard(v,...p,y,10,3.5,u>0?.66:.46)
+     // Evergreen by the entrance. Keep its silhouette outside the building pick mesh.
+     smallFace=true
+     for(let r=0;r<11;r++){
+      const w=1.76-.129*r,h=y+.62+.764*r
+      for(let j=0;j<15;j++){
+       const edge=t=>[p[0]+w*(t%2?.77:1.17)*cos(t*.418879+r),p[1]+w*(t%2?.77:1.17)*sin(t*.418879+r)]
+       const c=[.093,.202,.145]
+       point(edge(j),h,c,.85);point(edge(j+1),h,c,.69);point(p,h+2.67,c,1.29)
+      }
+     }
+     smallFace=false
     }
+    ;(previousHouse.skipPick??=[]).push([treeStart,v.length])
     continue
    }
    if(index===932&&!edit?.door){
     const patch=(t,w,d,y,z,c)=>face(at(t-w/distance,d),at(t+w/distance,d),base+y,base+z,c,l)
-    if(i!==0||edit)patch(.5,distance/2,.04,bottom-base,2.77,[.68,.42,.39])
+    if(i!==0||edit)patch(.5,distance/2,.04,bottom-base,2.77,surveyRGB(survey30[933].base))
     solid(at(-.013,.142),at(1.013,.142),i===0?.282:.164,base+2.67,base+2.9,[.477,.462,.418])
     if(i===1)post(at(.075,.193),.055,base-.32,top,[.28,.256,.222])
     for(let r=0;r<23;r++){
      const count=floor(distance/.39)
      for(let j=0;j<count;j++){
       const t=(j+.5+.42*(r%2))/count,q=hash(j+31*i,r)
-      patch(t,min(.177,distance*(1-t)),.055,2.91+r*.156,3.049+r*.156,[.43+.27*q,.28+.23*q,.22+.23*q])
+      patch(t,min(.177,distance*(1-t)),.055,2.91+r*.156,3.049+r*.156,walls.map(c=>c*(.8+.25*q)))
      }
     }
     if(i===0){
@@ -6551,12 +7344,19 @@ function buildVillage(only=-1,source=false){
      })
      detail('door',i,()=>{
      patch(.5,.5,.11,2.88,5.08,[.33,.24,.17])
-     patch(.5,.41,.14,2.9,4.99,[.61,.51,.38])
+     patch(.5,.41,.14,2.9,4.99,[.378,.254,.203])
+     patch(.5,.343,.151,4.48,4.89,[.241,.263,.304])
+     for(const x of [-.171,.171]){
+      patch(.5+x/distance,.135,.159,3.21,4.31,[.298,.194,.152])
+      patch(.5+x/distance,.108,.163,3.25,4.27,[.412,.278,.212])
+     }
+     patch(.5,.034,.173,3.08,4.46,[.28,.189,.141])
      for(const y of [3.08,4.43,4.88])patch(.5,.4,.16,y,y+.06,[.45,.35,.25])
      })
      if(!edit?.shape||edit.shape==='auto'){
       detail('window',i,()=>{
-      patch(.5,.35,.11,6.79,7.46,[.38,.27,.2])
+      patch(.5,.385,.11,6.79,7.49,[.298,.188,.13])
+      solid(at(.001,.097),at(.999,.097),.084,top-.112,top+.022,[.263,.172,.148])
       patch(.5,.29,.13,6.83,7.41,[.15,.21,.24])
       })
      }
@@ -6905,6 +7705,68 @@ function buildVillage(only=-1,source=false){
    }
   }
   smallFace=false
+  if(index===326&&!edit&&form&&window.KutyHomes?.clippedRoof797){
+   previousHouse.customPlan=true
+   KutyHomes.clippedRoof797([outline[3],outline[0],outline[1],outline[2]],top,v,roof,walls,true)
+   continue
+  }
+  // The two ridge lines face the street. The hall has a separate projecting entrance.
+  if(!edit&&[658,869,851].includes(index)&&outline.length===4){
+   previousHouse.customPlan=true
+   const villa=index===851,hall=index===658,j=villa?0:3
+   const [A,B,C,D]=[0,1,2,3].map(k=>outline[(j+k)%4])
+   const L=hypot(B[0]-A[0],B[1]-A[1]),W=hypot(D[0]-A[0],D[1]-A[1])
+   const p=(x,z,h=0)=>[...mix(mix(A,B,x/L),mix(D,C,x/L),z/W),top+h]
+   const tri=(a,b,c,color,q)=>{for(const u of [a,b,c])point(u,u[2],color,q)}
+   const quad=(a,b,c,d,color,q)=>{tri(a,b,c,color,q);tri(c,d,a,color,q)}
+   const H=villa?2.81:hall?4.27:3.3,r=villa?L*.42:0
+   const e=.49,peak=x=>p(x,W/2,H)
+   roofSurface=true
+   for(const s of [0,1]){
+    const z=s?W+e:-e,X=s?L+e:-e
+    quad(p(-e,z),p(L+e,z),peak(L-r),peak(r),roof,s?.83:1)
+    if(villa)tri(p(X,-e),p(X,W+e),peak(s?L-r:r),roof,s?.79:.87)
+    else{
+     const x=s?L:0
+     tri(p(x,0),p(x,W),peak(x),hall?[.435,.253,.23]:walls,.85)
+     for(const w of [0,W])link(p(x,w),peak(x),.105,roof)
+    }
+    solid(p(-e,z),p(L+e,z),.073,top-.125,top+.018,roof.map(c=>c*.7))
+    if(!villa){
+     for(let k=0;k<L;k+=.143)link(p(k,z,.017),p(k,W/2,H+.017),.012,roof.map(c=>c*.8))
+    }
+   }
+   link(peak(r),peak(L-r),.088,roof)
+   roofSurface=false
+   if(hall){
+    for(const x of [4.3,13.7]){
+     post(p(x,5.55),.366,top+1.6,top+4.09,[.55,.307,.215])
+     post(p(x,5.55),.414,top+4.08,top+4.21,[.32,.282,.254])
+    }
+    const u=L/2,loc=(x,z,h)=>p(u+x,z,h)
+    const plaster=[.88,.788,.704],trim=[.55,.402,.35]
+    solid(loc(-2.4,-1.01,0),loc(2.4,-1.01,0),1.05,base+3.67,top+.05,plaster)
+    tri(loc(-2.44,-2.06),loc(2.44,-2.06),loc(0,-2.06,2.13),plaster,1)
+    for(const s of [-1,1]){
+     quad(loc(s*2.71,-2.36,-.05),loc(0,-2.36,2.27),loc(0,4.68,2.27),loc(s*2.71,.1,-.05),roof,s<0?.93:.79)
+     link(loc(s*2.71,-2.36,-.05),loc(0,-2.36,2.27),.1,trim)
+     const pt=loc(s*1.92,-1.8)
+     post(pt,.18,base+.42,base+3.61,[.85,.708,.64])
+     for(const h of [.42,3.42])post(pt,.239,base+h,base+h+.18,plaster)
+    }
+    solid(loc(-2.37,-2.08),loc(2.37,-2.08),.076,top-.09,top+.018,trim)
+   }else if(!villa){
+    for(let x=1.65;x<L;x+=2.25){
+     const z=1.54,h=(z+e)/(W/2+e)*H
+     link(p(x-.51,z,h+.06),p(x+.51,z,h+.06),.064,[.29,.323,.351])
+    }
+   }else{
+    solid(p(-.28,-.22),p(L+.28,-.22),.165,top-.18,top-.04,[.91,.88,.81])
+    for(let k=0;k<L;k+=.24)post(p(k,-.3),.044,top-.31,top-.16,[.78,.729,.693])
+    solid(p(L*.38,-.49),p(L*.62,-.49),.51,base+5.83,base+6.01,[.66,.622,.59])
+   }
+   continue
+  }
   if(index===796&&!edit&&form&&window.KutyHomes?.clippedRoof797){
    previousHouse.customPlan=true
    KutyHomes.clippedRoof797(outline,top,v,roof,walls)
@@ -6945,6 +7807,10 @@ function buildVillage(only=-1,source=false){
    }
    for(let j=1;j<outline.length;j++)solid(outline[j],outline[(j+1)%outline.length],.11,top-.14,top+.024,grey)
    continue
+  }
+  if(index===364&&!edit){
+   // Only the distant roof and the light return of this dwelling can be seen.
+   for(let k=0;k<outline.length;k++)solid(outline[k],outline[(k+1)%outline.length],.146,top-.135,top+.015,[.34,.285,.256])
   }
   const sections=village.sections?.[index]
   if(sections&&(!edit?.shape||edit.shape==='auto')){
@@ -7021,6 +7887,17 @@ function buildVillage(only=-1,source=false){
    for(let j=0;j<tri.length;j+=3){
     const a=nodes[tri[j]],b=nodes[tri[j+1]],c=nodes[tri[j+2]]
     if((fitted&&style==='gable'&&j>=(clipped511?30:12))||(index===307&&nodes.length===11&&j>=30)){
+     if((index===766||index===932)&&!edit){
+      const e=t=>mix(a,b,t),peak=t=>top+.05+c[2]*scale*(1-abs(2*t-1))
+      const wood=index===766
+      for(let k=0;k<32;k++){
+       const u=k/32,w=(k+1)/32,col=wood?[.366,.291,.306]:walls
+       for(const [t,y] of [[u,top],[w,top],[w,peak(w)],[u,top],[w,peak(w)],[u,peak(u)]])
+        point(e(t),y,col,wood?.89+.118*cos(k*2.16):.81)
+      }
+      for(const t of [0,1])link([...e(t),top+.05],[...e(.5),peak(.5)],.085,[.217,.161,.138])
+      continue
+     }
      if(index===482||index===400||index===669||(index===295||index===819)&&!edit){
       for(let k=0;k<23;k++){
        const col=index===819?[.217,.202,.191]:index===295?[.456,.394,.334]:index===669?[.48,.49,.485]:index===482?[.33,.62,.566]:[.54,.409,.32],shade=.74+.26*hash(k,index)
@@ -7116,15 +7993,24 @@ function buildVillage(only=-1,source=false){
  }
  // Keep the lake at its physical depth. The road polygon offset pulls
  // oblique water triangles through the boat at low camera angles.
+ yield
  packScenery(v,0,barStart)
  packScenery(v,barEnd,roadCount*7)
  packScenery(v,barStart,barEnd,true)
+ yield
  packScenery(v,roadCount*7,houseStart)
+ yield
  packHomes(v,false)
+ yield
  packScenery(closeFaces,0,detailStart)
+ yield
  packScenery(closeFaces,detailEnd,closeFaces.length)
+ yield
  packHomes(closeFaces,true)
+ yield
  flat.set(flags,cursor)
+ freeMesh()
+ shells.length=0;shapes.forEach((o,i)=>{shells[i]=o})
  prev=''
  localMesh={sledSurface,wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,roads:flat.slice(0,roadCount*7),cut:0,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,edits,baseEnd};clearGroves()
 }
@@ -7225,8 +8111,13 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
 function drawVillage(showFlags,exclude){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
- if(!localMesh&&landPending)return
- if(!localMesh)buildVillage()
+ // The shores rest on the beds of the lakes.
+ if(!localMesh&&(landPending||!lakeBeds&&lakesHere()))return
+ if(!localMesh){
+  // The first time it comes in steps. After a change on the map the person waits for the result, so at once.
+  if(!meshMade){meshJob||=villageSteps(-1,false);return}
+  buildVillage()
+ }
  bind(localMesh.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
  engine.setZOffset(-2);engine.setZOffsetUnits(-3)
  const radius=shortRange()?840:1450
@@ -11216,6 +12107,7 @@ function loop(now){
  checkDelve()
  if(!delving()&&!strolling&&!locked&&browse&&!walk&&!waiting&&Y<surface(X,Z)+2.2){Y=surface(X,Z)+2.2;prev=''}
 
+ meshFrame(delta*1000,now-lastMotion<240)
  syncSoil();syncCaves()
  const ground=surface(X,Z)
  below=!!caves&&(strolling?Y<ground+(swim?-.1:.5):delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
@@ -11310,7 +12202,8 @@ function loop(now){
  fx.setFloat(showBounds,parcelReady&&ui("bounds").checked?1:0);fx.setFloat2(groundUV,X%512,Z%512);fx.setFloat3(district,X-hx,Z-hz,Y)
  const fov=walk?.car?0:eyes?102:strolling?86:walk?85:browse?delving()?86:0:(parseInt(lensMenu.value,10)||110)
  // Share a rectilinear projection with the cabin. Cap horizontal FOV at 100°.
- const lens=walk?.chase?max(1.34,W/H*1.15):walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180))
+ const magnification=strolling&&!eyes&&!walk?.car?streetFraming:1
+ const lens=magnification*(walk?.chase?max(1.34,W/H*1.15):walk?.car?max(clamp(W/H,.97,1.42),W/H/Math.tan(50*Math.PI/180)):fov?max(1,W/H)/Math.tan(fov*Math.PI/360):max(.54,W/H/Math.tan(55*Math.PI/180)))
  const shift=lens*Math.tan(shiftAngle)
  fx.setFloat('eyeShift',shift)
  // Right hand below eye level. Converge on the centre sightline at walking distance.
@@ -13473,10 +14366,17 @@ const BROAD=200,broad=()=>max(brushSize.width,brushSize.length)
 let brushTool='dig',skinKind='earth'
 // Nobody measured the lakes, so their beds are a guess: they get deeper from the shore, to about three metres.
 // Mochylo has no bottom, as people say: a funnel where the light ends first. The beds belong to the lakes of today.
+const bedsMade=[],lakesHere=()=>eraTime===today&&!scan3.enabled&&!!countryside&&!!valley
 function syncBeds(){
- const on=eraTime===today&&!scan3.enabled&&!!countryside&&!!valley
+ const on=lakesHere()
  if(on===!!beds.length)return
- if(on)lakeBeds||=[...countryside[1].map(([ring])=>VillageWater.bed(ring,.45,2.7)),VillageWater.bed(mochylo,3.2,27)]
+ if(on&&!lakeBeds){
+  // One lake in a frame.
+  const n=bedsMade.length,ring=countryside[1][n]?.[0]
+  bedsMade.push(ring?VillageWater.bed(ring,.45,2.7):VillageWater.bed(mochylo,3.2,27))
+  if(ring)return
+  lakeBeds=bedsMade
+ }
  beds=on?lakeBeds:[]
  for(const o of lakeBeds){
   const [x0,z0,x1,z1]=VillageSoil.box(o)
@@ -15530,6 +16430,7 @@ if(footLink&&village){
  visitFoot(footLink)
 }
 function visitFoot(footLink){
+ streetFraming=Math.min(2.5,Math.max(.8,Number(new URLSearchParams(location.search).get('framing'))||1))
  browse=true
  pivotX=hx+footLink.x;pivotZ=hz+footLink.z;bearing=footLink.heading
  streetButton.click()
@@ -16118,6 +17019,7 @@ window.onkeydown=e=>{
 
 // Published models are an overlay. Local drafts take precedence and never alter source data.
 let publicationTimer,refreshHistory=false
+const freshModels=new Set()
 import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
  const plan=plans.get(id)
  const dated=/^past-(\d{4})-dev([1-9]\d{0,6})$/.exec(id)
@@ -16132,7 +17034,7 @@ import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
   choosePeriod(allSteps.includes(next)?next:major.at(-1),true)
   return
  }
- mirroredDrafts.delete(id)
+ freshModels.add(+id);mirroredDrafts.delete(id)
  const local=custom.houses[id]
  if(original&&local?.plan&&JSON.stringify(local.plan)===JSON.stringify(original))mirroredDrafts.set(id,local)
  if(plan)approvedModels[id]=PlanBridge.legacy(plan)
@@ -16148,7 +17050,11 @@ import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
    for(const o of epochs.values()){freeBuffer(o.b);g.deleteTexture(o.tex)}
    epochs.clear();epoch=null;refreshHistory=false
   }
-  clearMesh();relight();atlas=null;nextMap=0;prev=''
+  const ids=[...freshModels].filter(i=>village?.houses[i]);freshModels.clear()
+  if(!village){}
+  else if(meshJob)for(const i of ids)lateHouses.add(i)
+  else if(localMesh&&!swapHouses(ids))renewMesh()
+  atlas=null;nextMap=0;prev=''
  },120)
 })).catch(()=>console.warn('Немає зв’язку з чергою 3D-моделей.'))
 engine.setViewport(screenPort,view.width,view.height)
