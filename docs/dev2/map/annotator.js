@@ -2382,11 +2382,11 @@ const sx=[-1,1,1,-1],sz=[-1,-1,1,1],spin=[1,-1,1,-1]
 let gas=hover,paused=false,hit=false,accum=0,waiting=true
 const stepTime=1/240
 const rateControl=document.getElementById('rate')
-try{const saved=localStorage.getItem('dev2.'+'acroRate');if(['60','100','180','480'].includes(saved))rateControl.value=saved}catch{}
+try{const saved=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'acroRate');if(['60','100','180','480'].includes(saved))rateControl.value=saved}catch{}
 let maxRate=(Number(rateControl.value)||100)*Math.PI/180
 rateControl.onchange=()=>{
  maxRate=Number(rateControl.value)*Math.PI/180
- try{localStorage.setItem('dev2.'+'acroRate',rateControl.value)}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'acroRate',rateControl.value)}catch{}
 }
 function orient(v){
  const [w,x,y,z]=q,[a,b,c]=v
@@ -2534,7 +2534,7 @@ function crash(message){
  pauseButton.textContent='↺'
 }
 let guideOn=true
-try{guideOn=localStorage.getItem('dev2.'+'villageGuide')!=='off'}catch{}
+try{guideOn=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'villageGuide')!=='off'}catch{}
 const guideSwitch=ui('guideSwitch')
 function syncGuide(){
  guideSwitch.setAttribute?.('aria-checked',String(guideOn))
@@ -2542,7 +2542,7 @@ function syncGuide(){
 }
 guideSwitch.onclick=()=>{
  guideOn=!guideOn
- try{localStorage.setItem('dev2.'+'villageGuide',guideOn?'on':'off')}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'villageGuide',guideOn?'on':'off')}catch{}
  cardTap=null;nextMap=0;prev='';syncGuide()
 }
 let pace=1
@@ -3042,10 +3042,10 @@ async function toggleBounds(){
   ui('bounds').checked=false;ui('boundsStatus').textContent='Помилка завантаження. Увімкни ще раз.'
  }finally{parcelPending=false}
 }
-ui('bounds').onchange=()=>{try{localStorage.setItem('dev2.'+'parcelView',ui('bounds').checked?'yes':'no')}catch{}toggleBounds()}
+ui('bounds').onchange=()=>{try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'parcelView',ui('bounds').checked?'yes':'no')}catch{}toggleBounds()}
 let streets=null,countryside=null,land=null,landPending=false,landReady=false
 const enhance=ui('enhance')
-try{enhance.checked=localStorage.getItem('dev2.'+'karpaty.enhance')!=='off'}catch{enhance.checked=true}
+try{enhance.checked=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'karpaty.enhance')!=='off'}catch{enhance.checked=true}
 const aniso=g.getExtension('EXT_texture_filter_anisotropic')
 const surfaceMaps=new Map()
 const filterLevel=aniso?min(4,g.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):1
@@ -3057,7 +3057,7 @@ function filterSurfaces(){
  }
 }
 enhance.onchange=()=>{
- try{localStorage.setItem('dev2.'+'karpaty.enhance',enhance.checked?'on':'off')}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'karpaty.enhance',enhance.checked?'on':'off')}catch{}
  filterSurfaces();relight();prev=''
 }
 // Approximate local placement from the marked view between the playground and ditch.
@@ -3200,11 +3200,11 @@ const climate={...skyDefaults}
 // A new key: the atmosphere starts switched on, whatever an earlier version had stored.
 const climateKey='hranky.atmosphere.2'
 // This tab keeps the weather that is seen, a shared one too: it must not change after a visit to the church.
-function keepSky(){try{sessionStorage.setItem('dev2.'+climateKey,JSON.stringify(climate))}catch{}}
+function keepSky(){try{sessionStorage.setItem(((globalThis.sand||'')+'dev2.')+climateKey,JSON.stringify(climate))}catch{}}
 try{
  let kept=null
- try{kept=sessionStorage.getItem('dev2.'+climateKey)}catch{}
- const saved=JSON.parse(kept||localStorage.getItem('dev2.'+climateKey))
+ try{kept=sessionStorage.getItem(((globalThis.sand||'')+'dev2.')+climateKey)}catch{}
+ const saved=JSON.parse(kept||localStorage.getItem(((globalThis.sand||'')+'dev2.')+climateKey))
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
  for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
@@ -3358,7 +3358,7 @@ function freeClose(){
 const drawDistance=ui('drawDistance')
 drawDistance.value=matchMedia('(pointer:fine)').matches?'long':'auto'
 try{
- const saved=localStorage.getItem('dev2.'+'karpaty.drawDistance')
+ const saved=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'karpaty.drawDistance')
  if(['auto','long','light'].includes(saved))drawDistance.value=saved
 }catch{}
 function shortRange(){
@@ -3368,7 +3368,7 @@ function distanceInfo(){
  ui('distanceInfo').textContent='Дерева в селі до '+(drawDistance.value==='long'?900:320)+' м · Будинки до '+(shortRange()?840:1450)+' м'
 }
 drawDistance.onchange=()=>{
- try{localStorage.setItem('dev2.'+'karpaty.drawDistance',drawDistance.value)}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'karpaty.drawDistance',drawDistance.value)}catch{}
  drawDistance.blur();distanceInfo();prev=''
 }
 ui('fine').onchange=()=>{if(!ui('fine').checked)freeClose();prev=''}
@@ -4026,7 +4026,7 @@ function drawCap(F,scale){
 const localKey='hranky.local.v1'
 let custom={houses:{},items:[]},undoState=null,editIndex=-1,itemIndex=-1,storageOK=true
 try{
- const raw=localStorage.getItem('dev2.'+localKey)
+ const raw=localStorage.getItem(((globalThis.sand||'')+'dev2.')+localKey)
  if(raw){const saved=JSON.parse(raw);if(saved.houses&&Array.isArray(saved.items))custom=saved}
 }catch{storageOK=false}
 const versionKey=(id,year)=>'building:'+id+':'+year
@@ -4369,7 +4369,7 @@ card.addEventListener('keydown',e=>e.stopPropagation())
 let journal
 function journalOp(mode,operation){
  if(!journal)journal=new Promise((ok,no)=>{
-  const req=indexedDB.open('dev2.'+'hranky-house-journal',1)
+  const req=indexedDB.open(((globalThis.sand||'')+'dev2.')+'hranky-house-journal',1)
   req.onupgradeneeded=()=>req.result.createObjectStore('entries',{keyPath:'key',autoIncrement:true}).createIndex('house','house')
   req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)
  })
@@ -4966,7 +4966,7 @@ let undoHouse=-1
 function applyEdit(next,undo=false){
  undoHouse=editIndex;preview=null
  undoState=undo?null:custom;custom=next
- try{localStorage.setItem('dev2.'+localKey,JSON.stringify(custom));storageOK=true}catch{storageOK=false}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+localKey,JSON.stringify(custom));storageOK=true}catch{storageOK=false}
  clearMesh();relight();atlas=null;nextMap=0;prev='';finishBuilder();archiveLinks()
  houseTip(!storageOK?'Не вдалося зберегти. Зміни діють до перезавантаження.':undo?'Зміну скасовано.':custom.houses[editIndex]?'Збережено в цьому браузері.':'Початковий вигляд відновлено.')
  ui('editPlace').textContent=storageOK?'Змінити':'На сеанс'
@@ -8242,8 +8242,8 @@ function drawProps(dt){
 
 let prev='',last=performance.now()
 const lensMenu=ui('fpvLens')
-try{const saved=localStorage.getItem('dev2.'+'fpv.fov');if(['85°','95°','110°','123°'].includes(saved))lensMenu.value=saved}catch{}
-lensMenu.onchange=()=>{prev='';try{localStorage.setItem('dev2.'+'fpv.fov',lensMenu.value)}catch{}}
+try{const saved=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'fpv.fov');if(['85°','95°','110°','123°'].includes(saved))lensMenu.value=saved}catch{}
+lensMenu.onchange=()=>{prev='';try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'fpv.fov',lensMenu.value)}catch{}}
 // quality is for a moving camera, sharpness for a still one.
 let quality=compactGPU?.75:1,sharpness=1,wasStill=false,fps=0,frames=0,elapsed=0,fastWindows=0
 distanceInfo()
@@ -8269,7 +8269,7 @@ const driveMini=ui('driveMini'),drivePen=driveMini.getContext('2d')
 let nextDriveMap=0,lastDriveMap=''
 // The compass switches the small map in every mode. Until it is first used, only rides show it.
 let pip=null
-try{pip=localStorage.getItem('dev2.'+'miniMap')}catch{}
+try{pip=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'miniMap')}catch{}
 function showPip(){
  const on=pip?pip==='on':!!walk?.car
  ui('miniOpen').hidden=!on||expanded||aiming
@@ -8279,7 +8279,7 @@ function showPip(){
 }
 ui('mapCompass').onclick=ui('rideCompass').onclick=()=>{
  pip=document.body.classList.contains('pip')?'off':'on'
- try{localStorage.setItem('dev2.'+'miniMap',pip)}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'miniMap',pip)}catch{}
  nextDriveMap=0;showPip()
 }
 function surveyPaths(c,x,z,span){
@@ -8593,14 +8593,14 @@ ui('routeSurface').append(radar)
 ui('routeButtons').append(ui('less'),ui('more'),ui('miniHome'),ui('flagHere'),ui('go'))
 // Flags of this person: places to come back to. They stay in this browser, [x,z] of the village.
 let flags=[],flagRevision=0
-try{flags=JSON.parse(localStorage.getItem('dev2.'+'mapFlags')||'[]').filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(0,200)}catch{}
+try{flags=JSON.parse(localStorage.getItem(((globalThis.sand||'')+'dev2.')+'mapFlags')||'[]').filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(0,200)}catch{}
 const flagAt=p=>p&&flags.find(q=>q[0]===p[0]&&q[1]===p[1])
 ui('flagHere').onclick=()=>{
  const old=flagAt(pick)
  if(old){flags.splice(flags.indexOf(old),1);pick=null}
  else{pick=(pick||mapOrigin()).map(v=>Math.round(v*10)/10);if(!flagAt(pick))flags.push(pick)}
  flagRevision++;nextMap=nextDriveMap=0
- try{localStorage.setItem('dev2.'+'mapFlags',JSON.stringify(flags))}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'mapFlags',JSON.stringify(flags))}catch{}
  placeHint();routeHint.textContent=old?'Прапорець знято':'Прапорець стоїть · '+streetName(...pick)
 }
 // The foot of the staff is the place.
@@ -10153,7 +10153,7 @@ function chooseCamera(on){
  }
  help.open=false;notice.hidden=true;pauseButton.textContent='Ⅱ'
  last=performance.now();prev='';navUI();audioFrame(0)
- try{localStorage.setItem('dev2.'+modeKey,on?'browse':'fpv')}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+modeKey,on?'browse':'fpv')}catch{}
 }
 ui('explore').onclick=()=>chooseCamera(true)
 ui('returnFPV').onclick=()=>chooseCamera(false)
@@ -10412,12 +10412,12 @@ function padUI(){
 }
 ui('padOptions').hidden=!matchMedia('(any-pointer:fine)').matches
 try{
- if(localStorage.getItem('dev2.'+'karpaty.input')==='mouse')padDevice.value='mouse'
- padFlip.checked=localStorage.getItem('dev2.'+'karpaty.padFlip')==='1'
+ if(localStorage.getItem(((globalThis.sand||'')+'dev2.')+'karpaty.input')==='mouse')padDevice.value='mouse'
+ padFlip.checked=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'karpaty.padFlip')==='1'
 }catch{}
 padDevice.onchange=padFlip.onchange=()=>{
  clearPad();padUI()
- try{localStorage.setItem('dev2.'+'karpaty.input',padDevice.value);localStorage.setItem('dev2.'+'karpaty.padFlip',padFlip.checked?'1':'0')}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'karpaty.input',padDevice.value);localStorage.setItem(((globalThis.sand||'')+'dev2.')+'karpaty.padFlip',padFlip.checked?'1':'0')}catch{}
 }
 padUI()
 view.addEventListener('gesturestart',e=>{
@@ -12890,7 +12890,7 @@ function onLadder(up,dt){
 }
 // The length of a common ladder, as it was chosen last. A ladder for tunnels knows its own.
 const ladderForm={long:4}
-try{const q=JSON.parse(localStorage.getItem('dev2.'+'ladderForm'));if(q?.long>=1&&q.long<=20)ladderForm.long=q.long}catch{}
+try{const q=JSON.parse(localStorage.getItem(((globalThis.sand||'')+'dev2.')+'ladderForm'));if(q?.long>=1&&q.long<=20)ladderForm.long=q.long}catch{}
 const ladderTool=[{key:'long',label:'Довжина',low:1,high:20,step:.5}]
 const ladderSize=o=>({...o,long:hypot(o.height,o.depth||0)})
 function setLadder(value){
@@ -12902,7 +12902,7 @@ function setLadder(value){
   if(d.level!==undefined){d.height=Math.round(d.height*k*100)/100;d.depth=Math.round((d.depth||0)*k*100)/100}
   else leanLadder(d,value)
  }
- try{localStorage.setItem('dev2.'+'ladderForm',JSON.stringify(ladderForm))}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'ladderForm',JSON.stringify(ladderForm))}catch{}
 }
 // Set upright, it falls forward until it touches a wall, a roof or the earth. Returns the angle from upright.
 function leanLadder(o,long,turn=o.turn||0){
@@ -15879,7 +15879,7 @@ for(const event of ['pointerup','pointercancel'])view.addEventListener(event,e=>
 },{capture:true})
 // Trees planted while the map lived at /dev2/ move to the live map once for each release. The preview keeps its own copy.
 async function bringTrees(){
- const own='dev2.',mark='hranky.trees.moved.2.2'
+ const own=((globalThis.sand||'')+'dev2.'),mark='hranky.trees.moved.2.2'
  if(own||localStorage.getItem(mark)||!indexedDB.databases)return
  const from='dev2.hranky-house-journal'
  if((await indexedDB.databases()).some(d=>d.name===from)){
@@ -15946,7 +15946,7 @@ function setBranch(id,redraw=false,remember=true){
  burning.clear()
  if(treeMode?.draft)doneTree()
  if(treeMode){treeMode.undos=[];ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
- branchNow=id;if(remember)localStorage.setItem('dev2.'+'hranky.branch',id)
+ branchNow=id;if(remember)localStorage.setItem(((globalThis.sand||'')+'dev2.')+'hranky.branch',id)
  showBranch();pickRecords()
 }
 function toMyWorld(){
@@ -16125,7 +16125,7 @@ async function loadTrees(){
    for(const r of loose){r.tree={...r.tree,branch:me.id};s.delete(r.key);r.key='tree:'+recordKey(me.id,r.tree.id);s.put(r)}
   })
   for(const {tree:o} of rows)if(sound(o))records.set(recordKey(o.branch,o.id),o)
-  const saved=localStorage.getItem('dev2.'+'hranky.branch')
+  const saved=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'hranky.branch')
   // The link decides first, then the last choice. Somebody's world comes from the cloud a little later,
   // unless something else was chosen meanwhile.
   const linked=worldLink,own=linked&&branches.find(b=>b.cloud?.id===linked)
@@ -16562,7 +16562,7 @@ function applyClimate(){
  displayClimate()
  precipitation()
  keepSky()
- try{localStorage.setItem('dev2.'+climateKey,JSON.stringify(climate))}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+climateKey,JSON.stringify(climate))}catch{}
  // Real-time depth follows input. Refresh static facade colours on release.
  const [x,z]=sunPosition()
  const winter=climate.enabled&&climate.season===3
@@ -16762,7 +16762,7 @@ function openCottage(id){
   }
   if(plan)next.houses[key]={plan}
   else delete next.houses[key]
-  try{localStorage.setItem('dev2.'+localKey,JSON.stringify(next))}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
+  try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+localKey,JSON.stringify(next))}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
   custom=next;undoState=null
   invalidateHistory()
   const t=plan?.timeline
@@ -16891,7 +16891,7 @@ function openEditor(id,year,version=null){
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[id]=PlanBridge.legacy(plan)
   else delete next.houses[id]
-  try{localStorage.setItem('dev2.'+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
+  try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
   custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
   houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
  },reviewId,baseline?[]:details,!!version,linked?revisionEditor(id,version):null)

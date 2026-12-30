@@ -93,7 +93,7 @@ function open(){close()}
 function offer(root,row){
  if(!row.reconstruction)return
  const epoch=generation
- const house=String(row.house),key='dev2.'+'reconstruction:'+JSON.stringify([house,row.key])
+ const house=String(row.house),key=((globalThis.sand||'')+'dev2.')+'reconstruction:'+JSON.stringify([house,row.key])
  const status=add(root,'div',null,'requestStatus')
  const send=button(root,'Перевірити й надіслати',()=>{if(!send.disabled)preview(row,key,status,send)},'familyEdit')
  let receipt

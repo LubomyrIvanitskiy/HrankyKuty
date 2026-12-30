@@ -27,7 +27,7 @@ function sample(){
  f.inside.push({a:[3,0],b:[3,6],w},{a:[6.3,0],b:[6.3,6],w:structuredClone(w)})
  return m
 }
-const key=sampleMode?'dev2.'+'house-editor.sample.v1':'dev2.'+'house-editor.demo.v1'
+const key=sampleMode?((globalThis.sand||'')+'dev2.')+'house-editor.sample.v1':((globalThis.sand||'')+'dev2.')+'house-editor.demo.v1'
 let model,original,saved,level=0,mode='pick',index=-1,hole=-1,start=null,drag=null
 let panX=0,panY=0
 let camera,three=false,az=.52,tilt=.59,zoom=1,cut=false,render,faces
