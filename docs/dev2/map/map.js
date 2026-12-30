@@ -1220,9 +1220,9 @@ vec3 discOffset(vec3 body){
 }
 uniform vec3 moonPrime,moonEast,moonPole;
 uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
-float sunGap(vec2 uv,float depth){
+float blocked(vec2 uv,float depth){
  vec2 rg=texture2D(shadeMap,uv).rg;
- return (depth-dot(rg,vec2(1.,1./255.)))*512.;
+ return step(dot(rg,vec2(1.,1./255.)),depth);
 }
 // Compare packed depth at texel centres, then interpolate visibility, not depth.
 vec3 shadowWeights(float f,float softness){
@@ -1264,7 +1264,7 @@ float sunlight(){
 #endif
  float depth=.5-(z+nearBias)/512.;
  depth=mix(.5-(z+bias)/512.,depth,nearWeight);
- float shade=0.,gapSum=0.,hits=0.;
+ float shade=0.;
  vec2 grid=uv/sunParams.y;
  vec2 f=fract(grid)-.5;
  vec2 centre=uv-f*sunParams.y;
@@ -1274,37 +1274,8 @@ float sunlight(){
  wx=mix(wx,vec3(.33333333),even);wy=mix(wy,vec3(.33333333),even);
  for(int j=0;j<3;j++)for(int i=0;i<3;i++){
   vec2 offset=spread*vec2(float(i)-1.,float(j)-1.);
-  float gap=sunGap(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
-  float hit=step(0.,gap);
-  shade+=wx[i]*wy[j]*hit;
-  gapSum+=clamp(gap,0.,110.);
-  hits+=hit;
+  shade+=wx[i]*wy[j]*blocked(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
  }
- // Reuse the contact filter as a blocker search. The sun subtends about
- // 0.0093 radians. Convert its projected radius from metres to texels.
- float separation=gapSum/max(hits,1.);
- float penumbra=separation*.00465*(1.+.36*sunParams.z)/texel;
- float blend=smoothstep(.45,1.85,penumbra/spread);
- if(blend>0.){
-  float radius=min(8.,sqrt(spread*spread+penumbra*penumbra));
-  float visibility=0.;
-  // Golden-angle disk. Anchor the rotation to the shadow map so moving
-  // the camera does not change the sample pattern on a stationary surface.
-  float angle=6.2831853*fract(52.982*fract(dot(floor(grid),vec2(.06711,.00584))));
-  vec2 dir=vec2(cos(angle),sin(angle));
-  for(int k=0;k<16;k++){
-   vec2 tap=dir*(radius*sqrt((float(k)+.5)/16.));
-   vec2 delta=floor(f+tap+.5)-f;
-   float gap=sunGap(uv+tap*sunParams.y,depth+dot(gradient,delta));
-   visibility+=step(0.,gap);
-   dir=mat2(-.737369,.675490,-.675490,-.737369)*dir;
-  }
-  shade=mix(shade,visibility/16.,blend);
- }
- // Sky fill on snow and atmospheric scatter soften long low-sun shadows.
- float lowSun=1.-smoothstep(.05,.36,lightDir.y);
- float distant=smoothstep(2.,78.,separation);
- shade*=1.-distant*(.09+.20*lowSun+(atmosphere.x==3. ? .09 : 0.));
  return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
 }
 
@@ -11841,6 +11812,8 @@ function onLadder(mx,mz,dt){
   if(!o||hypot(p[0]-x,p[2]-z)>2.5)climb=null
  }
  if(!climb&&move>.001)for(const o of ladders){
+  // One that lies on the grass is not climbed.
+  if(o.height<1.2)continue
   const d=ladderWay(o),into=(mx*d[0]+mz*d[1])/move,h=ladderTop(o),low=rungAt(o,0),high=rungAt(o,h)
   if(into>.6&&abs(feetY-low[1])<.8&&hypot(x-low[0],z-low[2])<.6){climb={id:o.id,h:max(0,feetY-low[1])};break}
   const u=x-high[0],w=z-high[2],along=u*d[0]+w*d[1]
@@ -11868,21 +11841,65 @@ function onLadder(mx,mz,dt){
  Y=abs(Y-eye)<.002?eye:Y+(eye-Y)*k
  return true
 }
-// The ladder as it was chosen last. 0: as long as it takes to the edge, leaning as it has to.
-const ladderForm={long:0,lean:0}
-try{const q=JSON.parse(localStorage.getItem('dev2.'+'ladderForm'));if(q?.long>=0&&q.long<=20&&q.lean>=0&&q.lean<=60)Object.assign(ladderForm,{long:q.long,lean:q.lean})}catch{}
-const ladderTool=[{key:'long',label:'Довжина',low:0,high:20,step:.5},{key:'lean',label:'Нахил',low:0,high:60,step:5}]
-const ladderSize=o=>({...o,long:hypot(o.height,o.depth||0),lean:Math.atan2(o.depth||0,o.height)*180/Math.PI})
-function shapeLadder(o,long,lean){
- const a=lean*Math.PI/180
- o.height=Math.round(long*cos(a)*100)/100;o.depth=Math.round(long*sin(a)*100)/100
- return o
-}
-function setLadder(key,value){
+// The length of a common ladder, as it was chosen last. A ladder for tunnels knows its own.
+const ladderForm={long:4}
+try{const q=JSON.parse(localStorage.getItem('dev2.'+'ladderForm'));if(q?.long>=1&&q.long<=20)ladderForm.long=q.long}catch{}
+const ladderTool=[{key:'long',label:'Довжина',low:1,high:20,step:.5}]
+const ladderSize=o=>({...o,long:hypot(o.height,o.depth||0)})
+function setLadder(value){
  const d=treeMode.draft
- if(d){const q={...ladderSize(d),[key]:value};shapeLadder(d,q.long,q.lean);Object.assign(ladderForm,{long:Math.round(q.long*10)/10,lean:Math.round(q.lean)})}
- else ladderForm[key]=value
+ if(d?.level===undefined)ladderForm.long=value
+ if(d){
+  const k=value/hypot(d.height,d.depth||0)
+  // Hooks hold it on the wall of a tunnel. Outside it finds its rest again.
+  if(d.level!==undefined){d.height=Math.round(d.height*k*100)/100;d.depth=Math.round((d.depth||0)*k*100)/100}
+  else leanLadder(d,value)
+ }
  try{localStorage.setItem('dev2.'+'ladderForm',JSON.stringify(ladderForm))}catch{}
+}
+// Set upright, it falls forward until it touches a wall, a roof or the earth. Returns the angle from upright.
+function leanLadder(o,long,turn=o.turn||0){
+ const a=turn*Math.PI/180,s=sin(a),c=cos(a),[x,z]=o.at,y=groundOf(o),f=caves?.field||noCaves,year=houseYear(),near=[]
+ for(const h of (year?epochs.get(year)?.details:shells)||[])if(h&&hypot(h.cx-x,h.cz-z)<h.r+long&&(year||!omittedBuildings.has(h.index)))near.push(h.mesh??=cottageHitMesh(h))
+ // Whether the line from the foot to the top goes through a wall or a roof.
+ const hits=(dx,dy,dz,m)=>{
+  for(let j=0;j<m.length;j+=9){
+   const u=m[j+3]-m[j],v=m[j+4]-m[j+1],w=m[j+5]-m[j+2],l=m[j+6]-m[j],n=m[j+7]-m[j+1],k=m[j+8]-m[j+2]
+   const p=dy*k-dz*n,q=dz*l-dx*k,g=dx*n-dy*l,D=p*u+q*v+g*w
+   if(abs(D)<1e-9)continue
+   const A=x-m[j],B=y+.1-m[j+1],C=z-m[j+2],t=(A*p+B*q+C*g)/D
+   if(t<0||t>1)continue
+   const I=B*w-C*v,K=C*u-A*w,H=A*v-B*u,b=(dx*I+dy*K+dz*H)/D
+   if(b<0||b+t>1)continue
+   const far=(l*I+n*K+k*H)/D
+   if(far>0&&far<1)return true
+  }
+  return false
+ }
+ let lean=3
+ for(;lean<88;lean++){
+  const q=(lean+1)*Math.PI/180,out=long*sin(q),up=long*cos(q)
+  let stop=near.some(m=>hits(out*s,up,out*c,m))
+  for(let k=1;k<=12&&!stop;k++){const t=k/12;if(t*long>.7)stop=!VillageTunnel.open(f,landAt,x+out*t*s,y+up*t+.03,z+out*t*c)}
+  if(stop)break
+ }
+ o.turn=turn;o.height=Math.round(max(.12,long*cos(lean*Math.PI/180))*100)/100;o.depth=Math.round(long*sin(lean*Math.PI/180)*100)/100
+ return lean
+}
+// The fall itself, for the eyes only.
+let ladderFall=null
+function fallPose(o){
+ if(ladderFall?.id!==o.id)return o
+ const L=hypot(o.height,o.depth),end=Math.atan2(o.depth,o.height),t=min(1,(performance.now()-ladderFall.start)/ladderFall.time)
+ const q=min(end,.05)+(end-min(end,.05))*t**2.4
+ return {...o,height:L*cos(q),depth:L*sin(q)}
+}
+function fallStep(){
+ if(!ladderFall)return ''
+ prev=''
+ const t=(performance.now()-ladderFall.start)/ladderFall.time
+ if(t>=1)ladderFall=null
+ return Math.round(min(1,t)*14)
 }
 // How high it is free over a floor.
 function roomOver(x,z,y,most=24){
@@ -11891,7 +11908,8 @@ function roomOver(x,z,y,most=24){
  while(h<most&&VillageTunnel.open(f,landAt,x,y+h,z))h+=.15
  return h
 }
-// It leans on the nearest edge, rather in front of the person. Where there is no edge yet it goes to the roof.
+// In a tunnel or a dug pit it leans on the nearest edge, rather in front of the person. Where there is no edge yet it
+// goes to the roof. On the land it falls until something holds it.
 // from: [x,z,height of the floor] of the place with the way up.
 function fitLadder(o,look,from){
  const T=VillageTunnel,f=caves?.field||noCaves
@@ -11902,16 +11920,11 @@ function fitLadder(o,look,from){
   from=[x,z,y]
  }
  const [x,z,y]=from,under=y<landAt(x,z)-.6,put=(a,b,h)=>setPlace(o,under?[a,b,h]:[a,b])
- if(ladderForm.long){
-  put(x,z,y)
-  if(look!==undefined)o.turn=(Math.round(look*180/Math.PI)%360+360)%360
-  return shapeLadder(o,ladderForm.long,ladderForm.lean||10)
- }
  const roof=roomOver(x,z,y),side=i=>look===undefined?0:.5*(1-cos(i*Math.PI/12-look))
  let best=null
  for(let i=0;i<24;i++){
   const s=sin(i*Math.PI/12),c=cos(i*Math.PI/12),floorAt=t=>T.footing(f,landAt,x+s*t,y+roof-.4,z+c*t,0,60)
-  for(let t=.2;t+side(i)<(best?.score??9);t+=.1){
+  for(let t=.2;under&&t+side(i)<(best?.score??9);t+=.1){
    const g=floorAt(t)
    if(g===null)break
    if(g<y+1)continue
@@ -11920,18 +11933,27 @@ function fitLadder(o,look,from){
    best={i,t,s,c,rise:g-y,score:t+side(i),edge:true};break
   }
  }
- if(!best&&under&&roof<19){
-  // To the roof, on the nearest wall under it.
-  const h=roof-.3
+ if(!best&&under){
+  // Hooks: it hangs on the nearest wall and goes to the roof.
+  const h=min(roof-.3,18.5)
   for(let i=0;i<24;i++){
    const s=sin(i*Math.PI/12),c=cos(i*Math.PI/12)
-   for(let t=.1;t<1.6&&t+side(i)<(best?.score??9);t+=.05)if(!T.open(f,landAt,x+s*t,y+h,z+c*t)){best={i,t,s,c,rise:h,score:t+side(i)};break}
+   for(let t=.1;t<3&&t+side(i)<(best?.score??9);t+=.05)if(!T.open(f,landAt,x+s*t,y+h,z+c*t)){best={i,t,s,c,rise:h,score:t+side(i)};break}
   }
   const i=((Math.round((look??0)*12/Math.PI)%24)+24)%24
   best??={i,t:.6,s:sin(i*Math.PI/12),c:cos(i*Math.PI/12),rise:h}
  }
  if(!best||best.rise>19){
-  if(look!==undefined)o.turn=(Math.round(look*180/Math.PI)%360+360)%360
+  put(x,z,y)
+  const long=ladderForm.long
+  if(look!==undefined)leanLadder(o,long,(Math.round(look*180/Math.PI)%360+360)%360)
+  else{
+   // Seen from above it chooses the side where it has something to lean on.
+   let turn=0,least=99
+   for(let i=0;i<24;i++){const q=leanLadder(o,long,i*15);if(q<least&&q>4){least=q;turn=i*15}}
+   leanLadder(o,long,turn)
+  }
+  ladderFall=calmMotion.matches?null:{id:o.id,start:performance.now(),time:300+600*o.depth/long}
   return o
  }
  const {t,s,c,rise,edge}=best,end=t-.05,floorAt=b=>T.footing(f,landAt,x+s*b,y,z+c*b,.4,1)
@@ -11944,7 +11966,7 @@ function fitLadder(o,look,from){
   if(clear){foot=b;break}
  }
  put(x+s*foot,z+c*foot,floorAt(foot)??y)
- const tall=edge?rise+.9:rise,lean=ladderForm.lean?tall*Math.tan(ladderForm.lean*Math.PI/180):(end-foot)*tall/rise
+ const tall=edge?rise+.9:rise,lean=(end-foot)*(edge?tall/rise:1)
  o.height=Math.round(tall*10)/10;o.depth=Math.round(min(8,lean)*10)/10;o.turn=best.i*15
  return o
 }
@@ -11963,11 +11985,9 @@ function wantsLadder(now){
 }
 drillLadder.onclick=()=>{
  if(drilling||!strolling)return
- const old=nearLadder(),y=old?groundOf(old):feetY,[,p]=wayUp(y),{life,...now}=old||{},k=YardForms.kinds.ladder,chosen={...ladderForm}
+ const old=nearLadder(),y=old?groundOf(old):feetY,[,p]=wayUp(y),{life,...now}=old||{},k=YardForms.kinds.ladder
  // Longer means up to the edge or to the roof.
- if(old)ladderForm.long=0
  const o=fitLadder(old?{...now,at:[...old.at]}:{id:newId(),type:'thing',species:'ladder',at:p,height:k.height,width:k.width,depth:k.depth,turn:0},bearing,[...p,y])
- Object.assign(ladderForm,chosen)
  if(old&&o.height<=old.height+.25){houseTip('Драбина вже дістає. Лізь і копай далі.');return}
  const {tool,group}=treeMode
  selectTree(o,!old);treeMode.touched=true;doneTree()
@@ -12920,7 +12940,7 @@ function putTool(at){
  if(strolling)doneTree()
 }
 function prepareOwnTrees(){
- const year=treeYear(),key=[year,leafless,treeRevision,caveCut].join()
+ const year=treeYear(),key=[year,leafless,treeRevision,caveCut,fallStep()].join()
  if(key===ownKey)return
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
@@ -12947,7 +12967,7 @@ function prepareOwnTrees(){
   }
   if(YardForms.kinds[o.species]){
    const first=v.length/7
-   YardForms.build(v,o,{ground:(a,b)=>groundOf(o,a,b),timber:PeriodLand.timber,seed,leafless})
+   YardForms.build(v,o.species==='ladder'?fallPose(o):o,{ground:(a,b)=>groundOf(o,a,b),timber:PeriodLand.timber,seed,leafless})
    if(o.species==='ramp')ramps.push(o)
    if(o.species==='bench')benches.push(o)
    if(o.species==='ladder')ladders.push(o)
@@ -13687,7 +13707,7 @@ function treeFields(){
   box.replaceChildren(...sizes.map(q=>{
    const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
    Object.assign(input,{type:'range',min:q.low,max:q.high,step:q.step});input.dataset.key=q.key
-   input.oninput=()=>{if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(boring())drill[q.key]=+input.value;else if(['long','lean'].includes(q.key)){setLadder(q.key,+input.value);if(treeMode.draft)treeMode.touched=treeMode.sized=true}else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
+   input.oninput=()=>{if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(boring())drill[q.key]=+input.value;else if(q.key==='long'){setLadder(+input.value);if(treeMode.draft)treeMode.touched=treeMode.sized=true}else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;if(rungs&&treeMode.draft.level===undefined)leanLadder(treeMode.draft,ladderSize(treeMode.draft).long);treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
    row.append(q.label,input,out);return row
   }))
   if(tunnel&&!d){
@@ -13713,7 +13733,7 @@ function treeFields(){
   const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():store[key]??0,bent=+input.max===1
   // Rounded metres must not pull the slider from under the finger.
   if(!bent)input.value=n;else if(onCurve(+input.value)!==n)input.value=toCurve(n)
-  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'&&!n?'авто':key==='lean'&&!n&&!d?'авто':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='lean'||key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
+  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
   input.setAttribute('aria-valuetext',text)
  }
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
