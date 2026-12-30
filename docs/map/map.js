@@ -13177,6 +13177,7 @@ function touchOnFoot(px,py){
   if(rideAPI.free()){const o=benchUnder(px,py);if(o)sit(o)}
   return
  }
+ if(pouring())return
  const at=footGround(px,py),far=p=>hypot(p[0]-X+hx,p[1]-Z+hz),busy=!!treeMode.draft
  let o=pickTree(px,py)
  // From inside a tunnel is taken by its walls.
@@ -14963,13 +14964,21 @@ const springKey=/*site*/''+'sand.springs'
 if(sand)try{springs=JSON.parse(localStorage.getItem(springKey))||[]}catch{}
 const springNear=at=>at?springs.findIndex(([x,z])=>hypot(x-at[0],z-at[1])<5):-1
 function setSpring(){
- const at=aimSpot().at,i=springNear(at)
+ const {at,deep}=aimSpot(),i=springNear(at)
+ if(deep){houseTip('Джерело поки можна поставити лише надворі.');return}
  if(!at)return
  if(i>=0)springs.splice(i,1)
  else if(max(abs(at[0]),abs(at[1]))>1200){houseTip('Тут джерело не поставити.');return}
  else springs.push([...at.map(v=>Math.round(v*10)/10),sandWater.pour])
  try{localStorage.setItem(springKey,JSON.stringify(springs))}catch{}
  prev=''
+}
+// Where the poured water goes: on the land, or into the cave where the person stands.
+function tapOf(q){
+ const [x,z]=sandTap.to,flow=sandWater.pour/1000
+ if(!sandTap.deep)return [x,z,flow]
+ const i=q.tunnels?.findIndex(t=>t.room&&[.3,.6,.9].some(h=>VillageWater.inside(t.all,x,sandTap.y+h,z)))??-1
+ return i<0?null:[x,z,flow,i]
 }
 function stormFrame(now){
  if(!globalThis.VillageFlood||!globalThis.Worker)return
@@ -15010,7 +15019,7 @@ function stormFrame(now){
    // What has just been dug is seen almost as it goes. A minute of the storm takes a second, and later the time goes faster still.
    // A dammed stream fills its valley slowly, so there the time hurries sooner.
    const fills=q.ways?.length&&!q.low.some(Boolean)&&!rains,fresh=(now-dugAt)/1000,rate=sand?sandSpeed:dugAt<0&&!rains?1500:fills?min(900,40+fresh*30):fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
-   q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0,...sand&&{tap:sandTap&&now-sandTap.at<400?[...sandTap.to,sandWater.pour/1000]:null}})
+   q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0,...sand&&{tap:sandTap&&now-sandTap.at<400?tapOf(q):null}})
    q.asked=now
   }
  }
@@ -15311,6 +15320,7 @@ function sayDry(){
  if(q?.length)fx.setArray4('dryBed',q)
 }
 function drawStorm(){
+ if(sand)drawHose()
  // The still water of a lake that runs out is not drawn: two of them at most.
  const out=storm&&(groundNow?.key??'')===storm.earth&&!epoch===!storm.year?storm.rests?.filter((o,i)=>storm.low[i]&&/^lake/.test(o.id))||[]:[]
  for(const [i,name] of ['goneOne','goneTwo'].entries())fx.setFloat4(name,...(out[i]?.box||[0,0,0,0]))
@@ -15490,7 +15500,7 @@ function moveBrush(){
 function applyBrush(time){
  const b=brush,form=ringForm(),to=form.sharp&&b.at||aimSpot().at
  if(!to)return
- if(brushTool==='water'){if(sand){sandTap={to,at:performance.now()};prev=''}else pourWater(b,to,time);return}
+ if(brushTool==='water'){if(sand){const q=aimSpot();sandTap={to,y:q.y,deep:!!q.deep,at:performance.now()};prev=''}else pourWater(b,to,time);return}
  // The first touch opens a new place, or continues one that was changed before.
  if(!treeMode.draft){const old=soilUnder(to);selectTree(old||{id:newId(),type:'land',at:to,species:'soil',height:1,width:4},!old)}
  const d=treeMode.draft,shape=VillageSoil.brush(form),[r,q]=shape.reach
@@ -15512,6 +15522,7 @@ function applyBrush(time){
 // Water rises from the lowest place under the ring until it would find a way out.
 function pourWater(b,to,time){
  if(b.full)return
+ if(aimSpot().deep){b.full=true;houseTip('Під землею тут не налити. Стань надворі, біля ями.');return}
  if(!treeMode.draft){
   const old=pondUnder(to),q=!old&&basinAt(to)
   if(!old&&(!q||q.spill-q.bottom<.15)){b.full=true;houseTip('Тут вода не втримається. Спершу викопай яму.');return}
@@ -15656,9 +15667,11 @@ function setTool(id){
  const d=treeMode.draft,entering=!digs()
  if(d&&soilTools[id]&&((d.species==='pond')!==(id==='water')||d.species==='plot'))doneTree()
  treeMode.tool=id;treeMode.group=groupOf(id)
- if(soilTools[id])brushTool=id;else comeDown()
+ // Water is poured from where one stands, only the earth is worked from above.
+ if(soilTools[id])brushTool=id
+ if(!soilTools[id]||id==='water')comeDown()
  // On foot the thing goes where the finger shows, so the land must be free to see.
- if(strolling&&!soilTools[id]){showPalette(false);return}
+ if(strolling&&(!soilTools[id]||id==='water')){spot=null;showPalette(false);return}
  const raised=strolling&&riseUp()
  if(selectedSite)clearHouseSelection()
  const middle=raised||groundUnder(innerWidth/2,innerHeight*.5)
@@ -15678,7 +15691,7 @@ function showPalette(open){
  if(icon){icon.setAttribute('width',24);icon.setAttribute('height',24)}
  b.replaceChildren(...icon?[icon]:[],id?formOf(id).name:d?'Дерево':'Додати');b.classList.toggle('add',!id&&!d)
  treeFields();redrawDraft()
- if(spot)slideTo(spot,()=>aim().y,digs)
+ if(spot&&!strolling)slideTo(spot,()=>aim().y,digs)
 }
 function putTool(at){
  if(!at)return
@@ -16355,7 +16368,31 @@ let ringKey=''
 let spot=null
 // The place under the ring. It stays while the camera stays: a pit that grows under the ring must not
 // drag the brush along. A map moved during the work slides under it on the level of its start.
+// On foot water goes where the person looks, some steps ahead at most. In a cave: onto its floor.
+function gazeSpot(){
+ const key=[X,Y,Z,bearing,tilt,soilRevision].join()
+ if(spot?.key===key)return spot
+ const x=X-hx,z=Z-hz,p=footGround(innerWidth/2,innerHeight/2),far=p?hypot(p[0]-x,p[1]-z):1e9
+ if(p?.length>2)return spot={key,at:[p[0],p[1]],y:p[2],deep:true}
+ if(below)return spot={key,at:null,y:0}
+ const at=far<7?p:[x+7*sin(bearing),z+7*cos(bearing)]
+ return spot={key,at,y:surface(hx+at[0],hz+at[1])}
+}
+const pouring=()=>strolling&&!!treeMode&&digs()&&brushTool==='water'
+// The stream from the hand to the ground.
+function drawHose(){
+ if(!sandTap||!strolling||performance.now()-sandTap.at>250||!cardLens)return
+ const {x,y,z,R,F}=cardLens,[a,c]=sandTap.to,b=max(sandTap.y,waterOver(a,sandTap.y+3,c)??-1e9),w=.012+.02*Math.sqrt(sandWater.pour/500),v=[]
+ const from=[x+F[0]*1.1-R[0]*.32,y-.5,z+F[2]*1.1-R[2]*.32],d=hypot(a-from[0],c-from[2]),rise=.1*d,N=14
+ const at=t=>[from[0]+(a-from[0])*t,from[1]+(b-from[1])*t+4*rise*t*(1-t),from[2]+(c-from[2])*t,w*(1+3*t*t)]
+ for(let k=0;k<N;k++){
+  const p=at(k/N),q=at((k+1)/N),e=(o,s)=>v.push(o[0]+s*o[3]*R[0],o[1],o[2]+s*o[3]*R[2],1.01,.75+.25*k/N,0,3)
+  e(p,-1);e(p,1);e(q,1);e(p,-1);e(q,1);e(q,-1)
+ }
+ const o=buf(v);bind(o);triangles(0,v.length/7);freeBuffer(o);prev=''
+}
 function aimSpot(){
+ if(pouring())return gazeSpot()
  const L=cardLens,p=aim(),key=[L.x,L.y,L.z,...L.F,...L.R,innerWidth,view.clientHeight,p.y].join()
  if(spot?.key===key)return spot
  if(brush?.worked&&spot?.at){
@@ -16370,7 +16407,7 @@ function drawRing(){
  drawLine();drawPlot()
  if(boring()){drawDrill();return}
  if(!drillHold.hidden){drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills')}
- const show=digs()&&!walk&&!strolling
+ const show=digs()&&!walk&&(!strolling||brushTool==='water')
  if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
  if(!show){ringKey='';return}
  const {at,key:place}=aimSpot(),key=[place,brushTool,brushSharp,...Object.values(brushSize)].join()
@@ -16378,9 +16415,9 @@ function drawRing(){
  ringKey=key
  let path=''
  if(at){
-  const level=pondAt(...at)??-9999,rim=VillageSoil.brush(ringForm()).rim(56).map(([u,w])=>{
+  const q=aimSpot(),level=q.deep?-9999:pondAt(...at)??-9999,rim=VillageSoil.brush(ringForm()).rim(56).map(([u,w])=>{
    const x=at[0]+u,z=at[1]+w
-   return onScreen(x,max(surface(hx+x,hz+z),level),z)
+   return onScreen(x,q.deep?q.y+.03:max(surface(hx+x,hz+z),level),z)
   })
   if(rim.every(Boolean))path='M'+rim.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z'
  }
