@@ -25,7 +25,36 @@
   settle=120
   cfg.season=c.season;controls();save()
  }
+ // Keep off-screen soil and water in world coordinates. Edge blending is
+ // visual only and must never remove water when the camera moves.
+ const tiles=new Map()
+ function transfer(old,g){
+  const n=old.n
+  for(const write of [true,false]){
+   const src=write?old:g,other=write?g:old
+   for(let k=0;k<src.depth.length;k++){
+    const x=src.x+(k%n)*src.s,z=src.z+Math.floor(k/n)*src.s
+    const j=other.index(x,z)
+    if(j>=0){
+     if(write)continue
+     g.depth[k]=Math.max(0,g.initial[k]+(old.depth[j]-old.initial[j]))
+     g.soil[k]=old.soil[j];g.snow[k]=old.snow[j]
+     continue
+    }
+    const u=x/2,v=z/2,id=(u>>5)+','+(v>>5),i=((u&31)+32*(v&31))*3
+    let t=tiles.get(id)
+    if(write){
+     if(!t){t=new Float32Array(3072);tiles.set(id,t)}
+     t[i]=old.depth[k]-old.initial[k];t[i+1]=old.soil[k];t[i+2]=old.snow[k]
+    }else if(t){
+     g.depth[k]=Math.max(0,g.initial[k]+t[i]);g.soil[k]=t[i+1];g.snow[k]=t[i+2]
+    }
+   }
+  }
+  while(tiles.size>384)tiles.delete(tiles.keys().next().value)
+ }
  function changeYear(y){
+  tiles.clear()
   if(cfg)save()
   year=y;first=null;grid=job=center=null
   cfg=db.years[y]??={rate:30,ice:0,holes:[],elapsed:0}
@@ -46,12 +75,7 @@
   g.rebuild(active())
   const prev=grid||cfg
   g.elapsed=prev.elapsed;g.holes=prev.holes;g.ice=prev.ice
-  if(grid)for(let k=0;k<g.depth.length;k++){
-   const j=grid.index(...g.point(k))
-   if(j<0)continue
-   for(const a of ['soil','snow'])g[a][k]=grid[a][j]
-   g.depth[k]=Math.max(0,g.initial[k]+(grid.depth[j]-grid.initial[j])*grid.weight[j])
-  }
+  if(grid)transfer(grid,g)
   grid=g;job=null;api.connect(g);api.invalidate();settle=60
  }
  function place(kind,p,value){

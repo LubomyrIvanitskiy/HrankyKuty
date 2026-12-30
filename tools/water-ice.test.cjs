@@ -64,9 +64,9 @@ global.document={hidden:false,getElementById:id=>elements[id]??={}}
 global.window={addEventListener(){}}
 global.localStorage={getItem(){return null},setItem(){}}
 require('../docs/map/hydro-ui.js')
-let year=2026,now=0,rows=[],dives=0
+let camera=0,year=2026,now=0,rows=[],dives=0
 const climate={enabled:true,season:1,weather:3}
-WaterLab.mount({year:()=>year,climate,here:()=>[0,0],terrain:r=>rows=r,key:()=>0,
+WaterLab.mount({year:()=>year,climate,here:()=>[camera,0],terrain:r=>rows=r,key:()=>0,
  ground:()=>0,water:()=>2,walking:()=>true,dive:()=>dives++,flow(){},invalidate(){},connect(){},apply(){WaterLab.weather(climate)}})
 function advance(n){while(n--)WaterLab.tick(now+=61)}
 advance(12)
@@ -84,3 +84,30 @@ climate.season=3;climate.weather=4;WaterLab.weather(climate)
 advance(90);assert(WaterLab.grid.frozen(0,0))
 elements.hydroLab.onclick();assert(!WaterLab.grid.frozen(0,0));assert.equal(dives,1)
 console.log('3D controls, construction, year switch and drilling OK')
+// Recentring must not erase water, even on the feathered outer band.
+function moveTo(x){
+ camera=x;now+=250
+ const old=WaterLab.grid
+ for(let k=0;k<50&&old===WaterLab.grid;k++)advance(1)
+ assert.notEqual(old,WaterLab.grid)
+}
+const before=WaterLab.grid
+before.depth[before.index(120,0)]=3.5
+moveTo(100);assert.equal(WaterLab.grid.depth[WaterLab.grid.index(120,0)],3.5)
+moveTo(-300);moveTo(100)
+assert.equal(WaterLab.grid.depth[WaterLab.grid.index(120,0)],3.5)
+// Uniform rainfall should drain down the open slope to the hollow.
+const hill=new Catchment(0,0)
+hill.sample((x,z)=>.08*Math.max(0,Math.abs(x-80)-5)+.01*Math.abs(z),()=>null)
+hill.rebuild([])
+for(let k=0;k<60;k++)hill.step(11,110,3)
+for(const x of [-80,-40,0,40])assert.equal(hill.level(x,20),null)
+assert(hill.depth[hill.index(80,20)]>.1)
+const bank=new Catchment(0,0,21)
+bank.sample((x,z)=>x>0?8:0,()=>1)
+bank.rebuild([])
+const shore=[]
+bank.surface(shore,[0,0,1],[1,1,1])
+assert(shore.length>0)
+for(let i=1;i<shore.length;i+=7)assert(shore[i]<=1.00001)
+console.log('Camera transfer, slope drainage and bank clipping OK')
