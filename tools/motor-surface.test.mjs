@@ -67,3 +67,21 @@ test('ground-mask sampler reads mapped soil and paths at map coordinates',()=>{
  assert.equal(soil(3,1.5),0)
  assert.equal(soil(-1900,0),0)
 })
+test('soft ground is quick on the flat, spins the wheels uphill and holds worse in rain and snow',()=>{
+ const go=(kind,grade,weather)=>{
+  const {car,advance}=vehicle(kind,0,grade)
+  let slip=0
+  for(let i=0;i<600;i++){advance(1/60,{gas:true},weather);if(i>60)slip=Math.max(slip,car.slip)}
+  return {kmh:car.speed*3.6,slip}
+ }
+ assert.ok(go('field',0).kmh>45&&go('grass',0).kmh>60)
+ assert.ok(go('grass',.3).slip>.4&&go('paved',.1).slip<.05)
+ const dry=go('grass',.1),rain=go('grass',.1,[.7,.58,.52])
+ assert.ok(rain.slip>dry.slip&&rain.kmh<dry.kmh)
+})
+test('asphalt laid in a garden is a road for the car',()=>{
+ const flat=()=>0,m=VillageMotor.create({roads:[],footprints:[],terrain:flat,roadHeight:flat,soil:()=>1,paved:()=>true})
+ m.place(0,0,0)
+ for(let i=0;i<600;i++)m.advance(1/60,{gas:true})
+ assert.ok(m.car.speed*3.6>95&&m.car.track==='paved')
+})

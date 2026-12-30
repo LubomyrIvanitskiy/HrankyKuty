@@ -8510,7 +8510,11 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  if(!scene)village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(...collisionPolygons(i,houseOutline(i)))})
  if(!scene&&!houseEdit(896)&&window.KutyHomes?.garagePlan)footprints.push(KutyHomes.garagePlan)
  footprints.push(grpYard)
- const motor=VillageMotor.create({soil:(x,z)=>{
+ // The car feels the ground laid by hand: asphalt is a road, grass and stones are firmer than a garden.
+ const laid=(x,z)=>scene?0:plotAt(x,z)?.skin||soils.reduce((k,o)=>VillageSoil.top(o,x,z)||k,0)
+ const motor=VillageMotor.create({paved:(x,z)=>laid(x,z)===6,soil:(x,z)=>{
+  const own=laid(x,z)
+  if(own)return [0,-.4,.3,.2,.6,-.2,-1][own]
   if(scene&&!todayStands(displayYear))return 0
   const cover=driveSoil?.(x,z)??0
   // Match the two close-up garden strips in the terrain material.
@@ -8665,8 +8669,9 @@ function driveStep(dt){
  for(const key of pedals.values())input[key]=true
  if(w.wagon)return wagonStep(w,dt,input)
  car.stopping=input.stop;car.powered=input.gas||w.auto
- const grip=!climate.enabled?1:climate.weather===3?.47:climate.weather===4?.72:climate.season===3?.64:1
- if(w.auto)pilot(w,dt,grip)
+ // Rain makes asphalt wet and a garden mud. Snow is slippery everywhere.
+ const grip=!climate.enabled?[1,1,1]:climate.weather===4?[.42,.44,.5]:climate.weather===3?[.7,.58,.52]:climate.season===3?[.62,.6,.6]:[1,1,1]
+ if(w.auto)pilot(w,dt,grip[car.track==='paved'?0:1])
  else{
   w.motor.advance(dt,input,grip)
   w.speed=car.speed
