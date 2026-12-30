@@ -210,7 +210,18 @@ globalThis.VillageWater=(()=>{
     const doors=mouths.sort((a,b)=>b.length-a.length).slice(0,8).map(m=>{
      const low=m.reduce((p,q)=>q[1]<p[1]?q:p),path=[];for(let id=key(...low);id!==null;id=from.get(id)[0])path.push(all.get(id))
      const line=path.filter((_,q)=>q%4===0||q===path.length-1).map(([u,v,w])=>{while(all.has(key(u,v-1,w)))v--;return [u*S,v*S-S/2,w*S]})
-     return {at:[low[0]*S,low[2]*S],sill:from.get(key(...low))[1]-S/2,area:min(6,max(.4,m.length*S*S*.6)),path:line}
+     // The narrowest place on the way in: the hollow cut across.
+     let tight=max(.4,m.length*S*S*.6)
+     for(let q=4;q<path.length-4;q+=4){
+      const [a,b]=[path[q-4],path[q+4]],l=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])||1,way=b.map((v,e)=>(v-a[e])/l),c=path[q],cut=[c],met=new Set([key(...c)])
+      for(let e=0;e<cut.length&&cut.length*S*S<tight;e++)for(const [x,y,z] of ways){
+       const p=[cut[e][0]+x,cut[e][1]+y,cut[e][2]+z],id=key(...p)
+       if(!met.has(id)&&all.has(id)&&Math.abs((p[0]-c[0])*way[0]+(p[1]-c[1])*way[1]+(p[2]-c[2])*way[2])<=.75){met.add(id);cut.push(p)}
+      }
+      tight=min(tight,max(.25,cut.length*S*S))
+     }
+     const e=path[min(6,path.length-1)],far=Math.hypot(low[0]-e[0],low[2]-e[2])||1
+     return {way:[(low[0]-e[0])/far,(low[2]-e[2])/far],at:[low[0]*S,low[2]*S],sill:from.get(key(...low))[1]-S/2,area:min(6,tight),path:line}
     })
     out.push({room,base:deep[1]*S-S/2,doors,cells,all});continue
    }
