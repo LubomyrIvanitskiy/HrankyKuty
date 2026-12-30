@@ -89,7 +89,10 @@ globalThis.VillageFlood=(()=>{
   // at the mouths, thin as it is, stands in it, and runs out where a mouth is lower than its level.
   const mouth=([x,z],floor)=>[...new Set([-3,-1,1,3].flatMap(b=>[-3,-1,1,3].map(a=>at(x+a,z+b))))].filter(q=>q>=0&&g[q]<floor+.6)
   const tanks=pipes.filter(p=>p.room)
-  for(const t of tanks){t.has=0;t.level=t.base;for(const o of t.doors){o.near=mouth(o.at,o.sill);o.wide=o.near.reduce((s,k)=>s+area(k),0);o.flow=0;o.way||=[0,0]}}
+  for(const t of tanks){t.has=0;t.level=t.base;for(const o of t.doors){o.near=mouth(o.at,o.sill);
+   // In a steep bank the low ground before the mouth is some steps away.
+   for(let r=4;r<10&&!o.near.length;r+=2)o.near=[...new Set(Array.from({length:16},(_,i)=>at(o.at[0]+r*Math.cos(i*Math.PI/8),o.at[1]+r*Math.sin(i*Math.PI/8))))].filter(q=>q>=0&&g[q]<o.sill+.3)
+   o.wide=o.near.reduce((s,k)=>s+area(k),0);o.flow=0;o.way||=[0,0]}}
   function settle(t){
    let q=0;while(q<t.room.length-1&&t.room[q]<t.has)q++
    const under=q?t.room[q-1]:0
