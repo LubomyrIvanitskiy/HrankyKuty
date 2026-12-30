@@ -39,4 +39,16 @@ const cave=(...q)=>VillageTunnel.field([[[120,...q.flatMap(cm)]]])
  const b=VillageWater.bed([[0,0],[40,0],[40,40],[0,40]],.45,2.7),at=(x,z)=>-VillageSoil.lift(b,x,z)
  assert.ok(at(0,20)<.05&&at(-3,20)===0&&at(3,20)>.6&&at(20,20)>2.4&&at(20,20)<=2.7)
 }
+// A pond of an old map on a slope: level water, a bed below it, banks above it, and a road around it.
+{
+ const ring=[[0,0],[60,0],[60,40],[0,40]].flatMap(([x,z],i,l)=>{const [u,w]=l[(i+1)%4];return Array.from({length:10},(_,k)=>[x+(u-x)*k/10,z+(w-z)*k/10])})
+ const slope=(x,z)=>260+.08*x,o=VillageWater.pond(ring,slope),at=(x,z)=>slope(x,z)+VillageSoil.lift(o.bed,x,z)
+ for(const [x,z] of [[30,20],[8,20],[52,20]])assert.ok(at(x,z)<o.level-1,'deep '+x)
+ for(const [x,z] of [[-3,20],[63,20],[30,-3],[30,43]])assert.ok(at(x,z)>o.level+.1&&at(x,z)<o.level+1.5,'bank '+x+' '+at(x,z))
+ assert.ok(Math.abs(at(-25,20)-slope(-25,20))<.01,'far land as it was')
+ const inside=([x,z])=>x>0&&x<60&&z>0&&z<40,way=VillageWater.detour([[-40,15],[100,15]],ring)
+ assert.deepEqual([way[0],way.at(-1)],[[-40,15],[100,15]])
+ for(let i=1;i<way.length;i++)for(let k=0;k<=8;k++)assert.ok(!inside([0,1].map(j=>way[i-1][j]+(way[i][j]-way[i-1][j])*k/8)),'dry road')
+ const free=[[-40,60],[100,60]];assert.equal(VillageWater.detour(free,ring),free)
+}
 console.log('Water OK')

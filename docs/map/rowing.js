@@ -209,6 +209,7 @@ globalThis.Rowing=(()=>{
   function frame(){
    if(!api.active()||c&&!api.walking()){cancel();root.hidden=true;return false}
    if(!c){
+    if(!api.moored()){root.hidden=true;return false}
     const d=distance()
     if(d<200&&!parked&&(lake=api.lake())){
      parked=[0,1].map(i=>{
@@ -235,7 +236,7 @@ globalThis.Rowing=(()=>{
   }
   function draw(){
    if(!api.active())return
-   if(parked&&distance()<200)parked.forEach((p,i)=>{if(!c||i!==id)api.paint(p.buffer)})
+   if(parked&&api.moored()&&distance()<200)parked.forEach((p,i)=>{if(!c||i!==id)api.paint(p.buffer)})
    if(c&&moving)api.paint(moving)
   }
   return {frame,draw,cancel,launch,get riding(){return !!c},get eyes(){return !!c&&eyes},get roll(){return heel(c)*(forward?1:-1)}}
