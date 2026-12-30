@@ -11758,7 +11758,7 @@ function solid(x,z){
 function leaveStreet(){
  sled?.cancel();boats?.cancel();fishing?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
- stopStreet();strolling=false;seat=null;stickPad.hidden=true
+ stopStreet();strolling=false;seat=null;cling=null;stickPad.hidden=true
  document.body.classList.remove('onFoot')
  showMode()
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
@@ -11911,6 +11911,8 @@ const nearBench=()=>benches.filter(reachable).map(o=>[hypot(o.at[0]-X+hx,o.at[1]
 function seatFrame(locked){
  if(seat&&(!strolling||!benches.some(o=>o.id===seat.id)))seat=null
  const show=strolling&&!locked&&!treeMode&&!walk&&!sled?.riding&&!boats?.riding&&!fishing?.riding&&ui('eyesMenu').hidden&&modeMenu.hidden&&!scan3.enabled&&!expanded&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open&&(seat||nearBench())
+ const lost=strolling&&!locked&&!treeMode&&!walk&&!sled?.riding&&!boats?.riding&&!fishing?.riding&&ui('eyesMenu').hidden&&modeMenu.hidden&&!scan3.enabled&&!expanded&&!seat&&below&&feetY<landAt(X-hx,Z-hz)-1.8&&periodBox.hidden&&skyPanel.hidden&&!card.open&&!help.open
+ if(riseButton.hidden===lost)riseButton.hidden=!lost
  const label=seat?'Встати':'Сісти'
  if(sitButton.textContent!==label)sitButton.textContent=label
  if(sitButton.hidden!==!show)sitButton.hidden=!show
@@ -12089,6 +12091,75 @@ function fitLadder(o,look,from){
  o.height=Math.round(tall*10)/10;o.depth=Math.round(min(8,lean)*10)/10;o.turn=best.i*15
  return o
 }
+// Hands and feet hold on earth: who walks into the wall of a pit or a shaft climbs it. Houses are no earth.
+let cling=null,pushed=0
+const earthAt=(x,y,z)=>!VillageTunnel.open(caves?.field||noCaves,footAt,x,y,z)
+// wx,wz: where the stick leads, a step of this frame. True while the hands hold.
+function climbEarth(wx,wz,dt){
+ if(!caves||falling>4)return cling=null,false
+ const x=X-hx,z=Z-hz,T=VillageTunnel,f=caves.field,wish=hypot(wx,wz)
+ const wall=(u,w,y=feetY)=>[.8,1.3].some(h=>earthAt(x+u*.75,y+h,z+w*.75))
+ if(!cling){
+  if(wish<.001)return pushed=0,false
+  const u=wx/wish,w=wz/wish
+  // A low passage has nowhere to climb to.
+  if(!wall(u,w)||feetY>footAt(x+u,z+w)-.7||T.headroom(f,footAt,x,feetY,z,3.4)<3.2){pushed=0;return false}
+  // A shoulder that brushes a wall is no climb.
+  const was=[X,Z,feetY];stepInside(wx,wz)
+  const went=((X-was[0])*u+(Z-was[1])*w)/wish
+  ;[X,Z,feetY]=was
+  if(went>.35){pushed=0;return false}
+  pushed+=dt
+  if(pushed<.12)return false
+  cling={u,w};pushed=0
+ }
+ falling=0
+ const {u,w}=cling,into=wish?(wx*u+wz*w)/wish:0,pace=dt*(2.6+2*boost)
+ if(into>.3){
+  // Over the edge, as soon as the feet are high enough.
+  const was=[X,Z,feetY],low=T.footing(f,footAt,x,feetY,z,.3,60)??feetY;stepInside(u*.12,w*.12)
+  const y=((X-was[0])*u+(Z-was[1])*w)>.05?T.footing(f,footAt,X-hx,was[2],Z-hz,.65,60):null
+  if(y!==null&&y>low+.4&&was[2]-y<.75){cling=null;feetY=y;return false}
+  ;[X,Z,feetY]=was
+  // A wall that hangs over pushes the body a little away.
+  for(const back of [0,.12,.25,.45]){
+   const a=X-hx-u*back,b=Z-hz-w*back
+   if([1.95,1.2,.4].some(h=>earthAt(a,feetY+pace+h,b)))continue
+   X=hx+a;Z=hz+b;feetY+=pace*into;break
+  }
+ }else if(into<-.3){
+  const y=T.footing(f,footAt,x,feetY,z,.65,60)
+  feetY=max(y??feetY,feetY-pace*1.4)
+  if(y!==null&&feetY-y<.05)return cling=null,false
+ }
+ if(wish&&abs(into)<.95){const k=(wx*w-wz*u),y=feetY;stepInside(k*w*.6,-k*u*.6);feetY=y}
+ // The wall ended beside or under the hands.
+ if(![0,.5,-.5].some(a=>earthAt(X-hx+(u*cos(a)-w*sin(a))*1.15,feetY+.6,Z-hz+(w*cos(a)+u*sin(a))*1.15))&&!earthAt(X-hx+u*1.15,feetY-.3,Z-hz+w*1.15)){cling=null;return false}
+ const eye=feetY+1.68
+ Y=abs(Y-eye)<.002?eye:Y+(eye-Y)*min(1,dt*15)
+ return true
+}
+// The way out for whoever is lost: on the grass at the nearest mouth.
+const riseButton=ui('riseOut')
+function wayOut(){
+ const f=caves?.field||noCaves,x=X-hx,z=Z-hz,list=[...caves?.mouths.values()||[]].map(([a,c])=>[(a+.5)*MOUTH,(c+.5)*MOUTH]).sort((p,q)=>hypot(p[0]-x,p[1]-z)-hypot(q[0]-x,q[1]-z)).slice(0,40)
+ for(const [a,b] of [...list,[x,z]])for(let far=0;far<=12;far+=1)for(let k=0;k<(far?16:1);k++){
+  const p=a+far*sin(k*Math.PI/8),q=b+far*cos(k*Math.PI/8),land=landAt(p,q)
+  if(abs(p)>1880||abs(q)>1580||solid(hx+p,hz+q)||pondAt(p,q)!==null)continue
+  if([[0,0],[1,0],[-1,0],[0,1],[0,-1]].some(([u,w])=>f.near(p+u,q+w)&&f.at(p+u,landAt(p+u,q+w)-.2,q+w)<.3))continue
+  return [p,q,a,b,land]
+ }
+ return null
+}
+riseButton.onclick=()=>{
+ const q=wayOut()
+ if(!q)return
+ cling=climb=null;falling=0
+ X=hx+q[0];Z=hz+q[1];feetY=footAt(q[0],q[1]);Y=feetY+1.68;tilt=.12
+ // The hole stays before the eyes: it is clear where one came from.
+ if(hypot(q[2]-q[0],q[3]-q[1])>.5)bearing=Math.atan2(q[2]-q[0],q[3]-q[1])
+ levelCamera();prev=''
+}
 function stepOnFoot(){
  const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
  stepClock=now
@@ -12111,7 +12182,8 @@ function stepOnFoot(){
  const k=dt*speed/(steps*max(1,hypot(f,r)))
  const dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
  settleDown()
- if(onLadder(dx*steps,dz*steps,dt))return
+ if(onLadder(dx*steps,dz*steps,dt)){cling=null;return}
+ if(climbEarth(dx*steps,dz*steps,dt))return
  if(caves)for(let i=0;i<steps;i++)stepInside(dx,dz)
  else for(let i=0;i<steps;i++){
   if(!solid(X+dx,Z))X+=dx
