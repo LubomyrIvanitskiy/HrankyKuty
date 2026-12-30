@@ -1,7 +1,7 @@
 // One live catchment follows the view. Earthworks belong to their historical year.
 ;(()=>{
  const $=id=>document.getElementById(id),key='hk.water.4'
- let remote=null
+ let remote=null,nextDamStep=0
  let api,grid,year,cfg,db,first,monitor,job,center,time=-Infinity,climate,settle=0,steps=0,paint=0
  try{db=JSON.parse(localStorage.getItem(key))}catch{}
  if(!db){
@@ -65,7 +65,7 @@
   return api.stream?.()&&Math.hypot(p[0]-844,p[1]+466)<145
  }
  function start(p){
-  if(byPonds(p)){
+  if(byPonds(p)||(!grid?.reach&&!remote&&api.stream?.()&&cfg.reservoir&&active().some(o=>o.kind==="dam"))){
    center=[844,-466];job={g:new Catchment(...center,193),k:0,stream:api.stream()};return
   }
   const x=Math.round(p[0]/2)*2,z=Math.round(p[1]/2)*2
@@ -126,7 +126,8 @@
    btn.hidden=!cut
    if(cut){
     btn.textContent=cut.barrier?'Прибрати греблю на витоку':'Поставити греблю на витоку'
-    $('outletLevel').textContent='Став +'+Math.round((cut.stage-cut.base)*100)+' см · стік '+Math.round(cut.flow*1000)+' л/с'
+    const status=cut.barrier?(cut.crest<=cut.base?'Низька гребля':cut.stage>cut.reachLimit?'Перелив':cut.flow>0?'Русло міліє':'Витік перекрито'):'Став'
+    $('outletLevel').textContent=status+' · +'+Math.round((cut.stage-cut.base)*100)+' см · стік '+Math.round(cut.flow*1000)+' л/с'
    }else $('outletLevel').textContent=''
    time=now
    const p=api.here()
@@ -134,7 +135,10 @@
     monitor=api.key();start(p)
    }
    $('hydroLab').hidden=!(grid&&grid.weight[grid.index(...p)]>0&&api.walking())
-   steps=4
+   if((cut||remote)?.barrier){
+    steps=now>=nextDamStep?1:0
+    if(steps)nextDamStep=now+700
+   }else steps=4
   }
   if(job){build();return}
   if(!grid||!steps)return

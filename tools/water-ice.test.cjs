@@ -146,16 +146,28 @@ const tank={},reach=site.reach=new KutyReach(site,channel,tank)
 assert.equal(reach.barrier,barrier)
 const startArea=reach.area
 let prior=reach.stage
+const dryMesh=[]
 for(let m=0;m<60;m++){
  site.step(12,0,0)
  assert(reach.stage>=prior&&reach.stage-prior<.02)
  prior=reach.stage
+ if(m===39){
+  reach.draw(dryMesh)
+  assert.equal(reach.level(...channel[40]),null)
+  assert.equal(site.level(...channel[40]),null)
+  assert.equal(reach.rows[40][3],0)
+  assert(dryMesh.length>0&&dryMesh.length<channel.length*42)
+ }
 }
 console.log('Kuty +60 minutes',reach.stage-272,reach.flow,startArea,reach.area)
 assert(reach.stage>272.1&&reach.area>startArea)
 assert(reach.rows[40][2]<channel[40][2]-.25&&reach.rows[40][3]<.8)
 assert(reach.rows[9][2]>channel[9][2])
 for(let i=0;i<420;i++)reach.step(0)
+assert(reach.level(...channel[40])>0)
+const spillMesh=[]
+reach.draw(spillMesh)
+assert(spillMesh.length>dryMesh.length)
 console.log('Kuty spill',reach.stage,reach.flow)
 assert(reach.flow>.2&&reach.stage>reach.reachLimit)
 site.rebuild([])
@@ -181,7 +193,7 @@ document.getElementById('damHeight').value='3'
 elements.outletDam.onclick();built()
 assert.match(tip,/Витік перекрито/)
 assert.equal(placed.length,1)
-advance(40)
+advance(380)
 assert(WaterLab.grid.reach.stage>272.05)
 elements.outletDam.onclick();built()
 assert.equal(placed.length,0)

@@ -203,7 +203,7 @@ globalThis.KutyReach=class KutyReach{
   this.base=272;this.cut=-1;this.crest=0
   this.pool=new Float32Array(g.depth.length)
   this.seeds=[];this.channel=new Int16Array(g.depth.length).fill(-1)
-  this.delay=new Float32Array(96).fill(this.flow);this.clock=0
+  this.delay=state.delay?.length===96?Float32Array.from(state.delay):new Float32Array(96).fill(this.flow);this.clock=state.clock||0
   for(let i=0;i<g.initial.length;i++){
    if(!g.initial[i])continue
    const [x,z]=g.point(i),h=g.base[i]+g.initial[i]
@@ -290,17 +290,18 @@ globalThis.KutyReach=class KutyReach{
   const over=Math.max(0,this.stage-this.base-limit)
   const discharge=Math.min(supply+this.volume/60,(limit===0?.45:0)+3.4*over**1.5)
   this.volume=Math.max(0,this.volume+60*(supply-discharge))
-  this.flow+=(discharge-this.flow)*.15
+  this.flow+=(discharge-this.flow)*.30
+  if(discharge===0&&this.flow<.002)this.flow=0
   this.mark()
   this.delay[++this.clock%96]=this.flow
   this.profile()
-  Object.assign(this.state,{volume:this.volume,flow:this.flow})
+  Object.assign(this.state,{volume:this.volume,flow:this.flow,clock:this.clock,delay:Array.from(this.delay)})
  }
  profile(){
   this.rows=this.line.map(([x,z,h],i)=>{
    const up=i<this.cut
    const delay=Math.max(0,Math.floor((i-Math.max(0,this.cut))/5))
-   const scale=Math.min(1.45,Math.max(.035,this.delay[(this.clock+96-delay)%96]/.45)**.45)
+   const scale=Math.min(1.45,(this.delay[(this.clock+96-delay)%96]/.45)**.45)
    const y=up?Math.max(h,this.stage):h+.52*(scale-1)
    return [x,z,y,up?1.16:1.16*Math.sqrt(scale)]
   })
@@ -310,6 +311,7 @@ globalThis.KutyReach=class KutyReach{
   let nearest=Infinity,h=null
   for(let i=1;i<this.rows.length;i++){
    const [a,b,c,w]=this.rows[i-1],[u,v,y,r]=this.rows[i]
+   if(!w||!r)continue
    if(Math.abs(a-x)>6||Math.abs(b-z)>6)continue
    const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
    const d=Math.hypot(x-a-dx*t,z-b-dz*t)
@@ -321,6 +323,7 @@ globalThis.KutyReach=class KutyReach{
   let last
   for(let i=0;i<this.rows.length;i++){
    const [x,z,h,w]=this.rows[i],a=this.rows[Math.max(0,i-1)],b=this.rows[Math.min(this.rows.length-1,i+1)]
+   if(!w){last=null;continue}
    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1
    const cold=this.g.frozen(x,z)
    const row=[-w,w].map(r=>[x+r*dz/len,h+(cold?.055:0),z-r*dx/len,.09,.29,.31,cold?3.4:3.25])
