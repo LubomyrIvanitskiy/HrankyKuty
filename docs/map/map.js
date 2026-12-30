@@ -9154,7 +9154,86 @@ function levelCamera(){
  q.set([cos(bearing/2),0,-sin(bearing/2),0])
 }
 let heightBias=0
+// With the spade the map is flown as always, by the same fingers, only the earth is no floor for the camera:
+// it goes into every hole. The view then turns around the earth in the middle of the picture, however deep it is.
+let pivotY=0,delved=false
+const CLOSE=1.8
+const delving=()=>!!treeMode&&boring()&&!strolling&&!walk&&drill.mode!=='line'
+const nearest=()=>delving()?.6:16
+const lookWay=()=>[sin(bearing)*cos(tilt),-sin(tilt),cos(bearing)*cos(tilt)]
+// Among walls whoever turns the view turns the head. In the open it is the map that turns.
+const amongWalls=()=>delving()&&(Y<surface(X,Z)+.4||navRange<8)
+function holdEye(){const d=lookWay();pivotX=X+d[0]*navRange;pivotY=Y+d[1]*navRange;pivotZ=Z+d[2]*navRange;levelCamera();nextMap=0;prev=''}
+function delveAnchor(){
+ const t=VillageTunnel.ray(caves?.field||noCaves,landAt,[X-hx,Y,Z-hz],lookWay(),1500)
+ navRange=max(.6,t??clamp(navRange,6,60));holdEye()
+}
+// The way of the camera from its place by v. It never enters the earth, it slides along it.
+function eyeGo(v){
+ const field=caves?.field||noCaves,hole=(x,z,y)=>field.near(x,z)&&field.at(x,y-.15,z)<-.2
+ const room=p=>{const y=landAt(p[0],p[2]);return max(p[1]-y-(p[1]<y+2&&hole(p[0],p[2],y)?0:.6),field.near(p[0],p[2])?-field.at(...p):-99)}
+ let at=[X-hx,Y,Z-hz],left=hypot(...v)
+ const d=v.map(n=>n/(left||1)),was=room(at)
+ for(let i=0;i<240&&left>1e-4;i++){
+  const s=min(left,clamp(room(at)*.5,.15,25));left-=s
+  let p=at.map((n,k)=>n+d[k]*s)
+  for(let q=0;q<4;q++){
+   const g=room(p)
+   if(g>=.5)break
+   const n=[0,1,2].map(k=>{const a=[...p],b=[...p];a[k]+=.12;b[k]-=.12;return room(a)-room(b)}),l=hypot(...n)
+   if(l<.01)break
+   p=p.map((c,k)=>c+n[k]/l*(.51-g))
+  }
+  // Whoever is in the earth already may leave it.
+  if(room(p)<.35&&room(p)<=was)break
+  at=p
+ }
+ X=hx+clamp(at[0],-1890,1890);Y=at[1];Z=hz+clamp(at[2],-1590,1590)
+}
+function delveZoom(f){
+ const d=lookWay(),t=VillageTunnel.ray(caves?.field||noCaves,landAt,[X-hx,Y,Z-hz],d,900)??900
+ // Nobody needs a wall before the very eyes.
+ const m=min(max(navRange,6)*(1-clamp(f,.4,2.5)),max(0,t-CLOSE))
+ eyeGo(d.map(v=>v*m));navRange=clamp(navRange-m,.6,1800);holdEye()
+}
+function delveGesture(a,b,id){
+ const kind=b.d?pairKind(id):'map',k=(amongWalls()?clamp(navRange,6,10):navRange)/focal(),turn=()=>amongWalls()?holdEye():placeEye(),slide=()=>{
+  const dx=b.x-a.x,along=(b.y-a.y)*k/max(.47,abs(sin(tilt)))
+  if(dx||along)eyeGo([-dx*k*cos(bearing)+along*sin(bearing),0,dx*k*sin(bearing)+along*cos(bearing)]);holdEye()
+ }
+ if(kind==='tilt'){tilt=clamp(tilt+(b.y-a.y)*2.65/innerHeight,-1.5,Math.PI/2);turn()}
+ else if(kind){
+  if(b.d){const da=b.angle-a.angle;bearing-=Math.atan2(sin(da),cos(da));turn();delveZoom(a.d/b.d)}
+  slide()
+ }
+}
+// Nobody digs a corner from afar: the camera comes to the earth in the middle of the picture. step: metres at once.
+const REACH=12
+function comeNear(step=1){
+ const x=X-hx,z=Z-hz,d=lookWay(),t=VillageTunnel.ray(caves?.field||noCaves,landAt,[x,Y,z],d,1500),high=Y-landAt(x,z)
+ // Along the grass there is no end to come to.
+ if(t===null||t<=5||high>-.3&&high<4)return false
+ eyeGo(d.map(v=>v*clamp((t-4)*.16,.1,step)));navRange=max(.6,t);delveAnchor();return true
+}
+function flyNear(){
+ const go=()=>{if(delving()&&!fingers.size&&!drilling&&comeNear(12))requestAnimationFrame(go)}
+ go()
+}
+// The spade was taken or put away.
+function checkDelve(){
+ const on=delving()
+ if(on===delved)return
+ delved=on;document.body.classList.toggle('delving',on);glide=null
+ if(on){delveAnchor();flyNear()}
+ else if(!strolling&&browse&&!walk){
+  if(Y<surface(X,Z)+3)Y=surface(X,Z)+30
+  fromEye(max(.6,tilt))
+ }
+}
 function placeEye(){
+ if(delving()&&delved){
+  const d=lookWay();eyeGo([pivotX-d[0]*navRange-X,pivotY-d[1]*navRange-Y,pivotZ-d[2]*navRange-Z]);holdEye();return
+ }
  const along=navRange*cos(tilt)
  X=clamp(pivotX-sin(bearing)*along,-1.949*mx,1.949*mx)
  Z=clamp(pivotZ-cos(bearing)*along,-1.449*mz,1.449*mz)
@@ -9170,10 +9249,10 @@ function fromEye(angle){
  for(let i=0;i<8&&Y-surface(X+sin(bearing)*r,Z+cos(bearing)*r)<r*.27;i++)r*=.6
  pivotX=clamp(X+sin(bearing)*r,-1.949*mx,1.949*mx)
  pivotZ=clamp(Z+cos(bearing)*r,-1.449*mz,1.449*mz)
- navRange=clamp(h/sin(tilt),16,1800)
+ navRange=clamp(h/sin(tilt),nearest(),1800)
  // Adjust for the slope in front of the camera without moving its horizontal position.
  tilt=clamp(Math.atan2(Y-surface(pivotX,pivotZ),r),.25,1.54)
- navRange=clamp(r/cos(tilt),16,1800)
+ navRange=clamp(r/cos(tilt),nearest(),1800)
  resetBody(bearing);recovering=false;release();placeEye()
 }
 function chooseCamera(on){
@@ -9206,8 +9285,9 @@ function moveAnchor(dx,dz){
  placeEye()
 }
 function navZoom(f,x=innerWidth/2,y=innerHeight/2){
+ if(delving()){delveZoom(f);return}
  const a=planeAt(x,y)
- navRange=clamp(navRange*f,16,1800)
+ navRange=clamp(navRange*f,nearest(),1800)
  const b=planeAt(x,y)
  moveAnchor(a[0]-b[0],a[1]-b[1])
 }
@@ -9278,13 +9358,14 @@ function stepGlide(){
  if(!canMoveMap()||!browse||walk){glide=null;return}
  const now=performance.now(),dt=min(.05,(now-glide.clock)/1000),v=glide.v
  glide.clock=now
- bearing+=v[2]*dt;navRange=clamp(navRange*Math.exp(v[3]*dt),16,1800);tilt=clamp(tilt+v[4]*dt,.12,Math.PI/2)
+ bearing+=v[2]*dt;if(amongWalls()){glide=null;return}navRange=clamp(navRange*Math.exp(v[3]*dt),nearest(),1800);tilt=clamp(tilt+v[4]*dt,.12,Math.PI/2)
  moveAnchor(v[0]*dt,v[1]*dt)
  const k=Math.exp(-dt/GLIDE)
  for(let i=0;i<5;i++)v[i]*=k
  if(hypot(v[0],v[1])<navRange*.015&&abs(v[2])<.02&&abs(v[3])<.02)glide=null
 }
-for(const event of ['pointerdown','wheel'])document.addEventListener(event,()=>{glide=null;trail=[]},{capture:true,passive:true})
+for(const event of ['pointerdown','wheel'])document.addEventListener(event,e=>{glide=null;trail=[];if(delving()&&delved&&!fingers.size)delveAnchor()
+ if(treeMode?.home&&(e.target===view||e.type==='wheel'))treeMode.home.still=false},{capture:true,passive:true})
 view.onpointerdown=e=>{
  if(walk?.free&&document.pointerLockElement===view)return
  if(!fingers.size){fingerStart=[e.clientX,e.clientY];mapDragged=false}
@@ -9322,7 +9403,8 @@ view.onpointermove=e=>{
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y
   pointer.x=e.clientX;pointer.y=e.clientY
   bearing-=dx*.005
-  tilt=clamp(tilt+dy*2.65/innerHeight,.12,Math.PI/2)
+  tilt=clamp(tilt+dy*2.65/innerHeight,delving()?-1.5:.12,Math.PI/2)
+  if(amongWalls()){holdEye();return}
   placeEye();noteEye();return
  }
  const a=gesture()
@@ -9341,6 +9423,7 @@ view.onpointermove=e=>{
   walkStep(0);prev='';return
  }
  if(navTip&&hypot(b.x-a.x,b.y-a.y)>1.5){navTip=false;navUI()}
+ if(delving()&&(b.d||amongWalls())){delveGesture(a,b,e.pointerId);noteEye();return}
  if(!b.d){
   const dx=clamp(b.x-a.x,-100,100),dy=clamp(b.y-a.y,-100,100)
   const k=navRange/focal(),along=dy*k/max(.47,sin(tilt))
@@ -9352,7 +9435,7 @@ view.onpointermove=e=>{
    // The map is held like a photograph: the ground between the fingers stays between them.
    const before=planeAt(a.x,a.y),da=b.angle-a.angle
    bearing-=Math.atan2(sin(da),cos(da))
-   navRange=clamp(navRange*a.d/b.d,16,1800)
+   navRange=clamp(navRange*a.d/b.d,nearest(),1800)
    const after=planeAt(b.x,b.y)
    moveAnchor(before[0]-after[0],before[1]-after[1])
   }
@@ -9372,6 +9455,7 @@ view.onpointerup=e=>{
 function pickTerrain(e,tap){
  if(!tap||tap.id!==e.pointerId||hypot(tap.x-e.clientX,tap.y-e.clientY)>tap.limit)return
  if(treeMode){
+  if(delving())return
   if(lining()){lineTap(tap.x,tap.y);return}
   // The land under the finger moves into the ring, where nothing covers it.
   if(digs()){
@@ -9454,7 +9538,7 @@ view.addEventListener('gesturechange',e=>{
  e.preventDefault()
  const rotation=e.rotation||0,scale=e.scale||1
  bearing-=(rotation-padGesture.rotation)*Math.PI/180
- navRange=clamp(navRange*padGesture.scale/scale,16,1800)
+ navRange=clamp(navRange*padGesture.scale/scale,nearest(),1800)
  padGesture={rotation,scale}
  placeEye()
 },{passive:false})
@@ -11088,11 +11172,12 @@ function loop(now){
   if(walk?.car)drawDriveMap(now,walk.motor.car)
   else{const [x,z]=mapOrigin();drawDriveMap(now,{x,z,a:lastHeading*Math.PI/180})}
  }
- if(!strolling&&!locked&&browse&&!walk&&!waiting&&Y<surface(X,Z)+2.2){Y=surface(X,Z)+2.2;prev=''}
+ checkDelve()
+ if(!delving()&&!strolling&&!locked&&browse&&!walk&&!waiting&&Y<surface(X,Z)+2.2){Y=surface(X,Z)+2.2;prev=''}
 
  syncSoil();syncCaves()
  const ground=surface(X,Z)
- below=!!caves&&(strolling?Y<ground+.5:!!walk?.car&&Y<ground+.1)
+ below=!!caves&&(strolling?Y<ground+.5:delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
  const velocity=locked?0:hypot(vx,vy,vz)
 
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
@@ -12021,7 +12106,6 @@ function stepOnFoot(){
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
- if(floats()&&!seat){settleDown();floatStep(f,r,dt);return}
  if(seat&&hypot(f,r)>.3)stand()
  if(seat)feetY=Y-EYE_SEATED
  if(seat){
@@ -12317,11 +12401,12 @@ const caveLight=(x,y,z)=>{
  caves.light||=VillageTunnel.daylight(caves.field,landAt)
  return caves.light(x,y,z)
 }
+const nearCaves=()=>lining()||delving()?900:NEAR_CAVES
 function relightCaves(){for(const k of caves.blocks.keys())caves.need.add(k);prev=''}
 function buildCaves(){
  if(!caves?.need.size)return
  const T=VillageTunnel,start=performance.now(),x=X-hx,z=Z-hz,far=k=>{const [i,j,l]=k.split('/').map(n=>(+n+.5)*T.size);return hypot(i-x,j-Y,l-z)}
- const list=[...caves.need].map(k=>[far(k),k]).filter(q=>q[0]<(lining()?900:NEAR_CAVES)).sort((a,b)=>a[0]-b[0])
+ const list=[...caves.need].map(k=>[far(k),k]).filter(q=>q[0]<nearCaves()).sort((a,b)=>a[0]-b[0])
  // Close to the eye nothing may be missing, the rest comes with the next frames.
  for(const [d,k] of list){
   if(performance.now()-start>(d<9?60:9)){prev='';break}
@@ -12353,7 +12438,7 @@ function drawCaves(){
  buildCaves()
  if(!caves)return
  fx.setFloat('pastPass',0);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
- for(const q of caves.blocks.values())if(q.n&&hypot(q.x-X+hx,q.z-Z+hz)<NEAR_CAVES){bind(q.b);triangles(0,q.n)}
+ for(const q of caves.blocks.values())if(q.n&&hypot(q.x-X+hx,q.z-Z+hz)<nearCaves()){bind(q.b);triangles(0,q.n)}
  fx.setFloat('pastPass',epoch?1:0)
 }
 function cavePaths(c,x,z,w){
@@ -12469,83 +12554,46 @@ drillSizes.fill=drillSizes.line=drillSizes.bore
 const drillWords={bore:'Копати',even:'Рівняти',fill:'Засипати'}
 const drillHold=ui('drillHold')
 function takeDrill(){
- // From a line the spade goes on at its entrance.
- const b=lineOf(),way=b&&[linePoint(b,0),linePoint(b,1)]
  if(treeMode.draft)doneTree()
  if(drill.mode==='line')drill.mode='bore'
- liner.start=null
- if(way){const t=Math.atan2(way[1][0]-way[0][0],way[1][2]-way[0][2]);treeMode.home={x:hx+way[0][0]-4*sin(t),z:hz+way[0][2]-4*cos(t),bearing:t,tilt:clamp(Math.atan2(way[0][1]-way[1][1],hypot(way[1][0]-way[0][0],way[1][2]-way[0][2])),-.6,.6)}}
- treeMode.tool='tunnel';treeMode.group='land';treeMode.fly=true
- if(!strolling){
-  if(treeMode.home)comeDown()
-  else{revealing++;dismounting=true;try{streetButton.onclick()}finally{dismounting=false}}
+ liner.start=null;treeMode.tool='tunnel';treeMode.group='land'
+ // Who has just been lifted from the feet to the tools of the land goes back to where they looked from.
+ const h=treeMode.home
+ if(!strolling&&!delved&&h?.still){
+  X=h.x;Z=h.z;Y=h.eye;bearing=h.bearing;tilt=h.tilt
+  delved=true;document.body.classList.add('delving');delveAnchor()
+ }
+ if(strolling){
+  // Nothing jumps: the flight begins at the eyes of who stood here.
+  const at=[X,Y,Z,bearing,tilt]
+  treeMode.home={x:X,z:Z,eye:Y,bearing,tilt,...below&&{level:feetY}}
+  leaveStreet();[X,Y,Z,bearing,tilt]=at
+  delved=true;document.body.classList.add('delving');delveAnchor()
  }
  if(selectedSite)clearHouseSelection()
  showPalette(false)
 }
+// After the work a person stands where the camera is, if there is a floor close under it.
+function delveHome(){
+ if(!delving())return
+ const x=X-hx,z=Z-hz,land=landAt(x,z),deep=Y<land-.3,y=deep?VillageTunnel.footing(caves.field,landAt,x,Y,z,0,40):land
+ if(deep||treeMode.home&&Y-land<8)treeMode.home={x:X,z:Z,bearing,tilt:clamp(tilt,-.5,.5),...deep&&y<land-.6&&{level:y}}
+}
 function drillAim(){
- const T=VillageTunnel,field=caves?.field||noCaves,r=drill.bore/2,look=sight(innerWidth/2,innerHeight*.45),eye=[X-hx,Y,Z-hz],along=(d,k)=>eye.map((v,i)=>v+d[i]*k)
- // Earth comes back in front of the person, who moves away from it.
- if(drill.fill)return {r:r*1.2,at:along(look,r*1.2+.5),mark:along(look,r+1.6),go:look.map(v=>-v)}
- let d=abs(look[1])<.08?[look[0],0,look[2]]:look,t=T.ray(field,landAt,eye,d,18)
- if(t===null&&look[1]>.3){
-  // The last turf around the first glimpse of the sky goes too, so the shaft is as wide above as below.
+ const T=VillageTunnel,field=caves?.field||noCaves,look=lookWay(),eye=[X-hx,Y,Z-hz],along=k=>eye.map((v,i)=>v+look[i]*k),t=T.ray(field,landAt,eye,look,900),r=drill.bore/2
+ if(drill.fill){
+  // Earth comes back from the bottom of the hole towards the eye.
+  const R=r*1.2
+  return t===null?null:{r:R,t,at:along(max(R+.4,t-.3)),mark:along(max(1.1,t)),back:t<R+1.2}
+ }
+ if(t===null){
+  // The last turf around the first glimpse of the sky goes too, so the hole is as wide outside as inside.
   const w=drilling?.at,rest=w?landAt(w[0],w[2])+.2-w[1]:0
-  return rest>0&&rest<3?{r,at:w.map((v,i)=>v+look[i]*.5),mark:along(look,3)}:null
+  return rest>0&&rest<3?{r,t:null,at:w.map((v,i)=>v+look[i]*.5)}:null
  }
- // Whoever looks over the hole at the horizon still wants to dig: the nearest earth below the look.
- for(let pitch=Math.asin(clamp(look[1],-1,1))-.1,flat=hypot(look[0],look[2])||.001;t===null&&pitch>-1.6;pitch-=.1){
-  d=[look[0]/flat*cos(pitch),sin(pitch),look[2]/flat*cos(pitch)];t=T.ray(field,landAt,eye,d,5+r)
- }
- if(t===null)return null
- return {r,at:along(d,max(.3,t-r+.3)),hit:along(d,t),mark:along(d,max(1.2,t-.05)),go:t>r+.8?d:null}
-}
-// The ring lies on the earth, and one touch takes a layer off all of it.
-const BITE=.5
-function biteAt(a){
- if(!a.hit)return null
- const T=VillageTunnel,f=caves?.field||noCaves,h=.35,g=[0,1,2].map(i=>{const p=[...a.hit],q=[...a.hit];p[i]+=h;q[i]-=h;return T.gap(f,landAt,...p)-T.gap(f,landAt,...q)}),n=hypot(...g)
- if(!(n>.05))return null
- const pitch=Math.round(Math.asin(clamp(g[1]/n,-1,1))*180/Math.PI),turn=hypot(g[0],g[2])/n>.05?Math.round(Math.atan2(g[0],g[2])*180/Math.PI):0
- return {r:a.r,at:a.hit,e:T.frame(turn,pitch),turn,pitch}
-}
-const biteBox=q=>{const c=q.at.map((v,i)=>Math.round((v-q.e[2][i]*.05)*100)),w=Math.round(q.r*200);return [0,...c,w,w,Math.round(BITE*200)-10,q.turn,q.pitch,1]}
-// In the design nobody carries bricks: a person at the drill floats where the look and the stick go, up and down
-// as well, and slides along the walls. Weight comes back when the design is closed.
-const floats=()=>strolling&&!!treeMode?.fly
-function floatStep(f,r,dt){
- const own=hypot(f,r)>.05,go=!own&&drilling?.go&&performance.now()-drilling.start>450?drilling.go:null
- const wish=own?footPace():0;boost=wish>boost?min(wish,boost+dt/.15):wish
- const speed=dt*(own?(3.4+6*boost)/max(1,hypot(f,r)):go?3.2:0)
- feetY=Y-1.68;falling=0;climb=null
- if(!speed)return
- const flat=cos(tilt),v=go?go.map(n=>n*speed):[speed*(f*sin(bearing)*flat+r*cos(bearing)),-speed*f*sin(tilt),speed*(f*cos(bearing)*flat-r*sin(bearing))]
- const field=caves?.field||noCaves,room=p=>max(p[1]-landAt(p[0],p[2])-.8,field.near(p[0],p[2])?-field.at(...p):-99)
- let at=[X-hx,Y,Z-hz]
- const was=room(at),steps=max(1,Math.ceil(speed/.15))
- for(let i=0;i<steps;i++){
-  let p=at.map((n,k)=>n+v[k]/steps)
-  for(let q=0;q<4;q++){
-   const g=room(p)
-   if(g>=.4)break
-   const n=[0,1,2].map(k=>{const a=[...p],b=[...p];a[k]+=.12;b[k]-=.12;return room(a)-room(b)}),l=hypot(...n)
-   if(l<.01)break
-   p=p.map((c,k)=>c+n[k]/l*(.41-g))
-  }
-  // Where there is place, the eye keeps to the middle: nobody wants to see a wall from half a step.
-  const g=room(p)
-  if(g>.3&&g<.95&&p[1]<landAt(p[0],p[2])-.2){
-   const n=[0,1,2].map(k=>{const a=[...p],b=[...p];a[k]+=.12;b[k]-=.12;return room(a)-room(b)})
-   // Never up: over an open pit the middle is the sky.
-   n[1]=min(0,n[1])
-   const l=hypot(...n),q=l>.01&&p.map((c,k)=>c+n[k]/l*speed/steps*.6)
-   if(q&&room(q)>g)p=q
-  }
-  // Whoever is in the earth already may leave it.
-  if(room(p)<.3&&room(p)<=was)break
-  at=p
- }
- X=hx+clamp(at[0],-1890,1890);Z=hz+clamp(at[2],-1590,1590);Y=min(at[1],landAt(at[0],at[2])+90);feetY=Y-1.68
+ // The floor of a hole is flat, so straight down the earth is nearer to its middle than ahead.
+ const near=min(r,T.drop(r)/max(.01,-look[1]))
+ return {r,t,at:along(max(.3,t-near+.3)),first:along(max(.3,t-near+max(.8,r*.9))),mark:along(max(1.1,t))}
 }
 // Levelling. The first touch chooses the plane: a floor, a wall, a slope or a ceiling. Then the spade goes over it
 // with the look, takes what sticks out and fills the hollows. A plane that is almost level, almost upright or
@@ -12554,7 +12602,7 @@ const dot3=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 function evenPlane(){
  const T=VillageTunnel,f=caves?.field
  if(!f)return null
- const eye=[X-hx,Y,Z-hz],d=sight(innerWidth/2,innerHeight*.45),t=T.ray(f,landAt,eye,d,14)
+ const eye=[X-hx,Y,Z-hz],d=lookWay(),t=T.ray(f,landAt,eye,d,90)
  if(t===null)return null
  const p=eye.map((v,i)=>v+d[i]*t),h=.3,g=[0,1,2].map(i=>{const a=[...p],b=[...p];a[i]+=h;b[i]-=h;return T.gap(f,landAt,...a)-T.gap(f,landAt,...b)}),n=hypot(...g)||1
  const near=f.all.filter(s=>s.box&&hypot(s.c[0]-p[0],s.c[1]-p[1],s.c[2]-p[2])<9),round=v=>Math.round(v*180/Math.PI)
@@ -12578,13 +12626,13 @@ function evenPlane(){
   const side=[-1,1].map(k=>dot3(s.c,e[2])+k*s.box[2]).find(v=>abs(v-at)<.25)
   if(side!==undefined){at=side;break}
  }
- return {turn,pitch,e,at:Math.round(at*100)/100}
+ return {turn,pitch,e,at:Math.round(at*100)/100,on:p}
 }
 const evenPoint=(q,a,b,n=0)=>[0,1,2].map(i=>b*q.e[0][i]+a*q.e[1][i]+(q.at+n)*q.e[2][i])
 // The cell of the plane under the look: [along, across]. A cell is half a spade wide.
 function evenCell(q){
- const p=[X-hx,Y,Z-hz],d=sight(innerWidth/2,innerHeight*.45),t=(q.at-dot3(p,q.e[2]))/dot3(d,q.e[2])
- if(!(t>0&&t<16))return null
+ const p=[X-hx,Y,Z-hz],d=lookWay(),t=(q.at-dot3(p,q.e[2]))/dot3(d,q.e[2])
+ if(!(t>0&&t<120))return null
  const at=p.map((v,i)=>v+d[i]*t)
  return [dot3(at,q.e[1]),dot3(at,q.e[0])].map(n=>Math.round(n/(drill.flat/2)))
 }
@@ -12593,7 +12641,7 @@ function evenBoxes(q,a0,b0,a1,b1){
  const R=drill.flat/2,D=clamp(R*.7,.5,1.6),c=n=>Math.round(n*100),up=q.e[1][1]
  let low=a0*R-R,high=a1*R+R
  // The floor stays where it is.
- const floorA=up>.3?((VillageTunnel.footing(caves.field,landAt,X-hx,Y,Z-hz,0,40)??feetY)-q.at*q.e[2][1])/up:-1e9
+ const floorA=up>.3&&Y<landAt(X-hx,Z-hz)?((VillageTunnel.footing(caves.field,landAt,X-hx,Y,Z-hz,0,40)??feetY)-q.at*q.e[2][1])/up:-1e9
  if(low<floorA&&high>floorA+.5)low=floorA
  return [1,-1].map(k=>[0,...evenPoint(q,(low+high)/2,(b0+b1)*R/2,k*D/2).map(c),k*c((b1-b0+2)*R),c(high-low),c(D),q.turn,q.pitch])
 }
@@ -12616,21 +12664,22 @@ function evenStep(w,bores){
 }
 let drilling=null
 function startDrill(){
- if(drilling||!boring()||!strolling)return
+ if(drilling||!delving())return
  if(treeMode.draft)doneTree()
  drilling={start:performance.now(),last:0,lit:0,done:false,stroke:null,told:false}
  drillHold.classList.add('held');requestAnimationFrame(moveDrill)
 }
 function moveDrill(){
  if(!drilling)return
- if(!boring()||!strolling){stopDrill();return}
+ if(!delving()){stopDrill();return}
  requestAnimationFrame(moveDrill)
  const now=performance.now()
  if(now-drilling.last<100)return
  drilling.last=now
- const w=drilling,even=drill.mode==='even',a=even?(w.plane??=evenPlane())&&{r:1,at:[X-hx,feetY+1,Z-hz]}:drillAim()
+ const w=drilling,even=drill.mode==='even',a=even?(w.plane??=evenPlane())&&{r:1,at:w.plane.on}:drillAim()
+ // From far away the button first brings the camera to the place.
+ if(!w.done&&navRange>5&&(drill.fill||even||a?.t>REACH)){delveAnchor();if(navRange>REACH){w.start=now;w.plane=null;comeNear(3);return}}
  if(even&&!a&&!w.told){w.told=true;houseTip('Рівняти можна в тунелі або в ямі.')}
- w.go=!even&&a?.go
  if(!a)return
  if(a.at[1]<landAt(a.at[0],a.at[2])-60)return
  if(!w.done){
@@ -12647,16 +12696,22 @@ function moveDrill(){
  if(even){
   w.seen??=new Set();pieces=evenStep(w,d.bores)
   if(!pieces.length)return
- }else if(!w.bitten&&!drill.fill&&(w.bitten=true)&&(w.bite=biteAt(a))){
-  const box=biteBox(w.bite);d.bores.push(box);pieces=T.parts(box)
  }else{
- // A touch is one layer. Who holds goes on.
- if(w.bite&&now-w.start<350)return
- const jump=w.at&&hypot(...a.at.map((v,i)=>v-w.at[i]))>1.3
- if(!w.stroke||jump||w.stroke.length>1500){w.stroke=[(drill.fill?-1:1)*Math.round(a.r*100)];d.bores.push(w.stroke)}
- w.at=a.at
- pieces=T.drill(w.stroke,a.at)
- if(!pieces.length)return
+  // A touch is one short piece straight along the look. Who holds goes on in the same direction.
+  const tap=!w.stroke
+  if(!tap&&now-w.start<350)return
+  const at=tap&&a.first||a.at
+  // Through the wall into the open: the work is done.
+  if(!tap&&hypot(...at.map((v,i)=>v-w.at[i]))>2.6){stopDrill();return}
+  if(tap||w.stroke.length>1500){w.stroke=[(drill.fill?-1:1)*Math.round(a.r*100)];d.bores.push(w.stroke)}
+  w.at=at;pieces=T.drill(w.stroke,at)
+  // Close to the wall the camera keeps its distance, so the way opens before it.
+  if(a.t!==null){
+   w.far??=min(a.t,2.6)
+   const go=a.back?-.4:!drill.fill&&a.t<REACH*2?min(.5,a.t-max(CLOSE,w.far)):0
+   if(go>.02||go<0){eyeGo(lookWay().map(v=>v*go));navRange=max(.6,a.t-go);holdEye()}
+  }
+  if(!pieces.length)return
  }
  const who=caves?caves.list.findIndex(o=>o.id===d.id):-1
  if(who<0){boresId.delete(d.bores);treeRevision++;syncCaves()}
@@ -12687,7 +12742,7 @@ drillUndo.onclick=()=>ui('treeUndo').onclick()
 // A tunnel as a line: from above, with the earth half transparent. One touch for the entrance, one for the exit.
 // Then its points are carried sideways and down. The line is an ordinary bore, so the spade can go on from it.
 const liner={i:-1,point:-1,start:null,tubes:null,key:''}
-const lining=()=>boring()&&!strolling&&!walk
+const lining=()=>boring()&&!strolling&&!walk&&drill.mode==='line'
 const lineMarks=ui('lineMarks'),lineHint=ui('lineHint')
 const isLine=b=>b?.[0]>0&&b.length>6&&b.length<130
 const lineOf=()=>lining()&&treeMode.draft?.bores?.[liner.i]||null
@@ -12695,10 +12750,11 @@ const linePoint=(b,i)=>[1,2,3].map(k=>b[3*i+k]/100)
 const setLinePoint=(b,i,p)=>p.forEach((v,k)=>{b[3*i+k+1]=Math.round(v*100)})
 function takeLine(){
  if(treeMode.draft)doneTree()
- const foot=strolling
+ const near=delved,foot=strolling||near
+ if(near){delved=false;document.body.classList.remove('delving');}
  treeMode.tool='tunnel';treeMode.group='land';drill.mode='line';liner.start=null;liner.i=liner.point=-1
- const at=foot?riseUp():groundUnder(innerWidth/2,innerHeight*.45)
- if(foot){navRange=75;tilt=1.05;placeEye()}
+ const at=near?[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]:foot?riseUp():groundUnder(innerWidth/2,innerHeight*.45)
+ if(foot){pivotX=hx+at[0];pivotZ=hz+at[1];heightBias=0;navRange=75;tilt=1.05;placeEye()}
  if(selectedSite)clearHouseSelection()
  showPalette(false)
  if(at)slideTo(at,()=>innerHeight*.45,lining,.95)
@@ -12863,7 +12919,7 @@ for(const event of ['pointerup','pointercancel','lostpointercapture'])lineMarks.
 })
 // A round mark shows where the earth will give way.
 function drawDrill(){
- const works=strolling&&treeMode.folded&&(!treeMode.draft||!!drilling)
+ const works=delving()&&treeMode.folded&&(!treeMode.draft||!!drilling)
  if(drillHold.hidden===works)drillHold.hidden=!works
  const back=works&&!drilling&&!!treeMode.undos?.length
  if(drillUndo.hidden===back)drillUndo.hidden=!back
@@ -12883,10 +12939,10 @@ function drawDrill(){
  }
  const a=works&&drillAim(),p=a?.mark&&onScreen(...a.mark),show=!!p
  if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
- ringKey=''
+ ringKey='';drillHold.classList.toggle('far',works&&!a)
  if(!show)return
- const bite=!drilling&&!drill.fill&&biteAt(a),ring=bite?Array.from({length:32},(_,i)=>{const u=cos(i*Math.PI/16)*bite.r,v=sin(i*Math.PI/16)*bite.r;return onScreen(...bite.at.map((c,k)=>c+bite.e[0][k]*u+bite.e[1][k]*v+bite.e[2][k]*.05))}):[]
- const R=a.r*p.s*.82,path=ring.length&&ring.every(Boolean)?'M'+ring.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z':'M'+(p.x-R)+' '+p.y+'a'+R+' '+R+' 0 1 0 '+2*R+' 0a'+R+' '+R+' 0 1 0 '+-2*R+' 0'
+ // The hole as it will be: round the middle of the picture, straight along the look.
+ const R=clamp(a.r*p.s,7,innerWidth*.42),path='M'+(p.x-R)+' '+p.y+'a'+R+' '+R+' 0 1 0 '+2*R+' 0a'+R+' '+R+' 0 1 0 '+-2*R+' 0M'+(p.x-1)+' '+p.y+'h2'
  for(const line of digRing.children)line.setAttribute('d',path)
 }
 
@@ -13085,7 +13141,7 @@ function fitRing(){
  if(at)slideTo(at,()=>aim().y,digs,.6,true)
 }
 function riseUp(){
- const home={x:X,z:Z,bearing,tilt,...below&&{level:feetY}},to=[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]
+ const home={x:X,z:Z,eye:Y,still:true,bearing,tilt,...below&&{level:feetY}},to=[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]
  leaveStreet();treeMode.home=home
  pivotX=hx+to[0];pivotZ=hz+to[1];navRange=32;tilt=STEEP;placeEye()
  return to
@@ -13099,7 +13155,7 @@ function comeDown(home=treeMode?.home){
  bearing=home.bearing;tilt=home.tilt;if(home.level!==undefined)goDown(home.level);levelCamera();prev=''
 }
 function setTool(id){
- if(id==='tunnel'){takeLine();return}
+ if(id==='tunnel'){takeDrill();return}
  // Land and water are two things: what was begun is kept before the other one starts.
  const d=treeMode.draft,entering=!digs()
  if(d&&soilTools[id]&&(d.species==='pond')!==(id==='water'))doneTree()
@@ -13489,7 +13545,7 @@ const torchButton=ui('torchButton')
 let torchManual=null,torchAuto=false
 torchButton.onclick=()=>{torchManual=((torchManual??Number(torchAuto))+1)%3;prev=''}
 function updateTorch(locked){
- const foot=(strolling||walk?.free||walk?.car&&below)&&!(walk?.car&&!below)&&!sled?.riding&&!boats?.riding
+ const foot=(strolling||delving()&&below||walk?.free||walk?.car&&below)&&!(walk?.car&&!below)&&!sled?.riding&&!boats?.riding
  const auto=!!(foot&&(climate.enabled&&climate.weather===1&&sunPosition()[5]<-.075||below&&caveLight(X-hx,Y,Z-hz)<.3))
  if(!foot||auto!==torchAuto)torchManual=null
  torchAuto=auto
@@ -13917,9 +13973,9 @@ function treeFields(){
   }))
   if(tunnel&&(!d||lining())){
    const row=document.createElement('div');row.id='drillModes';row.setAttribute('role','radiogroup')
-   for(const [mode,name] of [['line','Лінія'],['bore','Копати'],['even','Рівняти'],['fill','Засипати']]){
+   for(const [mode,name] of [['bore','Копати'],['even','Рівняти'],['fill','Засипати'],['line','Лінія']]){
     const b=document.createElement('button');b.type='button';b.dataset.drill=mode;b.setAttribute('role','radio');b.textContent=name
-    b.onclick=()=>{if(mode==='line'){takeLine();return}if(lining()){takeDrill();drill.mode=mode;return}drill.mode=mode;treeFields();ui('drillModes').querySelector('[data-drill='+mode+']').focus({preventScroll:true})}
+    b.onclick=()=>{if(mode==='line'){takeLine();return}if(lining()){drill.mode=mode;takeDrill();return}drill.mode=mode;treeFields();ui('drillModes').querySelector('[data-drill='+mode+']').focus({preventScroll:true})}
     row.append(b)
    }
    box.prepend(row)
@@ -13993,7 +14049,7 @@ function selectTree(o,fresh=false){
  // The original leaves its list while its copy is under edit.
  if(!fresh&&!treeEdits.has(o.id)){treeEdits.set(o.id,{...treeMode.draft});treeMode.borrowed=o.id;treesChanged()}
  else{treeMode.borrowed=null;redrawDraft()}
- if(o.species==='tunnel'&&!fresh&&!strolling)lineChoose()
+ if(o.species==='tunnel'&&!fresh&&!strolling&&!drilling)lineChoose()
  if(fresh&&groupOf(o.species)!=='land')revealDraft()
 }
 // The panel must not cover what is being changed: slide the land under the camera.
@@ -14022,7 +14078,7 @@ function slideTo(to,y,wanted,steep=.6,fit=false){
   // A brush is chosen by eye: come close enough to see it.
   const f=fit&&g?ringFit(g):1,zoom=f<.97&&navRange>16||f>1.03&&navRange<1800
   if(zoom){
-   const was=navRange,k=(navRange=clamp(navRange*clamp(f,.88,1.14),16,1800))/was
+   const was=navRange,k=(navRange=clamp(navRange*clamp(f,.88,1.14),nearest(),1800))/was
    pivotX=hx+g[0]+(pivotX-hx-g[0])*k;pivotZ=hz+g[1]+(pivotZ-hz-g[1])*k;placeEye()
   }
   if(tilt<steep||!g){tilt+=max(.03,(steep+.02-tilt)*.3);if(tilt>1.3){revealing++;slideAt=null}placeEye();if(!g)return}
@@ -14170,6 +14226,7 @@ function closeTrees(){
  if(!treeMode)return
  if(treeMode.draft)doneTree()
  if(selectedSite)clearHouseSelection()
+ delveHome()
  const home=treeMode.home
  treeMode=null;document.body.classList.remove('trees')
  treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;redrawDraft();comeDown(home);showMode()
@@ -14834,7 +14891,7 @@ function compassLabel(degrees){
 let lastHeading=-1,lastLevel=null
 // Under the ground there is no horizon, so a level shows it: light is up, brown is down. A touch looks straight ahead.
 function showLevel(front){
- const on=strolling&&below,button=ui('level')
+ const on=(strolling||delving())&&below,button=ui('level')
  if(button.hidden===on)button.hidden=!on
  if(!on)return
  const pitch=Math.round(Math.asin(clamp(front[1],-1,1))*180/Math.PI)
@@ -14843,7 +14900,7 @@ function showLevel(front){
  ui('levelLine').setAttribute('transform','translate(0 '+clamp(pitch*.33,-17,17).toFixed(1)+')')
  button.setAttribute('aria-label','Рівень. Погляд '+(pitch>2?'вгору '+pitch+'°':pitch<-2?'вниз '+-pitch+'°':'рівно')+'. Торкніться, щоб дивитися рівно')
 }
-ui('level').onclick=()=>{tilt=0;levelCamera();prev=''}
+ui('level').onclick=()=>{tilt=0;if(delving())holdEye();levelCamera();prev=''}
 function showHeading(front,right){
  showLevel(front)
  // The same east/north basis as the projected satellite tiles. At nadir use screen right.
