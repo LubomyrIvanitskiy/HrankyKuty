@@ -12811,7 +12811,8 @@ function takeDrill(){
  liner.start=null;treeMode.tool='tunnel';treeMode.group='land'
  // Who has just been lifted from the feet to the tools of the land goes back to where they looked from.
  const h=treeMode.home
- if(!strolling&&!delved&&h?.still){
+ // From a tunnel it is always back into it, unless the camera has gone far away meanwhile.
+ if(!strolling&&!delved&&h&&(h.still||h.level!==undefined&&hypot(pivotX-h.x,pivotZ-h.z)<60)){
   X=h.x;Z=h.z;Y=h.eye;bearing=h.bearing;tilt=h.tilt
   delved=true;document.body.classList.add('delving');delveAnchor()
  }
@@ -14534,7 +14535,8 @@ for(const b of ui('treeGroups').children)b.onclick=()=>{
  if(treeMode.draft)cancelTree()
  treeMode.group=b.dataset.group
  // The ground tools share one brush, so the first of them is ready at once.
- if(b.dataset.group==='land')setTool(brushTool)
+ // The other tools work from above. Who stands in a tunnel stays there and digs on.
+ if(b.dataset.group==='land')setTool(strolling&&below&&!swim?'tunnel':brushTool)
  else{if(soilTools[treeMode.tool])treeMode.tool=null;showPalette(true)}
 }
 for(const [field,key] of [['treeFrom','from'],['treeTo','to']])ui(field).onchange=()=>{
