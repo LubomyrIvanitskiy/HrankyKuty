@@ -111,3 +111,79 @@ bank.surface(shore,[0,0,1],[1,1,1])
 assert(shore.length>0)
 for(let i=1;i<shore.length;i+=7)assert(shore[i]<=1.00001)
 console.log('Camera transfer, slope drainage and bank clipping OK')
+// Exercise the actual Kuty stream, shore polygons and terrain, including
+// the buried channel and the same lake-bed meshes as the village renderer.
+require('../docs/map/soil.js')
+const readMap=name=>require('node:fs').readFileSync(__dirname+'/../docs/map/'+name)
+const inflate=require('node:zlib').inflateSync
+const [,lakes,,tributaries]=JSON.parse(inflate(readMap('village-core.bin')).subarray(1643831,2017010))
+const channel=tributaries[1],cuts=new Int8Array(inflate(readMap('terrain-land.bin').subarray(0,82763)))
+const ponds=[3,4,7].map(i=>lakes[i]),beds=ponds.map(([a])=>VillageWater.bed(a,.45,2.7))
+function shoreLevel(x,z){
+ for(const [ring,,y] of ponds){
+  let inside=false
+  for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const [u,v]=ring[i],[b,c]=ring[j]
+   if((v>z)!=(c>z)&&x<(b-u)*(z-v)/(c-v)+u)inside=!inside
+  }
+  if(inside)return y
+ }
+ return null
+}
+function terrain(x,z){
+ const a=(x+2048)/4,b=(z+1776)/4,i=Math.floor(a),j=Math.floor(b),u=a-i,v=b-j,k=i+j*1025
+ return ((h[k]*(1-u)+h[k+1]*u)*(1-v)+(h[k+1025]*(1-u)+h[k+1026]*u)*v)/10+
+ LocalRelief.offset(x,z,true)+cuts[(z+1450)*2400+x+1200]/30+beds.reduce((s,o)=>s+VillageSoil.lift(o,x,z),0)
+}
+const site=new Catchment(844,-466,193)
+site.sample(terrain,shoreLevel)
+const [[x,z],[u,v]]=KutyReach.outlet(channel)
+const barrier={kind:'dam',x,z,u,v,value:3}
+site.rebuild([{...barrier,x:x+90,u:u+90}])
+assert.equal(new KutyReach(site,channel).cut,-1)
+site.rebuild([barrier])
+const tank={},reach=site.reach=new KutyReach(site,channel,tank)
+assert.equal(reach.barrier,barrier)
+const startArea=reach.area
+let prior=reach.stage
+for(let m=0;m<60;m++){
+ site.step(12,0,0)
+ assert(reach.stage>=prior&&reach.stage-prior<.02)
+ prior=reach.stage
+}
+console.log('Kuty +60 minutes',reach.stage-272,reach.flow,startArea,reach.area)
+assert(reach.stage>272.1&&reach.area>startArea)
+assert(reach.rows[40][2]<channel[40][2]-.25&&reach.rows[40][3]<.8)
+assert(reach.rows[9][2]>channel[9][2])
+for(let i=0;i<420;i++)reach.step(0)
+console.log('Kuty spill',reach.stage,reach.flow)
+assert(reach.flow>.2&&reach.stage>reach.reachLimit)
+site.rebuild([])
+const removed=new KutyReach(site,channel,tank)
+assert.equal(removed.cut,-1)
+for(let i=0;i<60;i++)removed.step(0)
+assert(removed.stage<reach.stage&&removed.flow>.45)
+console.log('Release OK',removed.stage,removed.flow)
+// Drive the editor shortcut at the real outlet, then remove the exact same object.
+let tip='',placed=[]
+const dry={enabled:true,season:1,weather:0}
+WaterLab.mount({year:()=>2018,climate:dry,here:()=>[815,-476],stream:()=>channel,
+ terrain:o=>placed=o,key:()=>0,walking:()=>false,tip:t=>tip=t,refresh(){},
+ ground:terrain,water:shoreLevel,flow(){},invalidate(){},connect(){},apply(){}})
+function built(){
+ const old=WaterLab.grid
+ for(let i=0;i<200&&old===WaterLab.grid;i++)advance(1)
+ assert(WaterLab.grid?.reach&&WaterLab.grid!==old)
+}
+built();advance(6)
+assert.equal(elements.outletDam.hidden,false)
+document.getElementById('damHeight').value='3'
+elements.outletDam.onclick();built()
+assert.match(tip,/Витік перекрито/)
+assert.equal(placed.length,1)
+advance(40)
+assert(WaterLab.grid.reach.stage>272.05)
+elements.outletDam.onclick();built()
+assert.equal(placed.length,0)
+assert.equal(WaterLab.grid.reach.cut,-1)
+console.log('Outlet shortcut OK')

@@ -63,7 +63,10 @@ globalThis.Catchment=class Catchment{
   }
  }
  // Blend runoff into the original lake at the edge of the moving simulation.
- height(i){return this.initial[i]+(this.depth[i]-this.initial[i])*this.weight[i]}
+ height(i){
+  const d=this.initial[i]+(this.depth[i]-this.initial[i])*this.weight[i]
+  return this.reach?Math.max(d,this.reach.pool[i]-this.bed[i]):d
+ }
  margin(i){
   const d=this.height(i)
   return d-(this.initial[i]>0?.002:.018)
@@ -116,6 +119,9 @@ globalThis.Catchment=class Catchment{
  frozen(x,z){return this.ice>=.08&&!this.holes.some(h=>h.until>this.elapsed&&Math.hypot(x-h.x,z-h.z)<1.7)}
  step(temp,mm,weather){
   const {n,s,depth:d,bed:b,snow,speed}=this,area=s*s
+  if(this.reach)for(const k of this.reach.seeds){
+   d[k]=Math.max(0,d[k]-this.initial[k]);b[k]+=this.initial[k]
+  }
   const rain=weather===3?mm/60000:0,flurry=weather===4?mm/60000:0
   const thaw=Math.max(temp,0)*.000006,evap=Math.max(0,temp-4)*.00000085
   this.elapsed++
@@ -164,6 +170,11 @@ globalThis.Catchment=class Catchment{
     const q=d[i]*.32;d[i]-=q;this.out+=q*area
    }
   }
+  if(this.reach){
+   for(const k of this.reach.seeds)b[k]-=this.initial[k]
+   for(const k of this.reach.seeds)d[k]+=this.initial[k]
+   this.reach.step(weather===3?mm:0)
+  }
   for(const [k,sill,to] of this.drains){
    const q=Math.min(d[k],Math.max(0,b[k]+d[k]-Math.max(sill,to>=0?b[to]+d[to]:-Infinity))*.35)
    d[k]-=q;if(to>=0)d[to]+=q;else this.out+=q*area
@@ -176,5 +187,145 @@ globalThis.Catchment=class Catchment{
   }
   const a=this.s**2
   return {area:wet*a,volume:volume*a,max,snow:snow*a}
+ }
+}
+
+// The lower Kuty ponds and their common outlet. Minute-scale storage routing,
+// not surveyed discharge. The upstream catchment supplies 0.45 m³/s in dry weather.
+globalThis.KutyReach=class KutyReach{
+ static outlet(line){
+  const [x,z]=line[16],[a,b]=line[17],k=10/Math.hypot(x-a,z-b)
+  return [[x+(b-z)*k,z-(a-x)*k],[x-(b-z)*k,z+(a-x)*k]]
+ }
+ constructor(g,line,state={}){
+  this.g=g;this.line=line;this.state=state
+  this.volume=state.volume||0;this.flow=state.flow??.45
+  this.base=272;this.cut=-1;this.crest=0
+  this.pool=new Float32Array(g.depth.length)
+  this.seeds=[];this.channel=new Int16Array(g.depth.length).fill(-1)
+  this.delay=new Float32Array(96).fill(this.flow);this.clock=0
+  for(let i=0;i<g.initial.length;i++){
+   if(!g.initial[i])continue
+   const [x,z]=g.point(i),h=g.base[i]+g.initial[i]
+   if(x>780&&x<940&&z> -565&&z< -390&&Math.abs(h-272)<.25)this.seeds.push(i)
+  }
+  // The mapped head of the brook is separated from the pond by a narrow bank.
+  // Treat the connection as an outlet through that bank.
+  for(let j=0;j<line.length;j++){
+   const [x,z,h]=line[j],k=g.index(x,z)
+   if(k<0)continue
+   this.channel[k]=j
+   if(j>65)continue
+   const [u,v]=line[j+1],dx=u-x,dz=v-z
+   for(const o of g.objects){
+    if(o.kind!=='dam')continue
+    const a=o.u-o.x,b=o.v-o.z,det=dx*b-dz*a
+    if(Math.abs(det)<1e-6)continue
+    const s=((o.x-x)*b-(o.z-z)*a)/det,t=((o.x-x)*dz-(o.z-z)*dx)/det
+    if(s<0||s>1||t<0||t>1)continue
+    const span=Math.min(t,1-t)*Math.abs(det)/Math.hypot(dx,dz)
+    if(span<1.1)continue
+    const crest=h-.65+o.value
+    if(crest>this.crest){this.crest=crest;this.cut=j+s;this.barrier=o;this.span=span}
+   }
+  }
+  this.stage=this.base;this.area=Math.max(4,this.seeds.length*4)
+  this.reachLimit=this.cut<0?this.base:Math.max(this.base,this.crest)
+  this.survey()
+  this.mark()
+  this.profile()
+ }
+ // Bucketed priority flood, in centimetres. Each cell opens at its lowest
+ // accessible saddle. Integrate the inundated area to get monotone storage.
+ survey(){
+  const {g,channel}=this,n=g.n,bins=Array.from({length:1801},()=>[])
+  const seen=new Uint8Array(g.depth.length),order=this.order=[],cost=this.cost=[]
+  const enqueue=(i,level)=>{
+   if(seen[i]||!g.weight[i])return
+   seen[i]=1
+   const h=Math.max(level,Math.ceil((g.bed[i]-this.base)*100))
+   if(h>=bins.length)return
+   if(channel[i]>=0&&channel[i]>this.cut+2){
+    if(this.cut>=0)this.reachLimit=Math.min(this.reachLimit,this.base+h/100)
+    return
+   }
+   bins[h].push(i)
+  }
+  for(const i of this.seeds)enqueue(i,0)
+  for(let j=0;j<this.cut;j++)enqueue(g.index(...this.line[j]),0)
+  let vol=0,last=0
+  for(let h=0;h<bins.length;h++){
+   const bin=bins[h]
+   if(!bin.length)continue
+   vol+=order.length*g.s*g.s*(h-last)/100;last=h
+   for(let j=0;j<bin.length;j++){
+    const i=bin[j]
+    order.push(i);cost.push(vol)
+    enqueue(i-1,h);enqueue(i+1,h);enqueue(i-n,h);enqueue(i+n,h)
+   }
+  }
+  this.levels=new Float32Array(g.depth.length)
+  for(let h=0;h<bins.length;h++)for(const i of bins[h])this.levels[i]=this.base+h/100
+ }
+ mark(){
+  const {order,cost,volume,g,pool}=this
+  let n=0
+  while(n<order.length&&cost[n]<=volume)n++
+  this.area=Math.max(4,n*g.s*g.s)
+  this.stage=n?this.levels[order[n-1]]+(volume-cost[n-1])/this.area:this.base
+  pool.fill(0)
+  if(this.cut<0&&volume===0)return
+  for(let j=0;j<n;j++)pool[order[j]]=this.stage
+ }
+ step(rain){
+  const {g}=this
+  let runoff=0
+  for(const k of this.seeds){
+   runoff+=Math.max(0,g.depth[k]-g.initial[k])*4;g.depth[k]=g.initial[k]
+  }
+  // A calibrated catchment would require measurements; rain here represents
+  // additional upstream runoff from outside this grid only.
+  const supply=.45+rain*.006+runoff/60
+  const limit=Math.max(0,this.reachLimit-this.base)
+  const over=Math.max(0,this.stage-this.base-limit)
+  const discharge=Math.min(supply+this.volume/60,(limit===0?.45:0)+3.4*over**1.5)
+  this.volume=Math.max(0,this.volume+60*(supply-discharge))
+  this.flow+=(discharge-this.flow)*.15
+  this.mark()
+  this.delay[++this.clock%96]=this.flow
+  this.profile()
+  Object.assign(this.state,{volume:this.volume,flow:this.flow})
+ }
+ profile(){
+  this.rows=this.line.map(([x,z,h],i)=>{
+   const up=i<this.cut
+   const delay=Math.max(0,Math.floor((i-Math.max(0,this.cut))/5))
+   const scale=Math.min(1.45,Math.max(.035,this.delay[(this.clock+96-delay)%96]/.45)**.45)
+   const y=up?Math.max(h,this.stage):h+.52*(scale-1)
+   return [x,z,y,up?1.16:1.16*Math.sqrt(scale)]
+  })
+ }
+ level(x,z){
+  if(x<124||x>849||z< -507||z> -304)return null
+  let nearest=Infinity,h=null
+  for(let i=1;i<this.rows.length;i++){
+   const [a,b,c,w]=this.rows[i-1],[u,v,y,r]=this.rows[i]
+   if(Math.abs(a-x)>6||Math.abs(b-z)>6)continue
+   const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
+   const d=Math.hypot(x-a-dx*t,z-b-dz*t)
+   if(d<nearest&&d<=w+t*(r-w)){nearest=d;h=c+t*(y-c)}
+  }
+  return h
+ }
+ draw(out){
+  let last
+  for(let i=0;i<this.rows.length;i++){
+   const [x,z,h,w]=this.rows[i],a=this.rows[Math.max(0,i-1)],b=this.rows[Math.min(this.rows.length-1,i+1)]
+   const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1
+   const cold=this.g.frozen(x,z)
+   const row=[-w,w].map(r=>[x+r*dz/len,h+(cold?.055:0),z-r*dx/len,.09,.29,.31,cold?3.4:3.25])
+   if(last)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])out.push(...p)
+   last=row
+  }
  }
 }

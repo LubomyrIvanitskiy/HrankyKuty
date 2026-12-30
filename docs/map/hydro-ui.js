@@ -1,6 +1,7 @@
 // One live catchment follows the view. Earthworks belong to their historical year.
 ;(()=>{
  const $=id=>document.getElementById(id),key='hk.water.4'
+ let remote=null
  let api,grid,year,cfg,db,first,monitor,job,center,time=-Infinity,climate,settle=0,steps=0,paint=0
  try{db=JSON.parse(localStorage.getItem(key))}catch{}
  if(!db){
@@ -54,13 +55,19 @@
   while(tiles.size>384)tiles.delete(tiles.keys().next().value)
  }
  function changeYear(y){
-  tiles.clear()
+  remote=null;tiles.clear()
   if(cfg)save()
   year=y;first=null;grid=job=center=null
   cfg=db.years[y]??={rate:30,ice:0,holes:[],elapsed:0}
   weather(climate);api.terrain(active());monitor=api.key();api.invalidate()
  }
+ function byPonds(p){
+  return api.stream?.()&&Math.hypot(p[0]-844,p[1]+466)<145
+ }
  function start(p){
+  if(byPonds(p)){
+   center=[844,-466];job={g:new Catchment(...center,193),k:0,stream:api.stream()};return
+  }
   const x=Math.round(p[0]/2)*2,z=Math.round(p[1]/2)*2
   center=[x,z];job={g:new Catchment(x,z),k:0}
  }
@@ -76,6 +83,13 @@
   const prev=grid||cfg
   g.elapsed=prev.elapsed;g.holes=prev.holes;g.ice=prev.ice
   if(grid)transfer(grid,g)
+  if(job.stream)g.reach=new KutyReach(g,job.stream,cfg.reservoir??={})
+  if(job.check&&g.reach){
+   const q=g.reach
+   api.tip(q.barrier===job.check?q.crest>q.base?'Витік перекрито · вода прибуває':'Гребля нижча за рівень ставу':'Насип додано · витік не перекрито')
+  }
+  if(grid?.reach&&!g.reach)remote=grid.reach
+  if(g.reach)remote=null
   grid=g;job=null;api.connect(g);api.invalidate();settle=60
  }
  function place(kind,p,value){
@@ -100,15 +114,23 @@
    db.objects.push(o)
   }
   first=null;api.terrain(active());save();monitor=api.key();start(p)
+  if(kind==='dam'&&job.stream)job.check=db.objects.at(-1)
   return (kind==='eraseFlow'?'Прибрано':'Додано')+' · '+year+' р.'
  }
  function tick(now){
   if(document.hidden)return
   if(year!==api.year())changeYear(api.year())
   if(now-time>=240){
+   const cut=grid?.reach
+   const btn=$('outletDam')
+   btn.hidden=!cut
+   if(cut){
+    btn.textContent=cut.barrier?'Прибрати греблю на витоку':'Поставити греблю на витоку'
+    $('outletLevel').textContent='Став +'+Math.round((cut.stage-cut.base)*100)+' см · стік '+Math.round(cut.flow*1000)+' л/с'
+   }else $('outletLevel').textContent=''
    time=now
    const p=api.here()
-   if(!center||monitor!==api.key()||(!job&&Math.hypot(center[0]-p[0],center[1]-p[1])>70)){
+   if(!center||monitor!==api.key()||(!job&&(byPonds(p)?!grid?.reach:grid?.reach||Math.hypot(center[0]-p[0],center[1]-p[1])>70))){
     monitor=api.key();start(p)
    }
    $('hydroLab').hidden=!(grid&&grid.weight[grid.index(...p)]>0&&api.walking())
@@ -117,9 +139,14 @@
   if(job){build();return}
   if(!grid||!steps)return
   const t=climate.enabled?cfg.temp:12,w=climate.enabled?climate.weather:0
-  if(!(settle>0||grid.sources.length||grid.holes.length||w>=3&&cfg.rate||t<0&&grid.ice<.6||t>0&&grid.ice>0))return
+  const reach=grid.reach||remote
+  const flowing=reach&&(reach.cut>=0||reach.volume>.05||Math.abs(reach.flow-.45)>.001)
+  if(!(flowing||settle>0||grid.sources.length||grid.holes.length||w>=3&&cfg.rate||t<0&&grid.ice<.6||t>0&&grid.ice>0))return
   const before=grid.ice
-  grid.step(t,cfg.rate,w)
+  if(grid.reach&&settle<=0&&!grid.sources.length&&!grid.holes.length&&w<3&&t>=0&&!grid.ice){
+   grid.elapsed++;grid.reach.step(0)
+  }else grid.step(t,cfg.rate,w)
+  if(remote){remote.g.ice=grid.ice;remote.g.holes=grid.holes;remote.g.elapsed=grid.elapsed;remote.step(w===3?cfg.rate:0)}
   if(w>=3&&cfg.rate||grid.sources.length)settle=120
   else settle--
   const phase=(before>=.08)!==(grid.ice>=.08)
@@ -138,6 +165,20 @@
    }
    $(id).onchange=()=>{clearTimeout(preview);climate.enabled=true;api.apply()}
   }
+  $('outletDam').onclick=()=>{
+   const q=grid?.reach
+   if(job||!q)return
+   const [a,b]=KutyReach.outlet(q.line)
+   first=null
+   if(q.barrier){
+    const o=q.barrier
+    api.tip(place('eraseFlow',[(o.x+o.u)/2,(o.z+o.v)/2],0))
+   }else{
+    first=a
+    api.tip(place('dam',b,+$('damHeight').value))
+   }
+   api.refresh()
+  }
   $('hydroLab').onclick=()=>{
    if(!grid||!api.walking())return
    const [x,z]=api.here()
@@ -147,5 +188,5 @@
   window.addEventListener('pagehide',save)
  }
  globalThis.WaterLab={mount,tick,weather,place,cancel(){first=null},get first(){return first},
-  get active(){return !!api},get grid(){return grid},get rate(){return cfg?.rate??30}}
+  get active(){return !!api},get grid(){return grid},get stream(){return grid?.reach||remote},get rate(){return cfg?.rate??30}}
 })()

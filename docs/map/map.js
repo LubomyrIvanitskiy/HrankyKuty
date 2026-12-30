@@ -775,7 +775,7 @@ precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 // How much of the daylight reaches this place under the ground.
-uniform vec4 hydro;uniform float underLight;uniform vec4 dive;float cave=1.;
+uniform float kutyFlow;uniform vec4 hydro;uniform float underLight;uniform vec4 dive;float cave=1.;
 uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
 float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
@@ -1102,6 +1102,7 @@ if(finishKind<-.9){
     gl_FragColor=vec4(frost+.042*seam,1.);return;
    }
    if(color.a<3.12&&hydro.z>0.){
+    if(color.a>3.06&&kutyFlow>.5)discard;
     vec2 loc=p-hydro.xy+1.;
     if(length(loc-vec2(hydro.z*.5))<hydro.z*.5-24.)discard;
     if(hydro.w>=.08){
@@ -2073,7 +2074,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['hydro','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['kutyFlow','hydro','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -2249,7 +2250,9 @@ function hydroLift(x,z){
  return fill-cut
 }
 function hydroLevel(x,z){
+ const stream=WaterLab.stream?.level(x,z)
  const v=WaterLab.grid?.level(x,z)
+ if(stream!=null&&stream>landAt(x,z))return max(stream,v??-Infinity)
  return v===undefined?pondAt(x,z)??lakeOver(x,z):v
 }
 function iceFloor(x,z){
@@ -2293,6 +2296,7 @@ function hydroPaint(){
   const aqua=[.09,.29,.31],ice=[.64,.84,.9]
   const sheet=(x,z,y,s,t,c,id)=>quad([x,y,z],[x+s,y,z],[x+s,y,z+t],[x,y,z+t],c,id)
   l.surface(v,aqua,ice)
+  WaterLab.stream?.draw(v)
   for(const o of hydraulicCaves)for(const [x,z] of o.tops)sheet(x-.25,z-.25,o.level-.01,.5,.5,aqua,3.25)
   for(const o of l.objects){
    const {x,z}=o,h=landAt(x,z)
@@ -2332,12 +2336,14 @@ function hydroPaint(){
 }
 function mountHydrology(){
  WaterLab.mount({
+  tip:houseTip,refresh(){if(treeMode)treeFields();ringKey=prev=''},
   climate,apply:applyClimate,preview:precipitation,year:()=>dates[slot()]||2026,
   walking:()=>strolling&&!treeMode&&skyPanel.hidden&&!swim&&!seat&&!air&&abs(feetY-iceFloor(X-hx,Z-hz))<.4,
   here:()=>strolling?[X-hx,Z-hz]:cardLens&&groundUnder(innerWidth/2,view.clientHeight*.5)||[pivotX-hx,pivotZ-hz],
   dive(){const x=X-hx,z=Z-hz,h=hydroLevel(x,z);if(h==null||h-landAt(x,z)<DEEP){houseTip('Тут мілко для пірнання');return}
    feetY=h-1.3;Y=h-.43;air=null;deepHere();prev=''},
-  key:()=>[soilRevision,caveCut,pondCount,!!riverBed,!!countryside].join('/'),
+  stream:()=>!shownYear()&&!scan3.enabled&&lakeBeds&&riverBed&&countryside?.[3]?.[1],
+  key:()=>[soilRevision,caveCut,pondCount,!!lakeBeds,!!riverBed,!!countryside].join('/'),
   terrain(rows){
    const old=hydraulicWorks
    hydraulicWorks=rows.filter(o=>o.kind==='cut'||o.kind==='dam').map(o=>{
@@ -6109,7 +6115,8 @@ function* villageSteps(only=-1,source=false){
     }
    }
    if(last)for(let k=0;k<3;k++)for(const p of [last[k],last[k+1],row[k],row[k],last[k+1],row[k+1]]){
-    if(k===1)wet(p,p[2])
+    if(k===1&&stream===countryside[3]?.[1])v.push(p[0],elevation(p[2]),p[1],.09,.29,.31,3.09)
+    else if(k===1)wet(p,p[2])
     else{
      const outer=p===row[0]||p===row[3]||p===last[0]||p===last[3]
      const y=outer?max(elevation(p[2])+.08,ground(p)+.032):elevation(p[2])-.07
@@ -12518,6 +12525,7 @@ function loop(now){
  fx.setFloat4('moonInfo',.024*.00257/moon.distance,transmission,moonlight*(.14+.86*transmission),0)
  fx.setFloat3('solarDir',east,up,north)
  const basinGrid=WaterLab.grid
+ fx.setFloat('kutyFlow',WaterLab.stream?1:0)
  fx.setFloat4('hydro',basinGrid?.x??0,basinGrid?.z??0,basinGrid?basinGrid.n*basinGrid.s:0,basinGrid?.ice??0)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
@@ -12751,6 +12759,7 @@ const localViews={...{"#haiova-915":[48.28,-42.45,0.5348,13.01,-0.34],"#haiova-2
  '#shkilna-descent':[-132.8,-138.4,0.6969,1.82,-.065],
  '#third-yard':[70,-55.4,2.19,2.05,-.09],
  '#dam':[-660,1462,-1.06,14,-.54],
+ '#kuty-outlet':[815,-476,0,90,-1.1],
  '#pond-bank':[815,-426,2.35,16,-.68],
  '#two-houses':[418,-191,0,29,-1.22],
  '#orchard':[459,-146,3.14159,3.5,-.19],
@@ -12821,7 +12830,7 @@ if(includeRozdil){
 function houseView(){
  const key=window.location.hash
  // Recognize registered detail views at startup and on hash changes.
- return (key.startsWith('#nr-')||key==='#novyi-rozdil'||key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
+ return (key==='#kuty-outlet'||key.startsWith('#nr-')||key==='#novyi-rozdil'||key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
 }
 function localView(){return houseView()||localViews[location.hash]}
 let brickView=false,serial=0
@@ -12865,7 +12874,9 @@ async function start(){
   const idx=walk.line.findIndex(p=>p[0]===-710.5)
   walk.at=idx>=0?walk.marks[idx]-28:0;walkStep(0)
  }else if(browse){
-  if(location.hash==='#past-layers'&&viewStart){
+  if(window.location.hash==='#kuty-outlet'){
+   bearing=0;tilt=1.15;pivotX=hx+815;pivotZ=hz-476;navRange=88;placeEye()
+  }else if(location.hash==='#past-layers'&&viewStart){
    bearing=0;tilt=1.07;pivotX=hx+viewStart[0];pivotZ=hz+viewStart[1];navRange=viewStart[3];placeEye()
   }else if(location.hash==='#past-well'&&viewStart){
    bearing=0;tilt=.88;pivotX=hx-296;pivotZ=hz-302;navRange=6.7;placeEye()
@@ -15135,6 +15146,7 @@ function panelParts(){
  const works=digs()
  ui('digHold').hidden=!works
  ui('flowControls').hidden=!works||!['spring','dam'].includes(brushTool)
+ ui('outletActions').hidden=brushTool!=='dam'
  ui('springSize').hidden=brushTool!=='spring';ui('damSize').hidden=brushTool!=='dam'
  if(works)ui('digHold').lastChild.textContent={spring:'Додати джерело',dam:WaterLab.first?'Завершити греблю':'Почати греблю',mill:'Поставити млин',eraseFlow:'Прибрати під кільцем',dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:'Налити'}[brushTool]
  const plot=plotting(),plotIn=plot&&d
