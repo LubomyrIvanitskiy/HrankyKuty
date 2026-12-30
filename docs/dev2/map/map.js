@@ -205,7 +205,7 @@ function linkWorld(mark){
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
 let caves=null,caveCut=0,cavesKey='',below=false
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,storm=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
 const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','hay','soil','pond','plot'])
 // The surveyed sheet that shows this year. World knows its window.
@@ -1092,6 +1092,8 @@ if(finishKind<-.9){
    gl_FragColor=vec4(tint*(1.+closeMetal*(.14*panel+.12*grainVal-.43*seam)),1.);return;
   }
   if(objects>1.5&&color.a>2.5){
+   // In a flood the pond that lies under the risen water is not seen.
+   if(dive.w>1.5&&color.r<1.5&&ray.y<dive.x-.02&&length(ray)<200.)discard;
    vec2 p=ray.xz+district.xy;
    vec2 wave=texture2D(grain,p/vec2(18.,9.)+clockTime*vec2(.004,.012)).ab-.5;
    wave+=.44*(texture2D(grain,p.yx/vec2(9.,24.)-clockTime*.006).ab-.5);
@@ -1101,7 +1103,7 @@ if(finishKind<-.9){
    vec2 uv=(p+ref.xz*clamp(5./max(.15,ref.y),2.,28.)+wave*.9)/3072.+vec2(.5,.4150390625);
    float trees=clamp(texture2D(ecoMap,uv).g*4.05,0.,1.);
    vec3 reflection=mix(skyRadiance(ref),vec3(.12,.23,.12),trees*(1.-smoothstep(.17,.65,ref.y)));
-   vec3 water=mix(vec3(.09,.243,.214),reflection,.14+f*.62);
+   vec3 water=mix(color.r>1.5?vec3(.37,.325,.235):vec3(.09,.243,.214),reflection,.14+f*.62);
    float shine=pow(max(0.,dot(ref,normalize(lightDir))),160.);
    gl_FragColor=vec4(water+shine*vec3(.73,.69,.58),1.);return;
   }
@@ -1530,7 +1532,7 @@ if(finishKind<-.9){
  gl_FragColor=vec4(sky>.5?col:drapeScan(col),1.);
  }
 // x = season (-1 disables the effect), y = weather, z = daylight, w = golden hour.
-uniform vec4 atmosphere,lunar,moonInfo;
+uniform vec4 atmosphere,lunar,moonInfo;uniform float gale;
 uniform vec3 front;
 uniform vec2 lens;
 // The sky ray is on the unit focal plane. Rotate its screen-space offset
@@ -1867,6 +1869,7 @@ void paint(){
  vec3 horizon=mix(vec3(.105,.155,.262),vec3(.815,.884,.91),day);
  horizon=mix(horizon,vec3(1.,.555,.298),glow);
  horizon=mix(horizon,vec3(.68,.745,.79)*(.23+.77*day),overcast*.86);
+ horizon*=1.-.24*max(0.,gale)*(weather==3.?1.:.4);
  float dark=cloudNight();
  vec3 c=gl_FragColor.rgb;
  if(sky>.5){
@@ -1882,7 +1885,7 @@ void paint(){
    float cloud=texture2D(grain,uv).g*.67+texture2D(grain,uv*2.7).r*.33;
    // Atmospheric haze erases contrast before the cloud layer meets the land.
    cloud=mix(.5,cloud,smoothstep(.025,.195,d.y));
-   c=mix(c,horizon*(.64+.44*cloud),weather==2.?1.:.92);
+   c=mix(c,horizon*(.64+.44*cloud)*(weather==3.?1.-.38*max(0.,gale):1.),weather==2.?1.:.92);
   }
   c=mix(horizon,c,smoothstep(-.01,.145,d.y));
   // Project a sphere into the sky. The illuminated limb faces the Sun, including
@@ -1988,6 +1991,7 @@ void paint(){
    c=mix(c,vec3(1.,.68,.31),lit*(1.-day)*.94);
   }
   float density=weather==2.?.0065:weather==3.?.0019:weather==4.?.0027:.00024*overcast;
+  density*=gale<0.?1.+.6*gale:1.+gale*(weather==3.?1.1:2.6);
   density+=warm*.0013;
   float fog=1.-exp(-dist*density);
   c=mix(c,horizon*(1.-.84*dark),min(.94,fog));
@@ -2057,7 +2061,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['gale','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -3307,7 +3311,9 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
 }
 // Time of day is independent of the historical year on the timeline.
 const compactGPU=matchMedia('(pointer:coarse)').matches
-const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weather:0}
+const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weather:0,power:40,heat:22}
+// The usual warmth of a season. Under zero the rain is snow.
+const seasonHeat=[9,22,8,-6],warmthOf=()=>clamp(climate.heat,-25,38)
 const climate={...skyDefaults}
 // A new key: the atmosphere starts switched on, whatever an earlier version had stored.
 const climateKey='hranky.atmosphere.2'
@@ -3317,21 +3323,27 @@ try{
  let kept=null
  try{kept=sessionStorage.getItem('dev2.'+climateKey)}catch{}
  const saved=JSON.parse(kept||localStorage.getItem('dev2.'+climateKey))
+ climate.heat=NaN
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
- for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
+ for(const [key,max] of [['season',3],['minutes',1499],['weather',4],['power',100]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
+ if(Number.isInteger(saved?.heat)&&abs(saved.heat)<=38)climate.heat=saved.heat
  const date=saved?.date
  climate.date=/^2026-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)?date:SkyClock.dates[climate.season]
  climate.minutes=min(climate.minutes,SkyClock.calendar(climate.date).length-1)
 }catch{}
 // Restore a shared scene for this visit without changing saved preferences.
 const sceneParams=new URLSearchParams(window.location.search)
-const sharedSky=/^([01])_(2026-\d{2}-\d{2})_([0-3])_(\d{1,4})_([0-4])$/.exec(sceneParams.get('sky'))
+const sharedSky=/^([01])_(2026-\d{2}-\d{2})_([0-3])_(\d{1,4})_([0-4])(?:_(\d{1,2}|100)_(-?[0-3]?\d))?$/.exec(sceneParams.get('sky'))
 if(sharedSky&&/^#(?:camera|foot)\//.test(window.location.hash)){
- const [,on,date,season,minutes,weather]=sharedSky
+ const [,on,date,season,minutes,weather,power,heat]=sharedSky
  if(Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&+minutes<SkyClock.calendar(date).length)
-  Object.assign(climate,{enabled:on==='1',date,season:+season,minutes:+minutes,weather:+weather})
+  Object.assign(climate,{enabled:on==='1',date,season:+season,minutes:+minutes,weather:+weather,power:+(power??40),heat:heat===undefined?NaN:+heat})
 }
+// What was kept before the warmth was there has the usual one of its season.
+if(Number.isNaN(climate.heat))climate.heat=climate.weather===4?min(-3,seasonHeat[climate.season]):climate.weather===3?max(4,seasonHeat[climate.season]):seasonHeat[climate.season]
+// How much stronger than usual the rain or the snow is: -.67…0…1.
+function gale(){return climate.enabled&&climate.weather>2?(climate.power-40)/60:0}
 keepSky()
 let leafless=climate.enabled&&climate.season===3
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
@@ -3345,7 +3357,9 @@ function precipitation(){
  const scale=Math.min(1,Math.sqrt(540000/(innerWidth*innerHeight)))
  const w=rainLayer.width=Math.round(innerWidth*scale),h=rainLayer.height=Math.round(innerHeight*scale)
  const ctx=rainLayer.getContext('2d')
- const count=Math.min(compactGPU?136:280,Math.ceil(w*h/(snow?2600:1800)))
+ const k=gale(),up=max(0,k),many=k<0?1+1.1*k:1+up*(snow?2.2:1.5)
+ const count=Math.round(many*Math.min(compactGPU?136:280,Math.ceil(w*h/(snow?2600:1800))))
+ const falls=snow?72+90*up:690*(k<0?1+.5*k:1+.55*up),drifts=snow?14+620*up*up:92*(k<0?1+k:1+3.4*up),long=snow?.4+5*up:15*(k<0?1+.6*k:1+.9*up),lean=snow?.2+30*up*up:2+9*up
  const drops=Array.from({length:count},()=>[Math.random()*w,Math.random()*h,.3+.7*Math.random()])
  let last=-100
  function draw(now){
@@ -3357,11 +3371,11 @@ function precipitation(){
   ctx.strokeStyle=snow?'#f4faff':'#c4e4f9'
   ctx.lineCap='round'
   for(const [a,b,z] of drops){
-   const y=(b+t*z*(snow?72:690))%(h+26)-13
-   const x=(a+w+t*z*(snow?14:92)+(snow?Math.sin(t*1.45+b)*10:0))%w
+   const y=(b+t*z*falls)%(h+26)-13
+   const x=(a+w+t*z*drifts+(snow?Math.sin(t*1.45+b)*10:0))%w
    ctx.globalAlpha=z*(snow?.86:.53)
    ctx.lineWidth=snow?3.6*z:.65+z*.55
-   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(snow?.2:2*z),y+(snow?.4:15*z));ctx.stroke()
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+lean*(snow?1:z),y+long*(snow?1:z));ctx.stroke()
   }
  }
  draw(0)
@@ -4599,7 +4613,7 @@ function captureShot(){
    :PhotoCamera.aerialHash(displayYear,pose,navRange)
   if(strolling&&streetFraming!==1)url.searchParams.set('framing',streetFraming)
   const origin=(level?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
-  url.searchParams.set('sky',[+climate.enabled,climate.date,climate.season,climate.minutes,climate.weather].join('_'))
+  url.searchParams.set('sky',[+climate.enabled,climate.date,climate.season,climate.minutes,climate.weather,climate.power,climate.heat].join('_'))
   if(periods[selectedPeriod].phase===2)url.searchParams.set('phase','2')
   if(+presentMix.value)url.searchParams.set('mix',presentMix.value)
   const caption=[periods[selectedPeriod].label,climate.enabled?ui('hourLabel').value:'',compassLabel(pose[4])].filter(Boolean).join(' · ')
@@ -5136,7 +5150,9 @@ function selectedRoof(x,z){
 // Demolished corner garage. Retain source indices for saved edits.
 // Sheptytskoho 1, 1-A, 1-B in Novyi Rozdil, from the mapped address polygons.
 const fiveStoreyBlocks=new Set([20,62,42])
-const archiveNR=new URLSearchParams(location.search).get('nr')==='1980'
+// Optional Novyi Rozdil layer, including its historical variant.
+const includeRozdil=false
+const archiveNR=includeRozdil&&new URLSearchParams(location.search).get('nr')==='1980'
 const neverBuilt=World.never('houses.today')
 const omittedBuildings=archiveNR?new Set([...neverBuilt,776]):neverBuilt
 let village=null,localMesh=null,loadingVillage=false
@@ -8279,8 +8295,6 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
  }
  if(swapped)use(localMesh.b)
 }
-// Optional modern district. Keep the village bundle independently usable.
-const includeRozdil=true
 if(archiveNR){
  const link=document.createElement('a')
  link.textContent='Новий Розділ · ≈1980 ↗'
@@ -9931,12 +9945,13 @@ function waters(){
  const list=(countryside?.[1]||[]).map(([ring,,level])=>({level,inside:(x,z)=>withinRing(ring,x,z)}))
  list.push({level:mochyloLevel,inside:(x,z)=>withinRing(mochylo,x,z)})
  if(shownYear())list.length=0
+ if(storm?.wet)return [floodWater()]
  for(const o of ponds)list.push({level:o.level,inside:(x,z)=>pondOver(x,z)?.id===o.id})
  return list
 }
 // The nearest place where a boat has room: {x,z,water,shore}.
 function findBoatPlace(){
- if(!globalThis.Craft||shownYear()&&!pondsThen.length||scan3.enabled||boats?.riding)return null
+ if(!globalThis.Craft||shownYear()&&!pondsThen.length&&!storm?.wet||scan3.enabled||boats?.riding)return null
  const from=walk||strolling?mapOrigin():groundUnder(innerWidth/2,innerHeight*.5)
  if(!from)return null
  const list=waters(),far=walk||strolling?25:60,land=(x,z)=>surface(hx+x,hz+z)
@@ -9953,7 +9968,7 @@ function findBoatPlace(){
    const b=i*Math.PI/12,u=x+d*sin(b),w=z+d*cos(b)
    if(land(u,w)>water.level+.15&&!list.some(o=>o.inside(u,w))&&!solid(hx+u,hz+w)){shore=[u,w];break}
   }
-  if(shore)return {x,z,water,shore}
+  if(shore){water.inside(x,z);return {x,z,water,shore}}
  }
  return null
 }
@@ -10795,7 +10810,7 @@ try{
  engine.enableEffect(fx)
 }catch{finalFx=null}
 // In the car, rain falls outside: it is drawn over the street and then the cabin covers it.
-const RAIN_DROPS=compactGPU?136:280
+const RAIN_DROPS=compactGPU?435:896
 let rainFx=null,rainBuffer=null
 function drawCabinRain(now){
  if(!climate.enabled||climate.weather<3)return
@@ -10803,12 +10818,12 @@ function drawCabinRain(now){
   rainFx=engine.createEffect({vertexSource:`
  precision highp float;
  attribute vec3 p;attribute vec2 corner;
- uniform vec4 rain;varying float fade;
+ uniform vec4 rain;uniform vec4 blow;varying float fade;
  void main(){
   float snow=rain.w,z=p.z;
-  float y=mod(p.y*rain.y+rain.z*z*mix(690.,72.,snow),rain.y+26.)-13.;
-  float x=mod(p.x*rain.x+rain.z*z*mix(92.,14.,snow)+snow*sin(rain.z*1.45+p.y*40.)*10.,rain.x);
-  vec2 along=mix(vec2(2.*z,15.*z),vec2(0.,3.6*z),snow);
+  float y=mod(p.y*rain.y+rain.z*z*blow.x,rain.y+26.)-13.;
+  float x=mod(p.x*rain.x+rain.z*z*blow.y+snow*sin(rain.z*1.45+p.y*40.)*10.,rain.x);
+  vec2 along=mix(blow.zw*z,vec2(0.,3.6*z)+blow.zw,snow);
   float wide=mix(.65+z*.55,3.6*z,snow);
   vec2 at=vec2(x+corner.x*wide,y)+along*corner.y;
   fade=z*mix(.53,.86,snow);
@@ -10816,7 +10831,7 @@ function drawCabinRain(now){
  }`,fragmentSource:`
  precision mediump float;
  uniform vec3 shade;varying float fade;
- void main(){gl_FragColor=vec4(shade,fade);}`},['p','corner'],['rain','shade'],[],'',null,restoreSceneProgram)
+ void main(){gl_FragColor=vec4(shade,fade);}`},['p','corner'],['rain','blow','shade'],[],'',null,restoreSceneProgram)
   const drops=[]
   for(let i=0;i<RAIN_DROPS;i++){
    const drop=[Math.random(),Math.random(),.3+.7*Math.random()]
@@ -10830,9 +10845,11 @@ function drawCabinRain(now){
  const w=innerWidth*scale,h=innerHeight*scale
  engine.enableEffect(rainFx);engine.setDepthBuffer(false);engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE)
  rainFx.setFloat4('rain',w,h,calmMotion.matches?0:now*.001%600,+snow)
+ const k=gale(),up=max(0,k)
+ rainFx.setFloat4('blow',snow?72+90*up:690*(k<0?1+.5*k:1+.55*up),snow?14+620*up*up:92*(k<0?1+k:1+3.4*up),snow?30*up*up:2+9*up,snow?5*up:15*(k<0?1+.6*k:1+.9*up))
  rainFx.setFloat3('shade',...(snow?[.957,.98,1]:[.769,.894,.976]))
  engine.bindBuffersDirectly(rainBuffer,null,[3,2],20,rainFx)
- triangles(0,6*Math.min(RAIN_DROPS,Math.ceil(w*h/(snow?2600:1800))))
+ triangles(0,6*Math.min(RAIN_DROPS,Math.round((k<0?1+1.1*k:1+up*(snow?2.2:1.5))*Math.min(compactGPU?136:280,Math.ceil(w*h/(snow?2600:1800))))))
  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthBuffer(true);engine.enableEffect(fx)
 }
 function finishFrame(w,h){
@@ -12335,7 +12352,7 @@ function loop(now){
  syncSoil();syncCaves()
  const ground=surface(X,Z)
  below=!!caves&&(strolling?Y<ground+(swim?-.1:.5):delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
- syncWater()
+ syncWater();stormFrame(now)
  const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood,awash=flood!==null&&Y<flood+.3
  diver.frame(now,dived,[X-hx+.9*sin(bearing),Y-.5,Z-hz+.9*cos(bearing)],flood,[X-hx,Y,Z-hz],below?.35:1)
  showDepth(dived,flood)
@@ -12410,8 +12427,9 @@ function loop(now){
  fx.setFloat4('moonInfo',.024*.00257/moon.distance,transmission,moonlight*(.14+.86*transmission),0)
  fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
+ fx.setFloat('gale',gale())
  fx.setFloat('nostalgia',summer?1:0)
- if(awash)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),1)
+ if(awash)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),storm?2:1)
  else fx.setFloat4('dive',0,0,0,0)
  prev=state
  positionMaps(now)
@@ -12535,7 +12553,7 @@ function loop(now){
   if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);for(const [i,q] of epoch.patches.entries())if(q){fx.setFloat('pastPass',1-i);bind(q.b);triangles(0,q.n);fx.setFloat('pastPass',1)}drawPeople();drawOwnTrees();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
-  if(pondsThen.length){fx.setFloat('pastPass',0);boats?.draw()}
+  if(pondsThen.length||storm?.wet){fx.setFloat('pastPass',0);boats?.draw()}
   drawFlames(now,R,B)
   epoch=null;return
  }
@@ -14767,7 +14785,131 @@ function waterOver(x,y,z){
   for(const o of ponds)if(o.seep&&VillageWater.holds(o.seep,x,min(y,o.level-.05),z)&&y<o.level+.5)return o.level
   return null
  }
- return pondAt(x,z)??lakeOver(x,z)
+ const still=pondAt(x,z)??lakeOver(x,z),risen=floodOver(x,z)
+ return risen===null?still:still===null?risen:max(still,risen)
+}
+// A storm. Its water is counted apart from the picture, in a worker, on the land of the shown year with all that
+// people dug and heaped there. A minute of the storm takes a second.
+const landHeights=new Map()
+let floodSource=''
+const pours=()=>climate.enabled&&climate.weather===3&&VillageFlood.rain(climate.power)>VillageFlood.WEAK
+function stormFrame(now){
+ if(!globalThis.VillageFlood||!globalThis.Worker)return
+ const fits=!scan3.enabled&&eraTime>=300&&!!valley&&!!drains&&!!lakeBeds,rains=fits&&pours()
+ if(!storm&&!rains)return
+ const year=shownYear()
+ if(storm&&(!fits||storm.year!==year&&stormLand(year)!==storm.land)){endStorm();if(!rains)return}
+ if(!storm)storm={id:now,year,land:stormLand(year),earth:groundNow?.key??'',levels:new Float32Array(VillageFlood.W*VillageFlood.H).fill(NaN),skins:new Map(),torn:new Set(),wet:0,time:0,rained:0,ground:null,busy:false,asked:now}
+ storm.year=year
+ const q=storm,F=VillageFlood
+ if(!surveyLand(q,now))return
+ if(!q.busy&&q.ready&&now-q.asked>220){
+  if(!rains&&!q.wet){endStorm();return}
+  // When the rain is over the time goes faster still.
+  q.busy=true;q.worker.postMessage({id:q.id,seconds:min(.5,(now-q.asked)/1000)*(rains?60:240),most:110,rain:rains?F.rain(climate.power):0})
+  q.asked=now
+ }
+ // The drawn water follows, a little in each frame.
+ for(const start=performance.now();q.torn.size&&performance.now()-start<2.5;prev=''){
+  const [part]=q.torn;q.torn.delete(part)
+  const old=q.skins.get(part),v=F.skin(q.levels,part)
+  if(old)freeBuffer(old.b)
+  if(!v.length){q.skins.delete(part);continue}
+  const a=new Float32Array(v.length/3*7)
+  for(let i=0,k=0;i<v.length;i+=3,k+=7){a[k]=v[i];a[k+1]=v[i+1];a[k+2]=v[i+2];a[k+3]=2;a[k+6]=3}
+  q.skins.set(part,{b:buf(a),n:v.length/3,x:F.X0+(part%F.CW+.5)*F.CHUNK*F.D,z:F.Z0+(floor(part/F.CW)+.5)*F.CHUNK*F.D})
+ }
+}
+// Two years with the same ponds and streams are one land.
+const stormStreams=year=>World.at(year||today,'stream').filter(o=>o.line)
+const stormLand=year=>(groundNow?.key??'')+'/'+stormStreams(year).map(o=>o.id).join()
+function endStorm(){
+ if(!storm)return
+ storm.worker?.terminate()
+ for(const o of storm.skins.values())freeBuffer(o.b)
+ storm=null;prev='';showStorm()
+}
+// The heights of the land go to the worker. They are read a little in each frame, and after a change only where it is.
+function surveyLand(q,now){
+ const F=VillageFlood,n=F.W*F.H,made=soilRevision+'|'+ponds.map(o=>o.id+o.level).join()
+ if(q.ready&&q.made===made||q.sent===made)return true
+ if(q.waits!==made){q.waits=made;q.since=now;q.at=0;q.cells=null}
+ // While the brush works, the land changes in every frame.
+ if(q.ready&&(now-q.since<600||q.busy))return true
+ let land=landHeights.get(q.land)
+ if(!land){if(landHeights.size>2)landHeights.clear();landHeights.set(q.land,land={h:new Float32Array(n),boxes:null,at:0})}
+ const boxes=[...soils.filter(o=>o.cells).map(o=>VillageSoil.box(o)),...plots.map(o=>o.box)]
+ if(!q.cells){
+  q.boxes=boxes
+  if(land.boxes&&land.revision!==soilRevision){
+   const cells=new Set()
+   for(const b of [...land.boxes,...boxes])for(let j=max(0,floor((b[1]-F.Z0)/8)-1);j<min(F.H,(b[3]-F.Z0)/8+1);j++)for(let i=max(0,floor((b[0]-F.X0)/8)-1);i<min(F.W,(b[2]-F.X0)/8+1);i++)cells.add(j*F.W+i)
+   q.cells=[...cells]
+  }else q.cells=land.boxes?[]:{length:n}
+ }
+ const start=performance.now()
+ while(q.at<q.cells.length){
+  if((q.at&63)===0&&performance.now()-start>4)return q.ready
+  const k=q.cells[q.at++]??q.at-1,x=hx+F.X0+k%F.W*8,z=hz+F.Z0+floor(k/F.W)*8
+  const a=height(x,z),b=height(x+4,z),c=height(x,z+4),e=height(x+4,z+4)
+  land.h[k]=(min(a,b,c,e)+(a+b+c+e)/4)/2
+ }
+ land.boxes=q.boxes;land.revision=soilRevision
+ const pond=new Float32Array(n).fill(NaN)
+ const lay=(b,level,inside)=>{for(let j=max(0,Math.ceil((b[1]-F.Z0)/8));j<min(F.H,(b[3]-F.Z0)/8);j++)for(let i=max(0,Math.ceil((b[0]-F.X0)/8));i<min(F.W,(b[2]-F.X0)/8);i++)if(inside(F.X0+i*8,F.Z0+j*8))pond[j*F.W+i]=level}
+ if(!q.year){lakeOver(0,0);for(const o of lakeList||[])lay(o.box,o.level,(x,z)=>withinRing(o.ring,x,z))}
+ for(const o of ponds)for(const [z,a,b] of o.strips){const j=(z-F.Z0)/8;if(Number.isInteger(j)&&j>=0&&j<F.H)for(let i=max(0,Math.ceil((a-F.X0)/8));i<F.W&&F.X0+i*8<=b;i++)pond[j*F.W+i]=o.level}
+ if(!q.worker){
+  floodSource||=document.querySelector('script[src*="flood.js"]').src
+  try{q.worker=new Worker(floodSource)}catch{q.sent=made;return false}
+  q.worker.onmessage=e=>stormNews(q,e.data)
+ }
+ q.sent=q.made=made;q.ready=false;q.cells=null
+ q.worker.postMessage({id:q.id,ground:land.h,pond,lines:stormStreams(q.year).map(o=>o.line),keep:q.time>0})
+ return true
+}
+function stormNews(q,m){
+ if(q!==storm||m.ready){if(m.ready===q.id){q.ready=true;q.asked=performance.now()}return}
+ const F=VillageFlood
+ q.busy=false;q.time=m.time;q.rained=m.rained;q.took=m.took
+ for(const [part,v] of m.parts){
+  const i0=part%F.CW*F.CHUNK,j0=floor(part/F.CW)*F.CHUNK
+  for(let j=0;j<F.CHUNK&&j0+j<F.H;j++)for(let i=0;i<F.CHUNK&&i0+i<F.W;i++){
+   const k=(j0+j)*F.W+i0+i,was=q.levels[k],is=v[j*F.CHUNK+i]
+   q.wet+=(is===is)-(was===was);q.levels[k]=is
+  }
+  // A square on the edge belongs to the surface of the next part as well.
+  for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const i=part%F.CW+a,j=floor(part/F.CW)+b;if(i>=0&&j>=0&&i<F.CW&&j<F.CH)q.torn.add(j*F.CW+i)}
+ }
+ showStorm()
+}
+function showStorm(){
+ const note=ui('stormNote'),rain=climate.enabled&&climate.weather===3
+ const minutes=storm?Math.round(storm.time/60):0,long=(minutes>=60?floor(minutes/60)+' год ':'')+minutes%60+' хв'
+ const text=!globalThis.VillageFlood?'':rain?!pours()?'Такий дощ земля вбирає, повені не буде':storm?.time?'Ллє '+long+', випало '+Math.round(storm.rained)+' мм':'Секунда тут як хвилина зливи':storm?.wet?'Дощ минув, вода спадає':''
+ if(note.textContent!==text)note.textContent=text
+ note.hidden=!text
+}
+function floodOver(x,z){
+ if(!storm?.wet||(groundNow?.key??'')!==storm.earth)return null
+ const level=VillageFlood.level(storm.levels,x,z)
+ return level===null||level<landAt(x,z)?null:level
+}
+// All the water of a storm is one: a boat goes from the pond out into the street.
+function floodWater(){
+ let level=0
+ return {get level(){return level},inside(x,z){const l=waterOver(x,1e4,z);if(l!==null)level=l;return l!==null}}
+}
+function drawStorm(){
+ if(!storm?.skins.size||(groundNow?.key??'')!==storm.earth||!epoch!==!storm.year)return
+ fx.setFloat('pastPass',0)
+ const [a,,c]=cardLens?.F||[0,0,0]
+ for(const o of storm.skins.values()){
+  // What lies behind the back is not drawn, unless one looks down.
+  if((o.x+hx-X)*a+(o.z+hz-Z)*c<-110-abs(Y-300))continue
+  bind(o.b);triangles(0,o.n)
+ }
+ fx.setFloat('pastPass',epoch?1:0)
 }
 // The search for a basin is the slow part, the level is quick: keep the basins while the land stays.
 const basins=new Map()
@@ -15765,6 +15907,7 @@ function drawOwnTrees(){
  }
  drawCaves()
  drawRing()
+ drawStorm()
  if(!landMesh&&!groundNow?.ponds.length)return
  fx.setFloat('pastPass',0)
  if(landMesh){bind(landMesh.b);triangles(0,landMesh.n)}
@@ -16636,7 +16779,7 @@ const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
  blocked:(x,z)=>solid(hx+x,hz+z)
 })
 const boats=globalThis.Rowing?.mount({...rideAPI,
- active:()=>(!shownYear()||!!pondsThen.length)&&!scan3.enabled&&!!countryside,
+ active:()=>(!shownYear()||!!pondsThen.length||!!storm?.wet)&&!scan3.enabled&&!!countryside,
  moored:()=>!shownYear(),
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
  inside:withinRing,land:(x,z)=>surface(hx+x,hz+z)
@@ -16960,6 +17103,16 @@ function displayClimate(){
  ui('skyEnabled').checked=climate.enabled
  for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
   b.setAttribute('aria-pressed',String(+b.dataset[key]===climate[key]))
+ const falls=climate.weather>2,snow=climate.weather===4,mm=globalThis.VillageFlood?VillageFlood.rain(climate.power):0
+ ui('powerRow').hidden=ui('power').hidden=!falls
+ ui('power').value=climate.power
+ ui('powerName').textContent=(snow?['Сніжок','Сніг','Густий сніг','Хуртовина']:['Мряка','Дощ','Сильний дощ','Злива'])[climate.power<20?0:climate.power<53?1:climate.power<80?2:3]
+ ui('powerValue').value=snow?'':(mm<10?mm.toFixed(1).replace('.',','):Math.round(mm))+' мм за годину'
+ ui('power').setAttribute('aria-valuetext',ui('powerName').textContent+' '+ui('powerValue').value)
+ ui('heat').value=climate.heat
+ ui('heatValue').value=(climate.heat>0?'+':climate.heat<0?'−':'')+abs(climate.heat)+'°'
+ ui('heat').setAttribute('aria-valuetext',ui('heatValue').value)
+ showStorm()
  ui('hour').value=climate.minutes
  ui('hourLabel').value=local
  ui('hour').setAttribute('aria-valuetext',ui('hourLabel').value)
@@ -16988,15 +17141,27 @@ ui('skyEnabled').onchange=e=>{climate.enabled=e.target.checked;applyClimate()}
 ui('resetSky').onclick=()=>{Object.assign(climate,skyDefaults);applyClimate()}
 ui('hour').oninput=e=>{climate.minutes=+e.target.value;displayClimate();prev=''}
 ui('hour').onchange=applyClimate
+ui('power').oninput=e=>{climate.power=+e.target.value;displayClimate();precipitation();prev=''}
+// Under zero the rain turns to snow, over it the snow turns to rain.
+function byHeat(){if(climate.weather===3&&climate.heat<=0)climate.weather=4;else if(climate.weather===4&&climate.heat>0)climate.weather=3}
+ui('heat').oninput=e=>{const was=climate.weather;climate.heat=+e.target.value;byHeat();displayClimate();if(was!==climate.weather)precipitation();prev=''}
+ui('power').onchange=ui('heat').onchange=applyClimate
 for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
  b.onclick=()=>{
   if(key==='season')selectDate(SkyClock.dates[+b.dataset.season])
-  else{climate.weather=+b.dataset.weather;applyClimate()}
+  else{
+   climate.weather=+b.dataset.weather
+   if(climate.weather===3&&climate.heat<=0)climate.heat=2
+   if(climate.weather===4&&climate.heat>0)climate.heat=-2
+   applyClimate()
+  }
  }
 function selectDate(date){
  const time=skyNow().local
  climate.date=date
+ const season=climate.season
  climate.season=Math.floor((Number(date.slice(5,7))%12)/3+3)%4
+ if(season!==climate.season){climate.heat=seasonHeat[climate.season];byHeat()}
  const day=SkyClock.calendar(date)
  const [h,m]=time.split(':').map(Number)
  climate.minutes=min(day.length-1,h*60+m)
