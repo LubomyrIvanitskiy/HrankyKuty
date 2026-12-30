@@ -83,6 +83,17 @@ const mass=m=>{let s=0;for(let k=0;k<m.depth.length;k++)if(!m.cut(k))s+=m.depth[
  console.log(deep,half,none_);assert.ok(deep>half&&half>.1&&none_===0,'flows '+[deep,half,none_]);assert.ok(deep<2*Math.sqrt(2*9.81*2.5))
  run(m,60,0);assert.ok(m.news().low[0]&&m.depth[at(160,208)]<1.5,'the pond runs out '+m.depth[at(160,208)])
 }
+// A cave as a vessel: water runs in at the upper mouth, fills it, and then comes out of the lower one. None is lost.
+{
+ const some=small([150,200],[170,240],(i,j)=>300-.05*j+.12*Math.abs(i-160),()=>0),base=lay(),x=X0+160*D
+ const room=[10,20,30,40,50,60,70,80],high={at:[x,Z0+210*D],sill:289.3,area:2},low={at:[x,Z0+222*D],sill:288.9,area:2}
+ const tried=doors=>{const m=F.make({base,pond:null,levels:[],...some,soak:new Float32Array(n+some.fine.length*16),sources:[[x,Z0+209*D,.1]],pipes:[{room,base:286,doors}]});run(m,20,0);return m}
+ const all=m=>m.depth.reduce((a,v,k)=>a+(m.cut(k)?0:v*(k<n?D*D:4)),0)+m.pipes[0].has
+ const blind=tried([high]),open=tried([high,low])
+ for(const m of [blind,open])assert.ok(Math.abs(all(m)-.1*1200)<4,'water kept '+all(m))
+ assert.ok(blind.pipes[0].has>40&&blind.pipes[0].level>289,'a cave fills '+blind.pipes[0].has)
+ assert.ok(open.pipes[0].doors[1].flow<-.01&&open.pipes[0].level<blind.pipes[0].level,'runs through '+open.pipes[0].doors.map(o=>o.flow))
+}
 // A full pond, half of it in small squares, stays as still as glass.
 {
  const shape=(i,j)=>{const d=Math.max(Math.abs(i-160)-20,Math.abs(j-215)-15)*8;return 292-3*Math.min(1,Math.max(0,-d/7))},inn=(i,j)=>Math.abs(i-160)<20&&Math.abs(j-215)<15
