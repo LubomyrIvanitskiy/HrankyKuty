@@ -205,7 +205,7 @@ function linkWorld(mark){
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
 let caves=null,caveCut=0,cavesKey='',below=false
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
 const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','hay','soil','pond','plot'])
 // The surveyed sheet that shows this year. World knows its window.
@@ -1841,6 +1841,10 @@ function height(x,z,uncut=false){
  if(soils.length){
   const a=x-.164*mx,b=z-.972*mz
   for(const s of soils)h+=VillageSoil.lift(s,a,b)
+ }
+ if(beds.length){
+  const a=x-.164*mx,b=z-.972*mz
+  for(const s of beds)h+=VillageSoil.lift(s,a,b)
  }
  return h
 }
@@ -12265,13 +12269,13 @@ stickPad.addEventListener('pointerup',e=>{const t=padTap;padTap=null;if(t?.id===
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,button,[role=button],dialog'))leapUp()})
 // Swimming. The head stays over the water until the person looks down and goes forward: then they dive, and
 // the stick leads where they look. A tap of the stick pushes up. Where the feet reach the bottom, they walk.
-const DEEP=1.25,AFLOAT=.17
+const DEEP=1.05,AFLOAT=.17
 const hollowAt=(x,y,z)=>y>footAt(x,z)||!!caves&&VillageTunnel.open(caves.field,footAt,x,y,z)
 const bedAt=(x,y,z)=>caves?.field.near(x,z)?VillageTunnel.footing(caves.field,footAt,x,y,z,.05,60)??y:footAt(x,z)
 let diveTold=false
 function deepHere(){
  const x=X-hx,z=Z-hz,level=waterOver(x,feetY+.3,z)
- if(level===null||feetY>level-DEEP+.1||level-bedAt(x,feetY+.3,z)<DEEP)return false
+ if(level===null||feetY>level-DEEP+.05||level-bedAt(x,feetY+.3,z)<DEEP)return false
  swim={level,v:air?air.v*.5:-min(4,falling*.5)};air=null;falling=0
  if(!diveTold){diveTold=true;houseTip('Щоб пірнути, дивись униз і пливи вперед')}
  return true
@@ -12291,7 +12295,7 @@ function swimFrame(dt,f,r){
    const x=X-hx+a,z=Z-hz+b,now=tight(X-hx,Y,Z-hz)
    if(can(x,Y,z,now)){X+=a;Z+=b;continue}
    // A bottom that rises lifts the swimmer, and a low bank is climbed.
-   const up=[.08,.2,.4].find(q=>Y+q<=top&&can(x,Y+q,z,0))
+   const up=lead>=0&&[.08,.2,.4].find(q=>Y+q<=top&&can(x,Y+q,z,0))
    if(up){X+=a;Z+=b;Y+=up;continue}
    const bank=footAt(x+4*a,z+4*b)
    if(over&&bank>swim.level-DEEP&&bank<swim.level+1.1&&!solid(X+4*a,Z+4*b)&&(!caves||bank>=footAt(X-hx,Z-hz)-.3)&&hollowAt(x+4*a,bank+1.3,z+4*b)){X+=4*a;Z+=4*b;feetY=bank;swim=null;prev='';return}
@@ -13236,7 +13240,24 @@ const brushSize={width:14,length:14,turn:0,power:4,slope:0}
 let brushMore=false,brushSharp=false
 const BROAD=200,broad=()=>max(brushSize.width,brushSize.length)
 let brushTool='dig',skinKind='earth'
+// Nobody measured the lakes, so their beds are a guess: they get deeper from the shore, to about three metres.
+// Mochylo has no bottom, as people say: a funnel where the light ends first. The beds belong to the lakes of today.
+function syncBeds(){
+ const on=eraTime===today&&!scan3.enabled&&!!countryside&&!!valley
+ if(on===!!beds.length)return
+ if(on)lakeBeds||=[...countryside[1].map(([ring])=>VillageWater.bed(ring,.45,2.7)),VillageWater.bed(mochylo,3.2,27)]
+ beds=on?lakeBeds:[]
+ for(const o of lakeBeds){
+  const [x0,z0,x1,z1]=VillageSoil.box(o)
+  for(const [k,t] of tiles){
+   const m=2*t.size/N+6,x=t.x-hx,z=t.z-hz
+   if(x<x1+m&&x+t.size>x0-m&&z<z1+m&&z+t.size>z0-m){freeBuffer(t.b);tiles.delete(k)}
+  }
+ }
+ resetNearLand();basins.clear();prev=''
+}
 function syncSoil(){
+ syncBeds()
  const key=[treeYear(),treeRevision].join()
  if(key===soilKey)return
  soilKey=key

@@ -34,4 +34,9 @@ const cave=(...q)=>VillageTunnel.field([[[120,...q.flatMap(cm)]]])
  const b=VillageSoil.basin(river(true),14,0),c=VillageSoil.basin(river(false),14,0)
  assert.ok(b.spill-b.bottom>1.5,'the dam holds');assert.ok(!c||c.spill-c.bottom<.1,'and lets go')
 }
+// A lake bed: nothing on the shore, deep in the middle, never deeper than told.
+{
+ const b=VillageWater.bed([[0,0],[40,0],[40,40],[0,40]],.45,2.7),at=(x,z)=>-VillageSoil.lift(b,x,z)
+ assert.ok(at(0,20)<.05&&at(-3,20)===0&&at(3,20)>.6&&at(20,20)>2.4&&at(20,20)<=2.7)
+}
 console.log('Water OK')
