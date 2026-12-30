@@ -44,3 +44,13 @@ iframe{pointer-events:none}
 @media(max-width:760px) and (orientation:portrait){#editor{grid-template-columns:100%;grid-template-rows:34% 66%}button,a{font-size:14px;padding:7px 9px}.tools,nav{gap:5px;padding:6px}header{font-size:14px;padding-inline:10px}}
 @media(max-width:370px){button,a{font-size:13px;padding:6px}header span{display:none}}
 @media(max-height:500px){header{padding:3px 10px}button,a{min-height:35px;font-size:13px;padding:5px 8px}nav,.tools{padding:3px}#hint{min-height:32px;font-size:12px}}
+
+nav button{padding-inline:5px;white-space:nowrap}
+#notes{width:min(92vw,430px);border:0;padding:20px;border-radius:20px;color:#142e29}
+#notes::backdrop{background:#091916ae}
+#noteTitle{margin-top:0}
+#body{display:block;margin-top:8px;border-radius:10px;padding:10px;font:16px system-ui;width:100%;border:1px solid #93b1a7;resize:vertical}
+#noteError{color:#973414}
+#pairs .comment{margin:8px 0;padding:10px 13px;background:#eaf4ee;border-left:3px solid #238569;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;color:#153730}
+#pairs .comment small{display:block;letter-spacing:0;font-weight:500;margin-bottom:3px}
+@media(max-width:360px){nav{gap:3px}nav button{padding-inline:2px;font-size:12px}}

@@ -42,7 +42,7 @@ async function list(){
  for(const m of data){
   const item=element('button','',$('items'));item.className='item'
   const label=element('span',m.name,item)
-  element('em',(m.type.startsWith('video')?'Відео':'Фото')+' · '+new Date(m.created).toLocaleDateString('uk')+' · Ракурсів '+m.count+(m.rev?' · Є маршрут':''),label)
+  element('em',(m.type.startsWith('video')?'Відео':'Фото')+' · '+new Date(m.created).toLocaleDateString('uk')+' · Коментарів '+(m.notes||0)+' · Ракурсів '+m.count+(m.rev?' · Є маршрут':''),label)
   element('b','›',item)
   item.onclick=()=>run(()=>openItem(m.id))
  }
@@ -95,8 +95,43 @@ async function openItem(id){
  $('title').textContent=current.name
  renderShots();tab('plan');fit()
 }
+let targetNote=null
+function comment(shot=null){
+ if(busy)return
+ video.pause();stop()
+ targetNote={id:current.id,shot:shot?.id||null,time:shot?.time??(isVideo?time():null)}
+ $('noteTitle').textContent=(shot?'Ракурс №'+shot.house:isVideo?'Відео':'Фото')+(isVideo?' · '+clock(targetNote.time):'')
+ $('noteError').textContent='';$('body').value=''
+ $('notes').showModal();$('body').focus()
+}
+$('note').onclick=()=>comment()
+$('cancelNote').onclick=()=>$('notes').close()
+$('notes').oncancel=e=>{if(busy)e.preventDefault()}
+$('post').onclick=()=>run(async()=>{
+ const body=$('body').value.trim()
+ if(!body){$('noteError').textContent='Введи коментар.';return}
+ $('post').disabled=$('cancelNote').disabled=true
+ try{
+  const note=await call('comment',{...targetNote,body})
+  current.comments.push(note)
+  renderShots();$('notes').close()
+  say('✓ Коментар збережено в архіві')
+ }catch(e){$('noteError').textContent='Не вдалося зберегти. '+e.message}
+ finally{$('post').disabled=$('cancelNote').disabled=false}
+})
+function showNotes(parent,id){
+ for(const c of current.comments.filter(c=>c.shot===id)){
+  const box=element('div','',parent);box.className='comment'
+  element('small',new Date(c.created).toLocaleString('uk'),box)
+  if(isVideo&&c.time!=null)element('button','▶ '+clock(c.time),box).onclick=()=>{video.pause();video.currentTime=c.time}
+  element('span',c.body,box)
+ }
+}
 function renderShots(){
+ current.comments??=[]
+ $('note').textContent='Коментар'+(current.comments.length?' · '+current.comments.length:'')
  const root=$('pairs');root.replaceChildren()
+ showNotes(root,null)
  if(!current.shots.length)element('p','Ще немає збережених ракурсів.',root)
  for(const s of current.shots){
   const row=element('article','',root)
@@ -107,6 +142,8 @@ function renderShots(){
   go.onclick=()=>{video.pause();if(isVideo)video.currentTime=s.time;const u=new URL(s.url);street(u.hash,+u.searchParams.get('framing')||1)}
   const a=element('a','↓ Кадр',row);a.href=s.frame+'&download=1'
   const link=element('a','3D ↗',row);link.href=s.url;link.target='_blank';link.rel='noreferrer'
+  element('button','Коментар до ракурсу',row).onclick=()=>comment(s)
+  showNotes(row,s.id)
  }
 }
 $('json').onclick=()=>{
@@ -150,13 +187,18 @@ function draw(){
  for(const [name,x,z] of [['Гайова',260,-188],['Шкільна',-210,-230],['Народний дім',-60,-24],['До поля',-405,-97]])ctx.fillText(name,...xy([x,z]))
  line(route);ctx.strokeStyle='#087a64';ctx.lineWidth=4;ctx.stroke()
  const active=nearest()
+ $('enter').disabled=!active
+ $('enter').textContent=active&&isVideo?'У 3D · '+clock(active[2]):'У 3D →'
  for(const p of route){
   const [a,b]=xy(p);ctx.beginPath();ctx.arc(a,b,p===active?8:5,0,Math.PI*2);ctx.fillStyle=p===active?'#e16b33':'#087a64';ctx.fill();ctx.lineWidth=2;ctx.strokeStyle='white';ctx.stroke()
   if(scale>2&&isVideo){ctx.fillStyle='#152f26';ctx.fillText(clock(p[2]),a,b-12)}
  }
 }
-function nearest(){return route.reduce((a,p)=>!a||Math.abs(p[2]-time())<Math.abs(a[2]-time())?p:a,null)}
+function nearest(){
+ if(focusPoint&&route.includes(focusPoint)&&Math.abs(focusPoint[2]-time())<.1)return focusPoint
+ return route.reduce((a,p)=>!a||Math.abs(p[2]-time())<Math.abs(a[2]-time())?p:a,null)}
 function planHint(){
+ if(!route.length){say('Спершу торкнися місця зйомки на карті, потім натисни «У 3D».');return}
  say(isVideo?'Точок '+route.length+(dirty?' · не збережено':'')+'. Зупини відео й торкнися карти там, де стояв оператор.':route.length?'Точка вибрана. Відкрий 3D та торкнися хати.':'Наблизь карту й торкнися місця зйомки на вулиці.')
 }
 function zoom(f,x=w/2,y=h/2){
@@ -180,8 +222,10 @@ let undo=[]
 map.onpointerup=e=>{
  if(e.pointerId!==drag?.id)return
  const moved=drag.moved;drag=null;if(moved||busy)return
- const p=[cx+(e.offsetX-w/2)/scale,cz-(e.offsetY-h/2)/scale,+time().toFixed(3)]
+ const rect=map.getBoundingClientRect()
+ const p=[cx+(e.clientX-rect.left-w/2)/scale,cz-(e.clientY-rect.top-h/2)/scale,+time().toFixed(3)]
  if(Math.abs(p[0])>1900||Math.abs(p[1])>1600)return say('Вибери точку в межах села.')
+ focusPoint=p
  if(isVideo){
   undo.push(route.slice());route=route.filter(q=>Math.abs(q[2]-p[2])>.04);route.push(p);route.sort((a,b)=>a[2]-b[2]);dirty=true
  }else {route=[p];dirty=true}
@@ -202,14 +246,19 @@ function street(hash,zoom=1){
  video.pause();tab('street');selected=0;$('pin').hidden=true;$('snap').disabled=true
  say('Завантажую вулицю…')
  const win=scene.contentWindow
- if(api&&win.streetAPI===api){win.streetRendered=false;api.go(hash,zoom)}
- else scene.src='../map/annotator.html?framing='+zoom+hash
+ // Always pass the newly chosen position, including when the frame is still loading.
+ if(win?.streetRendered&&win.streetAPI){
+  win.streetRendered=false
+  if(!win.streetAPI.go(hash,zoom)){tab('plan');say('Вибери іншу точку на вулиці.');return}
+ }else scene.src='../map/annotator.html?framing='+zoom+'&at='+encodeURIComponent(hash.slice(6))+hash
  api=null;waiting=true
 }
 function enter(){
  if(busy)return
- const p=nearest()||[453.97,-208.151],i=route.indexOf(p),q=route[i+1]
- const dir=q?(Math.atan2(q[0]-p[0],q[1]-p[1])*180/Math.PI+360)%360:0
+ const p=nearest()
+ if(!p){tab('plan');return}
+ const i=route.indexOf(p),a=route[i+1]?p:route[i-1],b=route[i+1]||p
+ const dir=a?(Math.atan2(b[0]-a[0],b[1]-a[1])*180/Math.PI+360)%360:0
  street('#foot/'+[p[0],p[1],dir].map(x=>x.toFixed(3)).join('/')+'/0.08')
 }
 $('enter').onclick=$('streetTab').onclick=$('again').onclick=enter

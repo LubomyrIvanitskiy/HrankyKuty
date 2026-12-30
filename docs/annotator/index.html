@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>Гранки-Кути · Анотатор</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <header><strong>Гранки-Кути <span> / Анотатор</span></strong><button id="archive">Матеріали</button></header>
@@ -26,11 +26,11 @@
 <main id="editor" hidden>
 <section class="source"><img id="photo" crossorigin="anonymous" hidden alt="Фото для розмітки"><video controls playsinline preload="metadata" id="movie" crossorigin="anonymous" hidden></video><div id="unreadable" hidden>Браузер не відтворює цей формат. Оригінал збережено.</div></section>
 <section class="work">
-<nav><button id="planTab">Карта</button><button id="streetTab">Ракурс 3D</button><button id="shotsTab">Архів</button></nav>
+<nav><button id="planTab">Карта</button><button id="streetTab">У 3D</button><button id="note">Коментар</button><button id="shotsTab">Архів</button></nav>
 <div id="plan" class="page">
 <div class="surface"><canvas id="map" aria-label="Карта села"></canvas>
 <aside><button id="plus" aria-label="Наблизити">＋</button><button id="minus" aria-label="Віддалити">−</button><button id="fit" aria-label="Весь маршрут">⌖</button></aside></div>
-<div class="tools"><button id="undo">↶ Назад</button><button id="save" class="primary">Зберегти маршрут</button><button id="enter">У 3D →</button></div>
+<div class="tools"><button id="undo">↶ Назад</button><button id="save">Зберегти маршрут</button><button id="enter" class="primary" disabled>У 3D →</button></div>
 </div>
 <div id="street" class="page" hidden>
 <div class="surface"><iframe id="scene" title="3D-вулиця" tabindex="-1"></iframe><div id="glass"><i id="pin" hidden></i></div><div id="pad"><b></b></div></div>
@@ -40,6 +40,13 @@
 <div id="hint" role="status"></div>
 </section>
 </main>
+<dialog id="notes" aria-labelledby="noteTitle">
+<h2 id="noteTitle">Коментар</h2>
+<label for="body">Що варто врахувати?</label>
+<textarea id="body" rows="4" maxlength="2000" placeholder="Наприклад, вхід з боку саду"></textarea>
+<p id="noteError" role="status"></p>
+<div class="tools"><button id="cancelNote">Скасувати</button><button class="primary" id="post">Зберегти</button></div>
+</dialog>
 <script src="geo.js"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body></html>
