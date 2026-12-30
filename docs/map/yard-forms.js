@@ -9,8 +9,8 @@ globalThis.YardForms=(()=>{
   flowers:{name:'Квіти',group:'garden',type:'plant',height:.5,width:1.6,sizes:[size('width','Ширина',.5,8),size('height','Висота',.2,1.6)]},
   bed:{name:'Грядка',group:'garden',type:'plant',height:.35,width:5,depth:1.6,turn:0,sizes:[size('width','Довжина',1,20,.5),size('depth','Ширина',.8,8,.4),turn]},
   bench:{name:'Лавка',group:'build',type:'thing',height:.9,width:1.8,turn:0,sizes:[size('width','Довжина',.8,5),turn]},
-  // depth: how far the foot stands from under the top.
-  ladder:{name:'Драбина',group:'build',type:'thing',height:3,width:.5,depth:.8,turn:0,sizes:[size('long','Довжина',1,20),size('lean','Нахил',0,60,1),turn]},
+  // depth: how far the foot stands from under the top. The place decides it, see leanLadder in map.js.
+  ladder:{name:'Драбина',group:'build',type:'thing',height:3,width:.5,depth:.8,turn:0,sizes:[size('long','Довжина',1,20),turn]},
   ramp:{name:'Трамплін',group:'build',type:'thing',height:1,width:5,turn:0,sizes:[size('height','Висота',.3,3),size('width','Довжина',2,14,.5),turn]},
   fire:{name:'Ватра',group:'build',type:'thing',height:.9,width:1.4,sizes:[size('height','Висота',.4,3),size('width','Ширина',.8,4)]},
   hay:{name:'Копиця',group:'build',type:'thing',height:3.2,width:3,sizes:[size('height','Висота',1,6),size('width','Ширина',1.2,8)]}
@@ -91,10 +91,12 @@ globalThis.YardForms=(()=>{
     beam([u,.18,-.06],[u,.18,.45],.03,.03,dark);beam([u,-.21,-.06],[u,-.33,.9],.03,.03,dark);beam([u,-.24,.4],[u,.2,.4],.025,.03,dark)
    }
   }else if(species==='ladder'){
-   const pole=[.47,.35,.22],rung=[.56,.43,.28],L=W/2,D=o.depth||0,base=ground(...o.at),n=max(2,round((H-.25)/.31))
-   const S=(u,h)=>{const [x,z]=at(u,D*h/H);return [x,base+h,z]}
-   for(const s of [-1,1])timber(v,S(s*L,-.05),S(s*(L-.03),H),.035,.035,pole)
-   for(let i=0;i<n;i++){const h=.28+i*(H-.5)/(n-1);timber(v,S(-L-.04,h),S(L+.04,h),.02,.024,rung)}
+   const pole=[.47,.35,.22],rung=[.56,.43,.28],L=W/2,D=o.depth||0,long=Math.hypot(H,D),base=ground(...o.at),n=max(2,round((long-.25)/.31)),
+    // One that fell on the grass lies as the ground lies.
+    flat=H<.09*long,parts=flat?5:1
+   const S=(u,h)=>{const [x,z]=at(u,D*h/H);return [x,flat?ground(x,z)+.14:base+h,z]}
+   for(const s of [-1,1])for(let i=0;i<parts;i++)timber(v,S(s*L,i?H*i/parts:flat?0:-.05),S(s*(L-.03),H*(i+1)/parts),.035,.035,pole)
+   for(let i=0;i<n;i++){const h=flat?H*(i+.8)/(n+.6):.28+i*(H-.5)/(n-1);timber(v,S(-L-.04,h),S(L+.04,h),.02,.024,rung)}
   }else if(species==='fire'){
    // Stones around, ash inside, split logs leaning together. No flame here: see VillageFires in map.js.
    const R=W/2,n=max(8,round(R*11)),bark=[.2,.14,.1],coal=[.075,.06,.055]
