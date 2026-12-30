@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {grid,decode,area} from '../../docs/map/novyi-rozdil/data.js'
+import {mesh} from '../../docs/map/novyi-rozdil/mesh.js'
+import {create} from '../../docs/map/novyi-rozdil/scene.js'
+const cfg=JSON.parse(await readFile(new URL('../../docs/map/novyi-rozdil/city.json',import.meta.url)))
+cfg.local=[]
+const cells=grid(cfg.bounds)
+assert.equal(cells.length,12)
+const cell=cells.find(({box:[a,b,c,d]})=>a< -2147&&c> -2147&&b<94&&d>94)
+const num=n=>n<128?[n]:[128+(n%128),...num(Math.floor(n/128))]
+const field=(k,n)=>typeof n==='number'?[k*8,...num(n)]:[k*8+2,...num(n.length),...n]
+const str=s=>[...Buffer.from(s)]
+const geom=[9,4096,4096,26,100,0,0,80,99,0,15].flatMap(num)
+const building=[...field(1,str('building')),...field(2,[...field(2,[0,0]),...field(3,3),...field(4,geom)]),...field(3,str('render_height')),...field(4,field(5,16)),...field(5,4096)]
+const tile=new Uint8Array(field(3,building))
+const rows=decode(tile,cell)
+assert.equal(rows[0][2],16)
+assert(area(rows[0][4])<0)
+const p=rows[0][4],x=(p[0][0]+p[2][0])/2,z=(p[0][1]+p[2][1])/2
+const ground=()=>242
+for(const detail of [true,false]){
+ const out=mesh([...rows,['r','primary',0,0,[[1,2],[3,2]]],['pitch','',0,0,[[0,0],[0,70],[40,70],[40,30],[70,30],[70,0]]]],ground,detail)
+ assert(out.length>0&&out.length%21===0&&out.every(Number.isFinite))
+}
+let requests=0,allocated=0,draws=0
+global.fetch=async url=>{
+ if(String(url).endsWith('city.json'))return Response.json(cfg)
+ requests++;return new Response(tile)
+}
+const api={ground,buf:a=>++allocated,free:()=>allocated--,draw:()=>draws++,refresh(){},houses:[]}
+const scene=await create(api)
+scene.update(0,0,false,false);assert.equal(requests,0)
+for(let i=0;i<12;i++){scene.update(x,z,false,true);await new Promise(r=>setTimeout(r,1))}
+scene.draw();assert(draws>0);assert(scene.blocked(x,z));assert(!scene.blocked(0,0))
+scene.update(0,0,false,false);assert.equal(allocated,0);assert(!scene.blocked(x,z))
+console.log('PASS',cells.length,'cells',requests,'tile requests',draws,'buffers drawn, all released')
