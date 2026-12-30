@@ -59,7 +59,7 @@ globalThis.VillageFlood=(()=>{
    return cells
   })
   // The water that was in the bed when it was blocked.
-  function begin(known=[]){ways.forEach((w,i)=>{if(!known.includes(w.id))for(const k of runs[i])if(k>=0)d[k]=max(d[k],.2)});tick=0;gather()}
+  function begin(known=[]){ways.forEach((w,i)=>{if(!known.includes(w.id))runs[i].forEach((k,q)=>{if(k>=0)d[k]=max(d[k],q<w.from?.2:.1)})});tick=0;gather()}
   // Neighbours of the small squares: to the right and below. joints: between a small and a big one.
   const R=new Int32Array(m-n).fill(-1),B=new Int32Array(m-n).fill(-1),joints=[]
   for(let b=0;b<fine.length;b++){
@@ -249,7 +249,7 @@ globalThis.VillageFlood=(()=>{
     for(let j=0;j<CHUNK&&j0+j<H;j++)for(let i=0;i<CHUNK&&i0+i<W;i++){const k=(j0+j)*W+i0+i;v[j*CHUNK+i]=cut(k)?sent[k]:sent[k]=on[k]?seen(k):NaN}
     out.push([p,v])
    }
-   return {parts:out,blocks:little,low:low.slice(),pipes:pipes.map(p=>[p.fill,p.v]),ways:runs.map(w=>Uint8Array.from(w,k=>k<0||d[k]>.045?1:0))}
+   return {parts:out,blocks:little,low:low.slice(),pipes:pipes.map(p=>[p.fill,p.v]),ways:runs.map(w=>Uint8Array.from(w,k=>k<0||d[k]>.06?1:0))}
   }
   const fall=list=>{for(const [x,z,level] of list){const k=at(x,z);if(k>=0)d[k]=max(d[k],level-g[k])}tick=0;gather()}
   // The land has changed under the water: a dam, a ditch. The water that was there stays.
@@ -258,9 +258,12 @@ globalThis.VillageFlood=(()=>{
     if(cut(k))continue
     const [x,z]=placeOf(k),o=old.at(x,z)
     if(o<0)continue
-    if((o<n)===(k<n))d[k]=old.depth[o]
+    // What is heaped into the water pushes it out, it does not lift it.
+    if((o<n)===(k<n))d[k]=g[k]>old.ground[o]+.001?max(0,min(old.depth[o],old.ground[o]+old.depth[o]-g[k])):old.depth[o]
     else if(k>=n)d[k]=old.depth[o]>.001?max(0,old.ground[o]+old.depth[o]-g[k]):0
     else{let s=0;for(let q=0;q<16;q++)s+=old.depth[o-((o-n)&15)+q];d[k]=s/16}
+    // A full pond stays full when its squares are cut anew.
+    if((o<n)!==(k<n)&&id[k]>=0&&id[k]<old.low.length&&!old.low[id[k]])d[k]=max(d[k],levels[id[k]]-g[k])
    }
    old.low.forEach((v,o)=>{if(o<low.length)low[o]=v})
    time=old.time;rained=old.rained;store=old.store;tick=0;gather()
