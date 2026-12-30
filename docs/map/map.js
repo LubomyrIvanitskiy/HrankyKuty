@@ -8246,6 +8246,30 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
  }
  if(swapped)use(localMesh.b)
 }
+// Optional modern district. Keep the village bundle independently usable.
+const includeRozdil=true
+const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=-1200&&z>=-2100&&z<=2400
+let rozdil,openingRozdil=false,cityRetry=0,cityActive=false
+function updateRozdil(){
+ const x=X-hx,z=Z-hz
+ const active=includeRozdil&&!!village&&!houseYear()&&x< -540&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
+ if(!active&&!cityActive)return
+ cityActive=active
+ if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
+  openingRozdil=true
+  import('./novyi-rozdil/scene.js').then(m=>m.create({
+   houses:village.houses,ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+   refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
+  })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
+   .finally(()=>{openingRozdil=false;prev=''})
+ }
+ try{
+  const msg=rozdil?rozdil.update(x,z,shortRange(),active):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
+  const credit=(active?(msg?msg+' · ':'')+'OpenFreeMap · © OpenMapTiles · ':'')+'© OpenStreetMap contributors'
+  if(ui('credits').textContent!==credit)ui('credits').textContent=credit
+ }catch(e){console.warn(e);rozdil=null;cityRetry=Date.now()+30000}
+}
+
 function drawVillage(showFlags,exclude){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
@@ -8840,7 +8864,7 @@ function placeHint(){
 }
 function driveTarget(hash){
  const m=/^#drive\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)$/.exec(hash)
- if(!m||abs(+m[1])>1900||abs(+m[2])>1600||abs(+m[3])>360)return null
+ if(!m||((abs(+m[1])>1900||abs(+m[2])>1600)&&!inRozdil(+m[1],+m[2]))||abs(+m[3])>360)return null
  return [+m[1],+m[2],+m[3]*Math.PI/180,true]
 }
 function isDriveLink(){
@@ -8854,7 +8878,7 @@ function startDriveLink(){
 }
 function footTarget(hash){
  const m=/^#foot\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)\/(-?\d(?:\.\d+)?)(?:\/(-?\d{1,4}(?:\.\d+)?))?$/.exec(hash)
- if(!m||abs(+m[1])>1900||abs(+m[2])>1600||abs(+m[3])>360||abs(+m[4])>1.42)return null
+ if(!m||((abs(+m[1])>1900||abs(+m[2])>1600)&&!inRozdil(+m[1],+m[2]))||abs(+m[3])>360||abs(+m[4])>1.42)return null
  // The last number is written only for a place under the ground: the height of its floor.
  return {x:+m[1],z:+m[2],heading:+m[3]*Math.PI/180,tilt:+m[4],...m[5]!==undefined&&{level:+m[5]}}
 }
@@ -10011,6 +10035,7 @@ function footBlocked(w,X1,Z1){
  if(abs(X1)>1.949*mx||abs(Z1)>1.449*mz)return true
  if(eraTime<atDate(2009)&&+overlay.value>0)return false
  const x=X1-hx,z=Z1-hz
+ if(cityActive&&rozdil?.blocked(x,z))return true
  if(window.KutyHomes?.blockedYard?.(x,z)&&!houseYear())return true
  for(const box of w.walls){
   if(x<box.x0||x>box.x1||z<box.z0||z>box.z1)continue
@@ -10347,8 +10372,8 @@ function planeAt(x,y){
 }
 function moveAnchor(dx,dz){
  heightBias*=Math.exp(-hypot(dx,dz)/120)
- pivotX=clamp(pivotX+dx,hx-1900,hx+1900)
- pivotZ=clamp(pivotZ+dz,hz-1600,hz+1600)
+ pivotX=clamp(pivotX+dx,hx-(includeRozdil?4900:1900),hx+1900)
+ pivotZ=clamp(pivotZ+dz,hz-(includeRozdil&&pivotX<hx-1200?2100:1600),hz+(includeRozdil&&pivotX<hx-1200?2400:1600))
  placeEye()
 }
 function navZoom(f,x=innerWidth/2,y=innerHeight/2){
@@ -12288,6 +12313,7 @@ function loop(now){
    B[i]=car.U[i]*cp+front*sp
   }
  }
+ updateRozdil()
  let state=[walk?.car?walk.motor.car.steer:0,compactGPU&&now-lastMotion<240,scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
 
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
@@ -12428,7 +12454,7 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex);epoch=null;return
  }
  if(generation%45===1)getCover(X,Z)
- ui('credits').hidden=hypot(X-hx,Z-hz)>3300
+ ui('credits').hidden=!cityActive&&hypot(X-hx,Z-hz)>3300
  if(epoch){
   // The shared modern mesh keeps modern surface codes. The old-map pass reads
   // the same numbers as thatch or limewash and paints paths yellow.
@@ -12446,6 +12472,10 @@ function loop(now){
   epoch=null;return
  }
  drawVillage(cleanToday||eraTime===today,cleanToday?null:absentHouses)
+ if(cityActive&&rozdil){
+  fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
+  rozdil.draw();fx.setFloat(objects,0)
+ }
  if(treesNear(clearance))drawGroves()
  fx.setFloat(objects,2);drawOwnTrees();fx.setFloat(objects,0)
  if(!leafless&&clearance<34)drawGrass()
@@ -12596,10 +12626,11 @@ for(const [key,[title,date,x,z,span]] of Object.entries(eventViews)){
 }
 localViews['#event-church']=localViews['#church']
 localViews['#event-school']=localViews['#school']
+if(includeRozdil)localViews['#novyi-rozdil']=[-2147,-220,0,310,-.78]
 function houseView(){
  const key=window.location.hash
  // Recognize registered detail views at startup and on hash changes.
- return (key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
+ return (key==='#novyi-rozdil'||key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
 }
 function localView(){return houseView()||localViews[location.hash]}
 let brickView=false,serial=0
@@ -12845,7 +12876,8 @@ window.addEventListener('keyup',e=>{
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
- if(abs(a)>1900||abs(b)>1600)return true
+ if((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))return true
+ if(cityActive&&rozdil?.blocked(a,b))return true
  if(streetWalls)return hypot(a-wayside.x,b-wayside.z)<.74||hypot(a+45,b+45)<1.36||footBlocked(streetWalls,x,z)
  for(const [u,w,c,s,l,r,room=0] of streetScene?.blocks||[]){
   if(abs((a-u)*c-(b-w)*s)<l+room&&abs((a-u)*s+(b-w)*c)<r+room)return true

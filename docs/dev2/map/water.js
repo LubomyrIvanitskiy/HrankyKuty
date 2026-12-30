@@ -71,7 +71,33 @@ globalThis.VillageWater=(()=>{
  // The bed of a lake with this outline, as ground taken away: cells in centimetres, like dug earth.
  // It goes down from the shore with a slope, evenly rounded, to the depth `most`.
  function bed(ring,slope,most){
-  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),X=floor(min(...xs))-1,Z=floor(min(...zs))-1,w=Math.ceil(max(...xs))-X+2,h=Math.ceil(max(...zs))-Z+2,cells=new Float32Array(w*h)
+  const {X,Z,w,h,far,inside}=shore(ring,1),cells=new Float32Array(w*h)
+  for(let k=0;k<cells.length;k++)if(inside[k])cells[k]=-100*most*Math.tanh(max(0,far[k]-1)*slope/most)
+  return {corner:[X,Z],size:[w,h],cells}
+ }
+ // A pond of an old map: only its outline is known. The land of today lies aslant under it, so the water gets one
+ // level, the bed goes down from the shore, and the banks come to the water: cut where the land is higher, heaped up
+ // like a dam where it is lower. ground(x,z): the land as it is. Gives the change of the land and the rows of water.
+ function pond(ring,ground,{slope=.4,most=2.8,reach=18,at=null}={}){
+  const {X,Z,w,h,far,inside}=shore(ring,reach+2),cells=new Float32Array(w*h),strips=[]
+  const rim=ring.map(([x,z])=>ground(x,z)).sort((a,b)=>a-b),level=at??round(rim[floor(rim.length*.4)]*100)/100
+  for(let j=0;j<h;j++){
+   let from=null
+   for(let i=0;i<=w;i++){
+    const k=j*w+i,wet=i<w&&inside[k]
+    if(wet&&from===null)from=X+i
+    if(!wet&&from!==null){strips.push([Z+j,from,X+i-1]);from=null}
+    if(i===w||!wet&&far[k]>=reach)continue
+    const d=far[k],t=max(0,min(1,(reach-d)/(reach-1.5))),weight=wet?1:t*t*(3-2*t)
+    const aim=wet?level-most*Math.tanh(d*slope/most):level+min(.4,.25*d)
+    cells[k]=100*(aim-ground(X+i,Z+j))*weight
+   }
+  }
+  return {level,bottom:level-most,strips,bed:{corner:[X,Z],size:[w,h],cells}}
+ }
+ // How far every metre of a rectangle around a ring is from it, and which lie inside.
+ function shore(ring,room){
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),X=floor(min(...xs))-room,Z=floor(min(...zs))-room,w=Math.ceil(max(...xs))-X+1+room,h=Math.ceil(max(...zs))-Z+1+room,inside=new Uint8Array(w*h)
   // The nearest point of the shore goes from cell to cell, so a big lake costs no more than its area.
   const px=new Float32Array(w*h),pz=new Float32Array(w*h),far=new Float32Array(w*h).fill(Infinity)
   const offer=(k,i,j,a,b)=>{const d=(X+i-a)**2+(Z+j-b)**2;if(d<far[k]){far[k]=d;px[k]=a;pz[k]=b}}
@@ -104,10 +130,40 @@ globalThis.VillageWater=(()=>{
     if((b>z)!==(e>z))cross.push(a+(z-b)*(c-a)/(e-b))
    }
    cross.sort((a,b)=>a-b)
-   for(let q=0;q+1<cross.length;q+=2)for(let i=max(0,Math.ceil(cross[q]-X));i<w&&X+i<cross[q+1];i++)
-    cells[j*w+i]=-100*most*Math.tanh(max(0,Math.sqrt(far[j*w+i])-1)*slope/most)
+   for(let q=0;q+1<cross.length;q+=2)for(let i=max(0,Math.ceil(cross[q]-X));i<w&&X+i<cross[q+1];i++)inside[j*w+i]=1
   }
-  return {corner:[X,Z],size:[w,h],cells}
+  for(let k=0;k<far.length;k++)far[k]=Math.sqrt(far[k])
+  return {X,Z,w,h,far,inside}
  }
- return {seep,holds,bed}
+ // A line that would cross the water goes along the nearer shore instead, `room` metres away from it.
+ function detour(line,ring,room=5){
+  const n=ring.length,inn=(x,z)=>{let k=false;for(let i=0,j=n-1;i<n;j=i++){const [a,b]=ring[i],[u,v]=ring[j];if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)k=!k}return k}
+  const fine=[]
+  line.forEach((p,i)=>{
+   const q=line[i-1],l=q?Math.hypot(p[0]-q[0],p[1]-q[1]):0,m=Math.ceil(l/2)
+   for(let k=1;k<m;k++)fine.push([q[0]+(p[0]-q[0])*k/m,q[1]+(p[1]-q[1])*k/m,0])
+   fine.push([p[0],p[1],1])
+  })
+  const wet=fine.map(([x,z])=>inn(x,z))
+  if(!wet.includes(true))return line
+  const near=p=>{let b=0,d=Infinity;ring.forEach((q,i)=>{const e=(q[0]-p[0])**2+(q[1]-p[1])**2;if(e<d){d=e;b=i}});return b}
+  const step=Math.hypot(ring[1][0]-ring[0][0],ring[1][1]-ring[0][1]),wide=max(1,min(6,round(4/max(.5,step))))
+  const outer=i=>{
+   const p=ring[i],a=ring[(i-wide+n)%n],b=ring[(i+wide)%n],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,u=(b[1]-a[1])/l,v=-(b[0]-a[0])/l
+   const s=inn(p[0]+u*1.5,p[1]+v*1.5)?-1:1
+   return [p[0]+s*u*room,p[1]+s*v*room]
+  }
+  const out=[]
+  for(let i=0;i<fine.length;i++){
+   if(!wet[i]){if(fine[i][2]||wet[i-1]||wet[i+1])out.push(fine[i].slice(0,2));continue}
+   let j=i
+   while(j+1<fine.length&&wet[j+1])j++
+   const a=near(fine[i]),b=near(fine[j]),walk=s=>{const r=[a];let k=a,l=0;while(k!==b){const q=(k+s+n)%n;l+=Math.hypot(ring[q][0]-ring[k][0],ring[q][1]-ring[k][1]);k=q;r.push(k)}return [l,r]}
+   const [one,two]=[walk(1),walk(-1)]
+   for(const k of (one[0]<two[0]?one:two)[1]){const p=outer(k),q=out.at(-1);if(!inn(...p)&&(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>3))out.push(p)}
+   i=j
+  }
+  return out.length>1?out:line
+ }
+ return {seep,holds,bed,pond,detour}
 })()
