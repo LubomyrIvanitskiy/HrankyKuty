@@ -1646,7 +1646,7 @@ void paint(){
 // Things fade into the green, deeper ones are darker, and the surface is a bright window right above.
 void immerse(){
  vec3 d=normalize(ray),c=gl_FragColor.rgb;
- float dist=sky>.5?400.:length(ray),rise=d.y>.002?dive.x/d.y:1.e4;
+ float dist=sky>.5?400.:length(ray),rise=d.y>.002&&dive.x>0.?dive.x/d.y:1.e4;
  float path=min(dist,rise);
  if(rise<dist+.05){
   vec2 p=d.xz*rise+district.xy;
@@ -1667,7 +1667,13 @@ void immerse(){
 }
 void main(){
  paint();
- if(dive.w>.5)immerse();
+ if(dive.w>.5){
+  // The picture begins a hand before the eye. Where that place is over the water, it is an ordinary view,
+  // where it is under, the view of a diver: between them runs the line of the water.
+  float start=.1201*ray.y/max(.0001,dot(ray,front))-dive.x;
+  if(start<0.)immerse();
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.62,.78,.76)*dive.z,.55*(1.-smoothstep(.0,.0035,abs(start))));
+ }
 }
 `
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
@@ -11214,7 +11220,9 @@ function loop(now){
  const ground=surface(X,Z)
  below=!!caves&&(strolling?Y<ground+(swim?-.1:.5):delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
  syncWater()
- const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood
+ const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood,awash=flood!==null&&Y<flood+.3
+ diver.frame(now,dived,[X-hx+.9*sin(bearing),Y-.5,Z-hz+.9*cos(bearing)],flood,[X-hx,Y,Z-hz],below?.35:1)
+ showDepth(dived,flood)
  const velocity=locked?0:hypot(vx,vy,vz)
 
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
@@ -11223,7 +11231,7 @@ function loop(now){
  // Shift the horizon for normal head movements. Rotate further for steep views.
  const eyes=sled?.eyes||boats?.eyes
  const shiftAngle=strolling&&!eyes?.48*Math.tanh(tilt/.48):0
- const camera=browse?shiftAngle-tilt:angle*Math.PI/180+shake
+ const camera=browse?shiftAngle-tilt+(swim?swim.nod:0):angle*Math.PI/180+shake
  const F=orient([0,sin(camera),-cos(camera)]),R=orient([1,0,0]),B=orient([0,cos(camera),sin(camera)])
  if(eyes){
   const roll=calmMotion.matches?0:sled?.eyes?sled.roll:boats.roll
@@ -11250,7 +11258,7 @@ function loop(now){
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
  const seated=!!walk?.car&&!walk.wagon&&!walk.chase
  if((seated||below||dived)!==inCabin){inCabin=seated||below||dived;precipitation()}
- if(dived)state+='|'+floor(now*(compactGPU?.016:.025))
+ if(awash)state+='|'+floor(now*(compactGPU?.016:.025))
  if(seated&&climate.enabled&&climate.weather>2&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.024:.036))
  if(walk?.chase){
   const c=walk.motor.car
@@ -11281,7 +11289,7 @@ function loop(now){
  fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
  fx.setFloat('nostalgia',summer?1:0)
- if(dived)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),1)
+ if(awash)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),1)
  else fx.setFloat4('dive',0,0,0,0)
  prev=state
  positionMaps(now)
@@ -11808,7 +11816,7 @@ function solid(x,z){
 function leaveStreet(){
  sled?.cancel();boats?.cancel();fishing?.cancel()
  if(footTarget(window.location.hash)||periodTarget(window.location.hash)?.kind==='foot')history.replaceState(null,'','#hranky-kuty')
- stopStreet();strolling=false;seat=null;climb=swim=null;stickPad.hidden=true
+ stopStreet();strolling=false;seat=null;climb=swim=null;diver.quiet();stickPad.hidden=true
  document.body.classList.remove('onFoot')
  showMode()
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
@@ -12269,14 +12277,14 @@ stickPad.addEventListener('pointerup',e=>{const t=padTap;padTap=null;if(t?.id===
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,button,[role=button],dialog'))leapUp()})
 // Swimming. The head stays over the water until the person looks down and goes forward: then they dive, and
 // the stick leads where they look. A tap of the stick pushes up. Where the feet reach the bottom, they walk.
-const DEEP=1.05,AFLOAT=.17
+const DEEP=1.05,AFLOAT=.22
 const hollowAt=(x,y,z)=>y>footAt(x,z)||!!caves&&VillageTunnel.open(caves.field,footAt,x,y,z)
 const bedAt=(x,y,z)=>caves?.field.near(x,z)?VillageTunnel.footing(caves.field,footAt,x,y,z,.05,60)??y:footAt(x,z)
 let diveTold=false
 function deepHere(){
  const x=X-hx,z=Z-hz,level=waterOver(x,feetY+.3,z)
  if(level===null||feetY>level-DEEP+.05||level-bedAt(x,feetY+.3,z)<DEEP)return false
- swim={level,v:air?air.v*.5:-min(4,falling*.5)};air=null;falling=0
+ swim={level,v:air?air.v*.5:-min(4,falling*.5),phase:0,nod:0,time:0,far:false};diver.splash(min(1,.15+max(falling,air?-air.v:0)/6));air=null;falling=0
  if(!diveTold){diveTold=true;houseTip('Щоб пірнути, дивись униз і пливи вперед')}
  return true
 }
@@ -12284,8 +12292,19 @@ function swimFrame(dt,f,r){
  // How many sides of the body touch the earth.
  const tight=(x,y,z)=>{let n=hollowAt(x,y-.4,z)?0:1;if(!hollowAt(x,y+.27,z))n++;for(let i=0;i<8;i++)if(!hollowAt(x+.34*sin(i*Math.PI/4),y,z+.34*cos(i*Math.PI/4)))n++;return n}
  const can=(x,y,z,now)=>{const n=tight(x,y,z);return !n||n<now}
- const top=swim.level+AFLOAT,over=Y>swim.level-.25,dives=f>.15&&tilt>.3,flat=over&&!dives
- const speed=1.8+1.8*boost,n=max(1,hypot(f,r)),along=f/n*speed*(flat?1:cos(tilt)),aside=r/n*speed
+ const over=Y>swim.level-.25,dives=f>.15&&tilt>.42,flat=over&&!dives,goes=hypot(f,r)>.1,still=calmMotion.matches
+ // Strokes: a push and a glide. The head goes up with the push and sinks a little after it.
+ swim.time+=dt
+ if(goes||swim.phase>.05){
+  const was=swim.phase
+  swim.phase+=dt*(.58+.3*boost)
+  if(goes&&was<.14&&swim.phase>=.14)diver.stroke(Y<swim.level-.05,.55+.45*boost,[X-hx+.9*sin(bearing),Y-.5,Z-hz+.9*cos(bearing)])
+  if(swim.phase>=1)swim.phase=goes?swim.phase-1:0
+ }
+ const beat=goes?sin(2*Math.PI*(swim.phase-.06)):0,ease=1-Math.exp(-dt*5)
+ swim.nod+=((still?0:(flat?.030:.018)*beat+.007*sin(swim.time*1.1))-swim.nod)*ease
+ const top=swim.level+AFLOAT+(still||!flat?0:.055*beat+.018*sin(swim.time*1.7))
+ const speed=(1.8+1.8*boost)*(goes?VillageDiver.push(swim.phase):1),n=max(1,hypot(f,r)),along=f/n*speed*(flat?1:cos(tilt)),aside=r/n*speed
  const lead=flat?0:-f/n*speed*sin(tilt)
  const steps=max(1,Math.ceil(dt*speed/.12)),h=dt/steps
  const dx=h*(along*sin(bearing)+aside*cos(bearing)),dz=h*(along*cos(bearing)-aside*sin(bearing))
@@ -15156,6 +15175,14 @@ const fishing=globalThis.Tackle&&globalThis.ShoreFishing?.mount({...rideAPI,
  heading:()=>bearing,pitch:()=>tilt,inside:withinRing,land:(x,z)=>surface(hx+x,hz+z),
  banks:()=>ShoreFishing.banks(countryside[1],mochylo,mochyloLevel)
 })
+const diver=VillageDiver.mount({unlock:()=>logFire.unlock(),project:(...a)=>cardLens?onScreen(...a):null,calm:()=>calmMotion.matches})
+let depthText=''
+function showDepth(on,level){
+ const text=on?(level-Y<9.95?(level-Y).toFixed(1).replace('.',','):Math.round(level-Y))+' м':''
+ if(text===depthText)return
+ if(!text!==!depthText)ui('level').classList.toggle('water',!!text)
+ depthText=text;ui('depth').textContent=text
+}
 function advanceFlight(){
  readButton.hidden=!(strolling&&streetWalls&&hypot(X-hx-wayside.x,Z-hz-wayside.z)<8)
  if(stoneDialog.open||!sceneShown&&(aerial||houseView()||window.location.hash==='#building-church'||window.location.hash==='#grp'))return
@@ -15424,7 +15451,7 @@ function compassLabel(degrees){
 let lastHeading=-1,lastLevel=null
 // Under the ground there is no horizon, so a level shows it: light is up, brown is down. A touch looks straight ahead.
 function showLevel(front){
- const on=(strolling||delving())&&below,button=ui('level')
+ const on=(strolling||delving())&&below||!!depthText,button=ui('level')
  if(button.hidden===on)button.hidden=!on
  if(!on)return
  const pitch=Math.round(Math.asin(clamp(front[1],-1,1))*180/Math.PI)
