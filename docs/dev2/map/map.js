@@ -9852,12 +9852,13 @@ let boatPlace=null,dropFrom=null,lookDown=false
 function waters(){
  const list=(countryside?.[1]||[]).map(([ring,,level])=>({level,inside:(x,z)=>withinRing(ring,x,z)}))
  list.push({level:mochyloLevel,inside:(x,z)=>withinRing(mochylo,x,z)})
+ if(eraTime!==today)list.length=0
  for(const o of ponds)list.push({level:o.level,inside:(x,z)=>pondOver(x,z)?.id===o.id})
  return list
 }
 // The nearest place where a boat has room: {x,z,water,shore}.
 function findBoatPlace(){
- if(!globalThis.Craft||eraTime!==today||scan3.enabled||boats?.riding)return null
+ if(!globalThis.Craft||eraTime!==today&&!pondsThen.length||scan3.enabled||boats?.riding)return null
  const from=walk||strolling?mapOrigin():groundUnder(innerWidth/2,innerHeight*.5)
  if(!from)return null
  const list=waters(),far=walk||strolling?25:60,land=(x,z)=>surface(hx+x,hz+z)
@@ -11402,7 +11403,9 @@ function buildPast(period){
   const oldest=epochs.keys().next().value,old=epochs.get(oldest)
   freeBuffer(old.b);g.deleteTexture(old.tex);epochs.delete(oldest)
  }
- const data=new Uint8Array(2048*2048*4),v=[],roads=at('road').filter(o=>o.line),places=at('place'),shown=[]
+ // A road of one map and a pond of another may lie on the same place: the road goes along the shore.
+ const flat=waterOf(year),ashore=o=>flat.reduce((o,w)=>{const line=VillageWater.detour(o.line,w.shape);return line===o.line?o:{...o,line}},o)
+ const data=new Uint8Array(2048*2048*4),v=[],roads=at('road').filter(o=>o.line).map(ashore),places=at('place'),shown=[]
  epoch={year,inherited:0,ambiguous:0,huts:[],blocks:[],entries:[],details:[],dated:0,datedEnd:0,paths:roads.map(o=>o.line)}
  // Share the modern GPU buffers once the present village stands. Dated
  // replacements and houses with their own years are drawn separately.
@@ -11420,16 +11423,16 @@ function buildPast(period){
   }
  }
  // Water is a historical surface mask. It never changes terrain elevation.
- function water({shape:p,trace}){
+ function water({shape:p,trace},value=trace?180:255,rim=!trace&&!flat.length){
   let lo=1997,hi=-1279
   for(const [,z] of p){lo=min(lo,Math.ceil(z));hi=max(hi,Math.ceil(z))}
   for(let j=max(-1279,lo);j<min(1997,hi);j++){
    const cross=[]
    p.forEach(([x,z],i)=>{const [a,b]=p[(i+1)%p.length];if((j<z)!==(j<b))cross.push(x+(j-z)*(a-x)/(b-z))})
    cross.sort((a,b)=>a-b)
-   for(let l=0;l<cross.length;l+=2)for(let i=Math.ceil(cross[l]);i<=cross[l+1];i++){let k=ixPast(i,j);if(k)data[k]=trace?180:255}
+   for(let l=0;l<cross.length;l+=2)for(let i=Math.ceil(cross[l]);i<=cross[l+1];i++){let k=ixPast(i,j);if(k)data[k]=value}
   }
-  if(!trace)p.forEach((q,i)=>stroke(q,p[(i+1)%p.length],4,0))
+  if(rim)p.forEach((q,i)=>stroke(q,p[(i+1)%p.length],4,0))
  }
  // Sample the water channel at texel centres with a full-coverage core.
  function flow(points,width){
@@ -11524,9 +11527,9 @@ function buildPast(period){
  const crowded=(x,z)=>large.some(o=>hypot(o.at[0]-x,o.at[1]-z)<(o.kind==='estate'||o.kind==='courtyard'?36:o.kind==='roadcross'?5:23))
  at('water').forEach(o=>o.shape&&water(o))
  at('stream').forEach(o=>o.width&&flow(o.line,o.width))
- for(const {line} of at('dam'))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],5,2)
+ for(const {line} of at('dam').map(ashore))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],5,2)
  for(const {line} of roads)for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],3.6,2)
- for(const {line,width} of at('trail'))if(line)for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],width,2)
+ for(const {line,width} of at('trail').filter(o=>o.line).map(ashore))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],width,2)
  for(const o of at('dwelling'))dwelling(...o.at,o.angle,o.length,o.depth,o.style)
  for(const o of at('rampart'))rampart(o)
  for(const o of at('house')){
@@ -12183,15 +12186,17 @@ function buildPast(period){
   })
   epoch.contextCount=count
  }
+ if(sheetOf(year)){
+  const flood=epoch.flood=new Uint8Array(data.length/32)
+  for(let i=0;i<data.length;i+=4)if(data[i]>165&&data[i+2]<55)flood[i>>5]|=1<<((i>>2)&7)
+ }
+ // The ponds have a surface of their own, so nothing is painted on their beds.
+ for(const o of flat)water(o,0,false)
  const tex=g.createTexture(),T=g.TEXTURE_2D
  g.activeTexture(g.TEXTURE0+6);g.bindTexture(T,tex)
  g.texImage2D(T,0,g.RGBA,2048,2048,0,g.RGBA,g.UNSIGNED_BYTE,data)
  g.texParameteri(T,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.generateMipmap(T)
  g.texParameteri(T,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(T,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
- if(sheetOf(year)){
-  const flood=epoch.flood=new Uint8Array(data.length/32)
-  for(let i=0;i<data.length;i+=4)if(data[i]>165&&data[i+2]<55)flood[i>>5]|=1<<((i>>2)&7)
- }
  // Old roads and paths over the mouth of a tunnel.
  const holes=[[],[]]
  overHoles(v,v.length,i=>{
@@ -12436,6 +12441,7 @@ function loop(now){
   if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);for(const [i,q] of epoch.patches.entries())if(q){fx.setFloat('pastPass',1-i);bind(q.b);triangles(0,q.n);fx.setFloat('pastPass',1)}drawPeople();drawOwnTrees();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
+  if(pondsThen.length){fx.setFloat('pastPass',0);boats?.draw()}
   drawFlames(now,R,B)
   epoch=null;return
  }
@@ -14536,7 +14542,34 @@ let brushTool='dig',skinKind='earth'
 // Nobody measured the lakes, so their beds are a guess: they get deeper from the shore, to about three metres.
 // Mochylo has no bottom, as people say: a funnel where the light ends first. The beds belong to the lakes of today.
 const bedsMade=[],lakesHere=()=>eraTime===today&&!scan3.enabled&&!!countryside&&!!valley
+// The ponds of the old maps have a level and a bed of their own.
+const oldPonds=new Map()
+let pondsThen=[]
+const waterOf=year=>year>=1739?World.at(year,'water').filter(o=>o.shape&&!o.trace):[]
+const pondsNow=()=>eraTime===today||scan3.enabled||!displayYear||!valley||!drains?[]:waterOf(displayYear)
+function freeLand(boxes){
+ for(const [x0,z0,x1,z1] of boxes)for(const [k,t] of tiles){
+  const m=2*t.size/N+6,x=t.x-hx,z=t.z-hz
+  if(x<x1+m&&x+t.size>x0-m&&z<z1+m&&z+t.size>z0-m){freeBuffer(t.b);tiles.delete(k)}
+ }
+}
 function syncBeds(){
+ const then=pondsNow()
+ if(then.length!==pondsThen.length||then.some((o,i)=>o.id!==pondsThen[i].id)){
+  // One pond in a frame, and all of them together on the land.
+  const o=then.find(o=>!oldPonds.has(o.id))
+  if(o){
+   // From 1989 the lakes of today are drawn as well: the same water, the same level.
+   const same=todayStands(displayYear)&&countryside?.[1].find(([ring])=>ring.some(([x,z])=>withinRing(o.shape,x,z)))
+   oldPonds.set(o.id,VillageWater.pond(o.shape,(x,z)=>survey(hx+x,hz+z),{at:same?same[2]:null}));prev='';return
+  }
+  freeLand([...pondsThen,...(pondsThen.length?[]:beds.map(bed=>({bed}))),...then.map(o=>({...oldPonds.get(o.id),id:o.id,old:true,at:o.shape[0]}))].map(o=>VillageSoil.box(o.bed)))
+  pondsThen=then.map(o=>({...oldPonds.get(o.id),id:o.id,old:true,at:o.shape[0]}))
+  if(boats?.riding)boats.cancel()
+  beds=pondsThen.map(o=>o.bed);soilKey='';waterRevision++;shadowRevision++
+  resetNearLand();basins.clear();invalidateHistory()
+ }
+ if(pondsThen.length)return
  const on=lakesHere()
  if(on===!!beds.length)return
  if(on&&!lakeBeds){
@@ -14578,7 +14611,7 @@ function syncSoil(){
  ponds=ownTrees(treeYear()).filter(o=>o.species==='pond').flatMap(o=>{
   const b=basinAt(o.at),level=b&&min(o.level,b.spill-.03)
   return b&&level>b.bottom+.03?[{id:o.id,at:b.at,level,bottom:b.bottom,basin:b,full:level,strips:VillageSoil.flood(b,level)}]:[]
- })
+ }).concat(pondsThen)
  pondCount++
 }
 // Water follows the tunnels of the same year. It fills what is lower than the pond, or runs away through it.
@@ -14589,6 +14622,7 @@ function syncWater(){
  waterKey=key
  const before=ponds.map(o=>o.level+'/'+(o.seep?.tops.length||0)).join()
  ponds=ponds.flatMap(o=>{
+  if(o.old)return [o]
   const seep=caves?VillageWater.seep(caves.field,landAt,o.basin,o.full):null,level=seep?seep.level-(seep.level<o.full?.03:0):o.full
   return [{...o,seep,level,strips:level>o.bottom+.03?VillageSoil.flood(o.basin,level):[]}]
  })
@@ -14620,7 +14654,13 @@ function basinAt(at){
  }
  return basins.get(key)
 }
-const pondOver=(x,z)=>{x=Math.round(x);z=Math.round(z);return ponds.find(o=>o.strips.some(q=>q[0]===z&&x>=q[1]&&x<=q[2]))}
+const pondRows=new WeakMap()
+function rowsOf(strips){
+ let rows=pondRows.get(strips)
+ if(!rows){rows=new Map();for(const q of strips)if(rows.has(q[0]))rows.get(q[0]).push(q);else rows.set(q[0],[q]);pondRows.set(strips,rows)}
+ return rows
+}
+const pondOver=(x,z)=>{x=Math.round(x);z=Math.round(z);return ponds.find(o=>rowsOf(o.strips).get(z)?.some(q=>x>=q[1]&&x<=q[2]))}
 // The level of a hand-made pond at a point of the village, or null.
 const pondAt=(x,z)=>ponds.length?pondOver(x,z)?.level??null:null
 // The plot on top at a point: a later one lies over an earlier one.
@@ -16464,7 +16504,8 @@ const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
  blocked:(x,z)=>solid(hx+x,hz+z)
 })
 const boats=globalThis.Rowing?.mount({...rideAPI,
- active:()=>eraTime===today&&!scan3.enabled&&!!countryside,
+ active:()=>(eraTime===today||!!pondsThen.length)&&!scan3.enabled&&!!countryside,
+ moored:()=>eraTime===today,
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
  inside:withinRing,land:(x,z)=>surface(hx+x,hz+z)
 })
