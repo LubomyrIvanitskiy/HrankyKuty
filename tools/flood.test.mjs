@@ -94,6 +94,18 @@ const mass=m=>{let s=0;for(let k=0;k<m.depth.length;k++)if(!m.cut(k))s+=m.depth[
  assert.ok(blind.pipes[0].has>40&&blind.pipes[0].level>289,'a cave fills '+blind.pipes[0].has)
  assert.ok(open.pipes[0].doors[1].flow<-.01&&open.pipes[0].level<blind.pipes[0].level,'runs through '+open.pipes[0].doors.map(o=>o.flow))
 }
+// A river of 16 m that has to pass 4 m: as much water goes through, so it runs some times faster, and shoots out as a jet.
+{
+ const X=Math.round(-X0/D),run_=wide=>{
+  const land=(x,z)=>280-.004*z+(z>62?Math.abs(x)<20?-.6:4:Math.abs(x)<(z>40?wide/2:8)?0:4),fine=[],fineBase=[]
+  for(let j=161;j<=191;j++)for(let i=X-3;i<=X+3;i++){fine.push(at(i,j));for(let q=0;q<16;q++){const x=X0+i*D-3+2*(q&3),z=Z0+j*D-3+2*(q>>2);fineBase.push(z<120?land(x,z):284-.004*z)}}
+  const m=F.make({base:Float32Array.from({length:n},(_,k)=>284-.004*(Z0+(k/W|0)*D)),levels:[],fine,fineBase,fineLift:new Float32Array(fineBase.length),finePond:new Int16Array(fineBase.length).fill(-1),soak:new Float32Array(n+fineBase.length),thin:.02,sources:[[0,-90,6]]})
+  run(m,12,0);const b=new Map(m.news().blocks);return z=>F.flow(b,1,z)[1]
+ }
+ const open=run_(16),tight=run_(4)
+ assert.ok(tight(58)>2.5*open(58)&&tight(20)<open(20),'faster where it is narrow '+[tight(58),open(58),tight(20),open(20)])
+ assert.ok(tight(74)>2*open(74),'a jet behind it '+[tight(74),open(74)])
+}
 // A full pond, half of it in small squares, stays as still as glass.
 {
  const shape=(i,j)=>{const d=Math.max(Math.abs(i-160)-20,Math.abs(j-215)-15)*8;return 292-3*Math.min(1,Math.max(0,-d/7))},inn=(i,j)=>Math.abs(i-160)<20&&Math.abs(j-215)<15
