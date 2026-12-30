@@ -11829,7 +11829,7 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
    }else{
     const tap=type==='pointerup'&&footTap
     lookId=footTap=null
-    if(tap&&performance.now()-tap.time<600)touchOnFoot(tap.x,tap.y)
+    if(tap&&performance.now()-tap.time<900)touchOnFoot(tap.x,tap.y)
    }
   }
  },{capture:true,passive:false})
@@ -11861,17 +11861,18 @@ function touchOnFoot(px,py){
  if(o&&at&&treeMode.tool&&far(at)+1<far(o.at))o=null
  if(o&&o.id===treeMode.draft?.id)return
  if(busy)doneTree()
- if(o?.species==='tunnel'){showTunnel(o);return}
+ if(o?.species==='tunnel'){showTunnel(o,at?.length>2&&at);return}
  if(o){selectTree(o);showPalette(true);faceDraft();return}
  if(busy||!treeMode.tool)return
  if(at)putTool(at);else houseTip('Торкніться землі ближче до себе.')
 }
 // Its form is seen only from outside: up over the land, which lets it shine through. Afterwards back to the feet.
-function showTunnel(o){
+function showTunnel(o,at){
+ const part=at?partAt(o,[at[0],at[2]+1,at[1]]):-1
  riseUp();treeMode.looked=true
  const p=o.bores.flatMap(b=>b[0]?Array.from({length:(b.length-1)/3},(_,i)=>[b[3*i+1]/100,b[3*i+3]/100]):[[b[1]/100,b[3]/100]]),mid=k=>(min(...p.map(q=>q[k]))+max(...p.map(q=>q[k])))/2,size=k=>max(...p.map(q=>q[k]))-min(...p.map(q=>q[k])),to=[mid(0),mid(1)]
  pivotX=hx+to[0];pivotZ=hz+to[1];navRange=clamp(9+.42*max(size(0),size(1)),15,600);tilt=1.1;placeEye()
- selectTree(o);showPalette(true)
+ selectTree(o);showPalette(true);choosePart(part)
  slideTo(to,()=>treePanel.getBoundingClientRect().top*.55,()=>treeMode?.draft?.id===o.id,1.1)
 }
 // Turn the head so that the chosen thing stays above the panel.
@@ -11879,10 +11880,13 @@ function faceDraft(){
  const d=treeMode?.draft,start=performance.now(),before=tilt
  if(!d||d.species==='tunnel')return
  treeMode.glance=before
+ // Of a ladder in a pit the part next to the person.
+ const y=groundOf(d),h=d.species==='ladder'?clamp(feetY+.6-y,min(1,d.height*.4),d.height-.3):min(1,d.height*.4),lean=d.species==='ladder'?(d.depth||0)*h/d.height:0,a=(d.turn||0)*Math.PI/180
+ const held=[d.at[0]+sin(a)*lean,y+h,d.at[1]+cos(a)*lean]
  const step=()=>{
   if(!strolling||treeMode?.draft!==d||carried||lookId!==null||performance.now()-start>1500)return
   requestAnimationFrame(step)
-  const p=onScreen(d.at[0],groundOf(d)+min(1,d.height*.4),d.at[1])
+  const p=onScreen(...held)
   if(!p)return
   const dx=innerWidth/2-p.x,dy=max(90,treePanel.getBoundingClientRect().top*.62)-p.y
   if(abs(dx)<6&&(abs(dy)<8||tilt>=1.2))return
@@ -12568,7 +12572,8 @@ function groundOf(o,x=o.at[0],z=o.at[1]){
 }
 const isDeep=o=>!!caves&&o.level!==undefined&&o.species!=='pond'&&o.species!=='tunnel'&&o.level<landAt(...o.at)-.6
 // Nobody takes a thing through the ground.
-const reachable=o=>!caves||!strolling||abs(groundOf(o)-feetY)<2.4||!below&&!isDeep(o)
+// A ladder is within reach along its whole length: from the edge of a pit only its top is in sight.
+const reachable=o=>!caves||!strolling||o.species==='ladder'&&feetY>groundOf(o)-2.4&&feetY<groundOf(o)+o.height+2.4||abs(groundOf(o)-feetY)<2.4||!below&&!isDeep(o)
 const tunnelAt=p=>caves?.list.map(o=>[VillageTunnel.field([o.bores]).at(p[0],p[2],p[1]),o]).filter(q=>q[0]<.8).sort((a,b)=>a[0]-b[0])[0]?.[1]
 // at = [x,z] on the land, or [x,z,height] on a floor under it.
 function setPlace(o,at){
@@ -12874,11 +12879,13 @@ drillUndo.onclick=async()=>{
 }
 // A tunnel as a line: from above, with the earth half transparent. One touch for the entrance, one for the exit.
 // Then its points are carried sideways and down. The line is an ordinary bore, so the spade can go on from it.
-const liner={i:-1,point:-1,start:null,tubes:null,key:''}
+const liner={i:-1,point:-1,part:-1,start:null,tubes:null,key:''}
 const lining=()=>boring()&&!strolling&&!walk&&drill.mode==='line'
 const lineMarks=ui('lineMarks'),lineHint=ui('lineHint')
 const isLine=b=>b?.[0]>0&&b.length>6&&b.length<130
-const lineOf=()=>lining()&&treeMode.draft?.bores?.[liner.i]||null
+// Points and width belong to a line that is being laid. A tunnel that stands is only looked at, or loses a part.
+const standing=()=>treeMode?.draft?.species==='tunnel'&&!treeMode.fresh
+const lineOf=()=>lining()&&!standing()&&treeMode.draft?.bores?.[liner.i]||null
 const linePoint=(b,i)=>[1,2,3].map(k=>b[3*i+k]/100)
 const setLinePoint=(b,i,p)=>p.forEach((v,k)=>{b[3*i+k+1]=Math.round(v*100)})
 function takeLine(){
@@ -12907,8 +12914,34 @@ function lineBetween(a,b,r){
 // What was changed on the line becomes earth and air again.
 function lineSet(){const d=treeMode.draft;d.bores=structuredClone(d.bores);treeMode.touched=true;liner.key='';redrawDraft();treeFields()}
 const lineKeep=()=>treeMode.strokes.push({bores:structuredClone(treeMode.draft.bores)})
+// One stretch of the spade under the finger, or the one next to a point under the earth.
+function partUnder(o,px,py){
+ let best=-1,near=16
+ o.bores.forEach((b,i)=>{
+  if(b[0]<0)return
+  const p=b[0]?Array.from({length:(b.length-1)/3},(_,k)=>linePoint(b,k)):[linePoint(b,0)],r=b[0]?b[0]/100:1.2
+  p.forEach((w,k)=>{
+   const a=onScreen(...p[max(0,k-1)]),q=onScreen(...w)
+   if(!a||!q)return
+   const u=q.x-a.x,v=q.y-a.y,t=clamp(((px-a.x)*u+(py-a.y)*v)/(u*u+v*v||1),0,1),d=hypot(px-a.x-u*t,py-a.y-v*t)-r*q.s
+   if(d<near){near=d;best=i}
+  })
+ })
+ return best
+}
+const partAt=(o,p)=>o.bores.map((b,i)=>[b[0]<0?99:VillageTunnel.field([[b]]).at(...p),i]).sort((a,b)=>a[0]-b[0])[0]?.[1]??-1
+function choosePart(i){liner.part=i;treeFields();prev=''}
+function cutPart(){
+ const d=treeMode.draft
+ if(!d.bores[liner.part])return
+ lineKeep();d.bores=d.bores.filter((_,i)=>i!==liner.part);liner.part=-1;lineSet()
+}
 function lineTap(px,py){
  revealing++
+ if(standing()){
+  const i=partUnder(treeMode.draft,px,py)
+  if(i>=0){choosePart(i);return}
+ }
  if(treeMode.draft){
   // A touch beside the line finishes it.
   doneTree();liner.i=liner.point=-1;return
@@ -12925,7 +12958,7 @@ function lineTap(px,py){
    }
   })
   const o=best?.[0]||pickTunnel(px,py)
-  if(o){selectTree(o);if(best)lineChoose(best[1]);return}
+  if(o){selectTree(o);choosePart(partUnder(o,px,py));return}
  }
  const at=groundUnder(px,py)
  if(!at||abs(at[0])>1880||abs(at[1])>1580)return
@@ -12938,7 +12971,7 @@ function lineTap(px,py){
 }
 function lineChoose(i){
  const d=treeMode.draft;d.bores=structuredClone(d.bores)
- liner.start=null;liner.point=-1;liner.i=i??d.bores.findIndex(isLine);drill.mode='line'
+ liner.start=null;liner.point=liner.part=-1;liner.i=i??d.bores.findIndex(isLine);drill.mode='line'
  if(liner.i>=0)drill.bore=Math.round(d.bores[liner.i][0]/5)/10
  treeFields();prev=''
 }
@@ -12953,7 +12986,7 @@ function lineWidth(w){
 }
 // Tubes of all lines near the view: seen through the earth.
 function lineTubes(){
- const b=lineOf(),quick=!!lineDrag||!!liner.wide,key=[cavesKey,treeMode.draft?.id,liner.i,quick?b?.join():boresMark(treeMode.draft?.bores||liner),quick].join()
+ const b=lineOf(),quick=!!lineDrag||!!liner.wide,key=[cavesKey,treeMode.draft?.id,liner.i,liner.part,quick?b?.join():boresMark(treeMode.draft?.bores||liner),quick].join()
  if(liner.key===key)return liner.tubes
  liner.key=key
  if(liner.tubes?.b)freeBuffer(liner.tubes.b)
@@ -12965,17 +12998,17 @@ function lineTubes(){
   for(let i=1;i<n;i++)for(let k=0;k<N;k++){const j=(k+1)%N,A=rings[i-1],B=rings[i];for(const q of [A[k],B[k],B[j],A[k],B[j],A[j]])v.push(...q,...rgb.map(q=>q*(.62+.38*sin((k+.5)/N*2*Math.PI)+.06*(k%2))),1)}
  }
  for(const o of caves?.list||[])if(o.id!==treeMode.draft?.id)for(const b of o.bores)if(b[0]>0&&b.length>6)tube(b,[.62,.52,.42])
- if(!quick&&treeMode.draft?.bores)tunnelShell(v,treeMode.draft,[1,.66,.28])
+ if(!quick&&treeMode.draft?.bores)tunnelShell(v,treeMode.draft,[1,.66,.28],liner.part)
  else treeMode.draft?.bores?.forEach((b,i)=>{if(b[0]>0&&b.length>6)tube(b,i===liner.i?[1,.66,.28]:[.72,.58,.42])})
  return liner.tubes={b:v.length?buf(v):null,n:v.length/7}
 }
 // The true form of a tunnel, as its walls are.
-function tunnelShell(v,o,rgb){
- const T=VillageTunnel,f=T.field([o.bores]),keys=new Set()
+function tunnelShell(v,o,rgb,part=-1){
+ const T=VillageTunnel,f=T.field([o.bores]),keys=new Set(),chosen=o.bores[part]&&o.bores.length>1&&T.field([[o.bores[part]]])
  for(const s of f.all){const b=T.boxOf(s,.8);for(let i=floor(b[0]/T.size);i<=floor(b[3]/T.size);i++)for(let j=floor(b[1]/T.size);j<=floor(b[4]/T.size);j++)for(let k=floor(b[2]/T.size);k<=floor(b[5]/T.size);k++)keys.add(i+'/'+j+'/'+k)}
  const made=new Map(),point=q=>{
   let c=made.get(q)
-  if(!c){const n=[0,1,2].map(k=>{const a=[...q],b=[...q];a[k]+=.15;b[k]-=.15;return f.at(...a)-f.at(...b)}),l=hypot(...n)||1;c=[...q,...rgb.map(w=>w*(.66+.3*n[1]/l+.12*n[0]/l)),1];made.set(q,c)}
+  if(!c){const n=[0,1,2].map(k=>{const a=[...q],b=[...q];a[k]+=.15;b[k]-=.15;return f.at(...a)-f.at(...b)}),l=hypot(...n)||1;c=[...q,...(chosen&&chosen.at(...q)<.14?[.35,1,.85]:rgb).map(w=>w*(.66+.3*n[1]/l+.12*n[0]/l)),1];made.set(q,c)}
   return c
  }
  for(const key of keys){
@@ -13264,7 +13297,14 @@ function panelParts(){
  ui('treeKinds').hidden=!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
  // Undo belongs to the last saved change, not to the thing in hand.
  ui('treeUndo').hidden=d?!lining()||!treeMode.strokes.length:!treeMode.undos?.length
- if(lining())ui('treeBack').hidden=true
+ const whole=standing(),many=whole&&d.bores.length>1
+ if(lining())ui('treeBack').hidden=!whole||!treeMode.strokes.length
+ ui('treeRemove').textContent=many?'Прибрати все':'Прибрати'
+ ui('tunnelPart').hidden=!many
+ if(many){
+  const taken=!!d.bores[liner.part]
+  ui('tunnelPart').disabled=!taken;ui('tunnelPart').textContent=taken?'Прибрати цю частину':'Торкніться частини тунелю'
+ }
 }
 const treeNow=()=>displayYear||new Date().getFullYear()
 // The kept shapes of a place or the levels of a pond: [[year, shape or level],…].
@@ -14062,7 +14102,7 @@ function onRungs(o,px,py){
  for(let i=0;i<=n;i++){
   const t=i/n,p=onScreen(o.at[0]+d[0]*(o.depth||0)*t,y+o.height*t,o.at[1]+d[1]*(o.depth||0)*t,.2)
   if(!p)continue
-  const q=hypot((px-p.x)/max(20,o.width*.7*p.s),(py-p.y)/max(20,.4*p.s))
+  const q=hypot((px-p.x)/max(30,o.width*.8*p.s),(py-p.y)/max(30,.4*p.s))
   if(!best||q<best.d)best={d:q,k:p.k}
  }
  return best
@@ -14344,9 +14384,11 @@ async function forgetTree(id){
  try{await journalOp('readwrite',s=>s.delete('tree:'+key))}catch{}
 }
 ui('treeDone').onclick=doneTree
+ui('tunnelPart').onclick=cutPart
 ui('treeBack').onclick=()=>{
  const d=treeMode.draft,last=treeMode.strokes.pop()
  if(!last)return
+ if(d.species==='tunnel'){d.bores=last.bores;liner.part=-1;lineSet();return}
  if(d.species==='soil')freeSoil(VillageSoil.box(d))
  Object.assign(d,last);soilRevision++;clearGroves();treeFields();redrawDraft()
 }
