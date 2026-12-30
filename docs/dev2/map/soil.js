@@ -6,7 +6,7 @@
 // The surveyed relief stays as it is: this is only what was added to it or taken away.
 globalThis.VillageSoil=(()=>{
  const {floor,ceil,min,max,abs,round,hypot,sin,cos}=Math
- const skins=['','grass','earth','clay','sand','stone']
+ const skins=['','grass','earth','clay','sand','stone','asphalt']
  const LIMIT=480,DEEP=3000
  const isTrack=v=>Array.isArray(v)&&v[0]?.from!==undefined
  const make=([x,z])=>({corner:[floor(x)-8,floor(z)-8],size:[17,17],cells:new Float32Array(289),skin:new Uint8Array(289)})
