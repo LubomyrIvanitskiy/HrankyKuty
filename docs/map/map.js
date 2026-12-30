@@ -1093,6 +1093,14 @@ if(finishKind<-.9){
   }
   if(objects>1.5&&color.a>2.5){
    vec2 p=ray.xz+district.xy;
+   if(color.a>3.36){
+    vec2 fuv=texture2D(grain,p*.078).rg;
+    vec2 cell=abs(fract((p+fuv*.45)*mat2(.33,.15,-.15,.33))-.5);
+    float seam=smoothstep(.486,.5,max(cell.x,cell.y));
+    float rim=pow(1.-abs(normalize(ray).y),3.);
+    vec3 frost=mix(vec3(.43,.65,.74),vec3(.77,.91,.93),fuv.x*.68+rim*.32);
+    gl_FragColor=vec4(frost+.042*seam,1.);return;
+   }
    if(color.a<3.12&&hydro.z>0.){
     vec2 loc=p-hydro.xy+1.;
     if(min(loc.x,loc.y)>=0.&&max(loc.x,loc.y)<hydro.z)discard;
@@ -2229,7 +2237,7 @@ function schoolGrade(x,z){
 }
 // The relief with what people dug and heaped in the shown year.
 // Experimental hydrology. The authored soil stays intact under the dated earthworks.
-let hydraulicWorks=[],hydraulicMesh=null,hydraulicDirty=true,hydraulicCaves=[],hydroStamp='',hydroRev=0
+let hydraulicWorks=[],hydraulicMesh=null,hydraulicDirty=true,hydraulicCaves=[],hydroStamp=''
 function hydroLift(x,z){
  let fill=0,cut=0
  for(const o of hydraulicWorks){
@@ -2292,15 +2300,15 @@ function hydroPaint(){
    if(near){
     for(let a=-1;a<1;a+=.25)for(let b=-1;b<1;b+=.25){
      const cold=l.frozen(x+a+.125,z+b+.125)
-     sheet(x+a,z+b,cold?y+.055:y,.25,.25,cold?ice:aqua,cold?1:3.25)
+     sheet(x+a,z+b,cold?y+.055:y,.25,.25,cold?ice:aqua,cold?3.4:3.25)
     }
-   }else sheet(x-r,z-r,solid?y+.055:y,s,s,solid?ice:aqua,solid?1:3.25)
+   }else sheet(x-r,z-r,solid?y+.055:y,s,s,solid?ice:aqua,solid?3.4:3.25)
    for(const j of [k+1,k+l.n]){
     if(j>=l.depth.length||j===k+1&&j%l.n===0||l.depth[j]<=.022)continue
     const h=l.bed[j]+l.depth[j]
     if(abs(y-h)<.005)continue
     const a=j===k+1?x+r:x-r,b=j===k+1?z-r:z+r,q=solid?.055:0
-    quad([a,y+q,b],[x+r,y+q,z+r],[x+r,h+q,z+r],[a,h+q,b],solid?edge:aqua,solid?1:3.25)
+    quad([a,y+q,b],[x+r,y+q,z+r],[x+r,h+q,z+r],[a,h+q,b],solid?edge:aqua,solid?3.4:3.25)
    }
   }
   for(const o of hydraulicCaves)for(const [x,z] of o.tops)sheet(x-.25,z-.25,o.level-.01,.5,.5,aqua,3.25)
@@ -2347,6 +2355,14 @@ function mountHydrology(){
   walking:()=>strolling&&!swim&&!seat&&!air&&abs(feetY-iceFloor(X-hx,Z-hz))<.4,
   here:()=>strolling?[X-hx,Z-hz]:groundUnder(innerWidth/2,view.clientHeight*.5)||[pivotX-hx,pivotZ-hz],
   go(x,z){if(strolling)leaveStreet();explore();browse=true;pivotX=hx+x;pivotZ=hz+z;bearing=0;navRange=94;tilt=.87;heightBias=0;placeEye()},
+  stand(x,z){
+   const h=iceFloor(x,z)
+   if(h===-Infinity||walk||treeMode||solid(hx+x,hz+z))return false
+   if(strolling)leaveStreet()
+   explore();browse=true;X=hx+x;Z=hz+z;Y=h+1.68;tilt=.22;bearing=0
+   setMode('foot');prev=''
+   return strolling
+  },
   dive(){const x=X-hx,z=Z-hz,h=hydroLevel(x,z);if(h==null||h-landAt(x,z)<DEEP){houseTip('Тут мілко для пірнання');return}
    feetY=h-1.3;Y=h-.43;air=null;deepHere();prev=''},
   key:()=>[soilRevision,caveCut,pondCount,!!riverBed,!!countryside].join('/'),
@@ -2369,7 +2385,7 @@ function mountHydrology(){
    if(caves&&Math.floor(l.elapsed/15)!==hydroStamp){hydroStamp=Math.floor(l.elapsed/15);hydroSeep(l)}
    for(const [k,o] of l.mills)o.spin=(o.spin||0)+min(1.2,l.speed[k]*30)
   },
-  invalidate(){hydraulicDirty=true;hydroRev++;prev=''},
+  invalidate(){hydraulicDirty=true;prev=''},
   plan(ctx,px,py,l){
    ctx.fillStyle='#39363198';ctx.strokeStyle='#fff9';ctx.lineWidth=.8
    if(!shownYear())for(const [pts] of village.houses){
@@ -13830,7 +13846,7 @@ function stepOnFoot(){
  const speed=2.9+5.8*boost
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  // Water up to the waist slows the legs.
- const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
+ const wet=swim||iceFloor(X-hx,Z-hz)>-Infinity?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
  let dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
  if(!air&&!climb&&onRoof()){const t=hypot(...VillageRoofs.lean(roofOver,X-hx,Z-hz)),q=1/Math.sqrt(1+1.6*t*t);dx*=q;dz*=q}
  if(stun>0){dx*=1-.75*min(1,stun*2);dz*=1-.75*min(1,stun*2)}

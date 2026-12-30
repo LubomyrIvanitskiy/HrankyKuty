@@ -3,8 +3,8 @@
 globalThis.Catchment=class Catchment{
  constructor(x,z,n=161,s=2){
   this.n=n;this.s=s;this.x=Math.round(x)-(n>>1)*s;this.z=Math.round(z)-(n>>1)*s
-  for(const name of ['bed','depth','delta','speed','snow','dam','base'])this[name]=new Float32Array(n*n)
-  this.objects=[];this.elapsed=0;this.out=0;this.input=0;this.vapor=0;this.ice=0;this.holes=[];this.drains=[]
+  for(const name of ['bed','depth','delta','speed','soil','snow','dam','base'])this[name]=new Float32Array(n*n)
+  this.objects=[];this.elapsed=0;this.out=0;this.input=0;this.retained=0;this.vapor=0;this.ice=0;this.holes=[];this.drains=[]
  }
  index(x,z){
   const i=Math.round((x-this.x)/this.s),j=Math.round((z-this.z)/this.s)
@@ -53,13 +53,18 @@ globalThis.Catchment=class Catchment{
   for(let i=0;i<d.length;i++){
    snow[i]+=flurry
    const melt=Math.min(snow[i],thaw);snow[i]-=melt
-   d[i]+=rain+melt
+   // Soil fills initially, then drains slowly. Only new runoff can infiltrate.
+   const runoff=rain+melt
+   const intake=temp<=0?0:Math.min(runoff,.00018+Math.max(0,.037-this.soil[i])*.055)
+   this.soil[i]=Math.max(0,Math.min(.037,this.soil[i]+intake)-.00006-evap)
+   this.retained+=intake*area
+   d[i]+=runoff-intake
    const loss=Math.min(d[i],evap);d[i]-=loss;this.vapor+=loss*area
   }
   // Each of four faces exports at most 20% of donor depth (no negative cells).
   const face=(i,j)=>{
    const h=b[i]+d[i]-b[j]-d[j],from=h>0?i:j
-   const q=Math.min(Math.abs(h)*.17,d[from]*.2)*(h>0?1:-1)
+   const q=Math.min(Math.abs(h)*.17,d[from]*.2)*(h>0?1:-1)*(this.ice>=.08?.24:1)
    a[i]-=q;a[j]+=q;speed[from]+=Math.abs(q)
   }
   for(let i=0;i<d.length;i++){

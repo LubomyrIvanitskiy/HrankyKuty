@@ -38,15 +38,15 @@ label{display:flex;gap:8px;align-items:center;justify-content:space-between;marg
 <div class="buttons" id="tools"></div>
 <label id="amount">Розмір<input type="range" id="value"><output id="num"></output></label>
 <div id="hint" role="status"></div>
-<div class="buttons"><button id="focus">Показати в 3D</button><button id="undo">Скасувати дію</button></div>
+<div class="buttons"><button id="stand" class="primary" hidden>Стати на лід</button><button id="focus">Показати в 3D</button><button id="undo">Скасувати дію</button></div>
 <details><summary>Об’єкти та роки</summary><div id="roster"></div><small>Створені об’єкти діють від обраного року до вилучення. Зміни зберігаються в цьому браузері.</small></details>
-<details><summary>Як працює модель</summary><small>Осередок 2 × 2 м. Вода рухається за перепадом рівнів, за краєм ділянки витікає. Колір показує глибину. Коло з точкою — місце виміру. Схема умовна, для гри. Це не прогноз підтоплення.<br><br>Пуск прискорює час. Мороз накопичує лід, тепло розтоплює сніг і посилює випаровування. На льоду доступний льодобур. Під водою пливи в бік ополонки, підніми погляд, щоб виринути.<br><br>Зміна ділянки чи рельєфу починає новий розрахунок. Погодні умови й ополонки прив’язані до року. «Спочатку» скидає воду та лід поточної ділянки, споруди лишаються.</small></details>
+<details><summary>Як працює модель</summary><small>Осередок 2 × 2 м. Вода рухається за перепадом рівнів, за краєм ділянки витікає. Колір показує глибину. Коло з точкою — місце виміру. Схема умовна, для гри. Це не прогноз підтоплення.<br><br>Пуск прискорює час. Мороз накопичує лід, тепло розтоплює сніг і посилює випаровування. На льоду доступний льодобур. Під водою пливи в бік ополонки, підніми погляд, щоб виринути, і натисни стрибок, щоб вилізти на лід.<br><br>Глибини зберігаються до закриття вкладки. «Паводок» додає воду до рівня на 2 м вище точки виміру. Погодні умови й ополонки прив’язані до року. «Спочатку» скидає воду та лід поточної ділянки, споруди лишаються.</small></details>
 <small id="notice"></small>
 </main></section>`
 const $=id=>root.getElementById(id),canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d')
 const sites=[[337,-240],[259,364],[-136,-526],[-777,1585]]
 const tools={probe:'Глибина',spring:'Джерело',cut:'Яр',dam:'Гребля',mill:'Млин',hole:'Ополонка'}
-const key='hk.catchment.3'
+const key='hk.catchment.3'+(new URLSearchParams(location.search).has('plan')?'.plan':'')
 let saved
 try{saved=JSON.parse(localStorage.getItem(key))}catch{}
 let db=saved||{objects:[],years:{},site:0},api=null,year=0,grid=null,build=0,sim=0,playing=false,monitor='',time=0,tool='probe',first=null,target=null,cfg,undo=[],last=0,live=false
@@ -66,7 +66,7 @@ function cacheDepth(g,reset=false){
 }
 function record(){
  if(!grid)return
- if(grid.elapsed)cacheDepth(grid)
+ cacheDepth(grid)
  cfg.records[grid.x+','+grid.z]={ice:grid.ice,elapsed:grid.elapsed,holes:grid.holes}
  save()
 }
@@ -200,6 +200,7 @@ function paint(){
  }
  for(const h of g.holes)line(h.x,h.z,h.x+.1,h.z,'#132d46',9)
  const [x,z]=target,i=g.index(x,z)
+ $('stand').hidden=!api.stand||!frozen||!g.frozen(x,z)||g.level(x,z)==null
  ctx.strokeStyle='white';ctx.lineWidth=3;ctx.beginPath();ctx.arc(px(x),py(z),10,0,7);ctx.stroke()
  line(x,z,x+.1,z,'#102e36',6)
  ctx.fillStyle='#163c39';ctx.font='bold 16px system-ui';ctx.fillText('↑ Пн',425,27)
@@ -212,8 +213,23 @@ function relocate(i,at){
 }
 $('launch').onclick=()=>{$('panel').hidden=false;refresh()}
 $('close').onclick=()=>{$('panel').hidden=true}
+$('stand').onclick=()=>{
+ if(!grid||!target||!api.stand(...target)){$('hint').textContent='Потрібна вільна точка на льоду.';return}
+ $('panel').hidden=true
+}
 $('focus').onclick=()=>{if(target){api.go(...target);$('panel').hidden=true}}
-$('auger').onclick=()=>{hole(...api.here());api.dive()}
+$('auger').onclick=()=>{
+ const p=api.here()
+ if(!api.walking())return
+ if(grid.index(...p)<0){
+  const old=grid.ice
+  relocate(4,p.map(Math.round))
+  const token=build
+  const drill=()=>{if(token!==build)return;if(!grid){requestAnimationFrame(drill);return}
+   grid.ice=old;hole(...p);api.dive()}
+  requestAnimationFrame(drill)
+ }else{hole(...p);api.dive()}
+}
 $('here').onclick=()=>relocate(4,api.here().map(Math.round))
 $('site').onchange=e=>relocate(e.target.selectedIndex,e.target.selectedIndex===4?api.here().map(Math.round):null)
 $('era').onchange=e=>{api.era(+e.target.value);setYear(+e.target.value)}
@@ -253,8 +269,8 @@ function tick(now){
  if(monitor!==api.key()){monitor=api.key();record();reset()}
  if(grid&&now-time>200){
   time=now
-  const p=api.here()
-  $('auger').hidden=!api.walking()||!grid.frozen(...p)||grid.level(...p)==null
+  const p=api.walking()?api.here():null
+  $('auger').hidden=!p||!grid.frozen(...p)
   if(playing&&sim<4)sim+=4
  }
  if(grid&&sim>0){
