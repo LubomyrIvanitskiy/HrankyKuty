@@ -1220,9 +1220,9 @@ vec3 discOffset(vec3 body){
 }
 uniform vec3 moonPrime,moonEast,moonPole;
 uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
-float blocked(vec2 uv,float depth){
+float sunGap(vec2 uv,float depth){
  vec2 rg=texture2D(shadeMap,uv).rg;
- return step(dot(rg,vec2(1.,1./255.)),depth);
+ return (depth-dot(rg,vec2(1.,1./255.)))*512.;
 }
 // Compare packed depth at texel centres, then interpolate visibility, not depth.
 vec3 shadowWeights(float f,float softness){
@@ -1264,7 +1264,7 @@ float sunlight(){
 #endif
  float depth=.5-(z+nearBias)/512.;
  depth=mix(.5-(z+bias)/512.,depth,nearWeight);
- float shade=0.;
+ float shade=0.,gapSum=0.,hits=0.;
  vec2 grid=uv/sunParams.y;
  vec2 f=fract(grid)-.5;
  vec2 centre=uv-f*sunParams.y;
@@ -1274,8 +1274,37 @@ float sunlight(){
  wx=mix(wx,vec3(.33333333),even);wy=mix(wy,vec3(.33333333),even);
  for(int j=0;j<3;j++)for(int i=0;i<3;i++){
   vec2 offset=spread*vec2(float(i)-1.,float(j)-1.);
-  shade+=wx[i]*wy[j]*blocked(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
+  float gap=sunGap(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
+  float hit=step(0.,gap);
+  shade+=wx[i]*wy[j]*hit;
+  gapSum+=clamp(gap,0.,110.);
+  hits+=hit;
  }
+ // Reuse the contact filter as a blocker search. The sun subtends about
+ // 0.0093 radians. Convert its projected radius from metres to texels.
+ float separation=gapSum/max(hits,1.);
+ float penumbra=separation*.00465*(1.+.36*sunParams.z)/texel;
+ float blend=smoothstep(.45,1.85,penumbra/spread);
+ if(blend>0.){
+  float radius=min(8.,sqrt(spread*spread+penumbra*penumbra));
+  float visibility=0.;
+  // Golden-angle disk. Anchor the rotation to the shadow map so moving
+  // the camera does not change the sample pattern on a stationary surface.
+  float angle=6.2831853*fract(52.982*fract(dot(floor(grid),vec2(.06711,.00584))));
+  vec2 dir=vec2(cos(angle),sin(angle));
+  for(int k=0;k<16;k++){
+   vec2 tap=dir*(radius*sqrt((float(k)+.5)/16.));
+   vec2 delta=floor(f+tap+.5)-f;
+   float gap=sunGap(uv+tap*sunParams.y,depth+dot(gradient,delta));
+   visibility+=step(0.,gap);
+   dir=mat2(-.737369,.675490,-.675490,-.737369)*dir;
+  }
+  shade=mix(shade,visibility/16.,blend);
+ }
+ // Sky fill on snow and atmospheric scatter soften long low-sun shadows.
+ float lowSun=1.-smoothstep(.05,.36,lightDir.y);
+ float distant=smoothstep(2.,78.,separation);
+ shade*=1.-distant*(.09+.20*lowSun+(atmosphere.x==3. ? .09 : 0.));
  return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
 }
 
