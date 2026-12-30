@@ -38,7 +38,7 @@ globalThis.KutyHomes=(()=>{
   const a=p[1][0]-p[0][0],b=p[1][1]-p[0][1],dx=p[2][0]-p[1][0],dz=p[2][1]-p[1][1]
   const skew=(a*dx+b*dz)/(a*dz-b*dx)
   const {len:L,u,w,quad,tri,bar,box}=frame(p[0],p[1],base,v,skew)
-  const H=stable?2.84:barn?3.36:cottage?3.58:big?5.05:neighbor?3.86:2.86,S=stable?.13:barn?.24:cottage?.56:big?1.16:neighbor?.52:-.15,D=(a*dz-b*dx)/L
+  const H=stable?2.84:barn?3.36:cottage?3.58:big?5.05:neighbor?3.86:2.86,S=stable?.13:barn?.24:cottage?.56:big?1.16:neighbor?.76:-.15,D=(a*dz-b*dx)/L
   const plaster=finish?.wall||(stable?[.566,.379,.273]:barn?[.705,.683,.625]:cottage?[.625,.608,.584]:big?[.906,.906,.916]:neighbor?[.791,.61,.517]:[.824,.799,.738]),roof=finish?.roof||(stable?[.306,.279,.248]:barn?[.476,.306,.225]:cottage?[.355,.345,.348]:big?[.29,.286,.30]:neighbor?[.709,.439,.348]:[.263,.242,.222])
   const front=light(w,-u)
   // Trace the actual survey polygon, including the stepped garden-side return of No. 585.
@@ -72,7 +72,10 @@ globalThis.KutyHomes=(()=>{
     rect(A+.066,B-.066,y+.072,y+h-.069,.057,door?stone:shade([.218,.265,.304],l))
     if(!door){
      rect(A+.07,B-.07,y+h*.44,y+h-.08,.065,shade([.407,.461,.499],l))
-     rect(t-.039,t+.039,y,y+h,.08,frame)
+     if(neighbor&&i===1){
+      rect(A+.07,B-.07,y+.07,y+h-.08,.069,shade([.74,.72,.7],l))
+      for(const x of [t-width/6,t+width/6])rect(x-.03,x+.03,y,y+h,.08,frame)
+     }else rect(t-.039,t+.039,y,y+h,.08,frame)
      if(!big)rect(A,B,y+h*.68,y+h*.68+.06,.085,frame)
      quad(at(A-.11,y,.024),at(B+.11,y,.024),at(B+.11,y-.036,.22),at(A-.11,y-.036,.22),frame)
      rect(A-.11,B+.11,y-.078,y-.036,.22,frame)
@@ -178,7 +181,7 @@ globalThis.KutyHomes=(()=>{
     if(i===0)for(const t of [.37,.61])windowAt(len*t,.81,1.07,1.94)
     if(i===1){
      for(const t of [.19,.81]){
-      windowAt(len*t,1.01,1.49,1.82)
+      windowAt(len*t,1.12,1.44,1.72)
       plane(len*t-.89,len*t+.89,2.94,3.036,.127,shade([.725,.514,.411],l))
      }
      for(const t of [.024,.976])plane(len*t-.11,len*t+.11,S,H-.14,.039,shade([.74,.52,.401],l))
@@ -218,6 +221,13 @@ globalThis.KutyHomes=(()=>{
    const edge=M+over
    const A=pt(edge,-over),B=pt(hip,-over),C=pt(hip,D+over),E=pt(edge,D+over)
    const tint=shade(roof,.79+.24*light(side*u,side*w))
+   if(neighbor&&side===1){
+    const brick=[.55,.31,.234]
+    box(M+.47,D*.704,.29,.31,peak-.94,peak+.84,brick)
+    box(M+.47,D*.704,.34,.36,peak+.83,peak+.96,felt)
+    box(L+.09,D-.38,.063,.06,bottom-base,H-.49,stone)
+    bar([L+.09,H-.49,D-.38],pt(edge,D-.38,-.1),.065,stone)
+   }
    quad(A,B,C,E,tint,v,2)
    if(hip)quad(B,pt(0,start(0)),pt(0,D-start(0)),C,tint,v,2)
    for(const d of [-over,D+over]){
@@ -495,16 +505,16 @@ globalThis.KutyHomes=(()=>{
    lines.push(pair)
   }
   // 00:04–08. The green frontage starts at the last masonry post.
-  const left=[200.39,-150.18],right=[204.15,-151.67]
+  const left=[204.96,-152.02],right=[209.1,-153.8]
   add([193.398,-144.951],[195.28,-148.09],'green')
   add([195.28,-148.09],left,'green')
   add(left,right,'green',true)
-  add(right,[209.1,-153.8],'green')
-  streets.aprons.push(yardStrip([[202.27,-150.925,3.48],[201.2,-153.65,3.48]]))
+  // The deer gate ends at the neighbouring masonry pier.
+  streets.aprons.push(yardStrip([[207.03,-152.91,3.48],[205.85,-155.62,3.48]]))
   const inside=courts?.pads?.[courts.footways?.[806]]
   if(inside&&greenLanding&&courts.doors?.[806]===3){
    courts.offsets[806]=greenEntry
-   inside[2]=yardStrip([...greenLanding,[202.27,-150.925]].map(p=>[...p,1.04]))
+   inside[2]=yardStrip([...greenLanding,[207.03,-152.91]].map(p=>[...p,1.04]))
   }else if(inside)trimEntrance(inside,left,right)
   // 00:35–44. Pale facade behind iron railings on the meadow side.
   // Keep the small wicket before the old cottage clear of the solid panels.
@@ -1217,7 +1227,11 @@ globalThis.KutyHomes=(()=>{
     if(a[0]<215){
      const motif=[.806,.587,.457]
      if(entry){
-      strip(base,base+.225,paint)
+      strip(base,base+.276,paint)
+      for(const h of [.4,1.39])for(let j=0;j<22;j++){
+       const loop=i=>p((j+.5+.44*cos(i*PI/5))/22,h+.077*sin(i*PI/5),-.032)
+       for(let k=0;k<10;k++)bar(loop(k),loop(k+1),.011,white)
+      }
       // Two facing animal ornaments on the double gate.
       for(const side of [1,-1]){
        const at=(x,h)=>p(.5+side*x/(r-l),h,-.065)
@@ -3576,9 +3590,28 @@ globalThis.KutyHomes=(()=>{
    const gable=walls||[.91,.90,.865]
    for(const t of [0,end/2,end])
     point(at(t,0),top+.05+(t===end/2?5.4*.62:0),gable,l)
-   if(!left)return false
+   if(!left){
+    // Single side window, downpipe and a dish on the road-facing rake.
+    const P=(x,y,z)=>[...at(x/distance,z),top+y]
+    const rod=(a,b,r,c=iron)=>ctx.link(P(...a),P(...b),r,c)
+    ctx.post(at(.18/distance,.14),.045,base-.23,top+.05,iron)
+    rod([.18,.05,.14],[1.7,1.04,.14],.066,felt)
+    rod([-.57,-.32,.15],[5.4,3.42,.15],.129,[.45,.214,.182])
+    rod([5.4,3.42,.15],[11.36,-.32,.15],.129,[.45,.214,.182])
+    const C=P(1.72,1.47,.22)
+    ctx.post(at(1.72/distance,.22),.04,top+.75,top+1.46,iron)
+    const rim=t=>P(1.72+.46*cos(t),1.47+.52*sin(t),.34-.13*sin(t)+.41*cos(t))
+    for(let j=0;j<24;j++){
+     const a=rim(j*PI/12),b=rim((j+1)*PI/12)
+     for(const p of [C,a,b])point(p,p[2],j<12?[.56,.66,.74]:[.88,.82,.72],1)
+    }
+    rod([1.72,1,.28],[1.72,1.41,.71],.025)
+    rod([1.72,1.41,.71],[1.72,1.47,.71],.073)
+    pane(.43,.58,base+1.1,1.44,[.42,.44,.46])
+    return true
+   }
    // Small pale attic sash above the side windows facing the older house.
-   const pane=(t,r,y,h,glass)=>{
+   function pane(t,r,y,h,glass){
     opening('window',t,r,y,y+h)
     const band=(w,d,c)=>face(at(t-w/distance,d),at(t+w/distance,d),y,y+h,c,l)
     band(r+.085,.05,white)
@@ -4001,10 +4034,10 @@ globalThis.KutyHomes=(()=>{
   // Low rendered concrete retaining wall and iron bars. Break the wall at the entrances.
   function railing(a,b,gate,light,base){
    const n=gate?2:Math.ceil((b-a)/2.44),c=light?silver:dark
-   const point=(t,h)=>[t,level(at(t,curb))+h,curb]
+   const point=(t,h)=>[t,level(at(t,curb))+h*(gate&&!light?.9:1),curb]
    for(let j=0;j<=n;j++){
     const t=a+(b-a)*j/n,y=point(t,0)[1],r=gate&&j===1?.029:.06
-    box(t,curb,r,r,y+(r<.05?.05:-.27),y+1.59,c)
+    box(t,curb,r,r,y+(r<.05?.05:-.27),y+(gate&&!light?1.43:1.59),c)
     if(!j)continue
     const l=t-(b-a)/n
     if(base){
@@ -4041,14 +4074,14 @@ globalThis.KutyHomes=(()=>{
     const count=Math.ceil((t-l)/(light?.29:.151))
     for(let k=1;k<count;k++){
      const x=l+(t-l)*k/count,h=point(x,0)[1]
-     quad([x-.015,h+(base?.54:.12),curb],[x+.015,h+(base?.54:.12),curb],[x+.015,h+1.5,curb],[x-.015,h+1.5,curb],c)
+     quad([x-.015,h+(base?.54:.12),curb],[x+.015,h+(base?.54:.12),curb],[x+.015,h+(gate&&!light?1.35:1.5),curb],[x-.015,h+(gate&&!light?1.35:1.5),curb],c)
     }
    }
   }
   railing(limit,gateFrom,false,false,true)
   railing(gateFrom,gateTo,true,false,false)
   railing(gateTo,29.1,false,false,false)
-  railing(29.1,29.1+span,true,true,false)
+  railing(29.1,29.1+span,true,false,false)
   // Light metal sections, double gate and a peaked pedestrian gate.
   const pier=([t,d],r=.07)=>{
    const h=level(at(t,d))
