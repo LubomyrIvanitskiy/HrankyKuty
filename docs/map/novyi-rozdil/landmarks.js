@@ -117,8 +117,9 @@ export function landmark(id,ground,quad,tri){
    }
    for(let i=0;i<5;i++){
     const u=side*(5+i*5),v=56
-    loft([[.19,.72,.72,u,v],[1,1,1,u,v],[1.14,.92,.92,u,v]],0xb3ae9e,8)
-    loft([[1.13,.86,.86,u,v],[1.58,.53,.53,u,v],[1.7,.1,.1,u,v]],0x557444,8)
+    const offset=land(u,v,0)[1]-y
+    loft([[offset+.08,.72,.72,u,v],[offset+1,1,1,u,v],[offset+1.14,.92,.92,u,v]],0xb3ae9e,8)
+    loft([[offset+1.13,.86,.86,u,v],[offset+1.58,.53,.53,u,v],[offset+1.7,.1,.1,u,v]],0x557444,8)
    }
   }
  }

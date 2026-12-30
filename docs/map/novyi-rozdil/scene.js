@@ -1,6 +1,6 @@
-import {identify} from './landmarks.js?v=2'
+import {identify} from './landmarks.js?v=3'
 import {grid,download} from './data.js'
-import {mesh,inside} from './mesh.js?v=civic2'
+import {mesh,inside} from './mesh.js?v=civic3'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -37,6 +37,7 @@ export async function create(api){
     g.box=g.box.map((v,i)=>i<2?min(v,box[i]):max(v,box[i]))
    }
    cell.groups=[...groups.values()]
+   api.onWallsReady?.()
    cell.failed=0
   }catch(e){
    if(cell.ctrl===ctrl){console.warn('Новий Розділ',cell.key,e);cell.failed=Date.now()+30000}

@@ -8252,7 +8252,7 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
 // Optional modern district. Keep the village bundle independently usable.
 const includeRozdil=true
 const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=-1200&&z>=-2100&&z<=2400
-let rozdil,openingRozdil=false,cityRetry=0,cityActive=false
+let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
  const x=X-hx,z=Z-hz
  const active=includeRozdil&&!!village&&!houseYear()&&x< -540&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
@@ -8260,14 +8260,26 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=civic1').then(m=>m.create({
-   houses:village.houses,editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=walk3').then(m=>m.create({
+   onWallsReady:()=>{checkCitySpawn=true},houses:village.houses,editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
  }
  try{
   const msg=rozdil?rozdil.update(x,z,shortRange(),active):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
+  // A shared foot view may have arrived before its building outlines.
+  if(active&&checkCitySpawn&&rozdil){
+   checkCitySpawn=false
+   if(strolling&&!air&&!seat&&!climb&&!swim&&abs(feetY-footAt(x,z))<.5&&rozdil.blocked(x,z)){
+    escape:for(let r=.5;r<=64;r+=.5)for(let i=0;i<32;i++){
+     const dir=bearing+Math.PI+i*Math.PI/16
+     const u=X+r*sin(dir),v=Z+r*cos(dir)
+     if(solid(u,v)||blockedSite(u-hx,v-hz))continue
+     X=u;Z=v;feetY=walkSurface(u,v);Y=feetY+1.68;prev='';break escape
+    }
+   }
+  }
   const credit=(active?(msg?msg+' · ':'')+'OpenFreeMap · © OpenMapTiles · ':'')+'© OpenStreetMap contributors'
   if(ui('credits').textContent!==credit)ui('credits').textContent=credit
  }catch(e){console.warn(e);rozdil=null;cityRetry=Date.now()+30000}
@@ -9939,7 +9951,7 @@ function setMode(mode){
   // Step out where the car stands.
   if(car){pivotX=hx+car.x;pivotZ=hz+car.z;bearing=car.a;dismounting=true}
   // From the sky a person drops straight down from the place where the eye was.
-  else if(!walk&&abs(X-hx)<1890&&abs(Z-hz)<1590)dropFrom={x:X,y:Y,z:Z,tilt}
+  else if(!walk&&((abs(X-hx)<1890&&abs(Z-hz)<1590)||inRozdil(X-hx,Z-hz)))dropFrom={x:X,y:Y,z:Z,tilt}
   try{ui('street').click()}finally{dismounting=false;dropFrom=null}
   if(car&&strolling&&caves&&car.y<landAt(car.x,car.z)-.6)goDown(car.y+.2)
  }
@@ -12632,7 +12644,7 @@ localViews['#event-church']=localViews['#church']
 localViews['#event-school']=localViews['#school']
 if(includeRozdil)localViews['#novyi-rozdil']=[-2147,-220,0,310,-.78]
 if(includeRozdil){
- localViews['#nr-palace']=[-2149.221,81.257,0.54,17,-0.32]
+ localViews['#nr-palace']=[-2149.221,81.257,0.54,17,-0.49]
  localViews['#nr-shevchenko']=[-1418.358,-225.899,1.31,6,-0.32]
  localViews['#nr-halychyna']=[-2898.676,106.754,0.72,110,-0.68]
  localViews['#nr-mall']=[-1637.455,-233.935,2.45,24,-0.32]
@@ -14059,7 +14071,9 @@ function stepInside(dx,dz,aslant=false){
  const tight=(x,y,z)=>{let n=0;for(let i=0;i<8;i++)if(!T.open(f,footAt,x+.27*sin(i*Math.PI/4),y,z+.27*cos(i*Math.PI/4)))n++;return n}
  const free=(x,z)=>{
   const land=footAt(x,z),here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
-  if(abs(x)>1890||abs(z)>1590||!inside&&solid(hx+x,hz+z))return null
+  // The tunnel controller also handles ordinary steps on the city surface.
+  if((abs(x)>1890||abs(z)>1590)&&!inRozdil(x,z))return null
+  if(!inside&&solid(hx+x,hz+z))return null
   // On the grass, away from every hole, it is an ordinary walk.
   if(!f.near(x,z)||!inside&&feetY>here-.4&&f.at(x,land-.05,z)>.12)return land
   const y=T.footing(f,footAt,x,feetY,z,air?.35:.65,60)

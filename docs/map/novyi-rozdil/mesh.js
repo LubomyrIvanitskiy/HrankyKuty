@@ -1,4 +1,4 @@
-import {drawSite} from './landmarks.js?v=2'
+import {drawSite} from './landmarks.js?v=3'
 import {area} from './data.js'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
