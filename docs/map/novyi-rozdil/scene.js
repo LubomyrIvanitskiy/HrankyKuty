@@ -1,5 +1,6 @@
+import {identify} from './landmarks.js'
 import {grid,download} from './data.js'
-import {mesh,inside} from './mesh.js'
+import {mesh,inside} from './mesh.js?v=civic1'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -24,9 +25,10 @@ export async function create(api){
     await download(cell,ctrl.signal)
    if(cell.ctrl!==ctrl||ctrl.signal.aborted)return
    const groups=new Map()
-   for(const row of rows){
+   for(const row of identify(rows,cell)){
+    if(row[0]==='skip'||row[5]==='school5'&&api.editedSchool?.())continue
     const p=row[4],box=bounds(p),[l,b,r,t]=box,x=(l+r)/2,z=(b+t)/2
-    if(row[0]==='b'&&r>-1360&&old.some(q=>inside(q,x,z)||q.some(([a,c])=>inside(p,a,c))))continue
+    if(row[0]==='b'&&!row[5]&&r>-1360&&old.some(q=>inside(q,x,z)||q.some(([a,c])=>inside(p,a,c))))continue
     const key=Math.floor(x/130)+','+Math.floor(z/130)
     if(!groups.has(key))groups.set(key,{box:box.slice(),rows:[],walls:[]})
     const g=groups.get(key)
@@ -80,7 +82,7 @@ export async function create(api){
     const start=performance.now()
     for(const {g,k} of todo){
      const a=mesh(g.rows,api.ground,k==='near')
-     g[k]={b:a.length?api.buf(a):null,n:a.length/7}
+     g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='school5'),b:a.length?api.buf(a):null,n:a.length/7}
      if(g[k].b)visible.push(g[k])
      api.refresh()
      if(performance.now()-start>4)break
@@ -88,6 +90,7 @@ export async function create(api){
    }
    return error?'Дані міста завантажено не повністю':pending?'Завантажую Новий Розділ…':''
   },
+  schoolVisible(){return visible.some(t=>t.replaces)},
   draw(){for(const t of visible)api.draw(t.b,t.n)}
  }
 }
