@@ -66,4 +66,14 @@ assert.equal(stages(three).length,3);assert.equal(join([{year:1,...make([0,0])}]
  if(!map.includes('const tag=64+Math.round(30*(1+'))throw Error('Roof code changed: check its range')
  if(from!==sent||from<=64+60*64+60)throw Error('Ground code meets roof code')
 }
+// A plot of any outline: it is covered whole and nowhere twice, with sharp corners and with round ones.
+{
+ const P=VillageSoil.plot,sum=p=>P.pieces(p).reduce((n,q)=>n+Math.abs(P.area(q)),0)
+ const L={outline:[0,0,2000,0,2000,800,900,800,900,2500,0,2500],skin:2}
+ assert.ok(P.valid(L)&&!P.valid({...L,skin:0})&&!P.valid({...L,outline:[0,0,100,0]}))
+ for(const soft of [false,true]){const e=P.edge({...L,soft});assert.ok(Math.abs(sum(e)-Math.abs(P.area(e)))<.1)}
+ assert.ok(Math.abs(Math.abs(P.area(P.edge(L)))-(20*8+9*17))<1e-6)
+ assert.ok(P.inside(P.edge(L),5,20)&&!P.inside(P.edge(L),15,20)&&!P.inside(P.edge({...L,soft:true}),.2,.2))
+ assert.ok(P.crosses([[0,0],[10,10],[10,0],[0,10]])&&!P.crosses(P.points(L)))
+}
 console.log('Soil OK',p.size,p.cells.length)
