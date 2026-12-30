@@ -5150,7 +5150,9 @@ function selectedRoof(x,z){
 // Demolished corner garage. Retain source indices for saved edits.
 // Sheptytskoho 1, 1-A, 1-B in Novyi Rozdil, from the mapped address polygons.
 const fiveStoreyBlocks=new Set([20,62,42])
-const archiveNR=new URLSearchParams(location.search).get('nr')==='1980'
+// Optional Novyi Rozdil layer, including its historical variant.
+const includeRozdil=false
+const archiveNR=includeRozdil&&new URLSearchParams(location.search).get('nr')==='1980'
 const neverBuilt=World.never('houses.today')
 const omittedBuildings=archiveNR?new Set([...neverBuilt,776]):neverBuilt
 let village=null,localMesh=null,loadingVillage=false
@@ -8293,8 +8295,6 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
  }
  if(swapped)use(localMesh.b)
 }
-// Optional modern district. Keep the village bundle independently usable.
-const includeRozdil=true
 if(archiveNR){
  const link=document.createElement('a')
  link.textContent='Новий Розділ · ≈1980 ↗'
