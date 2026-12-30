@@ -17,7 +17,7 @@ h1{font-size:1.35rem}footer{font-size:.85rem}
 <script type="module">
 import {grid,download} from './data.js?v=2'
 import {mesh} from './mesh.js'
-const cfg=await (await fetch('city.json')).json(),cells=grid(cfg.bounds)
+const cfg=await (await fetch('city.json')).json(),cells=grid([-4900,-2100,-710,2400])
 const out=document.querySelector('output'),ctx=document.querySelector('canvas').getContext('2d')
 const rows=[],failed=[],markers=[],objects=[]
 for(const c of cells)c.inspect=(tags,pt)=>{
