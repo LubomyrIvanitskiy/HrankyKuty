@@ -1,0 +1,25 @@
+name: Novyi Rozdil map data
+on:
+  push:
+    branches: ['map/novyi-rozdil-data-20261230']
+    paths: ['tools/novyi-rozdil/**', '.github/workflows/novyi-rozdil.yml']
+permissions:
+  contents: read
+jobs:
+  city:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/novyi-rozdil
+      - name: Extract city geometry
+        run: |
+          pip install osmium
+          curl -fsSL --retry 2 https://download.geofabrik.de/europe/ukraine-latest.osm.pbf -o "$RUNNER_TEMP/ua.pbf"
+          python tools/novyi-rozdil/build.py "$RUNNER_TEMP/ua.pbf"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: novyi-rozdil
+          path: city.json
