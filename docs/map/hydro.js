@@ -77,7 +77,7 @@ globalThis.Catchment=class Catchment{
   return this.margin(i)>0?this.bed[i]+this.height(i):null
  }
  // Clip each triangle at the wet/dry isoline. Subdivide only within reach of a bore.
- surface(out,water,ice){
+ surface(out,water,ice,poolOnly=false){
   const {n,s,bed,holes}=this,cold=this.ice>=.08
   const mid=(a,b,t=.5)=>a.map((v,i)=>v+(b[i]-v)*t)
   const point=i=>[this.x+i%n*s,bed[i]+this.height(i),this.z+Math.floor(i/n)*s,this.margin(i)]
@@ -109,6 +109,10 @@ globalThis.Catchment=class Catchment{
    for(let j=2;j<poly.length;j++){add(poly[0]);add(poly[j-1]);add(poly[j])}
   }
   for(let i=0;i<bed.length-n;i++){
+   if(poolOnly){
+    const p=this.reach.pool
+    if(!p[i]&&!p[i+1]&&!p[i+n]&&!p[i+n+1])continue
+   }
    if(i%n===n-1||!this.weight[i]&&!this.weight[i+1]&&!this.weight[i+n]&&!this.weight[i+n+1])continue
    if(this.margin(i)<=0&&this.margin(i+1)<=0&&this.margin(i+n)<=0&&this.margin(i+n+1)<=0)continue
    const a=point(i),b=point(i+1),c=point(i+n+1),d=point(i+n)
@@ -193,12 +197,38 @@ globalThis.Catchment=class Catchment{
 // The lower Kuty ponds and their common outlet. Minute-scale storage routing,
 // not surveyed discharge. The upstream catchment supplies 0.45 m³/s in dry weather.
 globalThis.KutyReach=class KutyReach{
+ static downhill(line){
+  return line[0][2]>=line[line.length-1][2]?line:line.slice().reverse()
+ }
+ static crossing(line,objects){
+  const dams=objects.filter(o=>o.kind==='dam')
+  let best=null
+  if(!dams.length)return null
+  for(let j=0;j<line.length-1;j++){
+   const [x,z,h]=line[j],[u,v,next]=line[j+1],dx=u-x,dz=v-z
+   for(const o of dams){
+    const a=o.u-o.x,b=o.v-o.z,det=dx*b-dz*a
+    if(Math.abs(det)<1e-6)continue
+    const s=((o.x-x)*b-(o.z-z)*a)/det,t=((o.x-x)*dz-(o.z-z)*dx)/det
+    if(s<0||s>1||t<0||t>1)continue
+    const span=Math.min(t,1-t)*Math.abs(det)/Math.hypot(dx,dz)
+    if(span<1.1)continue
+    const bed=h+(next-h)*s,crest=bed-.65+o.value
+    if(!best||crest>best.crest)best={crest,cut:j+s,barrier:o,span,normal:bed,x:x+s*dx,z:z+s*dz}
+   }
+  }
+  return best
+ }
  static outlet(line){
+  line=this.downhill(line)
   const [x,z]=line[16],[a,b]=line[17],k=10/Math.hypot(x-a,z-b)
   return [[x+(b-z)*k,z-(a-x)*k],[x-(b-z)*k,z+(a-x)*k]]
  }
  constructor(g,line,state={}){
+  line=KutyReach.downhill(line)
   this.g=g;this.line=line;this.state=state
+  this.bounds=[Math.min(...line.map(p=>p[0]))-4,Math.min(...line.map(p=>p[1]))-4,
+   Math.max(...line.map(p=>p[0]))+4,Math.max(...line.map(p=>p[1]))+4]
   this.volume=state.volume||0;this.flow=state.flow??.45
   this.base=272;this.cut=-1;this.crest=0
   this.pool=new Float32Array(g.depth.length)
@@ -209,25 +239,17 @@ globalThis.KutyReach=class KutyReach{
    const [x,z]=g.point(i),h=g.base[i]+g.initial[i]
    if(x>780&&x<940&&z> -565&&z< -390&&Math.abs(h-272)<.25)this.seeds.push(i)
   }
-  // The mapped head of the brook is separated from the pond by a narrow bank.
-  // Treat the connection as an outlet through that bank.
-  for(let j=0;j<line.length;j++){
-   const [x,z,h]=line[j],k=g.index(x,z)
-   if(k<0)continue
-   this.channel[k]=j
-   if(j>65)continue
-   const [u,v]=line[j+1],dx=u-x,dz=v-z
-   for(const o of g.objects){
-    if(o.kind!=='dam')continue
-    const a=o.u-o.x,b=o.v-o.z,det=dx*b-dz*a
-    if(Math.abs(det)<1e-6)continue
-    const s=((o.x-x)*b-(o.z-z)*a)/det,t=((o.x-x)*dz-(o.z-z)*dx)/det
-    if(s<0||s>1||t<0||t>1)continue
-    const span=Math.min(t,1-t)*Math.abs(det)/Math.hypot(dx,dz)
-    if(span<1.1)continue
-    const crest=h-.65+o.value
-    if(crest>this.crest){this.crest=crest;this.cut=j+s;this.barrier=o;this.span=span}
+  const hit=KutyReach.crossing(line,g.objects)
+  if(hit){
+   Object.assign(this,hit)
+   if(this.cut>65){
+    this.base=hit.normal
+    this.seeds.length=0
    }
+  }
+  for(let j=0;j<line.length;j++){
+   const k=g.index(...line[j])
+   if(k>=0)this.channel[k]=j
   }
   this.stage=this.base;this.area=Math.max(4,this.seeds.length*4)
   this.reachLimit=this.cut<0?this.base:Math.max(this.base,this.crest)
@@ -252,7 +274,12 @@ globalThis.KutyReach=class KutyReach{
    bins[h].push(i)
   }
   for(const i of this.seeds)enqueue(i,0)
-  for(let j=0;j<this.cut;j++)enqueue(g.index(...this.line[j]),0)
+  for(let j=Math.ceil(this.cut)-1;j>=0;j--){
+   const k=g.index(...this.line[j])
+   if(k<0||!g.weight[k])break
+   if(this.cut>65&&this.line[j][2]>this.base+.05)break
+   enqueue(k,0)
+  }
   let vol=0,last=0
   for(let h=0;h<bins.length;h++){
    const bin=bins[h]
@@ -307,11 +334,11 @@ globalThis.KutyReach=class KutyReach{
   })
  }
  level(x,z){
-  if(x<124||x>849||z< -507||z> -304)return null
+  if(x<this.bounds[0]||x>this.bounds[2]||z<this.bounds[1]||z>this.bounds[3])return null
   let nearest=Infinity,h=null
   for(let i=1;i<this.rows.length;i++){
    const [a,b,c,w]=this.rows[i-1],[u,v,y,r]=this.rows[i]
-   if(!w||!r)continue
+   if(!w||!r||i>=this.cut&&i-1<this.cut)continue
    if(Math.abs(a-x)>6||Math.abs(b-z)>6)continue
    const dx=u-a,dz=v-b,t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
    const d=Math.hypot(x-a-dx*t,z-b-dz*t)
@@ -323,6 +350,7 @@ globalThis.KutyReach=class KutyReach{
   let last
   for(let i=0;i<this.rows.length;i++){
    const [x,z,h,w]=this.rows[i],a=this.rows[Math.max(0,i-1)],b=this.rows[Math.min(this.rows.length-1,i+1)]
+   if(i>=this.cut&&i-1<this.cut)last=null
    if(!w){last=null;continue}
    const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1
    const cold=this.g.frozen(x,z)

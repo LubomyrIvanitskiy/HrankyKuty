@@ -30,9 +30,8 @@
  // visual only and must never remove water when the camera moves.
  const tiles=new Map()
  function transfer(old,g){
-  const n=old.n
   for(const write of [true,false]){
-   const src=write?old:g,other=write?g:old
+   const src=write?old:g,other=write?g:old,n=src.n
    for(let k=0;k<src.depth.length;k++){
     const x=src.x+(k%n)*src.s,z=src.z+Math.floor(k/n)*src.s
     const j=other.index(x,z)
@@ -61,12 +60,15 @@
   cfg=db.years[y]??={rate:30,ice:0,holes:[],elapsed:0}
   weather(climate);api.terrain(active());monitor=api.key();api.invalidate()
  }
+ let anchor=[844,-466]
  function byPonds(p){
-  return api.stream?.()&&Math.hypot(p[0]-844,p[1]+466)<145
+  return api.stream?.()&&Math.hypot(p[0]-anchor[0],p[1]-anchor[1])<165
  }
  function start(p){
-  if(byPonds(p)||(!grid?.reach&&!remote&&api.stream?.()&&cfg.reservoir&&active().some(o=>o.kind==="dam"))){
-   center=[844,-466];job={g:new Catchment(...center,193),k:0,stream:api.stream()};return
+  const line=api.stream?.(),hit=line&&KutyReach.crossing(KutyReach.downhill(line),active())
+  anchor=hit&&hit.cut>65?[Math.round(hit.x/2)*2,Math.round(hit.z/2)*2]:[844,-466]
+  if(byPonds(p)||(!grid?.reach&&!remote&&hit)){
+   center=anchor;job={g:new Catchment(...center,193),k:0,stream:api.stream()};return
   }
   const x=Math.round(p[0]/2)*2,z=Math.round(p[1]/2)*2
   center=[x,z];job={g:new Catchment(x,z),k:0}
@@ -83,7 +85,11 @@
   const prev=grid||cfg
   g.elapsed=prev.elapsed;g.holes=prev.holes;g.ice=prev.ice
   if(grid)transfer(grid,g)
-  if(job.stream)g.reach=new KutyReach(g,job.stream,cfg.reservoir??={})
+  if(job.stream){
+   const id=center.join(',')
+   if(cfg.reservoir&&(cfg.reservoir.anchor||'844,-466')!==id)cfg.reservoir=null
+   g.reach=new KutyReach(g,job.stream,cfg.reservoir??={anchor:id})
+  }
   if(job.check&&g.reach){
    const q=g.reach
    api.tip(q.barrier===job.check?q.crest>q.base?'Витік перекрито · вода прибуває':'Гребля нижча за рівень ставу':'Насип додано · витік не перекрито')

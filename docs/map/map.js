@@ -1104,7 +1104,9 @@ if(finishKind<-.9){
    if(color.a<3.12&&hydro.z>0.){
     if(color.a>3.06&&kutyFlow>.5)discard;
     vec2 loc=p-hydro.xy+1.;
-    if(length(loc-vec2(hydro.z*.5))<hydro.z*.5-24.)discard;
+    // Only replace pond polygons. Never erase the original stream
+    // until the routed ribbon is ready, regardless of camera position.
+    if(color.a<3.02&&length(loc-vec2(hydro.z*.5))<hydro.z*.5-24.)discard;
     if(hydro.w>=.08){
      float grainIce=texture2D(grain,p*.093).r;
      gl_FragColor=vec4(mix(vec3(.52,.74,.82),vec3(.83,.94,.96),grainIce),1.);return;
@@ -2250,7 +2252,12 @@ function hydroLift(x,z){
  return fill-cut
 }
 function hydroLevel(x,z){
- const stream=WaterLab.stream?.level(x,z)
+ const reach=WaterLab.stream
+ const stream=reach?.level(x,z)
+ if(reach&&reach.g!==WaterLab.grid&&reach.barrier){
+  const k=reach.g.index(x,z),h=reach.pool[k]
+  if(h&&h>landAt(x,z))return h
+ }
  const v=WaterLab.grid?.level(x,z)
  if(stream!=null&&stream>landAt(x,z))return max(stream,v??-Infinity)
  return v===undefined?pondAt(x,z)??lakeOver(x,z):v
@@ -2296,7 +2303,9 @@ function hydroPaint(){
   const aqua=[.09,.29,.31],ice=[.64,.84,.9]
   const sheet=(x,z,y,s,t,c,id)=>quad([x,y,z],[x+s,y,z],[x+s,y,z+t],[x,y,z+t],c,id)
   l.surface(v,aqua,ice)
-  WaterLab.stream?.draw(v)
+  const reach=WaterLab.stream
+  if(reach&&reach.g!==l&&reach.barrier)reach.g.surface(v,aqua,ice,true)
+  reach?.draw(v)
   for(const o of hydraulicCaves)for(const [x,z] of o.tops)sheet(x-.25,z-.25,o.level-.01,.5,.5,aqua,3.25)
   for(const o of l.objects){
    const {x,z}=o,h=landAt(x,z)
@@ -6025,7 +6034,7 @@ function* villageSteps(only=-1,source=false){
  }
  yield;
  if(countryside&&valley){
-  const wet=(p,h)=>v.push(p[0],elevation(h),p[1],.09,.29,.31,3)
+  const wet=(p,h,tag=3)=>v.push(p[0],elevation(h),p[1],.09,.29,.31,tag)
   // Terrain-derived tributary and estimated second crossing. Keep the surveyed bridge on road 114.
   {
    const brook=World.get('stream.kuty').line,bridge=World.get('bridge.4')
@@ -6037,7 +6046,7 @@ function* villageSteps(only=-1,source=false){
      const [x,z]=mix(A,B,j/n),row=[-.78,.78].map(r=>[x+(B[1]-A[1])*r/d,z-(B[0]-A[0])*r/d])
      const level=Huts.ravineFloor[i-1]+(Huts.ravineFloor[i]-Huts.ravineFloor[i-1])*j/n+.075
      row.level=level
-     if(last)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])wet(p,p===row[0]||p===row[1]?level:last.level)
+     if(last)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])wet(p,p===row[0]||p===row[1]?level:last.level,3.04)
      last=row
     }
    }
@@ -6053,7 +6062,7 @@ function* villageSteps(only=-1,source=false){
   const lip=lugLines[1],pool=[248,-251]
   for(let i=0;i<lip.length;i++){
    const a=lip[i],b=lip[(i+1)%lip.length]
-   for(const p of [pool,a,b])wet(mix(pool,p,1.16),lugWater)
+   for(const p of [pool,a,b])wet(mix(pool,p,1.16),lugWater,3.04)
    for(let j=0;j<10;j++){
     const q=hash(i+32,j)
     if(q<.54)continue
@@ -6116,7 +6125,7 @@ function* villageSteps(only=-1,source=false){
    }
    if(last)for(let k=0;k<3;k++)for(const p of [last[k],last[k+1],row[k],row[k],last[k+1],row[k+1]]){
     if(k===1&&stream===countryside[3]?.[1])v.push(p[0],elevation(p[2]),p[1],.09,.29,.31,3.09)
-    else if(k===1)wet(p,p[2])
+    else if(k===1)wet(p,p[2],3.04)
     else{
      const outer=p===row[0]||p===row[3]||p===last[0]||p===last[3]
      const y=outer?max(elevation(p[2])+.08,ground(p)+.032):elevation(p[2])-.07

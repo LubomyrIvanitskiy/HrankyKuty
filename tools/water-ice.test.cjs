@@ -177,9 +177,9 @@ for(let i=0;i<60;i++)removed.step(0)
 assert(removed.stage<reach.stage&&removed.flow>.45)
 console.log('Release OK',removed.stage,removed.flow)
 // Drive the editor shortcut at the real outlet, then remove the exact same object.
-let tip='',placed=[]
+let tip='',placed=[],focus=[815,-476]
 const dry={enabled:true,season:1,weather:0}
-WaterLab.mount({year:()=>2018,climate:dry,here:()=>[815,-476],stream:()=>channel,
+WaterLab.mount({year:()=>2018,climate:dry,here:()=>focus,stream:()=>channel,
  terrain:o=>placed=o,key:()=>0,walking:()=>false,tip:t=>tip=t,refresh(){},
  ground:terrain,water:shoreLevel,flow(){},invalidate(){},connect(){},apply(){}})
 function built(){
@@ -195,7 +195,41 @@ assert.match(tip,/Витік перекрито/)
 assert.equal(placed.length,1)
 advance(380)
 assert(WaterLab.grid.reach.stage>272.05)
+// Cross the 193/161 grid boundary while retaining the upstream pool.
+const pondGrid=WaterLab.grid
+pondGrid.depth[pondGrid.index(720,-420)]=1.776
+const upstream=WaterLab.stream.level(...channel[10])
+focus=[620,-420];now+=250
+for(let k=0;k<200&&WaterLab.grid===pondGrid;k++)advance(1)
+assert.equal(WaterLab.grid.n,161)
+assert.equal(WaterLab.grid.depth[WaterLab.grid.index(720,-420)],1.776)
+assert.equal(WaterLab.stream.level(...channel[10]),upstream)
+const overlay=[]
+WaterLab.stream.g.surface(overlay,[0,0,1],[1,1,1],true)
+assert(overlay.length>0&&overlay.every(Number.isFinite))
+focus=[815,-476];now+=250;built()
+assert.equal(WaterLab.grid.depth[WaterLab.grid.index(720,-420)],1.776)
+assert.equal(WaterLab.stream.level(...channel[10]),upstream)
 elements.outletDam.onclick();built()
 assert.equal(placed.length,0)
 assert.equal(WaterLab.grid.reach.cut,-1)
 console.log('Outlet shortcut OK')
+// Reversing the digitised polyline or drawing the dam from the other bank
+// must have no effect on which side is impounded.
+for(const j of [16,45,107,200,303]){
+ const [a,b]=channel[j],[c,d]=channel[j+1]
+ const dx=4*(d-b),dz=4*(a-c)
+ const local=new Catchment(j<65?844:a,j<65?-466:b,193)
+ local.sample(terrain,shoreLevel)
+ local.rebuild([{kind:'dam',x:a-dx,z:b-dz,u:a+dx,v:b+dz,value:3}])
+ const profile=local.reach=new KutyReach(local,channel.slice().reverse())
+ assert(Math.abs(profile.cut-j)<.01)
+ for(let i=0;i<40;i++)profile.step(0)
+ for(let i=0;i<j;i++){
+  assert(profile.rows[i][2]>=channel[i][2])
+  assert(profile.rows[i][3]>=1.16)
+ }
+ console.log('Crossing',j,'upstream rise',profile.rows[j-4][2]-channel[j-4][2],'below',profile.rows[j+8][2]-channel[j+8][2])
+ assert(profile.level(...channel[j-4])>channel[j-4][2])
+ assert.equal(profile.level(...channel[j+8]),null)
+}
