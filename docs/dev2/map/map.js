@@ -1700,14 +1700,16 @@ float fireVisibility(vec3 d,float slot,float incidence){
  vec2 span=vec2(1280.,1024.);
  vec2 center=tile*256.+128.;
  vec2 p=center+q*(128./axis);
- float z=(axis-.022-axis*.009*(1.-incidence))/24.;
+ float z=(axis-.022-axis*.009*(1.-incidence))/48.;
  float w=.8+min(2.5,axis*.34);
  float sum=0.;
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
   vec2 pixel=clamp(p+vec2(float(i),float(j))*w,center-127.5,center+127.5);
   sum+=hearthTap(pixel/span,z);
  }
- return .055+.945*sum/9.;
+ // Between earth walls the light bounces around and reaches behind corners as well.
+ float bounce=mix(.055,.24,1.-cave);
+ return bounce+(1.-bounce)*sum/9.;
 }
 vec3 fireLight(vec4 source,float power,float slot,vec3 normal,vec3 albedo){
  vec3 d=ray-source.xyz;
@@ -1715,7 +1717,11 @@ vec3 fireLight(vec4 source,float power,float slot,vec3 normal,vec3 albedo){
  if(power<=0.||r2>source.w*source.w)return vec3(0.);
  float r=sqrt(max(.001,r2));
  float incidence=abs(dot(normal,d/r));
- float visible=fireVisibility(d,slot,incidence);
+ vec3 at=d;
+ // Far from the fire one shadow pixel is wide: look a little in front of the wall.
+ float far=max(abs(d.x),max(abs(d.y),abs(d.z)));
+ at-=normal*sign(dot(normal,d))*far*.0078*(2.2+min(2.5,far*.34));
+ float visible=fireVisibility(at,slot,incidence);
  float u=r/source.w;
  float falloff=(1.-smoothstep(.52,1.,u))/(1.+54.*u*u);
  vec3 warmth=mix(vec3(1.,.53,.19),vec3(1.,.29,.075),smoothstep(.05,.7,u));
@@ -1998,7 +2004,8 @@ void paint(){
 #endif
   vec3 light=fireLight(hearth0,hearthPower.x,0.,normal,gl_FragColor.rgb);
   if(hearthPower.y>0.)light+=fireLight(hearth1,hearthPower.y,1.,normal,gl_FragColor.rgb);
-  c+=light/(1.+light*.67);
+  // In a narrow passage every wall is close, the eye gets used to the glare.
+  c+=light/(1.+light.r);
  }
  // A luminous float tip stays attached to the tackle and dips behind the water.
  if(objects==2.375&&color.a>1.01){
@@ -3148,7 +3155,7 @@ void main(){
  if(radius<0.){
   float z=dot(d,sun);
   // Negative radius is minus the tangent of the light's half-angle.
-  float farZ=radius== -1.?24.:40.;
+  float farZ=radius== -1.?48.:40.;
   gl_Position=vec4(vec2(dot(d,rightAxis),dot(d,upAxis))/(-radius),((farZ+.06)*z-.12*farZ)/(farZ-.06),z);
  }else gl_Position=vec4(dot(d,rightAxis)/radius,dot(d,upAxis)/radius,-dot(d,sun)/span,1.);
 }`,fragmentSource:`
@@ -3167,7 +3174,7 @@ void main(){
   if(length(cut.xy-.5)>.38)discard;
 #endif
  }
- float d=(radius<0.?1./((radius== -1.?24.:40.)*gl_FragCoord.w):gl_FragCoord.z)*255.;
+ float d=(radius<0.?1./((radius== -1.?48.:40.)*gl_FragCoord.w):gl_FragCoord.z)*255.;
  gl_FragColor=vec4(floor(d)/255.,fract(d),step(.5,cut.z),1.);
 }`},['p','c'],['translation','sun','rightAxis','upAxis','viewSide','viewUp','radius','span'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
 engine.enableEffect(fx)
@@ -15330,7 +15337,7 @@ function localShadows(lights,beam,W,H){
    for(const t of localMesh.groups)if(t.start>=localMesh.roadCount&&near(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
    drawHomes(x,z,range,range,null,use)
    for(const t of nearbyDetail.values())if(t.n&&near(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
-   if(caves&&o!==beam)for(const q of caves.blocks.values())if(q.n&&near(q.x,q.z,5)){use(q.b);triangles(0,q.n)}
+   if(caves&&o!==beam)for(const q of caves.blocks.values())if(q.n&&near(q.x,q.z,8)){use(q.b);triangles(0,q.n)}
    if(ownMesh){
     use(ownMesh.b)
     // Only a fire excludes its own logs. They still block a flashlight.
@@ -15355,7 +15362,7 @@ function localShadows(lights,beam,W,H){
     depthFx.setFloat3('sun',axis===0?sign:0,axis===1?sign:0,axis===2?sign:0)
     depthFx.setFloat3('rightAxis',axis===0?0:1,0,axis===0?1:0)
     depthFx.setFloat3('upAxis',0,axis===1?0:1,axis===1?1:0)
-    cast(o,22)
+    cast(o,o.reach)
    }
    fireKey=key
   }
@@ -15404,7 +15411,10 @@ function illuminate(now,W,H,day,beam){
    const [x,z]=o.at,y=groundOf(o),dist=hypot(x-X+hx,y-Y,z-Z+hz)
    if(dist>180)continue
    const start=calmMotion.matches?1:smooth((now-burning.get(o.id))/920)
-   visibleFires.push({...o,x,y,z,dist,start,pos:[x,y+.24+.72*o.height,z]})
+   // No daylight outshines a fire in a cave, and its glow carries through the whole room.
+   const sky=caves&&y<landAt(x,z)-.9?clamp(caveLight(x,y+.6,z),0,1):1
+   const reach=clamp(17+7*o.width+4*o.height,18,40)
+   visibleFires.push({...o,x,y,z,dist,start,sky,reach:reach+(44-reach)*(1-sky),pos:[x,y+.24+.72*o.height,z]})
   }
   visibleFires.sort((a,b)=>a.dist-b.dist)
  }
@@ -15417,8 +15427,8 @@ function illuminate(now,W,H,day,beam){
  for(const [i,o] of lights.entries()){
   const [x,y,z]=o.pos,t=calmMotion.matches?0:now*.001+o.x
   const pulse=1+.072*sin(8.2*t)+.043*sin(14.7*t)+.024*sin(26.3*t)
-  power[i]=(.07+.93*o.start)*(climate.enabled?2.55-1.78*day:.8)*pulse*(1-smooth((o.dist-65)/40))
-  fx.setFloat4('hearth'+i,x+hx-X,y-Y,z+hz-Z,clamp(7+3.4*o.width+2*o.height,8,21))
+  power[i]=(.07+.93*o.start)*(climate.enabled?2.55-1.78*day*o.sky+.5*(1-o.sky):.8)*pulse*(1-smooth((o.dist-140)/40))
+  fx.setFloat4('hearth'+i,x+hx-X,y-Y,z+hz-Z,o.reach)
  }
  fx.setFloat3('hearthPower',power[0],power[1],cast?1:0)
  return cast
