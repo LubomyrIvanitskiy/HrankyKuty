@@ -1565,7 +1565,9 @@ float sunlight(){
  float bias=texel*.65+.025;
  float nearBias=bias;
  vec2 gradient=vec2(0.);
- float nearWeight=objects>1.5?1.-smoothstep(1024.,1600.,dot(ray,ray)):0.;
+ // Walls and roofs follow their own plane at every distance. With a plain margin a sunny roof 40 m away
+ // came out in its own shadow, and the sun returned to it when the viewer came nearer.
+ float nearWeight=objects>1.5?1.-smoothstep(90000.,160000.,dot(ray,ray)):0.;
  bool closeWall=nearWeight>0.;
  float spread=1.;
 #ifdef HAS_DERIVATIVES
@@ -1579,9 +1581,11 @@ float sunlight(){
  bias+=texel*spread*min(3.,1.15*(1.-slope)/max(slope,.18));
  nearBias=bias;
  // Project the receiver plane to each sample to avoid self-shadow on oblique walls.
- if(closeWall&&slope>.16&&abs(facing)>1.e-12){
-  gradient=vec2(dot(n,sunRight),dot(n,sunVertical))*(texel/512.)/facing;
-  nearBias=.018+.14*texel;
+ // The sun only grazes some walls: they need the plane most of all, or they come out striped.
+ if(closeWall&&abs(facing)>1.e-12){
+  gradient=vec2(dot(n,sunRight),dot(n,sunVertical))*(texel/512.)/facing*min(1.,slope/.04);
+  // Far away the plane is taken from big pixels: a little more room there.
+  nearBias=.018+texel*(.14+.3*(spread-1.))+min(.15,.0016*sqrt(dot(ray,ray)))+texel*min(1.5,.03/max(slope,.01));
  }
 #endif
  float depth=.5-(z+nearBias)/512.;
@@ -7267,15 +7271,40 @@ function* villageSteps(only=-1,source=false){
       block(sign*v,.79,.14,2.72,2.8,white)
       })
      }
-     const col=loc(sign*1.92,1.8)
-     post(col,.153,base+.4,base+3.46,[.88,.755,.64])
-     for(const y of [.43,3.28])post(col,.216,base+y,base+y+.17,cream)
+    }
+    // Three round supports, a blank bay with two plaques and the door in the right bay.
+    const column=(u,r,h,k)=>{
+     const pos=j=>loc(u+r*cos(j*Math.PI/10),1.8+r*sin(j*Math.PI/10))
+     for(let j=0;j<20;j++){
+      const a=pos(j),b=pos(j+1)
+      face(a,b,base+h,base+k,[.923,.805,.755],.86+.135*cos((j+.5)*Math.PI/10+.6))
+      for(const p of [a,b,loc(u,1.8)])point(p,base+k,[.915,.79,.735])
+     }
+    }
+    for(const u of [-2.07,0,2.07]){
+     column(u,.169,.46,3.46)
+     column(u,.209,.46,.55)
+     column(u,.197,3.35,3.46)
+    }
+    block(0,2.29,.045,.48,2.55,[.906,.883,.852])
+    for(const u of [-1.32,-.74]){
+     block(u,.279,.078,2.61,2.97,[.087,.155,.297])
+     for(let k=0;k<3;k++)block(u,.19-.02*k,.085,2.69+.081*k,2.702+.081*k,[.43,.505,.61])
     }
     detail('door',i,()=>{
-    block(0,1.48,.072,.43,3.21,white)
-    block(0,1.35,.105,.5,3.1,glass)
-    for(const u of [-.91,0,.91])block(u,.04,.13,.5,3.1,white)
-    block(0,1.35,.14,2.69,2.78,white)
+     const ivory=[.94,.937,.913],pane=[.262,.292,.325],u=1.04
+     block(u,.773,.076,.48,3.18,[.43,.405,.39])
+     block(u,.716,.089,.49,3.12,ivory)
+     block(u,.636,.104,2.59,3.035,pane)
+     block(.586,.151,.104,1.19,2.484,pane)
+     block(1.272,.412,.104,1.19,2.484,pane)
+     block(.799,.013,.113,.5,2.54,[.57,.565,.56])
+     block(.947,.019,.143,1.34,1.59,ivory)
+     block(1.27,.054,.118,1.59,1.72,[.83,.825,.75])
+     for(let j=0;j<16;j++)for(const t of [null,j,j+1]){
+      const a=t*Math.PI/8,r=t===null?0:.095
+      point(loc(1.27+r*cos(a),.127),base+2.018+r*sin(a),[.96,.814,.244])
+     }
     })
     solid(loc(-2.3,.89),loc(2.3,.89),.89,base+3.43,base+3.63,trim)
     solid(loc(-2.36,.9),loc(2.36,.9),.93,base+3.62,base+3.7,cream)
@@ -7750,9 +7779,6 @@ function* villageSteps(only=-1,source=false){
     for(const s of [-1,1]){
      quad(loc(s*2.71,-2.36,-.05),loc(0,-2.36,2.27),loc(0,4.68,2.27),loc(s*2.71,.1,-.05),roof,s<0?.93:.79)
      link(loc(s*2.71,-2.36,-.05),loc(0,-2.36,2.27),.1,trim)
-     const pt=loc(s*1.92,-1.8)
-     post(pt,.18,base+.42,base+3.61,[.85,.708,.64])
-     for(const h of [.42,3.42])post(pt,.239,base+h,base+h+.18,plaster)
     }
     solid(loc(-2.37,-2.08),loc(2.37,-2.08),.076,top-.09,top+.018,trim)
    }else if(!villa){
