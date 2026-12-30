@@ -1542,8 +1542,11 @@ vec3 discOffset(vec3 body){
 }
 uniform vec3 moonPrime,moonEast,moonPole;
 uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
+// The second half of the depth map holds the whole neighbourhood, coarser.
+uniform vec4 farOrigin;
+uniform vec3 farRight,farSun;
 float sunGap(vec2 uv,float depth){
- vec2 rg=texture2D(shadeMap,uv).rg;
+ vec2 rg=texture2D(shadeMap,uv*vec2(.5,1.)).rg;
  return (depth-dot(rg,vec2(1.,1./255.)))*512.;
 }
 // Compare packed depth at texel centres, then interpolate visibility, not depth.
@@ -1553,13 +1556,52 @@ vec3 shadowWeights(float f,float softness){
  outer=outer*outer/(4.*r);
  return mix(vec3(outer.x,1.-outer.x-outer.y,outer.y),vec3(.33333333),.35*(softness-1.)*(1.-4.*f*f));
 }
+// Shadows beyond the near map, so that they do not spring up as the viewer comes closer.
+float farShadow(){
+ if(farOrigin.w<=0.)return 0.;
+ vec3 p=ray+farOrigin.xyz,top=cross(farSun,farRight);
+ vec2 xy=vec2(dot(p,farRight),dot(p,top))/farOrigin.w;
+ float edge=max(abs(xy.x),abs(xy.y)),z=dot(p,farSun);
+ if(edge>=.98||abs(z)>=620.)return 0.;
+ float texel=farOrigin.w*2.*sunParams.y,spread=1.,bias=.05+texel*.25;
+ vec2 gradient=vec2(0.);
+#ifdef HAS_DERIVATIVES
+ vec3 ax=dFdx(ray),ay=dFdy(ray);
+ vec2 su=vec2(dot(ax,farRight),dot(ax,top)),sv=vec2(dot(ay,farRight),dot(ay,top));
+ spread=clamp(.45*sqrt(max(dot(su,su),dot(sv,sv)))/texel,1.,3.);
+ vec3 n=cross(ax,ay);
+ float facing=dot(n,farSun);
+ float slope=abs(facing)*inversesqrt(max(1.e-18,dot(n,n)));
+ // The ground casts nothing here, so only walls and roofs can shade themselves.
+ if(objects>1.5&&abs(facing)>1.e-12){
+  gradient=vec2(dot(n,farRight),dot(n,top))*(texel/1280.)/facing*min(1.,slope/.04);
+  bias+=texel*(.3*(spread-1.)+min(1.5,.03/max(slope,.01)));
+ }
+#endif
+ float depth=.5-(z+bias)/1280.;
+ vec2 uv=.5+.5*xy,f=fract(uv/sunParams.y)-.5,centre=uv-f*sunParams.y;
+ vec3 wx=shadowWeights(f.x,1.),wy=shadowWeights(f.y,1.);
+ float even=min(1.,spread-1.);
+ wx=mix(wx,vec3(.33333333),even);wy=mix(wy,vec3(.33333333),even);
+ float shade=0.,gapSum=0.,hits=0.;
+ for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+  vec2 offset=spread*vec2(float(i)-1.,float(j)-1.);
+  vec2 at=centre+offset*sunParams.y;
+  float gap=depth+dot(gradient,offset-f)-dot(texture2D(shadeMap,vec2(.5+.5*at.x,at.y)).rg,vec2(1.,1./255.));
+  float hit=step(0.,gap);
+  shade+=wx[i]*wy[j]*hit;gapSum+=clamp(gap*1280.,0.,110.);hits+=hit;
+ }
+ float lowSun=1.-smoothstep(.05,.36,lightDir.y);
+ shade*=1.-smoothstep(2.,78.,gapSum/max(hits,1.))*(.09+.20*lowSun+(atmosphere.x==3. ? .09 : 0.));
+ return shade*(1.-smoothstep(.8,.98,edge));
+}
 float sunlight(){
  if(shaded<=0.||objects>2.5)return 1.;
  vec3 p=ray+sunOrigin;
  vec2 xy=vec2(dot(p,sunRight),dot(p,sunVertical))/sunParams.x;
  float edge=max(abs(xy.x),abs(xy.y));
  float z=dot(p,lightDir);
- if(edge>=1.||abs(z)>=250.)return 1.;
+ if(edge>=1.||abs(z)>=250.)return 1.-shaded*farShadow();
  float texel=sunParams.x*2.*sunParams.y;
  vec2 uv=.5+.5*xy;
  float bias=texel*.65+.025;
@@ -1631,7 +1673,9 @@ float sunlight(){
  float lowSun=1.-smoothstep(.05,.36,lightDir.y);
  float distant=smoothstep(2.,78.,separation);
  shade*=1.-distant*(.09+.20*lowSun+(atmosphere.x==3. ? .09 : 0.));
- return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
+ float away=smoothstep(.78,1.,edge);
+ if(away>0.)shade=mix(shade,farShadow(),away);
+ return 1.-shaded*shade;
 }
 
 uniform vec4 vehiclePos,vehicleDir,torch;
@@ -2000,7 +2044,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearthPower','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -3090,7 +3134,7 @@ attribute vec3 p;
 attribute vec4 c;
 uniform vec3 translation,sun,rightAxis,upAxis;
 uniform vec3 viewSide,viewUp;
-uniform float radius;
+uniform float radius,span;
 varying vec3 cut;
 void main(){
  vec3 d=p+translation;
@@ -3106,7 +3150,7 @@ void main(){
   // Negative radius is minus the tangent of the light's half-angle.
   float farZ=radius== -1.?24.:40.;
   gl_Position=vec4(vec2(dot(d,rightAxis),dot(d,upAxis))/(-radius),((farZ+.06)*z-.12*farZ)/(farZ-.06),z);
- }else gl_Position=vec4(dot(d,rightAxis)/radius,dot(d,upAxis)/radius,-dot(d,sun)/256.,1.);
+ }else gl_Position=vec4(dot(d,rightAxis)/radius,dot(d,upAxis)/radius,-dot(d,sun)/span,1.);
 }`,fragmentSource:`
 precision highp float;
 varying vec3 cut;
@@ -3125,80 +3169,99 @@ void main(){
  }
  float d=(radius<0.?1./((radius== -1.?24.:40.)*gl_FragCoord.w):gl_FragCoord.z)*255.;
  gl_FragColor=vec4(floor(d)/255.,fract(d),step(.5,cut.z),1.);
-}`},['p','c'],['translation','sun','rightAxis','upAxis','viewSide','viewUp','radius'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
+}`},['p','c'],['translation','sun','rightAxis','upAxis','viewSide','viewUp','radius','span'],rich?['leaves']:[],rich?'#define DETAIL_MAPS':'')
 engine.enableEffect(fx)
 let shadowRevision=0,shadowKey='',shadowTarget=null,shadeTex=ecologyTexture
 const clearSun=new BAB.Color4(1,1,1,1)
-let sunArea=null
+const nearHalf=new BAB.Viewport(0,0,.5,1),farHalf=new BAB.Viewport(.5,0,.5,1)
+const shadowSize=g.getParameter(g.MAX_TEXTURE_SIZE)>=4096?2048:1024
+let sunArea=null,farArea=null,farCasts=0,farView=null,farTime=0,farWait=0
 function casterAdded(x,z,half){
  if(!sunArea||sunArea(x,z,half)){shadowRevision++;prev=''}
+ else if(!farArea||farArea(x,z,half)){farCasts++;prev=''}
+}
+// A square of land seen from the sun. It keeps a stable grid while walking.
+function sunView(radius,ahead,east,up,north,ground,F){
+ const snap=radius/5
+ let cx=Math.round((X-hx+F[0]*radius*ahead)/snap)*snap
+ let cz=Math.round((Z-hz+F[2]*radius*ahead)/snap)*snap
+ let cy=Math.round(ground/16)*16
+ const len=hypot(east,north),right=[north/len,0,-east/len],vertical=[-east*up/len,len,-north*up/len]
+ // Move the centre to a whole texel seen from the sun, so that the edges of shadows
+ // stay where they were when the camera enters the next cell.
+ const texel=2*radius/shadowSize,part=v=>{const t=(cx*v[0]+cy*v[1]+cz*v[2])/texel;return (Math.round(t)-t)*texel}
+ const du=part(right),dv=part(vertical)
+ cx+=right[0]*du+vertical[0]*dv;cy+=vertical[1]*dv;cz+=right[2]*du+vertical[2]*dv
+ return {cx,cy,cz,radius,right,vertical,sun:[east,up,north],reach:radius*1.42+min(85,17/up)}
+}
+function castShadows(view,far,fine,W,H){
+ const {cx,cy,cz,radius,right,vertical,sun,reach}=view
+ if(!shadowTarget){
+  // The renderer shares the WebGL texture units with Babylon effects.
+  const unit=g.getParameter(g.ACTIVE_TEXTURE),old=g.getParameter(g.TEXTURE_BINDING_2D)
+  shadowTarget=engine.createRenderTargetTexture({width:2*shadowSize,height:shadowSize},{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:false,samplingMode:BAB.Constants.TEXTURE_NEAREST_SAMPLINGMODE})
+  shadeTex=shadowTarget.texture._hardwareTexture.underlyingResource
+  g.activeTexture(unit);g.bindTexture(g.TEXTURE_2D,old)
+ }
+ engine.bindFramebuffer(shadowTarget)
+ engine.setViewport(far?farHalf:nearHalf,2*shadowSize,shadowSize)
+ // Each half is drawn on its own; the other one stays as it was.
+ g.enable(g.SCISSOR_TEST);g.scissor(far?shadowSize:0,0,shadowSize,shadowSize)
+ engine.enableEffect(depthFx)
+ engine.setDepthBuffer(true)
+ engine.clear(clearSun,true,true,false)
+ depthFx.setFloat3('sun',...sun)
+ depthFx.setFloat3('rightAxis',...right);depthFx.setFloat3('upAxis',...vertical)
+ depthFx.setFloat('radius',radius);depthFx.setFloat('span',far?640:256)
+ if(rich)depthFx.setInt('leaves',15)
+ const nearby=(x,z,half)=>hypot(max(0,abs(x-cx)-half),max(0,abs(z-cz)-half))<reach
+ if(far)farArea=nearby;else sunArea=nearby
+ const use=b=>engine.bindBuffersDirectly(b,null,layout,28,depthFx)
+ depthFx.setFloat3('translation',-cx,-cy,-cz)
+ use(localMesh.b)
+ for(const t of localMesh.groups){
+  if(t.start>=localMesh.roadCount&&nearby(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
+ }
+ // From afar the walls and the roof are enough.
+ drawHomes(cx,cz,reach,far?0:reach,null,use)
+ if(fine&&!far)for(const t of nearbyDetail.values()){
+  if(t.n&&nearby(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
+ }
+ for(const t of groves.values()){
+  if(!t.b||t.far||!nearby(t.x+48-hx,t.z+48-hz,48))continue
+  depthFx.setFloat3('translation',t.x-hx-cx,-cy,t.z-hz-cz)
+  use(t.b);triangles(0,t.n)
+ }
+ if(ownMesh){depthFx.setFloat3('translation',-cx,-cy,-cz);use(ownMesh.b);triangles(0,ownMesh.n)}
+ g.disable(g.SCISSOR_TEST)
+ engine.unBindFramebuffer(shadowTarget,true)
+ engine.setViewport(screenPort,W,H)
+ engine.enableEffect(fx)
 }
 function shadowPass(east,up,north,ground,F,W,H,strength,softness){
  fx.setFloat('shaded',0)
  const altitude=Y-ground
  if(!climate.enabled||strength<.008||up<=0||altitude>310||!localMesh||!depthFx.isReady())return
- const mobile=compactGPU||shortRange()
- const size=2048
- const radius=(mobile?58:92)* (altitude>105?3:altitude>36?2:1)
- // Keep a stable grid while walking. Camera motion inside a cell reuses depth.
- const snap=radius/5
- let cx=Math.round((X-hx+F[0]*radius*.4)/snap)*snap
- let cz=Math.round((Z-hz+F[2]*radius*.4)/snap)*snap
- let cy=Math.round(ground/16)*16
- const len=hypot(east,north),right=[north/len,0,-east/len],vertical=[-east*up/len,len,-north*up/len]
- // Move the centre to a whole texel seen from the sun, so that the edges of shadows
- // stay where they were when the camera enters the next cell.
- const texel=2*radius/size,part=v=>{const t=(cx*v[0]+cy*v[1]+cz*v[2])/texel;return (Math.round(t)-t)*texel}
- const du=part(right),dv=part(vertical)
- cx+=right[0]*du+vertical[0]*dv;cy+=vertical[1]*dv;cz+=right[2]*du+vertical[2]*dv
+ const mobile=compactGPU||shortRange(),high=altitude>105?2:altitude>36?1:0
  const fine=ui('fine').checked
- const key=[shadowRevision,cx,cz,cy,radius,east,up,north,fine].join('/')
- if(key!==shadowKey){
-  if(!shadowTarget){
-   // The renderer shares the WebGL texture units with Babylon effects.
-   const unit=g.getParameter(g.ACTIVE_TEXTURE),old=g.getParameter(g.TEXTURE_BINDING_2D)
-   shadowTarget=engine.createRenderTargetTexture(size,{generateMipMaps:false,generateDepthBuffer:true,generateStencilBuffer:false,samplingMode:BAB.Constants.TEXTURE_NEAREST_SAMPLINGMODE})
-   shadeTex=shadowTarget.texture._hardwareTexture.underlyingResource
-   g.activeTexture(unit);g.bindTexture(g.TEXTURE_2D,old)
-  }
-  engine.bindFramebuffer(shadowTarget)
-  engine.setViewport(screenPort,size,size)
-  engine.enableEffect(depthFx)
-  engine.setDepthBuffer(true)
-  engine.clear(clearSun,true,true,false)
-  depthFx.setFloat3('sun',east,up,north)
-  depthFx.setFloat3('rightAxis',...right);depthFx.setFloat3('upAxis',...vertical)
-  depthFx.setFloat('radius',radius)
-  if(rich)depthFx.setInt('leaves',15)
-  const reach=radius*1.42+min(85,17/up)
-  function nearby(x,z,half){
-   return hypot(max(0,abs(x-cx)-half),max(0,abs(z-cz)-half))<reach
-  }
-  sunArea=nearby
-  const use=b=>engine.bindBuffersDirectly(b,null,layout,28,depthFx)
-  depthFx.setFloat3('translation',-cx,-cy,-cz)
-  use(localMesh.b)
-  for(const t of localMesh.groups){
-   if(t.start>=localMesh.roadCount&&nearby(t.x,t.z,t.start>=localMesh.baseEnd?60:150))triangles(t.start,t.n)
-  }
-  drawHomes(cx,cz,reach,reach,null,use)
-  if(fine)for(const t of nearbyDetail.values()){
-   if(t.n&&nearby(t.cx,t.cz,60)){use(t.b);triangles(0,t.n)}
-  }
-  for(const t of groves.values()){
-   if(!t.b||t.far||!nearby(t.x+48-hx,t.z+48-hz,48))continue
-   depthFx.setFloat3('translation',t.x-hx-cx,-cy,t.z-hz-cz)
-   use(t.b);triangles(0,t.n)
-  }
-  if(ownMesh){depthFx.setFloat3('translation',-cx,-cy,-cz);use(ownMesh.b);triangles(0,ownMesh.n)}
-  engine.unBindFramebuffer(shadowTarget,true)
-  engine.setViewport(screenPort,W,H)
-  engine.enableEffect(fx)
-  shadowKey=key
+ const near=sunView((mobile?58:92)*[1,2,3][high],.4,east,up,north,ground,F)
+ const key=[shadowRevision,near.cx,near.cz,near.cy,near.radius,east,up,north,fine].join('/')
+ let drawn=false
+ if(key!==shadowKey){castShadows(near,false,fine,W,H);shadowKey=key;drawn=!!farView}
+ // The wide half changes rarely. While the sun is being moved it follows a few times a second.
+ const far=sunView([320,420,520][high],.3,east,up,north,ground,F)
+ far.key=[shadowRevision,farCasts,far.cx,far.cz,far.cy,far.radius,east,up,north].join('/')
+ if(far.key!==farView?.key){
+  if(drawn||farView&&performance.now()-farTime<250)farWait||=setTimeout(()=>{farWait=0;prev=''},90)
+  else{castShadows(far,true,fine,W,H);farView=far;farTime=performance.now()}
  }
- fx.setFloat3('sunOrigin',X-hx-cx,Y-cy,Z-hz-cz)
- fx.setFloat3('sunRight',...right);fx.setFloat3('sunVertical',...vertical)
- fx.setFloat3('sunParams',radius,1/size,softness)
+ fx.setFloat3('sunOrigin',X-hx-near.cx,Y-near.cy,Z-hz-near.cz)
+ fx.setFloat3('sunRight',...near.right);fx.setFloat3('sunVertical',...near.vertical)
+ fx.setFloat3('sunParams',near.radius,1/shadowSize,softness)
+ if(farView){
+  fx.setFloat4('farOrigin',X-hx-farView.cx,Y-farView.cy,Z-hz-farView.cz,farView.radius)
+  fx.setFloat3('farRight',...farView.right);fx.setFloat3('farSun',...farView.sun)
+ }
  fx.setFloat('shaded',smooth(up/.13)*strength*(1-smooth((altitude-230)/80)))
 }
 // Time of day is independent of the historical year on the timeline.
