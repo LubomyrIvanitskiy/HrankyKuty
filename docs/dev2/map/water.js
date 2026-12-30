@@ -68,5 +68,21 @@ globalThis.VillageWater=(()=>{
   for(const [a,b,c] of [[0,0,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1],[0,-1,0],[0,1,0]])if(wet.has(key(i+a,j+b,k+c)))return true
   return false
  }
- return {seep,holds}
+ // The bed of a lake with this outline, as ground taken away: cells in centimetres, like dug earth.
+ // It goes down from the shore with a slope, evenly rounded, to the depth `most`.
+ function bed(ring,slope,most){
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),X=floor(min(...xs))-1,Z=floor(min(...zs))-1,w=Math.ceil(max(...xs))-X+2,h=Math.ceil(max(...zs))-Z+2,cells=new Float32Array(w*h)
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+   const x=X+i,z=Z+j
+   let d=Infinity,inside=false
+   for(let n=0,m=ring.length-1;n<ring.length;m=n++){
+    const [a,b]=ring[m],[c,e]=ring[n],u=c-a,v=e-b,t=max(0,min(1,((x-a)*u+(z-b)*v)/(u*u+v*v||1)))
+    d=min(d,(x-a-t*u)**2+(z-b-t*v)**2)
+    if((b>z)!==(e>z)&&x<a+(z-b)*u/v)inside=!inside
+   }
+   if(inside)cells[j*w+i]=-100*most*Math.tanh(max(0,Math.sqrt(d)-1)*slope/most)
+  }
+  return {corner:[X,Z],size:[w,h],cells}
+ }
+ return {seep,holds,bed}
 })()
