@@ -13,9 +13,11 @@ globalThis.YardForms=(()=>{
   ladder:{name:'Драбина',group:'build',type:'thing',height:3,width:.5,depth:.8,turn:0,sizes:[size('long','Довжина',1,20),turn]},
   ramp:{name:'Трамплін',group:'build',type:'thing',height:1,width:5,turn:0,sizes:[size('height','Висота',.3,3),size('width','Довжина',2,14,.5),turn]},
   fire:{name:'Ватра',group:'build',type:'thing',height:.9,width:1.4,sizes:[size('height','Висота',.4,3),size('width','Ширина',.8,4)]},
+  // flow: litres in a second. The water itself is counted by flood.js.
+  spring:{name:'Джерело',group:'build',type:'thing',height:.5,width:1.7,flow:500,sizes:[size('flow','Сила',50,3000,50)]},
   hay:{name:'Копиця',group:'build',type:'thing',height:3.2,width:3,sizes:[size('height','Висота',1,6),size('width','Ширина',1.2,8)]}
  }
- const order=['bush','flowers','bed','bench','ladder','ramp','fire','hay']
+ const order=['bush','flowers','bed','bench','ladder','ramp','fire','spring','hay']
  const noise=(i,seed)=>{const n=sin(i*127.1+seed*311.7+7.3)*43758.5453;return n-floor(n)}
  function cluster(v,x,y,z,r,light,tone){
   for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]])v.push(x,y,z,s,t,light+4*tone,-10-r)
@@ -110,6 +112,18 @@ globalThis.YardForms=(()=>{
     const a=i*2*PI/logs+.5*noise(i+20,seed),t=.06+.025*noise(i+30,seed),c=i%3?bark:coal
     beam([R*.72*cos(a),R*.72*sin(a),0],[-.06*cos(a),-.06*sin(a),tall*(.85+.2*noise(i+40,seed))],t,t,c)
    }
+  }else if(species==='spring'){
+   // Wet stones around, and the water that swells up between them. A strong one swells higher.
+   const R=W/2,n=9,up=.1+.16*min(1,Math.sqrt((o.flow||500)/2000)),rows=4,sides=14
+   for(let i=0;i<n;i++){
+    const a=i*2*PI/n+.25*noise(i,seed),q=noise(i+9,seed),k=.6+.45*q,r=.2+.13*q,t=R*(.92+.12*noise(i+20,seed))
+const [cx,cz]=[t*cos(a),t*sin(a)],m=7,wet=[.4*k,.42*k,.4*k]
+    // A rounded stone: a wide foot sunk in the ground, a shoulder, a flat top.
+    const at=(j,e)=>{const f=[1,1.05,.62,0][j],w=e*2*PI/m+q*3,l=1+.22*noise(e%m+i*m,seed);return [P(cx+r*f*l*cos(w),cz+r*f*l*sin(w),[-.12,.35*r,.85*r,.95*r][j]),[.55,.85,1.1,1.18][j]]}
+    for(let j=0;j<3;j++)for(let e=0;e<m;e++)for(const [g,h] of [[j,e],[j,e+1],[j+1,e+1],[j,e],[j+1,e+1],[j+1,e]]){const [o3,l]=at(g,h);v.push(...o3,wet[0]*l,wet[1]*l,wet[2]*l,1)}
+   }
+   const drop=(j,i)=>{const t=j/rows,a=i*2*PI/sides;return [...P(R*.82*t*cos(a),R*.82*t*sin(a),.05+up*(1-t*t)),1.01,.95-.6*t,0,3]}
+   for(let j=0;j<rows;j++)for(let i=0;i<sides;i++)v.push(...drop(j,i),...drop(j+1,i),...drop(j+1,i+1),...drop(j,i),...drop(j+1,i+1),...drop(j,i+1))
   }else if(species==='hay'){
    // A haycock around a pole: a full belly, a combed top, loose straws. Surface code 2.2 gives the grain.
    const R=W/2,sides=26,rows=11,body=H*.92

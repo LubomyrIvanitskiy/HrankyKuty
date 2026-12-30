@@ -210,7 +210,7 @@ function linkWorld(mark){
 let caves=null,caveCut=0,cavesKey='',below=false
 let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,storm=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
-const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','hay','soil','pond','plot'])
+const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','spring','hay','soil','pond','plot'])
 // The surveyed sheet that shows this year. World knows its window.
 Huts.sheet=y=>World.at(y,'survey')[0]
 Huts.satellite=y=>!!Huts.sheet(y)?.satellite
@@ -14960,24 +14960,20 @@ function sandGround(x,z){
  if(h===undefined)groundAt.set(key,h=landAt(x,z))
  return h
 }
-const springKey=((globalThis.sand||'')+'dev2.')+'sand.springs'
-if(sand)try{springs=JSON.parse(localStorage.getItem(springKey))||[]}catch{}
-const springNear=at=>at?springs.findIndex(([x,z])=>hypot(x-at[0],z-at[1])<5):-1
-function setSpring(){
- const {at,deep}=aimSpot(),i=springNear(at)
- if(deep){houseTip('Джерело поки можна поставити лише надворі.');return}
- if(!at)return
- if(i>=0)springs.splice(i,1)
- else if(max(abs(at[0]),abs(at[1]))>1200){houseTip('Тут джерело не поставити.');return}
- else springs.push([...at.map(v=>Math.round(v*10)/10),sandWater.pour])
- try{localStorage.setItem(springKey,JSON.stringify(springs))}catch{}
- prev=''
+// Springs are things of the slope. Those of the first days were kept apart: they become things once.
+async function bringSprings(){
+ const key=((globalThis.sand||'')+'dev2.')+'sand.springs',old=sand&&localStorage.getItem(key)
+ if(!old)return
+ localStorage.removeItem(key)
+ try{for(const [x,z,flow] of JSON.parse(old)){const k=YardForms.kinds.spring;await keepTree({id:newId(),type:k.type,parent:'woods',species:'spring',at:[x,z],height:k.height,width:k.width,flow,life:treeLife(new Date().getFullYear(),null)},null,false)}}catch{}
 }
+// The number of the cave that has this point in it.
+const caveAt=(tunnels,x,y,z)=>tunnels?.findIndex(t=>t.room&&[.3,.6,.9].some(h=>VillageWater.inside(t.all,x,y+h,z)))??-1
 // Where the poured water goes: on the land, or into the cave where the person stands.
 function tapOf(q){
  const [x,z]=sandTap.to,flow=sandWater.pour/1000
  if(!sandTap.deep)return [x,z,flow]
- const i=q.tunnels?.findIndex(t=>t.room&&[.3,.6,.9].some(h=>VillageWater.inside(t.all,x,sandTap.y+h,z)))??-1
+ const i=caveAt(q.tunnels,x,sandTap.y,z)
  return i<0?null:[x,z,flow,i]
 }
 function stormFrame(now){
@@ -15127,7 +15123,7 @@ function* surveyLand(q,made,now){
  surge.clear()
  const ways=streamsDug()
  q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null;q.next=ways
- q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,...sand&&{sources:springs.map(([x,z,v])=>[x,z,v/1000]),soak,thin:.02},pipes:pipes.map(({path,cells,all,...p})=>p.room?{...p,doors:p.doors.map(({path,...o})=>o)}:p),keep:q.time>0})
+ q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,...sand&&{sources:springs.map(([x,z,v,y])=>[x,z,v/1000,y===undefined?-1:caveAt(pipes,x,y,z)]),soak,thin:.02},pipes:pipes.map(({path,cells,all,...p})=>p.room?{...p,doors:p.doors.map(({path,...o})=>o)}:p),keep:q.time>0})
 }
 function stormNews(q,m){
  if(q!==storm)return
@@ -15703,7 +15699,7 @@ function putTool(at){
   if(near&&away(near)<2.4){const d=away(near)||1;at=[...[0,1].map(i=>near.at[i]+(at[i]-near.at[i])*2.4/d),...at.slice(2)]}
   if(k.turn!==undefined)k.turn=(Math.round((near?Math.atan2(near.at[0]-at[0],near.at[1]-at[1]):bearing)*180/Math.PI)%360+360)%360
  }
- const o={id:newId(),type:'tree',...setPlace({},at),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.turn!==undefined&&{turn:k.turn}}
+ const o={id:newId(),type:'tree',...setPlace({},at),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.flow&&{flow:k.flow},...k.turn!==undefined&&{turn:k.turn}}
  selectTree(species==='ladder'?fitLadder(o,strolling?bearing:undefined):o,true)
  if(strolling)doneTree()
 }
@@ -15713,7 +15709,7 @@ function prepareOwnTrees(){
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
  const v=[]
- ramps=[];fires=[];benches=[];ladders=[]
+ ramps=[];fires=[];benches=[];ladders=[];springs=[]
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
@@ -15738,6 +15734,7 @@ function prepareOwnTrees(){
    YardForms.build(v,o.species==='ladder'?fallPose(o):o,{ground:(a,b)=>groundOf(o,a,b),timber:PeriodLand.timber,seed,leafless})
    if(o.species==='ramp')ramps.push(o)
    if(o.species==='bench')benches.push(o)
+   if(o.species==='spring')springs.push([...o.at,o.flow||500,...isDeep(o)?[o.level]:[]])
    if(o.species==='ladder')ladders.push(o)
    if(o.species==='fire')fires.push({...o,first,end:v.length/7})
    continue
@@ -16403,7 +16400,6 @@ function aimSpot(){
  return spot={key,at,y:at?surface(hx+at[0],hz+at[1]):0}
 }
 function drawRing(){
- if(sand&&ui('springSet')){const t=springNear(aimSpot().at)>=0?'Прибрати джерело':'Поставити джерело';if(ui('springSet').textContent!==t)ui('springSet').textContent=t}
  drawLine();drawPlot()
  if(boring()){drawDrill();return}
  if(!drillHold.hidden){drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills')}
@@ -16521,8 +16517,8 @@ function setBrush(key,n){
 const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]||soilTools[id]||{height:1,width:4}
 const groupOf=id=>id==='soil'||id==='pond'||id==='tunnel'||id==='plot'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
-const thingLeaf={tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
-for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)]){
+const thingLeaf={spring:'M12 15V7M12 7c-1.200-2.500-4.500-2.500-5.500.5M12 7c1.200-2.500 4.500-2.500 5.500.5M12 10c-2-2-5.500-1-6.500 2M12 10c2-2 5.500-1 6.500 2M3 19c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0',tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
+for(const id of [...TreeForms.order,...YardForms.order.filter(id=>sand||id!=='spring'),...Object.keys(soilTools)]){
  const b=document.createElement('button')
  b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
  b.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(treeLeaf[id]||thingLeaf[id])+'"/></svg><span></span>'
@@ -16531,7 +16527,7 @@ for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)
   const d=treeMode.draft,k=formOf(id)
   if(!d||soilTools[id]){setTool(id);return}
   if(YardForms.kinds[id]||YardForms.kinds[d.species]){
-   if(d.species!==id){for(const key of ['height','width','depth','turn'])if(k[key]===undefined)delete d[key];else d[key]=k[key]}
+   if(d.species!==id){for(const key of ['height','width','depth','turn','flow'])if(k[key]===undefined)delete d[key];else d[key]=k[key]}
   }else
   // A measured tree keeps its height. A new one takes the usual size of its kind.
   if(treeMode.fresh&&!treeMode.sized){d.height=k.height;d.width=k.width}
@@ -16589,7 +16585,6 @@ function treeFields(){
    }
    box.prepend(row)
   }
-  if(sand&&brushTool==='water'&&soil){const b=document.createElement('button');b.type='button';b.id='springSet';b.onclick=()=>{setSpring();treeFields()};box.append(b)}
   if(more){
    const b=document.createElement('button');b.type='button';b.id='brushMore';b.textContent=brushMore?'Менше':'Більше';b.setAttribute('aria-expanded',String(brushMore))
    b.onclick=()=>{brushMore=!brushMore;treeFields();ui('brushMore').focus({preventScroll:true})}
@@ -16604,10 +16599,9 @@ function treeFields(){
   const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():key==='pour'?sandWater.pour:store[key]??0,bent=+input.max===1
   // Rounded metres must not pull the slider from under the finger.
   if(!bent)input.value=n;else if(onCurve(+input.value)!==n)input.value=toCurve(n)
-  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):key==='pour'?n+' л/с':['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
+  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):key==='pour'||key==='flow'?n+' л/с':['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
   input.setAttribute('aria-valuetext',text)
  }
- if(ui('springSet'))ui('springSet').textContent=springNear(aimSpot().at)>=0?'Прибрати джерело':'Поставити джерело'
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
  for(const b of ui('drillModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.drill===drill.mode))
  ui('treeSince').textContent=soil?'Є від':group==='build'?'Стоїть від':'Росте від'
@@ -16702,7 +16696,7 @@ function slideTo(to,y,wanted,steep=.6,fit=false){
 }
 function treeRecord(){
  const m=treeMode,d=m.draft,o={id:d.id,type:YardForms.kinds[d.species]?.type||'tree',parent:'woods',at:d.at,height:d.height,width:d.width}
- for(const key of ['turn','depth'])if(d[key]!==undefined)o[key]=d[key]
+ for(const key of ['turn','depth','flow'])if(d[key]!==undefined)o[key]=d[key]
  if(d.level!==undefined&&d.species!=='pond'){o.level=d.level;o.parent=d.parent}
  if(d.species)o.species=d.species
  const kept=treeEdits.get(d.id)
@@ -16920,7 +16914,7 @@ async function bringTrees(){
 }
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
-const worldCloud=()=>import('./worlds.js?v=4')
+const worldCloud=()=>import('./worlds.js?v=5')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
@@ -17171,7 +17165,7 @@ async function loadTrees(){
   })
  }catch{}
 }
-loadTrees()
+loadTrees().then(bringSprings)
 
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 const rideAPI={
