@@ -1565,7 +1565,9 @@ float sunlight(){
  float bias=texel*.65+.025;
  float nearBias=bias;
  vec2 gradient=vec2(0.);
- float nearWeight=objects>1.5?1.-smoothstep(1024.,1600.,dot(ray,ray)):0.;
+ // Walls and roofs follow their own plane at every distance. With a plain margin a sunny roof 40 m away
+ // came out in its own shadow, and the sun returned to it when the viewer came nearer.
+ float nearWeight=objects>1.5?1.-smoothstep(90000.,160000.,dot(ray,ray)):0.;
  bool closeWall=nearWeight>0.;
  float spread=1.;
 #ifdef HAS_DERIVATIVES
@@ -1581,7 +1583,8 @@ float sunlight(){
  // Project the receiver plane to each sample to avoid self-shadow on oblique walls.
  if(closeWall&&slope>.16&&abs(facing)>1.e-12){
   gradient=vec2(dot(n,sunRight),dot(n,sunVertical))*(texel/512.)/facing;
-  nearBias=.018+.14*texel;
+  // Far away the plane is taken from big pixels: a little more room there.
+  nearBias=.018+texel*(.14+.3*(spread-1.))+min(.15,.0016*sqrt(dot(ray,ray)));
  }
 #endif
  float depth=.5-(z+nearBias)/512.;
