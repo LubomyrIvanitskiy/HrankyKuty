@@ -87,6 +87,8 @@ async function openItem(id){
  photo.hidden=isVideo;video.hidden=!isVideo;$('unreadable').hidden=true
  const source=isVideo?video:photo
  source.onerror=()=>{$('unreadable').hidden=false;source.hidden=true}
+ // Request CORS before assigning src so the source frame can be exported from canvas.
+ source.crossOrigin='anonymous'
  source.src=current.src
  $('undo').hidden=!isVideo;$('save').textContent=isVideo?'Зберегти маршрут':'Зберегти точку'
  $('original').href=current.src+'&download=1'
