@@ -1220,9 +1220,9 @@ vec3 discOffset(vec3 body){
 }
 uniform vec3 moonPrime,moonEast,moonPole;
 uniform vec3 sunOrigin,sunRight,sunVertical,sunParams;
-float blocked(vec2 uv,float depth){
+float sunGap(vec2 uv,float depth){
  vec2 rg=texture2D(shadeMap,uv).rg;
- return step(dot(rg,vec2(1.,1./255.)),depth);
+ return (depth-dot(rg,vec2(1.,1./255.)))*512.;
 }
 // Compare packed depth at texel centres, then interpolate visibility, not depth.
 vec3 shadowWeights(float f,float softness){
@@ -1264,7 +1264,7 @@ float sunlight(){
 #endif
  float depth=.5-(z+nearBias)/512.;
  depth=mix(.5-(z+bias)/512.,depth,nearWeight);
- float shade=0.;
+ float shade=0.,gapSum=0.,hits=0.;
  vec2 grid=uv/sunParams.y;
  vec2 f=fract(grid)-.5;
  vec2 centre=uv-f*sunParams.y;
@@ -1274,8 +1274,37 @@ float sunlight(){
  wx=mix(wx,vec3(.33333333),even);wy=mix(wy,vec3(.33333333),even);
  for(int j=0;j<3;j++)for(int i=0;i<3;i++){
   vec2 offset=spread*vec2(float(i)-1.,float(j)-1.);
-  shade+=wx[i]*wy[j]*blocked(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
+  float gap=sunGap(centre+offset*sunParams.y,depth+dot(gradient,offset-f));
+  float hit=step(0.,gap);
+  shade+=wx[i]*wy[j]*hit;
+  gapSum+=clamp(gap,0.,110.);
+  hits+=hit;
  }
+ // Reuse the contact filter as a blocker search. The sun subtends about
+ // 0.0093 radians. Convert its projected radius from metres to texels.
+ float separation=gapSum/max(hits,1.);
+ float penumbra=separation*.00465*(1.+.36*sunParams.z)/texel;
+ float blend=smoothstep(.45,1.85,penumbra/spread);
+ if(blend>0.){
+  float radius=min(8.,sqrt(spread*spread+penumbra*penumbra));
+  float visibility=0.;
+  // Golden-angle disk. Anchor the rotation to the shadow map so moving
+  // the camera does not change the sample pattern on a stationary surface.
+  float angle=6.2831853*fract(52.982*fract(dot(floor(grid),vec2(.06711,.00584))));
+  vec2 dir=vec2(cos(angle),sin(angle));
+  for(int k=0;k<16;k++){
+   vec2 tap=dir*(radius*sqrt((float(k)+.5)/16.));
+   vec2 delta=floor(f+tap+.5)-f;
+   float gap=sunGap(uv+tap*sunParams.y,depth+dot(gradient,delta));
+   visibility+=step(0.,gap);
+   dir=mat2(-.737369,.675490,-.675490,-.737369)*dir;
+  }
+  shade=mix(shade,visibility/16.,blend);
+ }
+ // Sky fill on snow and atmospheric scatter soften long low-sun shadows.
+ float lowSun=1.-smoothstep(.05,.36,lightDir.y);
+ float distant=smoothstep(2.,78.,separation);
+ shade*=1.-distant*(.09+.20*lowSun+(atmosphere.x==3. ? .09 : 0.));
  return 1.-shaded*shade*(1.-smoothstep(.78,1.,edge));
 }
 
@@ -4757,6 +4786,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  const grey=[.48,.505,.51],darkIron=[.165,.18,.19],cream=[.81,.77,.66]
+ let sledStart,deckStart,sledSurface
  let flags,roadCount,barStart=0,barEnd=0
  if(only<0){
  // Haiova meadow, 38539 16–20s. Approximate placement relative to the road.
@@ -5138,6 +5168,7 @@ function buildVillage(only=-1,source=false){
   else worn(line,kind==='ditch'?1.34:.48,0,kind==='ditch')
  }
  for(const [id,kind,line] of village.yardLinks||[])if(id!==963)worn(line,id<0?.85:.37,0)
+ sledStart=v.length
  // Lay the carriageway on the original valley profile. Excavation belongs to the shoulders only.
  const roadBed=([x,z])=>height(hx+x,hz+z,true)+.137
  function vRoad(p,col,l){v.push(p[0],p[2],p[1],col[0]*l,col[1]*l,col[2]*l,col[0]>col[2]+.065?.54:.5)}
@@ -5247,6 +5278,7 @@ function buildVillage(only=-1,source=false){
    }
    const top=max(...[-3,0,3].map(u=>roadBed(at(u,0))))+.12
    solid(at(-3.4,0),at(3.4,0),2.36,top-.31,top,[.36,.36,.35])
+   deckStart=v.length-42
    for(const side of [-2.24,2.24]){
     for(const u of [-3,0,3])post(at(u,side),.09,top,top+.78,[.55,.54,.48])
     link([...at(-3,side),top+.72],[...at(3,side),top+.72],.06,[.25,.36,.4])
@@ -5327,6 +5359,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  roadCount=v.length/7
+ sledSurface=makeSledSurface(v,sledStart,deckStart)
  // Haiova meadow. Cabinet proportions from the photograph, former fence from recollection.
  {
   const at=grpPoint,base=ground(at(0,0))
@@ -7051,7 +7084,7 @@ function buildVillage(only=-1,source=false){
  packHomes(closeFaces,true)
  flat.set(flags,cursor)
  prev=''
- localMesh={wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,roads:flat.slice(0,roadCount*7),cut:0,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,edits,baseEnd};clearGroves()
+ localMesh={sledSurface,wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,roads:flat.slice(0,roadCount*7),cut:0,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,edits,baseEnd};clearGroves()
 }
 // One continuous strip per conductor. Adjacent triangles share the projected
 // tangent at each sample, including on the sagging sections of long spans.
@@ -8769,16 +8802,25 @@ function findBoatPlace(){
  return null
 }
 function rideFrom(mode){
- const place=mode==='boat'?boatPlace:null,top=mode==='sled'?SchoolSled.path(0):null
- if(!place&&!top)return
+ const place=mode==='boat'?boatPlace:null
+ if(!place&&mode!=='sled')return
+ // Capture the rider before leaving a tour or changing the camera.
+ const car=walk?.car&&walk.motor.car
+ const x=car?hx+car.x:strolling||walk?X:pivotX
+ const z=car?hz+car.z:strolling||walk?Z:pivotZ
+ const heading=car?car.a:bearing
  if(walk)leaveWalk()
- if(strolling)leaveStreet()
- ;[pivotX,pivotZ]=place?[hx+place.shore[0],hz+place.shore[1]]:[hx+top.x,hz+top.z]
- if(place)bearing=Math.atan2(place.x-place.shore[0],place.z-place.shore[1]);else bearing=top.a
- dismounting=true
- try{ui('street').click()}finally{dismounting=false}
+ if(place&&strolling)leaveStreet()
+ if(!strolling){
+  pivotX=place?hx+place.shore[0]:x
+  pivotZ=place?hz+place.shore[1]:z
+  bearing=place?Math.atan2(place.x-place.shore[0],place.z-place.shore[1]):heading
+  dismounting=true
+  try{ui('street').click()}finally{dismounting=false}
+ }
+ if(!strolling)return
  if(place)boats?.launch(place.x,place.z,bearing,place.water,place.shore)
- else sled?.go()
+ else if(!sled?.go(heading))houseTip('Для старту на санчатах вийди на берег')
 }
 function openModes(open){modeMenu.hidden=!open;modeNow.setAttribute('aria-expanded',String(open))}
 function setMode(mode){
@@ -14289,7 +14331,62 @@ const rideAPI={
   triangles(0,o.n);fx.setFloat(objects,0)
  }
 }
-const sled=globalThis.SchoolSled?.mount(rideAPI)
+// Sample the rendered roads, bridge decks, banks and water instead of the
+// uncut elevation model. Keep compact triangle data, never the full village.
+function makeSledSurface(vertices,start,deck){
+ const cells=new Map(),faces=[]
+ for(let i=start;i<vertices.length;i+=21){
+  const kind=vertices[i+6]
+  if(kind!==3&&kind!==2.25&&kind!==.5&&kind!==.54&&kind!==2.43&&i!==deck&&i!==deck+21)continue
+  const x=vertices[i],z=vertices[i+2],b=vertices[i+7],c=vertices[i+9],d=vertices[i+14],e=vertices[i+16]
+  const det=(b-x)*(e-z)-(c-z)*(d-x)
+  if(abs(det)<1e-8)continue
+  const id=faces.length,y=vertices[i+1]
+  faces.push(x,z,(e-z)/det,(x-d)/det,(z-c)/det,(b-x)/det,y,vertices[i+8]-y,vertices[i+15]-y,kind===3?1:0)
+  for(let u=floor(min(x,b,d)/12);u<=floor(max(x,b,d)/12);u++)
+   for(let w=floor(min(z,c,e)/12);w<=floor(max(z,c,e)/12);w++){
+    const key=u*65536+w
+    if(!cells.has(key))cells.set(key,[])
+    cells.get(key).push(id)
+   }
+ }
+ return sledSampler(cells,new Float32Array(faces))
+}
+function sledSampler(cells,f){
+ return (x,z,wet)=>{
+  let y=-Infinity,water=wet?(pondAt(x,z)??-Infinity):-Infinity
+  const ids=cells.get(floor(x/12)*65536+floor(z/12))
+  if(ids)for(const i of ids){
+   const dx=x-f[i],dz=z-f[i+1],u=dx*f[i+2]+dz*f[i+3],v=dx*f[i+4]+dz*f[i+5]
+   if(u<-.00001||v<-.00001||u+v>1.00001)continue
+   const h=f[i+6]+u*f[i+7]+v*f[i+8]
+   if(f[i+9])water=max(water,h)
+   else y=max(y,h)
+  }
+  if(wet&&water===-Infinity)return false
+  y=max(y,surface(hx+x,hz+z))+rampLift(x,z)
+  return wet?(water>=y-.002?water:false):y
+ }
+}
+let splashBuffer
+function prepareSplash(){
+ const ctx=logFire.unlock()
+ if(!ctx)return
+ splashBuffer??=window.fetch('sled-splash.mp3?v=1').then(r=>r.arrayBuffer())
+  .then(data=>ctx.decodeAudioData(data)).catch(()=>{splashBuffer=null})
+ return strength=>splashBuffer?.then(buffer=>{
+  if(!buffer)return
+  const sound=ctx.createBufferSource(),gain=ctx.createGain()
+  sound.buffer=buffer;sound.playbackRate.value=1.16-.25*strength
+  gain.gain.value=.25+.7*strength
+  sound.connect(gain).connect(ctx.destination);sound.start()
+ })
+}
+const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
+ ground:(x,z)=>localMesh?.sledSurface(x,z,false)??walkSurface(hx+x,hz+z),
+ wet:(x,z)=>localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
+ blocked:(x,z)=>solid(hx+x,hz+z)
+})
 const boats=globalThis.Rowing?.mount({...rideAPI,
  active:()=>eraTime===today&&!scan3.enabled&&!!countryside,
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
