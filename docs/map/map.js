@@ -9460,7 +9460,7 @@ function pickTerrain(e,tap){
   if(o&&o.id===treeMode.draft?.id)return
   const busy=!!treeMode.draft
   if(busy)doneTree()
-  if(o){if(selectedSite)clearHouseSelection();selectTree(o);return}
+  if(o){if(selectedSite)clearHouseSelection();treeMode.folded=false;selectTree(o);return}
   pickHouse(e,tap)
   if(selectedSite?.church)clearHouseSelection()
   // A touch beside the finished thing only finishes it. The next one puts another.
@@ -12084,7 +12084,7 @@ function fitLadder(o,look,from){
  return o
 }
 // A pit is a pit: who walks into it falls. The way out is a ladder, and it is a matter of choice at each step:
-// put it up, climb, let go, take it away.
+// put it up, climb, let go. The pencil moves it and takes it away.
 const ladderUI=ui('ladderUI')
 function wayUp(floorY){
  const here=[X-hx,Z-hz]
@@ -12111,7 +12111,7 @@ function ladderFrame(shown){
  const near=shown&&!climb&&!falling&&nearLadder(),state=!shown||falling?'':climb?'hold':near?'near':steepAhead()?'steep':''
  if(ladderUI.dataset.state===state)return
  ladderUI.dataset.state=state;ladderUI.hidden=!state
- ui('ladderPut').hidden=state!=='steep';ui('ladderClimb').hidden=ui('ladderTake').hidden=state!=='near';ui('ladderLeave').hidden=state!=='hold'
+ ui('ladderPut').hidden=state!=='steep';ui('ladderClimb').hidden=state!=='near';ui('ladderLeave').hidden=state!=='hold'
 }
 // A visitor of another world gets a ladder too, but nothing of it is kept.
 const guestHere=()=>branchNow.startsWith('w:')
@@ -12125,21 +12125,6 @@ ui('ladderPut').onclick=()=>{
  const d=ladderWay(o)
  for(let i=0;i<14&&hypot(X-hx-o.at[0],Z-hz-o.at[1])<1.3;i++)stepInside(-d[0]*.1,-d[1]*.1)
  bearing=o.turn*Math.PI/180;tilt=-.5;levelCamera()
- ladderAsk=0;prev=''
-}
-ui('ladderTake').onclick=()=>{
- const o=nearLadder()?.[1]
- if(!o)return
- climb=null
- const shared=common(o.id)
- if(guestHere()){
-  const key=recordKey(branchNow,o.id)
-  if(shared||records.get(key))records.set(key,{...treeEdits.get(o.id),branch:branchNow,life:[{from:LONG_AGO,to:null,v:false,src:'local'}]})
-  pickRecords()
- }else{
-  toMyWorld()
-  if(shared)keepTree({...shared,life:[{from:LONG_AGO,to:null,v:false,src:'local'}]},null,false);else forgetTree(o.id)
- }
  ladderAsk=0;prev=''
 }
 ui('ladderClimb').onclick=()=>{
@@ -12172,7 +12157,7 @@ function stepOnFoot(){
  const k=dt*speed/(steps*max(1,hypot(f,r)))
  const dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
  settleDown()
- if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt))return
+ if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){clearEye();return}
  if(caves)for(let i=0;i<steps;i++)stepInside(dx,dz)
  else for(let i=0;i<steps;i++){
   if(!solid(X+dx,Z))X+=dx
@@ -12181,7 +12166,7 @@ function stepOnFoot(){
  const distance=hypot(X-x,Z-z),moving=distance>.001
  if(moving)stride+=distance*(10+9*boost)/speed
  const bob=moving&&!calmMotion.matches?(.032+.052*boost)*sin(stride)*min(1,distance/(dt*speed)):0
- if(caves){standInside(dt,bob);return}
+ if(caves){standInside(dt,bob);clearEye();return}
  feetY=walkSurface(X,Z)
  const target=feetY+1.68+bob
  Y=abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
@@ -12567,6 +12552,23 @@ function stepInside(dx,dz){
  if(dx)go(X+dx,Z)
  if(dz)go(X,Z+dz)
 }
+// The picture begins a hand before the eyes. Closer to a wall than this it would show what is behind the earth,
+// and round walls lean over the head where the shoulders are still free.
+const EYE_ROOM=.34
+function clearEye(){
+ const f=caves?.field
+ for(let i=0;i<3;i++){
+  const x=X-hx,z=Z-hz
+  if(!f?.near(x,z)||Y>landAt(x,z)+.1)return
+  const lack=f.at(x,Y,z)+EYE_ROOM
+  if(lack<.004)return
+  const u=(f.at(x+.1,Y,z)-f.at(x-.1,Y,z))/.2,w=(f.at(x,Y,z+.1)-f.at(x,Y,z-.1))/.2,n=hypot(u,w)
+  if(n<.25)return
+  const k=min(.4,lack/n)/n,a=x-u*k,b=z-w*k
+  if(!VillageTunnel.open(f,landAt,a,Y-.6,b)||f.at(a,Y,b)>f.at(x,Y,z)-.002)return
+  X=hx+a;Z=hz+b
+ }
+}
 function standInside(dt,bob){
  const T=VillageTunnel,f=caves.field,x=X-hx,z=Z-hz
  let g=f.near(x,z)?T.footing(f,footAt,x,feetY,z,.65,60):footAt(x,z)
@@ -12574,7 +12576,7 @@ function standInside(dt,bob){
  for(let y=feetY;g===null;y+=.5)g=y>footAt(x,z)?footAt(x,z):T.footing(f,footAt,x,y,z,.65,1)
  if(feetY-g>.7){falling+=9.8*dt;feetY=max(g,feetY-falling*dt)}
  else{falling=0;feetY=g}
- const room=f.near(x,z)?T.headroom(f,footAt,x,feetY,z,2):2,target=feetY+max(.7,min(1.68,room-.24))+bob
+ const room=f.near(x,z)?T.headroom(f,footAt,x,feetY,z,2):2,target=feetY+max(.7,min(1.68,room-EYE_ROOM))+bob
  Y=falling?target:abs(Y-target)<.002?target:Y+(target-Y)*min(1,dt*15)
 }
 
@@ -13168,6 +13170,10 @@ function panelParts(){
  treePanel.classList.toggle('digging',works)
  if(works&&!blank&&brushTool!=='water'&&!brushMore&&treeMode.fresh)ui('treeYears').hidden=true
  treeBar.hidden=!blank&&!treeMode.folded&&!works
+ // With empty hands the pencil itself is the way out.
+ ui('treesClose').hidden=!d&&!treeMode.tool
+ // A thing that stands stays what it is.
+ ui('treeKinds').hidden=!!d&&!treeMode.fresh&&groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land'
  // Undo belongs to the last saved change, not to the thing in hand.
  ui('treeUndo').hidden=d?!lining()||!treeMode.strokes.length:!treeMode.undos?.length
  if(lining())ui('treeBack').hidden=true
@@ -13243,7 +13249,7 @@ function showPalette(open){
  b.setAttribute('aria-expanded',String(open))
  const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id).firstChild.cloneNode(true)
  if(icon){icon.setAttribute('width',24);icon.setAttribute('height',24)}
- b.replaceChildren(...icon?[icon]:[],id?formOf(id).name:d?'Дерево':'Інструменти')
+ b.replaceChildren(...icon?[icon]:[],id?formOf(id).name:d?'Дерево':'Додати');b.classList.toggle('add',!id&&!d)
  treeFields();redrawDraft()
  if(spot)slideTo(spot,()=>aim().y,digs)
 }
@@ -13918,10 +13924,10 @@ function drawRing(){
 // strips: [z, x from, x to] in whole metres.
 globalThis.VillageWaters={get revision(){return soilKey+'/'+soilRevision},level:pondAt,list:()=>ponds.map(({id,at,level,strips})=>({id,at:[at[0],level,at[1]],level,strips}))}
 // Where a point of the village is on the screen, in CSS pixels. s: pixels in one metre there.
-function onScreen(x,y,z){
+function onScreen(x,y,z,least=1){
  const {F,R,B,lx,ly,shift}=cardLens,d=[x-cardLens.x,y-cardLens.y,z-cardLens.z]
  const dot=v=>d[0]*v[0]+d[1]*v[1]+d[2]*v[2],k=dot(F)
- if(k<1)return null
+ if(k<least)return null
  return {x:(1+dot(R)*lx/k)*.5*innerWidth,y:(1-(dot(B)*ly/k+shift))*.5*view.clientHeight,s:ly/k*.5*view.clientHeight,k}
 }
 function groundUnder(px,py){
@@ -13961,10 +13967,27 @@ function pickTunnel(px,py){
  }
  return best
 }
+// A ladder is long and thin, and mostly only a part of it is in sight. How near is the finger, 1 = its edge.
+function onRungs(o,px,py){
+ const d=ladderWay(o),y=groundOf(o),n=Math.ceil(o.height/.5)
+ let best=null
+ for(let i=0;i<=n;i++){
+  const t=i/n,p=onScreen(o.at[0]+d[0]*(o.depth||0)*t,y+o.height*t,o.at[1]+d[1]*(o.depth||0)*t,.2)
+  if(!p)continue
+  const q=hypot((px-p.x)/max(20,o.width*.7*p.s),(py-p.y)/max(20,.4*p.s))
+  if(!best||q<best.d)best={d:q,k:p.k}
+ }
+ return best
+}
 function pickTree(px,py){
  let best=null,near=1e9
  for(const o of standingTrees()){
   if(!reachable(o))continue
+  if(o.species==='ladder'){
+   const q=onRungs(o,px,py)
+   if(q&&q.d<1.1&&q.k<near){near=q.k;best=o}
+   continue
+  }
   const p=onScreen(o.at[0],groundOf(o)+o.height*.55,o.at[1])
   if(!p)continue
   const w=max(13,o.width*.5*p.s),h=max(15,o.height*.52*p.s),d=((px-p.x)/w)**2+((py-p.y)/h)**2
@@ -14204,7 +14227,7 @@ function closeTree(){
  treeMode.draft=null;treeMode.borrowed=null;treeRevision++
  treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undos?.length
  if(strolling&&treeMode.glance!==undefined){tilt=treeMode.glance;delete treeMode.glance;levelCamera();prev=''}
- showPalette(!strolling&&!treeMode.folded)
+ showPalette(!strolling&&!treeMode.folded&&!!treeMode.tool)
 }
 function cancelTree(){
  if(treeMode.borrowed){treeEdits.delete(treeMode.borrowed);treeMode.draft=null;treesChanged()}
@@ -14253,6 +14276,13 @@ ui('treeUndo').onclick=async()=>{
 }
 // Felled: only in the shown slice, from this year on, or as if it never grew.
 ui('treeRemove').onclick=()=>{
+ // What people put there themselves goes at one touch, and the arrow brings it back.
+ const own=treeMode.draft
+ if(YardForms.kinds[own.species]&&own.id.includes('.own.')&&!common(own.id)&&!displayYear){
+  const old=savedTree();closeTree();if(old)noteUndo(own.id,old);ui('treeUndo').hidden=!treeMode.undos?.length
+  if(old)forgetTree(own.id)
+  return
+ }
  const year=displayYear,next=periods.map(p=>p.year).filter(y=>y>year).sort((a,b)=>a-b)[0]??null
  const choices=year?[['Лише в зрізі '+(year<0?abs(year)+' до н. е.':year),()=>{treeMode.gaps=[...treeMode.gaps,[year,next]]}],['Від '+year+' і далі',()=>{treeMode.to=year}]]:
   [['Сьогодні вже нема',()=>{treeMode.to=new Date().getFullYear()}]]
@@ -14283,8 +14313,9 @@ function openTrees(){
  openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
  if(!foot){explore();release()}
  treeMode={draft:null,undos:[],tool:null,group:'trees',strokes:[],fresh:false}
- document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true
- showPalette(true)
+ document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true;ui('treesOpen').setAttribute('aria-pressed','true')
+ showPalette(false)
+ if(!openTrees.told){openTrees.told=true;houseTip('Торкніться предмета, щоб змінити його.')}
 }
 function closeTrees(){
  if(!treeMode)return
@@ -14292,16 +14323,18 @@ function closeTrees(){
  if(selectedSite)clearHouseSelection()
  delveHome();digRing.querySelector('text').textContent=''
  const home=treeMode.home
- treeMode=null;document.body.classList.remove('trees')
+ treeMode=null;document.body.classList.remove('trees');ui('treesOpen').setAttribute('aria-pressed','false')
  treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;redrawDraft();comeDown(home);showMode()
 }
-ui('treesOpen').onclick=openTrees
+// The pencil is a switch: lit, a touch takes a thing in hand. Not lit, people just walk.
+ui('treesOpen').onclick=()=>treeMode?closeTrees():openTrees()
 ui('treesClose').onclick=closeTrees
 // A finger that starts on the chosen tree carries the tree, not the map.
 let carried=null
 function draftUnder(e){
  const d=treeMode?.draft
  if(!d||digs()||boring()||fingers.size||!e.isPrimary)return
+ if(d.species==='ladder')return onRungs(d,e.clientX,e.clientY)?.d<1.2?onScreen(d.at[0],groundOf(d),d.at[1])||{x:e.clientX,y:e.clientY}:undefined
  const y=groundOf(d),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
  if(!foot||!crown||((e.clientX-crown.x)/max(24,d.width*.55*crown.s))**2+((e.clientY-crown.y)/max(30,d.height*.6*crown.s))**2>1)return
  return foot
@@ -14323,6 +14356,8 @@ view.addEventListener('pointermove',e=>{
 for(const event of ['pointerup','pointercancel'])view.addEventListener(event,e=>{
  if(carried?.id!==e.pointerId)return
  e.stopImmediatePropagation();carried=null
+ // At its new place it finds its rest and its length again.
+ if(treeMode?.draft?.species==='ladder'&&treeMode.touched){fitLadder(treeMode.draft,strolling?bearing:undefined);treeFields();redrawDraft()}
 },{capture:true})
 // Trees planted while the map lived at /dev2/ move to the live map once for each release. The preview keeps its own copy.
 async function bringTrees(){
