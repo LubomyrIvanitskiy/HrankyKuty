@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Новий Розділ · Перевірка геометрії</title>
+<style>
+body{max-width:1160px;margin:0 auto;padding:1rem;color:#15382e;background:#f5f6ef;font:16px system-ui}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+a{color:#165e50}canvas{width:100%;display:block;margin:1rem 0;background:#c2cdad;border-radius:8px}
+h1{font-size:1.35rem}footer{font-size:.85rem}
+</style>
+<header><h1>Новий Розділ · Контрольний вигляд</h1><a href="../#novyi-rozdil">Відкрити 3D-карту ↗</a></header>
+<output>Завантаження…</output>
+<canvas width="1500" height="960"></canvas>
+<footer><span>Схематична проєкція без рельєфу. Фасади умовні.</span><span>OpenFreeMap · © OpenMapTiles · <a href="https://openstreetmap.org/copyright">© OpenStreetMap contributors</a></span></footer>
+<script type="module">
+import {grid,download} from './data.js'
+import {mesh} from './mesh.js'
+const cfg=await (await fetch('city.json')).json(),cells=grid(cfg.bounds)
+const out=document.querySelector('output'),ctx=document.querySelector('canvas').getContext('2d')
+const rows=[],failed=[]
+let buildings=0,roads=0,done=0
+async function work(){
+ while(cells.length){
+  const c=cells.shift()
+  try{
+   const data=cfg.local.includes(c.key)?await (await fetch(c.key+'.json')).json():await download(c,AbortSignal.timeout(20000))
+   for(const row of data){
+    const [k,,,,p]=row
+    if(k==='b')buildings++
+    if(k==='r')roads++
+    if(p.some(([x,z])=>Math.abs(x+2147)<760&&Math.abs(z-94)<690))rows.push(row)
+   }
+  }catch(e){failed.push(c.key+' '+e.message)}
+  out.textContent='Опрацьовано ділянок — '+(++done)
+ }
+}
+await Promise.all([work(),work()])
+out.textContent='Ділянок — '+(done-failed.length)+' з '+done+' · Контурів будівель — '+buildings+' · Відрізків доріг — '+roads+' · У центрі показано фрагмент 1,5 км. '+failed.join(', ')
+const triangles=[]
+for(const close of [false,true]){
+ const v=mesh(rows,()=>0,close)
+ if(!v.every(Number.isFinite))throw Error('Non-finite geometry')
+ for(let i=0;i<v.length;i+=21){
+  const coords=[],color='rgb('+[4,5,6].map(k=>Math.round(v[i+k-1]*255)).join(',')+')'
+  let depth=0
+  for(const j of [i,i+7,i+14]){
+   const x=v[j]+2147,y=v[j+1],z=v[j+2]-94
+   coords.push(750+x,480-z*.75-y*.66);depth+=y*.75-z*.66
+  }
+  triangles.push([depth,color,coords])
+ }
+}
+triangles.sort((a,b)=>a[0]-b[0])
+for(const [,color,[a,b,c,d,e,f]] of triangles){
+ ctx.fillStyle=ctx.strokeStyle=color;ctx.lineWidth=.5
+ ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(c,d);ctx.lineTo(e,f);ctx.closePath();ctx.fill();ctx.stroke()
+}
+out.textContent+=' · Трикутників — '+triangles.length
+</script>
+</html>
