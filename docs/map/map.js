@@ -1581,10 +1581,11 @@ float sunlight(){
  bias+=texel*spread*min(3.,1.15*(1.-slope)/max(slope,.18));
  nearBias=bias;
  // Project the receiver plane to each sample to avoid self-shadow on oblique walls.
- if(closeWall&&slope>.16&&abs(facing)>1.e-12){
-  gradient=vec2(dot(n,sunRight),dot(n,sunVertical))*(texel/512.)/facing;
+ // The sun only grazes some walls: they need the plane most of all, or they come out striped.
+ if(closeWall&&abs(facing)>1.e-12){
+  gradient=vec2(dot(n,sunRight),dot(n,sunVertical))*(texel/512.)/facing*min(1.,slope/.04);
   // Far away the plane is taken from big pixels: a little more room there.
-  nearBias=.018+texel*(.14+.3*(spread-1.))+min(.15,.0016*sqrt(dot(ray,ray)));
+  nearBias=.018+texel*(.14+.3*(spread-1.))+min(.15,.0016*sqrt(dot(ray,ray)))+texel*min(1.5,.03/max(slope,.01));
  }
 #endif
  float depth=.5-(z+nearBias)/512.;
