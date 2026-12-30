@@ -775,7 +775,7 @@ precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 // How much of the daylight reaches this place under the ground.
-uniform float underLight;uniform vec4 dive;float cave=1.;
+uniform float underLight;uniform vec4 dive,goneOne,goneTwo;float cave=1.;
 uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
 float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
@@ -1093,8 +1093,10 @@ if(finishKind<-.9){
   }
   if(objects>1.5&&color.a>2.5){
    // In a flood the pond that lies under the risen water is not seen.
-   if(dive.w>1.5&&color.r<1.5&&ray.y<dive.x-.02&&length(ray)<200.)discard;
+   if(dive.w>1.5&&color.r<.95&&ray.y<dive.x-.02&&length(ray)<200.)discard;
    vec2 p=ray.xz+district.xy;
+   // Nor the still water of a lake that has run out.
+   if(color.r<.95&&(all(greaterThan(p,goneOne.xy))&&all(lessThan(p,goneOne.zw))||all(greaterThan(p,goneTwo.xy))&&all(lessThan(p,goneTwo.zw))))discard;
    vec2 wave=texture2D(grain,p/vec2(18.,9.)+clockTime*vec2(.004,.012)).ab-.5;
    wave+=.44*(texture2D(grain,p.yx/vec2(9.,24.)-clockTime*.006).ab-.5);
    vec3 normal=normalize(vec3(wave.x*.105,1.,wave.y*.145));
@@ -1103,8 +1105,12 @@ if(finishKind<-.9){
    vec2 uv=(p+ref.xz*clamp(5./max(.15,ref.y),2.,28.)+wave*.9)/3072.+vec2(.5,.4150390625);
    float trees=clamp(texture2D(ecoMap,uv).g*4.05,0.,1.);
    vec3 reflection=mix(skyRadiance(ref),vec3(.12,.23,.12),trees*(1.-smoothstep(.17,.65,ref.y)));
-   vec3 water=mix(color.r>1.5?vec3(.37,.325,.235):vec3(.09,.243,.214),reflection,.14+f*.62);
+   vec3 water=mix(mix(vec3(.09,.243,.214),vec3(.37,.325,.235),clamp(color.r-1.,0.,1.)),reflection,.14+f*.62);
    float shine=pow(max(0.,dot(ref,normalize(lightDir))),160.);
+   if(color.r>.95&&color.g>.01){
+    vec4 run=texture2D(grain,p/vec2(5.,5.)+clockTime*vec2(.11,.07)),rush=texture2D(grain,p.yx/vec2(2.3,3.1)-clockTime*vec2(.13,.19));
+    water=mix(water,mix(water,vec3(.86,.88,.86),.62),color.g*smoothstep(.36,.66,.5*run.r+.5*rush.g+.10*color.g));
+   }
    gl_FragColor=vec4(water+shine*vec3(.73,.69,.58),1.);return;
   }
   vec3 shade=color.rgb;
@@ -2061,7 +2067,7 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['gale','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const uniforms=['gale','goneOne','goneTwo','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
@@ -14758,67 +14764,134 @@ function syncSoil(){
  pondCount++
 }
 // Water follows the tunnels of the same year. It fills what is lower than the pond, or runs away through it.
-let waterKey='',pondCount=0,waterRevision=0
+let stoodAt={year:NaN,list:[]},waterKey='',pondCount=0,waterRevision=0
 function syncWater(){
  const key=pondCount+'|'+(ponds.length?cavesKey:'')
  if(key===waterKey)return
  waterKey=key
  const before=ponds.map(o=>o.level+'/'+(o.seep?.tops.length||0)).join()
+ const year=displayYear
  ponds=ponds.flatMap(o=>{
   if(o.old)return [o]
   const seep=caves?VillageWater.seep(caves.field,landAt,o.basin,o.full):null,level=seep?seep.level-(seep.level<o.full?.03:0):o.full
   return [{...o,seep,level,strips:level>o.bottom+.03?VillageSoil.flood(o.basin,level):[]}]
  })
  if(before!==ponds.map(o=>o.level+'/'+(o.seep?.tops.length||0)).join()){waterRevision++;prev=''}
+ // A pond that has lost its bank, or got a tunnel, does not vanish: its water runs away.
+ for(const o of stoodAt.year===year?stoodAt.list:[]){
+  const now=ponds.find(q=>q.id===o.id)
+  if(!o.old&&!(surge.get(o.id)?.level>=o.level)&&World.now(o.id,treeYear())&&(now?now.level<o.level-.08:true))surge.set(o.id,o)
+ }
+ stoodAt={year,list:ponds}
 }
 // The lakes of today: {level,ring,box}.
 let lakeList=null
 function lakeOver(x,z){
  if(shownYear()||scan3.enabled)return null
  if(!lakeList&&countryside)lakeList=[...countryside[1].map(([ring,,level])=>({ring,level})),{ring:mochylo,level:mochyloLevel}].map(o=>({...o,box:VillageSoil.plot.bounds(o.ring)}))
- return lakeList?.find(({ring,box:b})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&withinRing(ring,x,z))?.level??null
+ const i=lakeList?.findIndex(({ring,box:b})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&withinRing(ring,x,z))??-1
+ return i<0||runsOut('lake'+i)?null:lakeList[i].level
 }
 // The level of the water that a point at the height y belongs to, or null. y may be a little over the surface.
 function waterOver(x,y,z){
  if(caves&&y<landAt(x,z)-.02){
   if(!caves.field.near(x,z))return null
   for(const o of ponds)if(o.seep&&VillageWater.holds(o.seep,x,min(y,o.level-.05),z)&&y<o.level+.5)return o.level
-  return null
+  return tunnelWater(x,y,z)
  }
  const still=pondAt(x,z)??lakeOver(x,z),risen=floodOver(x,z)
  return risen===null?still:still===null?risen:max(still,risen)
 }
-// A storm. Its water is counted apart from the picture, in a worker, on the land of the shown year with all that
-// people dug and heaped there. A minute of the storm takes a second.
-const landHeights=new Map()
-let floodSource=''
+// The water that moves: a storm, a pond that breaks its dam or runs out through a ditch or a tunnel. It is counted apart
+// from the picture, in a worker, on the land of the shown year with all that people dug and heaped there.
+const landHeights=new Map(),surge=new Map()
+let floodSource='',calmLand='',landWas='',dugAt=-1e6
 const pours=()=>climate.enabled&&climate.weather===3&&VillageFlood.rain(climate.power)>VillageFlood.WEAK
+// All ponds and lakes of the shown year: {id,level,box,inside}.
+let restKey='',restList=[]
+function restWater(){
+ const key=[shownYear(),ponds.map(o=>o.id+o.level).join(),!!countryside].join()
+ if(key!==restKey){
+  restKey=key;lakeOver(0,0)
+  restList=shownYear()?[]:(lakeList||[]).map((o,i)=>({id:'lake'+i,level:o.level,box:o.box,inside:(x,z)=>withinRing(o.ring,x,z)}))
+  for(const o of ponds){
+   const rows=rowsOf(o.strips);let a=Infinity,b=-Infinity,c=Infinity,e=-Infinity
+   for(const [z,u,v] of o.strips){a=min(a,u);b=max(b,v);c=min(c,z);e=max(e,z)}
+   restList.push({id:o.id,own:!o.old,level:o.level,box:[a,c,b,e],inside:(x,z)=>rows.get(Math.round(z))?.some(q=>x>=q[1]&&x<=q[2])})
+  }
+ }
+ return restList
+}
+const boxesMeet=(a,b,m)=>a[0]<b[2]+m&&a[2]>b[0]-m&&a[1]<b[3]+m&&a[3]>b[1]-m
+// Is there something dug beside a lake or a pond of an old map? Those of the hand keep to their basin by themselves.
+let dugKey='',dugNear=false
+function dugByWater(){
+ const key=[soilRevision,cavesKey,restKey].join()
+ if(key!==dugKey){
+  dugKey=key
+  const boxes=[...soils.filter(o=>o.cells).map(o=>VillageSoil.box(o)),...tunnelBoxes()]
+  dugNear=boxes.length>0&&restWater().some(o=>!o.own&&boxes.some(b=>boxesMeet(b,o.box,4)))
+ }
+ return dugNear
+}
+const tunnelBoxes=()=>caves?caves.list.map((_,who)=>{const all=caves.field.all.filter(s=>s.who===who&&!s.fill);return [min(...all.map(s=>s.edge[0])),min(...all.map(s=>s.edge[2])),max(...all.map(s=>s.edge[3])),max(...all.map(s=>s.edge[5]))]}):[]
 function stormFrame(now){
  if(!globalThis.VillageFlood||!globalThis.Worker)return
  const fits=!scan3.enabled&&eraTime>=300&&!!valley&&!!drains&&!!lakeBeds,rains=fits&&pours()
- if(!storm&&!rains)return
+ if(!fits){if(storm)endStorm();return}
+ restWater()
+ const made=soilRevision+'|'+cavesKey+'|'+restKey
+ if(landWas!==displayYear+'|'+made){if(treeMode&&landWas.startsWith(displayYear+'|'))dugAt=now;landWas=displayYear+'|'+made}
+ const wakes=rains||surge.size>0||calmLand!==made&&dugByWater()
+ if(!storm&&!wakes)return
  const year=shownYear()
- if(storm&&(!fits||storm.year!==year&&stormLand(year)!==storm.land)){endStorm();if(!rains)return}
- if(!storm)storm={id:now,year,land:stormLand(year),earth:groundNow?.key??'',levels:new Float32Array(VillageFlood.W*VillageFlood.H).fill(NaN),skins:new Map(),torn:new Set(),wet:0,time:0,rained:0,ground:null,busy:false,asked:now}
+ if(storm&&storm.year!==year&&stormLand(year)!==storm.land){endStorm();if(!wakes)return}
+ if(!storm)storm={id:now,year,land:stormLand(year),earth:groundNow?.key??'',levels:new Float32Array(VillageFlood.W*VillageFlood.H).fill(NaN),blocks:new Map(),skins:new Map(),torn:new Set(),wet:0,low:[],pipes:[],time:0,rained:0,busy:false,ready:false,asked:now,moved:now,sent:''}
  storm.year=year
  const q=storm,F=VillageFlood
- if(!surveyLand(q,now))return
- if(!q.busy&&q.ready&&now-q.asked>220){
-  if(!rains&&!q.wet){endStorm();return}
-  // When the rain is over the time goes faster still.
-  q.busy=true;q.worker.postMessage({id:q.id,seconds:min(.5,(now-q.asked)/1000)*(rains?60:240),most:110,rain:rains?F.rain(climate.power):0})
-  q.asked=now
+ if(q.sent!==made){
+  if(q.waits!==made){q.waits=made;q.since=now;q.survey=null}
+  // While the brush works, the land changes in every frame.
+  if(!q.sent||now-q.since>600&&!q.busy&&q.ready){
+   q.survey||=surveyLand(q,made,now)
+   const end=performance.now()+4
+   while(performance.now()<end&&!q.survey.next().done);
+  }
+ }
+ if(rains||surge.size){q.still=false;q.moved=now}
+ if(q.ready&&!q.busy&&!q.still&&now-q.asked>200){
+  if(!rains&&q.sent===made&&now-q.moved>(q.wet?15000:3000)){
+   q.still=true
+   if(!q.low.some(Boolean)){calmLand=made;endStorm();return}
+  }else{
+   // What has just been dug is seen almost as it goes. A minute of the storm takes a second, and later the time goes faster still.
+   const fresh=(now-dugAt)/1000,rate=fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
+   q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0})
+   q.asked=now
+  }
  }
  // The drawn water follows, a little in each frame.
  for(const start=performance.now();q.torn.size&&performance.now()-start<2.5;prev=''){
   const [part]=q.torn;q.torn.delete(part)
-  const old=q.skins.get(part),v=F.skin(q.levels,part)
+  const old=q.skins.get(part),v=F.skin(q.levels,part,q.blocks,q.ground,q.tiny)
   if(old)freeBuffer(old.b)
   if(!v.length){q.skins.delete(part);continue}
-  const a=new Float32Array(v.length/3*7)
-  for(let i=0,k=0;i<v.length;i+=3,k+=7){a[k]=v[i];a[k+1]=v[i+1];a[k+2]=v[i+2];a[k+3]=2;a[k+6]=3}
+  const a=new Float32Array(v.length/3*7),mud=q.rained>1?2:1.45
+  const foam=foamOf(v)
+  for(let i=0,k=0;i<v.length;i+=3,k+=7){a[k]=v[i];a[k+1]=v[i+1];a[k+2]=v[i+2];a[k+3]=mud;a[k+4]=foam[i/3];a[k+6]=3}
   q.skins.set(part,{b:buf(a),n:v.length/3,x:F.X0+(part%F.CW+.5)*F.CHUNK*F.D,z:F.Z0+(floor(part/F.CW)+.5)*F.CHUNK*F.D})
  }
+}
+// Where the surface goes down steeply the water is fast and white: for each corner, by all triangles that meet there.
+function foamOf(v){
+ const at=new Map(),out=new Float32Array(v.length/3)
+ const name=i=>v[i]*8192+v[i+2]
+ for(let i=0;i<v.length;i+=9){
+  const a=v[i+3]-v[i],b=v[i+5]-v[i+2],c=v[i+6]-v[i],d=v[i+8]-v[i+2],e=a*d-b*c,p=v[i+4]-v[i+1],q=v[i+7]-v[i+1],f=hypot(p*d-q*b,q*a-p*c)/abs(e||1)
+  for(let k=i;k<i+9;k+=3){const s=at.get(name(k));if(s){s[0]+=f;s[1]++}else at.set(name(k),[f,1])}
+ }
+ for(let k=0;k<v.length;k+=3){const s=at.get(name(k));out[k/3]=clamp((s[0]/s[1]-.035)/.2)}
+ return out
 }
 // Two years with the same ponds and streams are one land.
 const stormStreams=year=>World.at(year||today,'stream').filter(o=>o.line)
@@ -14827,72 +14900,137 @@ function endStorm(){
  if(!storm)return
  storm.worker?.terminate()
  for(const o of storm.skins.values())freeBuffer(o.b)
+ if(storm.tubes)freeBuffer(storm.tubes.b)
  storm=null;prev='';showStorm()
 }
-// The heights of the land go to the worker. They are read a little in each frame, and after a change only where it is.
-function surveyLand(q,now){
- const F=VillageFlood,n=F.W*F.H,made=soilRevision+'|'+ponds.map(o=>o.id+o.level).join()
- if(q.ready&&q.made===made||q.sent===made)return true
- if(q.waits!==made){q.waits=made;q.since=now;q.at=0;q.cells=null}
- // While the brush works, the land changes in every frame.
- if(q.ready&&(now-q.since<600||q.busy))return true
+// The land goes to the worker: heights before people dug, read once and a little in each frame, and what they changed.
+const FINE=1100
+function* surveyLand(q,made,now){
+ const F=VillageFlood,{W,H,X0,Z0}=F,n=W*H,bare=(x,z)=>{let h=survey(hx+x,hz+z);for(const s of beds)h+=VillageSoil.lift(s,x,z);return h}
  let land=landHeights.get(q.land)
- if(!land){if(landHeights.size>2)landHeights.clear();landHeights.set(q.land,land={h:new Float32Array(n),boxes:null,at:0})}
- const boxes=[...soils.filter(o=>o.cells).map(o=>VillageSoil.box(o)),...plots.map(o=>o.box)]
- if(!q.cells){
-  q.boxes=boxes
-  if(land.boxes&&land.revision!==soilRevision){
-   const cells=new Set()
-   for(const b of [...land.boxes,...boxes])for(let j=max(0,floor((b[1]-F.Z0)/8)-1);j<min(F.H,(b[3]-F.Z0)/8+1);j++)for(let i=max(0,floor((b[0]-F.X0)/8)-1);i<min(F.W,(b[2]-F.X0)/8+1);i++)cells.add(j*F.W+i)
-   q.cells=[...cells]
-  }else q.cells=land.boxes?[]:{length:n}
- }
- const start=performance.now()
- while(q.at<q.cells.length){
-  if((q.at&63)===0&&performance.now()-start>4)return q.ready
-  const k=q.cells[q.at++]??q.at-1,x=hx+F.X0+k%F.W*8,z=hz+F.Z0+floor(k/F.W)*8
-  const a=height(x,z),b=height(x+4,z),c=height(x,z+4),e=height(x+4,z+4)
+ if(!land){if(landHeights.size>2)landHeights.clear();landHeights.set(q.land,land={h:new Float32Array(n),at:0})}
+ for(;land.at<n;land.at++){
+  if((land.at&63)===0)yield
+  const k=land.at,x=X0+k%W*8,z=Z0+floor(k/W)*8,a=bare(x-2,z-2),b=bare(x+2,z-2),c=bare(x-2,z+2),e=bare(x+2,z+2)
   land.h[k]=(min(a,b,c,e)+(a+b+c+e)/4)/2
  }
- land.boxes=q.boxes;land.revision=soilRevision
- const pond=new Float32Array(n).fill(NaN)
- const lay=(b,level,inside)=>{for(let j=max(0,Math.ceil((b[1]-F.Z0)/8));j<min(F.H,(b[3]-F.Z0)/8);j++)for(let i=max(0,Math.ceil((b[0]-F.X0)/8));i<min(F.W,(b[2]-F.X0)/8);i++)if(inside(F.X0+i*8,F.Z0+j*8))pond[j*F.W+i]=level}
- if(!q.year){lakeOver(0,0);for(const o of lakeList||[])lay(o.box,o.level,(x,z)=>withinRing(o.ring,x,z))}
- for(const o of ponds)for(const [z,a,b] of o.strips){const j=(z-F.Z0)/8;if(Number.isInteger(j)&&j>=0&&j<F.H)for(let i=max(0,Math.ceil((a-F.X0)/8));i<F.W&&F.X0+i*8<=b;i++)pond[j*F.W+i]=o.level}
+ const own=soils.filter(o=>o.cells).map(o=>({o,box:VillageSoil.box(o)})),lift=new Float32Array(n),rests=restWater().slice(),dug=new Map()
+ const raise=(x,z)=>{let h=0;for(const {o,box:b} of own)if(x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1)h+=VillageSoil.lift(o,x,z);return h}
+ const eachIn=(b,m,job)=>{for(let j=max(1,Math.round((b[1]-m-Z0)/8));j<=min(H-2,Math.round((b[3]+m-Z0)/8));j++)for(let i=max(1,Math.round((b[0]-m-X0)/8));i<=min(W-2,Math.round((b[2]+m-X0)/8));i++)job(j*W+i,X0+i*8,Z0+j*8)}
+ for(const {box} of own){
+  const cells=[];eachIn(box,0,(k,x,z)=>cells.push([k,x,z]))
+  for(const [k,x,z] of cells){
+   if(dug.has(k))continue
+   yield
+   let sum=0,most=0
+   for(let q=0;q<16;q++){const v=raise(x-3+2*(q&3),z-3+2*(q>>2));sum+=v;most=max(most,abs(v))}
+   if(most>.12){lift[k]=sum/16;dug.set(k,0)}
+  }
+ }
+ const lines=stormStreams(q.year).map(o=>o.line)
+ yield
+ const pipes=caves?VillageWater.pipes(caves.field,landAt,tunnelBoxes().filter(b=>rests.some(o=>boxesMeet(b,o.box,40))||lines.some(l=>l.some(([x,z])=>x>b[0]-40&&x<b[2]+40&&z>b[1]-40&&z<b[3]+40)))):[]
+ yield
+ for(const p of pipes)for(const [x,z] of [p.a,p.b])eachIn([x,z,x,z],8,k=>dug.set(k,0))
+ // Small squares: where it is dug and around, near the water first.
+ const wide=new Map(),far=(x,z)=>{let d=1e9;for(const o of rests)d=min(d,hypot(max(o.box[0]-x,0,x-o.box[2]),max(o.box[1]-z,0,z-o.box[3])));for(const l of lines)for(const [a,b] of l)d=min(d,hypot(a-x,b-z));return d}
+ for(const k of dug.keys()){
+  const reach=far(X0+k%W*8,Z0+floor(k/W)*8)<40?4:1
+  for(let b=-reach;b<=reach;b++)for(let a=-reach;a<=reach;a++){const c=k+b*W+a,i=c%W,j=floor(c/W);if(i>0&&j>0&&i<W-1&&j<H-1&&!wide.has(c))wide.set(c,far(X0+i*8,Z0+j*8)+3*max(abs(a),abs(b)))}
+ }
+ const fine=[...wide].sort((a,b)=>a[1]-b[1]).slice(0,FINE).map(e=>e[0]).sort((a,b)=>a-b)
+ const fineBase=new Float32Array(fine.length*16),fineLift=new Float32Array(fine.length*16),finePond=new Int16Array(fine.length*16).fill(-1),pond=new Int16Array(n).fill(-1)
+ rests.forEach((o,i)=>{const b=o.box;for(let j=max(1,Math.ceil((b[1]-Z0)/8));j<min(H-1,(b[3]-Z0)/8);j++)for(let a=max(1,Math.ceil((b[0]-X0)/8));a<min(W-1,(b[2]-X0)/8);a++)if(o.inside(X0+a*8,Z0+j*8))pond[j*W+a]=i})
+ for(let b=0;b<fine.length;b++){
+  if((b&3)===0)yield
+  const c=fine[b],x=X0+c%W*8,z=Z0+floor(c/W)*8,by=rests.map((o,i)=>[o,i]).filter(([{box:e}])=>x>e[0]-5&&x<e[2]+5&&z>e[1]-5&&z<e[3]+5)
+  for(let s=0;s<16;s++){
+   const u=x-3+2*(s&3),v=z-3+2*(s>>2)
+   fineBase[b*16+s]=bare(u,v);fineLift[b*16+s]=raise(u,v)
+   for(const [o,i] of by)if(o.inside(u,v))finePond[b*16+s]=i
+  }
+ }
  if(!q.worker){
   floodSource||=document.querySelector('script[src*="flood.js"]').src
-  try{q.worker=new Worker(floodSource)}catch{q.sent=made;return false}
+  try{q.worker=new Worker(floodSource)}catch{q.sent=made;return}
   q.worker.onmessage=e=>stormNews(q,e.data)
  }
- q.sent=q.made=made;q.ready=false;q.cells=null
- q.worker.postMessage({id:q.id,ground:land.h,pond,lines:stormStreams(q.year).map(o=>o.line),keep:q.time>0})
- return true
+ // The water of a pond that has just lost its bank stands where it was.
+ const falls=[];for(const o of surge.values())for(const [z,a,b] of o.strips)if(z%2===0)for(let x=a;x<=b;x+=2)falls.push([x,z,o.level])
+ surge.clear()
+ q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null
+ q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,pipes:pipes.map(({path,...p})=>p),keep:q.time>0})
 }
 function stormNews(q,m){
- if(q!==storm||m.ready){if(m.ready===q.id){q.ready=true;q.asked=performance.now()}return}
+ if(q!==storm)return
+ if(m.ready){
+  if(m.ready!==q.id)return
+  q.ready=true;q.asked=q.moved=performance.now()
+  for(const k of q.blocks.keys())if(!q.fine.has(k)){q.blocks.delete(k);tear(q,k)}
+  return
+ }
  const F=VillageFlood
  q.busy=false;q.time=m.time;q.rained=m.rained;q.took=m.took
+ if(m.parts.length)q.moved=performance.now()
+ for(const [k,v] of m.blocks){if(q.fine.has(k)){q.blocks.set(k,v);tear(q,k)}}
  for(const [part,v] of m.parts){
   const i0=part%F.CW*F.CHUNK,j0=floor(part/F.CW)*F.CHUNK
   for(let j=0;j<F.CHUNK&&j0+j<F.H;j++)for(let i=0;i<F.CHUNK&&i0+i<F.W;i++){
    const k=(j0+j)*F.W+i0+i,was=q.levels[k],is=v[j*F.CHUNK+i]
    q.wet+=(is===is)-(was===was);q.levels[k]=is
   }
-  // A square on the edge belongs to the surface of the next part as well.
-  for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const i=part%F.CW+a,j=floor(part/F.CW)+b;if(i>=0&&j>=0&&i<F.CW&&j<F.CH)q.torn.add(j*F.CW+i)}
+  tear(q,(j0+8)*F.W+i0+8)
  }
+ if(m.low.join()!==q.low.join()){q.low=m.low;prev=''}
+ runTunnels(q,m.pipes)
  showStorm()
+}
+// A square on the edge belongs to the surface of the next part as well.
+function tear(q,k){
+ const F=VillageFlood,p=floor(k%F.W/F.CHUNK),r=floor(floor(k/F.W)/F.CHUNK)
+ for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const i=p+a,j=r+b;if(i>=0&&j>=0&&i<F.CW&&j<F.CH)q.torn.add(j*F.CW+i)}
+}
+// The stream inside a tunnel: it stands as high as the highest floor on its way out.
+function runTunnels(q,state){
+ const v=[]
+ q.running=[]
+ state.forEach(([fill,speed],i)=>{
+  const t=q.tunnels[i]
+  if(!t||fill<.03||!speed)return
+  const way=speed>0?t.path:t.path.slice().reverse(),deep=.12+fill*t.high*.8
+  let top=-1e9;const tops=[]
+  for(let k=way.length-1;k>=0;k--){top=max(top,way[k][1]+deep);tops[k]=top}
+  q.running.push({way,tops,high:t.high})
+  const w=t.high*.5+.6
+  for(let k=1;k<way.length;k++){
+   const a=way[k-1],b=way[k],l=hypot(b[0]-a[0],b[2]-a[2])||1,x=(b[2]-a[2])/l*w,z=(a[0]-b[0])/l*w,p=(o,s,y)=>v.push(o[0]+s*x,y,o[2]+s*z,1.6,.35,0,3)
+   p(a,-1,tops[k-1]);p(a,1,tops[k-1]);p(b,1,tops[k]);p(a,-1,tops[k-1]);p(b,1,tops[k]);p(b,-1,tops[k])
+  }
+ })
+ if(q.tubes)freeBuffer(q.tubes.b)
+ q.tubes=v.length?{b:buf(v),n:v.length/7}:null
+ if(v.length)prev=''
+}
+function tunnelWater(x,y,z){
+ let best=null,d=9
+ for(const t of storm?.running||[])for(let k=0;k<t.way.length;k++){
+  const p=t.way[k],e=(p[0]-x)**2+(p[2]-z)**2
+  if(e<d&&y>p[1]-1.5&&y<t.tops[k]+1){d=e;best=t.tops[k]}
+ }
+ return best
 }
 function showStorm(){
  const note=ui('stormNote'),rain=climate.enabled&&climate.weather===3
  const minutes=storm?Math.round(storm.time/60):0,long=(minutes>=60?floor(minutes/60)+' год ':'')+minutes%60+' хв'
- const text=!globalThis.VillageFlood?'':rain?!pours()?'Такий дощ земля вбирає, повені не буде':storm?.time?'Ллє '+long+', випало '+Math.round(storm.rained)+' мм':'Секунда тут як хвилина зливи':storm?.wet?'Дощ минув, вода спадає':''
+ const text=!globalThis.VillageFlood?'':rain?!pours()?'Такий дощ земля вбирає, повені не буде':storm?.rained>.5?'Ллє '+long+', випало '+Math.round(storm.rained)+' мм':'Секунда тут як хвилина зливи':storm?.wet&&storm.rained>.5?'Дощ минув, вода спадає':''
  if(note.textContent!==text)note.textContent=text
  note.hidden=!text
 }
+// Is the pond at a point not full any more? Then only the counted water is there.
+const runsOut=id=>{const i=storm?.low.length&&(groundNow?.key??'')===storm.earth?storm.rests.findIndex(o=>o.id===id):-1;return i>=0&&storm.low[i]}
 function floodOver(x,z){
  if(!storm?.wet||(groundNow?.key??'')!==storm.earth)return null
- const level=VillageFlood.level(storm.levels,x,z)
+ const level=VillageFlood.level(storm.levels,x,z,storm.blocks,storm.ground,storm.tiny)
  return level===null||level<landAt(x,z)?null:level
 }
 // All the water of a storm is one: a boat goes from the pond out into the street.
@@ -14901,7 +15039,10 @@ function floodWater(){
  return {get level(){return level},inside(x,z){const l=waterOver(x,1e4,z);if(l!==null)level=l;return l!==null}}
 }
 function drawStorm(){
- if(!storm?.skins.size||(groundNow?.key??'')!==storm.earth||!epoch!==!storm.year)return
+ // The still water of a lake that runs out is not drawn: two of them at most.
+ const out=storm&&(groundNow?.key??'')===storm.earth&&!epoch===!storm.year?storm.rests?.filter((o,i)=>storm.low[i]&&/^lake/.test(o.id))||[]:[]
+ for(const [i,name] of ['goneOne','goneTwo'].entries())fx.setFloat4(name,...(out[i]?.box||[0,0,0,0]))
+ if(!storm||(groundNow?.key??'')!==storm.earth||!epoch!==!storm.year||!storm.skins.size&&!storm.tubes)return
  fx.setFloat('pastPass',0)
  const [a,,c]=cardLens?.F||[0,0,0]
  for(const o of storm.skins.values()){
@@ -14909,6 +15050,7 @@ function drawStorm(){
   if((o.x+hx-X)*a+(o.z+hz-Z)*c<-110-abs(Y-300))continue
   bind(o.b);triangles(0,o.n)
  }
+ if(storm.tubes){bind(storm.tubes.b);triangles(0,storm.tubes.n)}
  fx.setFloat('pastPass',epoch?1:0)
 }
 // The search for a basin is the slow part, the level is quick: keep the basins while the land stays.
@@ -14929,7 +15071,7 @@ function rowsOf(strips){
 }
 const pondOver=(x,z)=>{x=Math.round(x);z=Math.round(z);return ponds.find(o=>rowsOf(o.strips).get(z)?.some(q=>x>=q[1]&&x<=q[2]))}
 // The level of a hand-made pond at a point of the village, or null.
-const pondAt=(x,z)=>ponds.length?pondOver(x,z)?.level??null:null
+const pondAt=(x,z)=>{const o=ponds.length?pondOver(x,z):null;return !o||runsOut(o.id)?null:o.level}
 // The plot on top at a point: a later one lies over an earlier one.
 const plotAt=(x,z)=>plots.findLast(({box:b,edge})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&VillageSoil.plot.inside(edge,x,z))
 const changedGround=(x,z)=>!!plotAt(x,z)||soils.some(o=>VillageSoil.top(o,x,z)||abs(VillageSoil.lift(o,x,z))>.25)
@@ -15912,6 +16054,7 @@ function drawOwnTrees(){
  fx.setFloat('pastPass',0)
  if(landMesh){bind(landMesh.b);triangles(0,landMesh.n)}
  for(const o of groundNow?.ponds||[]){
+  if(runsOut(o.id))continue
   if(!o.mesh){const v=[];layWater(v,o);o.mesh={b:buf(v),n:v.length/7}}
   bind(o.mesh.b);triangles(0,o.mesh.n)
  }

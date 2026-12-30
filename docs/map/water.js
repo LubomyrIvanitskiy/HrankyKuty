@@ -165,5 +165,54 @@ globalThis.VillageWater=(()=>{
   }
   return out.length>1?out:line
  }
- return {seep,holds,bed,pond,detour}
+ // Tunnels that have more than one way out: {a,b: the places at the mouths, sill: the highest floor between them, length,
+ // area, high, path of [x,floor,z]}. boxes: where to look.
+ function pipes(f,ground,boxes){
+  const seen=new Set(),out=[]
+  const hollow=(i,j,k)=>{const x=i*S,y=j*S,z=k*S;return y<ground(x,z)-.1&&f.near(x,z)&&f.at(x,y,z)<0}
+  const ways=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
+  for(const b of boxes)for(let i=floor(b[0]/S);i<=b[2]/S+1;i+=2)for(let k=floor(b[1]/S);k<=b[3]/S+1;k+=2){
+   const top=floor((ground(i*S,k*S)-.15)/S)
+   if(seen.has(key(i,top,k))||!hollow(i,top,k))continue
+   // All of this tunnel, and the places where it comes out.
+   const all=new Map([[key(i,top,k),[i,top,k]]]),row=[[i,top,k]],doors=[]
+   for(let q=0;q<row.length&&row.length<MOST;q++){
+    const [u,v,w]=row[q];let out=false
+    for(const [a,c,e] of ways){
+     const id=key(u+a,v+c,w+e)
+     if(all.has(id))continue
+     if((v+c)*S>=ground((u+a)*S,(w+e)*S)-.1){out=true;continue}
+     if(hollow(u+a,v+c,w+e)){all.set(id,[u+a,v+c,w+e]);row.push([u+a,v+c,w+e])}
+    }
+    if(out)doors.push([u,v,w])
+   }
+   for(const id of all.keys())seen.add(id)
+   const mouths=[]
+   for(const p of doors){
+    const near=mouths.find(m=>m.some(q=>Math.hypot(q[0]-p[0],q[2]-p[2])*S<1.6))
+    if(near)near.push(p);else mouths.push([p])
+   }
+   // Pieces of one mouth that met later.
+   for(let a=0;a<mouths.length;a++)for(let c=mouths.length-1;c>a;c--)if(mouths[a].some(p=>mouths[c].some(q=>Math.hypot(q[0]-p[0],q[2]-p[2])*S<1.6))){mouths[a].push(...mouths.splice(c,1)[0]);c=mouths.length}
+   for(let m=1;m<mouths.length&&m<5;m++){
+    const queue=heap(),from=new Map(),goal=new Set(mouths[m].map(p=>key(...p)));let end=null
+    for(const p of mouths[0]){const id=key(...p);if(!from.has(id)){from.set(id,null);queue.push([...p,p[1]*S])}}
+    while(queue.size){
+     const [u,v,w,need]=queue.pop(),id=key(u,v,w)
+     if(goal.has(id)){end={id,need};break}
+     for(const [a,c,e] of ways){const to=key(u+a,v+c,w+e);if(all.has(to)&&!from.has(to)){from.set(to,id);queue.push([u+a,v+c,w+e,Math.max(need,(v+c)*S)+1e-5])}}
+    }
+    if(!end)continue
+    const path=[];for(let id=end.id;id!==null&&id!==undefined;id=from.get(id))path.unshift(all.get(id))
+    const line=path.filter((_,q)=>q%4===0||q===path.length-1).map(([u,v,w])=>{while(all.has(key(u,v-1,w)))v--;return [u*S,v*S-S/2,w*S]})
+    let length=1;for(let q=1;q<line.length;q++)length+=Math.hypot(...line[q].map((v,e)=>v-line[q-1][e]))
+    const area=Math.min(6,Math.max(.4,all.size*S*S*S/length))
+    // The mouth is in the bank: its water is in the lowest place before it.
+    const place=([x,,z])=>{let best=[x,z],low=ground(x,z);for(let a=-3;a<=3;a++)for(let c=-3;c<=3;c++){const h=ground(x+a,z+c);if(h<low){low=h;best=[x+a,z+c]}}return best}
+    out.push({a:place(line[0]),b:place(line.at(-1)),sill:Math.max(...line.map(p=>p[1])),length,area,high:Math.sqrt(area),path:line})
+   }
+  }
+  return out
+ }
+ return {seep,holds,bed,pond,detour,pipes}
 })()
