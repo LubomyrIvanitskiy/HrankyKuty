@@ -24,7 +24,10 @@ const line=[[X0+160*D,Z0+20*D],[X0+160*D,Z0+(H-2)*D]]
 {
  const old=make(lay(),none(),[]);run(old,20,60)
  const dam=(i,j)=>j===250&&Math.abs(i-160)<40?6:0
- const m=make(lay(dam),none(),[]);m.take(old);assert.ok(Math.abs(sum(m)-sum(old))<1e-3&&m.time===old.time)
+ const m=make(lay(dam),none(),[]);m.take(old)
+ // What stood right where the dam is now is gone, all the rest is as it was.
+ for(let k=0;k<n;k++)assert.ok(dam(k%W,k/W|0)?m.depth[k]===0||m.depth[k]<=old.depth[k]:m.depth[k]===old.depth[k])
+ assert.ok(sum(m)<=sum(old)&&sum(m)>sum(old)*.95&&m.time===old.time)
  const free=make(lay(),none(),[]);free.take(old);run(m,20,60);run(free,20,60)
  assert.ok(m.depth[at(160,248)]>free.depth[at(160,248)]+.8,'behind the dam '+m.depth[at(160,248)])
  // The dam breaks: the water goes down as a wave, higher than the storm alone gave there, and not at once.

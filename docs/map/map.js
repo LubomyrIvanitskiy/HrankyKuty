@@ -14821,7 +14821,7 @@ function streamsDug(){
  wayKey=key;wayList=[]
  const own=soils.filter(o=>o.cells).map(o=>({o,box:VillageSoil.box(o)}))
  if(!own.length)return wayList
- const all=stormStreams(shownYear()).filter(o=>o.width),F=VillageFlood,rests=restWater()
+ const all=stormStreams(shownYear()).filter(o=>o.width).concat(shownYear()||!countryside?.[3]?.[0]?[]:{id:'side',line:countryside[3][0],width:1.16}),F=VillageFlood,rests=restWater()
  const inside=(x,z)=>x>F.X0+16&&z>F.Z0+16&&x<F.X0+F.W*8-24&&z<F.Z0+F.H*8-24
  for(const {id,line,width} of all){
   if(!own.some(({box:b})=>line.some(([x,z],i)=>{const [u,w]=line[max(0,i-1)];return boxesMeet([min(x,u),min(z,w),max(x,u),max(z,w)],b,width)})))continue
@@ -14884,6 +14884,7 @@ function dugByWater(){
  return dugNear
 }
 const tunnelBoxes=()=>caves?caves.list.map((_,who)=>{const all=caves.field.all.filter(s=>s.who===who&&!s.fill);return [min(...all.map(s=>s.edge[0])),min(...all.map(s=>s.edge[2])),max(...all.map(s=>s.edge[3])),max(...all.map(s=>s.edge[5]))]}):[]
+let ahead=null
 function stormFrame(now){
  if(!globalThis.VillageFlood||!globalThis.Worker)return
  const fits=!scan3.enabled&&eraTime>=300&&!!valley&&!!drains&&!!lakeBeds,rains=fits&&pours()
@@ -14891,6 +14892,13 @@ function stormFrame(now){
  restWater()
  const made=soilRevision+'|'+cavesKey+'|'+restKey
  if(landWas!==displayYear+'|'+made){if(treeMode&&landWas.startsWith(displayYear+'|'))dugAt=now;landWas=displayYear+'|'+made}
+ // While somebody works on the land, its heights are read ahead, so that the water answers at once.
+ if(treeMode?.group==='land'&&!storm){
+  const name=stormLand(shownYear())
+  if(ahead?.name!==name)ahead={name,read:readLand(name)}
+  const end=performance.now()+3
+  while(!ahead.done&&performance.now()<end)ahead.done=ahead.read.next().done
+ }
  const wakes=rains||surge.size>0||calmLand!==made&&(dugByWater()||streamsDug().length>0)
  if(!storm&&!wakes)return
  const year=shownYear()
@@ -14903,7 +14911,7 @@ function stormFrame(now){
   // While the brush works, the land changes in every frame.
   if(!q.sent||now-q.since>600&&!q.busy&&q.ready){
    q.survey||=surveyLand(q,made,now)
-   const end=performance.now()+4
+   const end=performance.now()+6
    while(performance.now()<end&&!q.survey.next().done);
   }
  }
@@ -14915,7 +14923,7 @@ function stormFrame(now){
   }else{
    // What has just been dug is seen almost as it goes. A minute of the storm takes a second, and later the time goes faster still.
    // A dammed stream fills its valley slowly, so there the time hurries sooner.
-   const slow=q.ways?.length&&!q.low.some(Boolean)?12:40,fresh=(now-dugAt)/1000,rate=dugAt<0&&!rains?1500:fresh<slow?6:min(rains?60:slow<40?600:240,6+(fresh-slow)*(slow<40?20:4))
+   const fills=q.ways?.length&&!q.low.some(Boolean)&&!rains,fresh=(now-dugAt)/1000,rate=dugAt<0&&!rains?1500:fills?min(900,40+fresh*30):fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
    q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0})
    q.asked=now
   }
@@ -14955,15 +14963,20 @@ function endStorm(){
 }
 // The land goes to the worker: heights before people dug, read once and a little in each frame, and what they changed.
 const FINE=1100
-function* surveyLand(q,made,now){
- const F=VillageFlood,{W,H,X0,Z0}=F,n=W*H,bare=(x,z)=>{let h=survey(hx+x,hz+z);for(const s of beds)h+=VillageSoil.lift(s,x,z);return h}
- let land=landHeights.get(q.land)
- if(!land){if(landHeights.size>2)landHeights.clear();landHeights.set(q.land,land={h:new Float32Array(n),at:0})}
+const bareLand=(x,z)=>{let h=survey(hx+x,hz+z);for(const s of beds)h+=VillageSoil.lift(s,x,z);return h}
+function* readLand(name){
+ const {W,H,X0,Z0}=VillageFlood,n=W*H,bare=bareLand
+ let land=landHeights.get(name)
+ if(!land){if(landHeights.size>2)landHeights.clear();landHeights.set(name,land={h:new Float32Array(n),at:0})}
  for(;land.at<n;land.at++){
   if((land.at&63)===0)yield
   const k=land.at,x=X0+k%W*8,z=Z0+floor(k/W)*8,a=bare(x-2,z-2),b=bare(x+2,z-2),c=bare(x-2,z+2),e=bare(x+2,z+2)
   land.h[k]=(min(a,b,c,e)+(a+b+c+e)/4)/2
  }
+ return land
+}
+function* surveyLand(q,made,now){
+ const F=VillageFlood,{W,H,X0,Z0}=F,n=W*H,bare=bareLand,land=yield* readLand(q.land)
  const own=soils.filter(o=>o.cells).map(o=>({o,box:VillageSoil.box(o)})),lift=new Float32Array(n),rests=restWater().slice(),dug=new Map()
  const raise=(x,z)=>{let h=0;for(const {o,box:b} of own)if(x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1)h+=VillageSoil.lift(o,x,z);return h}
  const eachIn=(b,m,job)=>{for(let j=max(1,Math.round((b[1]-m-Z0)/8));j<=min(H-2,Math.round((b[3]+m-Z0)/8));j++)for(let i=max(1,Math.round((b[0]-m-X0)/8));i<=min(W-2,Math.round((b[2]+m-X0)/8));i++)job(j*W+i,X0+i*8,Z0+j*8)}
