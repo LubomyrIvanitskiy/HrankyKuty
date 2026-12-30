@@ -11855,18 +11855,24 @@ function touchOnFoot(px,py){
  }
  const at=footGround(px,py),far=p=>hypot(p[0]-X+hx,p[1]-Z+hz),busy=!!treeMode.draft
  let o=pickTree(px,py)
- if(boring()&&!o){
-  if(busy){doneTree();return}
-  o=at&&at.length>2&&tunnelAt(at)
-  if(!o)return
- }
+ // From inside a tunnel is taken by its walls.
+ if(!o&&!treeMode.tool)o=at&&at.length>2&&tunnelAt(at)||null
  // The land in front of a tree is still land.
  if(o&&at&&treeMode.tool&&far(at)+1<far(o.at))o=null
  if(o&&o.id===treeMode.draft?.id)return
  if(busy)doneTree()
+ if(o?.species==='tunnel'){showTunnel(o);return}
  if(o){selectTree(o);showPalette(true);faceDraft();return}
  if(busy||!treeMode.tool)return
  if(at)putTool(at);else houseTip('Торкніться землі ближче до себе.')
+}
+// Its form is seen only from outside: up over the land, which lets it shine through. Afterwards back to the feet.
+function showTunnel(o){
+ riseUp();treeMode.looked=true
+ const p=o.bores.flatMap(b=>b[0]?Array.from({length:(b.length-1)/3},(_,i)=>[b[3*i+1]/100,b[3*i+3]/100]):[[b[1]/100,b[3]/100]]),mid=k=>(min(...p.map(q=>q[k]))+max(...p.map(q=>q[k])))/2,size=k=>max(...p.map(q=>q[k]))-min(...p.map(q=>q[k])),to=[mid(0),mid(1)]
+ pivotX=hx+to[0];pivotZ=hz+to[1];navRange=clamp(9+.42*max(size(0),size(1)),15,600);tilt=1.1;placeEye()
+ selectTree(o);showPalette(true)
+ slideTo(to,()=>treePanel.getBoundingClientRect().top*.55,()=>treeMode?.draft?.id===o.id,1.1)
 }
 // Turn the head so that the chosen thing stays above the panel.
 function faceDraft(){
@@ -11938,16 +11944,17 @@ function onLadder(up,dt){
  if(climb.h<=0&&into<0){climb=null;return false}
  if(climb.h>=top&&into>0){
   const T=VillageTunnel,f=caves?.field||noCaves,p=rungAt(o,top)
-  for(let t=.5;t<2;t+=.15){
+  // Rather all the way to the grass than onto the lip of the hole.
+  for(const lip of [.35,99])for(let t=.5;t<2.3;t+=.15){
    const a=p[0]+d[0]*t,b=p[2]+d[1]*t,y=f.near(a,b)?T.footing(f,footAt,a,p[1],b,1.1,1.2):footAt(a,b)
-   if(y===null||abs(y-p[1])>1.15||T.headroom(f,footAt,a,y,b,1.5)<1.25||y>footAt(a,b)-.6&&solid(hx+a,hz+b))continue
+   if(y===null||footAt(a,b)-y>lip&&footAt(a,b)-y<2.5||abs(y-p[1])>1.15||T.headroom(f,footAt,a,y,b,1.5)<1.25||y>footAt(a,b)-.6&&solid(hx+a,hz+b))continue
    X=hx+a;Z=hz+b;feetY=y;climb=null
    return false
   }
  }
  const was=climb.h
  climb.h=clamp(climb.h+into*3*dt,0,top)
- if(climb.h>was&&caves){const [a,b,c]=rungAt(o,climb.h);if(!VillageTunnel.open(caves.field,footAt,a,b+1.8,c))climb.h=was}
+ if(climb.h>was&&caves){const [a,b,c]=rungAt(o,climb.h);if(b+1.8<footAt(a,c)&&caves.field.at(a,b+1.8,c)>.25)climb.h=was}
  const p=rungAt(o,climb.h),k=min(1,dt*9)
  X+=(hx+p[0]-X)*k;Z+=(hz+p[2]-Z)*k;feetY=p[1]
  const eye=feetY+1.68
@@ -12021,7 +12028,39 @@ function roomOver(x,z,y,most=64){
  while(h<most&&VillageTunnel.open(f,landAt,x,y+h,z))h+=.15
  return h
 }
-// In a tunnel or a dug pit it leans on the nearest edge, rather in front of the person. Where there is no edge yet it
+// The straight way from a floor to the grass: where the ladder stands, where its top rests, and how much of
+// the way a person has room on it. The far edge of the opening is the one a ladder can rest on.
+function wayToGrass(x,z,y,look){
+ const T=VillageTunnel,f=caves?.field||noCaves
+ let best=null
+ for(let i=0;i<24;i++){
+  const s=sin(i*Math.PI/12),c=cos(i*Math.PI/12),side=look===undefined?0:.75*(1-cos(i*Math.PI/12-look))
+  const land=t=>landAt(x+s*t,z+c*t),hole=t=>f.near(x+s*t,z+c*t)&&f.at(x+s*t,land(t)-.05,z+c*t)<.02
+  let within=hole(0),edge=null
+  for(let t=.1;t<14&&t+side<(best?.score??99);t+=.1){
+   if(hole(t)){within=true;continue}
+   if(!within||hole(t+.25)||hole(t+.5))continue
+   edge=t;break
+  }
+  if(edge===null)continue
+  const top=land(edge),steep=max(0,land(edge+.5)-top-.2)
+  if(top<y+1)continue
+  for(let b=edge-.1;b>edge-12&&b>-3;b-=b>edge-1?.1:.25){
+   const g=T.footing(f,landAt,x+s*b,y+.3,z+c*b,.5,1.2)
+   if(g===null||abs(g-y)>.6)continue
+   const rise=top-g,score=edge+side+2*steep+.35*(edge-b)+.3*abs(b)
+   if(score>=(best?.score??99))break
+   let clear=true
+   for(let h=.4;h<rise&&clear;h+=.25){
+    const w=b+(edge-b)*h/rise
+    clear=T.open(f,landAt,x+s*(w-.1),g+h+.1,z+c*(w-.1))&&[.9,1.8].every(q=>T.open(f,landAt,x+s*(w-.5),g+h+q,z+c*(w-.5)))
+   }
+   if(clear){best={score,i,at:[x+s*b,z+c*b,g],rise,lean:edge-b};break}
+  }
+ }
+ return best
+}
+// In a tunnel or a dug pit it goes up to the grass. Where no straight way leads there it leans on the nearest edge, rather in front of the person. Where there is no edge yet it
 // goes to the roof. On the land it falls until something holds it.
 // from: [x,z,height of the floor] of the place with the way up.
 function fitLadder(o,look,from){
@@ -12034,6 +12073,14 @@ function fitLadder(o,look,from){
  }
  const [x,z,y]=from,under=y<landAt(x,z)-.6,put=(a,b,h)=>setPlace(o,under?[a,b,h]:[a,b])
  const roof=roomOver(x,z,y),side=i=>look===undefined?0:.5*(1-cos(i*Math.PI/12-look))
+ const out=under&&wayToGrass(x,z,y,look)
+ if(out){
+  setPlace(o,out.at)
+  const k=(out.rise+.9)/out.rise
+  o.height=Math.round((landAt(out.at[0]+sin(out.i*Math.PI/12)*out.lean,out.at[1]+cos(out.i*Math.PI/12)*out.lean)-groundOf(o)+.9)*10)/10
+  o.depth=Math.round(out.lean*k*10)/10;o.turn=out.i*15
+  return o
+ }
  let best=null
  for(let i=0;i<24;i++){
   const s=sin(i*Math.PI/12),c=cos(i*Math.PI/12),floorAt=t=>T.footing(f,landAt,x+s*t,y+roof-.4,z+c*t,0,80)
@@ -12135,6 +12182,31 @@ ui('ladderClimb').onclick=()=>{
  bearing=(q[1].turn||0)*Math.PI/180;tilt=q[2]<ladderTop(q[1])/2?-.55:.5;levelCamera();ladderAsk=0;prev=''
 }
 ui('ladderLeave').onclick=()=>{climb=null;ladderAsk=0;prev=''}
+// A short touch of the stick: a jump, about a metre high. In the air the stick still leads.
+let air=null
+function leapUp(){
+ if(!strolling||air||climb||seat||falling)return
+ if(!caves)feetY=walkSurface(X,Z)
+ air={v:4.7};stepClock=performance.now()
+}
+function leapFrame(dt){
+ const x=X-hx,z=Z-hz,T=VillageTunnel,f=caves?.field,deep=!!f?.near(x,z)
+ air.v-=9.8*dt
+ let y=feetY+air.v*dt
+ // The head does not go through the roof.
+ const room=deep?T.headroom(f,footAt,x,feetY,z,3.4):3.4
+ if(air.v>0&&y+1.68+EYE_ROOM>feetY+room){y=max(feetY,feetY+room-1.68-EYE_ROOM);air.v=0}
+ const g=!caves?walkSurface(X,Z):deep?T.footing(f,footAt,x,feetY,z,.35,60)??feetY:footAt(x,z)
+ if(y<=g){y=g;if(air.v<=0){air=null;falling=0}}
+ feetY=y
+ Y+=(feetY+max(.7,min(1.68,room-EYE_ROOM))-Y)*min(1,dt*28)
+ clearEye()
+}
+let padTap=null
+stickPad.addEventListener('pointerdown',e=>{padTap={x:e.clientX,y:e.clientY,time:e.timeStamp,now:performance.now(),id:e.pointerId}},{capture:true})
+stickPad.addEventListener('pointermove',e=>{if(padTap&&hypot(e.clientX-padTap.x,e.clientY-padTap.y)>12)padTap=null},{capture:true})
+stickPad.addEventListener('pointerup',e=>{const t=padTap;padTap=null;if(t?.id===e.pointerId&&min(e.timeStamp-t.time,performance.now()-t.now)<400)leapUp()},{capture:true})
+window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,button,[role=button],dialog'))leapUp()})
 function stepOnFoot(){
  const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
  stepClock=now
@@ -12157,7 +12229,7 @@ function stepOnFoot(){
  const k=dt*speed/(steps*max(1,hypot(f,r)))
  const dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
  settleDown()
- if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){clearEye();return}
+ if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=null;clearEye();return}
  if(caves)for(let i=0;i<steps;i++)stepInside(dx,dz)
  else for(let i=0;i<steps;i++){
   if(!solid(X+dx,Z))X+=dx
@@ -12165,6 +12237,7 @@ function stepOnFoot(){
  }
  const distance=hypot(X-x,Z-z),moving=distance>.001
  if(moving)stride+=distance*(10+9*boost)/speed
+ if(air){leapFrame(dt);return}
  const bob=moving&&!calmMotion.matches?(.032+.052*boost)*sin(stride)*min(1,distance/(dt*speed)):0
  if(caves){standInside(dt,bob);clearEye();return}
  feetY=walkSurface(X,Z)
@@ -12537,7 +12610,7 @@ function stepInside(dx,dz){
   if(abs(x)>1890||abs(z)>1590||!inside&&solid(hx+x,hz+z))return null
   // On the grass, away from every hole, it is an ordinary walk.
   if(!f.near(x,z)||!inside&&feetY>here-.4&&f.at(x,land-.05,z)>.12)return land
-  const y=T.footing(f,footAt,x,feetY,z,.65,60)
+  const y=T.footing(f,footAt,x,feetY,z,air?.35:.65,60)
   if(y===null||T.headroom(f,footAt,x,y,z,1.5)<1.25)return null
   // Shoulders do not go into the wall, but whoever stands too close may step away from it.
   // Over an edge a person steps at their own height, and falls after that.
@@ -12548,7 +12621,7 @@ function stepInside(dx,dz){
   }
   return y
  }
- const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(y>feetY-.7)feetY=y}
+ const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(air){if(y>feetY){feetY=y;air.v=min(0,air.v)}}else if(y>feetY-.7)feetY=y}
  if(dx)go(X+dx,Z)
  if(dz)go(X,Z+dz)
 }
@@ -12880,7 +12953,7 @@ function lineWidth(w){
 }
 // Tubes of all lines near the view: seen through the earth.
 function lineTubes(){
- const b=lineOf(),key=[cavesKey,treeMode.draft?.id,liner.i,b?.join()].join()
+ const b=lineOf(),quick=!!lineDrag||!!liner.wide,key=[cavesKey,treeMode.draft?.id,liner.i,quick?b?.join():boresMark(treeMode.draft?.bores||liner),quick].join()
  if(liner.key===key)return liner.tubes
  liner.key=key
  if(liner.tubes?.b)freeBuffer(liner.tubes.b)
@@ -12892,8 +12965,23 @@ function lineTubes(){
   for(let i=1;i<n;i++)for(let k=0;k<N;k++){const j=(k+1)%N,A=rings[i-1],B=rings[i];for(const q of [A[k],B[k],B[j],A[k],B[j],A[j]])v.push(...q,...rgb.map(q=>q*(.62+.38*sin((k+.5)/N*2*Math.PI)+.06*(k%2))),1)}
  }
  for(const o of caves?.list||[])if(o.id!==treeMode.draft?.id)for(const b of o.bores)if(b[0]>0&&b.length>6)tube(b,[.62,.52,.42])
- treeMode.draft?.bores?.forEach((b,i)=>{if(b[0]>0&&b.length>6)tube(b,i===liner.i?[1,.66,.28]:[.72,.58,.42])})
+ if(!quick&&treeMode.draft?.bores)tunnelShell(v,treeMode.draft,[1,.66,.28])
+ else treeMode.draft?.bores?.forEach((b,i)=>{if(b[0]>0&&b.length>6)tube(b,i===liner.i?[1,.66,.28]:[.72,.58,.42])})
  return liner.tubes={b:v.length?buf(v):null,n:v.length/7}
+}
+// The true form of a tunnel, as its walls are.
+function tunnelShell(v,o,rgb){
+ const T=VillageTunnel,f=T.field([o.bores]),keys=new Set()
+ for(const s of f.all){const b=T.boxOf(s,.8);for(let i=floor(b[0]/T.size);i<=floor(b[3]/T.size);i++)for(let j=floor(b[1]/T.size);j<=floor(b[4]/T.size);j++)for(let k=floor(b[2]/T.size);k<=floor(b[5]/T.size);k++)keys.add(i+'/'+j+'/'+k)}
+ const made=new Map(),point=q=>{
+  let c=made.get(q)
+  if(!c){const n=[0,1,2].map(k=>{const a=[...q],b=[...q];a[k]+=.15;b[k]-=.15;return f.at(...a)-f.at(...b)}),l=hypot(...n)||1;c=[...q,...rgb.map(w=>w*(.66+.3*n[1]/l+.12*n[0]/l)),1];made.set(q,c)}
+  return c
+ }
+ for(const key of keys){
+  const p=T.walls(f,...key.split('/').map(Number))
+  for(let n=0;n<p.length;n+=3)if([0,1,2].some(k=>p[n+k][1]<landAt(p[n+k][0],p[n+k][2])))v.push(...point(p[n]),...point(p[n+1]),...point(p[n+2]))
+ }
 }
 function drawThrough(){
  if(!lining()){if(liner.tubes){if(liner.tubes.b)freeBuffer(liner.tubes.b);liner.tubes=null;liner.key=''}return}
@@ -13173,7 +13261,7 @@ function panelParts(){
  // With empty hands the pencil itself is the way out.
  ui('treesClose').hidden=!d&&!treeMode.tool
  // A thing that stands stays what it is.
- ui('treeKinds').hidden=!!d&&!treeMode.fresh&&groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land'
+ ui('treeKinds').hidden=!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
  // Undo belongs to the last saved change, not to the thing in hand.
  ui('treeUndo').hidden=d?!lining()||!treeMode.strokes.length:!treeMode.undos?.length
  if(lining())ui('treeBack').hidden=true
@@ -14048,7 +14136,7 @@ function treeFields(){
  panelParts()
  const box=ui('treeSizes')
  box.classList.toggle('pairs',soil&&!pond&&!(tunnel&&d))
- const more=soil&&!pond&&!tunnel&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(brushMore&&['dig','heap'].includes(brushTool))+tunnel+(tunnel?drill.mode+lining()+!!lineOf():'')+(d?.species||group)
+ const more=soil&&!pond&&!tunnel&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(brushMore&&['dig','heap'].includes(brushTool))+tunnel+(tunnel?treeMode.fresh+drill.mode+lining()+!!lineOf():'')+(d?.species||group)
  if(box.dataset.shape!==shape){
   box.dataset.shape=shape
   box.replaceChildren(...sizes.map(q=>{
@@ -14058,7 +14146,7 @@ function treeFields(){
    input.onchange=()=>{if(liner.wide){liner.wide=false;if(lineOf())lineSet()}}
    row.append(q.label,input,out);return row
   }))
-  if(tunnel&&(!d||lining())){
+  if(tunnel&&(!d||lining()&&treeMode.fresh)){
    const row=document.createElement('div');row.id='drillModes';row.setAttribute('role','radiogroup')
    for(const [mode,name] of [['bore','Копати'],['even','Рівняти'],['fill','Засипати'],['line','Лінія']]){
     const b=document.createElement('button');b.type='button';b.dataset.drill=mode;b.setAttribute('role','radio');b.textContent=name
@@ -14228,6 +14316,7 @@ function closeTree(){
  treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undos?.length
  if(strolling&&treeMode.glance!==undefined){tilt=treeMode.glance;delete treeMode.glance;levelCamera();prev=''}
  showPalette(!strolling&&!treeMode.folded&&!!treeMode.tool)
+ if(treeMode.looked){treeMode.looked=false;treeMode.tool=null;comeDown();showPalette(false)}
 }
 function cancelTree(){
  if(treeMode.borrowed){treeEdits.delete(treeMode.borrowed);treeMode.draft=null;treesChanged()}
@@ -14278,7 +14367,7 @@ ui('treeUndo').onclick=async()=>{
 ui('treeRemove').onclick=()=>{
  // What people put there themselves goes at one touch, and the arrow brings it back.
  const own=treeMode.draft
- if(YardForms.kinds[own.species]&&own.id.includes('.own.')&&!common(own.id)&&!displayYear){
+ if((YardForms.kinds[own.species]||own.species==='tunnel')&&own.id.includes('.own.')&&!common(own.id)&&!displayYear){
   const old=savedTree();closeTree();if(old)noteUndo(own.id,old);ui('treeUndo').hidden=!treeMode.undos?.length
   if(old)forgetTree(own.id)
   return
