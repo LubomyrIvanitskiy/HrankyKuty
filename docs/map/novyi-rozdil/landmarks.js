@@ -1,3 +1,4 @@
+import {stadium80} from './stadium80.js'
 import {archive,later} from './period.js'
 // OSM building anchors, survey metres. The eastern edge of the wall and school 5
 // cross the cut of the district, so their complete footprints are kept here.
@@ -184,6 +185,7 @@ export function field(id,ground,quad,tri){
  }
  const rect=(l,b,r,t)=>{for(let i of [l,r])strip(i-.094,b,i+.094,t);for(let j of [b,t])strip(l,j-.094,r,j+.094)}
  const stadium=id==='halychyna',white=0xf1ede1
+ if(archive&&stadium)stadium80(pt,quad)
  function circle(r,width,col,half=0,h=.052){
   for(let i=0;i<80;i++){
    const t=PI*i/40,u=PI*(i+1)/40

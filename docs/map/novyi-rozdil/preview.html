@@ -17,10 +17,10 @@ button[aria-pressed=true],header a{background:#165e50;color:#fff}header a{paddin
 <section style="line-height:1.5"><a id="compare" style="display:inline-block;border:1px solid #165e50;padding:6px 13px;border-radius:20px"></a>
 <span id="period"></span>
 <details><summary style="cursor:pointer;margin-top:10px">Що відомо про забудову</summary>
-<p>У 1964 році відкрили Палац культури. Тоді на міському стадіоні грали під назвою «Хімік». Головний проспект до 1989 року називався Жовтневим.</p>
+<p>У 1964 році відкрили Палац культури. На <a href="https://youtu.be/0XEWjqNRf7g?t=171">архівних фото 02:51–02:56</a> видно браму стадіону «Хімік» і колесо огляду за трибунами. Їхнє розташування й розміри приблизні. Головний проспект до 1989 року називався Жовтневим.</p>
 <p>БАМ забудовували з 1970-х до 1990-х. У реконструкції залишено «Китайську стіну» з умовними відкритими балконами. Точний стан її секцій у 1980 році невідомий. Школу №5 відкрили 1983 року, будівництво греко-католицького храму почалося 1989-го, пам’ятник Шевченку відкрили 1997-го.</p>
 <p>Вуличні меблі, кольори, фасади й озеленення приблизні. Сітка доріг і більшість будинків за сучасною картою. Зміни стосуються лише Нового Роздолу.</p>
-<a href="https://visrozdil.lviv.ua/2023/05/29/novyj-rozdil-vihy-postupu-1953-2023-rr/">Хронологія міста</a> · <a href="https://visrozdil.lviv.ua/2022/12/23/novyj-rozdil-tsikavynky-krayeznavstva/">Історія БАМу</a> · <a href="https://youtu.be/0XEWjqNRf7g">Фото 1980-х</a> · <a href="https://youtube.com/shorts/0YWfSCjF1qw">БАМ на відео</a></details></section>
+<a href="https://visrozdil.lviv.ua/2023/05/29/novyj-rozdil-vihy-postupu-1953-2023-rr/">Хронологія міста</a> · <a href="https://visrozdil.lviv.ua/2022/12/23/novyj-rozdil-tsikavynky-krayeznavstva/">Історія БАМу</a> · <a href="https://youtu.be/0XEWjqNRf7g">Фото 1980-х</a> · <a href="https://youtube.com/shorts/0YWfSCjF1qw">БАМ на відео</a> · <a href="https://youtu.be/3Wqxf5UCMls?t=167">Весна 2020</a></details></section>
 <nav></nav><output>Завантаження…</output>
 <canvas width="1500" height="960"></canvas>
 <footer><span>Схематична проєкція без рельєфу. Фасади умовні.</span><span>OpenFreeMap · © OpenMapTiles · <a href="https://openstreetmap.org/copyright">© OpenStreetMap contributors</a></span></footer>
@@ -35,7 +35,7 @@ compare.textContent=archive?'Сьогодні ↗':'Близько 1980 ↗'
 document.querySelector('#period').textContent=archive?'Реконструкція ≈1980 · сучасна основа':'Сучасна забудова'
 if(archive){
  for(const id of later)delete views[id]
- views.halychyna[0]='Стадіон «Хімік»'
+ views.halychyna=['Стадіон «Хімік»',-2826,192,.72,117,84,4]
  views.school1[0]='Школа №1'
  views.palace[0]='Палац культури'
 }
