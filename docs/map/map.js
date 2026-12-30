@@ -15159,11 +15159,51 @@ function runTunnels(q,state){
   let top=least;const tops=[]
   for(let k=way.length-1;k>=0;k--){top=max(top,way[k][1]+deep);tops[k]=top}
   q.running.push({way,tops,high})
-  const w=high*.5+.6
+  // From wall to wall, and not out into the air where the tunnel comes to the daylight.
+  const wide=way.map((p,k)=>{
+   const a=way[max(0,k-1)],b=way[min(way.length-1,k+1)],l=hypot(b[0]-a[0],b[2]-a[2]),x=l?(b[2]-a[2])/l:1,z=l?(a[0]-b[0])/l:0,y=tops[k]
+   return [-1,1].map(s=>{for(let e=.25;e<4;e+=.25){const u=p[0]+s*e*x,w=p[2]+s*e*z;if(landAt(u,w)<y+.05)return [p[0]+s*(e-.25)*x,p[2]+s*(e-.25)*z];if(!caves.field.near(u,w)||caves.field.at(u,y,w)>=0){const o=landAt(p[0]+s*(e+.3)*x,p[2]+s*(e+.3)*z)>y+.25?e+.2:e-.2;return [p[0]+s*o*x,p[2]+s*o*z]}}return [p[0]+s*4*x,p[2]+s*4*z]})
+  })
   for(let k=1;k<way.length;k++){
-   const a=way[k-1],b=way[k],l=hypot(b[0]-a[0],b[2]-a[2])||1,x=(b[2]-a[2])/l*w,z=(a[0]-b[0])/l*w,p=(o,s,y)=>v.push(o[0]+s*x,y,o[2]+s*z,1.6,.35,0,3)
-   p(a,-1,tops[k-1]);p(a,1,tops[k-1]);p(b,1,tops[k]);p(a,-1,tops[k-1]);p(b,1,tops[k]);p(b,-1,tops[k])
+   if(tops[k-1]<=least+.005&&tops[k]<=least+.005)continue
+   const p=(o,s)=>v.push(wide[o][s][0],tops[o],wide[o][s][1],1.6,.35,0,3)
+   p(k-1,0);p(k-1,1);p(k,1);p(k-1,0);p(k,1);p(k,0)
   }
+ }
+ // What runs out of a mouth falls from its lip in an arc, down to the land or the water below.
+ const fallOut=(o,level,flow)=>{
+  const [a,b]=o.way,y=max(level,o.sill+.03)
+  let [x,z]=o.at,e=0
+  // The lip: where the land goes under the water of the cave.
+  x-=a*1.5;z-=b*1.5;while(e<5&&landAt(x,z)>y+.05){x+=a*.2;z+=b*.2;e+=.2}
+  const side=s=>{let r=0;while(r<2.5&&caves.field.near(x-a*.5-s*b*r,z-b*.5+s*a*r)&&caves.field.at(x-a*.5-s*b*r,o.sill+.12,z-b*.5+s*a*r)<0)r+=.1;return max(.15,r*.88)}
+  const l=side(-1),r=side(1),v0=clamp(flow/max(.1,(l+r)*(y-o.sill+.05)),.8,4),rows=[[x-a*1.3,y,z-b*1.3,0],[x-a*.3,y,z-b*.3,.1]]
+  for(let t=0;t<2.5;t+=.08){
+   const u=x+a*v0*t,w=z+b*v0*t,h=y-.02-4.9*t*t,under=max(landAt(u,w),waterOver(u,1e4,w)??-1e9)
+   rows.push([u,max(h,under-.05),w,min(1,.25+t*1.4)])
+   if(h<under)break
+  }
+  for(let k=1;k<rows.length;k++){
+   const p=(q,s,n)=>v.push(q[0]+(s>0?r:-l)*-b,q[1],q[2]+(s>0?r:-l)*a,1.01,q[3],0,3),c=rows[k-1],d=rows[k]
+   p(c,-1);p(c,1);p(d,1);p(c,-1);p(d,1);p(d,-1)
+  }
+ }
+ // The flat water of a cave: a square for each half a metre of the hollow at that height, a little into the rock, not
+ // into the air.
+ const flat=(t,level)=>{
+  const name=Math.round(level*50)
+  if(t.flat?.name===name)return t.flat.v
+  const y=level,out=[],j=Math.round(y*2),seen=new Map(),is=(i,k)=>{const id=i*65536+k;let r=seen.get(id);if(r===undefined){const x=i/2,z=k/2;seen.set(id,r=min(landAt(x,z),landAt(x+.6,z),landAt(x-.6,z),landAt(x,z+.6),landAt(x,z-.6))<y+.05?2:caves.field.near(x,z)&&caves.field.at(x,y,z)<0?1:0)}return r}
+  const done=new Set()
+  for(const [i,h,k] of t.cells){
+   if(abs(h-j)>1||done.has(i*65536+k))continue
+   done.add(i*65536+k)
+   if(is(i,k)!==1)continue
+   // Into the rock only as far as there is land over it.
+   const deepIn=(x,z)=>landAt(x,z)>y+.25,e=(a,b)=>!is(i+a,k+b)&&[-.6,0,.6].every(s=>deepIn(i/2+a*.75+b*s,k/2+b*.75+a*s))?.6:landAt(i/2+a*.3,k/2+b*.3)>y+.05?.25:.05,x1=i/2-e(-1,0),x2=i/2+e(1,0),z1=k/2-e(0,-1),z2=k/2+e(0,1)
+   for(const [a,b] of [[x1,z1],[x2,z1],[x1,z2],[x2,z1],[x2,z2],[x1,z2]])out.push(a,y,b,1.6,0,0,3)
+  }
+  t.flat={name,v:out};return out
  }
  state.forEach(([fill,speed,flows],i)=>{
   const t=q.tunnels[i]
@@ -15171,9 +15211,8 @@ function runTunnels(q,state){
    // The water of a cave lies flat: a small square in each place of its hollow at that height.
    if(fill<t.base)return
    q.running.push({cave:t,level:fill})
-   flows.forEach((flow,n)=>{if(flow>.005)stream(t.doors[n].path,.06+min(.5,flow*.25),1.8,fill)})
-   const j=Math.round((fill-.06)*2),r=.34
-   for(const [i,k,e] of t.cells)if(k===j){const x=i/2,z=e/2;for(const [a,b] of [[-r,-r],[r,-r],[-r,r],[r,-r],[r,r],[-r,r]])v.push(x+a,fill,z+b,1.6,0,0,3)}
+   flows.forEach((flow,n)=>{if(flow<-.005)fallOut(t.doors[n],fill,-flow);if(flow>.005)stream(t.doors[n].path,.06+min(.5,flow*.25),1.8,fill)})
+   for(const e of flat(t,fill))v.push(e)
    return
   }
   if(!t||fill<.03||!speed)return

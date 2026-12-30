@@ -23,7 +23,7 @@ for(const f of files){
   const edit=(a,b)=>{if(data.split(a).length!==2)throw Error('Not found: '+a);data=data.replace(a,b)}
   edit('<title>3D-карта','<meta name="robots" content="noindex,nofollow"><title>DEV2 · 3D-карта')
   edit('<script async src="/visits.js"></script>\n','')
-  edit(/>‹ <svg.*?<\/svg><\/a>/.exec(data)[0],'>‹ DEV2</a>')
+  edit(/>‹ <svg.*?<\/svg><\/a>/.exec(data)[0],'>‹ <small>D2</small></a>')
   edit(/<script type="module" src="publication\.js[^>]*><\/script>/.exec(data)[0],'')
  }
  const to=join(out,f.slice(5))
