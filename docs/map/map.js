@@ -2436,6 +2436,34 @@ function rings(X,Z,step,visit){
  }
 }
 let generation=0
+// The net of the ground: metres between its points, the finer the lower the eye.
+let groundNet=0,descending=false,groundIdle=''
+function groundStep(clearance){
+ let step=quality<.8&&clearance>60?16:8
+ while(step<32&&clearance>step*150)step*=2
+ if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
+ if(drains&&clearance<65&&abs(X-hx)<1490&&abs(Z-hz-280)<1490)step=clearance<23&&(quality>=.8||walk)?1:2
+ // A pit of a few metres needs a finer net than the open land.
+ if(step>2&&drains&&clearance<170&&soils.some(s=>abs(s.corner[0]+s.size[0]/2-X+hx)<s.size[0]/2+260&&abs(s.corner[1]+s.size[1]/2-Z+hz)<s.size[1]/2+260)||step>2&&clearance<170&&plots.some(({box:b})=>X-hx>b[0]-260&&X-hx<b[2]+260&&Z-hz>b[1]-260&&Z-hz<b[3]+260))step=2
+ return step
+}
+// Makes missing pieces of ground for at most ms: what is in view first, then around, then what a fall will need.
+// Returns true when nothing is missing.
+function groundAhead(ms,inView,now=groundNet){
+ const start=performance.now(),steps=[now]
+ for(const c of [64,22]){const k=groundStep(c);if(k<steps.at(-1))steps.push(k)}
+ let done=true
+ const make=(step,test)=>rings(X,Z,step,(x,z,d,size)=>{
+  if(!test(x,z,size))return
+  const k=landKeyAt(x,z,size,d)+d+','+x+','+z,t=tiles.get(k)
+  if(t){t.used=generation;return}
+  if(performance.now()-start>ms){done=false;return}
+  const q=tile(x,z,d);q.used=generation;tiles.set(k,q)
+ })
+ if(inView)for(const k of steps)make(k,inView)
+ for(const k of steps)make(k,(x,z,size)=>hypot(x+size/2-X,z+size/2-Z)-size*.708<9000)
+ return done
+}
 let X=0,Z=0,Y=2200
 const villageStart=[49.46865,24.1603,.745]
 let vx=0,vy=0,vz=0
@@ -8475,6 +8503,8 @@ let quality=compactGPU?.75:1,sharpness=1,wasStill=false,fps=0,frames=0,elapsed=0
 distanceInfo()
 function measure(delta){
  const still=last-lastMotion>240
+ // A fall lasts three seconds: the sharpness stays as it is.
+ if(air?.sky){frames=elapsed=0;return}
  if(paused||waiting||hit||delta<=0||delta>.5||still!==wasStill){wasStill=still;frames=elapsed=0;return}
  frames++;elapsed+=delta
  if(elapsed<.8)return
@@ -12356,7 +12386,12 @@ function loop(now){
  state+='|torch'+torchMode
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches,R))state+='|mochylo'+floor(now*.04)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
- if(state===prev)return
+ if(state===prev){
+  // The picture stands still over the village: time to prepare the ground for a turn or a fall.
+  const key=[groundNet,groundNow?.key,soilRevision,caveCut,tiles.size,Math.round(X/16),Math.round(Z/16)].join()
+  if(browse&&!strolling&&!walk&&!locked&&eraTime>=300&&groundNet&&groundNet<=16&&key!==groundIdle&&now-lastMotion>300){if(groundAhead(3))groundIdle=[...key.split(',').slice(0,-3),tiles.size,Math.round(X/16),Math.round(Z/16)].join()}
+  return
+ }
  engine.enableEffect(fx)
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
  const [,,daylight,warm,east,up,north]=sunPosition()
@@ -12450,19 +12485,27 @@ function loop(now){
  // Skip subpixel detail at altitude and during high-speed flight.
  const clearance=Y-ground
  prepareNearLand(epoch,clearance)
- let step=quality<.8&&clearance>60?16:8
- while(step<32&&clearance>step*150)step*=2
- if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
- if(drains&&clearance<65&&abs(X-hx)<1490&&abs(Z-hz-280)<1490)step=clearance<23&&(quality>=.8||walk)?1:2
- // A pit of a few metres needs a finer net than the open land.
- if(step>2&&drains&&clearance<170&&soils.some(s=>abs(s.corner[0]+s.size[0]/2-X+hx)<s.size[0]/2+260&&abs(s.corner[1]+s.size[1]/2-Z+hz)<s.size[1]/2+260)||step>2&&clearance<170&&plots.some(({box:b})=>X-hx>b[0]-260&&X-hx<b[2]+260&&Z-hz>b[1]-260&&Z-hz<b[3]+260))step=2
+ const inView=(x,z,size)=>{
+  const a=x+size/2-X,b=z+size/2-Z,radius=size*.708
+  if(hypot(a,b)-radius>(quality<.8?48000:110000)||x+size < -2*mx||x>2*mx||z+size < -1.5*mz||z>1.5*mz)return false
+  const project=v=>a*v[0]+(1200-Y)*v[1]+b*v[2]
+  const extent=v=>radius*hypot(v[0],v[2])+1500*abs(v[1])
+  const far=project(F)+extent(F)
+  return !(far<0||abs(project(R))>extent(R)+far*W/H/lens||abs(project(B))>extent(B)+far*(1+abs(shift))/lens)
+ }
+ let step=groundStep(clearance)
+ // On the way down the finer ground is made ahead, a little in each frame, and shown when all of it is there.
+ if(air?.sky)descending=true
+ if(!relief&&groundNet&&step<groundNet&&(descending||browse&&!strolling&&!walk)){
+  groundAhead(5,inView,step)
+  let ready=true
+  rings(X,Z,step,(x,z,d,size)=>{if(ready&&inView(x,z,size)&&!tiles.has(landKeyAt(x,z,size,d)+d+','+x+','+z))ready=false})
+  if(ready)groundNet=step
+  else{step=groundNet;prev=''}
+ }else{groundNet=step;if(descending&&!relief)groundAhead(4,inView,step)}
+ if(!air?.sky&&groundNet<=groundStep(clearance))descending=false
  rings(X,Z,step,(x,z,d,size,mask)=>{
- const a=x+size/2-X,b=z+size/2-Z,radius=size*.708
- if(hypot(a,b)-radius>(quality<.8?48000:110000)||x+size < -2*mx||x>2*mx||z+size < -1.5*mz||z>1.5*mz)return
- const project=v=>a*v[0]+(1200-Y)*v[1]+b*v[2]
- const extent=v=>radius*hypot(v[0],v[2])+1500*abs(v[1])
- const far=project(F)+extent(F)
- if(far<0||abs(project(R))>extent(R)+far*W/H/lens||abs(project(B))>extent(B)+far*(1+abs(shift))/lens)return
+ if(!inView(x,z,size))return
  const k=(relief?'r':landKeyAt(x,z,size,d))+d+','+x+','+z
  let t=tiles.get(k)
  if(!t){t=tile(x,z,d,relief);tiles.set(k,t)}
@@ -13626,7 +13669,7 @@ function swimFrame(dt,f,r){
  clearEye()
 }
 function stepOnFoot(){
- const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
+ const now=performance.now(),took=clamp((now-stepClock)/1000,0,.11),dt=air?.sky?(air.even=air.even?air.even+(took-air.even)*.15:min(took,.034)):took
  stepClock=now
  const f=stickForward+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
