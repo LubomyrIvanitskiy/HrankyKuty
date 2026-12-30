@@ -819,7 +819,7 @@ if(finishKind<-.9){
     gl_FragColor=vec4(shade,1.);return;
    }
    if(color.a>2.36&&color.a<2.38){
-    // r clay, g sand, b stones, hollow grass, the rest is dark earth.
+    // r clay, g sand or, below zero, asphalt, b stones, hollow grass, the rest is dark earth.
     vec2 p=ray.xz+district.xy;
     bool below=finishUV.z>.5;
 #ifdef HAS_DERIVATIVES
@@ -848,7 +848,12 @@ if(finishKind<-.9){
      vec3 cobble=mix(vec3(.45,.44,.42),vec3(.68,.65,.59),surfaceHash(best+7.))*(1.12-.5*a*a)*(1.+.4*grit.g);
      stones=mix(stones,mix(vec3(.2,.185,.15),cobble,smoothstep(.02,.16,b-a)),close);
     }
-    shade=earth*max(0.,1.-color.r-color.g-color.b-hollow)+clay*color.r+sand*color.g+stones*color.b+lawn*hollow;
+    float paved=max(0.,-color.g),sandy=max(0.,color.g);
+    vec3 tar=vec3(.40,.40,.395)*(1.+.16*broad.g+.2*fine.r+.5*close*grit.g);
+#ifdef DETAIL_MAPS
+    if(paved>.01)tar=mix(tar,texture2D(pavedPhoto,p*.25).rgb*microLight(texture2D(pavedNormal,p*.25).rgb,.42)*(1.+.2*broad.g),.85);
+#endif
+    shade=earth*max(0.,1.-color.r-sandy-paved-color.b-hollow)+clay*color.r+sand*sandy+stones*color.b+lawn*hollow+tar*paved;
     if(below){
      cave=finishUV.y;gl_FragColor=vec4(shade,1.);return;}
     gl_FragColor=vec4(shade*finishUV.y,1.);return;
@@ -7471,9 +7476,9 @@ function drawAtlas(){
  }
  for(const o of ownTrees(todayStands(displayYear)?displayYear:0))if(o.species==='soil'&&o.skin){
   const [w,h]=o.size
-  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=+o.skin[j*w+i];if(k){c.fillStyle=['','#6d8f4f','#6b5842','#a87b50','#d4bf8c','#a3a199'][k];c.fillRect(o.corner[0]+i-.5,o.corner[1]+j-.5,1.05,1.05)}}
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const k=+o.skin[j*w+i];if(k){c.fillStyle=['','#6d8f4f','#6b5842','#a87b50','#d4bf8c','#a3a199','#77787a'][k];c.fillRect(o.corner[0]+i-.5,o.corner[1]+j-.5,1.05,1.05)}}
  }
- for(const o of plots){path(o.edge);c.fillStyle=['','#6d8f4f','#6b5842','#a87b50','#d4bf8c','#a3a199'][o.skin];c.fill()}
+ for(const o of plots){path(o.edge);c.fillStyle=['','#6d8f4f','#6b5842','#a87b50','#d4bf8c','#a3a199','#77787a'][o.skin];c.fill()}
  c.fillStyle='#398cad'
  for(const o of ponds)for(const [z,a,b] of o.strips)c.fillRect(a-.5,z-.5,b-a+1,1.05)
  c.lineJoin='round';c.lineCap='round'
@@ -14089,7 +14094,7 @@ function prepareLand(){
  landMesh=v.length?{b:buf(v),n:v.length/7}:null
 }
 function layPlot(v,{edge,skin,box:b},over){
- const mix=[0,0,0,0,0,0],made=new Map(),ground=(x,z)=>surface(hx+x,hz+z)
+ const mix=[0,0,0,0,0,0,0],made=new Map(),ground=(x,z)=>surface(hx+x,hz+z)
  mix[skin]=1
  const point=([x,z])=>{
   const key=Math.round(x*200)+4e5+(Math.round(z*200)+4e5)*1e6
@@ -14097,7 +14102,7 @@ function layPlot(v,{edge,skin,box:b},over){
   if(p)return p
   const a=(ground(x-1,z)-ground(x+1,z))/2,c=(ground(x,z-1)-ground(x,z+1))/2
   const light=clamp(.84+(-sunX*a-sunZ*c)/Math.sqrt(1+a*a+c*c),.4,1.3)*soilShade(soils,x,z)
-  p=[x,ground(x,z)+over,z,mix[3]-mix[1],mix[4],mix[5],8000+floor(clamp(light,.3,1.4)*100)+.9]
+  p=[x,ground(x,z)+over,z,mix[3]-mix[1],mix[4]-mix[6],mix[5],8000+floor(clamp(light,.3,1.4)*100)+.9]
   made.set(key,p);return p
  }
  const large=(b[2]-b[0])*(b[3]-b[1])
@@ -14111,13 +14116,13 @@ function layGround(v,s){
   let p=made.get(key)
   if(p)return p
   const x=X0+i,z=Z0+j
-  let mix=[0,0,0,0,0,0],n=0
+  let mix=[0,0,0,0,0,0,0],n=0
   // Neighbours blend, so an edge is a line and not a row of squares.
   for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++){const k=skin(i+a,j+b),q=(2-abs(a))*(2-abs(b))/16;if(k){mix[k]+=q;n+=q}}
   const a=(ground(x-1,z)-ground(x+1,z))/2,b=(ground(x,z-1)-ground(x,z+1))/2
   const light=clamp(.84+(-sunX*a-sunZ*b)/Math.sqrt(1+a*a+b*b),.4,1.3)*soilShade(soils,x,z)
   mix=mix.map(q=>q/(n||1))
-  p=[x,ground(x,z)+.035,z,mix[3]-mix[1],mix[4],mix[5],8000+floor(clamp(light,.3,1.4)*100)+min(1,n)*.9]
+  p=[x,ground(x,z)+.035,z,mix[3]-mix[1],mix[4]-mix[6],mix[5],8000+floor(clamp(light,.3,1.4)*100)+min(1,n)*.9]
   made.set(key,p);return p
  }
  for(let j=-1;j<h;j++)for(let i=-1;i<w;i++){
@@ -14295,7 +14300,7 @@ for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)
  }
  ui('treeKinds').append(b)
 }
-for(const [id,name,colour] of [['','Як було',''],['grass','Трава','#66853a'],['earth','Земля','#5a4630'],['clay','Глина','#ab7345'],['sand','Пісок','#d3bb84'],['stone','Каміння','#99968d']]){
+for(const [id,name,colour] of [['','Як було',''],['grass','Трава','#66853a'],['earth','Земля','#5a4630'],['clay','Глина','#ab7345'],['sand','Пісок','#d3bb84'],['stone','Каміння','#99968d'],['asphalt','Асфальт','#55575a']]){
  const b=document.createElement('button')
  b.type='button';b.dataset.skin=id;b.setAttribute('role','radio');b.innerHTML='<i></i>';b.append(name)
  if(colour)b.firstChild.style.background=colour
