@@ -2294,7 +2294,13 @@ function height(x,z,uncut=false){
  }
  return h
 }
-const slope=(x,z)=>{const t=z-hz;return 275-.06*300*Math.tanh(t/300)}
+// No meadow is a board: long shallow hollows go down the slope and small bumps lie on it, so water gathers in streams.
+const bump=(x,z)=>{
+ const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,p=u*u*u*(u*(u*6-15)+10),q=v*v*v*(v*(v*6-15)+10)
+ const n=(a,b)=>{let h=Math.imul(a,374761393)+Math.imul(b,668265263);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296-.5}
+ return (n(i,j)*(1-p)+n(i+1,j)*p)*(1-q)+(n(i,j+1)*(1-p)+n(i+1,j+1)*p)*q
+}
+const slope=(x,z)=>{const t=z-hz,a=x-hx+7*bump(t/31,9);return 275-.06*300*Math.tanh(t/300)+.62*bump(a/11,t/47)+.24*bump(a/4.3+40,t/9)+.07*bump(a/1.9,t/2.3+80)}
 function survey(x,z,uncut=false){
  if(sand)return slope(x,z)
  const dx=x-.164*mx,dz=z-.972*mz
@@ -2508,6 +2514,8 @@ function groundStep(clearance){
  while(step<32&&clearance>step*150)step*=2
  if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
  if(drains&&clearance<65&&abs(X-hx)<1490&&abs(Z-hz-280)<1490)step=clearance<23&&(quality>=.8||walk)?1:2
+ // On the empty slope the land is drawn as fine as the water is counted, or a ditch looks like a row of pits.
+ if(sand&&step>1&&clearance<100)return 1
  // A pit of a few metres needs a finer net than the open land.
  if(step>2&&drains&&clearance<170&&soils.some(s=>abs(s.corner[0]+s.size[0]/2-X+hx)<s.size[0]/2+260&&abs(s.corner[1]+s.size[1]/2-Z+hz)<s.size[1]/2+260)||step>2&&clearance<170&&plots.some(({box:b})=>X-hx>b[0]-260&&X-hx<b[2]+260&&Z-hz>b[1]-260&&Z-hz<b[3]+260))step=2
  return step
@@ -15028,7 +15036,7 @@ function stormFrame(now){
   if(!v.length){q.skins.delete(part);continue}
   const a=new Float32Array(v.length/3*7),mud=q.rained>1?2:1.45
   const foam=foamOf(v)
-  for(let i=0,k=0;i<v.length;i+=3,k+=7){a[k]=v[i];a[k+1]=v[i+1];a[k+2]=v[i+2];a[k+3]=sand?1.01:mud;a[k+4]=foam[i/3];a[k+5]=sand?clamp(.5+v[i+1]-sandGround(v[i],v[i+2]),.1,1.5):0;a[k+6]=3}
+  for(let i=0,k=0;i<v.length;i+=3,k+=7){const land=sand?sandGround(v[i],v[i+2]):0,y=sand&&foam[i/3]>.15&&v[i+1]>land-1.5?max(v[i+1],land+.04):v[i+1];a[k]=v[i];a[k+1]=y;a[k+2]=v[i+2];a[k+3]=sand?1.01:mud;a[k+4]=foam[i/3];a[k+5]=sand?clamp(.5+y-land,.1,1.5):0;a[k+6]=3}
   q.skins.set(part,{b:buf(a),n:v.length/3,x:F.X0+(part%F.CW+.5)*F.CHUNK*F.D,z:F.Z0+(floor(part/F.CW)+.5)*F.CHUNK*F.D})
  }
 }
@@ -15096,22 +15104,22 @@ function* surveyLand(q,made,now){
   for(let b=-reach;b<=reach;b++)for(let a=-reach;a<=reach;a++){const c=k+b*W+a,i=c%W,j=floor(c/W);if(i>0&&j>0&&i<W-1&&j<H-1&&!wide.has(c))wide.set(c,far(X0+i*8,Z0+j*8)+3*max(abs(a),abs(b)))}
  }
  const fine=[...wide].sort((a,b)=>a[1]-b[1]).slice(0,FINE).map(e=>e[0]).sort((a,b)=>a-b)
- const fineBase=new Float32Array(fine.length*16),fineLift=new Float32Array(fine.length*16),finePond=new Int16Array(fine.length*16).fill(-1),pond=new Int16Array(n).fill(-1)
+ const S=sand?8:4,Q=S*S,C=8/S,A=(8-C)/2,fineBase=new Float32Array(fine.length*Q),fineLift=new Float32Array(fine.length*Q),finePond=new Int16Array(fine.length*Q).fill(-1),pond=new Int16Array(n).fill(-1)
  rests.forEach((o,i)=>{const b=o.box;for(let j=max(1,Math.ceil((b[1]-Z0)/8));j<min(H-1,(b[3]-Z0)/8);j++)for(let a=max(1,Math.ceil((b[0]-X0)/8));a<min(W-1,(b[2]-X0)/8);a++)if(o.inside(X0+a*8,Z0+j*8))pond[j*W+a]=i})
  for(let b=0;b<fine.length;b++){
   if((b&3)===0)yield
   const c=fine[b],x=X0+c%W*8,z=Z0+floor(c/W)*8,by=rests.map((o,i)=>[o,i]).filter(([{box:e}])=>x>e[0]-5&&x<e[2]+5&&z>e[1]-5&&z<e[3]+5)
-  for(let s=0;s<16;s++){
-   const u=x-3+2*(s&3),v=z-3+2*(s>>2)
-   fineBase[b*16+s]=bare(u,v);fineLift[b*16+s]=raise(u,v)
-   for(const [o,i] of by)if(o.inside(u,v))finePond[b*16+s]=i
+  for(let s=0;s<Q;s++){
+   const u=x-A+C*(s%S),v=z-A+C*floor(s/S)
+   fineBase[b*Q+s]=bare(u,v);fineLift[b*Q+s]=raise(u,v)
+   for(const [o,i] of by)if(o.inside(u,v))finePond[b*Q+s]=i
   }
  }
  let soak=null
  if(sand){
-  soak=new Float32Array(n+fine.length*16).fill(1)
+  soak=new Float32Array(n+fine.length*Q).fill(1)
   const kind=(x,z)=>THIRST[plotAt(x,z)?.skin||own.reduce((k,{o,box:b})=>x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1&&VillageSoil.top(o,x,z)||k,0)]??1
-  for(let b=0;b<fine.length;b++){if((b&7)===0)yield;const c=fine[b];for(let s=0;s<16;s++)soak[n+b*16+s]=kind(X0+c%W*8-3+2*(s&3),Z0+floor(c/W)*8-3+2*(s>>2))}
+  for(let b=0;b<fine.length;b++){if((b&7)===0)yield;const c=fine[b];for(let s=0;s<Q;s++)soak[n+b*Q+s]=kind(X0+c%W*8-A+C*(s%S),Z0+floor(c/W)*8-A+C*floor(s/S))}
  }
  if(!q.worker){
   floodSource||=document.querySelector('script[src*="flood.js"]').src
@@ -15122,8 +15130,8 @@ function* surveyLand(q,made,now){
  const falls=[];for(const o of surge.values())for(const [z,a,b] of o.strips)if(z%2===0)for(let x=a;x<=b;x+=2)falls.push([x,z,o.level])
  surge.clear()
  const ways=streamsDug()
- q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null;q.next=ways
- q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,...sand&&{sources:springs.map(([x,z,v,y])=>[x,z,v/1000,y===undefined?-1:caveAt(pipes,x,y,z)]),soak,thin:.02},pipes:pipes.map(({path,cells,all,...p})=>p.room?{...p,doors:p.doors.map(({path,...o})=>o)}:p),keep:q.time>0})
+ q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*Q,b*Q+Q).map((v,s)=>v+fineLift[b*Q+s])]));q.blocks.side=S;q.tunnels=pipes;q.survey=null;q.next=ways
+ q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,...sand&&{sources:springs.map(([x,z,v,y])=>[x,z,v/1000,y===undefined?-1:caveAt(pipes,x,y,z)]),soak,thin:.02,side:S},pipes:pipes.map(({path,cells,all,...p})=>p.room?{...p,doors:p.doors.map(({path,...o})=>o)}:p),keep:q.time>0})
 }
 function stormNews(q,m){
  if(q!==storm)return
@@ -15245,16 +15253,16 @@ function showStorm(){
 }
 // The map of the living water for the picture: speed, depth and foam in each small square of the slope. News come some
 // times in a second, and between them everything goes over smoothly.
-const LIVE=132,liveOf=k=>{const F=VillageFlood;return [k%F.W-Math.round(-F.X0/8)+16,floor(k/F.W)-Math.round(-F.Z0/8)+16]}
+const LIVE=264,liveOf=k=>{const F=VillageFlood;return [k%F.W-Math.round(-F.X0/8)+16,floor(k/F.W)-Math.round(-F.Z0/8)+16]}
 let liveTex=null
 function liveNews(q,blocks){
  const N=LIVE,l=q.live||={raw:new Float32Array(N*N*4),aim:new Float32Array(N*N*4),is:new Float32Array(N*N*4),out:new Uint8Array(N*N*4).map((_,i)=>i&2?0:128),foam:new Float32Array(N*N),at:0,moves:true,box:[N,N,0,0]}
  let i0=N,j0=N,i1=0,j1=0
  for(const [k,v] of blocks){
   const [a,b]=liveOf(k),g=q.tiny.get(k)
-  if(!g||v.length<48||a<0||b<0||a>32||b>32)continue
-  i0=min(i0,a*4-1);j0=min(j0,b*4-1);i1=max(i1,a*4+5);j1=max(j1,b*4+5)
-  for(let s=0;s<16;s++){const i=((b*4+(s>>2))*N+a*4+(s&3))*4,h=v[s];l.raw[i]=v[16+s];l.raw[i+1]=v[32+s];l.raw[i+2]=h===h?max(0,h-g[s]):0;l.raw[i+3]=h===h?h:0}
+  if(!g||v.length<192||a<0||b<0||a>32||b>32)continue
+  i0=min(i0,a*8-1);j0=min(j0,b*8-1);i1=max(i1,a*8+9);j1=max(j1,b*8+9)
+  for(let s=0;s<64;s++){const i=((b*8+(s>>3))*N+a*8+(s&7))*4,h=v[s];l.raw[i]=v[64+s];l.raw[i+1]=v[128+s];l.raw[i+2]=h===h?max(0,h-g[s]):0;l.raw[i+3]=h===h?h:0}
  }
  // Each square takes a part of its neighbours, so the edge is a line and not a stair.
  const {raw,aim}=l
@@ -15262,7 +15270,7 @@ function liveNews(q,blocks){
  l.box=[min(l.box[0],i0),min(l.box[1],j0),max(l.box[2],i1),max(l.box[3],j1)]
  for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){
   const o=(j*N+i)*4;let x=0,z=0,d=0,w=0,steep=0
-  for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const e=o+(b*N+a)*4,t=(2-abs(a))*(2-abs(b)),h=raw[e+2];d+=h*t;if(h>0){x+=raw[e]*t;z+=raw[e+1]*t;w+=t;if(raw[o+2]>0)steep=max(steep,abs(raw[e+3]-raw[o+3])/hypot(a,b,.001)/2)}}
+  for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const e=o+(b*N+a)*4,t=(2-abs(a))*(2-abs(b)),h=raw[e+2];d+=h*t;if(h>0){x+=raw[e]*t;z+=raw[e+1]*t;w+=t;if(raw[o+2]>0)steep=max(steep,abs(raw[e+3]-raw[o+3])/hypot(a,b,.001))}}
   aim[o]=w?x/w:0;aim[o+1]=w?z/w:0;aim[o+2]=d/16
   aim[o+3]=clamp((hypot(aim[o],aim[o+1])-1.3)/2.6)*.8+clamp((steep-.15)*1.2)
  }
@@ -15283,7 +15291,7 @@ function liveWater(q,now){
   const d=aim[i+2]-is[i+2];if(abs(d)>most)most=abs(d)
   is[i]+=(aim[i]-is[i])*k;is[i+1]+=(aim[i+1]-is[i+1])*k;is[i+2]=abs(d)<1e-4?aim[i+2]:is[i+2]+d*k;
   // The foam goes with the water and melts.
-  const c=i>>2,a=clamp(c%N-is[i]*dt/2,0,N-1.01),b=clamp(floor(c/N)-is[i+1]*dt/2,0,N-1.01),u=floor(a),w=floor(b),s=a-u,t=b-w,o=w*N+u
+  const c=i>>2,a=clamp(c%N-is[i]*dt,0,N-1.01),b=clamp(floor(c/N)-is[i+1]*dt,0,N-1.01),u=floor(a),w=floor(b),s=a-u,t=b-w,o=w*N+u
   const came=((foam[o]*(1-s)+foam[o+1]*s)*(1-t)+(foam[o+N]*(1-s)+foam[o+N+1]*s)*t)*stays
   is[i+3]=is[i+2]>.004?max(came,is[i+3]+(aim[i+3]-is[i+3])*(aim[i+3]>is[i+3]?k:1)):0
   out[i]=128+max(-127,min(127,is[i]*21.25));out[i+1]=128+max(-127,min(127,is[i+1]*21.25));out[i+2]=255*Math.sqrt(min(1,is[i+2]/3));out[i+3]=255*clamp(is[i+3])
@@ -15324,7 +15332,7 @@ function drawStorm(){
  fx.setFloat('pastPass',0)
  if(sand){
   engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
-  if(liveTex&&storm.live){const F=VillageFlood;g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex);fx.setFloat4('liveBox',F.X0+(Math.round(-F.X0/8)-16)*8-4,F.Z0+(Math.round(-F.Z0/8)-16)*8-4,1/(LIVE*2),LIVE)}
+  if(liveTex&&storm.live){const F=VillageFlood;g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex);fx.setFloat4('liveBox',F.X0+(Math.round(-F.X0/8)-16)*8-4,F.Z0+(Math.round(-F.Z0/8)-16)*8-4,1/264,LIVE)}
  }
  const [a,,c]=cardLens?.F||[0,0,0]
  for(const o of storm.skins.values()){
