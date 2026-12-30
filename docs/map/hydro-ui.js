@@ -1,6 +1,8 @@
 ;(()=>{
 const host=document.createElement('div')
+host.id='hydroLab'
 document.body.append(host)
+const openOnLoad=new URLSearchParams(location.search).get('water')==='1'
 const root=host.attachShadow({mode:'open'})
 root.innerHTML=`<style>
 :host{font:14px/1.35 system-ui,sans-serif;color:#113838;--ink:#103f40;--a:#9ff5d7}
@@ -211,7 +213,14 @@ function paint(){
 function relocate(i,at){
  record();db.site=i;db.at=at;save();controls();reset()
 }
-$('launch').onclick=()=>{$('panel').hidden=false;refresh()}
+$('launch').onclick=()=>{
+ if(!document.getElementById('climate').hidden)document.getElementById('closeSky').click()
+ $('panel').hidden=false
+ $('panel').scrollTop=0
+ if(api)refresh()
+ else $('read').textContent='Завантажую карту…'
+}
+document.getElementById('waterOpen').onclick=()=>$('launch').click()
 $('close').onclick=()=>{$('panel').hidden=true}
 $('stand').onclick=()=>{
  if(!grid||!target||!api.stand(...target)){$('hint').textContent='Потрібна вільна точка на льоду.';return}
@@ -286,6 +295,7 @@ function mount(a){
  $('notice').textContent=live?'Дослідна версія · дані лише на цьому пристрої':'Режим схеми · 3D потребує WebGL. Висоти взято з карти села. Тунелі й будинки доступні у 3D.'
  if(!live){$('panel').hidden=false;$('panel').style.cssText='position:relative;inset:auto;margin:auto;max-height:none;width:min(100%,510px)';host.style.cssText='display:block;position:fixed;inset:0;overflow:auto;z-index:99999;background:#e2ede7;padding:12px';$('launch').hidden=true}
  year=api.year()||2026;api.terrain(active());monitor=api.key();setYear(year)
+ if(live&&openOnLoad)$('launch').click()
 }
 globalThis.WaterLab={mount,tick,get grid(){return grid},get rate(){return cfg?.rate??30},
  weather(c){if(!cfg)return;if(c.season!==cfg.season)cfg.temp=[11,24,9,-12][c.season];cfg.weather=c.weather;cfg.season=c.season;controls();save()},
