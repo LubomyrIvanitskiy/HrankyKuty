@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>Гранки-Кути · Анотатор</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><strong>Гранки-Кути <span> / Анотатор</span></strong><button id="archive">Матеріали</button></header>
+<main id="home">
+<div class="welcome">
+<small>ПОЛЬОВИЙ АРХІВ</small>
+<h1>Фото й відео</h1>
+<p>Додай фото й знайди його ракурс на вулиці. Для відео познач на карті, де перебував оператор у вибрані моменти.</p>
+<input type="file" id="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,video/ogg,video/3gpp,.mov,.m4v">
+<button class="primary" id="add" disabled>＋ Додати фото або відео</button>
+<progress hidden id="progress" max="1"></progress>
+<p id="status" role="status">З’єднуюся зі сховищем…</p>
+</div>
+<div class="section"><h2>Збережене</h2><button id="refresh">Оновити</button></div>
+<div id="items"></div>
+</main>
+<main id="editor" hidden>
+<section class="source"><img id="photo" hidden alt="Фото для розмітки"><video controls playsinline preload="metadata" id="movie" hidden></video><div id="unreadable" hidden>Браузер не відтворює цей формат. Оригінал збережено.</div></section>
+<section class="work">
+<nav><button id="planTab">Карта</button><button id="streetTab">Ракурс 3D</button><button id="shotsTab">Архів</button></nav>
+<div id="plan" class="page">
+<div class="surface"><canvas id="map" aria-label="Карта села"></canvas>
+<aside><button id="plus" aria-label="Наблизити">＋</button><button id="minus" aria-label="Віддалити">−</button><button id="fit" aria-label="Весь маршрут">⌖</button></aside></div>
+<div class="tools"><button id="undo">↶ Назад</button><button id="save" class="primary">Зберегти маршрут</button><button id="enter">У 3D →</button></div>
+</div>
+<div id="street" class="page" hidden>
+<div class="surface"><iframe id="scene" title="3D-вулиця" tabindex="-1"></iframe><div id="glass"><i id="pin" hidden></i></div><div id="pad"><b></b></div></div>
+<div class="tools"><button id="again">До точки</button><button class="primary" id="snap" disabled>📷 Зберегти ракурс</button></div>
+</div>
+<div id="shots" class="page" hidden><h2 id="title"></h2><div class="tools"><a id="original">↓ Оригінал</a><button id="json">↓ Розмітка JSON</button></div><div id="pairs"></div></div>
+<div id="hint" role="status"></div>
+</section>
+</main>
+<script src="geo.js"></script>
+<script src="app.js"></script>
+</body></html>
