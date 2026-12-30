@@ -60,7 +60,8 @@ globalThis.VillageFlood=(()=>{
    if(w.end){const [x,z]=w.line.at(-1);for(const q of [-6,0,6])for(const o of [-6,0,6]){const k=at(x+q,z+o);if(k>=0)drain.push(k)}}
    return cells
   })
-  for(const [x,z,flow] of sources){const c=around(x,z);for(const k of c)springs.push([k,flow/c.length])}
+  const deepSprings=[]
+  for(const [x,z,flow,cave] of sources){if(cave>=0){deepSprings.push([pipes[cave],flow]);continue}const c=around(x,z);for(const k of c)springs.push([k,flow/c.length])}
   // Water poured by hand.
   let tap=[]
   let into=null
@@ -306,6 +307,7 @@ globalThis.VillageFlood=(()=>{
    for(let q=0;q<many;q++)pour(small[q])
    for(const [k,flow] of springs)d[k]+=flow*DT/area(k)
    for(const [k,flow] of tap)d[k]+=flow*DT/area(k)
+   for(const [t,flow] of deepSprings){t.has=min(t.room.at(-1),t.has+flow*DT);settle(t)}
    if(into?.[0]?.room){const t=into[0];t.has=min(t.room.at(-1),t.has+into[1]*DT);settle(t)}
    // Beside the small squares the big ones go in half steps, or a pond would begin to shake.
    if(!many&&!tubes.length&&!tanks.length)broad(DT)
