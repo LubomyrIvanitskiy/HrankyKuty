@@ -10542,7 +10542,7 @@ function buildPast(period){
   for(let n=start;n<v.length;n+=7)r=max(r,hypot(v[n]-x,v[n+2]-z))
   const a=Math.atan2(p[1][1]-p[0][1],p[1][0]-p[0][0]),c=cos(a),s=-sin(a)
   epoch.details.push({key:'past-'+period+'-model-'+id,index:epoch.details.length,x,z,cx:x,cz:z,y,c,s,r:r+.1,scale:1,sourceMesh,version:row,start:start/7,count:sourceMesh.length/7})
-  epoch.blocks.push([x,z,c,s,hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])/2,hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])/2])
+  epoch.blocks.push([x,z,c,s,hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])/2,hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])/2,.26])
  }
  epoch.datedEnd=v.length/7
  const lanes=epoch.lanes
@@ -11144,7 +11144,7 @@ function buildPast(period){
    const blocked=!WorldTime.yardVisible(year,currentHouse(id)?.plan?.timeline)
    if(blocked){epoch.exclude.add(id);return}
    const dx=p[1][0]-p[0][0],dz=p[1][1]-p[0][1],w=hypot(dx,dz)||1
-   epoch.blocks.push([x,z,dx/w,-dz/w,w/2,hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])/2])
+   epoch.blocks.push([x,z,dx/w,-dz/w,w/2,hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])/2,.26])
    // Reference existing pick geometry without duplicating mesh buffers.
    epoch.details.push({contextId:id,key:'context-'+id,index:epoch.details.length,x,z,cx:x,cz:z,
     get mesh(){return shells[id]?.mesh||[]},get r(){return shells[id]?.r||0}})
@@ -11808,8 +11808,8 @@ function solid(x,z){
  const a=x-hx,b=z-hz
  if(abs(a)>1900||abs(b)>1600)return true
  if(streetWalls)return hypot(a-wayside.x,b-wayside.z)<.74||hypot(a+45,b+45)<1.36||footBlocked(streetWalls,x,z)
- for(const [u,w,c,s,l,r] of streetScene?.blocks||[]){
-  if(abs((a-u)*c-(b-w)*s)<l&&abs((a-u)*s+(b-w)*c)<r)return true
+ for(const [u,w,c,s,l,r,room=0] of streetScene?.blocks||[]){
+  if(abs((a-u)*c-(b-w)*s)<l+room&&abs((a-u)*s+(b-w)*c)<r+room)return true
  }
  return false
 }
@@ -12012,6 +12012,13 @@ function onLadder(up,dt){
  if(climb.h>=top&&into>0){
   const T=VillageTunnel,f=caves?.field||noCaves,p=rungAt(o,top)
   // Rather all the way to the grass than onto the lip of the hole.
+  // Onto the roof.
+  for(let t=.3;t<1.6;t+=.1){
+   const a=p[0]+d[0]*t,b=p[2]+d[1]*t,y=roofOver(a,b)
+   if(y===null||abs(y-p[1])>1.15)continue
+   X=hx+a;Z=hz+b;feetY=y;climb=null;offRoof=true;walkWay=[0,0]
+   return false
+  }
   for(const lip of [.35,99])for(let t=.5;t<2.3;t+=.15){
    const a=p[0]+d[0]*t,b=p[2]+d[1]*t,y=f.near(a,b)?T.footing(f,footAt,a,p[1],b,1.1,1.2):footAt(a,b)
    if(y===null||footAt(a,b)-y>lip&&footAt(a,b)-y<2.5||abs(y-p[1])>1.15||T.headroom(f,footAt,a,y,b,1.5)<1.25||y>footAt(a,b)-.6&&solid(hx+a,hz+b))continue
@@ -12020,6 +12027,7 @@ function onLadder(up,dt){
   }
  }
  const was=climb.h
+ offRoof=true
  climb.h=clamp(climb.h+into*3*dt,0,top)
  if(climb.h>was&&caves){const [a,b,c]=rungAt(o,climb.h);if(b+1.8<footAt(a,c)&&caves.field.at(a,b+1.8,c)>.25)climb.h=was}
  const p=rungAt(o,climb.h),k=min(1,dt*9)
@@ -12235,7 +12243,7 @@ function wayUp(floorY){
 }
 // The ladder within reach of the hands, at any height of it.
 function nearLadder(){
- return ladders.filter(o=>o.height>=1.2).map(o=>{const h=clamp(feetY-groundOf(o),0,ladderTop(o)),p=rungAt(o,h);return [hypot(p[0]-X+hx,p[2]-Z+hz),o,h,abs(p[1]-feetY)]}).filter(q=>q[0]<(q[2]>1&&q[2]>ladderTop(q[1])-1?2.7:1.5)&&q[3]<1.2).sort((a,b)=>a[0]-b[0])[0]
+ return ladders.filter(o=>o.height>=1.2).map(o=>{const h=clamp(feetY-groundOf(o),0,ladderTop(o)),p=rungAt(o,h),d=ladderWay(o),k=h<.8?clamp((X-hx-p[0])*d[0]+(Z-hz-p[2])*d[1],0,o.depth||0):0;return [hypot(p[0]+d[0]*k-X+hx,p[2]+d[1]*k-Z+hz),o,h,abs(p[1]-feetY)]}).filter(q=>q[0]<(q[2]>1&&q[2]>ladderTop(q[1])-1?2.7:1.5)&&q[3]<1.2).sort((a,b)=>a[0]-b[0])[0]
 }
 // Earth before the face that no step can take, and room over it.
 function steepAhead(){
@@ -12246,12 +12254,20 @@ function steepAhead(){
  return [.6,1,1.4,1.8].some(d=>[.8,1.4].every(h=>!VillageTunnel.open(f,landAt,x+u*d,feetY+h,z+w*d)))&&wayUp(feetY)[0]>3
 }
 let ladderAsk=0
+// The edge of a roof within reach of a ladder, for a person who stands at the wall and looks at it.
+function eaveAhead(){
+ const x=X-hx,z=Z-hz
+ if(climb||air||abs(feetY-footAt(x,z))>.4||!solid(X+sin(bearing)*.8,Z+cos(bearing)*.8))return null
+ return VillageRoofs.ladder(roofOver,footAt,(a,b)=>solid(hx+a,hz+b),x,z,bearing)
+}
 function ladderFrame(shown){
+ const jump=shown&&!climb
+ if(leapButton.hidden===jump)leapButton.hidden=!jump
  const now=performance.now()
  if(shown&&now<ladderAsk&&!ladderUI.hidden)return
  if(now<ladderAsk&&ladderUI.hidden&&shown)return
  ladderAsk=now+(shown?160:0)
- const near=shown&&!climb&&!falling&&nearLadder(),state=!shown||falling?'':climb?'hold':near?'near':steepAhead()?'steep':''
+ const near=shown&&!climb&&!falling&&nearLadder(),state=!shown||falling?'':climb?'hold':near?'near':steepAhead()||eaveAhead()?'steep':''
  if(ladderUI.dataset.state===state)return
  ladderUI.dataset.state=state;ladderUI.hidden=!state
  ui('ladderPut').hidden=state!=='steep';ui('ladderClimb').hidden=state!=='near';ui('ladderLeave').hidden=state!=='hold'
@@ -12261,12 +12277,13 @@ const guestHere=()=>branchNow.startsWith('w:')
 ui('ladderPut').onclick=()=>{
  if(!strolling||climb)return
  if(!guestHere())toMyWorld()
- const y=feetY,[,p]=wayUp(y),k=YardForms.kinds.ladder,o=fitLadder({id:newId(),type:'thing',species:'ladder',at:p,height:k.height,width:k.width,depth:k.depth,turn:0},bearing,[...p,y])
+ const y=feetY,eave=eaveAhead(),[,p]=wayUp(y),k=YardForms.kinds.ladder,o=fitLadder({id:newId(),type:'thing',species:'ladder',at:p,height:k.height,width:k.width,depth:k.depth,turn:0},bearing,[...p,y])
+ if(eave){setPlace(o,eave.at);o.height=Math.round(eave.height*100)/100;o.depth=Math.round(eave.depth*100)/100;o.turn=(Math.round(eave.turn*180/Math.PI)%360+360)%360}
  o.parent??='woods';o.life=treeLife(treeNow(),null)
  if(guestHere()){records.set(recordKey(branchNow,o.id),{...o,branch:branchNow});pickRecords()}else keepTree(o,null,false)
  // A step back, and the eyes go up along it: is it long enough?
  const d=ladderWay(o)
- for(let i=0;i<14&&hypot(X-hx-o.at[0],Z-hz-o.at[1])<1.3;i++){if(caves)stepInside(-d[0]*.1,-d[1]*.1);else{X-=d[0]*.1;Z-=d[1]*.1;feetY=walkSurface(X,Z)}}
+ for(let i=0;i<14&&hypot(X-hx-o.at[0],Z-hz-o.at[1])<1.3;i++){if(caves&&!eave)stepInside(-d[0]*.1,-d[1]*.1);else{X-=d[0]*.1;Z-=d[1]*.1;feetY=walkSurface(X,Z)}}
  bearing=o.turn*Math.PI/180;tilt=-.5;levelCamera()
  ladderAsk=0;prev=''
 }
@@ -12285,11 +12302,63 @@ let air=null,stun=0
 const knees={y:0,v:0,nod:0},HOLD=.42,STEEP_WALL=1.15
 // The floor under a place, for feet at the height y. null = earth.
 function floorAt(x,z,y=feetY){
+ const roof=roofOver(x,z)
+ if(roof!==null&&roof<=y+STEP_UP)return roof
  if(!caves||!caves.field.near(x,z))return footAt(x,z)
  return VillageTunnel.footing(caves.field,footAt,x,y,z,.45,60)
 }
+// The houses a person may be on: their tops, made when somebody comes near.
+const STEP_UP=.45,roofShapes=new WeakMap()
+let roofNear={x:NaN,z:NaN,time:0,year:-1,list:[]},offRoof=false
+function roofOver(x,z){
+ const now=performance.now(),year=houseYear()
+ if(!(hypot(x-roofNear.x,z-roofNear.z)<5)||year!==roofNear.year||now-roofNear.time>600||now<roofNear.time){
+  const list=[]
+  for(const h of (year?epochs.get(year)?.details:shells)||[]){
+   if(!h||hypot(h.cx-x,h.cz-z)>h.r+8||!year&&omittedBuildings.has(h.index))continue
+   const mesh=h.mesh??=cottageHitMesh(h)
+   if(!roofShapes.has(mesh))roofShapes.set(mesh,VillageRoofs.build(mesh))
+   list.push(roofShapes.get(mesh))
+  }
+  roofNear={x,z,time:now,year,list}
+ }
+ let best=null
+ for(const o of roofNear.list){const h=VillageRoofs.top(o,x,z);if(h!==null&&(best===null||h>best))best=h}
+ return best!==null&&best>footAt(x,z)+.6?best:null
+}
+const onRoof=()=>feetY>footAt(X-hx,Z-hz)+.6&&abs((roofOver(X-hx,Z-hz)??-99)-feetY)<.3
+// Up to this slope the feet hold on a roof. A wet one is slippery, snow is worse.
+const roofGrip=()=>climate.weather===4||climate.season===3&&climate.weather!==3?.75:climate.weather===3?.85:1.2
+// One step where there is a house. false = there is nothing special here, an ordinary step.
+function stepOnRoof(a,b){
+ const x=X-hx+a,z=Z-hz+b,h=roofOver(x,z),high=feetY>footAt(X-hx,Z-hz)+.6
+ if(h!==null){
+  if(h<=feetY+STEP_UP){
+   X+=a;Z+=b;offRoof=true
+   if(h>feetY){feetY=h;if(air)air.v=min(0,air.v)}
+   return true
+  }
+  // A chimney or a higher part of the roof.
+  return high&&h<feetY+1.6
+ }
+ // Out over the edge: the wall below has a little room around it, which means nothing up here.
+ if(offRoof&&high&&solid(X+a,Z+b)){X+=a;Z+=b;return true}
+ return false
+}
+// Who fell close to the wall is moved half a step away from it.
+function fromWall(dt){
+ if(!solid(X,Z)){offRoof=false;return}
+ for(let d=.1;d<3;d+=.1)for(let i=0;i<16;i++){
+  const a=d*sin(i*Math.PI/8),b=d*cos(i*Math.PI/8)
+  if(solid(X+a,Z+b))continue
+  const k=min(1,dt*3.5/d);X+=a*k*1.02;Z+=b*k*1.02
+  return
+ }
+ offRoof=false
+}
 // How the floor leans there: [rise to the east, rise to the north].
 function leanAt(x,z,y){
+ if(abs((roofOver(x,z)??-99)-y)<.05)return VillageRoofs.lean(roofOver,x,z)
  const d=.3,g=(a,b)=>floorAt(a,b,y+.3)??y+d,here=floorAt(x,z,y)??y
  const side=(p,q)=>{const a=(q-p)/(2*d);return clamp(a,-6,6)}
  const e=side(g(x-d,z),g(x+d,z)),n=side(g(x,z-d),g(x,z+d))
@@ -12311,7 +12380,7 @@ function fallFrame(dt){
  if(air.slide){
   const g=floorAt(x,z)
   if(g===null){air=null;return}
-  const [a,b]=leanAt(x,z,g),t=hypot(a,b),c=1/(1+t*t),way=hypot(...air.u)
+  const [a,b]=leanAt(x,z,g),t=hypot(a,b),c=1/(1+t*t),way=hypot(...air.u),HOLD=.42*(onRoof()?roofGrip()/1.2:1)
   // The wall ends in the air.
   if(feetY-g>.35+way*t*dt*1.6){air={v:-min(8,way*t),u:air.u}}
   else{
@@ -12335,14 +12404,14 @@ function fallFrame(dt){
   if(air.v>0&&y+1.68+EYE_ROOM>feetY+room){y=max(feetY,feetY+room-1.68-EYE_ROOM);air.v=0}
   const g=floorAt(x,z)??feetY
   if(y<=g){
-   y=g
+   y=feetY=g
    if(air.v<=0){
     const [a,b]=leanAt(x,z,g),t=hypot(a,b),v=air.v
-    if(t>STEEP_WALL){
+    if(t>(onRoof()?roofGrip():STEEP_WALL)){
      // What goes into the wall is the blow, the rest goes on along it.
      const c=1/(1+t*t),into=(air.u[0]*-a+v-air.u[1]*b)*c,u=[air.u[0]+into*a,air.u[1]+into*b]
      touchDown(min(9,-into*Math.sqrt(1+t*t)*.85));air={v:0,u,slide:true,time:0,scrape:0,stuck:0}
-    }else{touchDown(-v);air=null}
+    }else{touchDown(-v);air=null;if(performance.now()-leapWish<170)leapUp()}
    }
   }
   feetY=y
@@ -12352,10 +12421,20 @@ function fallFrame(dt){
 let walkWay=[0,0]
 function leapUp(){
  if(swim){swim.v=min(3,swim.v+2.2);prev='';return}
- if(!strolling||air||climb||seat||falling)return
- if(!caves)feetY=walkSurface(X,Z)
- air={v:4.7,u:walkWay.slice()};stepClock=performance.now()
+ if(!strolling||climb||seat)return
+ const now=performance.now()
+ if(air){
+  // A moment after the edge it still counts as from the edge, and off a slide one can push away.
+  // A little too early before the ground: the jump comes at the landing.
+  if(!(air.slide||now-air.edge<180)){leapWish=now;return}
+ }
+ leapWish=0;falling=0
+ air={v:4.7,u:(air?air.u:walkWay).slice()};stepClock=min(stepClock+100,now)
 }
+let leapWish=0
+const leapButton=ui('leap')
+leapButton.onpointerdown=e=>{e.preventDefault();leapUp()}
+leapButton.onclick=e=>{if(!e.detail)leapUp()}
 let padTap=null
 stickPad.addEventListener('pointerdown',e=>{padTap={x:e.clientX,y:e.clientY,time:e.timeStamp,now:performance.now(),id:e.pointerId}},{capture:true})
 stickPad.addEventListener('pointermove',e=>{if(padTap&&hypot(e.clientX-padTap.x,e.clientY-padTap.y)>12)padTap=null},{capture:true})
@@ -12439,6 +12518,7 @@ function stepOnFoot(){
  // Water up to the waist slows the legs.
  const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
  let dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
+ if(!air&&!climb&&onRoof()){const t=hypot(...VillageRoofs.lean(roofOver,X-hx,Z-hz)),q=1/Math.sqrt(1+1.6*t*t);dx*=q;dz*=q}
  if(stun>0){dx*=1-.75*min(1,stun*2);dz*=1-.75*min(1,stun*2)}
  settleDown()
  if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=swim=null;walkWay=[0,0];knees.y=knees.v=0;clearEye();return}
@@ -12452,13 +12532,12 @@ function stepOnFoot(){
  }
  // Nobody walks up a wall of a pit: there is the jump for a low one and the ladder for a high one.
  if(!air&&(dx||dz)&&wallAhead(dx,dz))dx=dz=0
- if(caves)for(let i=0;i<parts;i++)stepInside(dx,dz)
- else for(let i=0;i<parts;i++){
-  for(const [a,b] of [[dx,0],[0,dz]]){
-   if(!a&&!b||solid(X+a,Z+b))continue
-   if(air&&!air.slide&&footAt(X-hx+a,Z-hz+b)>feetY+.35)continue
-   X+=a;Z+=b
-  }
+ for(let i=0;i<parts;i++)for(const [a,b] of [[dx,0],[0,dz]]){
+  if(!a&&!b||stepOnRoof(a,b))continue
+  if(caves){stepInside(a,b);continue}
+  if(solid(X+a,Z+b))continue
+  if(air&&!air.slide&&footAt(X-hx+a,Z-hz+b)>feetY+.35)continue
+  X+=a;Z+=b
  }
  const distance=hypot(X-x,Z-z),moving=distance>.001
  if(air){
@@ -12470,15 +12549,16 @@ function stepOnFoot(){
  if(moving)stride+=distance*(10+9*boost)/speed
  // Over an edge the ground goes away quicker than the feet can follow.
  const ground=floorAt(X-hx,Z-hz)
- if(ground!==null&&feetY-ground>max(.42,distance*STEEP_WALL+.08)){air={v:0,u:walkWay.slice()};fallFrame(dt);standEye(dt,0);return}
+ if(ground!==null&&feetY-ground>max(.42,distance*STEEP_WALL+.08)){air={v:0,u:walkWay.slice(),edge:performance.now()};fallFrame(dt);standEye(dt,0);return}
  // On a wall the feet have no hold: down it goes.
  if(moving&&ground!==null&&ground<feetY-.01){
   const [a,b]=leanAt(X-hx,Z-hz,ground),t=hypot(a,b)
-  if(t>STEEP_WALL&&ground-(floorAt(X-hx-a/t*.8,Z-hz-b/t*.8,ground)??ground)>.7){
+  if(t>(onRoof()?roofGrip():STEEP_WALL)&&ground-(floorAt(X-hx-a/t*.8,Z-hz-b/t*.8,ground)??ground)>.5){
    air={v:max(-6,(ground-feetY)/max(dt,.004)*.5),u:walkWay.slice()};fallFrame(dt);standEye(dt,0);return
   }
  }
  const bob=moving&&!calmMotion.matches?(.032+.052*boost)*sin(stride)*min(1,distance/(dt*speed)):0
+ if(offRoof&&feetY<footAt(X-hx,Z-hz)+.6)fromWall(dt)
  if(ground===null)liftOut()
  else feetY=ground
  standEye(dt,bob)
