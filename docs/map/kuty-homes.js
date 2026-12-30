@@ -29,7 +29,7 @@ globalThis.KutyHomes=(()=>{
   }
   return {len,u,w,pos,quad,tri,bar,box}
  }
- function house(index,p,base,bottom,v,near,light,openings){
+ function house(index,p,base,bottom,v,near,light,openings,finish){
   const stable=index===262,big=index===740,neighbor=index===925,cottage=index===553,barn=index===790,rotate=neighbor||cottage||barn
   // Model from the gable visible behind the thuja row. Keep the editor's
   // survey wall order (road first), even though the gable is wall 3.
@@ -39,7 +39,7 @@ globalThis.KutyHomes=(()=>{
   const skew=(a*dx+b*dz)/(a*dz-b*dx)
   const {len:L,u,w,quad,tri,bar,box}=frame(p[0],p[1],base,v,skew)
   const H=stable?2.84:barn?3.36:cottage?3.58:big?5.05:neighbor?3.86:2.86,S=stable?.34:barn?.24:cottage?.56:big?1.16:neighbor?.52:-.15,D=(a*dz-b*dx)/L
-  const plaster=stable?[.566,.379,.273]:barn?[.705,.683,.625]:cottage?[.625,.608,.584]:big?[.906,.906,.916]:neighbor?[.791,.61,.517]:[.824,.799,.738],roof=stable?[.306,.279,.248]:barn?[.476,.306,.225]:cottage?[.355,.345,.348]:big?[.29,.286,.30]:neighbor?[.709,.439,.348]:[.263,.242,.222]
+  const plaster=finish?.wall||(stable?[.566,.379,.273]:barn?[.705,.683,.625]:cottage?[.625,.608,.584]:big?[.906,.906,.916]:neighbor?[.791,.61,.517]:[.824,.799,.738]),roof=finish?.roof||(stable?[.306,.279,.248]:barn?[.476,.306,.225]:cottage?[.355,.345,.348]:big?[.29,.286,.30]:neighbor?[.709,.439,.348]:[.263,.242,.222])
   const front=light(w,-u)
   // Trace the actual survey polygon, including the stepped garden-side return of No. 585.
   const local=p.map(([x,z])=>[(x-p[0][0])*u+(z-p[0][1])*w,(z-p[0][1])*u-(x-p[0][0])*w])
@@ -117,6 +117,13 @@ globalThis.KutyHomes=(()=>{
    }
    // 00:37–41. The long side of the outbuilding overlooks the yard.
    if(stable){
+    if(finish&&i===0){
+     const n=Math.ceil(len/.36)
+     for(let r=0;r<16;r++)for(let j=0;j<n;j++){
+      const x=(j+.42*(r%2))*len/n
+      plane(x,Math.min(len,x+len/n-.012),S+.15*r,S+.15*r+.138,.021,shade(plaster,l*(.86+.12*cos(j+11*r))),near)
+     }
+    }
     if(i===3){
      // Yard elevation at 00:48. Timber below the eaves, small high openings.
      plane(0,len,2.07,H,.028,shade(felt,l))

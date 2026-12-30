@@ -353,6 +353,323 @@ async function jpeg(image,key){
  image.addEventListener('error',free,{once:true})
  image.src=url
 }
+const survey30={
+ "933": {
+  "wall": "#d3ad95",
+  "roof": "#514344",
+  "base": "#ce8b83"
+ },
+ "767": {
+  "wall": "#d9cec2",
+  "roof": "#66545a",
+  "base": "#948780",
+  "rows": [
+   [
+    [
+     0.5,
+     "garage",
+     2.68,
+     2.28,
+     "#ad655e"
+    ]
+   ]
+  ]
+ },
+ "969": {
+  "wall": "#caab9e",
+  "roof": "#98464a",
+  "base": "#8d7971",
+  "fence": {
+   "kind": "slats",
+   "color": "#ab774c",
+   "post": "#d9ba8a",
+   "height": 1.65
+  }
+ },
+ "308": {
+  "wall": "#af7160",
+  "roof": "#89584e",
+  "base": "#b7a59c",
+  "fence": {
+   "kind": "mesh",
+   "color": "#4c6d78",
+   "post": "#316778",
+   "height": 1.47
+  }
+ },
+ "725": {
+  "wall": "#d7c4b7",
+  "roof": "#594547",
+  "base": "#a79485"
+ },
+ "882": {
+  "wall": "#c2aea4",
+  "roof": "#6e5650",
+  "base": "#89736a",
+  "fence": {
+   "kind": "mesh",
+   "color": "#716861",
+   "post": "#ac9e8f",
+   "height": 1.07
+  }
+ },
+ "797": {
+  "wall": "#f0e9e5",
+  "roof": "#514747",
+  "base": "#82675e",
+  "fence": {
+   "kind": "solid",
+   "color": "#723f46",
+   "post": "#ab7566",
+   "height": 1.58
+  }
+ },
+ "327": {
+  "wall": "#e3e1e4",
+  "roof": "#434251",
+  "base": "#a8a3a2"
+ },
+ "403": {
+  "wall": "#efdf83",
+  "roof": "#ab4358",
+  "base": "#978578"
+ },
+ "387": {
+  "wall": "#eee7df",
+  "roof": "#465360",
+  "base": "#958980",
+  "fence": {
+   "kind": "mesh",
+   "color": "#888987",
+   "post": "#aba9a3",
+   "height": 1.58
+  }
+ },
+ "807": {
+  "wall": "#f0e9e5",
+  "roof": "#80564a",
+  "base": "#9e8b7e"
+ },
+ "296": {
+  "wall": "#c5c0ae",
+  "roof": "#78594a",
+  "base": "#948374"
+ },
+ "423": {
+  "wall": "#ede3db",
+  "roof": "#50484a",
+  "base": "#b89491",
+  "brick": true
+ },
+ "263": {
+  "wall": "#c48167",
+  "roof": "#645149",
+  "base": "#908079",
+  "brick": true,
+  "fence": {
+   "kind": "bars",
+   "color": "#796452",
+   "post": "#756052",
+   "height": 1.25
+  }
+ },
+ "555": {
+  "wall": "#aaa196",
+  "roof": "#534c50",
+  "base": "#857d77",
+  "fence": {
+   "kind": "mesh",
+   "color": "#d0cdbe",
+   "post": "#e1ddd2",
+   "height": 1.45
+  }
+ },
+ "926": {
+  "wall": "#e4ad90",
+  "roof": "#6c5449",
+  "base": "#a49684",
+  "fence": {
+   "kind": "bars",
+   "color": "#846857",
+   "post": "#796351",
+   "height": 1.35
+  }
+ },
+ "585": {
+  "wall": "#e4ded1",
+  "roof": "#70594b",
+  "base": "#928a80"
+ },
+ "384": {
+  "wall": "#e1dcc3",
+  "roof": "#81574a",
+  "base": "#787979",
+  "rows": [
+   [
+    [
+     0.32,
+     "window",
+     1.1,
+     1.5
+    ],
+    [
+     0.65,
+     "door",
+     1,
+     2.15,
+     "#825d4b"
+    ],
+    [
+     0.82,
+     "window",
+     1.15,
+     1.4
+    ]
+   ]
+  ]
+ },
+ "298": {
+  "wall": "#ded8cb",
+  "roof": "#805349",
+  "base": "#908476",
+  "fence": {
+   "kind": "bars",
+   "color": "#524842",
+   "post": "#d8b477",
+   "height": 1.35
+  }
+ },
+ "852": {
+  "wall": "#ede6dc",
+  "roof": "#593f40",
+  "base": "#ac9f93",
+  "floors": 2,
+  "rows": [
+   [
+    [
+     0.2,
+     "window",
+     1.95,
+     1.55
+    ],
+    [
+     0.5,
+     "door",
+     2.1,
+     2.55,
+     "#7a4d39"
+    ],
+    [
+     0.8,
+     "window",
+     1.95,
+     1.55
+    ]
+   ],
+   [
+    [
+     0.2,
+     "window",
+     1.95,
+     1.65
+    ],
+    [
+     0.5,
+     "balcony",
+     1.6,
+     2.3
+    ],
+    [
+     0.8,
+     "window",
+     1.95,
+     1.65
+    ]
+   ]
+  ],
+  "fence": {
+   "kind": "mesh",
+   "color": "#528e87",
+   "post": "#e1dbcc",
+   "height": 1.5
+  }
+ },
+ "584": {
+  "wall": "#f5db8e",
+  "roof": "#893f3a",
+  "base": "#c7a786",
+  "floors": 2,
+  "rows": [
+   [
+    [
+     0.27,
+     "window",
+     1.4,
+     1.6
+    ],
+    [
+     0.74,
+     "window",
+     1.4,
+     1.6
+    ]
+   ],
+   [
+    [
+     0.43,
+     "window",
+     0.95,
+     1.4
+    ],
+    [
+     0.57,
+     "window",
+     0.95,
+     1.4
+    ]
+   ]
+  ],
+  "fence": {
+   "kind": "solid",
+   "color": "#974e46",
+   "post": "#f0d79c",
+   "height": 1.8
+  }
+ },
+ "870": {
+  "wall": "#e3dccc",
+  "roof": "#a5afb6",
+  "base": "#958e81",
+  "fence": {
+   "kind": "solid",
+   "color": "#164643",
+   "post": "#20473f",
+   "height": 2.05
+  }
+ },
+ "659": {
+  "wall": "#e9d4c4",
+  "roof": "#843e4e",
+  "base": "#968578",
+  "fence": {
+   "kind": "slats",
+   "color": "#b59a80",
+   "post": "#967860",
+   "height": 1.25
+  }
+ },
+ "964": {
+  "wall": "#e1dac9",
+  "roof": "#514b4c",
+  "base": "#9c9284"
+ },
+ "365": {
+  "wall": "#c1aea5",
+  "roof": "#67564c",
+  "base": "#897d71"
+ }
+}
+const surveyRGB=s=>s.slice(1).match(/../g).map(h=>parseInt(h,16)/255)
 const BAB=window.BABYLON
 if(!BAB)throw Error('Babylon.js')
 const engine=new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
@@ -3229,7 +3546,34 @@ function detailBlock(items,driveIn=false){
   if(brickView&&(item.gate||item.fence)&&(item.gate||item.fence).every(([x,z])=>x===-1010.1&&z>=687&&z<=711))continue
   if(item.fence&&absentFences.has(item.row))continue
   if(item.gate||item.fence){
-   const [a,b]=item.gate||item.fence
+   let [a,b]=item.gate||item.fence
+
+   const frontages={969:[422.95,426.85,428.16],308:[403.36,404.582],882:[370.94],797:[345.634],387:[235.62],263:[165.213,162.982],555:[156.4,160.13],926:[123.947,126.414,127.824,129.545,131.371],852:[27.7,31,24.5],584:[15.1,10.9,7.6]}
+   const parcel=Object.keys(frontages).find(n=>frontages[n].some(x=>Math.abs(x-a[0])<.009)&&Math.abs(a[1]-({969:-198,308:-193,882:-185,797:-179,387:-160,263:-128,555:-124,926:-101,852:-21,584:-11})[n])<4)
+   if(parcel){
+    const {kind,color,post,height:h}=survey30[parcel].fence,c=surveyRGB(color),p=surveyRGB(post)
+    if(parcel==='852'&&item.gate){
+     const dx=b[0]-a[0],dz=b[1]-a[1]
+     b=[a[0]+dx*.21-dz*.86,a[1]+dz*.21+dx*.86]
+    }
+    const L=Math.hypot(b[0]-a[0],b[1]-a[1]),y=level(a),dh=level(b)-y
+    const rail=(lo,hi,col=c)=>panel(a,b,y+lo,y+hi,col,1,dh)
+    if(kind==='solid')rail(.07,h)
+    if(kind==='mesh')for(let j=.22;j<h;j+=.14)rail(j,j+.009)
+    for(const k of [.13,h-.09])rail(k,k+.044)
+    const count=Math.ceil(L/(kind==='slats'?.125:.16))
+    for(let j=0;j<count;j++){
+     const t=(j+.5)/count,m=y+dh*t,w=(kind==='mesh'?.005:kind==='slats'?.047:.017)/L
+     panel(lerp(a,b,t-w),lerp(a,b,t+w),m+.075,m+h,c,j%2?.93:.83)
+    }
+    const posts=item.gate?1:Math.ceil(L/2.7)
+    for(let j=0;j<=posts;j++){
+     const t=j/posts,m=y+dh*t,r=kind==='mesh'?.046:.095,u=lerp(a,b,t)
+     box(u,r,m-.18,m+h+.055,p)
+     box(u,r+.021,m+h+.055,m+h+.11,p)
+    }
+    continue
+   }
    if([-88.007,-85.982].includes(a[0])&&a[1]<-63&&a[1]>-67)continue // Shop frontage built with the facade
    if(!item.gate&&(a[0]===464.289&&a[1]===-203.086||a[0]===460.058&&a[1]===-202.896))continue
    // 38543 34.5–44s. Transparent roadside fencing opposite the burgundy gate.
@@ -5775,13 +6119,14 @@ function buildVillage(only=-1,source=false){
   const form=village.forms?.[index]
   const center=mix(p[0],p[2]),[x,z]=center,q=hash(floor(x),floor(z))
   const edit=source?null:houseEdit(index)
+  const fix=!edit&&survey30[index+1]
   if(edit)edits.set(index,edit)
   const utility=shed(p,type)&&!edit?.floors&&!village.localFloors?.[index]
-  const levels=(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
+  const levels=fix?.floors||(brickView&&index===155?2:0)||edit?.floors||village.localFloors?.[index]||village.levels?.[index]||(type===3?5:type===1?2:type===2?3:1)
   const base=joined?ground([-1030.8,160.35]):index===658?ground([-68.15,-32.46])+.08:
-   index===510&&!edit?max(ground(center)+.52,ground([433.9,-143.77])+.34):ground(center),top=base+(index===482&&!edit?.floors?2.82:index===969&&!edit?.floors?2.61:index===510&&!edit?.floors?3.94:index===570&&!edit?.floors?2.6:index===968&&!edit?.floors?4.49:index===307&&!edit?.floors?3.96:index===654&&!edit?.floors?5.48:index===796&&!edit?.floors?6.08:index===326&&!edit?.floors?5.44:index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
-  const walls=edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
-  const roof=(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
+   index===510&&!edit?max(ground(center)+.52,ground([433.9,-143.77])+.34):ground(center),top=base+(fix?.floors?fix.floors*3.05+.45:index===482&&!edit?.floors?2.82:index===969&&!edit?.floors?2.61:index===510&&!edit?.floors?3.94:index===570&&!edit?.floors?2.6:index===968&&!edit?.floors?4.49:index===307&&!edit?.floors?3.96:index===654&&!edit?.floors?5.48:index===796&&!edit?.floors?6.08:index===326&&!edit?.floors?5.44:index===639&&!edit?.floors?3.01:index===961&&!edit?.floors?2.67:index===383&&!edit?.floors?4.48:index===184&&!edit?.floors?5.18:index===658&&!edit?.floors?4.42:index===892&&!edit?.floors?4.85:index===400&&!edit?.floors?3.02:utility?2.55:type===2?7.4:levels*3.05+.45)
+  const walls=fix?surveyRGB(fix.wall):edit?edit.wall.map(v=>v/255):schoolWalls[index]?schoolWalls[index].map(v=>v/255):kutySurvey[index]?.[1]?kutySurvey[index][1].map(v=>v/255):index===766?[.86,.784,.741]:index===482?[.757,.725,.651]:index===383?[.955,.953,.94]:index===425?[.932,.923,.884]:index===184?[.85,.817,.745]:index===175?[.591,.723,.505]:index===522?[.89,.88,.837]:index===860?[.815,.818,.782]:index===328?[.84,.818,.744]:index===634?[.87,.88,.825]:index===583?[.955,.801,.448]:index===869?[.918,.883,.728]:index===658?[.91,.787,.687]:index===892?[.72,.72,.66]:index===932?[.56,.36,.29]:utility?[.52+q*.18,.43+q*.19,.33+q*.21]:type===2?[.98,.9,.76]:type===1?[.84,.77,.59]:[.79,.754,.672]
+  const roof=fix?surveyRGB(fix.roof):(source?(schoolRoofs[index]||village.roofRGB[index]):rgbAt(index)).map(v=>v/255)
   const width=hypot(p[0][0]-p[1][0],p[0][1]-p[1][1]),len=hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])
   const outline=form?form[1].slice(0,form[0]):p
   captureHouse();previousHouse={start:v.length,nearStart:closeFaces.length,joined,cx:x,cz:z,index,base,customPlan:!!edit?.plan}
@@ -5793,14 +6138,14 @@ function buildVillage(only=-1,source=false){
   }
   if((index===740||index===584||index===925||index===553||index===790||index===262)&&!edit&&window.KutyHomes){
    previousHouse.customPlan=true
-   KutyHomes.house(index,outline,base,bottom,v,closeFaces,wallLight,only>=0?openings:null)
+   KutyHomes.house(index,outline,base,bottom,v,closeFaces,wallLight,only>=0?openings:null,fix?{wall:walls,roof}:null)
    continue
   }
   if(index===963&&!edit){
    // Roadside shop beside the 1848 cross. Local metres, u right and d towards road.
    const at=(u,d=0)=>[-91.6+.438*u+.899*d,-53.65+.899*u-.438*d]
    const y=ground(at(1,.4))+.22
-   const plaster=[.845,.818,.766],white=[.94,.938,.918],cement=[.51,.49,.455],dark=[.214,.204,.19]
+   const plaster=walls,white=[.94,.938,.918],cement=[.51,.49,.455],dark=[.214,.204,.19]
    const box=(u,d,w,r,b,h,c)=>solid(at(u-w/2,d),at(u+w/2,d),r/2,y+b,y+h,c)
    box(0,-5.15,13.7,10.3,bottom-y,.08,cement)
    box(0,-5.15,13.7,10.3,.08,3.05,plaster)
@@ -5813,7 +6158,7 @@ function buildVillage(only=-1,source=false){
      const a=-7.27+i*14.54/192,b=a+14.54/192
      const shade=(i%2?.95:1.06)*(.91+.12*hash(floor(i/12),7))
      for(const [u,r] of [[a,0],[b,0],[a,1],[a,1],[b,0],[b,1]])
-      point(at(u,r?edge:-5.15),y+(r?2.96:5.99)+(u===a?i%2:1-i%2)*.018,[.42,.421,.425],shade)
+      point(at(u,r?edge:-5.15),y+(r?2.96:5.99)+(u===a?i%2:1-i%2)*.018,roof,shade)
     }
     box(0,edge,14.56,.13,2.85,2.98,dark)
     box(end*6.68,.105,.09,.1,-.22,2.93,dark)
@@ -5942,6 +6287,64 @@ function buildVillage(only=-1,source=false){
    const at=(t,d)=>{
     if(!form)return mix(center,mix(a,b,t),1.02)
     const u=mix(a,b,t);return [u[0]+d*ox,u[1]+d*oz]
+   }
+
+   if(fix){
+    const pt=(t,d)=>[a[0]+(b[0]-a[0])*t+ox*d,a[1]+(b[1]-a[1])*t+oz*d]
+    const paint=(t,w,d,y,h,c)=>face(pt(t-w/distance/2,d),pt(t+w/distance/2,d),base+y,base+y+h,c,l)
+    if(i===3&&[658,869].includes(index)){
+     const f=fix.fence,c=surveyRGB(f.color),p=surveyRGB(f.post),n=Math.ceil(distance/.14),d=index===658?3:1.55
+     for(let j=0;j<n;j++){
+      if(index===658&&Math.abs(j/n-.5)<.13)continue
+      const u=pt(j/n,d),v=pt((j+(index===869?1.01:index===658?.72:.2))/n,d),y=ground(u)
+      face(u,v,y-.07,y+f.height,c,j%2?.95:.87)
+      if(j%16===0)post(u,.08,y-.3,y+f.height+.1,p)
+      if(index!==869)for(const h of [.21,f.height-.18])face(u,pt((j+1)/n,d),y+h,y+h+.055,c,l)
+     }
+    }
+    if(index===297&&i===0){
+     for(let j=0;j<54;j++){
+      const t=(j+.5)/54
+      paint(t,distance/55,.038,top-base-.11,.09+2.06*(1-Math.abs(2*t-1)),[.35,.255,.21].map(v=>v*(j%2?.94:1)))
+     }
+     paint(.53,1.01,.12,.27,2.05,[.29,.20,.17])
+     for(let j=-4;j<=4;j++)paint(.53+j*.1/distance,.013,.126,.3,2,[.17,.12,.11])
+    }
+    if(index===422)for(let y=.48;y<top-base-.09;y+=.135)paint(.5,distance,.011,y,.009,[.71,.65,.61])
+    if(fix.rows&&i===({767:3,384:1,852:0,584:2})[index+1]){
+     smallFace=false
+     face(a,b,bottom,top,walls,l)
+     face(pt(0,.016),pt(1,.016),bottom,base+.43,surveyRGB(fix.base),l)
+     const white=[.95,.93,.88],glass=[.19,.235,.255]
+     fix.rows.forEach((row,k)=>row.forEach(([t,kind,w,h,color])=>{
+      const garage=kind==='garage',y=k*3.05+(kind==="window"?1.06:garage?.02:.26)+(index===383?.91:0)
+      if(index===583)paint(t,w+.38,.028,y-.14,h+.34,[.73,.48,.22])
+      paint(t,w+.2,.033,y-.06,h+.15,[.32,.29,.27])
+      paint(t,w+.11,.046,y,h+.07,white)
+      paint(t,w,.058,y,h,color?surveyRGB(color):glass)
+      if(color){
+       if(index===851){
+        for(const u of [-.46,.46])paint(t+u/distance,.77,.062,y+.86,1.47,glass)
+        solid(pt(t-1.64/distance,.57),pt(t+1.64/distance,.57),.57,base+.01,base+.25,[.64,.6,.56])
+       }
+       for(let x=-w/2+.1;x<w/2;x+=.1)paint(t+x/distance,.012,.067,y,index===851?.81:h,[.31,.2,.18])
+       paint(t,.045,.072,y,h,[.21,.15,.14])
+       paint(t+.1/distance,.18,.083,y+1,.045,white)
+      }else{
+       for(const u of w>1.5?[-.165,.165]:[0])paint(t+w*u/distance,.044,.077,y,h,white)
+       paint(t,w,.076,y+.72*h,.042,white)
+       solid(pt(t-(w+.2)/distance/2,.11),pt(t+(w+.2)/distance/2,.11),.105,base+y-.08,base+y,white)
+      }
+      if(kind==='balcony'){
+       const u=(s,d)=>pt(t+s/distance,d),z=base+y
+       solid(u(-1.72,.59),u(1.72,.59),.62,z-.17,z,white)
+       for(let j=-10;j<=10;j++)post(u(j*.166,1.16),.024,z,z+.94,glass)
+       solid(u(-1.7,1.16),u(1.7,1.16),.043,z+.92,z+1,glass)
+       for(const x of [-1.66,1.66])solid(u(x,.02),u(x,1.16),.04,z+.92,z+1,glass)
+      }
+     }))
+     continue
+    }
    }
    // Open motor bay. The high edge faces the drive, the gutter runs along the house.
    if(index===511&&!edit){
@@ -6514,14 +6917,14 @@ function buildVillage(only=-1,source=false){
    }
    if(index===932&&!edit?.door){
     const patch=(t,w,d,y,z,c)=>face(at(t-w/distance,d),at(t+w/distance,d),base+y,base+z,c,l)
-    if(i!==0||edit)patch(.5,distance/2,.04,bottom-base,2.77,[.68,.42,.39])
+    if(i!==0||edit)patch(.5,distance/2,.04,bottom-base,2.77,surveyRGB(survey30[933].base))
     solid(at(-.013,.142),at(1.013,.142),i===0?.282:.164,base+2.67,base+2.9,[.477,.462,.418])
     if(i===1)post(at(.075,.193),.055,base-.32,top,[.28,.256,.222])
     for(let r=0;r<23;r++){
      const count=floor(distance/.39)
      for(let j=0;j<count;j++){
       const t=(j+.5+.42*(r%2))/count,q=hash(j+31*i,r)
-      patch(t,min(.177,distance*(1-t)),.055,2.91+r*.156,3.049+r*.156,[.43+.27*q,.28+.23*q,.22+.23*q])
+      patch(t,min(.177,distance*(1-t)),.055,2.91+r*.156,3.049+r*.156,walls.map(c=>c*(.8+.25*q)))
      }
     }
     if(i===0){
