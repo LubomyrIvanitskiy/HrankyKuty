@@ -1925,7 +1925,11 @@ function nearby(x,z){
  const step=extra||a>=8&&a<=10&&b>=6&&b<=8?1:2,w=900/step
  pending.add(id)
  jobs.push(decode(a+'-'+b+(extra?'-full':''),w,w).then(data=>{
- grid.set(id,{data,w,step});clearGroves();clearMesh()
+ grid.set(id,{data,w,step});clearGroves()
+ // The village has a relief of its own. Only what lies at its rim also rests on this one.
+ const square=[(a-8)*mx/4,(5-b)*mz/4]
+ if(meshJob)lateRelief.push(square)
+ else if(outskirts(square))renewMesh()
  for(const [key,tile] of tiles){
  if(tile.x+tile.size<(a-8)*mx/4-1500||tile.z+tile.size<(5-b)*mz/4-1500||tile.x>(a-7)*mx/4+1500||tile.z>(6-b)*mz/4+1500)continue
  freeBuffer(tile.b);tiles.delete(key)
@@ -4642,6 +4646,15 @@ let village=null,localMesh=null,loadingVillage=false
 const buildings=new Set()
 const cell=(x,z)=>floor((x-hx)/4)+4096*floor((z-hz)/4)
 function clearMesh(){
+ meshJob=null;meshAgain=false;lateHouses.clear();lateRelief.length=0
+ freeMesh()
+}
+// Whether a part of the village stands in this square of the regional relief and rests on it, beyond its own.
+function outskirts([x,z]){
+ const out=o=>min(2048-abs(o.x),o.z+1776,3600-o.z)<400&&hx+o.x>x-60&&hx+o.x<x+mx/4+60&&hz+o.z>z-60&&hz+o.z<z+mz/4+60
+ return !!localMesh&&(localMesh.homes.some(out)||localMesh.groups.some(out))
+}
+function freeMesh(){
  shadowRevision++
  for(const t of nearbyDetail.values())freeBuffer(t.b)
  nearbyDetail.clear()
@@ -4788,7 +4801,36 @@ stoneImage.onload=()=>{
 }
 stoneImage.src='wayside.webp'
 
+// The whole village is a second of work on a phone. It is made in steps, so that the picture goes on meanwhile:
+// the old mesh stays on the map until the new one is ready. yield = a good place to stop for a frame.
+let meshJob=null,meshAgain=false,meshMade=false
+const lateHouses=new Set(),lateRelief=[]
 function buildVillage(only=-1,source=false){
+ const steps=villageSteps(only,source)
+ for(;;){const q=steps.next();if(q.done)return q.value}
+}
+// About as long as the rest of the frame takes: a slow phone with long frames would wait for ever otherwise.
+let meshSpent=0
+function meshFrame(frame,moving){
+ if(!meshJob){meshSpent=0;return}
+ const start=performance.now(),end=start+clamp((frame-meshSpent)*(moving?.5:1),8,moving?24:70)
+ try{
+  while((meshSpent=performance.now()-start)+start<end)if(meshJob.next().done){
+   meshJob=null;meshMade=true
+   const ids=[...lateHouses];lateHouses.clear()
+   if(meshAgain||lateRelief.splice(0).some(outskirts)||ids.length&&!swapHouses(ids))renewMesh()
+   return
+  }
+ }catch(e){meshJob=null;throw e}
+}
+// Something behind the village has changed, but nobody waits for it: it is made anew in the background.
+function renewMesh(){
+ if(meshJob){meshAgain=true;return}
+ meshAgain=false
+ if(localMesh)meshJob=villageSteps(-1,false)
+}
+function* villageSteps(only=-1,source=false){
+ const shapes=[]
  const openings=[]
  // Keep the render buffers intact. Only the editor needs the ranges of
  // custom-built details that do not use the standard opening generator.
@@ -4832,6 +4874,7 @@ function buildVillage(only=-1,source=false){
  let flags,roadCount,barStart=0,barEnd=0
  if(only<0){
  // Haiova meadow, 38539 16–20s. Approximate placement relative to the road.
+ yield;
  {
   const at=(x,z)=>[505+x,-222+z],y=ground(at(0,0))
   const yellow=[.94,.75,.18],red=[.77,.26,.16],steel=[.72,.74,.74],blue=[.15,.31,.44]
@@ -4860,6 +4903,7 @@ function buildVillage(only=-1,source=false){
   solid(at(-3.75,3.23),at(-2.96,3.23),.04,b+.05,b+.61,yellow)
  }
  // Hall yard, approximate location from the 2025 community report.
+ yield;
  {
   const at=(x,z)=>[-85+x,-12+z],y=ground(at(0,0)),red=[.72,.22,.125],blue=[.135,.37,.61],sun=[.95,.71,.19]
   for(const i of [-1,1]){
@@ -4873,6 +4917,7 @@ function buildVillage(only=-1,source=false){
   for(let i of [0,1,2,0,2,3])point(at(i<2?.43:2.62,i===1||i===2?.38:-.38),y+(i<2?1.2:.21),[.69,.71,.72])
  }
  // Approximate roadside shell seen on the right at 01:14.
+ yield;
  {
   const loc=(u,d)=>[-169+.28*u+.96*d,-675.9+.96*u-.28*d]
   const b=ground(loc(0,1.7)),wood=[.24,.192,.146],lime=[.808,.788,.72],voidCol=[.098,.094,.087]
@@ -4912,6 +4957,7 @@ function buildVillage(only=-1,source=false){
   post(pole,.095,y-.2,y+6.48,[.345,.314,.266])
  }
  // Open apron, facing wire fence and garage access.
+ yield;
  {
   function apron(map,n,m,col){
    for(let i=0;i<n;i++)for(let j=0;j<m;j++){
@@ -4941,6 +4987,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  // Reverse drive 00:24 and 00:28. Measured by eye relative to the road.
+ yield;
  {
   const dark=[.175,.171,.19],cap=[.32,.326,.335]
   for(const east of [true,false]){
@@ -4963,6 +5010,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  // Corner yard seen from the climb at 02:07.
+ yield;
  {
   const loc=t=>[68+.447*t,-46+.895*t]
   const ink=[.105,.108,.102],clinker=[.815,.669,.37]
@@ -4991,6 +5039,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  // Memorial opposite the People's House. The mound and staircase are estimated from the street view.
+ yield;
  {
   const loc=hallPoint,base=moundY(0,0),stone=[.77,.75,.685],metal=[.24,.21,.145]
   const lawn=(r,i)=>{
@@ -4999,6 +5048,7 @@ function buildVillage(only=-1,source=false){
   }
   for(let n=0;n<30;n++)for(let i=0;i<96;i++){
    const r=n/4
+   if(!i)yield
    lawn(r,i);lawn(r+.25,i);lawn(r+.25,i+1)
    lawn(r,i);lawn(r+.25,i+1);lawn(r,i+1)
   }
@@ -5034,6 +5084,7 @@ function buildVillage(only=-1,source=false){
  }
  // Flags in the 2026 view only. Keep them separate from the 2010 video reference.
  const flagStart=v.length
+ yield;
  for(const sign of [-1,1]){
   const u=sign*1.69,foot=hallPoint(u,0),bottom=moundY(u,0)
   post(foot,.15,bottom-.27,bottom+.12,[.56,.56,.53])
@@ -5050,6 +5101,7 @@ function buildVillage(only=-1,source=false){
  }
  flags=v.splice(flagStart)
  // Roadside details on Danyla Halytskoho, based on the parcel frontage.
+ yield;
  {
   const poles=[[-900.6,713],[-900.6,680],[-900.6,647],[-884,629]]
   for(let i=0;i<poles.length;i++){
@@ -5085,6 +5137,7 @@ function buildVillage(only=-1,source=false){
  // Pitch and end markings are aligned to the mapped long side.
  const field=(u,w)=>[-338.15+.9739*u+.2273*w,-678.2-.2273*u+.9739*w]
  const enamel=[.79,.801,.75]
+ yield;
  for(const end of [-1,1]){
   const p=field(end*51.5,0),h=ground(p)+2.44
   const a=field(end*51.5,-3.66),b=field(end*51.5,3.66)
@@ -5111,6 +5164,7 @@ function buildVillage(only=-1,source=false){
    point(p[i*2],e,cream);point(p[i*2+1],e,cream);point(i?b:a,e+.67,cream)
   }
  }
+ yield;
  if(streets){
   // Haiova, Частина 1, 00:22, 29, 41, 48, 57. Two crossarms per pole.
   const poles=window.KutyHomes?.haiovaPoles||[]
@@ -5180,6 +5234,7 @@ function buildVillage(only=-1,source=false){
    }
   }
  }
+ yield;
  for(const obj of custom.items){
   if(obj.kind==='garage'){garage(corners(obj),obj.color.map(k=>k/255));continue}
   const {x,z}=obj,h=ground([x,z]),s=obj.size
@@ -5205,16 +5260,20 @@ function buildVillage(only=-1,source=false){
    prior=row
   }
  }
+ yield;
  for(const [kind,line] of village.lanes||[]){
   if(kind==='pair'){worn(line,.38,-.74);worn(line,.38,.74)}
   else worn(line,kind==='ditch'?1.34:.48,0,kind==='ditch')
  }
+ yield;
  for(const [id,kind,line] of village.yardLinks||[])if(id!==963)worn(line,id<0?.85:.37,0)
  sledStart=v.length
  // Lay the carriageway on the original valley profile. Excavation belongs to the shoulders only.
  const roadBed=([x,z])=>height(hx+x,hz+z,true)+.137
  function vRoad(p,col,l){v.push(p[0],p[2],p[1],col[0]*l,col[1]*l,col[2]*l,col[0]>col[2]+.065?.54:.5)}
+ yield;
  for(const [ri,[width,path]] of village.roads.entries()){
+  yield
   if(width<0&&countryside?.[3])continue
   const [surf,,bridge]=streets?.roads[ri]||[]
   const dirt=['dirt','unpaved','compacted'].includes(surf)||(!surf&&width<=3)
@@ -5301,6 +5360,7 @@ function buildVillage(only=-1,source=false){
    }
   }
  }
+ yield;
  if(countryside&&valley){
   const wet=(p,h)=>v.push(p[0],elevation(h),p[1],.09,.29,.31,3)
   // Terrain-derived tributary and estimated second crossing. Keep the surveyed bridge on road 114.
@@ -5342,6 +5402,7 @@ function buildVillage(only=-1,source=false){
    }
   }
   for(let i=0;i<mochylo.length;i++){
+   if(!(i%20))yield
    const a=mochylo[i],b=mochylo[(i+1)%mochylo.length]
    for(const p of [[259,364],a,b])wet([259+(p[0]-259)*1.075,364+(p[1]-364)*1.075],mochyloLevel)
    for(let j=0;j<25;j++){
@@ -5351,6 +5412,7 @@ function buildVillage(only=-1,source=false){
    }
   }
   for(const [poly,idx,h] of countryside[1]){
+   yield
    const lakeStart=v.length
    for(const j of idx)wet(poly[j],h)
    if(poly.some(([x,z])=>x< -550&&z>1430)){barStart=lakeStart;barEnd=v.length}
@@ -5370,6 +5432,7 @@ function buildVillage(only=-1,source=false){
   const half=stream===countryside[2]?2.45:1.16
   let last
   for(let j=0;j<stream.length;j++){
+   if(!(j%20))yield
    const [x,z,h]=stream[j],a=stream[max(0,j-1)],b=stream[min(j+1,stream.length-1)]
    const dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)||1
    const breadth=half*(.94+.11*noise(x*.12,z*.12))
@@ -5403,6 +5466,7 @@ function buildVillage(only=-1,source=false){
  roadCount=v.length/7
  sledSurface=makeSledSurface(v,sledStart,deckStart)
  // Haiova meadow. Cabinet proportions from the photograph, former fence from recollection.
+ yield;
  {
   const at=grpPoint,base=ground(at(0,0))
   const unit=(a,b,z,r,lo,hi,c)=>solid(at(a,z),at(b,z),r,base+lo,base+hi,c)
@@ -5434,6 +5498,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  // Roadside crucifix. The location and proportions are estimates from the marked overhead view and two street photographs.
+ yield;
  {
   const {x,z}=wayside,base=ground([x,z])
   const at=(u,w=0)=>[x+.556*u+.831*w,z+.831*u-.556*w]
@@ -5747,7 +5812,6 @@ function buildVillage(only=-1,source=false){
   }
 
  }
- shells.length=0
  }
  // A roof can span two survey footprints. Keep both in one visibility unit.
  const edits=new Map(),units=new Map(),houseStart=v.length,detailStart=closeFaces.length
@@ -5756,16 +5820,17 @@ function buildVillage(only=-1,source=false){
   if(!previousHouse)return
   const {start,cx,cz,index,customPlan}=previousHouse
   if(!customPlan)PlanBridge.trimRoof(index,v,closeFaces,start)
-  shells[index]=houseShell(index,cx,cz,v,start)
+  shapes[index]=houseShell(index,cx,cz,v,start)
   const {nearStart,joined}=previousHouse
   const id=joined?48:index
   if(!units.has(id))units.set(id,{id,x:cx,z:cz,r:0,parts:[],order:blockId(cx,cz)})
   const unit=units.get(id)
-  unit.r=max(unit.r,hypot(unit.x-cx,unit.z-cz)+shells[index].r)
+  unit.r=max(unit.r,hypot(unit.x-cx,unit.z-cz)+shapes[index].r)
   unit.parts.push({start,end:v.length,nearStart,nearEnd:closeFaces.length})
  }
  for(const [index,[p,type]] of village.houses.entries()){if(omittedBuildings.has(index))continue;
   if(only>=0&&only!==index)continue
+  if(only<0)yield
   const joined=index===48||index===220
   const continuousRoof=joined&&[48,220].every(id=>{
    const e=source?null:houseEdit(id)
@@ -7116,15 +7181,24 @@ function buildVillage(only=-1,source=false){
  }
  // Keep the lake at its physical depth. The road polygon offset pulls
  // oblique water triangles through the boat at low camera angles.
+ yield
  packScenery(v,0,barStart)
  packScenery(v,barEnd,roadCount*7)
  packScenery(v,barStart,barEnd,true)
+ yield
  packScenery(v,roadCount*7,houseStart)
+ yield
  packHomes(v,false)
+ yield
  packScenery(closeFaces,0,detailStart)
+ yield
  packScenery(closeFaces,detailEnd,closeFaces.length)
+ yield
  packHomes(closeFaces,true)
+ yield
  flat.set(flags,cursor)
+ freeMesh()
+ shells.length=0;shapes.forEach((o,i)=>{shells[i]=o})
  prev=''
  localMesh={sledSurface,wires:buf(wires),wireCount:wires.length/7,relief:buf(reliefVerts),reliefCount:reliefVerts.length/7,b:buf(flat),n:flat.length/7,roads:flat.slice(0,roadCount*7),cut:0,flagStart:cursor/7,flagCount:flags.length/7,roadCount,groups,homes,edits,baseEnd};clearGroves()
 }
@@ -7225,8 +7299,13 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
 function drawVillage(showFlags,exclude){
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
- if(!localMesh&&landPending)return
- if(!localMesh)buildVillage()
+ // The shores rest on the beds of the lakes.
+ if(!localMesh&&(landPending||!lakeBeds&&lakesHere()))return
+ if(!localMesh){
+  // The first time it comes in steps. After a change on the map the person waits for the result, so at once.
+  if(!meshMade){meshJob||=villageSteps(-1,false);return}
+  buildVillage()
+ }
  bind(localMesh.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
  engine.setZOffset(-2);engine.setZOffsetUnits(-3)
  const radius=shortRange()?840:1450
@@ -11216,6 +11295,7 @@ function loop(now){
  checkDelve()
  if(!delving()&&!strolling&&!locked&&browse&&!walk&&!waiting&&Y<surface(X,Z)+2.2){Y=surface(X,Z)+2.2;prev=''}
 
+ meshFrame(delta*1000,now-lastMotion<240)
  syncSoil();syncCaves()
  const ground=surface(X,Z)
  below=!!caves&&(strolling?Y<ground+(swim?-.1:.5):delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
@@ -13473,10 +13553,17 @@ const BROAD=200,broad=()=>max(brushSize.width,brushSize.length)
 let brushTool='dig',skinKind='earth'
 // Nobody measured the lakes, so their beds are a guess: they get deeper from the shore, to about three metres.
 // Mochylo has no bottom, as people say: a funnel where the light ends first. The beds belong to the lakes of today.
+const bedsMade=[],lakesHere=()=>eraTime===today&&!scan3.enabled&&!!countryside&&!!valley
 function syncBeds(){
- const on=eraTime===today&&!scan3.enabled&&!!countryside&&!!valley
+ const on=lakesHere()
  if(on===!!beds.length)return
- if(on)lakeBeds||=[...countryside[1].map(([ring])=>VillageWater.bed(ring,.45,2.7)),VillageWater.bed(mochylo,3.2,27)]
+ if(on&&!lakeBeds){
+  // One lake in a frame.
+  const n=bedsMade.length,ring=countryside[1][n]?.[0]
+  bedsMade.push(ring?VillageWater.bed(ring,.45,2.7):VillageWater.bed(mochylo,3.2,27))
+  if(ring)return
+  lakeBeds=bedsMade
+ }
  beds=on?lakeBeds:[]
  for(const o of lakeBeds){
   const [x0,z0,x1,z1]=VillageSoil.box(o)
@@ -16118,6 +16205,7 @@ window.onkeydown=e=>{
 
 // Published models are an overlay. Local drafts take precedence and never alter source data.
 let publicationTimer,refreshHistory=false
+const freshModels=new Set()
 import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
  const plan=plans.get(id)
  const dated=/^past-(\d{4})-dev([1-9]\d{0,6})$/.exec(id)
@@ -16132,7 +16220,7 @@ import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
   choosePeriod(allSteps.includes(next)?next:major.at(-1),true)
   return
  }
- mirroredDrafts.delete(id)
+ freshModels.add(+id);mirroredDrafts.delete(id)
  const local=custom.houses[id]
  if(original&&local?.plan&&JSON.stringify(local.plan)===JSON.stringify(original))mirroredDrafts.set(id,local)
  if(plan)approvedModels[id]=PlanBridge.legacy(plan)
@@ -16148,7 +16236,11 @@ import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
    for(const o of epochs.values()){freeBuffer(o.b);g.deleteTexture(o.tex)}
    epochs.clear();epoch=null;refreshHistory=false
   }
-  clearMesh();relight();atlas=null;nextMap=0;prev=''
+  const ids=[...freshModels].filter(i=>village?.houses[i]);freshModels.clear()
+  if(!village){}
+  else if(meshJob)for(const i of ids)lateHouses.add(i)
+  else if(localMesh&&!swapHouses(ids))renewMesh()
+  atlas=null;nextMap=0;prev=''
  },120)
 })).catch(()=>console.warn('Немає зв’язку з чергою 3D-моделей.'))
 engine.setViewport(screenPort,view.width,view.height)
