@@ -10140,7 +10140,7 @@ async function startBike(x,z,heading){
  cabinLoad=true
  try{
   houseTip('Викочуємо ровер…',true)
-  bikeModule??=await import('./bike.js?v=6')
+  bikeModule??=await import('./bike.js?v=7')
   bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
@@ -10180,7 +10180,7 @@ function bikeStep(w,dt,input){
  }
  const why={slow:'Надто повільно, впав',slide:'Занадто нахилився',over:'Через кермо!',hit:'Влетів!',land:'Приземлився…'}
  const label=c.fall?why[c.fall.why]:!c.chain?c.mode==='stand'?'Накинь ланцюг: тапай '+(5-c.fixing):'Ланцюг злетів! Спинись переднім':performance.now()<w.until?w.message:c.blocked?'Перешкода':
-  c.dive>.12?'Відпусти переднє!':c.wobble&&c.hands?'Тримай рівновагу!':c.near?'Не лягай так!':!c.hands?'Без рук!':c.mode==='walk'?'Ведеш ровер':c.air>.12?'Летиш!':c.breath<.25?'Захекався':w.scene?w.scene.year+' р.':'Ровер «Україна»'
+  c.dab?c.dab.good?'Вперся ногою!':'Нога не втримала!':c.dive>.12?'Відпусти переднє!':c.wobble&&c.hands?'Тримай рівновагу!':c.near?'Не лягай так!':!c.hands?'Без рук!':c.mode==='walk'?'Ведеш ровер':c.air>.12?'Летиш!':c.breath<.25?'Захекався':w.scene?w.scene.year+' р.':'Ровер «Україна»'
  const push=c.fall?'Вставай':!c.chain?'Ланцюг':'Крути'
  if(w.push!==push){ui('gasCar').textContent=push;w.push=push}
  const breath=Math.round(c.breath*20)*5
@@ -18688,7 +18688,7 @@ function farmFrame(now,locked,ground){
 }
 // Winter evenings of the same years: carolers with a star, see carolers.js.
 const carolers=sand?null:globalThis.Carolers?.mount({
- engine,BAB,g,compact:compactGPU,version:'4.7.2',stops:[[-58,-30],[162,123],[-58,-30]],
+ engine,BAB,g,compact:compactGPU,version:'4.8.0',stops:[[-58,-30],[162,123],[-58,-30]],
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true)||nearFence(x,z))({walls:footWalls()})}:null,
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
  project:(x,y,z)=>{
