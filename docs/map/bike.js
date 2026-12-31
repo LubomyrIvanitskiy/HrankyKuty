@@ -71,7 +71,7 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   let speed=v+(force-fall)*h
   speed-=Math.sign(speed)*min(abs(speed),drag*h)
   // Where the legs are not enough the wheel still creeps up.
-  c.walking=back||gas&&speed<push&&(force-fall-drag<.12||c.walking)
+  c.walking=back||gas&&v<push+.01&&force-fall-drag<(c.walking?.3:.12)
   if(back)speed=max(-.7,min(0,v)-1.5*h)
   else if(c.walking)speed=v+clamp(push-v,-2*h,2*h)
   else if(stop){const d=(input.hand?5.2:3.4)*hold*h;speed=abs(v)<=d?0:v-Math.sign(v)*d-fall*h*.3}

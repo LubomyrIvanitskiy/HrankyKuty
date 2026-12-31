@@ -44,3 +44,7 @@ test('at a wall it can be turned round and ridden away',()=>{
  const b=make(0,{contact:(x,z)=>z>12?[0,-1]:null});run(b,12,gas);assert(b.car.blocked)
  run(b,1.8,{gas:true,right:true});const x=b.car.x;run(b,5,gas);assert(b.car.speed>1&&Math.hypot(b.car.x-x)>3,JSON.stringify([b.car.x,b.car.speed]))
 })
+test('over the top of a steep hill it picks up speed again',()=>{
+ const b=createBike({terrain:(x,z)=>.25*Math.min(z,15),contact:()=>null});b.place(0,0,0)
+ run(b,8,gas);assert(b.car.walking);run(b,25,gas);assert(!b.car.walking&&b.car.speed>4,b.car.speed)
+})
