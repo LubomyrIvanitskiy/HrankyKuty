@@ -1,0 +1,5 @@
+The bicycle on the map: "bicycle" (bicycle from the USSR) by prostoi1997, used under CC BY 4.0
+https://sketchfab.com/3d-models/bicycle-6c326d37745641ecb1a73e8cecbc3ec1
+https://creativecommons.org/licenses/by/4.0/
+Changed for the map: fewer triangles, size, wheels, cranks and bars kept as parts that turn.
+The rider is the fisherman of the boat, Grab3D, CC0; the oilskin is coloured blue.

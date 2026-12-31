@@ -1976,7 +1976,7 @@ void paint(){
   gl_FragColor=vec4(c,1.);return;
  }
  // Crop strips only. Keep the line of sight clear when orbiting a car.
- if(objects>1.5&&objects<2.5&&vehiclePos.w==1.&&
+ if(objects>1.5&&objects<2.5&&(vehiclePos.w==1.||vehiclePos.w>2.5)&&
     (abs(color.a-1.125)<.001||abs(color.a+8.)<.01)){
   vec2 toCar=vehiclePos.xz;
   float t=clamp(dot(ray.xz,toCar)/max(.001,dot(toCar,toCar)),0.,1.);
@@ -2002,9 +2002,9 @@ void paint(){
  if(vehiclePos.w>.5&&sky<.5){
   vec3 p=ray-vehiclePos.xyz;
   vec2 road=vec2(dot(p.xz,vec2(vehicleDir.z,-vehicleDir.x)),dot(p.xz,vehicleDir.xz));
-  vec2 outside=max(abs(road)-vec2(.61,1.57),0.);
+  vec2 outside=max(abs(road)-(vehiclePos.w>2.5?vec2(.02,.72):vec2(.61,1.57)),0.);
   float shade=(1.-smoothstep(0.,.54,length(outside)))*(1.-smoothstep(.75,2.4,abs(p.y)));
-  if(vehiclePos.w>1.5){
+  if(vehiclePos.w>1.5&&vehiclePos.w<2.5){
    vec2 team=vec2(abs(road.x)-.63,road.y-3.55);
    float horses=1.-smoothstep(.46,1.,length(team/vec2(.62,1.47)));
    shade=max(shade,horses*(1.-smoothstep(1.1,2.6,abs(p.y))));
@@ -3761,6 +3761,7 @@ async function loadLand(){
      }
      crowns.get(k).push([a-x,b-z,canopy[i+2],widths?.[i/3]/10,thuja,i/3])
     }
+    if(childhood(displayYear))syncToday()
     clearGroves()
    }
   }catch{canopy=null}
@@ -4356,10 +4357,22 @@ function syncToday(){
  const year=todayStands(displayYear)?displayYear:0,same=(a,b)=>a.size===b.size&&[...a].every(i=>b.has(i))
  const trees=World.gone('trees.today',year),fences=World.gone('fences.today',year)
  absentHouses=World.gone('houses.today',year)
+ if(childhood(year))for(const row of luhGrowth())trees.add(row)
  // An edited tree is drawn with its own shape.
  for(const id of treeEdits.keys())if(/^t\d+$/.test(id))trees.add(+id.slice(1)-1)
  if(!same(trees,absentTrees)){absentTrees=trees;clearGroves();atlas=null}
  if(!same(fences,absentFences)){absentFences=fences;clearMesh()}
+}
+// The years of somebody's childhood: the farm animals, the willows and the hay of the Luh are there only then.
+const FARM=globalThis.FarmPlaces,childhood=year=>!!FARM?.years.includes(year)
+let overgrown=null
+function luhGrowth(){
+ if(!canopy)return []
+ if(overgrown?.of!==canopy){
+  overgrown={of:canopy,rows:[]}
+  for(let i=0;i<canopy.length;i+=3)if(withinRing(FARM.meadow,canopy[i],canopy[i+1])||FARM.trees.some(t=>hypot(t[1]-canopy[i],t[2]-canopy[i+1])<(t[0]==='oak'?11:4)))overgrown.rows.push(i/3)
+ }
+ return overgrown.rows
 }
 // The present village is on the map from 1976. Before that the scene comes from old surveys.
 function todayStands(year){return World.on('b1',year)}
@@ -4369,8 +4382,9 @@ function applyBuildingYear(year,base,force=false){
  if(approx)next.set(892,approx)
  const changed=force||next.size!==datedHouses.size||[...next].some(([id,r])=>datedHouses.get(id)!==r)
  // A late model snapshot refreshes today's geometry without ending a walk or sled ride.
- if(strolling&&(year!==displayYear||changed&&year))leaveStreet()
- if(walk&&(changed||year!==displayYear))leaveWalk()
+ // The same holds for a past year: only another year puts a person off the street or the bicycle.
+ if(strolling&&year!==displayYear)leaveStreet()
+ if(walk&&year!==displayYear)leaveWalk()
  const rebuild=modernVersions.size||(!base&&next.size)
  // Use the existing modern context, not a guessed construction date.
  if(localOffset&&raisedRoad!==!!todayStands(year)){
@@ -4391,6 +4405,7 @@ function applyBuildingYear(year,base,force=false){
   atlas=null;nextMap=0;prev=''
  }
  if(strolling&&changed&&streetWalls)streetWalls.walls=footWalls()
+ if(strolling&&changed&&streetScene)streetScene=pastScene(sceneYear(slot()))
 }
 function rebuildVersionStops(){
  oldDrafts=localVersions.filter(BuildingHistory.oldVerandaDraft)
@@ -9369,7 +9384,7 @@ function placeHint(){
  ui('flagHere').setAttribute('aria-pressed',String(own));ui('flagHere').setAttribute('aria-label',own?'Зняти прапорець':'Поставити прапорець')
  const link=ui('driveLink')
  link.hidden=!(walk?.car||strolling||walk?.free)
- link.title=walk?.wagon?'Скопіювати посилання на віз':walk?.car?'Скопіювати посилання на авто':'Скопіювати посилання на прогулянку'
+ link.title=walk?.wagon?'Скопіювати посилання на віз':walk?.bike?'Скопіювати посилання на ровер':walk?.car?'Скопіювати посилання на авто':'Скопіювати посилання на прогулянку'
  link.setAttribute('aria-label',link.title)
 }
 function driveTarget(hash){
@@ -9377,6 +9392,8 @@ function driveTarget(hash){
  if(!m||((abs(+m[1])>1900||abs(+m[2])>1600)&&!inRozdil(+m[1],+m[2]))||abs(+m[3])>360)return null
  return [+m[1],+m[2],+m[3]*Math.PI/180,true]
 }
+const rideTarget=hash=>driveTarget(hash.replace(/^#bike\//,'#drive/'))
+const isBikeLink=()=>/^#bike\//.test(window.location.hash)&&!!rideTarget(window.location.hash)
 function isDriveLink(){
  const hash=window.location.hash
  return hash==='#drive'||!!driveTarget(hash)
@@ -9404,8 +9421,8 @@ ui('driveLink').onclick=async()=>{
  const point=x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
  const year=displayYear
  const prefix=year?year+'/':''
- url.hash=driving?(walk.wagon?'wagon/':'drive/')+prefix+point:PhotoCamera.footHash(year,x,z,degrees,tilt,below&&!pick?feetY:undefined)
- const valid=year?periodTarget(url.hash):driving?driveTarget(url.hash):footTarget(url.hash)
+ url.hash=driving?(walk.wagon?'wagon/':walk.bike?'bike/':'drive/')+prefix+point:PhotoCamera.footHash(year,x,z,degrees,tilt,below&&!pick?feetY:undefined)
+ const valid=year?periodTarget(url.hash):driving?rideTarget(url.hash):footTarget(url.hash)
  if(walk?.wagon&&pick&&!walk.motor.canPlace(x,z,walk.motor.car.a)){
   routeHint.textContent='Тут тісно для запрягу. Виберіть вільне місце';return
  }
@@ -9414,7 +9431,7 @@ ui('driveLink').onclick=async()=>{
   return
  }
  const selected=pick
- const done=selected?'Посилання на вибрану точку скопійовано':walk?.wagon?'Посилання на віз скопійовано':driving?'Посилання на місце авто скопійовано':'Посилання на прогулянку скопійовано'
+ const done=selected?'Посилання на вибрану точку скопійовано':walk?.wagon?'Посилання на віз скопійовано':walk?.bike?'Посилання на ровер скопійовано':driving?'Посилання на місце авто скопійовано':'Посилання на прогулянку скопійовано'
  try{
   await navigator.clipboard.writeText(url.href)
   if(expanded&&pick===selected)routeHint.textContent=done
@@ -9422,7 +9439,7 @@ ui('driveLink').onclick=async()=>{
   if(!expanded||pick!==selected)return
   const field=document.createElement('input')
   field.type='text';field.readOnly=true;field.value=url.href
-  field.setAttribute('aria-label',walk?.wagon?'Посилання на віз':driving?'Посилання на авто':'Посилання на прогулянку')
+  field.setAttribute('aria-label',walk?.wagon?'Посилання на віз':walk?.bike?'Посилання на ровер':driving?'Посилання на авто':'Посилання на прогулянку')
   field.onclick=()=>field.select()
   routeHint.replaceChildren('Утримуйте адресу й виберіть «Копіювати»',field)
   field.focus();field.select()
@@ -9629,7 +9646,7 @@ ui('go').onclick=()=>{
  if(walk?.car){
   const w=walk,c=w.motor.car
   const result=relocate(w.motor,a,b,c.a)
-  if(!result){routeHint.textContent=w.wagon?'Тут тісно для запрягу. Виберіть іншу точку':'Тут немає місця для авто. Виберіть іншу точку';return}
+  if(!result){routeHint.textContent=w.wagon?'Тут тісно для запрягу. Виберіть іншу точку':w.bike?'Тут роверу немає місця. Виберіть іншу точку':'Тут немає місця для авто. Виберіть іншу точку';return}
   w.auto=false;w.choice=0;w.turn=0;w.pitch=.135;w.until=0
   if(result!=='Готово'){w.message=result;w.until=performance.now()+3000}
   if(w.chase)w.chase=chaseStart(c)
@@ -9920,7 +9937,7 @@ function transportYear(year,kind){
  return World.on('travel.'+kind,year)
 }
 function periodTarget(hash){
- const m=/^#(wagon|drive|foot)\/(\d{4})\/(.+)$/.exec(hash)
+ const m=/^#(wagon|drive|bike|foot)\/(\d{4})\/(.+)$/.exec(hash)
  if(!m||!transportYear(+m[2],m[1]))return null
  const index=periods.findIndex(p=>p.year===+m[2])
  if(index<0)return null
@@ -9990,17 +10007,23 @@ function wagonStep(w,dt,input){
  if(w.reading!==reading){ui('limitCar').textContent=reading;w.reading=reading}
  if(w.pace!==pace){ui('cruise').dataset.gait=c.gait;ui('cruise').setAttribute('aria-label',pace.slice(0,-2)+' км/год. Змінити хід');w.pace=pace}
 }
-function transportControls(wagon){
- ui('gasCar').textContent=wagon?'Вйо!':'Газ'
- ui('handCar').textContent=wagon?'Пррр!':'Ручник'
- ui('resetCar').title=wagon?'Повернути віз на шлях':'Повернути авто на дорогу'
+function transportControls(kind){
+ const wagon=kind==='wagon',bike=kind==='bike'
+ ui('gasCar').textContent=wagon?'Вйо!':bike?'Крути':'Газ'
+ ui('handCar').textContent=wagon?'Пррр!':bike?'Переднє гальмо':'Ручник'
+ ui('resetCar').title=wagon?'Повернути віз на шлях':bike?'Повернути ровер на дорогу':'Повернути авто на дорогу'
  ui('resetCar').setAttribute('aria-label',ui('resetCar').title)
- ui('driveMini').setAttribute('aria-label',wagon?'Карта руху воза':'Карта руху авто')
- ui('cruise').title=wagon?'Змінити хід (P) · Крок 6, рись 14, галоп 26 км/год':'Автопілот (P)'
- if(wagon){
+ ui('driveMini').setAttribute('aria-label',wagon?'Карта руху воза':bike?'Карта руху ровера':'Карта руху авто')
+ ui('cruise').title=wagon?'Змінити хід (P) · Крок 6, рись 14, галоп 26 км/год':bike?'Дзвінок (P)':'Автопілот (P)'
+ ui('cruise').classList.toggle('bell',bike)
+ ui('stopCar').innerHTML=bike?'Гальмо<br>педалі назад':'Гальмо<br>↓ R'
+ if(!bike)ui('gasCar').style.removeProperty('--breath')
+ if(wagon||bike){
   ui('pilotSpeed').hidden=true;ui('cruise').removeAttribute('aria-pressed')
   for(const id of ['leftCar','rightCar'])ui(id).classList.remove('chosen')
- }else delete ui('cruise').dataset.gait
+ }
+ if(bike)ui('cruise').setAttribute('aria-label','Дзвінок')
+ if(!wagon)delete ui('cruise').dataset.gait
 }
 
 let exterior,exteriorLoad
@@ -10009,7 +10032,7 @@ function cameraUI(w){
  const outside=!!w.chase
  cameraButton.setAttribute('aria-pressed',String(outside))
  cameraButton.setAttribute('aria-busy',String(!!w.cameraBusy))
- cameraButton.title=outside?(w.wagon?'Місце візника (C)':'Вид із салону (C)'):'Вид ззаду (C)'
+ cameraButton.title=outside?(w.wagon?'Місце візника (C)':w.bike?'Вид із сідла (C)':'Вид із салону (C)'):'Вид ззаду (C)'
  cameraButton.setAttribute('aria-label',cameraButton.title)
 }
 function chaseStart(car){
@@ -10020,7 +10043,7 @@ cameraButton.onclick=async()=>{
  if(!w?.car||w.cameraBusy)return
  if(w.chase)w.chase=null
  else{
-  if(!w.wagon&&!exterior){
+  if(!w.wagon&&!w.bike&&!exterior){
    w.cameraBusy=true;cameraUI(w)
    try{
     exteriorLoad??=import('./hatch.js?v=1').then(m=>m.createHatch(engine,BAB,restoreSceneProgram))
@@ -10048,14 +10071,15 @@ function followCar(w,dt){
   k.delay=max(0,k.delay-dt)
   if(!k.delay){
    k.orbit*=Math.exp(-dt*3.6)
-   k.elevation=.36+(k.elevation-.36)*Math.exp(-dt*4)
+   const rest=w.bike?.36-.17*clamp((c.speed-5)/8,0,1):.36 // the faster, the lower the eye flies behind
+   k.elevation=rest+(k.elevation-rest)*Math.exp(-dt*4)
   }
  }
  bearing=k.heading+k.orbit
  const s=sin(bearing),b=cos(bearing)
  const aspect=innerWidth/innerHeight
  const base=aspect<1?max(6.9,3.25/aspect):max(6.15,aspect*3.15)
- const distance=base+(w.wagon?1.35:0)+min(1.25,hypot(c.vx,c.vz)*.042)
+ const distance=base*(w.bike?.68:1)+(w.wagon?1.35:0)+min(w.bike?1.7:1.25,hypot(c.vx,c.vz)*(w.bike?.12:.042))
  const horizontal=distance*cos(k.elevation)
  let reach=horizontal
  // Shorten the boom before it passes through a house.
@@ -10086,25 +10110,8 @@ let renderCabin,cabinLoad
 const pedals=new Map(),carKeys=new Map(Object.entries({
  KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
 }))
-async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
- const year=dates[slot()]
- if(cabinLoad||!village||!transportYear(year,'drive'))return
- if(navigator.userActivation?.isActive)globalThis.DriveSound?.arm()
- if(!renderCabin){
-  cabinLoad=true
-  houseTip('Завантажуємо салон…',true)
-  try{
-   const {createCabin}=await import('./cabin.js?v=retro2')
-   renderCabin=await createCabin(engine,BAB,g,restoreSceneProgram)
-   houseTip('')
-  }catch(err){
-   console.error(err)
-   houseTip('Не вдалося завантажити салон. Спробуйте ще раз.')
-   return
-  }finally{cabinLoad=false}
-  if(selectedSite||!periodBox.hidden)return
- }
- if(!village||dates[slot()]!==year)return
+// The village as a vehicle feels it: roads, walls, soil and snow.
+function villageMotor(year){
  const scene=year?oldRoads(year):null
  const footprints=[]
  if(!scene)village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(...collisionPolygons(i,houseOutline(i)))})
@@ -10124,6 +10131,85 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
   terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank})
  if(scene)motor.wet=scene.wet
+ return {scene,motor}
+}
+let bikeModule,bikeRenderer
+async function startBike(x,z,heading){
+ const year=dates[slot()]
+ if(cabinLoad||!village||!transportYear(year,'bike'))return
+ cabinLoad=true
+ try{
+  houseTip('Викочуємо ровер…',true)
+  bikeModule??=await import('./bike.js?v=6')
+  bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
+  houseTip('')
+  if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
+  const {scene,motor:land}=villageMotor(year),terrain=(a,b)=>land.ground(a,b)
+  const pit=(a,b,r)=>caves&&inMouth(a,b)&&caves.field.at(a,landAt(a,b)-.4,b)<0?[1,0]:land.contact(a,b,r)
+  // In the years of childhood the street already has its asphalt, but old and full of holes.
+  const young=!!scene&&childhood(year),under=(a,b)=>land.track(a,b,!!scene&&!young)
+  const wintry=()=>climate.enabled&&(climate.weather===4||climate.season===3),wet=()=>climate.enabled&&climate.weather===3
+  const motor=bikeModule.createBike({terrain,contact:pit,wet:(a,b)=>!land.bridge(a,b)&&(scene?scene.wet(a,b):blockedSite(a,b)),
+   roads:scene?scene.roads:village.roads,
+   soft:(a,b)=>{const t=under(a,b);return (t==='paved'?0:t==='dirt'?.12:.5)+(wintry()?.22:wet()&&t!=='paved'?.18:0)},
+   rough:(a,b)=>{const t=under(a,b);return t==='paved'?young?.3:.04:t==='dirt'?.45:.9},
+   grip:(a,b)=>{const t=under(a,b),k=t==='paved'?1:t==='dirt'?.8:.72;return wintry()?.42*k:wet()?.76*k:k}})
+  const free=motor.place(x,z,heading)
+  if(!free&&!motor.spawn(x,z,heading)){houseTip('Тут роверу немає місця. Виберіть вільне місце.');return}
+  if(strolling)leaveStreet()
+  walk={car:true,bike:true,scene,motor,turn:0,pitch:.3,speed:0,choice:0,auto:false,until:0,chase:chaseStart(motor.car)}
+  walk.message=free?'Тапай «Крути» частіше, щоб гнати':'Тут не стати · ровер на дорозі';walk.until=performance.now()+(free?6000:3000)
+  browse=true;recovering=false;resetBody(0);release();clearCarInput();pause(false)
+  cameraUI(walk);navUI();driveStep(0)
+ }catch(err){
+  console.error(err);houseTip('Не вдалося викотити ровер. Спробуйте ще раз.')
+ }finally{cabinLoad=false}
+}
+function bikeStep(w,dt,input){
+ const c=w.motor.car
+ w.motor.advance(dt,input);w.speed=c.speed
+ bikeModule.sound(c,dt)
+ if(w.chase){followCar(w,dt);Y+=c.shake*.7}
+ else{
+  if(!fingers.size){
+   w.turn*=Math.exp(-dt*5)
+   w.pitch=.3+(w.pitch-.3)*Math.exp(-dt*5)
+  }
+  const e=bikeModule.eye(c);X=hx+e[0];Y=e[1];Z=hz+e[2]
+  bearing=c.a+w.turn;tilt=w.pitch;levelCamera()
+ }
+ const why={slow:'Надто повільно, впав',slide:'Занадто нахилився',over:'Через кермо!',hit:'Влетів!',land:'Приземлився…'}
+ const label=c.fall?why[c.fall.why]:!c.chain?c.mode==='stand'?'Накинь ланцюг: тапай '+(5-c.fixing):'Ланцюг злетів! Спинись переднім':performance.now()<w.until?w.message:c.blocked?'Перешкода':
+  c.dive>.12?'Відпусти переднє!':c.wobble&&c.hands?'Тримай рівновагу!':c.near?'Не лягай так!':!c.hands?'Без рук!':c.mode==='walk'?'Ведеш ровер':c.air>.12?'Летиш!':c.breath<.25?'Захекався':w.scene?w.scene.year+' р.':'Ровер «Україна»'
+ const push=c.fall?'Вставай':!c.chain?'Ланцюг':'Крути'
+ if(w.push!==push){ui('gasCar').textContent=push;w.push=push}
+ const breath=Math.round(c.breath*20)*5
+ if(w.breath!==breath){ui('gasCar').style.setProperty('--breath',breath+'%');w.breath=breath}
+ if(w.hands!==c.hands){ui('bikeHands').setAttribute('aria-pressed',String(!c.hands));ui('bikeHands').textContent=c.hands?'Без рук':'За кермо';w.hands=c.hands}
+ const reading=(c.speed<-.1?'R ':'')+Math.round(abs(c.speed)*3.6)
+ if(w.label!==label){ui('driveInfo').textContent=label;w.label=label}
+ if(w.reading!==reading){ui('limitCar').textContent=reading;w.reading=reading}
+}
+async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
+ const year=dates[slot()]
+ if(cabinLoad||!village||!transportYear(year,'drive'))return
+ if(navigator.userActivation?.isActive)globalThis.DriveSound?.arm()
+ if(!renderCabin){
+  cabinLoad=true
+  houseTip('Завантажуємо салон…',true)
+  try{
+   const {createCabin}=await import('./cabin.js?v=retro2')
+   renderCabin=await createCabin(engine,BAB,g,restoreSceneProgram)
+   houseTip('')
+  }catch(err){
+   console.error(err)
+   houseTip('Не вдалося завантажити салон. Спробуйте ще раз.')
+   return
+  }finally{cabinLoad=false}
+  if(selectedSite||!periodBox.hidden)return
+ }
+ if(!village||dates[slot()]!==year)return
+ const {scene,motor}=villageMotor(year)
  // The car stands where the person is. Only a place where it cannot stand sends it to a road.
  const result=here&&(below&&strolling&&relocate(motor,x,z,heading,feetY)||relocate(motor,x,z,heading))||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
  if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
@@ -10268,6 +10354,7 @@ function driveStep(dt){
  const input={gas:false,stop:false,hand:false,left:false,right:false}
  for(const key of pedals.values())input[key]=true
  if(w.wagon)return wagonStep(w,dt,input)
+ if(w.bike)return bikeStep(w,dt,input)
  car.stopping=input.stop;car.powered=input.gas||w.auto
  // Rain makes asphalt wet and a garden mud. Snow is slippery everywhere.
  const grip=!climate.enabled?[1,1,1]:climate.weather===4?[.42,.44,.5]:climate.weather===3?[.7,.58,.52]:climate.season===3?[.62,.6,.6]:[1,1,1]
@@ -10310,22 +10397,25 @@ function clearCarInput(){
 function carInput(id,action){
  if(!walk?.car)return
  if(walk.wagon)wagonModule.enableSound()
+ else if(walk.bike)bikeModule.enableSound()
  else globalThis.DriveSound?.arm()
  if(paused)pause(false)
  if(walk.auto&&(action==='left'||action==='right')){
   const dir=action==='left'?-1:1
   walk.choice=walk.choice===dir?0:dir
  }else{
-  walk.auto=false;walk.choice=0;walk.until=0
+  walk.auto=false;walk.choice=0;if(!walk.bike)walk.until=0
   pedals.set(id,action)
+  if(walk.bike&&action==='gas')walk.motor.tap()
  }
 }
 function carKey(e){
  if(e.code==='Escape'){leaveWalk();return}
- if(!carKeys.has(e.code)&&!['KeyR','KeyP','KeyC'].includes(e.code))return
+ if(!carKeys.has(e.code)&&!['KeyR','KeyP','KeyC'].includes(e.code)&&!(walk.bike&&e.code==='KeyH'))return
  e.preventDefault()
  if(e.repeat)return
- if(e.code==='KeyR')ui('resetCar').click()
+ if(e.code==='KeyH')ui('bikeHands').click()
+ else if(e.code==='KeyR')ui('resetCar').click()
  else if(e.code==='KeyC')cameraButton.click()
  else if(e.code==='KeyP')ui('cruise').click()
  else carInput(e.code,carKeys.get(e.code))
@@ -10333,7 +10423,7 @@ function carKey(e){
 window.addEventListener('keyup',e=>pedals.delete(e.code))
 // Touch browsers can grant audio playback only at the end of a gesture.
 document.addEventListener('pointerup',()=>{
- if(walk?.car&&!walk.wagon)globalThis.DriveSound?.arm()
+ if(walk?.car&&!walk.wagon&&!walk.bike)globalThis.DriveSound?.arm()
 },{capture:true,passive:true})
 window.addEventListener('blur',clearCarInput)
 window.addEventListener('focus',()=>{if(walk?.car&&paused)pause(false)})
@@ -10347,9 +10437,13 @@ for(const el of document.querySelectorAll('#drivePanel [data-action]')){
   pedals.delete(e.pointerId);el.classList.remove('pressed')
  }
 }
-ui('wagonStart').onclick=()=>mount(true)
-ui('carHere').onclick=ui('motorStart').onclick=()=>mount(false)
-function mount(wagon){
+ui('wagonStart').onclick=()=>mount('wagon')
+ui('bikeStart').onclick=()=>mount('bike')
+ui('bikeBell').onpointerdown=e=>{e.preventDefault();if(walk?.bike)bikeModule.bell()}
+ui('bikeHands').onclick=()=>{if(walk?.bike){bikeModule.enableSound();walk.motor.letGo()}}
+ui('carHere').onclick=ui('motorStart').onclick=()=>mount('car')
+function mount(kind){
+ const wagon=kind==='wagon'
  if(!village||waiting)return
  // Capture the vertical projection before camera changes or asynchronous loading.
  // A tilted view's orbit pivot can be hundreds of metres ahead of the camera.
@@ -10360,16 +10454,17 @@ function mount(wagon){
  explore();openClimate(false);clearPad()
  if(!periodBox.hidden)togglePeriod()
  if(wagon)startWagon(x,z,heading)
+ else if(kind==='bike')startBike(x,z,heading)
  else startCar(x,z,heading,true)
 }
 ui('carExit').onclick=leaveWalk
 // The mode button shows how we move now. Its menu offers what this year allows.
 const modeNow=ui('modeNow'),modeMenu=ui('modeMenu'),modeItems=[...modeMenu.querySelectorAll('[data-mode]')]
-function currentMode(){return walk?.car?walk.wagon?'wagon':'car':walk||strolling?'foot':'sky'}
+function currentMode(){return walk?.car?walk.wagon?'wagon':walk.bike?'bike':'car':walk||strolling?'foot':'sky'}
 let modesReady=false
 function showMode(){
  if(!modesReady)return
- const mode=currentMode(),allowed={sky:true,foot:!ui('street').hidden,car:!ui('motorStart').hidden,wagon:!ui('wagonStart').hidden,
+ const mode=currentMode(),allowed={sky:true,foot:!ui('street').hidden,car:!ui('motorStart').hidden,wagon:!ui('wagonStart').hidden,bike:!ui('bikeStart').hidden,
   sled:sledding(),boat:!!boatPlace}
  for(const item of modeItems){
   const on=item.dataset.mode===mode
@@ -10442,7 +10537,7 @@ function setMode(mode){
  const car=walk?.car&&walk.motor.car
  if(walk)leaveWalk()
  if(mode==='sky'){if(strolling)leaveStreet()}
- else if(mode!=='foot')mount(mode==='wagon')
+ else if(mode!=='foot')mount(mode)
  else if(!strolling){
   // Step out where the car stands.
   if(car){pivotX=hx+car.x;pivotZ=hz+car.z;bearing=car.a;dismounting=true}
@@ -10473,6 +10568,7 @@ ui('resetCar').onclick=()=>{
 }
 ui('cruise').onclick=()=>{
  if(!walk?.car)return
+ if(walk.bike){pause(false);bikeModule.bell();return}
  if(!walk.wagon)globalThis.DriveSound?.arm()
  clearCarInput();pause(false)
  if(walk.wagon){
@@ -10542,9 +10638,9 @@ function footWalls(){
  })
  return walls
 }
-function footBlocked(w,X1,Z1){
+function footBlocked(w,X1,Z1,anyYear=false){
  if(abs(X1)>1.949*mx||abs(Z1)>1.449*mz)return true
- if(eraTime<atDate(2009)&&+overlay.value>0)return false
+ if(!anyYear&&eraTime<atDate(2009)&&+overlay.value>0)return false
  const x=X1-hx,z=Z1-hz
  if(cityActive&&rozdil?.blocked(x,z))return true
  if(window.KutyHomes?.blockedYard?.(x,z)&&!houseYear())return true
@@ -10670,7 +10766,8 @@ let dismounting=false
 function leaveWalk(){
  globalThis.DriveSound?.stop()
  if(walk?.wagon)wagonModule.silenceDriver()
- const ride=walk?.scene?walk.motor.car:null
+ if(walk?.bike)bikeModule.silence()
+ const ride=walk?.scene||walk?.bike?walk.motor.car:null
  if(walk?.car){clearCarInput();pause(false)}
  clearPad()
  if(walk?.free&&location.hash==='#haiova-foot')history.replaceState(null,'','#hranky-kuty')
@@ -10683,7 +10780,7 @@ function leaveWalk(){
   try{streetButton.click()}finally{dismounting=false}
   if(!strolling)placeEye()
  }
- if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')
+ if(location.hash.startsWith('#hayova/')||isDriveLink()||isBikeLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')
 }
 ui('walkFree').onclick=leaveWalk
 ui('streetTour').onchange=()=>{const j=+ui('streetTour').value;j>=walkPaths.length?launchTour(j-walkPaths.length):walkRoute(j);ui('streetTour').blur?.()}
@@ -10757,14 +10854,15 @@ function navUI(){
  ui('walkPanel').hidden=!walk||!!walk.free||!!walk.car||expanded
  ui('drivePanel').hidden=!walk?.car||expanded
  document.body.classList.toggle('driving',!!walk?.car)
+ document.body.classList.toggle('biking',!!walk?.bike)
  showPip()
  showMode()
- if(walk?.car)transportControls(!!walk.wagon)
+ if(walk?.car)transportControls(currentMode())
  ui('carHere').hidden=!village
  ui('walkHere').hidden=!village
  ui('explore').hidden=browse||expanded
  ui('gestureHint').hidden=!!walk||!browse||!navTip||expanded
- ui('go').textContent=walk?.wagon?'Перенести віз':walk?.car?'Перенести авто':'Перейти сюди'
+ ui('go').textContent=walk?.wagon?'Перенести віз':walk?.bike?'Перенести ровер':walk?.car?'Перенести авто':'Перейти сюди'
 }
 function levelCamera(){
  q.set([cos(bearing/2),0,-sin(bearing/2),0])
@@ -10860,7 +10958,7 @@ function fromEye(angle){
 }
 function chooseCamera(on){
  if(waiting||expanded||browse===on)return
- if(walk){globalThis.DriveSound?.stop();clearTour();walk=null;if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
+ if(walk){globalThis.DriveSound?.stop();clearTour();walk=null;if(location.hash.startsWith('#hayova/')||isDriveLink()||isBikeLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
  fingers.clear();terrainTap.reset();browse=on
  if(!on&&location.hash==='#explore')history.replaceState(null,'','#hranky-kuty')
  if(on)fromEye(max(.64,-(localView()?.[4]||0)))
@@ -11375,6 +11473,11 @@ const sheetName=y=>({1779:'1779–83',1861:'1861–64'})[y]||String(y)
  dates.splice(at,0,1929);dateNames.splice(at,0,'1929')
  evidence.splice(at,0,'Каменоломня · М. Олексин. Млин · Б. Мрочковський. Точні місця невідомі. Тло 1914 року.')
  refs.splice(at,0,'ruhlyna.html#directory')
+}
+{
+ const i=dates.indexOf(2009)
+ dates.splice(i,0,2002);dateNames.splice(i,0,'2000–05 · Дитинство')
+ evidence.splice(i,0,'Спогад мешканця про 2000–2005 роки. Табун корів на Пасовиську, гуси, качки й кури на Ставиську, верби, дуб і копиці сіна в Лузі. Місця верб і копиць умовні.');refs.splice(i,0,'mochylo.html')
 }
 for(const y of [2004,2005]){
  const i=dates.indexOf(2009)
@@ -12838,7 +12941,7 @@ function loop(now){
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
  if(walk?.car)state+='|'+F.join(',')+'|'+R.join(',')
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
- const seated=!!walk?.car&&!walk.wagon&&!walk.chase
+ const seated=!!walk?.car&&!walk.wagon&&!walk.bike&&!walk.chase
  if((seated||below||dived)!==inCabin){inCabin=seated||below||dived;precipitation()}
  if(awash)state+='|'+floor(now*(compactGPU?.016:.025))
  if(seated&&climate.enabled&&climate.weather>2&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.024:.036))
@@ -12850,7 +12953,7 @@ function loop(now){
  const torchMode=updateTorch(locked)
  state+='|torch'+torchMode
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches,R))state+='|mochylo'+floor(now*.04)
- state+=villagersFrame(now,locked,ground)
+ state+=villagersFrame(now,locked,ground)+farmFrame(now,locked,ground)+carolersFrame(now,locked,ground)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev){
   // The picture stands still over the village: time to prepare the ground for a turn or a fall.
@@ -12890,8 +12993,8 @@ function loop(now){
  if(generation%45===0)nearby(X,Z)
  if(walk?.car){
   const c=walk.motor.car
-  fx.setFloat4('vehiclePos',hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z,walk.wagon?2:walk.chase?1:0)
-  fx.setFloat4('vehicleDir',...c.F,!walk.wagon&&climate.enabled&&c.U[1]>.5?clamp((.7-daylight)*2):0)
+  fx.setFloat4('vehiclePos',hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z,walk.wagon?2:walk.bike?3:walk.chase?1:0)
+  fx.setFloat4('vehicleDir',...c.F,!walk.wagon&&!walk.bike&&climate.enabled&&c.U[1]>.5?clamp((.7-daylight)*2):0)
  }else{
   fx.setFloat4('vehiclePos',0,0,0,0);fx.setFloat4('vehicleDir',0,0,0,0)
  }
@@ -13007,6 +13110,12 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   if(pondsThen.length||storm?.wet){fx.setFloat('pastPass',0);boats?.draw()}
+  if(farmShown()){
+   fx.setFloat('pastPass',0)
+   if(!leafless&&clearance<34&&!(snowSeen()&&snow.any))drawGrass()
+   farm.draw(light,climate.enabled?daylight:1)
+   if(carolersShown())carolers.draw(light,daylight)
+  }
   drawFlames(now,R,B)
   epoch=null;return
  }
@@ -13043,6 +13152,9 @@ function loop(now){
  if(walk?.wagon){
   const c=walk.motor.car
   wagonRenderer.draw(c,!!walk.chase,[hx+c.x-X,c.y-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light)
+ }else if(walk?.bike){
+  const c=walk.motor.car
+  bikeRenderer.draw(c,!walk.chase,[hx+c.x-X,c.y-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light)
  }else if(walk?.chase){
   const c=walk.motor.car
   exterior.draw(c,[hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,(climate.enabled?daylight:1)*(caves&&c.y<landAt(c.x,c.z)-.9?max(.3,min(1,caveLight(c.x,c.y+1,c.z))):1),light,walk.motor.cg)
@@ -13437,6 +13549,7 @@ window.addEventListener('keyup',e=>{
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
+ if(farmShown()&&farm.solid(a,b)&&!farm.solid(X-hx,Z-hz))return true
  if(snowYard?.solid(a,b,feetY)&&!snowYard.solid(X-hx,Z-hz,feetY))return true
  if((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))return true
  if(cityActive&&rozdil?.blocked(a,b))return true
@@ -13485,7 +13598,7 @@ streetButton.onclick=()=>{
   }
   if(!free)return
  }
- X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;air=null;knees.y=knees.v=knees.nod=stun=0;walkWay=[0,0];tilt=-.05;bearing=heading;levelCamera()
+ X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;air=null;knees.y=knees.v=knees.nod=stun=0;setSquat(false);squat.y=squat.fell=0;walkWay=[0,0];tilt=-.05;bearing=heading;levelCamera()
  lookDown=false
  if(sky){
   const deep=caves&&sky.y<landAt(X-hx,Z-hz)-.6
@@ -13911,6 +14024,8 @@ function eaveAhead(){
 function ladderFrame(shown){
  const jump=shown&&!climb
  if(leapButton.hidden===jump)leapButton.hidden=!jump
+ const low=jump&&!swim
+ if(squatButton.hidden===low)squatButton.hidden=!low
  const now=performance.now()
  if(shown&&now<ladderAsk&&!ladderUI.hidden)return
  if(now<ladderAsk&&ladderUI.hidden&&shown)return
@@ -13947,7 +14062,7 @@ ui('ladderLeave').onclick=()=>{climb=null;ladderAsk=0;prev=''}
 // slide: the body goes down a wall that is too steep to stand on. knees: how far the legs give way after landing.
 // A short touch of the stick is a jump, about a metre high.
 let air=null,stun=0
-const knees={y:0,v:0,nod:0},HOLD=.42,STEEP_WALL=1.15
+const knees={y:0,v:0,nod:0},squat={on:false,y:0,fell:0},HOLD=.42,STEEP_WALL=1.15
 // The floor under a place, for feet at the height y. null = earth.
 function floorAt(x,z,y=feetY){
  const roof=roofOver(x,z)
@@ -14093,13 +14208,20 @@ function leapUp(){
   // A little too early before the ground: the jump comes at the landing.
   if(!(air.slide||now-air.edge<180)){leapWish=now;return}
  }
- leapWish=0;falling=0
+ leapWish=0;falling=0;setSquat(false)
  air={v:4.7,u:(air?air.u:walkWay).slice()};stepClock=min(stepClock+100,now)
 }
 let leapWish=0
 const leapButton=ui('leap')
 leapButton.onpointerdown=e=>{e.preventDefault();leapUp()}
 leapButton.onclick=e=>{if(!e.detail)leapUp()}
+// Down on the haunches and up again: low enough for the geese to pass over.
+const squatButton=ui('squat')
+function setSquat(on){squat.on=on;squatButton.setAttribute('aria-pressed',on);squatButton.setAttribute('aria-label',on?'Встати':'Присісти');squatButton.title=on?'Встати':'Присісти'}
+function toggleSquat(){if(strolling&&!climb&&!seat&&!swim){setSquat(!squat.on);prev=''}}
+squatButton.onpointerdown=e=>{e.preventDefault();toggleSquat()}
+squatButton.onclick=e=>{if(!e.detail)toggleSquat()}
+window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,select,[contenteditable],dialog'))toggleSquat()})
 let padTap=null
 stickPad.addEventListener('pointerdown',e=>{padTap={x:e.clientX,y:e.clientY,time:e.timeStamp,now:performance.now(),id:e.pointerId}},{capture:true})
 stickPad.addEventListener('pointermove',e=>{if(padTap&&hypot(e.clientX-padTap.x,e.clientY-padTap.y)>12)padTap=null},{capture:true})
@@ -14184,7 +14306,7 @@ function stepOnFoot(){
  const wish=hypot(f,r)>.04?footPace():0
  stun=max(0,stun-dt)
  boost=wish>boost?min(wish,boost+dt/.15):wish
- const speed=2.9+5.8*boost
+ const speed=(2.9+5.8*boost)*(1-.55*min(1,squat.y/.75))
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  // Water up to the waist slows the legs.
  const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
@@ -14193,7 +14315,7 @@ function stepOnFoot(){
  if(stun>0){dx*=1-.75*min(1,stun*2);dz*=1-.75*min(1,stun*2)}
  settleDown()
  if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=swim=null;walkWay=[0,0];knees.y=knees.v=0;clearEye();return}
- if(swim||deepHere()){walkWay=[0,0];knees.y=knees.v=0;swimFrame(dt,f,r);return}
+ if(swim||deepHere()){setSquat(false);squat.y=squat.fell=0;walkWay=[0,0];knees.y=knees.v=0;swimFrame(dt,f,r);return}
  let parts=steps
  if(air&&dt){
   // Without the ground there is nothing to push from: the stick only bends the flight a little.
@@ -14244,8 +14366,11 @@ function standEye(dt,bob){
   knees.v+=(-62*knees.y-11.5*knees.v)*h;knees.y=clamp(knees.y+knees.v*h,-1.05,.12)
   if(abs(knees.y)<.001&&abs(knees.v)<.01)knees.y=knees.v=0
  }
+ squat.fell=max(0,squat.fell-dt)
+ const low=squat.fell?1.12:squat.on?.75:0,bent=squat.y
+ squat.y+=(low-squat.y)*(1-Math.exp(-dt*(squat.fell?13:squat.on?11:6)));if(abs(low-squat.y)<.004)squat.y=low
  const x=X-hx,z=Z-hz,f=caves?.field,room=f?.near(x,z)?VillageTunnel.headroom(f,footAt,x,feetY,z,2):2
- const high=feetY+max(.5,min(1.68,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)+bob
+ const high=feetY+max(.5,min(1.68-squat.y,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)+bob
  if(calmMotion.matches)knees.nod=0
  else{
   // In a fall the look goes a little down and trembles with the wind, on the bottom the head nods.
@@ -14253,9 +14378,9 @@ function standEye(dt,bob){
   knees.nod+=(lean-knees.nod)*(1-Math.exp(-dt*14))
   if(!air&&abs(knees.nod)<.0004&&!knees.y)knees.nod=0
  }
- Y=air?.sky?high:air||knees.y||knees.v?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
+ Y=air?.sky?high:air||knees.y||knees.v||squat.y!==bent?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
  if(caves)clearEye()
- if(knees.y||knees.nod||air)prev=''
+ if(knees.y||knees.nod||air||squat.y!==bent)prev=''
 }
 
 // A walk plays itself: walks.js says where the camera is and which year is on screen.
@@ -15007,7 +15132,7 @@ function shovelAim(){
  }
  if(t!==null&&t<=SHOVEL_REACH)return {at:eye.map((q,i)=>q+look[i]*t),far:t*flat}
  // The look goes over the snow: the shovel takes the nearest that is too high.
- for(const k of [.9,1.4,2]){const a=eye[0]+u*k,b=eye[2]+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)return null;if(tilt<.6&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.1)return {at:[a,h,b],far:k}}
+ for(const k of [.6,.9,1.4,2]){const a=eye[0]+u*k,b=eye[2]+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)return null;if(tilt<.6&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.1)return {at:[a,h,b],far:k}}
  return null
 }
 const shovelShape=wide=>{const r=wide/2+.7;return {reach:[r,r],at:(u,v)=>clamp(1-(hypot(u,v)-wide/2)/.7)}}
@@ -16846,6 +16971,7 @@ function prepareOwnTrees(){
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
  props.push(...freeSprings(year,props))
+ if(childhood(year))for(const [species,x,z,height,width] of FARM.trees)props.push({species,at:[x,z],height,width})
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
   props.push({species:'bush',at,width:2.45,height:1.84})
   const k=hash(...at),angle=k*6.28
@@ -18472,6 +18598,24 @@ const boats=globalThis.Rowing?.mount({...rideAPI,
 })
 // People who live here for the picture only: see villagers.js. They walk in the present village.
 let peopleShade=null,peopleSpots=null
+const shadeSpots=list=>{
+ if(!list.length||!cardLens)return
+ peopleShade??=engine.createEffect({vertexSource:`
+  attribute vec3 p;attribute vec4 c;uniform vec3 offset,front,side,up;uniform vec3 lens;varying vec2 at;
+  void main(){vec3 r=p+offset;float z=dot(r,front);at=c.xy;gl_Position=vec4(dot(r,side)*lens.x,dot(r,up)*lens.y+lens.z*z,z*1.000001-.24,z);}`,
+  fragmentSource:'precision mediump float;varying vec2 at;void main(){float d=1.-dot(at,at);if(d<0.)discard;gl_FragColor=vec4(.02,.03,.04,.46*d);}'},['p','c'],['offset','front','side','up','lens'],[],'',null,restoreSceneProgram)
+ if(!peopleShade.isReady()){prev='';return}
+ const v=[],y=(a,b)=>max(walkSurface(hx+a,hz+b),localMesh?.sledSurface(a,b,false)??-Infinity)+.035
+ for(const [a,b,c,r] of list)for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])v.push(a+u*r,abs(y(a+u*r,c+w*r)-b)<.3?max(b+.02,y(a+u*r,c+w*r)):b+.03,c+w*r,u,w,0,0)
+ const data=new Float32Array(v)
+ if(!peopleSpots||peopleSpots.room<data.length){if(peopleSpots)freeBuffer(peopleSpots.b);const all=new Float32Array(max(42*16,data.length));all.set(data);peopleSpots={b:engine.createDynamicVertexBuffer(all),room:all.length}}
+ else engine.updateDynamicVertexBuffer(peopleSpots.b,data)
+ const {F,R,B,lx,ly,shift}=cardLens
+ engine.enableEffect(peopleShade);engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
+ peopleShade.setFloat3('offset',hx-X,-Y,hz-Z);peopleShade.setFloat3('front',...F);peopleShade.setFloat3('side',...R);peopleShade.setFloat3('up',...B);peopleShade.setFloat3('lens',lx,ly,shift)
+ engine.bindBuffersDirectly(peopleSpots.b,null,layout,28,peopleShade);triangles(0,v.length/7)
+ engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);engine.enableEffect(fx)
+}
 const villagers=sand?null:globalThis.Villagers?.mount({
  compact:compactGPU,
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
@@ -18490,25 +18634,94 @@ const villagers=sand?null:globalThis.Villagers?.mount({
  },
  paint:o=>{bind(o.b);fx.setFloat(objects,2.375);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,o.n);fx.setFloat(objects,0)},
  // A soft dark spot under the feet, so that nobody hangs in the air.
- shade:list=>{
-  if(!list.length||!cardLens)return
-  peopleShade??=engine.createEffect({vertexSource:`
-   attribute vec3 p;attribute vec4 c;uniform vec3 offset,front,side,up;uniform vec3 lens;varying vec2 at;
-   void main(){vec3 r=p+offset;float z=dot(r,front);at=c.xy;gl_Position=vec4(dot(r,side)*lens.x,dot(r,up)*lens.y+lens.z*z,z*1.000001-.24,z);}`,
-   fragmentSource:'precision mediump float;varying vec2 at;void main(){float d=1.-dot(at,at);if(d<0.)discard;gl_FragColor=vec4(.02,.03,.04,.46*d);}'},['p','c'],['offset','front','side','up','lens'],[],'',null,restoreSceneProgram)
-  if(!peopleShade.isReady()){prev='';return}
-  const v=[],y=(a,b)=>max(walkSurface(hx+a,hz+b),localMesh?.sledSurface(a,b,false)??-Infinity)+.035
-  for(const [a,b,c,r] of list)for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])v.push(a+u*r,abs(y(a+u*r,c+w*r)-b)<.3?max(b+.02,y(a+u*r,c+w*r)):b+.03,c+w*r,u,w,0,0)
-  const data=new Float32Array(v)
-  if(!peopleSpots||peopleSpots.room<data.length){if(peopleSpots)freeBuffer(peopleSpots.b);const all=new Float32Array(42*16);all.set(data);peopleSpots={b:engine.createDynamicVertexBuffer(all),room:all.length}}
-  else engine.updateDynamicVertexBuffer(peopleSpots.b,data)
-  const {F,R,B,lx,ly,shift}=cardLens
-  engine.enableEffect(peopleShade);engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
-  peopleShade.setFloat3('offset',hx-X,-Y,hz-Z);peopleShade.setFloat3('front',...F);peopleShade.setFloat3('side',...R);peopleShade.setFloat3('up',...B);peopleShade.setFloat3('lens',lx,ly,shift)
-  engine.bindBuffersDirectly(peopleSpots.b,null,layout,28,peopleShade);triangles(0,v.length/7)
-  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);engine.enableEffect(fx)
- }
+ shade:list=>shadeSpots(list)
 })
+// Yard dogs, cows, hens and geese of 2000-2005, as a villager remembers them: see farm.js.
+// Still water, the pool on the Luh, or the shallow stream.
+const farmStream=[]
+const farmWater=(x,z)=>{
+ const still=waterOver(x,1e4,z);if(still!==null)return still
+ if(withinRing(lugLines[1],x,z))return lugWater
+ if(!farmStream.length)for(const line of land.rivers)line.slice(1).forEach((b,i)=>farmStream.push([line[i],b,Math.min(line[i][0],b[0])-1,Math.max(line[i][0],b[0])+1]))
+ for(const [a,b,low,high] of farmStream)if(x>low&&x<high){
+  const u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1))
+  if(hypot(x-a[0]-u*t,z-a[1]-v*t)<.95)return walkSurface(hx+x,hz+z)+.13
+ }
+ return null
+}
+const farm=sand?null:globalThis.Farm?.mount({
+ engine,BAB,g,compact:compactGPU,version:'4.4.0',cast:FARM,
+ data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater,day:(new Date().getHours()+new Date().getMinutes()/60)/24}:null,
+ // A hoof: thrown back a little, never through a wall.
+ kicked:(x,z)=>{
+  if(!strolling)return
+  for(let i=0;i<12&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  stopStreet();prev='';navigator.vibrate?.(140)
+  if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(-14px,18px) rotate(-2.2deg) scale(1.05)'},{transform:'translate(10px,-9px) rotate(1.4deg) scale(1.03)'},{transform:'translate(-4px,4px) scale(1.01)'},{transform:'none'}],{duration:520,easing:'ease-out'})
+ },
+ // A goose at full speed: the guest is thrown along and lands on the ground, then gets up.
+ struck:(x,z)=>{
+  if(!strolling||climb||swim||seat)return
+  for(let i=0;i<7&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  stopStreet();squat.fell=1.3;stun=max(stun,1.3);prev='';navigator.vibrate?.([90,40,160])
+  if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(16px,-14px) rotate(4deg) scale(1.1)'},{transform:'translate(-12px,16px) rotate(-3deg) scale(1.07)'},{transform:'translate(5px,-5px) rotate(1deg) scale(1.02)'},{transform:'none'}],{duration:760,easing:'ease-out'})
+ },
+ water:farmWater,wall:(x,z)=>solid(hx+x,hz+z),
+ ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
+ floor:(x,z)=>max(bareSurface(hx+x,hz+z),localMesh?.sledSurface(x,z,false)??-Infinity),
+ groundKey:()=>[soilRevision,caveCut].join(),
+ project:(x,y,z)=>{
+  if(!cardLens)return null
+  const q=onScreen(x,y,z,.6)
+  return q&&q.x>-90&&q.x<innerWidth+90&&q.y>-90&&q.y<innerHeight+260?q:null
+ },
+ lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],right:()=>cardLens.R,
+ free:freeBuffer,restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots,unlock:()=>logFire.unlock()
+})
+const farmShown=()=>!!farm&&eraTime%100===0&&childhood(dates[slot()])&&+overlay.value>0&&!scan3.enabled
+function farmFrame(now,locked,ground){
+ if(!farm)return ''
+ const riding=sled?.riding||boats?.riding||fishing?.riding
+ return farm.frame(now,{on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],head:Y-ground,
+  busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
+}
+// Winter evenings of the same years: carolers with a star, see carolers.js.
+const carolers=sand?null:globalThis.Carolers?.mount({
+ engine,BAB,g,compact:compactGPU,version:'4.7.2',stops:[[-58,-30],[162,123],[-58,-30]],
+ data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true)||nearFence(x,z))({walls:footWalls()})}:null,
+ ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
+ project:(x,y,z)=>{
+  if(!cardLens)return null
+  const q=onScreen(x,y,z,.6)
+  return q&&q.x>-90&&q.x<innerWidth+90&&q.y>-60&&q.y<innerHeight+260?q:null
+ },
+ lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],restore:restoreSceneProgram,right:()=>cardLens.R,unlock:()=>logFire.unlock(),changed:()=>{prev=''},shade:shadeSpots
+})
+// Whether a fence or a closed gate stands closer than half a step; they are sought by squares of 8 m.
+// Of the gates on the way of the carolers only the one at 27.7, -21 is drawn open.
+// The last two are in no list, they are drawn with houses: the railing of 658 and the red panel beside the yellow house.
+let fenceSquares=null
+function nearFence(x,z,room=.4){
+ if(fenceSquares?.of!==land.fences){
+  fenceSquares={of:land.fences,at:new Map()}
+  for(const line of [...land.fences,...(streets?.gates||[]).filter(([a])=>a[0]!==27.7||a[1]!==-21),[[56.5,-39.1],[60,-45.1]],[[15.1,-12],[19,-14.5]]])for(let k=1;k<line.length;k++){
+   const [a,b]=line[k-1],[c,d]=line[k]
+   for(let i=floor((min(a,c)-1)/8);i<=floor((max(a,c)+1)/8);i++)for(let j=floor((min(b,d)-1)/8);j<=floor((max(b,d)+1)/8);j++){
+    const key=i+','+j;if(!fenceSquares.at.has(key))fenceSquares.at.set(key,[]);fenceSquares.at.get(key).push([a,b,c-a,d-b])
+   }
+  }
+ }
+ return (fenceSquares.at.get(floor(x/8)+','+floor(z/8))||[]).some(([a,b,u,v])=>{const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1));return hypot(x-a-u*t,z-b-v*t)<room})
+}
+const carolersShown=()=>!!carolers&&farmShown()&&climate.enabled&&(climate.season===3||climate.weather===4)
+function carolersFrame(now,locked,ground){
+ if(!carolers)return ''
+ const riding=sled?.riding||boats?.riding||fishing?.riding
+ return carolers.frame(now,{on:carolersShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],
+  busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
+}
 const villagersShown=()=>!!villagers&&eraTime===today&&!scan3.enabled
 function villagersFrame(now,locked,ground){
  if(!villagers)return ''
@@ -18648,6 +18861,7 @@ async function choosePeriod(index,force=false){
  if(selectedSite)clearHouseSelection()
  ui('motorStart').hidden=!transportYear(year,'drive')
  ui('wagonStart').hidden=!transportYear(year,'wagon')
+ ui('bikeStart').hidden=!transportYear(year,'bike')
  streetButton.hidden=year!==0&&year<1739
  showMode()
 }
@@ -18660,10 +18874,12 @@ BuildingHistory.useTimeProps(TimeProps.open(doc));World.mount(doc)
 }catch(e){console.warn('history/b893.json недоступний, №893 показано з коду',e)}
 await loadVersions()
 if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
+if(isBikeLink()&&village){explore();const at=rideTarget(window.location.hash);queueMicrotask(()=>startBike(...at))}
 const sharedRide=periodTarget(window.location.hash)
 if(sharedRide&&village){
  explore();browse=true;choosePeriod(sharedPeriod(sharedRide.index))
  if(sharedRide.kind==='wagon')queueMicrotask(()=>startWagon(...sharedRide.target))
+ if(sharedRide.kind==='bike')queueMicrotask(()=>startBike(...sharedRide.target))
  if(sharedRide.kind==='drive')queueMicrotask(()=>startCar(...sharedRide.target))
 }
 const footLink=sharedRide?.kind==='foot'?sharedRide.target:footTarget(window.location.hash)
