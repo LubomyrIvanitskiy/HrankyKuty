@@ -1256,7 +1256,7 @@ if(finishKind<-.9){
 #endif
     shade=earth*max(0.,1.-color.r-sandy-paved-color.b-hollow)+clay*color.r+sand*sandy+stones*color.b+lawn*hollow+tar*paved;
     if(below){
-     if(icy>0.)shade=mix(shade,mix(vec3(.70,.82,.95),vec3(.97,.98,.99),smoothstep(.25,.9,finishUV.y))*(1.+.14*broad.g+.2*fine.r+.16*close*grit.g),icy);
+     if(icy>0.)shade=mix(shade,mix(vec3(.60,.84,1.12),vec3(.98,.99,1.),smoothstep(.2,.95,finishUV.y))*(1.+.05*broad.g+.07*fine.r+.07*close*grit.g),icy);
      cave=finishUV.y;gl_FragColor=vec4(shade,1.);return;}
     gl_FragColor=vec4(shade*finishUV.y,1.);return;
    }
@@ -14292,7 +14292,7 @@ function buildCaves(){
    // A trodden floor and a dark ceiling: it is clear where down is.
    const lies=(caves.field.at(q[0],q[1]-.12,q[2])-caves.field.at(q[0],q[1]+.12,q[2]))/.24,floor_=smooth((lies-.45)/.45),roof=smooth((-lies-.4)/.5),dry=1-.62*floor_
    // In the snow the walls are white, and where little of it is left overhead the day shines through.
-   if(snow&&q[1]>bareAt(q[0],q[2])+.02){c=[...q,0,3,0,8200+100*clamp(max(caveLight(...q)*shape,.8*Math.exp(-max(0,deep)/.75)),.09,1.1)];made.set(q,c);return c}
+   if(snow&&q[1]>bareAt(q[0],q[2])+.02){c=[...q,0,3,0,8200+100*clamp(max(caveLight(...q)*(.6+.4*shape),.95*Math.exp(-max(0,deep)/1.2)),.24,1.1)];made.set(q,c);return c}
    c=[...q,clay*(1-stone)*(.72+.28*band)*dry*(1-.75*roof),.1*band*clay*dry+.5*floor_,stone*dry*(1-.75*roof),8200+100*clamp(caveLight(...q)*shape,.05,1.2)]
    made.set(q,c);return c
   }
@@ -15827,7 +15827,8 @@ function brushSnow(b,to,form,time){
  if(!b.snow){
   if(b.worked||snow.at(...to)<.04)return false
   b.snow={goal:brushTool==='level'&&!brushSize.slope?landAt(...to):form.sharp?VillageSoil.pyramid(form,...to,landAt,brushTool==='heap'?1:-1):brushSize.slope?VillageSoil.incline(brushSize,...to,landAt,brushTool==='heap'?1:-1,brushTool==='level'):null}
- }else if(brushTool==='dig'&&snow.at(...to)<.02){b.snow=null;return false}
+ }
+ // One touch goes down to the land and no deeper: the earth is dug by the next one.
  const from=b.at||to,far=hypot(to[0]-from[0],to[1]-from[1]),n=max(1,Math.ceil(far/(min(brushSize.width,brushSize.length)*.17))),shape=VillageSoil.brush(form)
  // Snow is lighter than earth: it goes twice as fast.
  const amount=brushTool==='level'?min(1,time*brushSize.power*2/n):time*brushSize.power*.9/n*(form.sharp?max(1,min(form.width,form.length)/14):1)

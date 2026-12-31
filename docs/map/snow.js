@@ -6,7 +6,7 @@
 // Pure numbers, without the picture. Places are metres of the village, x to the east and z to the north.
 globalThis.VillageSnow=(()=>{
  const {floor,min,max,abs,hypot,sin,cos,round}=Math
- const N=321,PIECE=32,RIM=24,MOST=12,LEE=.16,FRONT=.5,ROOF_MOST=.8
+ const N=321,PIECE=32,RIM=44,MOST=12,LEE=.16,FRONT=.5,ROOF_MOST=.8
  const clamp=(v,a=0,b=1)=>max(a,min(b,v))
  const hash=(i,j)=>{let h=Math.imul(i,374761393)+Math.imul(j,668265263);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296-.5}
  const noise=(x,z)=>{const i=floor(x),j=floor(z);let u=x-i,v=z-j;u*=u*(3-2*u);v*=v*(3-2*v);return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v}
@@ -95,7 +95,7 @@ globalThis.VillageSnow=(()=>{
    const wx=wind[0]*dir,wz=wind[1]*dir,wide=abs(wx)>=abs(wz),p=wide?wx:wz,r=wide?wz:wx,go=p>0?1:-1,side=r/abs(p),drop=fall/abs(p),A=wide?1:N,C=wide?N:1
    const s0=side>0?-1:1,t=abs(side)
    for(let i=0;i<N;i++){
-    if((i&31)===31)yield
+    if((i&15)===15)yield
     const m=go>0?i:N-1-i
     for(let j=0;j<N;j++){
      const k=m*A+j*C;let v=S[k];if(F[k])v=max(v,G[k]+F[k]);if(R[k]===R[k])v=max(v,R[k]+q.roof)
@@ -106,6 +106,8 @@ globalThis.VillageSnow=(()=>{
   }
   function* work({seconds:dt,fall,power,melt,grown}){
    const inc=fall*dt,w=fall?clamp(.2+power/100):0,turn=-.53+.25*sin(q.time*.011),wind=[cos(turn),sin(turn)]
+   // The waves stop growing when the snow is deep.
+   const swell=clamp(1.4-q.base*.8)
    let most=0
    if(fall){yield* calm(E,wind,1,LEE);yield* calm(B,wind,-1,FRONT)}
    // A step reads what was before it, so the order of the places does not matter.
@@ -118,8 +120,8 @@ globalThis.VillageSnow=(()=>{
      if(fall){
       const h=S[k],a=max(0,i-3),b=min(N-1,i+3),e=max(0,j-3),f=min(N-1,j+3)
       // Humps are bare, hollows are full.
-      const hump=h-(S[j*N+a]+S[j*N+b]+S[e*N+i]+S[f*N+i])/4
-      d=inc*clamp(1+M[k]*(.5+.5*w)-hump*(hump>0?1.5:.9)*w,.12,2.1)
+      const near=h-(S[k-(i?1:0)]+S[k+(i<N-1?1:0)]+S[k-(j?N:0)]+S[k+(j<N-1?N:0)])/4,hump=.6*(h-(S[j*N+a]+S[j*N+b]+S[e*N+i]+S[f*N+i])/4)+2*near
+      d=inc*clamp(1+M[k]*(.6+.5*w)*swell-hump*(hump>0?1.5:.9)*w,.12,2.1)
       const lee=E[k]-h,front=B[k]-h
       // Snow does not lie high right at the wall that the wind meets: there it whirls.
       if(lee>.03)d+=min(lee*.5,inc*w*5*min(1,lee/.9))
@@ -130,18 +132,18 @@ globalThis.VillageSnow=(()=>{
    }
    for(let j=0;j<N;j++)for(let i=0;i<N;i++){const k=j*N+i;S[k]=G[k]+depth(k)}
    yield
-   // Fresh snow slides from what is too steep. When none falls, a cut wall stands.
-   if(fall)for(let turns=0;turns<2;turns++)for(let j=1;j<N-1;j++)for(let i=1;i<N-1;i++){
+   // Fresh snow slides from what is too steep. In frost a cut wall stands, in a thaw it settles.
+   if(fall||melt)for(let turns=0;turns<2;turns++)for(let j=1;j<N-1;j++){if((j&31)===31)yield;for(let i=1;i<N-1;i++){
     const k=j*N+i
     if(R[k]===R[k])continue
     for(const o of [k+1,k+N]){
      if(R[o]===R[o])continue
-     const g=S[k]-S[o],x=abs(g)-1.25
+     const g=S[k]-S[o],x=abs(g)-(fall?1.25:.9)
      if(x<=0)continue
      const from=g>0?k:o,to=g>0?o:k,m=min(x*.3,depth(from))
      D[from]-=m;D[to]+=m;S[from]-=m;S[to]+=m
     }
-   }
+   }}
    yield
    if(fall)q.roof=min(ROOF_MOST,q.roof+inc*.7)
    else q.roof=max(0,q.roof-melt*dt)
@@ -251,7 +253,7 @@ globalThis.VillageSnow=(()=>{
   function cap(deep){
    const c=[],A=22,C=8,at=(i,s,j)=>{
     const u=-1+2*i/A,t=j/C,round_=min(1,(1-abs(u))*7+.25)*min(1,(1-t)*6+.35),y=roof(X+u*l,Z)-t*d*slopeOf+deep*round_-(j===0?deep*.12:0)
-    return [X+u*(l+.04),y,Z+s*t*(d+.05*min(1,deep*4)),...[.93,.95,.97].map(v=>v*(s<0?.86:1)),1]
+    return [X+u*(l+.04),y,Z+s*t*(d+.05*min(1,deep*4)),...[.86,.89,.93].map(v=>v*(s<0?1.04:.93)),1]
    }
    for(const s of [-1,1]){
     for(let i=0;i<A;i++)for(let j=0;j<C;j++){const p=at(i,s,j),q=at(i+1,s,j),r=at(i+1,s,j+1),o=at(i,s,j+1);c.push(...p,...q,...r,...p,...r,...o)}
