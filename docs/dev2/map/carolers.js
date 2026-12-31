@@ -1,0 +1,209 @@
+// Carolers of 2000-2005 with a star: in winter they go along the street from house to house and sing at every door.
+// The people are ready models by other authors, see carolers/CREDITS.txt; tools/carolers makes the .bin files. All of them are invented.
+// The streets and the ways to the doors are those of villagers.js, the file format is that of farm.js.
+// x east, z north, y up, metres. A heading a looks along (sin a, cos a), as everywhere on the map.
+globalThis.Carolers=(()=>{
+ const {sin,cos,abs,min,max,hypot,PI,atan2,floor}=Math
+ const clamp=(v,a=0,b=1)=>max(a,min(b,v)),gap=(a,b)=>atan2(sin(b-a),cos(b-a))
+ // The boy with the star goes first. at: their places round the door, right and back from the boy.
+ const cast=[
+  {kind:'boy',back:0,side:0,at:[0,0],star:true},
+  {kind:'girl',back:.95,side:-.4,at:[-.85,.12]},
+  {kind:'man',back:1.75,side:.45,at:[.95,.3]},
+  {kind:'puffer',back:2.7,side:-.45,at:[-1.55,.75]},
+  {kind:'grandpa',back:3.5,side:.4,at:[1.75,.95]}
+ ]
+ // Old carols that everybody in Halychyna sings.
+ const songs=[
+  ['Нова радість стала,','яка не бувала:','над вертепом звізда ясна','світлом засіяла!'],
+  ['Бог предвічний народився,','прийшов днесь із небес,','щоб спас люд свій весь,','і утішився.'],
+  ['Добрий вечір тобі,','пане господарю!','Радуйся! Ой радуйся, земле,','Син Божий народився!']
+ ],wish='Христос народився! З Різдвом вас!'
+ const SING=34,PACE=1.2
+ // Up and down the streets named by stops, at every house with a path from the road.
+ function create(data,stops){
+  const V=globalThis.Villagers,net=V.network(data.roads),legs=stops.slice(1).map((q,i)=>V.route(net,stops[i],q)).filter(Boolean)
+  const doors=data.paths.map(o=>V.doorway(net,o.path,o.walls)).filter(Boolean),line=[],calls=[]
+  const add=p=>{const q=line.at(-1);if(!q||hypot(q[0]-p[0],q[1]-p[1])>.05)line.push([p[0],p[1],q?q[2]+hypot(q[0]-p[0],q[1]-p[1]):0])}
+  for(const leg of legs){
+   const own=[]
+   for(const d of doors)for(let i=1;i<leg.line.length;i++){
+    const a=leg.line[i-1],b=leg.line[i],x=b[0]-a[0],z=b[1]-a[1],t=clamp(((d.road[0]-a[0])*x+(d.road[1]-a[1])*z)/(x*x+z*z||1))
+    if(hypot(a[0]+x*t-d.road[0],a[1]+z*t-d.road[1])<1){own.push([leg.s[i-1]+t*(leg.s[i]-leg.s[i-1]),d.way]);break}
+   }
+   own.sort((a,b)=>a[0]-b[0])
+   let s=0
+   const walk=to=>{for(;s<to;s=min(to,s+2)){const p=V.lane(leg,s);add(p)}}
+   for(const [at,way] of own){
+    if(at<s+12&&s)continue
+    walk(at)
+    // They stop two steps before the door and turn to it.
+    // Where a closed gate or a fence is in the way, they sing in front of it.
+    let end=max(.5,way.length-2);const there=[],shut=data.wall
+    if(shut)for(let u=.6;u<=end;u+=.2)if(shut(...V.along(way,u))){end=max(.1,u-1.1);break}
+    for(let u=0;u<end;u+=.7)there.push(V.along(way,u));there.push(V.along(way,end))
+    for(const p of there)add(p)
+    const p=there.at(-1),q=V.along(way,way.length);const a=atan2(q[0]-p[0],q[1]-p[1]),c=cos(a),n=sin(a)
+    // Everybody has a free place round the boy: nearer, or behind, where a wall stands.
+    const free=(x,z)=>{for(let k=1;k<=8;k++)if(shut(p[0]+(x-p[0])*(k/8+.02),p[1]+(z-p[1])*(k/8+.02))||k===8&&[[.35,0],[-.35,0],[0,.35],[0,-.35]].some(e=>shut(x+e[0],z+e[1])))return false;return true},spots=[]
+    for(const {at:[r,b]} of cast){
+     let best=null
+     for(const [f,g] of [[1,0],[1,.5],[.8,.8],[.6,1.2],[-.7,1.2],[.4,1.7],[-.4,2.2],[.3,2.7],[-.3,3.2],[0,1],[0,2],[0,3]]){const x=p[0]+c*r*f-n*(b+g*(r?1:0)),z=p[1]-n*r*f-c*(b+g*(r?1:0));if((!r||!shut||free(x,z))&&!spots.some(q=>hypot(q[0]-x,q[1]-z)<.6)){best=[x,z];break}}
+     spots.push(best||[...V.along(way,max(0,end-spots.length*.75)).slice(0,2)])
+    }
+    calls.push({s:line.at(-1)[2],at:[p[0],p[1]],a,spots})
+    for(const p of there.reverse())add(p)
+   }
+   walk(leg.length)
+  }
+  if(line.length<2)return null
+  const w={line,calls,length:line.at(-1)[2],s:0,next:0,sing:0,song:0,time:0,all:[]}
+  // They have already been under way when somebody comes.
+  if(calls.length){w.s=max(0,calls[0].s-14)}
+  w.all=cast.map((c,i)=>{const [x,z,a]=place(w,w.s-c.back,c.side);return {...c,x,z,a,v:0,clip:'walk',t:i*.37,size:1}})
+  return w
+ }
+ function place(w,s,side=0){
+  s=((s%w.length)+w.length)%w.length
+  let lo=1,hi=w.line.length-1
+  while(lo<hi){const m=(lo+hi)>>1;if(w.line[m][2]<s)lo=m+1;else hi=m}
+  const a=w.line[lo-1],b=w.line[lo],d=b[2]-a[2]||1,t=(s-a[2])/d,u=(b[0]-a[0])/d,v=(b[1]-a[1])/d
+  return [a[0]+(b[0]-a[0])*t+v*side,a[1]+(b[1]-a[1])*t-u*side,atan2(u,v)]
+ }
+ function step(w,dt,env,models={}){
+  w.time+=dt
+  const call=w.calls[w.next],lead=w.all[0]
+  if(w.sing>0){w.sing-=dt;if(w.sing<=0){w.next=(w.next+1)%w.calls.length;w.song++;w.s+=.05}}
+  else{
+   // Nobody is left behind, and nobody walks into a guest.
+   const slow=w.all.some(p=>p.late>2.5)?.35:1,you=env.you,block=you&&hypot(you[0]-lead.x,you[1]-lead.z)<1.3&&cos(gap(lead.a,atan2(you[0]-lead.x,you[1]-lead.z)))>.3
+   if(!block)w.s+=PACE*slow*dt
+   if(call&&w.s>=call.s&&w.s<call.s+3){w.s=call.s;w.sing=SING}
+   if(w.s>=w.length){w.s-=w.length;w.next=0}
+  }
+  const here=w.sing>0?call:null
+  for(const p of w.all){
+   let x,z,a
+   if(here){[x,z]=here.spots[w.all.indexOf(p)];a=here.a-p.at[0]*.16}
+   else [x,z,a]=place(w,w.s-p.back,p.side)
+   const dx=x-p.x,dz=z-p.z,d=hypot(dx,dz);p.late=d
+   if(d>25){p.x=x;p.z=z;p.a=a;continue}
+   const v=min(1.9,d*2.2,(p.v||0)+dt*2.5),go=d>.06&&v>.12
+   if(go){
+    const n=min(d,v*dt);p.x+=dx/d*n;p.z+=dz/d*n
+    p.a+=clamp(gap(p.a,d>.35?atan2(dx,dz):a),-dt*4,dt*4)
+   }else p.a+=clamp(gap(p.a,a),-dt*2.5,dt*2.5)
+   p.v=go?v:0
+   const clip=p.v>.25?'walk':'idle'
+   if(clip!==p.clip&&p.mix===undefined){p.was=[p.clip,p.t];p.clip=clip;if(clip==='idle')p.t=w.all.indexOf(p)*.7;p.mix=0}
+   if(p.mix!==undefined&&(p.mix+=dt*4)>=1)p.mix=p.was=undefined
+   p.t+=dt*(p.clip==='walk'?clamp(p.v/(models[p.kind]?.clips.walk.speed||1.3),.4,1.7):1)
+  }
+ }
+ // What is heard now: a line of the carol, at the end the wish.
+ function words(w){
+  if(w.sing<=0||w.all[0].late>.6)return ''
+  const t=SING-w.sing,s=songs[w.song%songs.length],i=floor((t-1.5)/3.6)
+  return t<1.5?'':w.sing<4?wish:i<s.length*2?s[i%s.length]:s.at(-1)
+ }
+ function mount(api){
+  const {engine,BAB,g}=api,models={},failed={}
+  let world=null,last=0,seen=[],fx=null,stamp=0
+  const box=document.createElement('div'),style=document.createElement('style')
+  box.id='carolSays';box.hidden=true
+  style.textContent=`#carolSays{position:fixed;left:0;top:0;z-index:4;max-width:min(250px,66vw);padding:9px 14px 10px;border-radius:16px;background:#fffdf4f2;color:#1c2b2b;font:500 16px/1.3 system-ui;box-shadow:0 3px 14px #10263255;pointer-events:none;will-change:transform}#carolSays[hidden]{display:none}`
+  document.head.append(style);document.body.append(box)
+  function effect(){
+   fx=engine.createEffect({vertexSource:`
+    attribute vec3 p0,p1;attribute vec2 n0,n1,uv;
+    uniform vec3 at,side,up,front,lens,sun,lamp;uniform vec4 pose;uniform vec2 way,glow;uniform float day;varying vec2 st;varying vec3 tint;
+    vec3 open(vec2 e){vec3 n=vec3(e.x,1.-abs(e.x)-abs(e.y),e.y);if(n.y<0.)n.xz=(1.-abs(n.zx))*vec2(n.x<0.?-1.:1.,n.z<0.?-1.:1.);return n;}
+    vec3 turn(vec3 v){v=vec3(v.x,v.y*pose.w-v.z*pose.z,v.y*pose.z+v.z*pose.w);return vec3(v.x*way.y+v.z*way.x,v.y,v.z*way.y-v.x*way.x);}
+    void main(){
+     vec3 r=at+turn(mix(p0,p1,pose.x)*pose.y),n=normalize(turn(mix(open(n0),open(n1),pose.x))),l=lamp-r;
+     float z=dot(r,front);st=uv;
+     tint=(.6+.17*n.y+.42*max(0.,dot(n,sun)))*mix(vec3(.2,.26,.38),vec3(1.),day);
+     // By night the candle in the star lights up those around it.
+     tint+=glow.y*vec3(1.,.72,.4)*(.35+.65*max(0.,dot(n,normalize(l))))/(1.+.55*dot(l,l));
+     tint=mix(tint,vec3(1.12,1.,.8),glow.x);
+     gl_Position=vec4(dot(r,side)*lens.x,dot(r,up)*lens.y+lens.z*z,z*1.000001-.24,z);}`,
+    fragmentSource:'precision mediump float;varying vec2 st;varying vec3 tint;uniform sampler2D skin;void main(){gl_FragColor=vec4(texture2D(skin,st).rgb*tint,1.);}'},
+    ['p0','p1','n0','n1','uv'],['at','side','up','front','lens','sun','lamp','pose','way','glow','day','skin'],[],'',null,api.restore)
+  }
+  async function load(kind){
+   if(models[kind]||failed[kind]>performance.now())return
+   failed[kind]=performance.now()+20000
+   try{
+    const r=await fetch('carolers/'+kind+'.bin?v='+api.version,{priority:'low'});if(!r.ok)throw Error(r.status)
+    const m=globalThis.Farm.decode(await r.arrayBuffer()),img=await createImageBitmap(new Blob([m.image],{type:'image/jpeg'}))
+    const tex=g.createTexture();g.activeTexture(g.TEXTURE0+8);g.bindTexture(g.TEXTURE_2D,tex)
+    g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.texImage2D(g.TEXTURE_2D,0,g.RGB,g.RGB,g.UNSIGNED_BYTE,img)
+    g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
+    const mip=!!g.texStorage2D;if(mip)g.generateMipmap(g.TEXTURE_2D)
+    g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,mip?g.LINEAR_MIPMAP_LINEAR:g.LINEAR);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MAG_FILTER,g.LINEAR)
+    img.close?.()
+    const vb=engine.createVertexBuffer(m.points),ib=engine.createIndexBuffer(m.faces),B=BAB.VertexBuffer
+    const part=(name,at,size,type,stride)=>new B(engine,vb,name,false,false,stride,false,at,size,type,true,true)
+    m.parts=Array.from({length:m.frames},(_,f)=>['0','1'].map(i=>[part('p'+i,f*m.n*8,3,B.SHORT,8),part('n'+i,f*m.n*8+6,2,B.BYTE,8)]))
+    m.uv=part('uv',m.uvAt,2,B.UNSIGNED_SHORT,4)
+    const all=new Int16Array(m.points.slice(0,m.uvAt).buffer),i=m.marks?.hand
+    // Where the hand with the star is in every frame.
+    if(i!==undefined)m.hand=Array.from({length:m.frames},(_,f)=>[0,1,2].map(c=>all[(f*m.n+i)*4+c]/32767*m.unit))
+    Object.assign(m,{tex,ib,image:null,points:null});models[kind]=m;api.changed()
+   }catch(e){console.warn('Carolers',kind,e)}
+  }
+  const frameOf=(m,clip,t)=>{const c=m.clips[clip]||m.clips.idle,u=t/c.time%1*c.n,i=floor(u);return [c.at+i,c.at+(i+1)%c.n,u-i]}
+  const poseOf=(m,p)=>{const f=frameOf(m,p.clip,p.t);if(p.was){const w=frameOf(m,...p.was);return [w[w[2]<.5?0:1],f[f[2]<.5?0:1],p.mix]}return f}
+  function grip(p){
+   const m=models[p.kind];if(!m?.hand)return null
+   const [a,b,k]=poseOf(m,p),q=[0,1,2].map(c=>(m.hand[a][c]*(1-k)+m.hand[b][c]*k)*p.size);q[2]+=.05
+   return [p.x+q[0]*cos(p.a)+q[2]*sin(p.a),p.y+q[1],p.z+q[2]*cos(p.a)-q[0]*sin(p.a)]
+  }
+  function say(env){
+   const p=world.all[0],near=env.you&&!env.busy&&hypot(p.x-env.you[0],p.z-env.you[1])<22,text=near?words(world):'',q=text&&api.project(p.x,p.y+2.75,p.z)
+   box.hidden=!q;if(!q)return
+   if(box.textContent!==text)box.textContent=text
+   const w=box.offsetWidth,h=box.offsetHeight
+   box.style.transform='translate('+clamp(q.x-w/2,8,innerWidth-w-8).toFixed(1)+'px,'+clamp(q.y-h,76,innerHeight-h-150).toFixed(1)+'px)'
+  }
+  return {
+   frame(now,env){
+    const dt=min(.1,max(0,(now-last)/1000));last=now;seen=[]
+    if(!env.on){box.hidden=true;return ''}
+    if(!world){const data=api.data();if(!data)return '';world=create(data,api.stops)||{all:[]};if(world.line)for(let i=0;i<900&&!(world.sing>0&&world.sing<SING-5);i++)step(world,.1,{},models)}
+    if(!world.line)return ''
+    if(!env.still&&!env.paused)step(world,dt,env,models)
+    const [ex,ey,ez]=env.eye
+    if(hypot(world.all[0].x-ex,world.all[0].z-ez)>260){box.hidden=true;return ''}
+    if(!fx)effect()
+    for(const p of world.all){
+     load(p.kind);p.y=api.ground(p.x,p.z);p.far=hypot(p.x-ex,p.z-ez,p.y+1-ey)
+     if(p.far<9||api.project(p.x,p.y+1,p.z))seen.push(p)
+    }
+    load('star');say(env)
+    if(!seen.length)return ''
+    const d=min(...seen.map(p=>p.far));stamp=floor(now*(d<60?api.compact?.03:.045:.02))
+    return '|carol'+(env.still||env.paused?seen.length:stamp)
+   },
+   draw(sun,day){
+    if(!fx||!seen.length)return
+    if(!fx.isReady()){api.changed();return}
+    api.shade(seen.filter(p=>p.far<120).map(p=>[p.x,p.y,p.z,.4]))
+    const {F,R,B,lx,ly,shift}=api.lens(),[X,Y,Z]=api.eye(),night=1-day,boy=world.all.find(p=>p.star),hand=boy.y===undefined?null:grip(boy)
+    engine.enableEffect(fx);fx.setFloat3('front',...F);fx.setFloat3('side',...R);fx.setFloat3('up',...B);fx.setFloat3('lens',lx,ly,shift);fx.setFloat3('sun',...sun);fx.setFloat('day',day);fx.setInt('skin',8)
+    const lamp=hand||[X,Y+500,Z];fx.setFloat3('lamp',lamp[0]-X,lamp[1]+.92-Y,lamp[2]-Z)
+    const put=(m,x,y,z,a,[i,j,k],size,lean,glow)=>{
+     g.activeTexture(g.TEXTURE0+8);g.bindTexture(g.TEXTURE_2D,m.tex)
+     fx.setFloat3('at',x-X,y-Y,z-Z);fx.setFloat4('pose',k,m.unit*size,sin(lean),cos(lean));fx.setFloat2('way',sin(a),cos(a));fx.setFloat2('glow',glow,night*1.1)
+     const A=m.parts[i][0],C=m.parts[j][1];engine.bindBuffers({p0:A[0],n0:A[1],p1:C[0],n1:C[1],uv:m.uv},m.ib,fx);engine.drawElementsType(BAB.Constants.MATERIAL_TriangleFillMode,0,m.k)
+    }
+    for(const p of seen){const m=models[p.kind];if(m)put(m,p.x,p.y,p.z,p.a,poseOf(m,p),p.size,0,0)}
+    const s=models.star
+    if(s&&hand)put(s,...hand,boy.a,frameOf(s,'idle',world.time),1,-.06+.03*sin(world.time*1.9),.25+.75*night)
+    api.restore()
+   },
+   get world(){return world},get models(){return models}
+  }
+ }
+ return {cast,create,place,step,words,mount,SING}
+})()
