@@ -12618,7 +12618,8 @@ function loop(now){
  syncWater();stormFrame(now);snowFrame(now)
  const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood,awash=flood!==null&&Y<flood+.3
  diver.frame(now,dived,[X-hx+.9*sin(bearing),Y-.5,Z-hz+.9*cos(bearing)],flood,[X-hx,Y,Z-hz],below?.35:1)
- showDepth(dived,flood)
+ // Under the ground: from the eyes up to the grass.
+ showDepth(dived,flood,below&&(strolling||delving())?ground-Y:0)
  const velocity=locked?0:hypot(vx,vy,vz)
 
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
@@ -18015,10 +18016,10 @@ const fishing=globalThis.Tackle&&globalThis.ShoreFishing?.mount({...rideAPI,
 })
 const diver=VillageDiver.mount({unlock:()=>logFire.unlock(),project:(...a)=>cardLens?onScreen(...a):null,calm:()=>calmMotion.matches})
 let depthText=''
-function showDepth(on,level){
- const text=on?(level-Y<9.95?(level-Y).toFixed(1).replace('.',','):Math.round(level-Y))+' м':''
+function showDepth(on,level,deep=0){
+ const say=v=>(v<9.95?v.toFixed(1).replace('.',','):Math.round(v))+' м',text=on?say(level-Y):deep>.3?'↑ '+say(deep):''
  if(text===depthText)return
- if(!text!==!depthText)ui('level').classList.toggle('water',!!text)
+ ui('level').classList.toggle('water',on)
  depthText=text;ui('depth').textContent=text
 }
 function advanceFlight(){
