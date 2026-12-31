@@ -1976,7 +1976,7 @@ void paint(){
   gl_FragColor=vec4(c,1.);return;
  }
  // Crop strips only. Keep the line of sight clear when orbiting a car.
- if(objects>1.5&&objects<2.5&&vehiclePos.w==1.&&
+ if(objects>1.5&&objects<2.5&&(vehiclePos.w==1.||vehiclePos.w>2.5)&&
     (abs(color.a-1.125)<.001||abs(color.a+8.)<.01)){
   vec2 toCar=vehiclePos.xz;
   float t=clamp(dot(ray.xz,toCar)/max(.001,dot(toCar,toCar)),0.,1.);
@@ -2002,9 +2002,9 @@ void paint(){
  if(vehiclePos.w>.5&&sky<.5){
   vec3 p=ray-vehiclePos.xyz;
   vec2 road=vec2(dot(p.xz,vec2(vehicleDir.z,-vehicleDir.x)),dot(p.xz,vehicleDir.xz));
-  vec2 outside=max(abs(road)-vec2(.61,1.57),0.);
+  vec2 outside=max(abs(road)-(vehiclePos.w>2.5?vec2(.02,.72):vec2(.61,1.57)),0.);
   float shade=(1.-smoothstep(0.,.54,length(outside)))*(1.-smoothstep(.75,2.4,abs(p.y)));
-  if(vehiclePos.w>1.5){
+  if(vehiclePos.w>1.5&&vehiclePos.w<2.5){
    vec2 team=vec2(abs(road.x)-.63,road.y-3.55);
    float horses=1.-smoothstep(.46,1.,length(team/vec2(.62,1.47)));
    shade=max(shade,horses*(1.-smoothstep(1.1,2.6,abs(p.y))));
@@ -9382,7 +9382,7 @@ function placeHint(){
  ui('flagHere').setAttribute('aria-pressed',String(own));ui('flagHere').setAttribute('aria-label',own?'Зняти прапорець':'Поставити прапорець')
  const link=ui('driveLink')
  link.hidden=!(walk?.car||strolling||walk?.free)
- link.title=walk?.wagon?'Скопіювати посилання на віз':walk?.car?'Скопіювати посилання на авто':'Скопіювати посилання на прогулянку'
+ link.title=walk?.wagon?'Скопіювати посилання на віз':walk?.bike?'Скопіювати посилання на ровер':walk?.car?'Скопіювати посилання на авто':'Скопіювати посилання на прогулянку'
  link.setAttribute('aria-label',link.title)
 }
 function driveTarget(hash){
@@ -9390,6 +9390,8 @@ function driveTarget(hash){
  if(!m||((abs(+m[1])>1900||abs(+m[2])>1600)&&!inRozdil(+m[1],+m[2]))||abs(+m[3])>360)return null
  return [+m[1],+m[2],+m[3]*Math.PI/180,true]
 }
+const rideTarget=hash=>driveTarget(hash.replace(/^#bike\//,'#drive/'))
+const isBikeLink=()=>/^#bike\//.test(window.location.hash)&&!!rideTarget(window.location.hash)
 function isDriveLink(){
  const hash=window.location.hash
  return hash==='#drive'||!!driveTarget(hash)
@@ -9417,8 +9419,8 @@ ui('driveLink').onclick=async()=>{
  const point=x.toFixed(3)+'/'+z.toFixed(3)+'/'+degrees.toFixed(3)
  const year=displayYear
  const prefix=year?year+'/':''
- url.hash=driving?(walk.wagon?'wagon/':'drive/')+prefix+point:PhotoCamera.footHash(year,x,z,degrees,tilt,below&&!pick?feetY:undefined)
- const valid=year?periodTarget(url.hash):driving?driveTarget(url.hash):footTarget(url.hash)
+ url.hash=driving?(walk.wagon?'wagon/':walk.bike?'bike/':'drive/')+prefix+point:PhotoCamera.footHash(year,x,z,degrees,tilt,below&&!pick?feetY:undefined)
+ const valid=year?periodTarget(url.hash):driving?rideTarget(url.hash):footTarget(url.hash)
  if(walk?.wagon&&pick&&!walk.motor.canPlace(x,z,walk.motor.car.a)){
   routeHint.textContent='Тут тісно для запрягу. Виберіть вільне місце';return
  }
@@ -9427,7 +9429,7 @@ ui('driveLink').onclick=async()=>{
   return
  }
  const selected=pick
- const done=selected?'Посилання на вибрану точку скопійовано':walk?.wagon?'Посилання на віз скопійовано':driving?'Посилання на місце авто скопійовано':'Посилання на прогулянку скопійовано'
+ const done=selected?'Посилання на вибрану точку скопійовано':walk?.wagon?'Посилання на віз скопійовано':walk?.bike?'Посилання на ровер скопійовано':driving?'Посилання на місце авто скопійовано':'Посилання на прогулянку скопійовано'
  try{
   await navigator.clipboard.writeText(url.href)
   if(expanded&&pick===selected)routeHint.textContent=done
@@ -9435,7 +9437,7 @@ ui('driveLink').onclick=async()=>{
   if(!expanded||pick!==selected)return
   const field=document.createElement('input')
   field.type='text';field.readOnly=true;field.value=url.href
-  field.setAttribute('aria-label',walk?.wagon?'Посилання на віз':driving?'Посилання на авто':'Посилання на прогулянку')
+  field.setAttribute('aria-label',walk?.wagon?'Посилання на віз':walk?.bike?'Посилання на ровер':driving?'Посилання на авто':'Посилання на прогулянку')
   field.onclick=()=>field.select()
   routeHint.replaceChildren('Утримуйте адресу й виберіть «Копіювати»',field)
   field.focus();field.select()
@@ -9642,7 +9644,7 @@ ui('go').onclick=()=>{
  if(walk?.car){
   const w=walk,c=w.motor.car
   const result=relocate(w.motor,a,b,c.a)
-  if(!result){routeHint.textContent=w.wagon?'Тут тісно для запрягу. Виберіть іншу точку':'Тут немає місця для авто. Виберіть іншу точку';return}
+  if(!result){routeHint.textContent=w.wagon?'Тут тісно для запрягу. Виберіть іншу точку':w.bike?'Тут роверу немає місця. Виберіть іншу точку':'Тут немає місця для авто. Виберіть іншу точку';return}
   w.auto=false;w.choice=0;w.turn=0;w.pitch=.135;w.until=0
   if(result!=='Готово'){w.message=result;w.until=performance.now()+3000}
   if(w.chase)w.chase=chaseStart(c)
@@ -9933,7 +9935,7 @@ function transportYear(year,kind){
  return World.on('travel.'+kind,year)
 }
 function periodTarget(hash){
- const m=/^#(wagon|drive|foot)\/(\d{4})\/(.+)$/.exec(hash)
+ const m=/^#(wagon|drive|bike|foot)\/(\d{4})\/(.+)$/.exec(hash)
  if(!m||!transportYear(+m[2],m[1]))return null
  const index=periods.findIndex(p=>p.year===+m[2])
  if(index<0)return null
@@ -10003,17 +10005,21 @@ function wagonStep(w,dt,input){
  if(w.reading!==reading){ui('limitCar').textContent=reading;w.reading=reading}
  if(w.pace!==pace){ui('cruise').dataset.gait=c.gait;ui('cruise').setAttribute('aria-label',pace.slice(0,-2)+' км/год. Змінити хід');w.pace=pace}
 }
-function transportControls(wagon){
- ui('gasCar').textContent=wagon?'Вйо!':'Газ'
- ui('handCar').textContent=wagon?'Пррр!':'Ручник'
- ui('resetCar').title=wagon?'Повернути віз на шлях':'Повернути авто на дорогу'
+function transportControls(kind){
+ const wagon=kind==='wagon',bike=kind==='bike'
+ ui('gasCar').textContent=wagon?'Вйо!':bike?'Крути':'Газ'
+ ui('handCar').textContent=wagon?'Пррр!':bike?'Стій':'Ручник'
+ ui('resetCar').title=wagon?'Повернути віз на шлях':bike?'Повернути ровер на дорогу':'Повернути авто на дорогу'
  ui('resetCar').setAttribute('aria-label',ui('resetCar').title)
- ui('driveMini').setAttribute('aria-label',wagon?'Карта руху воза':'Карта руху авто')
- ui('cruise').title=wagon?'Змінити хід (P) · Крок 6, рись 14, галоп 26 км/год':'Автопілот (P)'
- if(wagon){
+ ui('driveMini').setAttribute('aria-label',wagon?'Карта руху воза':bike?'Карта руху ровера':'Карта руху авто')
+ ui('cruise').title=wagon?'Змінити хід (P) · Крок 6, рись 14, галоп 26 км/год':bike?'Дзвінок (P)':'Автопілот (P)'
+ ui('cruise').classList.toggle('bell',bike)
+ if(wagon||bike){
   ui('pilotSpeed').hidden=true;ui('cruise').removeAttribute('aria-pressed')
   for(const id of ['leftCar','rightCar'])ui(id).classList.remove('chosen')
- }else delete ui('cruise').dataset.gait
+ }
+ if(bike)ui('cruise').setAttribute('aria-label','Дзвінок')
+ if(!wagon)delete ui('cruise').dataset.gait
 }
 
 let exterior,exteriorLoad
@@ -10022,7 +10028,7 @@ function cameraUI(w){
  const outside=!!w.chase
  cameraButton.setAttribute('aria-pressed',String(outside))
  cameraButton.setAttribute('aria-busy',String(!!w.cameraBusy))
- cameraButton.title=outside?(w.wagon?'Місце візника (C)':'Вид із салону (C)'):'Вид ззаду (C)'
+ cameraButton.title=outside?(w.wagon?'Місце візника (C)':w.bike?'Вид із сідла (C)':'Вид із салону (C)'):'Вид ззаду (C)'
  cameraButton.setAttribute('aria-label',cameraButton.title)
 }
 function chaseStart(car){
@@ -10033,7 +10039,7 @@ cameraButton.onclick=async()=>{
  if(!w?.car||w.cameraBusy)return
  if(w.chase)w.chase=null
  else{
-  if(!w.wagon&&!exterior){
+  if(!w.wagon&&!w.bike&&!exterior){
    w.cameraBusy=true;cameraUI(w)
    try{
     exteriorLoad??=import('./hatch.js?v=1').then(m=>m.createHatch(engine,BAB,restoreSceneProgram))
@@ -10068,7 +10074,7 @@ function followCar(w,dt){
  const s=sin(bearing),b=cos(bearing)
  const aspect=innerWidth/innerHeight
  const base=aspect<1?max(6.9,3.25/aspect):max(6.15,aspect*3.15)
- const distance=base+(w.wagon?1.35:0)+min(1.25,hypot(c.vx,c.vz)*.042)
+ const distance=base*(w.bike?.68:1)+(w.wagon?1.35:0)+min(1.25,hypot(c.vx,c.vz)*.042)
  const horizontal=distance*cos(k.elevation)
  let reach=horizontal
  // Shorten the boom before it passes through a house.
@@ -10099,25 +10105,8 @@ let renderCabin,cabinLoad
 const pedals=new Map(),carKeys=new Map(Object.entries({
  KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
 }))
-async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
- const year=dates[slot()]
- if(cabinLoad||!village||!transportYear(year,'drive'))return
- if(navigator.userActivation?.isActive)globalThis.DriveSound?.arm()
- if(!renderCabin){
-  cabinLoad=true
-  houseTip('Завантажуємо салон…',true)
-  try{
-   const {createCabin}=await import('./cabin.js?v=retro2')
-   renderCabin=await createCabin(engine,BAB,g,restoreSceneProgram)
-   houseTip('')
-  }catch(err){
-   console.error(err)
-   houseTip('Не вдалося завантажити салон. Спробуйте ще раз.')
-   return
-  }finally{cabinLoad=false}
-  if(selectedSite||!periodBox.hidden)return
- }
- if(!village||dates[slot()]!==year)return
+// The village as a vehicle feels it: roads, walls, soil and snow.
+function villageMotor(year){
  const scene=year?oldRoads(year):null
  const footprints=[]
  if(!scene)village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(...collisionPolygons(i,houseOutline(i)))})
@@ -10137,6 +10126,75 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
   terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank})
  if(scene)motor.wet=scene.wet
+ return {scene,motor}
+}
+let bikeModule,bikeRenderer
+async function startBike(x,z,heading){
+ const year=dates[slot()]
+ if(cabinLoad||!village||!transportYear(year,'bike'))return
+ cabinLoad=true
+ try{
+  houseTip('Викочуємо ровер…',true)
+  bikeModule??=await import('./bike.js?v=3')
+  bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
+  houseTip('')
+  if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
+  const {scene,motor:land}=villageMotor(year),terrain=(a,b)=>land.ground(a,b)
+  const pit=(a,b,r)=>caves&&inMouth(a,b)&&caves.field.at(a,landAt(a,b)-.4,b)<0?[1,0]:land.contact(a,b,r)
+  const wintry=()=>climate.enabled&&(climate.weather===4||climate.season===3),wet=()=>climate.enabled&&climate.weather===3
+  const motor=bikeModule.createBike({terrain,contact:pit,wet:(a,b)=>!land.bridge(a,b)&&(scene?scene.wet(a,b):blockedSite(a,b)),
+   roads:scene?scene.roads:village.roads,
+   soft:(a,b)=>{const t=land.track(a,b,!!scene);return (t==='paved'?0:t==='dirt'?.12:.5)+(wintry()?.22:wet()&&t!=='paved'?.18:0)},
+   grip:(a,b)=>wintry()?.5:wet()?(land.track(a,b,!!scene)==='paved'?.7:.58):1})
+  const free=motor.place(x,z,heading)
+  if(!free&&!motor.spawn(x,z,heading)){houseTip('Тут роверу немає місця. Виберіть вільне місце.');return}
+  if(strolling)leaveStreet()
+  walk={car:true,bike:true,scene,motor,turn:0,pitch:.3,speed:0,choice:0,auto:false,until:0,chase:chaseStart(motor.car)}
+  if(!free){walk.message='Тут не стати · ровер на дорозі';walk.until=performance.now()+3000}
+  browse=true;recovering=false;resetBody(0);release();clearCarInput();pause(false)
+  cameraUI(walk);navUI();driveStep(0)
+ }catch(err){
+  console.error(err);houseTip('Не вдалося викотити ровер. Спробуйте ще раз.')
+ }finally{cabinLoad=false}
+}
+function bikeStep(w,dt,input){
+ const c=w.motor.car
+ w.motor.advance(dt,input);w.speed=c.speed
+ bikeModule.sound(c,dt)
+ if(w.chase)followCar(w,dt)
+ else{
+  if(!fingers.size){
+   w.turn*=Math.exp(-dt*5)
+   w.pitch=.3+(w.pitch-.3)*Math.exp(-dt*5)
+  }
+  const e=bikeModule.eye(c);X=hx+e[0];Y=e[1];Z=hz+e[2]
+  bearing=c.a+w.turn;tilt=w.pitch;levelCamera()
+ }
+ const label=performance.now()<w.until?w.message:c.blocked?'Перешкода':c.walking&&c.speed>0?'Круто, ледве тягнеш':w.scene?w.scene.year+' р.':'Ровер «Україна»'
+ const reading=(c.speed<-.1?'R ':'')+Math.round(abs(c.speed)*3.6)
+ if(w.label!==label){ui('driveInfo').textContent=label;w.label=label}
+ if(w.reading!==reading){ui('limitCar').textContent=reading;w.reading=reading}
+}
+async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
+ const year=dates[slot()]
+ if(cabinLoad||!village||!transportYear(year,'drive'))return
+ if(navigator.userActivation?.isActive)globalThis.DriveSound?.arm()
+ if(!renderCabin){
+  cabinLoad=true
+  houseTip('Завантажуємо салон…',true)
+  try{
+   const {createCabin}=await import('./cabin.js?v=retro2')
+   renderCabin=await createCabin(engine,BAB,g,restoreSceneProgram)
+   houseTip('')
+  }catch(err){
+   console.error(err)
+   houseTip('Не вдалося завантажити салон. Спробуйте ще раз.')
+   return
+  }finally{cabinLoad=false}
+  if(selectedSite||!periodBox.hidden)return
+ }
+ if(!village||dates[slot()]!==year)return
+ const {scene,motor}=villageMotor(year)
  // The car stands where the person is. Only a place where it cannot stand sends it to a road.
  const result=here&&(below&&strolling&&relocate(motor,x,z,heading,feetY)||relocate(motor,x,z,heading))||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
  if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
@@ -10281,6 +10339,7 @@ function driveStep(dt){
  const input={gas:false,stop:false,hand:false,left:false,right:false}
  for(const key of pedals.values())input[key]=true
  if(w.wagon)return wagonStep(w,dt,input)
+ if(w.bike)return bikeStep(w,dt,input)
  car.stopping=input.stop;car.powered=input.gas||w.auto
  // Rain makes asphalt wet and a garden mud. Snow is slippery everywhere.
  const grip=!climate.enabled?[1,1,1]:climate.weather===4?[.42,.44,.5]:climate.weather===3?[.7,.58,.52]:climate.season===3?[.62,.6,.6]:[1,1,1]
@@ -10323,6 +10382,7 @@ function clearCarInput(){
 function carInput(id,action){
  if(!walk?.car)return
  if(walk.wagon)wagonModule.enableSound()
+ else if(walk.bike)bikeModule.enableSound()
  else globalThis.DriveSound?.arm()
  if(paused)pause(false)
  if(walk.auto&&(action==='left'||action==='right')){
@@ -10346,7 +10406,7 @@ function carKey(e){
 window.addEventListener('keyup',e=>pedals.delete(e.code))
 // Touch browsers can grant audio playback only at the end of a gesture.
 document.addEventListener('pointerup',()=>{
- if(walk?.car&&!walk.wagon)globalThis.DriveSound?.arm()
+ if(walk?.car&&!walk.wagon&&!walk.bike)globalThis.DriveSound?.arm()
 },{capture:true,passive:true})
 window.addEventListener('blur',clearCarInput)
 window.addEventListener('focus',()=>{if(walk?.car&&paused)pause(false)})
@@ -10360,9 +10420,11 @@ for(const el of document.querySelectorAll('#drivePanel [data-action]')){
   pedals.delete(e.pointerId);el.classList.remove('pressed')
  }
 }
-ui('wagonStart').onclick=()=>mount(true)
-ui('carHere').onclick=ui('motorStart').onclick=()=>mount(false)
-function mount(wagon){
+ui('wagonStart').onclick=()=>mount('wagon')
+ui('bikeStart').onclick=()=>mount('bike')
+ui('carHere').onclick=ui('motorStart').onclick=()=>mount('car')
+function mount(kind){
+ const wagon=kind==='wagon'
  if(!village||waiting)return
  // Capture the vertical projection before camera changes or asynchronous loading.
  // A tilted view's orbit pivot can be hundreds of metres ahead of the camera.
@@ -10373,16 +10435,17 @@ function mount(wagon){
  explore();openClimate(false);clearPad()
  if(!periodBox.hidden)togglePeriod()
  if(wagon)startWagon(x,z,heading)
+ else if(kind==='bike')startBike(x,z,heading)
  else startCar(x,z,heading,true)
 }
 ui('carExit').onclick=leaveWalk
 // The mode button shows how we move now. Its menu offers what this year allows.
 const modeNow=ui('modeNow'),modeMenu=ui('modeMenu'),modeItems=[...modeMenu.querySelectorAll('[data-mode]')]
-function currentMode(){return walk?.car?walk.wagon?'wagon':'car':walk||strolling?'foot':'sky'}
+function currentMode(){return walk?.car?walk.wagon?'wagon':walk.bike?'bike':'car':walk||strolling?'foot':'sky'}
 let modesReady=false
 function showMode(){
  if(!modesReady)return
- const mode=currentMode(),allowed={sky:true,foot:!ui('street').hidden,car:!ui('motorStart').hidden,wagon:!ui('wagonStart').hidden,
+ const mode=currentMode(),allowed={sky:true,foot:!ui('street').hidden,car:!ui('motorStart').hidden,wagon:!ui('wagonStart').hidden,bike:!ui('bikeStart').hidden,
   sled:sledding(),boat:!!boatPlace}
  for(const item of modeItems){
   const on=item.dataset.mode===mode
@@ -10455,7 +10518,7 @@ function setMode(mode){
  const car=walk?.car&&walk.motor.car
  if(walk)leaveWalk()
  if(mode==='sky'){if(strolling)leaveStreet()}
- else if(mode!=='foot')mount(mode==='wagon')
+ else if(mode!=='foot')mount(mode)
  else if(!strolling){
   // Step out where the car stands.
   if(car){pivotX=hx+car.x;pivotZ=hz+car.z;bearing=car.a;dismounting=true}
@@ -10486,6 +10549,7 @@ ui('resetCar').onclick=()=>{
 }
 ui('cruise').onclick=()=>{
  if(!walk?.car)return
+ if(walk.bike){pause(false);bikeModule.bell();return}
  if(!walk.wagon)globalThis.DriveSound?.arm()
  clearCarInput();pause(false)
  if(walk.wagon){
@@ -10683,7 +10747,7 @@ let dismounting=false
 function leaveWalk(){
  globalThis.DriveSound?.stop()
  if(walk?.wagon)wagonModule.silenceDriver()
- const ride=walk?.scene?walk.motor.car:null
+ const ride=walk?.scene||walk?.bike?walk.motor.car:null
  if(walk?.car){clearCarInput();pause(false)}
  clearPad()
  if(walk?.free&&location.hash==='#haiova-foot')history.replaceState(null,'','#hranky-kuty')
@@ -10696,7 +10760,7 @@ function leaveWalk(){
   try{streetButton.click()}finally{dismounting=false}
   if(!strolling)placeEye()
  }
- if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')
+ if(location.hash.startsWith('#hayova/')||isDriveLink()||isBikeLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')
 }
 ui('walkFree').onclick=leaveWalk
 ui('streetTour').onchange=()=>{const j=+ui('streetTour').value;j>=walkPaths.length?launchTour(j-walkPaths.length):walkRoute(j);ui('streetTour').blur?.()}
@@ -10772,12 +10836,12 @@ function navUI(){
  document.body.classList.toggle('driving',!!walk?.car)
  showPip()
  showMode()
- if(walk?.car)transportControls(!!walk.wagon)
+ if(walk?.car)transportControls(currentMode())
  ui('carHere').hidden=!village
  ui('walkHere').hidden=!village
  ui('explore').hidden=browse||expanded
  ui('gestureHint').hidden=!!walk||!browse||!navTip||expanded
- ui('go').textContent=walk?.wagon?'Перенести віз':walk?.car?'Перенести авто':'Перейти сюди'
+ ui('go').textContent=walk?.wagon?'Перенести віз':walk?.bike?'Перенести ровер':walk?.car?'Перенести авто':'Перейти сюди'
 }
 function levelCamera(){
  q.set([cos(bearing/2),0,-sin(bearing/2),0])
@@ -10873,7 +10937,7 @@ function fromEye(angle){
 }
 function chooseCamera(on){
  if(waiting||expanded||browse===on)return
- if(walk){globalThis.DriveSound?.stop();clearTour();walk=null;if(location.hash.startsWith('#hayova/')||isDriveLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
+ if(walk){globalThis.DriveSound?.stop();clearTour();walk=null;if(location.hash.startsWith('#hayova/')||isDriveLink()||isBikeLink()||['#stroll','#shkilna368'].includes(location.hash))history.replaceState(null,'','#hranky-kuty')}
  fingers.clear();terrainTap.reset();browse=on
  if(!on&&location.hash==='#explore')history.replaceState(null,'','#hranky-kuty')
  if(on)fromEye(max(.64,-(localView()?.[4]||0)))
@@ -12856,7 +12920,7 @@ function loop(now){
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
  if(walk?.car)state+='|'+F.join(',')+'|'+R.join(',')
  if(animate&&climate.enabled&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.016:.025))
- const seated=!!walk?.car&&!walk.wagon&&!walk.chase
+ const seated=!!walk?.car&&!walk.wagon&&!walk.bike&&!walk.chase
  if((seated||below||dived)!==inCabin){inCabin=seated||below||dived;precipitation()}
  if(awash)state+='|'+floor(now*(compactGPU?.016:.025))
  if(seated&&climate.enabled&&climate.weather>2&&!calmMotion.matches)state+='|'+floor(now*(compactGPU?.024:.036))
@@ -12908,8 +12972,8 @@ function loop(now){
  if(generation%45===0)nearby(X,Z)
  if(walk?.car){
   const c=walk.motor.car
-  fx.setFloat4('vehiclePos',hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z,walk.wagon?2:walk.chase?1:0)
-  fx.setFloat4('vehicleDir',...c.F,!walk.wagon&&climate.enabled&&c.U[1]>.5?clamp((.7-daylight)*2):0)
+  fx.setFloat4('vehiclePos',hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z,walk.wagon?2:walk.bike?3:walk.chase?1:0)
+  fx.setFloat4('vehicleDir',...c.F,!walk.wagon&&!walk.bike&&climate.enabled&&c.U[1]>.5?clamp((.7-daylight)*2):0)
  }else{
   fx.setFloat4('vehiclePos',0,0,0,0);fx.setFloat4('vehicleDir',0,0,0,0)
  }
@@ -13066,6 +13130,9 @@ function loop(now){
  if(walk?.wagon){
   const c=walk.motor.car
   wagonRenderer.draw(c,!!walk.chase,[hx+c.x-X,c.y-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light)
+ }else if(walk?.bike){
+  const c=walk.motor.car
+  bikeRenderer.draw(c,!walk.chase,[hx+c.x-X,c.y-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,climate.enabled?daylight:1,light)
  }else if(walk?.chase){
   const c=walk.motor.car
   exterior.draw(c,[hx+c.x-X,c.y+walk.motor.cg-Y,hz+c.z-Z],F,R,B,lens*H/W,lens,(climate.enabled?daylight:1)*(caves&&c.y<landAt(c.x,c.z)-.9?max(.3,min(1,caveLight(c.x,c.y+1,c.z))):1),light,walk.motor.cg)
@@ -18561,7 +18628,7 @@ const farmWater=(x,z)=>{
  return null
 }
 const farm=sand?null:globalThis.Farm?.mount({
- engine,BAB,g,compact:compactGPU,version:'4.3.0',cast:FARM,
+ engine,BAB,g,compact:compactGPU,version:'4.4.0',cast:FARM,
  data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater,day:(new Date().getHours()+new Date().getMinutes()/60)/24}:null,
  // A hoof: thrown back a little, never through a wall.
  kicked:(x,z)=>{
@@ -18736,6 +18803,7 @@ async function choosePeriod(index,force=false){
  if(selectedSite)clearHouseSelection()
  ui('motorStart').hidden=!transportYear(year,'drive')
  ui('wagonStart').hidden=!transportYear(year,'wagon')
+ ui('bikeStart').hidden=!transportYear(year,'bike')
  streetButton.hidden=year!==0&&year<1739
  showMode()
 }
@@ -18748,10 +18816,12 @@ BuildingHistory.useTimeProps(TimeProps.open(doc));World.mount(doc)
 }catch(e){console.warn('history/b893.json недоступний, №893 показано з коду',e)}
 await loadVersions()
 if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
+if(isBikeLink()&&village){explore();const at=rideTarget(window.location.hash);queueMicrotask(()=>startBike(...at))}
 const sharedRide=periodTarget(window.location.hash)
 if(sharedRide&&village){
  explore();browse=true;choosePeriod(sharedPeriod(sharedRide.index))
  if(sharedRide.kind==='wagon')queueMicrotask(()=>startWagon(...sharedRide.target))
+ if(sharedRide.kind==='bike')queueMicrotask(()=>startBike(...sharedRide.target))
  if(sharedRide.kind==='drive')queueMicrotask(()=>startCar(...sharedRide.target))
 }
 const footLink=sharedRide?.kind==='foot'?sharedRide.target:footTarget(window.location.hash)
