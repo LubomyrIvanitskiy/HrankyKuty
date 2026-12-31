@@ -8704,7 +8704,7 @@ function snowFrame(now){
  if(!sand)tellVillage(now)
  const lies=snow.base>0||snow.any
  if(climate.enabled&&(climate.weather===4||lies)){
-  if(snow.frame(dt*sandSpeed,{falls:climate.weather===4,power:climate.power,heat:climate.heat,rain:climate.weather===3},compactGPU?4:3))prev=''
+  if(snow.frame(dt*sandSpeed,{falls:climate.weather===4&&!villagers?.digs,power:climate.power,heat:climate.heat,rain:climate.weather===3},compactGPU?4:3))prev=''
  }
  if(snow.moved>.06&&now-snowCaves>350){snow.moved=0;snowCaves=now;snowTunnels()}
  if(snow.dirty)prev=''
@@ -15007,7 +15007,7 @@ function shovelAim(){
  }
  if(t!==null&&t<=SHOVEL_REACH)return {at:eye.map((q,i)=>q+look[i]*t),far:t*flat}
  // The look goes over the snow: the shovel takes the nearest that is too high.
- for(const k of [.9,1.4,2]){const a=eye[0]+u*k,b=eye[2]+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)return null;if(tilt<.6&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.1)return {at:[a,h,b],far:k}}
+ for(const k of [.6,.9,1.4,2]){const a=eye[0]+u*k,b=eye[2]+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)return null;if(tilt<.6&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.1)return {at:[a,h,b],far:k}}
  return null
 }
 const shovelShape=wide=>{const r=wide/2+.7;return {reach:[r,r],at:(u,v)=>clamp(1-(hypot(u,v)-wide/2)/.7)}}
@@ -18474,7 +18474,7 @@ const boats=globalThis.Rowing?.mount({...rideAPI,
 let peopleShade=null,peopleSpots=null
 const villagers=sand?null:globalThis.Villagers?.mount({
  compact:compactGPU,
- data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
+ data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
  // The feet are on the drawn road, not on the bare survey under it.
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return h===undefined||h===null?walkSurface(hx+x,hz+z):h+snowRise(x,z)},
  drowned:(x,y,z)=>(waterOver(x,y,z)??-Infinity)>y+.5,
@@ -18489,6 +18489,22 @@ const villagers=sand?null:globalThis.Villagers?.mount({
   engine.updateDynamicVertexBuffer(o.b,v);o.n=v.length/7;return o
  },
  paint:o=>{bind(o.b);fx.setFloat(objects,2.375);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,o.n);fx.setFloat(objects,0)},
+ // The snow of the village, for whoever is snowed in: see snowbound in villagers.js.
+ snow:()=>snowSeen()?snow:null,
+ reach:(x,z)=>!!snow&&x>snow.x+4&&z>snow.z+4&&x<snow.x+snow.N-5&&z<snow.z+snow.N-5,
+ deep:(x,z)=>snowDeep(x,z),wall:(x,z)=>solid(hx+x,hz+z),
+ pile:(x,z,r,deep)=>snow.stamp('heap',x,z,{reach:[r,r],at:(u,v)=>clamp((r-hypot(u,v))/(r*.55))},4,(u,v)=>snowBed(u,v)+deep),
+ clear:(x,z,r)=>snow.stamp('dig',x,z,{reach:[r,r],at:(u,v)=>clamp((r-hypot(u,v))/.6)},4,(u,v)=>snowBed(u,v)),
+ takeShovel(){takeShovel.told=true;if(!treeMode)openTrees(true);setTool('snowdig')},
+ done(){if(onSnow())closeTrees()},
+ // From above: down to the road before the house, face to the door.
+ goThere(x,z,a){
+  if(strolling)return
+  if(walk)leaveWalk()
+  pivotX=hx+x;pivotZ=hz+z;bearing=a
+  revealing++;dismounting=true
+  try{streetButton.onclick()}finally{dismounting=false}
+ },
  // A soft dark spot under the feet, so that nobody hangs in the air.
  shade:list=>{
   if(!list.length||!cardLens)return
@@ -18518,7 +18534,7 @@ function villagersFrame(now,locked,ground){
   wet:climate.enabled&&climate.weather===3,storm:climate.enabled&&climate.weather>2&&climate.power>=75,snow:climate.enabled&&(climate.weather===4||climate.season===3),
   night:climate.enabled&&sunPosition()[5]<-.1,
   you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,car:walk?.car?[walk.motor.car.x,walk.motor.car.z]:null,
-  busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open,
+  busy:!!treeMode&&!onSnow()||!!walk&&!walk.free||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open,
   eye:[X-hx,Y,Z-hz]
  })
 }
