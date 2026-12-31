@@ -71,3 +71,11 @@ test('axes stay unit, the same ride at 20 and 120 frames a second, feet on the p
  assert(b.car.U[0]*cos(b.car.a)-b.car.U[2]*sin(b.car.a)>0)
  const {pedal}=limbs(b.car);for(const k of [-1,1]){const [x,y,z]=pedal(k);assert(x*k>0&&abs(hypot(y-.355,z+.096)-.181)<1e-9)}
 })
+test('shallow water splashes and holds back, deep water is a dive and then the bank',()=>{
+ const ford=make(0,{water:(x,z)=>z>25&&z<29?[.15,.15]:null}),land=make();let drops=0
+ const news=run(ford,14,c=>{drops=Math.max(drops,c.drops.length);return gas});run(land,14,gas)
+ assert(news.includes('splash'));assert(drops>60&&drops<=330,drops);assert(ford.car.z>29&&ford.car.z<land.car.z-1);assert(!news.includes('fall'));assert.equal(ford.car.drops.length,0)
+ const lake={water:(x,z)=>z>40?[-.1,1.2]:null,terrain:(x,z)=>z>40?-1.3:0},b=make(0,lake),said=run(b,12.4,c=>c.fall?{}:gas)
+ assert(said.includes('plunge'));assert.equal(b.car.fall.why,'water');run(b,1.2);b.tap();assert(!b.car.fall&&b.car.z<40&&b.car.z>30,b.car.z)
+ const c=make(0,lake);run(c,60,upTo(6));assert(!c.car.fall||c.car.fall.why==='slow')
+})
