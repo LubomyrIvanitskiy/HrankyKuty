@@ -54,14 +54,3 @@ test('every body is made of whole triangles, of its own height and with its feet
   assert.ok(v.length/21<(fine?2600:700),c.id+' '+v.length/21)
  }
 })
-test('digging: any way from the door to the road counts, and what is left is told in metres',()=>{
- const dug=new Set(),key=(x,z)=>Math.round(x)+','+Math.round(z)
- const look=V.digging({door:[0,10],goal:(x,z)=>z<.6,wall:(x,z)=>z>10.6||Math.abs(x-3)<.6&&z>4})
- const deep=(x,z)=>!dug.has(key(x,z))&&!(z>9.4)
- const all=look(deep).left;assert.ok(all>7.5&&all<10,String(all))
- for(let z=9;z>4;z--)dug.add(key(0,z))
- const half=look(deep).left;assert.ok(half<all-4&&half>2)
- for(let z=4;z>=0;z--)dug.add(key(-1,z))
- const end=look(deep);assert.equal(end.left,0);assert.ok(end.line[0][1]<.6&&end.line.at(-1)[1]===10)
- assert.equal(V.digging({door:[0,10],goal:()=>false,wall:()=>false,reach:5})(deep),null)
-})

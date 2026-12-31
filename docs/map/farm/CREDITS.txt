@@ -1,0 +1,13 @@
+Animals on the map. Each model was made by its author on Sketchfab and is used under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changed for the map: fewer triangles, smaller pictures,
+size and direction, chosen movements stored as frames.
+
+cow     Farm Cow Animated Dairy cattle, Rukh3D   https://sketchfab.com/3d-models/farm-cow-animated-dairy-cattle-0e780cb5ab6d457198ded7d4e191a03e
+cow2    COW Fbx, Sunil Kumar                     https://sketchfab.com/3d-models/cow-fbx-a2e11a48614b40d8a5107dd0e0eba7cc
+dog     Dog animated, MAXDESIGN-3D               https://sketchfab.com/3d-models/dog-animated-21b7336c58a442578ab88fc47233ef11
+hen     Chicken, MAXDESIGN-3D                    https://sketchfab.com/3d-models/chicken-4ab19d3a675343959815ae770f8b178e
+rooster Chicken walk, LostBoyz2078               https://sketchfab.com/3d-models/chicken-walk-4f17286860b84c90b8e0671003a896a8
+goose   Canada Goose, osuecampus                 https://sketchfab.com/3d-models/canada-goose-d32e8f0c49a04dccbfdeb3593649197d
+goose2  Goose, OlegPopka                         https://sketchfab.com/3d-models/goose-3d68cfc98dfa4ed39d26df5b126791f0
+
+bark.mp3: "Dog barking (mono)", CC0, https://opengameart.org/content/dog-barking-mono

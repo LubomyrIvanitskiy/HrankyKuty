@@ -11,10 +11,8 @@ globalThis.Villagers=(()=>{
  // Who they are. stops: [x, z, how long to stand there]. They walk from one to the next and then all the way again.
  const cast=[
   {id:'stefa',name:'Пані Стефа',look:'granny',size:.93,pace:.95,start:.04,umbrella:true,
-   // The door where the snow catches her: a straight path, and it is seen from the road.
-   trap:[-234,-474],stops:[[-207,-507,14],[162,123,20]],
-   say:{day:['Слава Ісусу Христу!','Йду помаленьку до церкви.','Гарного вам дня!'],rain:['Добре, що парасолю взяла!'],snow:['Ой, слизько! Вважайте на себе.'],door:['Таку зливу краще перечекати.'],
-    stuck:['Агов! Я тут, за снігом!'],dig:['Копайте сюди, до дверей!','Ой, яка ж то кучугура!','Ще трошки, вже вас добре видно!'],thanks:['Дай вам Боже здоров’я! Тепер і до церкви дійду.']}},
+   stops:[[-44,-20,14],[162,123,20]],
+   say:{day:['Слава Ісусу Христу!','Йду помаленьку до церкви.','Гарного вам дня!'],rain:['Добре, що парасолю взяла!'],snow:['Ой, слизько! Вважайте на себе.'],door:['Таку зливу краще перечекати.']}},
   {id:'mykhas',name:'Пан Михась',look:'grandpa',size:.98,pace:.85,start:.3,
    stops:[[-58,-30,16],[-193,-199,12]],
    say:{day:['Добрий день! А ви звідки будете?','Помалу йду, нема куди спішити.','Файна нині погода.'],rain:['Ади, як ллє!'],snow:['Зима як зима. Снігу не шкода.'],door:['Постою тут, поки перейде.']}},
@@ -163,22 +161,13 @@ globalThis.Villagers=(()=>{
   return way.length>2.5&&way.length<45?{road:road.at,way}:null
  }
 
- // Does the way go through a fence or a shut gate?
- function fenced(way,fences){
-  const side=(a,b,p)=>(b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])
-  return fences.some(f=>f.some((b,i)=>{
-   const a=f[i-1]
-   return a&&way.line.some((q,j)=>{const p=way.line[j-1];return p&&side(a,b,p)*side(a,b,q)<0&&side(p,q,a)*side(p,q,b)<0})
-  }))
- }
- function create({roads,paths=[],people=cast,fences=[]}){
+ function create({roads,paths=[],people=cast}){
   const net=network(roads),all=[],ways=new Map()
   for(const who of people)if(who.stops)ways.set(who,who.stops.map((q,i)=>route(net,q,who.stops[(i+1)%who.stops.length])))
   // Only the doors of the streets where somebody walks.
   const lines=[...ways.values()].flat().filter(Boolean).map(l=>l.line)
   const beside=p=>lines.some(l=>l.some((b,i)=>i&&near(onto(p,l[i-1],b).at,p)<12))
   const doors=paths.filter(({path:t})=>t.length&&(beside(t[0])||beside(t.at(-1)))).map(o=>doorway(net,o.path,o.walls)).filter(Boolean)
-  for(const d of doors)d.shut=fenced(d.way,fences)
   for(const who of people){
    const p={...who,x:0,z:0,a:0,phase:0,run:0,go:0,speed:0,state:'walk',inside:false,open:0,greet:0,wait:0,aside:0,seed:all.length*1.7,clock:all.length*3.1}
    if(!who.follow){
@@ -188,7 +177,7 @@ globalThis.Villagers=(()=>{
     for(const leg of p.legs)leg.doors=doors.map(d=>{
      let best=null
      for(let i=1;i<leg.line.length;i++){const q=onto(d.road,leg.line[i-1],leg.line[i]),r=near(q.at,d.road);if(!best||r<best.r)best={r,s:leg.s[i-1]+q.t*(leg.s[i]-leg.s[i-1])}}
-     return best&&best.r<1&&{s:best.s,way:d.way,road:d.road,shut:d.shut}
+     return best&&best.r<1&&{s:best.s,way:d.way}
     }).filter(Boolean)
     p.leg=0;p.s=p.legs[0].length*(who.start||0);[p.x,p.z,p.a]=lane(p.legs[0],p.s)
    }
@@ -203,56 +192,17 @@ globalThis.Villagers=(()=>{
  function freeDoor(world,p,leg){
   let best=null,least=Infinity
   for(const d of leg.doors){
-   const cost=abs(d.s-p.s)+(d.shut?90:0)+40*world.all.filter(q=>q!==p&&q.turnOff?.way===d.way).length
+   const cost=abs(d.s-p.s)+40*world.all.filter(q=>q!==p&&q.turnOff?.way===d.way).length
    if(cost<least){least=cost;best=d}
   }
   return best
- }
- // How much snow is still to be dug between a door and the road, and where the easiest way goes. The way is not given:
- // whoever digs chooses it. goal and wall are asked once for each half metre, snowy each time.
- function digging({door,goal,wall,reach=22,cell=.5}){
-  const n=2*Math.ceil(reach/cell)+1,m=n>>1,G=new Uint8Array(n*n),W=new Uint8Array(n*n),at=k=>[door[0]+(k%n-m)*cell,door[1]+(floor(k/n)-m)*cell]
-  for(let k=0;k<n*n;k++){const p=at(k);G[k]=+goal(...p);W[k]=+wall(...p)}
-  const first=m*n+m
-  for(const d of [0,1,-1,n,-n])W[first+d]=0
-  return snowy=>{
-   const far=new Float64Array(n*n).fill(Infinity),back=new Int32Array(n*n).fill(-1),snow=new Int8Array(n*n).fill(-1)
-   // Costs are few, so a row of buckets is quicker than a heap: clear 1, snow 50 for each step, 1.4 times more aslant.
-   const row=[[first]];far[first]=0
-   for(let c=0;c<row.length;c++)for(const k of row[c]||[]){
-    if(far[k]!==c)continue
-    if(G[k]){
-     const line=[];let left=0
-     for(let q=k;q>=0;q=back[q]){line.push(at(q));if(snow[q]===1)left+=cell}
-     return {left,line}
-    }
-    const i=k%n,j=floor(k/n)
-    for(let v=-1;v<2;v++)for(let u=-1;u<2;u++){
-     if(!u&&!v||i+u<0||j+v<0||i+u>=n||j+v>=n)continue
-     const q=k+v*n+u
-     if(W[q]||u&&v&&(W[k+u]||W[k+v*n]))continue
-     if(snow[q]<0)snow[q]=+snowy(...at(q))
-     const d=c+(snow[q]?50:1)*(u&&v?1.4:1)|0
-     if(d<far[q]){far[q]=d;back[q]=k;(row[d]??=[]).push(q)}
-    }
-   }
-   return null
-  }
- }
- // The door where somebody is snowed in: far enough from the road to be worth the work.
- function farDoor(p){
-  if(p.trap)return p.legs[0].doors.reduce((a,b)=>!a||near(b.way.line.at(-1),p.trap)<near(a.way.line.at(-1),p.trap)?b:a,null)
-  const open=p.legs[0].doors.filter(d=>!d.shut);return (open.length?open:p.legs[0].doors).reduce((a,b)=>!a||abs(b.way.length-13)<abs(a.way.length-13)?b:a,null)}
- function stand(p,door){
-  p.turnOff=door;p.leg=0;p.s=door.s;p.path=measure(door.way.line);p.u=p.path.length;p.state='door';p.wait=3
-  const [x,z]=along(p.path,p.u),[u,w]=along(p.path,p.u-.5);p.x=x;p.z=z;p.a=atan2(u-x,w-z)
  }
  // One step of time. env: wet (it rains), storm (even an umbrella does not help), night, you: [x,z] when the visitor is on foot,
  // car: [x,z] of a car that somebody drives.
  function step(world,dt,env={}){
   for(const p of world.all){
    p.clock+=dt
-   const x=p.x,z=p.z,hide=env.night||env.storm||env.wet&&!p.umbrella||env.stuck===p.id
+   const x=p.x,z=p.z,hide=env.night||env.storm||env.wet&&!p.umbrella
    const you=env.you?near(env.you,[p.x,p.z]):Infinity
    let speed=0,aim=null
    if(p.lead){
@@ -272,10 +222,9 @@ globalThis.Villagers=(()=>{
     const leg=p.legs[p.leg]
     p.run+=((hide&&p.state==='walk'||p.state==='to')-p.run)*min(1,dt*3)
     const pace=p.pace*(1+p.run*(p.look==='granny'||p.look==='grandpa'?.55:1.25))
-    // In a narrow path between the drifts one squeezes by.
-    const stopped=you<1.5&&!p.inside&&p.state!=='to'&&!(p.helped&&p.state==='back')
+    const stopped=you<1.5&&!p.inside&&p.state!=='to'
     if(p.state==='walk'){
-     if(hide&&!p.turnOff)p.turnOff=env.stuck===p.id&&farDoor(p)||freeDoor(world,p,leg)
+     if(hide&&!p.turnOff)p.turnOff=freeDoor(world,p,leg)
      if(!hide)p.turnOff=null
      const goal=p.turnOff?p.turnOff.s:leg.length,dir=goal<p.s?-1:1
      if(p.wait>0&&!p.turnOff)p.wait-=dt
@@ -501,115 +450,47 @@ globalThis.Villagers=(()=>{
   S.limb([0,y+.04,-.27],[wag,y+.21,-.37],.028,.02,fur);S.limb([wag,y+.21,-.37],[wag*1.6,y+.3,-.31],.02,.012,pale)
  }
  const body=(out,p,ground,light,fine)=>(p.look==='dog'?dog:person)(out,p,ground,light,fine)
- function words(p,env,task){
-  const list=p.say[p.thanks?'thanks':task?.id===p.id?task.on?'dig':'stuck':p.state==='door'?'door':env.wet?'rain':env.snow?'snow':'day']
+ function words(p,env){
+  const list=p.say[p.state==='door'?'door':env.wet?'rain':env.snow?'snow':'day']
   return list[(p.said||0)%list.length]
  }
 
  // The part that lives on the map. See rideAPI in map.js for the drawing calls.
  function mount(api){
-  let task=null,world=null,last=0,mesh=null,shown=[],speaker=null,until=0,stamp=0
+  let world=null,last=0,mesh=null,shown=[],speaker=null,until=0,stamp=0
   const box=document.createElement('div'),style=document.createElement('style')
   box.id='villagerSays';box.hidden=true;box.append(document.createElement('b'),document.createElement('span'))
   style.textContent=`#villagerSays{position:fixed;left:0;top:0;z-index:4;max-width:min(240px,64vw);padding:9px 13px 10px;border-radius:16px;background:#fffdf4f2;color:#1c2b2b;font:500 16px/1.3 system-ui;box-shadow:0 3px 14px #10263255;pointer-events:none;will-change:transform}
    #villagerSays[hidden]{display:none}
    #villagerSays b{display:block;font-size:12px;font-weight:700;color:#4d6b64;margin-bottom:1px}
    #villagerSays:after{content:'';position:absolute;left:50%;bottom:-6px;width:13px;height:13px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:2px}`
-  const ask=document.createElement('div'),mark=document.createElement('button')
-  ask.id='villagerAsk';ask.hidden=true;ask.setAttribute('role','status');ask.append(document.createElement('p'),document.createElement('div'))
-  const [text,row]=ask.children
-  for(const [label,does] of [['Допоможу',()=>accept()],['Не зараз',()=>{if(task){task.later=true}}]]){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=does;row.append(b)}
-  mark.id='villagerMark';mark.type='button';mark.hidden=true;mark.textContent='!';mark.setAttribute('aria-label','Пані Стефа просить допомоги')
-  mark.onclick=()=>{if(!task)return;task.later=false;if(!task.foot)api.goThere(...task.near)}
-  style.textContent+=`
-   #villagerAsk{position:fixed;left:50%;top:calc(76px + env(safe-area-inset-top));transform:translateX(-50%);z-index:12;box-sizing:border-box;width:min(330px,calc(100vw - 150px));padding:11px 14px;border-radius:18px;background:#102935f2;color:#fff;font:500 15px/1.35 system-ui;box-shadow:0 3px 14px #10263255;text-align:center}
-   #villagerAsk p{margin:0}#villagerAsk div{display:flex;gap:6px;margin-top:9px}#villagerAsk[data-on] div{display:none}#villagerAsk[data-on]{width:auto;white-space:nowrap;pointer-events:none;font-weight:650}
-   #villagerAsk button{flex:1;min-height:44px;padding:0 8px;border:0;border-radius:22px;background:#ffffff1f;color:#fff;font:600 15px system-ui;cursor:pointer}#villagerAsk button:first-child{background:#9df1dc;color:#102935}
-   #villagerMark{position:fixed;left:0;top:0;z-index:3;width:44px;height:44px;border:3px solid #fff;border-radius:50%;background:#e8503a;color:#fff;font:800 25px/1 system-ui;box-shadow:0 3px 12px #10263280;cursor:pointer;will-change:transform}
-   #villagerAsk[hidden],#villagerMark[hidden]{display:none}`
-  document.head.append(style);document.body.append(box,ask,mark)
-  function accept(){if(!task||task.on)return;task.on=true;task.look=0;api.takeShovel()}
-  // Somebody is snowed in and asks for a path. The snow is the real one of the map, and any way to the road is good.
-  function snowbound(now,env){
-   const p=world.all.find(q=>q.say.stuck),S=api.snow?.()
-   if(!p)return
-   if(p.thanks&&now>p.thanks)p.thanks=0
-   if(!S||S.base<.05){p.helped=false;task=null}
-   env.stuck=S&&S.base>=.3&&!p.helped?p.id:''
-   if(!env.stuck){if(!S||!task?.on)task=null;return}
-   const door=farDoor(p),[ex,,ez]=env.eye
-   if(!door)return
-   if(p.state!=='door'||p.turnOff?.way!==door.way){
-    // Nobody saw how it happened.
-    const seen=(x,z,far)=>hypot(x-ex,z-ez)<far&&(env.you||api.project(x,api.ground(x,z)+1,z))
-    if(!world.fresh&&(seen(p.x,p.z,40)||seen(...door.road,24)))return
-    stand(p,door)
-   }
-   const end=door.way.line.at(-1),road=door.road
-   if(!task){
-    const a=door.way.line[0],b=door.way.line[1],out=along(door.way,0)
-    task={id:p.id,on:false,later:false,piled:false,left:0,look:0,near:[...out,atan2(b[0]-a[0],b[1]-a[1])]}
-   }
-   task.foot=!!env.you
-   if(!task.piled&&api.reach(...road)&&api.reach(...end)){
-    task.piled=true
-    // The wind has laid a drift over the path, but not into the porch.
-    for(let s=2.2;s<door.way.length-1.7;s+=1.1){const [x,z]=along(door.way,s);api.pile(x,z,2.1,.85+.22*sin(s*1.9))}
-    api.clear(...end,1.5)
-    task.way=digging({door:end,goal:(x,z)=>{const q=nearestRoad(world.net,[x,z]);return q.d<q.w-.4},wall:api.wall})
-   }
-   if(task.way&&now>task.look){
-    task.look=now+(task.on?350:1500)
-    const found=task.way((x,z)=>api.deep(x,z)>.16)
-    if(found){task.left=found.left;task.most=max(task.most||0,found.left)}
-    if(found&&found.left<.6&&task.piled){
-     // She goes out by the way that was dug.
-     const line=found.line.map(q=>[...q])
-     for(let k=0;k<4;k++)for(let i=1;i<line.length-1;i++)line[i]=[0,1].map(j=>(line[i-1][j]+2*line[i][j]+line[i+1][j])/4)
-     p.path=measure(line);p.u=p.path.length;p.state='door';p.wait=2.5;p.helped=true;p.thanks=now+12000;p.told=now;p.said=0
-     env.stuck='';const mine=task.on;task=null;if(mine)api.done()
-    }
-   }
-  }
-  function showTask(env,busy){
-   const p=task&&world.all.find(q=>q.id===task.id),q=p&&!p.inside&&!busy&&api.project(p.x,(p.y??api.ground(p.x,p.z))+p.size*(env.you?2.15:2.6),p.z)
-   const d=env.you&&p?near(env.you,[p.x,p.z]):Infinity
-   mark.hidden=!q||d<16||hypot(p.x-env.eye[0],p.z-env.eye[2])>900
-   if(!mark.hidden)mark.style.transform='translate('+(q.x-22).toFixed(1)+'px,'+clamp(q.y-50,70,innerHeight-190).toFixed(1)+'px)'
-   ask.hidden=!p||busy||p.inside||(task.on?d>60:task.later||d>32)
-   if(ask.hidden)return
-   ask.toggleAttribute('data-on',task.on)
-   const say=task.on?task.most-task.left<1?'Дивись на сніг і тримай «Копати»':'До дверей ще '+max(1,Math.round(task.left))+' м':p.name+': «Зайшла погрітися, а мене замело! Прокопаєте стежку від дороги до дверей?»'
-   if(text.textContent!==say)text.textContent=say
-  }
+  document.head.append(style);document.body.append(box)
   function speak(env){
    const now=last
-   const p=env.you&&!env.busy?shown.filter(p=>!p.inside&&(p.greet>0||(p.thanks||task?.on&&task.id===p.id)&&near(env.you,[p.x,p.z])<18)).sort((a,b)=>near(env.you,[a.x,a.z])-near(env.you,[b.x,b.z]))[0]:null
+   const p=env.you&&!env.busy?shown.filter(p=>p.greet>0&&!p.inside).sort((a,b)=>near(env.you,[a.x,a.z])-near(env.you,[b.x,b.z]))[0]:null
    if(p!==speaker&&(now>until||!p)){if(speaker)speaker.said=(speaker.said||0)+1;speaker=p||null;until=now+1600;if(p)p.told=now}
    if(speaker&&now-speaker.told>4200){speaker.said=(speaker.said||0)+1;speaker.told=now}
    const q=speaker&&api.project(speaker.x,speaker.y+speaker.size*(speaker.look==='dog'?.85:1.95),speaker.z)
    box.hidden=!q
    if(!q)return
-   const text=words(speaker,env,task)
+   const text=words(speaker,env)
    if(box.lastChild.textContent!==text||box.firstChild.textContent!==speaker.name){box.firstChild.textContent=speaker.name;box.lastChild.textContent=text}
    const w=box.offsetWidth,h=box.offsetHeight
-   box.style.transform='translate('+clamp(q.x-w/2,8,innerWidth-w-8).toFixed(1)+'px,'+clamp(q.y-h-8,task&&!ask.hidden?134:76,innerHeight-h-150).toFixed(1)+'px)'
+   box.style.transform='translate('+clamp(q.x-w/2,8,innerWidth-w-8).toFixed(1)+'px,'+clamp(q.y-h-8,76,innerHeight-h-150).toFixed(1)+'px)'
   }
   return {
    // Once for each picture. The answer changes when somebody in sight has moved.
    frame(now,env){
     const dt=min(.1,max(0,(now-last)/1000));last=now
     shown=[]
-    if(!env.on){box.hidden=ask.hidden=mark.hidden=true;speaker=null;return ''}
+    if(!env.on){box.hidden=true;speaker=null;return ''}
     if(!world){
      const data=api.data()
      if(!data)return ''
      world=create(data)
      // They have been on their way for a while: in the rain already under a roof.
      for(let i=0;i<900;i++)step(world,.2,{...env,you:null,car:null})
-     world.fresh=true
     }
-    snowbound(now,env);world.fresh=false
     if(!env.still)step(world,env.paused?0:dt,env)
     const [ex,ey,ez]=env.eye
     for(const p of world.all){
@@ -619,7 +500,7 @@ globalThis.Villagers=(()=>{
      p.far=hypot(d,ey-p.y-1)
      if(p.far<260&&!api.drowned(p.x,p.y,p.z))shown.push(p)
     }
-    speak(env);showTask(env,env.busy||env.paused)
+    speak(env)
     const seen=shown.filter(p=>p.far<3||api.project(p.x,p.y+1,p.z))
     if(!seen.length)return ''
     const d=min(...seen.map(p=>p.far))
@@ -636,11 +517,8 @@ globalThis.Villagers=(()=>{
    },
    // Where everybody is, for the little map.
    dots:()=>world?world.all.filter(p=>!p.inside&&!p.lead).map(p=>[p.x,p.z]):[],
-   // While somebody digs for her, no new snow lies down on the path.
-   get digs(){return !!task?.on},
-   get task(){return task},
    get world(){return world}
   }
  }
- return {digging,cast,network,route,along,lane,doorway,create,step,body,words,mount}
+ return {cast,network,route,along,lane,doorway,create,step,body,words,mount}
 })()
