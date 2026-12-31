@@ -350,7 +350,7 @@ globalThis.VillageDrops=(()=>{
   const total=()=>{let s=shower+tapDue+spare;for(let i=0;i<n;i++)s+=vol[i];for(const p of pools.values())s+=p.vol+p.due;for(const d of due)s+=d;return s}
   function news(){
    const v=new Float32Array(n*9)
-   for(let i=0,k=0;i<n;i++,k+=9){v[k]=px[i];v[k+1]=py[i];v[k+2]=pz[i];v[k+3]=vx[i];v[k+4]=vz[i];v[k+5]=vol[i];v[k+6]=name[i]%1e6;v[k+7]=fly[i]?vy[i]-10:cave[i]?1:0;v[k+8]=foam[i]}
+   for(let i=0,k=0;i<n;i++,k+=9){v[k]=px[i];v[k+1]=py[i];v[k+2]=pz[i];v[k+3]=vx[i];v[k+4]=vz[i];v[k+5]=vol[i];v[k+6]=name[i]%1e6;v[k+7]=fly[i]?vy[i]-10:cave[i]&&!under[max(0,min(N-1,round(pz[i]-A0)))*N+max(0,min(N-1,round(px[i]-A0)))]?1:0;v[k+8]=foam[i]}
    const list=[]
    for(const p of pools.values()){const fresh=p.told!==p.places.length;p.told=p.places.length;list.push({id:p.id,level:p.level,area:p.area,vol:p.vol,...fresh&&{places:Int32Array.from(p.places)}})}
    return {drops:v,pools:list}
