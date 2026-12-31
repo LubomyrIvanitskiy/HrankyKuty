@@ -1,0 +1,38 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+new Function(readFileSync(new URL('../docs/map/snow.js',import.meta.url),'utf8'))()
+const V=globalThis.VillageSnow
+const land=(x,z)=>10+.05*z-(Math.hypot(x-60,z)<4?2:0)
+const yard=V.yard(land),make=()=>{const s=V.make({ground:land,roof:yard.roof,fence:yard.fence});s.focus(0,0);return s}
+const cold={falls:true,power:40,heat:-3},storm={falls:true,power:100,heat:-9}
+test('snow grows, not evenly, and a pit fills more than a hump',()=>{
+ const s=make();s.run(120,cold)
+ assert.ok(s.base>.8&&s.base<2,'base '+s.base)
+ const d=[];for(let i=0;i<200;i++)d.push(s.at(70+i%20*2,40+Math.floor(i/20)*3))
+ assert.ok(Math.max(...d)-Math.min(...d)>.25,'uneven');assert.ok(Math.min(...d)>0)
+ assert.ok(s.at(60,0)>s.base*1.4,'pit '+s.at(60,0))
+})
+test('the lee of the house is deeper than the open field; a long storm buries the house',()=>{
+ const s=make(),[X,Z]=yard.at;s.run(40,storm)
+ assert.ok(s.at(X+8,Z-3)>s.base*1.6,'lee '+s.at(X+8,Z-3)+' base '+s.base)
+ assert.ok(!s.buried(X,Z))
+ s.run(300,storm)
+ assert.ok(s.buried(X,Z)&&land(X,Z)+s.at(X,Z)>yard.ridge,'buried')
+})
+test('the spade takes snow only, heat takes the rest, drifts go last',()=>{
+ const s=make();s.run(60,storm)
+ const h=s.at(20.3,30.2),shape={reach:[3,3],at:(x,z)=>Math.max(0,1-(x*x+z*z)/9)}
+ for(let i=0;i<40;i++)s.stamp('dig',20,30,shape,.2,0)
+ assert.ok(s.at(20,30)<.01&&h>.5);assert.equal(s.stamp('dig',20,30,{reach:[.4,.4],at:()=>1},.2,0),false)
+ while(s.base>0)s.run(5,{heat:15})
+ assert.ok(s.at(yard.at[0]+8,yard.at[1]-3)>.05,'drift stays longer')
+ s.run(2000,{heat:15},3);assert.equal(s.at(0,0),0);assert.equal(s.any,false)
+})
+test('kept and read again, also after a walk far away',()=>{
+ const s=make();s.run(60,storm);const at=[[3.2,4.7],[-20,-30],[60,0]].map(p=>s.at(...p)),t=make()
+ assert.ok(t.unpack(s.pack()));at.forEach((h,i)=>assert.ok(Math.abs(t.at(...[[3.2,4.7],[-20,-30],[60,0]][i])-h)<.02))
+ s.focus(900,900);s.focus(0,0);assert.ok(Math.abs(s.at(3.2,4.7)-at[0])<.02)
+ assert.equal(t.unpack('{"v":1,"base":-4}'),false)
+})
+test('the edge of the square has no step',()=>{const s=make();s.run(60,storm);assert.ok(Math.abs(s.at(s.x+1.5,5)-s.base)<.03)})
