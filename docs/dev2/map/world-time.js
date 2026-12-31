@@ -1,7 +1,7 @@
 // The marks of the year slider and the years a saved house model covers.
 // What stands in a year is asked from world.js, never from here. The UI sentinel 0 is never a date.
 globalThis.WorldTime=(()=>{
- const stops=[1787,1861,1914,1939,1962,1976,1991,2005,0]
+ const stops=[1787,1861,1914,1939,1962,1976,1991,2002,2005,0]
  // Keep survey keys stable. A nearby modern footprint alone is never a
  // building identity. Use a dated plan only when its yard ID links explicitly.
  function yardVisible(year,timeline){

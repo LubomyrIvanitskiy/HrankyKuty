@@ -3761,6 +3761,7 @@ async function loadLand(){
      }
      crowns.get(k).push([a-x,b-z,canopy[i+2],widths?.[i/3]/10,thuja,i/3])
     }
+    if(childhood(displayYear))syncToday()
     clearGroves()
    }
   }catch{canopy=null}
@@ -4356,10 +4357,22 @@ function syncToday(){
  const year=todayStands(displayYear)?displayYear:0,same=(a,b)=>a.size===b.size&&[...a].every(i=>b.has(i))
  const trees=World.gone('trees.today',year),fences=World.gone('fences.today',year)
  absentHouses=World.gone('houses.today',year)
+ if(childhood(year))for(const row of luhGrowth())trees.add(row)
  // An edited tree is drawn with its own shape.
  for(const id of treeEdits.keys())if(/^t\d+$/.test(id))trees.add(+id.slice(1)-1)
  if(!same(trees,absentTrees)){absentTrees=trees;clearGroves();atlas=null}
  if(!same(fences,absentFences)){absentFences=fences;clearMesh()}
+}
+// The years of somebody's childhood: the farm animals, the willows and the hay of the Luh are there only then.
+const FARM=globalThis.FarmPlaces,childhood=year=>!!FARM?.years.includes(year)
+let overgrown=null
+function luhGrowth(){
+ if(!canopy)return []
+ if(overgrown?.of!==canopy){
+  overgrown={of:canopy,rows:[]}
+  for(let i=0;i<canopy.length;i+=3)if(withinRing(FARM.meadow,canopy[i],canopy[i+1])||FARM.trees.some(t=>hypot(t[1]-canopy[i],t[2]-canopy[i+1])<(t[0]==='oak'?11:4)))overgrown.rows.push(i/3)
+ }
+ return overgrown.rows
 }
 // The present village is on the map from 1976. Before that the scene comes from old surveys.
 function todayStands(year){return World.on('b1',year)}
@@ -11376,6 +11389,11 @@ const sheetName=y=>({1779:'1779–83',1861:'1861–64'})[y]||String(y)
  evidence.splice(at,0,'Каменоломня · М. Олексин. Млин · Б. Мрочковський. Точні місця невідомі. Тло 1914 року.')
  refs.splice(at,0,'ruhlyna.html#directory')
 }
+{
+ const i=dates.indexOf(2009)
+ dates.splice(i,0,2002);dateNames.splice(i,0,'2000–05 · Дитинство')
+ evidence.splice(i,0,'Спогад мешканця про 2000–2005 роки. Табун корів на Пасовиську, гуси, качки й кури на Ставиську, верби, дуб і копиці сіна в Лузі. Місця верб і копиць умовні.');refs.splice(i,0,'mochylo.html')
+}
 for(const y of [2004,2005]){
  const i=dates.indexOf(2009)
  dates.splice(i,0,y);dateNames.splice(i,0,y===2004?'2004':'2005–08')
@@ -13007,6 +13025,11 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   if(pondsThen.length||storm?.wet){fx.setFloat('pastPass',0);boats?.draw()}
+  if(farmShown()){
+   fx.setFloat('pastPass',0)
+   if(!leafless&&clearance<34&&!(snowSeen()&&snow.any))drawGrass()
+   farm.draw(light,climate.enabled?daylight:1)
+  }
   drawFlames(now,R,B)
   epoch=null;return
  }
@@ -13020,7 +13043,7 @@ function loop(now){
  if(!leafless&&clearance<34&&!(sand?snow:snowSeen()&&snow.any))drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
- sled?.draw();boats?.draw();fishing?.draw();villagers?.draw(light);farm?.draw(light,climate.enabled?daylight:1);watchers.draw()
+ sled?.draw();boats?.draw();fishing?.draw();villagers?.draw(light);watchers.draw()
  drawFlames(now,R,B)
  if(fireCast){g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)}
  }
@@ -13486,7 +13509,7 @@ streetButton.onclick=()=>{
   }
   if(!free)return
  }
- X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;air=null;knees.y=knees.v=knees.nod=stun=0;walkWay=[0,0];tilt=-.05;bearing=heading;levelCamera()
+ X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;air=null;knees.y=knees.v=knees.nod=stun=0;setSquat(false);squat.y=squat.fell=0;walkWay=[0,0];tilt=-.05;bearing=heading;levelCamera()
  lookDown=false
  if(sky){
   const deep=caves&&sky.y<landAt(X-hx,Z-hz)-.6
@@ -13912,6 +13935,8 @@ function eaveAhead(){
 function ladderFrame(shown){
  const jump=shown&&!climb
  if(leapButton.hidden===jump)leapButton.hidden=!jump
+ const low=jump&&!swim
+ if(squatButton.hidden===low)squatButton.hidden=!low
  const now=performance.now()
  if(shown&&now<ladderAsk&&!ladderUI.hidden)return
  if(now<ladderAsk&&ladderUI.hidden&&shown)return
@@ -13948,7 +13973,7 @@ ui('ladderLeave').onclick=()=>{climb=null;ladderAsk=0;prev=''}
 // slide: the body goes down a wall that is too steep to stand on. knees: how far the legs give way after landing.
 // A short touch of the stick is a jump, about a metre high.
 let air=null,stun=0
-const knees={y:0,v:0,nod:0},HOLD=.42,STEEP_WALL=1.15
+const knees={y:0,v:0,nod:0},squat={on:false,y:0,fell:0},HOLD=.42,STEEP_WALL=1.15
 // The floor under a place, for feet at the height y. null = earth.
 function floorAt(x,z,y=feetY){
  const roof=roofOver(x,z)
@@ -14094,13 +14119,20 @@ function leapUp(){
   // A little too early before the ground: the jump comes at the landing.
   if(!(air.slide||now-air.edge<180)){leapWish=now;return}
  }
- leapWish=0;falling=0
+ leapWish=0;falling=0;setSquat(false)
  air={v:4.7,u:(air?air.u:walkWay).slice()};stepClock=min(stepClock+100,now)
 }
 let leapWish=0
 const leapButton=ui('leap')
 leapButton.onpointerdown=e=>{e.preventDefault();leapUp()}
 leapButton.onclick=e=>{if(!e.detail)leapUp()}
+// Down on the haunches and up again: low enough for the geese to pass over.
+const squatButton=ui('squat')
+function setSquat(on){squat.on=on;squatButton.setAttribute('aria-pressed',on);squatButton.setAttribute('aria-label',on?'Встати':'Присісти');squatButton.title=on?'Встати':'Присісти'}
+function toggleSquat(){if(strolling&&!climb&&!seat&&!swim){setSquat(!squat.on);prev=''}}
+squatButton.onpointerdown=e=>{e.preventDefault();toggleSquat()}
+squatButton.onclick=e=>{if(!e.detail)toggleSquat()}
+window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,select,[contenteditable],dialog'))toggleSquat()})
 let padTap=null
 stickPad.addEventListener('pointerdown',e=>{padTap={x:e.clientX,y:e.clientY,time:e.timeStamp,now:performance.now(),id:e.pointerId}},{capture:true})
 stickPad.addEventListener('pointermove',e=>{if(padTap&&hypot(e.clientX-padTap.x,e.clientY-padTap.y)>12)padTap=null},{capture:true})
@@ -14185,7 +14217,7 @@ function stepOnFoot(){
  const wish=hypot(f,r)>.04?footPace():0
  stun=max(0,stun-dt)
  boost=wish>boost?min(wish,boost+dt/.15):wish
- const speed=2.9+5.8*boost
+ const speed=(2.9+5.8*boost)*(1-.55*min(1,squat.y/.75))
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  // Water up to the waist slows the legs.
  const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
@@ -14194,7 +14226,7 @@ function stepOnFoot(){
  if(stun>0){dx*=1-.75*min(1,stun*2);dz*=1-.75*min(1,stun*2)}
  settleDown()
  if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=swim=null;walkWay=[0,0];knees.y=knees.v=0;clearEye();return}
- if(swim||deepHere()){walkWay=[0,0];knees.y=knees.v=0;swimFrame(dt,f,r);return}
+ if(swim||deepHere()){setSquat(false);squat.y=squat.fell=0;walkWay=[0,0];knees.y=knees.v=0;swimFrame(dt,f,r);return}
  let parts=steps
  if(air&&dt){
   // Without the ground there is nothing to push from: the stick only bends the flight a little.
@@ -14245,8 +14277,11 @@ function standEye(dt,bob){
   knees.v+=(-62*knees.y-11.5*knees.v)*h;knees.y=clamp(knees.y+knees.v*h,-1.05,.12)
   if(abs(knees.y)<.001&&abs(knees.v)<.01)knees.y=knees.v=0
  }
+ squat.fell=max(0,squat.fell-dt)
+ const low=squat.fell?1.12:squat.on?.75:0,bent=squat.y
+ squat.y+=(low-squat.y)*(1-Math.exp(-dt*(squat.fell?13:squat.on?11:6)));if(abs(low-squat.y)<.004)squat.y=low
  const x=X-hx,z=Z-hz,f=caves?.field,room=f?.near(x,z)?VillageTunnel.headroom(f,footAt,x,feetY,z,2):2
- const high=feetY+max(.5,min(1.68,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)+bob
+ const high=feetY+max(.5,min(1.68-squat.y,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)+bob
  if(calmMotion.matches)knees.nod=0
  else{
   // In a fall the look goes a little down and trembles with the wind, on the bottom the head nods.
@@ -14254,9 +14289,9 @@ function standEye(dt,bob){
   knees.nod+=(lean-knees.nod)*(1-Math.exp(-dt*14))
   if(!air&&abs(knees.nod)<.0004&&!knees.y)knees.nod=0
  }
- Y=air?.sky?high:air||knees.y||knees.v?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
+ Y=air?.sky?high:air||knees.y||knees.v||squat.y!==bent?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
  if(caves)clearEye()
- if(knees.y||knees.nod||air)prev=''
+ if(knees.y||knees.nod||air||squat.y!==bent)prev=''
 }
 
 // A walk plays itself: walks.js says where the camera is and which year is on screen.
@@ -16847,6 +16882,7 @@ function prepareOwnTrees(){
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
  props.push(...freeSprings(year,props))
+ if(childhood(year))for(const [species,x,z,height,width] of FARM.trees)props.push({species,at:[x,z],height,width})
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
   props.push({species:'bush',at,width:2.45,height:1.84})
   const k=hash(...at),angle=k*6.28
@@ -18511,8 +18547,7 @@ const villagers=sand?null:globalThis.Villagers?.mount({
  // A soft dark spot under the feet, so that nobody hangs in the air.
  shade:list=>shadeSpots(list)
 })
-// Yard dogs, cows, hens and geese of today: see farm.js.
-const FARM=globalThis.FarmPlaces
+// Yard dogs, cows, hens and geese of 2000-2005, as a villager remembers them: see farm.js.
 // Still water, the pool on the Luh, or the shallow stream.
 const farmStream=[]
 const farmWater=(x,z)=>{
@@ -18526,14 +18561,21 @@ const farmWater=(x,z)=>{
  return null
 }
 const farm=sand?null:globalThis.Farm?.mount({
- engine,BAB,g,compact:compactGPU,version:'4.0.0',cast:FARM,
- data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater}:null,
+ engine,BAB,g,compact:compactGPU,version:'4.3.0',cast:FARM,
+ data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater,day:(new Date().getHours()+new Date().getMinutes()/60)/24}:null,
  // A hoof: thrown back a little, never through a wall.
  kicked:(x,z)=>{
   if(!strolling)return
   for(let i=0;i<12&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
   stopStreet();prev='';navigator.vibrate?.(140)
   if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(-14px,18px) rotate(-2.2deg) scale(1.05)'},{transform:'translate(10px,-9px) rotate(1.4deg) scale(1.03)'},{transform:'translate(-4px,4px) scale(1.01)'},{transform:'none'}],{duration:520,easing:'ease-out'})
+ },
+ // A goose at full speed: the guest is thrown along and lands on the ground, then gets up.
+ struck:(x,z)=>{
+  if(!strolling||climb||swim||seat)return
+  for(let i=0;i<7&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  stopStreet();squat.fell=1.3;stun=max(stun,1.3);prev='';navigator.vibrate?.([90,40,160])
+  if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(16px,-14px) rotate(4deg) scale(1.1)'},{transform:'translate(-12px,16px) rotate(-3deg) scale(1.07)'},{transform:'translate(5px,-5px) rotate(1deg) scale(1.02)'},{transform:'none'}],{duration:760,easing:'ease-out'})
  },
  water:farmWater,wall:(x,z)=>solid(hx+x,hz+z),
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
@@ -18547,12 +18589,12 @@ const farm=sand?null:globalThis.Farm?.mount({
  lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],right:()=>cardLens.R,
  free:freeBuffer,restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots,unlock:()=>logFire.unlock()
 })
-const farmShown=()=>!!farm&&eraTime===today&&!scan3.enabled
+const farmShown=()=>!!farm&&eraTime%100===0&&childhood(dates[slot()])&&+overlay.value>0&&!scan3.enabled
 function farmFrame(now,locked,ground){
  if(!farm)return ''
  const riding=sled?.riding||boats?.riding||fishing?.riding
  return farm.frame(now,{on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
-  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],head:Y-ground,
   busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
 }
 const villagersShown=()=>!!villagers&&eraTime===today&&!scan3.enabled
