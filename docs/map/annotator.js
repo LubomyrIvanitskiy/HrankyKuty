@@ -672,8 +672,9 @@ const survey30={
 const surveyRGB=s=>s.slice(1).match(/../g).map(h=>parseInt(h,16)/255)
 const BAB=window.BABYLON
 if(!BAB)throw Error('Babylon.js')
-const engine=new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:true},false)
-const g=view.getContext('webgl')
+const cpu=(new URLSearchParams(window.location.search).has('cpu')||!view.getContext('webgl',{alpha:false,antialias:true,preserveDrawingBuffer:true,stencil:false}))?streetCPU(view):null
+const engine=cpu?.engine||new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:true},false)
+const g=cpu?.gl||view.getContext('webgl')
 engine.setState(false);engine.setDepthFunctionToLessOrEqual()
 // Leaves and crops are pictures with holes: their alpha becomes edge coverage while nothing is blended.
 {
@@ -4121,7 +4122,7 @@ async function loadVersions(){
   localVersions=records
   rebuildVersionStops()
   if(records.length||BuildingHistory.published.length)choosePeriod(selectedPeriod,true)
- }catch{houseTip('Не вдалося прочитати локальні версії будинків.',true)}
+ }catch(e){console.warn('Локальні версії будинків недоступні',e)}
 }
 async function writeVersion(id,year,source,plan){
  const key=versionKey(id,year)
@@ -8080,14 +8081,14 @@ function drawVillage(showFlags,exclude){
  if(!localMesh)buildVillage()
  bind(localMesh.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
  engine.setZOffset(-2);engine.setZOffsetUnits(-3)
- const radius=shortRange()?840:1450
+ const radius=cpu?300:shortRange()?840:1450
  for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  if(localMesh.cut!==caveCut)cutRoads()
  if(localMesh.patch){bind(localMesh.patch.b);triangles(0,localMesh.patch.n);bind(localMesh.b)}
  engine.setZOffset(0);engine.setZOffsetUnits(0)
  for(const t of localMesh.groups)if(t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  // Facades remain visible even when optional yard vegetation and props are off.
- const facadeRange=shortRange()?195:340
+ const facadeRange=cpu?95:shortRange()?195:340
  for(const t of localMesh.groups){
   if(t.start<localMesh.roadCount)continue
   const dx=abs(t.x+hx-X),dz=abs(t.z+hz-Z)
@@ -12056,6 +12057,7 @@ function loop(now){
  if(now-lastMotion<240){
   if(compactGPU)scale=min(scale,Math.sqrt(560000/area))
  }else scale=max(scale,sharpness*min(devicePixelRatio,2.5,Math.sqrt((compactGPU?1300000:1650000)/area)))
+ if(cpu)scale=min(scale,1,Math.sqrt(175000/area))
  let W=floor(view.clientWidth*scale),H=floor(view.clientHeight*scale)
  if(view.width!=W||view.height!=H){engine.setSize(W,H);engine.setViewport(screenPort,W,H)}
  if(!locked&&!waiting&&!hit&&!paused&&!browse)flyStep(dt)
@@ -16361,6 +16363,7 @@ if(new URLSearchParams(window.location.search).get('timeprops')!=='0')try{
  if(!doc)throw Error('b893.json')
 BuildingHistory.useTimeProps(TimeProps.open(doc));World.mount(doc)
 }catch(e){console.warn('history/b893.json недоступний, №893 показано з коду',e)}
+if(cpu){ui('fine').checked=false;enhance.checked=false}
 await loadVersions()
 if(isDriveLink()&&village){explore();queueMicrotask(startDriveLink)}
 const sharedRide=periodTarget(window.location.hash)

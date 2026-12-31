@@ -369,7 +369,7 @@ async function saveRoute(){
 $('save').onclick=()=>run(saveRoute)
 video.ontimeupdate=()=>{if(mode==='plan'&&route.length)draw()}
 new ResizeObserver(draw).observe(map)
-let waiting=false,tap
+let waiting=false,tap,streetURL,oldScene,lightMode=false,startedAt=0
 const pad=$('pad'),glass=$('glass')
 function stop(){api?.move(0,0);pad.firstElementChild.style.transform='';tap=null}
 function street(hash,zoom=1){
@@ -377,10 +377,16 @@ function street(hash,zoom=1){
  say('Завантажую вулицю…')
  const win=scene.contentWindow
  // Always pass the newly chosen position, including when the frame is still loading.
- if(win?.streetRendered&&win.streetAPI){
+ streetURL='../map/annotator.html?v=cpu1&framing='+zoom+'&at='+encodeURIComponent(hash.slice(6))+hash
+ startedAt=Date.now()
+ if(win?.streetRendered&&win.streetAPI&&!win.streetFailed){
+  oldScene=null
   win.streetRendered=false
   if(!win.streetAPI.go(hash,zoom)){tab('plan');say('Вибери іншу точку на вулиці.');return}
- }else scene.src='../map/annotator.html?framing='+zoom+'&at='+encodeURIComponent(hash.slice(6))+hash
+ }else{
+  oldScene=scene.contentDocument
+  scene.src=lightMode?streetURL.replace('?v=', '?cpu=1&v='):streetURL
+ }
  api=null;waiting=true
 }
 function enter(){
@@ -424,9 +430,22 @@ function tick(){
  requestAnimationFrame(tick)
  if(mode!=='street'||$('editor').hidden)return
  const win=scene.contentWindow
- if(waiting&&win?.streetFailed){waiting=false;say('3D недоступне. Перевір WebGL або відкрий на іншому пристрої.');return}
+ if(oldScene&&scene.contentDocument===oldScene&&Date.now()-startedAt<45000)return
+ oldScene=null
+ if((waiting||api)&&(win?.streetFailed||waiting&&Date.now()-startedAt>45000)){
+  api=null;$('snap').disabled=true;$('pin').hidden=true
+  if(!lightMode&&!win?.streetSimple){
+   lightMode=true;waiting=true;startedAt=Date.now();oldScene=scene.contentDocument
+   say('Запускаю спрощене 3D…')
+   scene.src=streetURL.replace('?v=', '?cpu=1&v=')
+  }else{
+   waiting=false;lightMode=true
+   say('Не вдалося завантажити вулицю. Натисни «До точки», щоб повторити.')
+  }
+  return
+ }
  if(waiting&&win?.streetRendered&&win.streetAPI){
-  waiting=false;api=win.streetAPI;say('Кружок для ходьби. Проведи по екрану, щоб озирнутися. Торкнися хати.')
+  waiting=false;api=win.streetAPI;lightMode=!!win.streetSimple;say((lightMode?'Спрощене 3D · ':'')+'Кружок для ходьби. Проведи по екрану, щоб озирнутися. Торкнися хати.')
  }
  const p=api?.position()
  $('pin').hidden=!p;$('snap').disabled=busy||!p
