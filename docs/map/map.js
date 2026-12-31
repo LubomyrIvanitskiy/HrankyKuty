@@ -12618,8 +12618,8 @@ function loop(now){
  syncWater();stormFrame(now);snowFrame(now)
  const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood,awash=flood!==null&&Y<flood+.3
  diver.frame(now,dived,[X-hx+.9*sin(bearing),Y-.5,Z-hz+.9*cos(bearing)],flood,[X-hx,Y,Z-hz],below?.35:1)
- // Under the ground: from the eye that drills, or from the floor one stands on, up to the grass.
- showDepth(dived,flood,below&&(strolling||delving())?ground-(strolling?Y-1.68:Y):0)
+ // Under the ground: from the eyes up to the grass.
+ showDepth(dived,flood,below&&(strolling||delving())?ground-Y:0)
  const velocity=locked?0:hypot(vx,vy,vz)
 
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
