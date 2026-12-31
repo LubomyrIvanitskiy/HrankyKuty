@@ -39,4 +39,9 @@ Singing and words of the carols: folk songs recorded in the village of Kavsko, S
          nichka.mp3      Темная нічка тьмою світ закрила          https://studyty.org.ua/0330-2/
          rozhdestvo.mp3  На Рождество Христа всі ми веселі        https://studyty.org.ua/0329-2/
          svit.mp3        По всьому світі                          https://studyty.org.ua/0443-2/
+         spy.mp3         Спи, Ісусе, спи                          https://studyty.org.ua/0328-2/
+         pastyri.mp3     Пасли пастирі ягнята в полі              https://studyty.org.ua/0444-2/
+         nochi.mp3       А вчорашной ночі                         https://studyty.org.ua/0331-2/
+         horoiu.mp3      Там за горою, за високою                 https://studyty.org.ua/0442-2/
+         yordan.mp3      Ой по Йордані святі ходили               https://studyty.org.ua/0445-2/
          Changed: only some of the verses, mono, even loudness.

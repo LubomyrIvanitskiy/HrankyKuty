@@ -12,7 +12,7 @@ const stops=[[2,0],[118,0]]
 test('they stop at every house, sing there and go on',()=>{
  const w=create(data,stops);assert.equal(w.calls.length,3)
  const sung=new Set(),lines=new Set()
- for(let i=0;i<9000;i++){
+ for(let i=0;i<16000;i++){
   step(w,.1,{})
   for(const p of w.all)assert(Number.isFinite(p.x+p.z+p.a))
   if(w.sing>0){sung.add(w.next);lines.add(words(w))}else assert.equal(words(w),'')
