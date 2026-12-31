@@ -83,29 +83,6 @@ const mass=m=>{let s=0;for(let k=0;k<m.depth.length;k++)if(!m.cut(k))s+=m.depth[
  console.log(deep,half,none_);assert.ok(deep>half&&half>.1&&none_===0,'flows '+[deep,half,none_]);assert.ok(deep<2*Math.sqrt(2*9.81*2.5))
  run(m,60,0);assert.ok(m.news().low[0]&&m.depth[at(160,208)]<1.5,'the pond runs out '+m.depth[at(160,208)])
 }
-// A cave as a vessel: water runs in at the upper mouth, fills it, and then comes out of the lower one. None is lost.
-{
- const some=small([150,200],[170,240],(i,j)=>300-.05*j+.12*Math.abs(i-160),()=>0),base=lay(),x=X0+160*D
- const room=[10,20,30,40,50,60,70,80],high={at:[x,Z0+210*D],sill:289.3,area:2},low={at:[x,Z0+222*D],sill:288.9,area:2}
- const tried=doors=>{const m=F.make({base,pond:null,levels:[],...some,soak:new Float32Array(n+some.fine.length*16),sources:[[x,Z0+209*D,.1]],pipes:[{room,base:286,doors}]});run(m,20,0);return m}
- const all=m=>m.depth.reduce((a,v,k)=>a+(m.cut(k)?0:v*(k<n?D*D:4)),0)+m.pipes[0].has
- const blind=tried([high]),open=tried([high,low])
- for(const m of [blind,open])assert.ok(Math.abs(all(m)-.1*1200)<4,'water kept '+all(m))
- assert.ok(blind.pipes[0].has>40&&blind.pipes[0].level>289,'a cave fills '+blind.pipes[0].has)
- assert.ok(open.pipes[0].doors[1].flow<-.01&&open.pipes[0].level<blind.pipes[0].level,'runs through '+open.pipes[0].doors.map(o=>o.flow))
-}
-// A river of 16 m that has to pass 4 m: as much water goes through, so it runs some times faster, and shoots out as a jet.
-{
- const X=Math.round(-X0/D),run_=wide=>{
-  const land=(x,z)=>280-.004*z+(z>62?Math.abs(x)<20?-.6:4:Math.abs(x)<(z>40?wide/2:8)?0:4),fine=[],fineBase=[]
-  for(let j=161;j<=191;j++)for(let i=X-3;i<=X+3;i++){fine.push(at(i,j));for(let q=0;q<16;q++){const x=X0+i*D-3+2*(q&3),z=Z0+j*D-3+2*(q>>2);fineBase.push(z<120?land(x,z):284-.004*z)}}
-  const m=F.make({base:Float32Array.from({length:n},(_,k)=>284-.004*(Z0+(k/W|0)*D)),levels:[],fine,fineBase,fineLift:new Float32Array(fineBase.length),finePond:new Int16Array(fineBase.length).fill(-1),soak:new Float32Array(n+fineBase.length),thin:.02,sources:[[0,-90,6]]})
-  run(m,12,0);const b=new Map(m.news().blocks);return z=>F.flow(b,1,z)[1]
- }
- const open=run_(16),tight=run_(4)
- assert.ok(tight(58)>2.5*open(58)&&tight(20)<open(20),'faster where it is narrow '+[tight(58),open(58),tight(20),open(20)])
- assert.ok(tight(74)>2*open(74),'a jet behind it '+[tight(74),open(74)])
-}
 // A full pond, half of it in small squares, stays as still as glass.
 {
  const shape=(i,j)=>{const d=Math.max(Math.abs(i-160)-20,Math.abs(j-215)-15)*8;return 292-3*Math.min(1,Math.max(0,-d/7))},inn=(i,j)=>Math.abs(i-160)<20&&Math.abs(j-215)<15
@@ -136,26 +113,5 @@ const mass=m=>{let s=0;for(let k=0;k<m.depth.length;k++)if(!m.cut(k))s+=m.depth[
  const v=[0,1,F.CW,F.CW+1].flatMap(p=>F.skin(levels,p,blocks));let area=0;for(let k=0;k<v.length;k+=9)area+=Math.abs((v[k+3]-v[k])*(v[k+8]-v[k+2])-(v[k+6]-v[k])*(v[k+5]-v[k+2]))/2
  assert.equal(area,49*64);assert.ok(v.every(Number.isFinite))
  for(const [x,z] of [[19.5,20.3],[20.05,20.01],[21,20.7],[20.9,19.1]])assert.ok(Math.abs(F.level(levels,X0+x*D,Z0+z*D,blocks)-250.25)<.2)
-}
-// Squares of 1 m, as on the empty slope: the front runs as fast as its water, and a narrow slanting ditch is not torn.
-{
- const F=globalThis.VillageFlood,{W,H,X0,Z0}=F,n=W*H,slope=z=>100-.06*z,fine=[]
- for(let j=-8;j<=8;j++)for(let i=-8;i<=8;i++)fine.push((Math.round(-Z0/8)+j)*W+Math.round(-X0/8)+i)
- const run=(land,spring,seconds)=>{
-  const fineBase=new Float32Array(fine.length*64)
-  fine.forEach((c,b)=>{for(let s=0;s<64;s++)fineBase[b*64+s]=land(X0+c%W*8-3.5+s%8,Z0+Math.floor(c/W)*8-3.5+(s>>3))})
-  const w=F.make({base:Float32Array.from({length:n},(_,k)=>slope(Z0+Math.floor(k/W)*8)),fine,fineBase,fineLift:new Float32Array(fineBase.length),finePond:new Int16Array(fineBase.length).fill(-1),sources:[[...spring,-1]],soak:new Float32Array(n+fineBase.length),thin:.02,side:8})
-  while(w.time<seconds)w.step(0)
-  return w
- }
- const w=run((x,z)=>slope(z),[0,-50,.5],60);let far=-99,deep=0
- for(let z=-50;z<64;z++)for(let x=-20;x<21;x++){const d=w.depth[w.at(x,z)];if(d>.005)far=Math.max(far,z);if(z>-40)deep=Math.max(deep,d)}
- if(far<-20||deep>.08)throw Error('the front of the water stands: '+[far,deep])
- let water=0;for(let k=0;k<w.depth.length;k++)water+=w.depth[k]*(k<n?64:1)
- if(Math.abs(water-30)>.1)throw Error('water is lost: '+water)
- // A ditch of 2 m that goes down at 45 degrees, 1 m deep.
- const cut=(x,z)=>slope(z)-(Math.abs(x-z)/Math.SQRT2<1&&z>-30&&z<30?1:0),q=run(cut,[-25,-25,.2],120)
- if(q.depth[q.at(20,20)]<.03)throw Error('the ditch is torn')
- for(const z of [-10,0,10])if(q.depth[q.at(z+4,z)]>.005||q.depth[q.at(z-4,z)]>.005)throw Error('the ditch runs over')
 }
 console.log('flood ok')

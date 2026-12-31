@@ -167,7 +167,7 @@ globalThis.VillageWater=(()=>{
  }
  // Tunnels that have more than one way out: {a,b: the places at the mouths, sill: the highest floor between them, length,
  // area, high, path of [x,floor,z]}. boxes: where to look.
- function pipes(f,ground,boxes,vessel=false){
+ function pipes(f,ground,boxes){
   const seen=new Set(),out=[]
   const hollow=(i,j,k)=>{const x=i*S,y=j*S,z=k*S;return y<ground(x,z)-.1&&f.near(x,z)&&f.at(x,y,z)<0}
   const ways=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]
@@ -194,47 +194,6 @@ globalThis.VillageWater=(()=>{
    }
    // Pieces of one mouth that met later.
    for(let a=0;a<mouths.length;a++)for(let c=mouths.length-1;c>a;c--)if(mouths[a].some(p=>mouths[c].some(q=>Math.hypot(q[0]-p[0],q[2]-p[2])*S<1.6))){mouths[a].push(...mouths.splice(c,1)[0]);c=mouths.length}
-   // Or all of it is one vessel: how much goes in up to each half a metre of its height, and for each mouth the height
-   // that the water has to pass there, on the way to the lowest place or in the mouth itself.
-   if(vessel){
-    if(!mouths.length)continue
-    const cells=[...all.values()];let deep=cells[0];for(const p of cells)if(p[1]<deep[1])deep=p
-    let high=deep[1];for(const p of cells)high=max(high,p[1])
-    const room=new Array(high-deep[1]+1).fill(0);for(const p of cells)room[p[1]-deep[1]]+=S*S*S
-    for(let q=1;q<room.length;q++)room[q]+=room[q-1]
-    const from=new Map([[key(...deep),[null,deep[1]*S]]]),queue=heap();queue.push([...deep,deep[1]*S])
-    while(queue.size){
-     const [u,v,w,need]=queue.pop(),id=key(u,v,w)
-     for(const [a,c,e] of ways){const to=key(u+a,v+c,w+e);if(all.has(to)&&!from.has(to)){const n=max(need,(v+c)*S)+1e-5;from.set(to,[id,n]);queue.push([u+a,v+c,w+e,n])}}
-    }
-    // The floor itself under a knot, not the knot.
-    const floorAt=([u,v,w])=>{while(all.has(key(u,v-1,w)))v--;let y=v*S;while(y>v*S-S&&f.at(u*S,y-.05,w*S)<0)y-=.05;return y}
-    // A tunnel close under the land can be open along its way: such a mouth is some, one for each four metres.
-    const doors=mouths.flatMap(m=>{const by=new Map();for(const p of m){const id=floor(p[0]*S/4)+','+floor(p[2]*S/4);if(by.has(id))by.get(id).push(p);else by.set(id,[p])}return m.length<40?[m]:[...by.values()].filter(q=>q.length>2)}).sort((a,b)=>b.length-a.length).slice(0,24).map(m=>{
-     // The lip of a mouth: the lowest place where the water of the cave can step out on the land.
-     let low=m[0],lip=Infinity
-     for(const p of m){
-      const bottom=floorAt(p)
-      if(bottom<lip)for(const [a,c,e] of ways){const h=ground((p[0]+a)*S,(p[2]+e)*S);if((p[1]+c)*S>=h-.1&&max(bottom,h)<lip){lip=max(bottom,h);low=p}}
-     }
-     if(lip===Infinity)lip=floorAt(low)
-     const path=[];for(let id=key(...low);id!==null;id=from.get(id)[0])path.push(all.get(id))
-     const line=path.filter((_,q)=>q%4===0||q===path.length-1).map(p=>[p[0]*S,floorAt(p),p[2]*S])
-     // The narrowest place on the way in: the hollow cut across.
-     let tight=max(.4,m.length*S*S*.6)
-     for(let q=4;q<path.length-4;q+=4){
-      const [a,b]=[path[q-4],path[q+4]],l=Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])||1,way=b.map((v,e)=>(v-a[e])/l),c=path[q],cut=[c],met=new Set([key(...c)])
-      for(let e=0;e<cut.length&&cut.length*S*S<tight;e++)for(const [x,y,z] of ways){
-       const p=[cut[e][0]+x,cut[e][1]+y,cut[e][2]+z],id=key(...p)
-       if(!met.has(id)&&all.has(id)&&Math.abs((p[0]-c[0])*way[0]+(p[1]-c[1])*way[1]+(p[2]-c[2])*way[2])<=.75){met.add(id);cut.push(p)}
-      }
-      tight=min(tight,max(.25,cut.length*S*S))
-     }
-     const e=path[min(6,path.length-1)],far=Math.hypot(low[0]-e[0],low[2]-e[2])||1
-     return {way:[(low[0]-e[0])/far,(low[2]-e[2])/far],at:[low[0]*S,low[2]*S],sill:path.reduce((h,p)=>max(h,floorAt(p)),lip),area:min(6,tight),path:line}
-    })
-    out.push({room,base:deep[1]*S-S/2,doors,cells,all});continue
-   }
    for(let m=1;m<mouths.length&&m<5;m++){
     const queue=heap(),from=new Map(),goal=new Set(mouths[m].map(p=>key(...p)));let end=null
     for(const p of mouths[0]){const id=key(...p);if(!from.has(id)){from.set(id,null);queue.push([...p,p[1]*S])}}
@@ -255,6 +214,5 @@ globalThis.VillageWater=(()=>{
   }
   return out
  }
- const inside=(all,x,y,z)=>all.has(key(round(x/S),round(y/S),round(z/S)))
- return {inside,seep,holds,bed,pond,detour,pipes}
+ return {seep,holds,bed,pond,detour,pipes}
 })()

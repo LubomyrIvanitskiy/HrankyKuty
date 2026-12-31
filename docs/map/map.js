@@ -1153,13 +1153,13 @@ if(finishKind<-.9){
    float full=1.;
    if(color.r>.95&&color.b>.05){float deep=color.b-.5;if(deep<-.01)discard;full=mix(.5,.95,smoothstep(0.,.25,deep))*smoothstep(-.01,.015,deep);}
    if(living>0.){
-    float deep=stream.b*stream.b*3.,edge=deep+(rippleB-.5)*.03;
-    float seen=smoothstep(.006,.05,edge)*mix(.42,.95,smoothstep(.02,.4,deep));
+    float e=stream.b-.3,deep=.15*e/max(.02,(e>0.?.7-e:.3+e)),edge=deep+(rippleB-.5)*.008;
+    float seen=smoothstep(0.,.022,edge)*mix(.5,.95,smoothstep(.0,.4,deep));
     float white=clamp(stream.a*1.5-.9+rippleB*.5+lines*1.1,0.,1.)*smoothstep(.02,.2,stream.a);
     water=mix(water,mix(water,vec3(.88,.92,.92),.85),white*living);
     // Fine streaks show the way even where it is calm.
-    water+=living*vec3(.42,.5,.5)*lines*smoothstep(.04,1.4,runs);
-    full=mix(full,max(seen,white*.8*smoothstep(.006,.05,edge)),living);
+    water+=living*vec3(.2,.24,.24)*lines*smoothstep(.04,1.4,runs);
+    full=mix(full,max(seen,white*.8*smoothstep(0.,.022,edge)),living);
     if(full<.01)discard;
    }
    gl_FragColor=vec4(water+shine*vec3(.73,.69,.58),full);return;
@@ -14957,17 +14957,11 @@ function dugByWater(){
  return dugNear
 }
 const tunnelBoxes=()=>caves?caves.list.map((_,who)=>{const all=caves.field.all.filter(s=>s.who===who&&!s.fill);return [min(...all.map(s=>s.edge[0])),min(...all.map(s=>s.edge[2])),max(...all.map(s=>s.edge[3])),max(...all.map(s=>s.edge[5]))]}):[]
-// The empty slope: water from the hand and springs, litres in a second. thirst of the grounds: grass, earth, clay, sand, stone, asphalt.
-const THIRST=[1,1,2,.03,20,.5,0],sandWater={pour:500}
-let springs=[],sandTap=null,sandSpeed=10,ahead=null
-// The ground under each corner of the drawn water, read once for each shape of the land.
-const groundAt=new Map();let groundFor=''
-function sandGround(x,z){
- if(groundFor!==soilRevision){groundFor=soilRevision;groundAt.clear()}
- const key=x*65536+z;let h=groundAt.get(key)
- if(h===undefined)groundAt.set(key,h=landAt(x,z))
- return h
-}
+// The empty slope: living water, drops.js. thirst of the grounds: grass, earth, clay, sand, stone, asphalt.
+const THIRST=[1,1,2,.03,20,.5,0],sandWater={pour:500},DN=321,TN=640,TT=32,TW=TN/TT
+// The knots lie where the drawn land has its own, or the land would come through the water.
+const DX=Math.round(hx-160)-hx,DZ=Math.round(hz-160)-hz
+let springs=[],sandTap=null,sandSpeed=1,drops=null,liveTex=null
 // Springs are things of the slope. Those of the first days were kept apart: they become things once.
 async function bringSprings(){
  const key=/*site*/''+'sand.springs',old=sand&&localStorage.getItem(key)
@@ -14975,21 +14969,244 @@ async function bringSprings(){
  localStorage.removeItem(key)
  try{for(const [x,z,flow] of JSON.parse(old)){const k=YardForms.kinds.spring;await keepTree({id:newId(),type:k.type,parent:'woods',species:'spring',at:[x,z],height:k.height,width:k.width,flow,life:treeLife(new Date().getFullYear(),null)},null,false)}}catch{}
 }
-// The number of the cave that has this point in it.
-const caveAt=(tunnels,x,y,z)=>tunnels?.findIndex(t=>t.room&&[.3,.6,.9].some(h=>VillageWater.inside(t.all,x,y+h,z)))??-1
-// Where the poured water goes: on the land, or into the cave where the person stands.
-function tapOf(q){
- const [x,z]=sandTap.to,flow=sandWater.pour/1000
- if(!sandTap.deep)return [x,z,flow]
- const i=caveAt(q.tunnels,x,sandTap.y,z)
- return i<0?null:[x,z,flow,i]
+// The ground as it is: the land by metres, and the hollows under it with their floor and roof.
+function sandLand(q){
+ if(!q.bare){q.bare=new Float32Array(DN*DN);for(let k=0;k<DN*DN;k++)q.bare[k]=survey(hx+DX+k%DN,hz+DZ+floor(k/DN))}
+ const land=q.bare.slice(),thirst=new Float32Array(DN*DN).fill(1),each=(b,job)=>{for(let j=max(0,floor(b[1]-DZ));j<=min(DN-1,b[3]-DZ+1);j++)for(let i=max(0,floor(b[0]-DX));i<=min(DN-1,b[2]-DX+1);i++)job(j*DN+i,DX+i,DZ+j)}
+ for(const o of soils)if(o.cells)each(VillageSoil.box(o),(k,x,z)=>{land[k]+=VillageSoil.lift(o,x,z);const s=VillageSoil.top(o,x,z);if(s)thirst[k]=THIRST[s]})
+ for(const o of plots)if(o.box)each(o.box,(k,x,z)=>{const s=plotAt(x,z)?.skin;if(s)thirst[k]=THIRST[s]})
+ let low=null,roof=null,open=null
+ if(caves&&caves.list.length){
+  low=new Float32Array(DN*DN).fill(NaN);roof=new Float32Array(DN*DN).fill(NaN);open=new Uint8Array(DN*DN)
+  const f=caves.field,deep=min(...f.all.map(s=>s.edge[1]))-.5
+  for(const b of tunnelBoxes())each(b,(k,x,z)=>{
+   if(low[k]===low[k]||!f.near(x,z))return
+   const h=land[k],free=y=>f.at(x,y,z)<0
+   let from=null,best=null
+   for(let y=h-.05,last=false;;y-=.25){
+    const is=y>deep&&free(y)
+    if(is&&!last)from=y
+    if(!is&&last&&from-y>.7)best=[y,from]
+    last=is;if(y<=deep)break
+   }
+   if(!best)return
+   let [a,top]=best,c=a+.25;for(let s=0;s<5;s++){const m=(a+c)/2;if(free(m))c=m;else a=m}
+   low[k]=c;open[k]=top>h-.1?1:0;roof[k]=open[k]?1e4:top+.12
+  })
+ }
+ return {land,low,roof,open,thirst}
 }
+function dropsFrame(now){
+ if(!globalThis.Worker)return
+ const q=drops||={worker:null,sent:'',since:0,busy:false,ready:false,asked:now,was:new Float32Array(0),is:new Float32Array(0),from:[],at:now,span:120,pools:new Map(),mirror:new Float32Array(DN*DN).fill(NaN),signed:new Float32Array(DN*DN).fill(-.02),stamp:new Float64Array(DN*DN).fill(-1e9),meshes:new Map(),torn:new Set(),fresh:new Set(),lit:new Set(),time:0,drawn:0}
+ const made=soilRevision+'|'+cavesKey+'|'+springs.join('/')+'|'+plots.length
+ if(q.sent!==made&&!q.busy&&now-q.since>(q.sent?250:0)&&countryside!==undefined){
+  q.since=now;q.sent=made;q.ready=false
+  const g=sandLand(q);q.g=g
+  if(!q.worker){
+   try{q.worker=new Worker(document.querySelector('script[src*="drops.js"]').src)}catch{return}
+   q.worker.onmessage=e=>dropsNews(q,e.data)
+  }
+  q.worker.postMessage({...g,springs:springs.map(([x,z,v,y])=>[x-DX-160,y??null,z-DZ-160,v/1000])})
+  for(let t=0;t<TW*TW;t++)if(q.lit.has(t)||q.meshes.has(t)){q.torn.add(t);q.fresh.add(t)}
+  mirrors(q)
+ }
+ const rains=pours(),tap=sandTap&&now-sandTap.at<400?[sandTap.to[0]-DX-160,sandTap.deep?sandTap.y:null,sandTap.to[1]-DZ-160,sandWater.pour/1000]:null
+ if(q.ready&&!q.busy&&now-q.asked>90&&(rains||tap||springs.length||q.is.length||q.pools.size)){
+  q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:rains?VillageFlood.rain(climate.power):0,tap});q.asked=now
+ }
+ liveWater(q,now)
+}
+function dropsNews(q,m){
+ if(m.ready!==undefined||!m.drops){q.ready=true;q.asked=performance.now();return}
+ const now=performance.now(),old=q.is,by=new Map()
+ for(let i=0;i<m.drops.length;i+=9){m.drops[i]+=DX+160;m.drops[i+2]+=DZ+160}
+ for(let i=0;i<old.length;i+=9)by.set(old[i+6],i)
+ q.busy=false;q.time=m.time;q.took=m.took;q.ran=m.ran
+ q.was=old;q.is=m.drops;q.from=new Int32Array(m.drops.length/9)
+ q.span=min(400,max(60,q.span*.6+(now-q.at)*.4));q.at=now
+ for(let i=0,k=0;i<m.drops.length;i+=9,k++)q.from[k]=by.get(m.drops[i+6])??-1
+ const is=new Set();let moved=false
+ for(const p of m.pools){
+  is.add(p.id);const o=q.pools.get(p.id)
+  if(!o){q.pools.set(p.id,p);moved=true}
+  else{if(p.places||abs(o.shown-p.level)>.002)moved=true;o.level=p.level;o.area=p.area;o.vol=p.vol;if(p.places)o.places=p.places}
+ }
+ for(const id of q.pools.keys())if(!is.has(id)){q.pools.delete(id);moved=true}
+ if(moved)mirrors(q)
+ // Where drops go the land gets a skin of water, the picture on it says what is wet.
+ const N=DN,add=(k,t)=>{if(now-q.stamp[k]>1500)q.torn.add(t);q.stamp[k]=now}
+ for(let i=0;i<m.drops.length;i+=9){
+  const w=m.drops[i+7];if(w)continue
+  const r=Math.ceil(wideOf(m.drops[i+5]))+1,a=Math.round(m.drops[i]-DX),b=Math.round(m.drops[i+2]-DZ)
+  for(let v=max(0,b-r);v<=min(N-1,b+r);v++)for(let u=max(0,a-r);u<=min(N-1,a+r);u++)add(v*N+u,floor(min(v,N-2)/16)*TW+floor(min(u,N-2)/16))
+ }
+ if(now-(q.swept||0)>1000){q.swept=now;for(const t of q.meshes.keys())q.torn.add(t)}
+ prev=''
+}
+// How wide a drop lies on the ground.
+const wideOf=v=>clamp(1.5*Math.sqrt(v/.05),.6,2.1)
+// Still water: for each metre of the land its level, and how deep it is, below zero on the shore.
+function mirrors(q){
+ const N=DN,{land,low,open}=q.g||{},m=q.mirror,s=q.signed,touch=k=>{const i=k%N,j=floor(k/N);for(const b of [j-1,j])for(const a of [i-1,i])if(a>=0&&b>=0&&a<N-1&&b<N-1){const t=floor(b/16)*TW+floor(a/16);q.torn.add(t);q.fresh.add(t)}}
+ if(!land)return
+ const top=k=>open?.[k]?low[k]:land[k],old=q.wetList||[],next=[]
+ const fresh=new Map()
+ for(const p of q.pools.values()){p.shown=p.level;for(const o of p.places||[])if(o<N*N&&top(o)<p.level)fresh.set(o,p.level)}
+ let rim=[...fresh.keys()]
+ for(let r=0;r<2;r++){
+  const more=[]
+  for(const k of rim){const l=fresh.get(k),i=k%N,j=floor(k/N);for(let b=max(0,j-1);b<=min(N-1,j+1);b++)for(let a=max(0,i-1);a<=min(N-1,i+1);a++){const o=b*N+a;if(!fresh.has(o)&&top(o)>l-.03){fresh.set(o,l);more.push(o)}}}
+  rim=more
+ }
+ for(const k of old)if(!fresh.has(k)){m[k]=NaN;s[k]=-.02;touch(k)}
+ for(const [k,l] of fresh){const d=max(-.6,l-top(k));if(!(abs(m[k]-l)<.001)||abs(s[k]-d)>.001){m[k]=l;s[k]=d;touch(k)}next.push(k)}
+ q.wetList=next
+}
+const drawnTiles={d:null}
+// The map of the living water for the picture, two points for a metre: speed, depth and foam. Drops are smeared on it in
+// every frame at the place where they are now.
+function liveWater(q,now){
+ if(!q.g)return
+ const n=q.is.length/9,k=min(1,(now-q.at)/q.span)
+ if(!n&&!q.lit.size&&!q.fresh.size)return
+ if(now-q.drawn<30&&!q.fresh.size)return
+ const dt=min(.1,(now-q.drawn)/1000);q.drawn=now
+ const w=drawnTiles.d||={film:new Float32Array(TN*TN),x:new Float32Array(TN*TN),z:new Float32Array(TN*TN),foam:new Float32Array(TN*TN),part:new Uint8Array(TT*TT*4)}
+ const now_=new Set(),pos=q.pos?.length===n*4?q.pos:q.pos=new Float32Array(n*4)
+ const clean=new Set([...q.lit,...q.fresh])
+ const wipe=t=>{const a=t%TW*TT,b=floor(t/TW)*TT;for(let j=b;j<b+TT;j++){const o=j*TN+a;w.film.fill(0,o,o+TT);w.x.fill(0,o,o+TT);w.z.fill(0,o,o+TT);w.foam.fill(0,o,o+TT)}}
+ for(const t of clean)wipe(t)
+ for(let i=0;i<n;i++){
+  const e=i*9,o=q.from[i],a=q.is
+  let x=a[e],y=a[e+1],z=a[e+2],grown=1
+  if(o>=0){const b=q.was;x=b[o]+(x-b[o])*k;y=b[o+1]+(y-b[o+1])*k;z=b[o+2]+(z-b[o+2])*k}else grown=k
+  pos[i*4]=x;pos[i*4+1]=y;pos[i*4+2]=z;pos[i*4+3]=grown
+  if(a[e+7])continue
+  const v=a[e+5]*grown,r=wideOf(a[e+5])*(.6+.4*grown),u=a[e+3],s=a[e+4],f=a[e+8],R=r*2,cx=(x-DX)*2-.5,cz=(z-DZ)*2-.5,most=3*v/(Math.PI*r*r)
+  const i0=max(0,Math.ceil(cx-R)),i1=min(TN-1,floor(cx+R)),j0=max(0,Math.ceil(cz-R)),j1=min(TN-1,floor(cz+R))
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const d=((i-cx)*(i-cx)+(j-cz)*(j-cz))/(R*R);if(d>=1)continue
+   const h=most*(1-d)*(1-d),o=j*TN+i;w.film[o]+=h;w.x[o]+=h*u;w.z[o]+=h*s;w.foam[o]+=h*f
+  }
+  for(const b of [j0>>5,j1>>5])for(const c of [i0>>5,i1>>5])now_.add(b*TW+c)
+ }
+ if(!liveTex){
+  liveTex=g.createTexture();g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex)
+  g.pixelStorei(g.UNPACK_ALIGNMENT,4);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
+  const none=new Uint8Array(TN*TN*4);for(let i=0;i<none.length;i+=4){none[i]=none[i+1]=128;none[i+2]=66}
+  g.texImage2D(g.TEXTURE_2D,0,g.RGBA,TN,TN,0,g.RGBA,g.UNSIGNED_BYTE,none)
+  for(const [a,b] of [[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,a,b)
+ }else{g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex);g.pixelStorei(g.UNPACK_ALIGNMENT,4);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
+ const s=q.signed,out=w.part
+ for(const t of new Set([...clean,...now_])){
+  const a=t%TW*TT,b=floor(t/TW)*TT
+  for(let j=0,c=0;j<TT;j++){
+   const v=(b+j+.5)/2,jj=floor(v),y=v-jj
+   for(let i=0;i<TT;i++,c+=4){
+    const u=(a+i+.5)/2,ii=floor(u),x=u-ii,e=jj*DN+ii,o=(b+j)*TN+a+i,h=w.film[o]
+    const still=(s[e]*(1-x)+s[e+1]*x)*(1-y)+(s[e+DN]*(1-x)+s[e+DN+1]*x)*y,d=max(still,h>0?h-.01:-1)
+    out[c]=h?128+max(-127,min(127,w.x[o]/h*21.25)):128;out[c+1]=h?128+max(-127,min(127,w.z[o]/h*21.25)):128
+    // Fine steps where the edge is: .3 is where the water ends.
+    out[c+2]=255*(d>=0?.3+.7*d/(d+.15):.3+.3*d/(.15-d))
+    out[c+3]=h?255*clamp(w.foam[o]/h*min(1,h/.02)):0
+   }
+  }
+  g.texSubImage2D(g.TEXTURE_2D,0,a,b,TT,TT,g.RGBA,g.UNSIGNED_BYTE,out)
+ }
+ g.bindTexture(g.TEXTURE_2D,parcelTex)
+ q.lit=now_;q.fresh.clear()
+ skins(q,now)
+ prev=''
+}
+// The skin of the water: flat over still water, close on the ground where drops run. The picture on it ends where the
+// water does, so its own edge is never seen.
+function skins(q,now){
+ const N=DN,{land,low,open}=q.g,top=k=>open?.[k]?low[k]:land[k],start=performance.now()
+ for(const t of q.torn){
+  if(performance.now()-start>4)break
+  q.torn.delete(t)
+  const a=t%TW*16,b=floor(t/TW)*16,h=new Float32Array(289).fill(NaN);let any=false,sum=''
+  for(let j=0;j<17;j++)for(let i=0;i<17;i++){
+   const k=(b+j)*N+a+i,l=q.mirror[k],film=now-q.stamp[k]<2500
+   if(l===l||film){h[j*17+i]=max(l===l?l:-1e9,top(k)+(film?.045:.02));any=true}
+  }
+  const old=q.meshes.get(t)
+  if(old&&old.h.every((v,i)=>v===h[i]||v!==v&&h[i]!==h[i]||abs(v-h[i])<.004))continue
+  if(old?.b)freeBuffer(old.b)
+  if(!any){q.meshes.delete(t);continue}
+  const v=[],p=(i,j)=>v.push(DX+a+i,h[j*17+i]===h[j*17+i]?h[j*17+i]:top((b+j)*N+a+i)+.02,DZ+b+j,1.01,0,0,3)
+  for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+   const o=j*17+i;if(!(h[o]===h[o]||h[o+1]===h[o+1]||h[o+17]===h[o+17]||h[o+18]===h[o+18]))continue
+   p(i,j);p(i+1,j);p(i,j+1);p(i+1,j);p(i+1,j+1);p(i,j+1)
+  }
+  q.meshes.set(t,{h,b:v.length?buf(v):null,n:v.length/7})
+ }
+}
+// The level of the still water over a place of the land, or null.
+function mirrorOver(x,z){
+ const q=drops,a=x-DX,b=z-DZ
+ if(!q?.g||a<0||b<0||a>=DN-1||b>=DN-1)return null
+ const l=q.mirror[Math.round(b)*DN+Math.round(a)]
+ return l===l&&l>landAt(x,z)+.01?l:null
+}
+function caveWater(x,y,z){
+ const q=drops,a=Math.round(x-DX),b=Math.round(z-DZ)
+ if(!q?.g?.low||a<0||b<0||a>=DN||b>=DN)return null
+ const k=b*DN+a
+ for(const p of q.pools.values())if(y<p.level+.4&&q.g.low[k]<p.level&&p.level<q.g.roof[k]+2){p.set=p.of===p.places?p.set:new Set(p.of=p.places);if(p.set.has(DN*DN+k)||p.set.has(k))return p.level}
+ return null
+}
+function drawDrops(){
+ drawHose()
+ const q=drops
+ if(!q?.g)return
+ fx.setFloat('pastPass',0)
+ engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
+ if(liveTex){
+  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex);fx.setFloat4('liveBox',DX,DZ,1/320,TN)
+  for(const o of q.meshes.values())if(o.n){bind(o.b);triangles(0,o.n)}
+  fx.setFloat4('liveBox',0,0,0,0);g.bindTexture(g.TEXTURE_2D,parcelTex)
+ }
+ // What falls through the air, and what runs under the ground.
+ const v=[],L=cardLens,N=DN
+ if(L&&q.pos)for(let i=0;i<q.pos.length/4;i++){
+  const w=q.is[i*9+7];if(!w)continue
+  const x=q.pos[i*4],y=q.pos[i*4+1],z=q.pos[i*4+2],r=wideOf(q.is[i*9+5])*q.pos[i*4+3]
+  if(w<0){
+   // A lump of falling water, long along its way.
+   const u=q.is[i*9+3],s=w+10,c=q.is[i*9+4],l=hypot(u,s,c)||1,long=r*.34*(1+min(1.4,l*.22)),thin=r*.26,D=[u/l,s/l,c/l]
+   let S=[D[1]*L.F[2]-D[2]*L.F[1],D[2]*L.F[0]-D[0]*L.F[2],D[0]*L.F[1]-D[1]*L.F[0]];const m=hypot(...S);if(m<.05)S=L.R;else S=S.map(q=>q/m)
+   const at=a=>{const e=Math.cos(a)*long,f=Math.sin(a)*thin;v.push(x+D[0]*e+S[0]*f,y+.05+D[1]*e+S[1]*f,z+D[2]*e+S[2]*f,1.01,min(1,.35+q.is[i*9+8]),.57,3)}
+   for(let e=0;e<8;e++){at(e*Math.PI/4);at((e+1)*Math.PI/4);v.push(x,y+.05,z,1.01,min(1,.35+q.is[i*9+8]),.75,3)}
+  }else for(let e=0;e<10;e++)for(const a of [e,e+1,-1])v.push(x+(a<0?0:r*.8*Math.cos(a*Math.PI/5)),y+(a<0?.05:.03),z+(a<0?0:r*.8*Math.sin(a*Math.PI/5)),1.01,min(1,q.is[i*9+8]),a<0?.62:.505,3)
+ }
+ // Still water under the ground: from wall to wall.
+ if(q.g.low)for(const p of q.pools.values()){
+  if(!p.places)continue
+  if(p.skinOf!==p.places||abs(p.skinAt-p.level)>.003){
+   p.skinOf=p.places;p.skinAt=p.level;const f=p.skin=[],set=new Set(),{land,low,roof,open}=q.g
+   for(const o of p.places)if(o>=N*N&&low[o-N*N]<p.level&&roof[o-N*N]>p.level-.3)set.add(o-N*N)
+   const cells=new Set();for(const k of set)for(let b=-2;b<2;b++)for(let a=-2;a<2;a++)cells.add(k+b*N+a)
+   for(const c of cells){
+    const four=[c,c+1,c+N,c+N+1];if(!four.every(k=>low[k]===low[k]||land[k]>p.level+.2))continue
+    const a=DX+c%N,b=DZ+floor(c/N);for(const [x,z] of [[0,0],[1,0],[0,1],[1,0],[1,1],[0,1]])f.push(a+x,p.level,b+z,1.01,0,.7,3)
+   }
+  }
+  for(const e of p.skin)v.push(e)
+ }
+ if(v.length){const o=buf(v);bind(o);triangles(0,v.length/7);freeBuffer(o)}
+ engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true)
+ fx.setFloat('pastPass',epoch?1:0)
+}
+let ahead=null
 function stormFrame(now){
+ if(sand){dropsFrame(now);return}
  if(!globalThis.VillageFlood||!globalThis.Worker)return
- const fits=sand||!scan3.enabled&&eraTime>=300&&!!valley&&!!drains&&!!lakeBeds,rains=fits&&pours()
+ const fits=!scan3.enabled&&eraTime>=300&&!!valley&&!!drains&&!!lakeBeds,rains=fits&&pours()
  if(!fits){if(storm)endStorm();return}
  restWater()
- const made=soilRevision+'|'+cavesKey+'|'+restKey+(sand?'|'+springs.join():'')
+ const made=soilRevision+'|'+cavesKey+'|'+restKey
  if(landWas!==displayYear+'|'+made){if(treeMode&&landWas.startsWith(displayYear+'|'))dugAt=now;landWas=displayYear+'|'+made}
  // While somebody works on the land, its heights are read ahead, so that the water answers at once.
  if(treeMode?.group==='land'&&!storm){
@@ -14998,7 +15215,7 @@ function stormFrame(now){
   const end=performance.now()+3
   while(!ahead.done&&performance.now()<end)ahead.done=ahead.read.next().done
  }
- const wakes=sand||rains||surge.size>0||calmLand!==made&&(dugByWater()||streamsDug().length>0)
+ const wakes=rains||surge.size>0||calmLand!==made&&(dugByWater()||streamsDug().length>0)
  if(!storm&&!wakes)return
  const year=shownYear()
  if(storm&&storm.year!==year&&stormLand(year)!==storm.land){endStorm();if(!wakes)return}
@@ -15014,29 +15231,28 @@ function stormFrame(now){
    while(performance.now()<end&&!q.survey.next().done);
   }
  }
- if(rains||surge.size||sand&&(q.wet||springs.length||sandTap)){q.still=false;q.moved=now}
- if(q.ready&&!q.busy&&!q.still&&now-q.asked>(sand?120:200)){
+ if(rains||surge.size){q.still=false;q.moved=now}
+ if(q.ready&&!q.busy&&!q.still&&now-q.asked>200){
   if(!rains&&q.sent===made&&now-q.moved>(q.wet?15000:3000)){
    q.still=true
-   if(!sand&&!q.low.some(Boolean)&&!q.ways?.length){calmLand=made;endStorm();return}
+   if(!q.low.some(Boolean)&&!q.ways?.length){calmLand=made;endStorm();return}
   }else{
    // What has just been dug is seen almost as it goes. A minute of the storm takes a second, and later the time goes faster still.
    // A dammed stream fills its valley slowly, so there the time hurries sooner.
-   const fills=q.ways?.length&&!q.low.some(Boolean)&&!rains,fresh=(now-dugAt)/1000,rate=sand?sandSpeed:dugAt<0&&!rains?1500:fills?min(900,40+fresh*30):fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
-   q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0,...sand&&{tap:sandTap&&now-sandTap.at<400?tapOf(q):null}})
+   const fills=q.ways?.length&&!q.low.some(Boolean)&&!rains,fresh=(now-dugAt)/1000,rate=dugAt<0&&!rains?1500:fills?min(900,40+fresh*30):fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
+   q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0})
    q.asked=now
   }
  }
- if(sand)liveWater(q,now)
  // The drawn water follows, a little in each frame.
  for(const start=performance.now();q.torn.size&&performance.now()-start<2.5;prev=''){
   const [part]=q.torn;q.torn.delete(part)
-  const old=q.skins.get(part),v=F.skin(q.levels,part,q.blocks,q.ground,q.tiny,sand)
+  const old=q.skins.get(part),v=F.skin(q.levels,part,q.blocks,q.ground,q.tiny)
   if(old)freeBuffer(old.b)
   if(!v.length){q.skins.delete(part);continue}
   const a=new Float32Array(v.length/3*7),mud=q.rained>1?2:1.45
   const foam=foamOf(v)
-  for(let i=0,k=0;i<v.length;i+=3,k+=7){const land=sand?sandGround(v[i],v[i+2]):0,y=sand&&foam[i/3]>.15&&v[i+1]>land-1.5?max(v[i+1],land+.04):v[i+1];a[k]=v[i];a[k+1]=y;a[k+2]=v[i+2];a[k+3]=sand?1.01:mud;a[k+4]=foam[i/3];a[k+5]=sand?clamp(.5+y-land,.1,1.5):0;a[k+6]=3}
+  for(let i=0,k=0;i<v.length;i+=3,k+=7){a[k]=v[i];a[k+1]=v[i+1];a[k+2]=v[i+2];a[k+3]=mud;a[k+4]=foam[i/3];a[k+6]=3}
   q.skins.set(part,{b:buf(a),n:v.length/3,x:F.X0+(part%F.CW+.5)*F.CHUNK*F.D,z:F.Z0+(floor(part/F.CW)+.5)*F.CHUNK*F.D})
  }
 }
@@ -15052,7 +15268,7 @@ function foamOf(v){
  return out
 }
 // Two years with the same ponds and streams are one land.
-const stormStreams=year=>sand?[]:World.at(year||today,'stream').filter(o=>o.line)
+const stormStreams=year=>World.at(year||today,'stream').filter(o=>o.line)
 const stormLand=year=>(groundNow?.key??'')+'/'+stormStreams(year).map(o=>o.id).join()
 function endStorm(){
  if(!storm)return
@@ -15092,34 +15308,26 @@ function* surveyLand(q,made,now){
  }
  const lines=stormStreams(q.year).map(o=>o.line)
  yield
- const pipes=caves?VillageWater.pipes(caves.field,landAt,tunnelBoxes().filter(b=>sand||rests.some(o=>boxesMeet(b,o.box,40))||lines.some(l=>l.some(([x,z])=>x>b[0]-40&&x<b[2]+40&&z>b[1]-40&&z<b[3]+40))),sand):[]
+ const pipes=caves?VillageWater.pipes(caves.field,landAt,tunnelBoxes().filter(b=>rests.some(o=>boxesMeet(b,o.box,40))||lines.some(l=>l.some(([x,z])=>x>b[0]-40&&x<b[2]+40&&z>b[1]-40&&z<b[3]+40)))):[]
  yield
- for(const p of pipes)for(const [x,z] of p.room?p.doors.map(o=>o.at):[p.a,p.b])eachIn([x,z,x,z],8,k=>dug.set(k,0))
- // On the empty slope all the middle is of small squares.
- if(sand)for(let j=-16;j<=16;j++)for(let i=-16;i<=16;i++)dug.set((Math.round(-Z0/8)+j)*W+Math.round(-X0/8)+i,0)
+ for(const p of pipes)for(const [x,z] of [p.a,p.b])eachIn([x,z,x,z],8,k=>dug.set(k,0))
  // Small squares: where it is dug and around, near the water first.
  const wide=new Map(),far=(x,z)=>{let d=1e9;for(const o of rests)d=min(d,hypot(max(o.box[0]-x,0,x-o.box[2]),max(o.box[1]-z,0,z-o.box[3])));for(const l of lines)for(const [a,b] of l)d=min(d,hypot(a-x,b-z));return d}
  for(const k of dug.keys()){
-  const reach=sand?0:far(X0+k%W*8,Z0+floor(k/W)*8)<40?4:1
+  const reach=far(X0+k%W*8,Z0+floor(k/W)*8)<40?4:1
   for(let b=-reach;b<=reach;b++)for(let a=-reach;a<=reach;a++){const c=k+b*W+a,i=c%W,j=floor(c/W);if(i>0&&j>0&&i<W-1&&j<H-1&&!wide.has(c))wide.set(c,far(X0+i*8,Z0+j*8)+3*max(abs(a),abs(b)))}
  }
  const fine=[...wide].sort((a,b)=>a[1]-b[1]).slice(0,FINE).map(e=>e[0]).sort((a,b)=>a-b)
- const S=sand?8:4,Q=S*S,C=8/S,A=(8-C)/2,fineBase=new Float32Array(fine.length*Q),fineLift=new Float32Array(fine.length*Q),finePond=new Int16Array(fine.length*Q).fill(-1),pond=new Int16Array(n).fill(-1)
+ const fineBase=new Float32Array(fine.length*16),fineLift=new Float32Array(fine.length*16),finePond=new Int16Array(fine.length*16).fill(-1),pond=new Int16Array(n).fill(-1)
  rests.forEach((o,i)=>{const b=o.box;for(let j=max(1,Math.ceil((b[1]-Z0)/8));j<min(H-1,(b[3]-Z0)/8);j++)for(let a=max(1,Math.ceil((b[0]-X0)/8));a<min(W-1,(b[2]-X0)/8);a++)if(o.inside(X0+a*8,Z0+j*8))pond[j*W+a]=i})
  for(let b=0;b<fine.length;b++){
   if((b&3)===0)yield
   const c=fine[b],x=X0+c%W*8,z=Z0+floor(c/W)*8,by=rests.map((o,i)=>[o,i]).filter(([{box:e}])=>x>e[0]-5&&x<e[2]+5&&z>e[1]-5&&z<e[3]+5)
-  for(let s=0;s<Q;s++){
-   const u=x-A+C*(s%S),v=z-A+C*floor(s/S)
-   fineBase[b*Q+s]=bare(u,v);fineLift[b*Q+s]=raise(u,v)
-   for(const [o,i] of by)if(o.inside(u,v))finePond[b*Q+s]=i
+  for(let s=0;s<16;s++){
+   const u=x-3+2*(s&3),v=z-3+2*(s>>2)
+   fineBase[b*16+s]=bare(u,v);fineLift[b*16+s]=raise(u,v)
+   for(const [o,i] of by)if(o.inside(u,v))finePond[b*16+s]=i
   }
- }
- let soak=null
- if(sand){
-  soak=new Float32Array(n+fine.length*Q).fill(1)
-  const kind=(x,z)=>THIRST[plotAt(x,z)?.skin||own.reduce((k,{o,box:b})=>x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1&&VillageSoil.top(o,x,z)||k,0)]??1
-  for(let b=0;b<fine.length;b++){if((b&7)===0)yield;const c=fine[b];for(let s=0;s<Q;s++)soak[n+b*Q+s]=kind(X0+c%W*8-A+C*(s%S),Z0+floor(c/W)*8-A+C*floor(s/S))}
  }
  if(!q.worker){
   floodSource||=document.querySelector('script[src*="flood.js"]').src
@@ -15130,8 +15338,8 @@ function* surveyLand(q,made,now){
  const falls=[];for(const o of surge.values())for(const [z,a,b] of o.strips)if(z%2===0)for(let x=a;x<=b;x+=2)falls.push([x,z,o.level])
  surge.clear()
  const ways=streamsDug()
- q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*Q,b*Q+Q).map((v,s)=>v+fineLift[b*Q+s])]));q.blocks.side=S;q.tunnels=pipes;q.survey=null;q.next=ways
- q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,...sand&&{sources:springs.map(([x,z,v,y])=>[x,z,v/1000,y===undefined?-1:caveAt(pipes,x,y,z)]),soak,thin:.02,side:S},pipes:pipes.map(({path,cells,all,...p})=>p.room?{...p,doors:p.doors.map(({path,...o})=>o)}:p),keep:q.time>0})
+ q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null;q.next=ways
+ q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,pipes:pipes.map(({path,...p})=>p),keep:q.time>0})
 }
 function stormNews(q,m){
  if(q!==storm)return
@@ -15145,7 +15353,6 @@ function stormNews(q,m){
  q.busy=false;q.time=m.time;q.rained=m.rained;q.took=m.took
  if(m.parts.length)q.moved=performance.now()
  for(const [k,v] of m.blocks){if(q.fine.has(k)){q.blocks.set(k,v);tear(q,k)}}
- if(sand&&m.blocks.length)liveNews(q,m.blocks)
  for(const [part,v] of m.parts){
   const i0=part%F.CW*F.CHUNK,j0=floor(part/F.CW)*F.CHUNK
   for(let j=0;j<F.CHUNK&&j0+j<F.H;j++)for(let i=0;i<F.CHUNK&&i0+i<F.W;i++){
@@ -15168,77 +15375,27 @@ function tear(q,k){
 function runTunnels(q,state){
  const v=[]
  q.running=[]
- const stream=(way,deep,high,least=-1e9)=>{
-  let top=least;const tops=[]
-  for(let k=way.length-1;k>=0;k--){top=max(top,way[k][1]+deep);tops[k]=top}
-  q.running.push({way,tops,high})
-  // From wall to wall, and not out into the air where the tunnel comes to the daylight.
-  const wide=way.map((p,k)=>{
-   const a=way[max(0,k-1)],b=way[min(way.length-1,k+1)],l=hypot(b[0]-a[0],b[2]-a[2]),x=l?(b[2]-a[2])/l:1,z=l?(a[0]-b[0])/l:0,y=tops[k]
-   return [-1,1].map(s=>{for(let e=.25;e<4;e+=.25){const u=p[0]+s*e*x,w=p[2]+s*e*z;if(landAt(u,w)<y+.05)return [p[0]+s*(e-.25)*x,p[2]+s*(e-.25)*z];if(!caves.field.near(u,w)||caves.field.at(u,y,w)>=0){const o=landAt(p[0]+s*(e+.3)*x,p[2]+s*(e+.3)*z)>y+.25?e+.2:e-.2;return [p[0]+s*o*x,p[2]+s*o*z]}}return [p[0]+s*4*x,p[2]+s*4*z]})
-  })
-  for(let k=1;k<way.length;k++){
-   if(tops[k-1]<=least+.005&&tops[k]<=least+.005)continue
-   const p=(o,s)=>v.push(wide[o][s][0],tops[o],wide[o][s][1],1.6,.35,0,3)
-   p(k-1,0);p(k-1,1);p(k,1);p(k-1,0);p(k,1);p(k,0)
-  }
- }
- // What runs out of a mouth falls from its lip in an arc, down to the land or the water below.
- const fallOut=(o,level,flow)=>{
-  const [a,b]=o.way,y=max(level,o.sill+.03)
-  let [x,z]=o.at,e=0
-  // The lip: where the land goes under the water of the cave.
-  x-=a*1.5;z-=b*1.5;while(e<5&&landAt(x,z)>y+.05){x+=a*.2;z+=b*.2;e+=.2}
-  const side=s=>{let r=0;while(r<2.5&&caves.field.near(x-a*.5-s*b*r,z-b*.5+s*a*r)&&caves.field.at(x-a*.5-s*b*r,o.sill+.12,z-b*.5+s*a*r)<0)r+=.1;return max(.15,r*.88)}
-  const l=side(-1),r=side(1),v0=clamp(flow/max(.1,(l+r)*(y-o.sill+.05)),.8,4),rows=[[x-a*1.3,y,z-b*1.3,0],[x-a*.3,y,z-b*.3,.1]]
-  for(let t=0;t<2.5;t+=.08){
-   const u=x+a*v0*t,w=z+b*v0*t,h=y-.02-4.9*t*t,under=max(landAt(u,w),waterOver(u,1e4,w)??-1e9)
-   rows.push([u,max(h,under-.05),w,min(1,.25+t*1.4)])
-   if(h<under)break
-  }
-  for(let k=1;k<rows.length;k++){
-   const p=(q,s,n)=>v.push(q[0]+(s>0?r:-l)*-b,q[1],q[2]+(s>0?r:-l)*a,1.01,q[3],0,3),c=rows[k-1],d=rows[k]
-   p(c,-1);p(c,1);p(d,1);p(c,-1);p(d,1);p(d,-1)
-  }
- }
- // The flat water of a cave: a square for each half a metre of the hollow at that height, a little into the rock, not
- // into the air.
- const flat=(t,level)=>{
-  const name=Math.round(level*50)
-  if(t.flat?.name===name)return t.flat.v
-  const y=level,out=[],j=Math.round(y*2),seen=new Map(),is=(i,k)=>{const id=i*65536+k;let r=seen.get(id);if(r===undefined){const x=i/2,z=k/2;seen.set(id,r=min(landAt(x,z),landAt(x+.6,z),landAt(x-.6,z),landAt(x,z+.6),landAt(x,z-.6))<y+.05?2:caves.field.near(x,z)&&caves.field.at(x,y,z)<0?1:0)}return r}
-  const done=new Set()
-  for(const [i,h,k] of t.cells){
-   if(abs(h-j)>1||done.has(i*65536+k))continue
-   done.add(i*65536+k)
-   if(is(i,k)!==1)continue
-   // Into the rock only as far as there is land over it.
-   const deepIn=(x,z)=>landAt(x,z)>y+.25,e=(a,b)=>!is(i+a,k+b)&&[-.6,0,.6].every(s=>deepIn(i/2+a*.75+b*s,k/2+b*.75+a*s))?.6:landAt(i/2+a*.3,k/2+b*.3)>y+.05?.25:.05,x1=i/2-e(-1,0),x2=i/2+e(1,0),z1=k/2-e(0,-1),z2=k/2+e(0,1)
-   for(const [a,b] of [[x1,z1],[x2,z1],[x1,z2],[x2,z1],[x2,z2],[x1,z2]])out.push(a,y,b,1.6,0,0,3)
-  }
-  t.flat={name,v:out};return out
- }
- state.forEach(([fill,speed,flows],i)=>{
+ state.forEach(([fill,speed],i)=>{
   const t=q.tunnels[i]
-  if(t?.room){
-   // The water of a cave lies flat: a small square in each place of its hollow at that height.
-   if(fill<t.base)return
-   q.running.push({cave:t,level:fill})
-   flows.forEach((flow,n)=>{if(flow<-.005)fallOut(t.doors[n],fill,-flow);if(flow>.005)stream(t.doors[n].path,.06+min(.5,flow*.25),1.8,fill)})
-   for(const e of flat(t,fill))v.push(e)
-   return
-  }
   if(!t||fill<.03||!speed)return
   const way=speed>0?t.path:t.path.slice().reverse(),deep=.12+fill*t.high*.8
-  stream(way,deep,t.high)
+  let top=-1e9;const tops=[]
+  for(let k=way.length-1;k>=0;k--){top=max(top,way[k][1]+deep);tops[k]=top}
+  q.running.push({way,tops,high:t.high})
+  const w=t.high*.5+.6
+  for(let k=1;k<way.length;k++){
+   const a=way[k-1],b=way[k],l=hypot(b[0]-a[0],b[2]-a[2])||1,x=(b[2]-a[2])/l*w,z=(a[0]-b[0])/l*w,p=(o,s,y)=>v.push(o[0]+s*x,y,o[2]+s*z,1.6,.35,0,3)
+   p(a,-1,tops[k-1]);p(a,1,tops[k-1]);p(b,1,tops[k]);p(a,-1,tops[k-1]);p(b,1,tops[k]);p(b,-1,tops[k])
+  }
  })
  if(q.tubes)freeBuffer(q.tubes.b)
  q.tubes=v.length?{b:buf(v),n:v.length/7}:null
  if(v.length)prev=''
 }
 function tunnelWater(x,y,z){
+ if(sand)return caveWater(x,y,z)
  let best=null,d=9
- for(const t of storm?.running||[])if(t.cave){if(y<t.level+.3&&VillageWater.inside(t.cave.all,x,min(y,t.level-.3),z))return t.level}else for(let k=0;k<t.way.length;k++){
+ for(const t of storm?.running||[])for(let k=0;k<t.way.length;k++){
   const p=t.way[k],e=(p[0]-x)**2+(p[2]-z)**2
   if(e<d&&y>p[1]-1.5&&y<t.tops[k]+1){d=e;best=t.tops[k]}
  }
@@ -15251,63 +15408,10 @@ function showStorm(){
  if(note.textContent!==text)note.textContent=text
  note.hidden=!text
 }
-// The map of the living water for the picture: speed, depth and foam in each small square of the slope. News come some
-// times in a second, and between them everything goes over smoothly.
-const LIVE=264,liveOf=k=>{const F=VillageFlood;return [k%F.W-Math.round(-F.X0/8)+16,floor(k/F.W)-Math.round(-F.Z0/8)+16]}
-let liveTex=null
-function liveNews(q,blocks){
- const N=LIVE,l=q.live||={raw:new Float32Array(N*N*4),aim:new Float32Array(N*N*4),is:new Float32Array(N*N*4),out:new Uint8Array(N*N*4).map((_,i)=>i&2?0:128),foam:new Float32Array(N*N),at:0,moves:true,box:[N,N,0,0]}
- let i0=N,j0=N,i1=0,j1=0
- for(const [k,v] of blocks){
-  const [a,b]=liveOf(k),g=q.tiny.get(k)
-  if(!g||v.length<192||a<0||b<0||a>32||b>32)continue
-  i0=min(i0,a*8-1);j0=min(j0,b*8-1);i1=max(i1,a*8+9);j1=max(j1,b*8+9)
-  for(let s=0;s<64;s++){const i=((b*8+(s>>3))*N+a*8+(s&7))*4,h=v[s];l.raw[i]=v[64+s];l.raw[i+1]=v[128+s];l.raw[i+2]=h===h?max(0,h-g[s]):0;l.raw[i+3]=h===h?h:0}
- }
- // Each square takes a part of its neighbours, so the edge is a line and not a stair.
- const {raw,aim}=l
- i0=max(1,i0);j0=max(1,j0);i1=min(N-1,i1);j1=min(N-1,j1)
- l.box=[min(l.box[0],i0),min(l.box[1],j0),max(l.box[2],i1),max(l.box[3],j1)]
- for(let j=j0;j<j1;j++)for(let i=i0;i<i1;i++){
-  const o=(j*N+i)*4;let x=0,z=0,d=0,w=0,steep=0
-  for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const e=o+(b*N+a)*4,t=(2-abs(a))*(2-abs(b)),h=raw[e+2];d+=h*t;if(h>0){x+=raw[e]*t;z+=raw[e+1]*t;w+=t;if(raw[o+2]>0)steep=max(steep,abs(raw[e+3]-raw[o+3])/hypot(a,b,.001))}}
-  aim[o]=w?x/w:0;aim[o+1]=w?z/w:0;aim[o+2]=d/16
-  aim[o+3]=clamp((hypot(aim[o],aim[o+1])-1.3)/2.6)*.8+clamp((steep-.15)*1.2)
- }
- l.moves=true
-}
-function liveWater(q,now){
- const l=q.live
- if(!l)return
- if(q.wet||l.moves)prev=''
- const dt=min(.2,(now-l.at)/1000)
- if(!l.moves||dt<.03)return
- l.at=now
- const {aim,is,out,foam}=l,N=LIVE,k=1-Math.exp(-dt/.3),stays=Math.exp(-dt/2.2);let most=0
- const [i0,j0,i1,j1]=l.box
- for(let j=j0;j<j1;j++)for(let i=j*N+i0;i<j*N+i1;i++)foam[i]=is[i*4+3]
- for(let j=j0;j<j1;j++)for(let i=(j*N+i0)*4;i<(j*N+i1)*4;i+=4){
-  if(!aim[i+2]&&!is[i+2]&&!aim[i+3])continue
-  const d=aim[i+2]-is[i+2];if(abs(d)>most)most=abs(d)
-  is[i]+=(aim[i]-is[i])*k;is[i+1]+=(aim[i+1]-is[i+1])*k;is[i+2]=abs(d)<1e-4?aim[i+2]:is[i+2]+d*k;
-  // The foam goes with the water and melts.
-  const c=i>>2,a=clamp(c%N-is[i]*dt,0,N-1.01),b=clamp(floor(c/N)-is[i+1]*dt,0,N-1.01),u=floor(a),w=floor(b),s=a-u,t=b-w,o=w*N+u
-  const came=((foam[o]*(1-s)+foam[o+1]*s)*(1-t)+(foam[o+N]*(1-s)+foam[o+N+1]*s)*t)*stays
-  is[i+3]=is[i+2]>.004?max(came,is[i+3]+(aim[i+3]-is[i+3])*(aim[i+3]>is[i+3]?k:1)):0
-  out[i]=128+max(-127,min(127,is[i]*21.25));out[i+1]=128+max(-127,min(127,is[i+1]*21.25));out[i+2]=255*Math.sqrt(min(1,is[i+2]/3));out[i+3]=255*clamp(is[i+3])
- }
- if(most<.0005&&!q.wet)l.moves=false
- g.activeTexture(g.TEXTURE0+5)
- const fresh=!liveTex
- if(fresh)liveTex=g.createTexture()
- g.bindTexture(g.TEXTURE_2D,liveTex);g.pixelStorei(g.UNPACK_ALIGNMENT,4);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
- g.texImage2D(g.TEXTURE_2D,0,g.RGBA,LIVE,LIVE,0,g.RGBA,g.UNSIGNED_BYTE,out)
- if(fresh)for(const [a,b] of [[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,a,b)
- g.bindTexture(g.TEXTURE_2D,parcelTex)
-}
 // Is the pond at a point not full any more? Then only the counted water is there.
 const runsOut=id=>{const i=storm?.low.length&&(groundNow?.key??'')===storm.earth?storm.rests.findIndex(o=>o.id===id):-1;return i>=0&&storm.low[i]}
 function floodOver(x,z){
+ if(sand)return mirrorOver(x,z)
  if(!storm?.wet||(groundNow?.key??'')!==storm.earth)return null
  const level=VillageFlood.level(storm.levels,x,z,storm.blocks,storm.ground,storm.tiny)
  return level===null||level<landAt(x,z)?null:level
@@ -15324,23 +15428,18 @@ function sayDry(){
  if(q?.length)fx.setArray4('dryBed',q)
 }
 function drawStorm(){
- if(sand)drawHose()
+ if(sand){drawDrops();return}
  // The still water of a lake that runs out is not drawn: two of them at most.
  const out=storm&&(groundNow?.key??'')===storm.earth&&!epoch===!storm.year?storm.rests?.filter((o,i)=>storm.low[i]&&/^lake/.test(o.id))||[]:[]
  for(const [i,name] of ['goneOne','goneTwo'].entries())fx.setFloat4(name,...(out[i]?.box||[0,0,0,0]))
  if(!storm||(groundNow?.key??'')!==storm.earth||!epoch!==!storm.year||!storm.skins.size&&!storm.tubes)return
  fx.setFloat('pastPass',0)
- if(sand){
-  engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
-  if(liveTex&&storm.live){const F=VillageFlood;g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex);fx.setFloat4('liveBox',F.X0+(Math.round(-F.X0/8)-16)*8-4,F.Z0+(Math.round(-F.Z0/8)-16)*8-4,1/264,LIVE)}
- }
  const [a,,c]=cardLens?.F||[0,0,0]
  for(const o of storm.skins.values()){
   // What lies behind the back is not drawn, unless one looks down.
   if((o.x+hx-X)*a+(o.z+hz-Z)*c<-110-abs(Y-300))continue
   bind(o.b);triangles(0,o.n)
  }
- if(sand){engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);fx.setFloat4('liveBox',0,0,0,0);g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)}
  if(storm.tubes){bind(storm.tubes.b);triangles(0,storm.tubes.n)}
  fx.setFloat('pastPass',epoch?1:0)
 }
@@ -15636,7 +15735,7 @@ function ringFit(at){
 }
 let slideAt=null
 if(sand){
- const speeds=[10,60,300],b=ui('sandTime')
+ const speeds=[1,5,20],b=ui('sandTime')
  b.onclick=()=>{sandSpeed=speeds[(speeds.indexOf(sandSpeed)+1)%speeds.length];b.textContent='×'+sandSpeed;b.setAttribute('aria-label','Швидкість часу ×'+sandSpeed)}
  const clear=ui('sandClear');let sure=0
  clear.onclick=async()=>{
