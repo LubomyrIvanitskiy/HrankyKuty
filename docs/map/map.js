@@ -8518,7 +8518,7 @@ function snowFrame(now){
  }
  const dt=min(.25,(now-snowAt)/1000);snowAt=now
  const far=strolling||delving()?[X-hx,Z-hz]:[pivotX-hx,pivotZ-hz]
- if(!brush?.snow&&snow.focus(...far))prev=''
+ if(!shovel.work&&snow.focus(...far))prev=''
  if(snow.sun[0]!==sunX||snow.sun[1]!==sunZ){snow.sun=[sunX,sunZ];snow.lay()}
  // The land under the snow was dug: only while nobody holds the spade.
  const soil=soilRevision+'/'+soils.length
@@ -12831,7 +12831,7 @@ function loop(now){
   rozdil.draw();fx.setFloat(objects,0)
  }
  if(treesNear(clearance)&&!sand)drawGroves()
- fx.setFloat(objects,2);drawOwnTrees();drawSnowCap();fx.setFloat(objects,0)
+ fx.setFloat(objects,2);drawOwnTrees();drawSnowCap();drawShovel();fx.setFloat(objects,0)
  if(!leafless&&clearance<34&&!snow)drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
@@ -13829,8 +13829,16 @@ function leanAt(x,z,y){
  // The foot of a wall is flat enough to stand on.
  return min(abs(g(x-d,z)-here),abs(g(x+d,z)-here))<.05&&min(abs(g(x,z-d)-here),abs(g(x,z+d)-here))<.05?[0,0]:[e,n]
 }
+// The way into a tunnel at a place, seen from the feet: the height of its floor, or null where there is none.
+function wayIn(x,z){
+ const f=caves?.field
+ if(!f?.near(x,z))return null
+ const y=VillageTunnel.footing(f,footAt,x,feetY,z,.65,3)
+ return y!==null&&y<footAt(x,z)-.05&&VillageTunnel.headroom(f,footAt,x,y,z,1.5)>1.24?y:null
+}
 function wallAhead(dx,dz){
  const x=X-hx,z=Z-hz,n=hypot(dx,dz),here=footAt(x,z)
+ if(wayIn(x+dx/n*.9,z+dz/n*.9)!==null)return false
  return abs(feetY-here)<.5&&footAt(x+dx/n*.35,z+dz/n*.35)>here+.35&&footAt(x+dx/n*.9,z+dz/n*.9)>here+1.15
 }
 function touchDown(impact){
@@ -13973,7 +13981,7 @@ function swimFrame(dt,f,r){
 function stepOnFoot(){
  const now=performance.now(),took=clamp((now-stepClock)/1000,0,.11),dt=air?.sky?(air.even=air.even?air.even+(took-air.even)*.15:min(took,.034)):took
  stepClock=now
- const f=stickForward+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
+ const f=(stickForward||shovelStep())+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
@@ -14278,13 +14286,20 @@ function freeMouths(mouths){
 function cutLand(){caveCut++;shadowRevision++;resetGrass();if(displayYear)resetNearLand();prev=''}
 // The turf hangs a little over the edge: no light shines through between it and the wall.
 const solidLand=v=>caves.field.at(v[0],v[1]+(snow?snow.at(v[0],v[2]):0),v[2])+.09
+// A wall of snow rises by metres within one: seen from above its triangles are small, so they are cut finer.
+function steepSnow(...p){
+ if(!snow)return false
+ const x=p.map(q=>q[0]),z=p.map(q=>q[2]),h=[]
+ for(let i=min(...x);i<=max(...x)+.01;i+=.7)for(let j=min(...z);j<=max(...z)+.01;j+=.7)h.push(snow.at(i,j))
+ return max(...h)-min(...h)>.5
+}
 function tileWithHoles(t,mask){
  t.cuts??={}
  if(t.cuts[mask])return t.cuts[mask]
  const out=[],ox=t.x-hx,oz=t.z-hz,list=indexLists[mask],at=i=>{const p=t.v.slice(7*i,7*i+7);p[0]+=ox;p[2]+=oz;return p}
  for(let i=0;i<list.length;i+=3){
   const a=at(list[i]),b=at(list[i+1]),c=at(list[i+2])
-  if(mouthNear(min(a[0],b[0],c[0]),min(a[2],b[2],c[2]),max(a[0],b[0],c[0]),max(a[2],b[2],c[2])))VillageTunnel.clip(out,a,b,c,solidLand)
+  if(mouthNear(min(a[0],b[0],c[0]),min(a[2],b[2],c[2]),max(a[0],b[0],c[0]),max(a[2],b[2],c[2])))steepSnow(a,b,c)?VillageTunnel.clip(out,a,b,c,solidLand,.22,12):VillageTunnel.clip(out,a,b,c,solidLand)
   else out.push(...a,...b,...c)
  }
  for(let i=0;i<out.length;i+=7){out[i]-=ox;out[i+2]-=oz}
@@ -14439,7 +14454,8 @@ function stepInside(dx,dz,aslant=false){
   const land=footAt(x,z),here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
   // The tunnel controller also handles ordinary steps on the city surface.
   if((abs(x)>1890||abs(z)>1590)&&!inRozdil(x,z))return null
-  if(!inside&&solid(hx+x,hz+z))return null
+  // A tunnel in the ground goes under a house, a tunnel in the snow ends at its wall.
+  if((!inside||snow&&feetY>bareAt(x,z)-.4)&&solid(hx+x,hz+z))return null
   // On the grass, away from every hole, it is an ordinary walk.
   if(!f.near(x,z)||!inside&&feetY>here-.4&&f.at(x,land-.05,z)>.12)return land
   const y=T.footing(f,footAt,x,feetY,z,air?.35:.65,60)
@@ -14520,10 +14536,10 @@ const drillSizes={bore:[{key:'bore',label:'Ширина',low:BODY,high:12,step:.
 drillSizes.fill=drillSizes.line=drillSizes.bore
 const drillWords={bore:'Вперед',even:'Рівняти',fill:'Засипати'}
 const drillHold=ui('drillHold')
-function takeDrill(tool='tunnel'){
+function takeDrill(){
  if(treeMode.draft)doneTree()
- if(drill.mode==='line'||tool==='snowtunnel'&&drill.mode==='even')drill.mode='bore'
- liner.start=null;treeMode.tool=tool;treeMode.group=menuOf(tool)
+ if(drill.mode==='line')drill.mode='bore'
+ liner.start=null;treeMode.tool='tunnel';treeMode.group='tools'
  // Who has just been lifted from the feet to the tools of the land goes back to where they looked from.
  const h=treeMode.home
  // From a tunnel it is always back into it, unless the camera has gone far away meanwhile.
@@ -14634,7 +14650,7 @@ let drilling=null
 // The drill of the earth stops at deep snow, the drill of the snow never goes under the turf. Returns why it has to stop.
 function drillStops(a,even){
  const look=lookWay(),hit=even||a.t===null?a.at:[X-hx,Y,Z-hz].map((v,i)=>v+look[i]*a.t)
- if(!onSnow())return snow.at(hit[0],hit[2])>SNOW_THIN&&hit[1]>bareAt(hit[0],hit[2])+SNOW_THIN?'Це сніг. Для нього є свій тунель: «Шуфля», «Тунель».':''
+ if(!onSnow())return snow.at(hit[0],hit[2])>SNOW_THIN&&hit[1]>bareAt(hit[0],hit[2])+SNOW_THIN?'Це сніг. Для нього є свій тунель: «Шуфля».':''
  if(drill.fill)return a.at[1]<bareAt(a.at[0],a.at[2])?'Під снігом уже земля. Її засипає бур.':''
  for(const p of [a.at,a.first])if(p){
   let low=bareAt(p[0],p[2])
@@ -14659,6 +14675,41 @@ function goAhead(now){
  if(w.v<.02||d[1]>0&&Y>landAt(X-hx,Z-hz)+90)return
  eyeGo(d.map(v=>v*w.v*dt));holdEye()
 }
+// One bite of the drill, or of the snow shovel in a deep drift (w.snow).
+function carve(w,a,now,even=false){
+ if(!w.done){
+  // One tunnel goes on as long as it is dug in the same year. A later one is a thing of its own.
+  const year=treeNow(),old=caves?.list.filter(o=>treeEdits.has(o.id)&&World.get(o.id)?.life?.[0]?.from===year&&o.bores.length<1500).map(o=>[VillageTunnel.field([o.bores]).at(...a.at),o]).filter(q=>q[0]<a.r+.6).sort((p,q)=>p[0]-q[0])[0]?.[1]
+  if(!old&&!w.snow&&(drill.fill||even)){if(!w.told){w.told=true;houseTip(even?'Рівняти можна в тунелі або в ямі.':'Тут немає чого засипати.')}return}
+  selectTree(old||{id:newId(),type:'tunnel',species:'tunnel',at:[a.at[0],a.at[2]],height:1,width:1},!old)
+  treeMode.draft.bores=structuredClone(old?.bores||[])
+  if(old)boresId.set(treeMode.draft.bores,boresMark(old.bores))
+  treeMode.touched=w.done=true
+ }
+ const d=treeMode.draft,T=VillageTunnel
+ let pieces
+ if(even){
+  w.seen??=new Set();pieces=evenStep(w,d.bores)
+  if(!pieces.length)return
+ }else{
+  const tap=!w.stroke
+  const at=tap&&a.first||a.at
+  // After an open place the next wall is a new way.
+  if(tap||w.stroke.length>1500||hypot(...at.map((v,i)=>v-w.at[i]))>2.6){w.stroke=[(w.snow?1:drill.fill?-1:1)*Math.round(a.r*100)];d.bores.push(w.stroke)}
+  w.at=at;pieces=T.drill(w.stroke,at)
+  if(a.back){eyeGo(lookWay().map(v=>v*-.4));holdEye()}
+  if(!pieces.length)return
+ }
+ const who=caves?caves.list.findIndex(o=>o.id===d.id):-1
+ if(who<0){boresId.delete(d.bores);treeRevision++;syncCaves()}
+ else{
+  let open=false
+  for(const s of pieces){caves.field.put(s,who);open=markPiece(s)||open}
+  if(open)freeMouths(caves.mouths)
+  if(now-w.lit>400&&caves.field.all.length<400){w.lit=now;caves.light=null;if(open){caveCut++;resetGrass()}}
+ }
+ prev=''
+}
 function moveDrill(){
  if(!drilling)return
  if(!delving()){stopDrill();return}
@@ -14675,53 +14726,186 @@ function moveDrill(){
  if(a.at[1]<landAt(a.at[0],a.at[2])-60)return
  const no=snow&&drillStops(a,even)
  if(no){if(!w.told){w.told=true;houseTip(no)}return}
- if(!w.done){
-  // One tunnel goes on as long as it is dug in the same year. A later one is a thing of its own.
-  const year=treeNow(),old=caves?.list.filter(o=>treeEdits.has(o.id)&&World.get(o.id)?.life?.[0]?.from===year&&o.bores.length<1500).map(o=>[VillageTunnel.field([o.bores]).at(...a.at),o]).filter(q=>q[0]<a.r+.6).sort((p,q)=>p[0]-q[0])[0]?.[1]
-  if(!old&&(drill.fill||even)){if(!w.told){w.told=true;houseTip(even?'Рівняти можна в тунелі або в ямі.':'Тут немає чого засипати.')}return}
-  selectTree(old||{id:newId(),type:'tunnel',species:'tunnel',at:[a.at[0],a.at[2]],height:1,width:1},!old)
-  treeMode.draft.bores=structuredClone(old?.bores||[])
-  if(old)boresId.set(treeMode.draft.bores,boresMark(old.bores))
-  treeMode.touched=w.done=true
- }
- const d=treeMode.draft,T=VillageTunnel
- let pieces
- if(even){
-  w.seen??=new Set();pieces=evenStep(w,d.bores)
-  if(!pieces.length)return
- }else{
-  const tap=!w.stroke
-  const at=tap&&a.first||a.at
-  // After an open place the next wall is a new way.
-  if(tap||w.stroke.length>1500||hypot(...at.map((v,i)=>v-w.at[i]))>2.6){w.stroke=[(drill.fill?-1:1)*Math.round(a.r*100)];d.bores.push(w.stroke)}
-  w.at=at;pieces=T.drill(w.stroke,at)
-  if(a.back){eyeGo(lookWay().map(v=>v*-.4));holdEye()}
-  if(!pieces.length)return
- }
- const who=caves?caves.list.findIndex(o=>o.id===d.id):-1
- if(who<0){boresId.delete(d.bores);treeRevision++;syncCaves()}
- else{
-  let open=false
-  for(const s of pieces){caves.field.put(s,who);open=markPiece(s)||open}
-  if(open)freeMouths(caves.mouths)
-  if(now-w.lit>400&&caves.field.all.length<400){w.lit=now;caves.light=null;if(open){caveCut++;resetGrass()}}
- }
- prev=''
+ carve(w,a,now,even)
 }
 function stopDrill(){
  const w=drilling
  if(!w)return
  drilling=null;drillHold.classList.remove('held')
  if(!w.done||treeMode?.draft?.species!=='tunnel')return
+ settleDrill(w)
+}
+function settleDrill(w){
  const id=treeMode.draft.id;(treeMode.poses??=[]).push(w.from)
  doneTree()
  if(treeEdits.get(id)&&caves){cavesAsked='';syncCaves(true);caves.light=null;relightCaves();cutLand()}
 }
-drillHold.onpointerdown=e=>{if(e.button)return;e.preventDefault();try{drillHold.setPointerCapture(e.pointerId)}catch{}startDrill()}
-drillHold.onpointerup=drillHold.onpointercancel=drillHold.onlostpointercapture=drillHold.onblur=stopDrill
+const pressDrill=()=>shoveling()?startShovel():startDrill(),freeDrill=()=>{stopShovel();stopDrill()}
+drillHold.onpointerdown=e=>{if(e.button)return;e.preventDefault();try{drillHold.setPointerCapture(e.pointerId)}catch{}pressDrill()}
+drillHold.onpointerup=drillHold.onpointercancel=drillHold.onlostpointercapture=drillHold.onblur=freeDrill
 drillHold.oncontextmenu=e=>e.preventDefault()
-drillHold.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)startDrill()}}
-drillHold.onkeyup=e=>{if([' ','Enter'].includes(e.key))stopDrill()}
+drillHold.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)pressDrill()}}
+drillHold.onkeyup=e=>{if([' ','Enter'].includes(e.key))freeDrill()}
+// The snow shovel. A person walks with it and clears the snow with strokes, where they look. What stands lower than they
+// can reach is taken from above and thrown aside, a higher drift is dug through as a tunnel. The earth stays as it is.
+const shovel={wide:1.6,work:null,bits:[],pose:0,told:0},shovelSizes=[{key:'wide',label:'Ширина',low:1,high:2.4,step:.2}]
+const SHOVEL_REACH=2.9,SHOVEL_HIGH=2.3,SHOVEL_TURN=.52
+const shoveling=()=>strolling&&onSnow(),shovelOffset=U.offset
+const snowDeep=(x,z)=>!snow?0:snow.depth?snow.depth(x,z):snow.at(x,z)
+function takeShovel(id){
+ if(treeMode.draft)doneTree()
+ delveHome();treeMode.tool=id;treeMode.group='tools'
+ if(selectedSite)clearHouseSelection()
+ comeDown()
+ if(!strolling){
+  // Whoever looked from above comes down to the place in the middle of the picture.
+  const at=groundUnder(innerWidth/2,innerHeight*.5)
+  if(at){pivotX=hx+at[0];pivotZ=hz+at[1]}
+  revealing++;dismounting=true
+  try{streetButton.onclick()}finally{dismounting=false}
+ }
+ if(!strolling){treeMode.tool=null;showPalette(true);houseTip('Тут ніде стати. Обери місце поруч.');return}
+ showPalette(false)
+ if(!takeShovel.told){takeShovel.told=true;houseTip('Дивись на сніг і тримай кнопку. Ноги йдуть самі.')}
+}
+function startShovel(){
+ if(shovel.work||!shoveling()||!snow)return
+ shovel.work={snow:true,from:[X,Y,Z,bearing,tilt],lit:0,stroke:null,done:false,t:.12,clock:performance.now(),bit:false,go:0}
+ drillHold.classList.add('held');requestAnimationFrame(moveShovel)
+}
+function stopShovel(){
+ const w=shovel.work
+ if(!w)return
+ shovel.work=null;drillHold.classList.remove('held');prev=''
+ if(w.done&&treeMode?.draft?.species==='tunnel')settleDrill(w)
+}
+function moveShovel(){
+ const w=shovel.work
+ if(!w)return
+ if(!shoveling()||seat||swim||climb||!snow){stopShovel();return}
+ requestAnimationFrame(moveShovel)
+ const now=performance.now();w.t+=min(.1,(now-w.clock)/1000)/SHOVEL_TURN;w.clock=now
+ if(w.t>=.42&&!w.bit){w.bit=true;w.took=shovelBite(w,now)}
+ if(w.t>=1){w.t%=1;w.bit=w.took=false;w.side=-(w.side||1)}
+ shovel.pose=w.t;w.go=shovelWay()?.42:0;prev=''
+}
+// How low the snow before the feet is taken. At a wall of snow one keeps the level of the feet, looking down one goes
+// deeper. On flat snow one digs in by steps, down to the turf.
+function shovelLow(x,z){
+ const u=sin(bearing),v=cos(bearing),a=X-hx,b=Z-hz,wall=max(landAt(a+u*1.2,b+v*1.2),landAt(a+u*2,b+v*2))>feetY+.7
+ return max(bareAt(x,z),feetY-max(tilt>.2?min(.5,tilt*.9):0,wall||tilt<-.15?0:.45))
+}
+// The feet go on when the way before them is clear.
+const shovelStep=()=>shovel.work&&!air?shovel.work.go:0
+function shovelWay(){
+ if(tilt>.75||tilt<-.6)return false
+ const x=X-hx,z=Z-hz,u=sin(bearing),v=cos(bearing),inside=feetY<landAt(x,z)-1.1
+ if(inside){const t=VillageTunnel.ray(caves?.field||noCaves,landAt,[x,feetY+1,z],[u,0,v],4);return (t??9)>1.25}
+ for(const k of [.6,1]){const a=x+u*k,b=z+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)continue;if(h>feetY+.35||treeMode.tool==='snowdig'&&tilt>-.15&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.14)return false}
+ return landAt(x+u,z+v)>feetY-1.3
+}
+// Where the shovel goes in: what is under the look, or the snow right before the feet.
+function shovelAim(){
+ const look=lookWay(),eye=[X-hx,Y,Z-hz],u=sin(bearing),v=cos(bearing),flat=max(.2,cos(tilt)),t=VillageTunnel.ray(caves?.field||noCaves,landAt,eye,look,SHOVEL_REACH+.1)
+ for(let k=.5;snowYard&&k<min(t??9,3.4);k+=.15){
+  const p=eye.map((q,i)=>q+look[i]*k),h=snowYard.roof(p[0],p[2])
+  if(h!==null&&p[1]<h+snow.roof+.12&&p[1]>h-.5)return {roof:true,at:p}
+ }
+ if(t!==null&&t<=SHOVEL_REACH)return {at:eye.map((q,i)=>q+look[i]*t),far:t*flat}
+ // The look goes over the snow: the shovel takes the nearest that is too high.
+ for(const k of [.9,1.4,2]){const a=eye[0]+u*k,b=eye[2]+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)return null;if(tilt<.6&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.1)return {at:[a,h,b],far:k}}
+ return null
+}
+const shovelShape=wide=>{const r=wide/2+.7;return {reach:[r,r],at:(u,v)=>clamp(1-(hypot(u,v)-wide/2)/.7)}}
+function shovelSay(text){if(performance.now()-shovel.told>4000){shovel.told=performance.now();houseTip(text)}}
+// One stroke. Returns true when there is snow on the shovel.
+function shovelBite(w,now){
+ const q=shovelAim(),u=sin(bearing),v=cos(bearing),side=w.side||1
+ if(!q)return false
+ const [x,y,z]=q.at,dirt='Тут уже земля. Її копає лопата.'
+ const fly=(from,to)=>{if(!calmMotion.matches)for(let i=0;i<16;i++)shovel.bits.push({from,to:to.map((n,k)=>n+(Math.random()-.5)*(k===1?.2:.9)),at:now+i*9,size:.018+.035*Math.random()**2,turn:Math.random()*6})}
+ const hand=[X-hx+u*1.2,Y-.35,Z-hz+v*1.2],aside=(far)=>{const a=X-hx+side*v*far+u*.6,b=Z-hz-side*u*far+v*.6;return [a,landAt(a,b),b]}
+ if(treeMode.tool==='snowheap'){
+  if(feetY<landAt(X-hx,Z-hz)-1.1){shovelSay('У тунелі сніг нема куди накидати.');return false}
+  const k=max(1.5,q.far||1.5),a=X-hx+u*k,b=Z-hz+v*k
+  if(q.roof||landAt(a,b)>feetY+SHOVEL_HIGH){shovelSay('Вище вже не докинути.');return false}
+  snow.stamp('heap',a,b,shovelShape(shovel.wide),.3);fly(hand,[a,landAt(a,b),b]);return false
+ }
+ if(q.roof){
+  if(snow.roof<.02)return false
+  snow.roof=max(0,snow.roof-.07);fly([x,y,z],aside(2.4));return true
+ }
+ const surf=landAt(x,z),bare=bareAt(x,z),inside=y<surf-.4
+ if(snowDeep(x,z)<.04||inside&&y<bare+.03&&tilt<.5){if(snowDeep(x,z)<.04?tilt>.2:true)shovelSay(snowDeep(x,z)<.04?'Тут снігу вже немає.':dirt);return false}
+ const low=tilt>.55&&!inside?max(bare,y-.5):shovelLow(x,z)
+ // The face of a drift leans back: how high it is, shows a step behind it.
+ const high=tilt>.55&&!inside?surf:min(landAt(x+u*1.2,z+v*1.2),landAt(x+u*1.8,z+v*1.8))
+ if(high-low<=SHOVEL_HIGH){
+  const was=snowDeep(x,z),shape=shovelShape(shovel.wide)
+  if(!snow.stamp('dig',x,z,shape,.55,()=>low))return false
+  const took=was-snowDeep(x,z),far=shovel.wide/2+2.3,to=aside(far)
+  if(took<.01)return false
+  // It lies down beside the way. From the bottom of a deep one it flies over the edge.
+  if(to[1]<feetY+SHOVEL_HIGH+.6)snow.stamp('heap',to[0],to[2],shovelShape(1.2),min(.3,took*.45*shovel.wide/1.6))
+  fly(hand,to);return true
+ }
+ // Too high to throw it over: a way through the drift, as high as a person.
+ const r=max(1.2,shovel.wide/2),h=max(.35,feetY<landAt(X-hx,Z-hz)-1.1?(q.far||1)-r+.9:(q.far||1)-.2),rise=abs(tilt)>.25?-Math.tan(clamp(tilt,-.7,.7))*h:0
+ const at=[X-hx+u*h,feetY+VillageTunnel.drop(r)+rise,Z-hz+v*h],a={r,t:null,at}
+ // Where the face is low, one step deeper there is room for a roof.
+ let no=drillStops(a,false)
+ for(let k=0;k<3&&no;k++){at[0]+=u*.35;at[2]+=v*.35;no=drillStops(a,false)}
+ if(no){shovelSay(dirt);return false}
+ if(solid(hx+at[0]+u*r*.6,hz+at[2]+v*r*.6)){shovelSay('Тут стіна.');return false}
+ carve(w,a,now);fly(hand,[X-hx-u*.6+side*v*.5,feetY,Z-hz-v*.6-side*u*.5]);return true
+}
+function drawShovelMark(){
+ const on=shoveling()&&treeMode.folded&&!seat&&!swim&&!climb
+ if(document.body.classList.contains('shovels')!==on)document.body.classList.toggle('shovels',on)
+ if(!on){if(!shoveling())return false}
+ if(drillHold.hidden===on)drillHold.hidden=!on
+ if(!drillUndo.hidden)drillUndo.hidden=true
+ const word=treeMode.tool==='snowheap'?'Накидати':'Копати'
+ const icon=thingLeaf.snowdig,path=drillHold.querySelector('path')
+ if(drillHold.lastChild.textContent!==word)drillHold.lastChild.textContent=word
+ if(path.getAttribute('d')!==icon)path.setAttribute('d',icon)
+ if(!digRing.hasAttribute('hidden')){digRing.setAttribute('hidden','');ringKey=''}
+ return true
+}
+// The shovel in the hands and the snow that flies from it. Everything is counted from the eyes.
+function drawShovel(){
+ if(!cardLens||!shoveling()||!treeMode.folded&&!shovel.work){shovel.bits.length=0;return}
+ const {R,B,F}=cardLens,v=[],now=performance.now(),w=shovel.work,t=w?w.t:0,lit=clamp(caves?caveLight(X-hx,Y,Z-hz):1,.25,1)
+ const ease=k=>{k=clamp(k);return k*k*(3-2*k)},side=w?.side||1
+ // In, up, aside, and back.
+ const push=ease(t/.4)-ease((t-.45)/.25),lift=ease((t-.42)/.2)-ease((t-.8)/.2),turn=(ease((t-.55)/.18)-ease((t-.8)/.2))*side
+ const spot=(a,b,c)=>[0,1,2].map(i=>R[i]*a+B[i]*b+F[i]*c)
+ const box=(o,e,rgb)=>{
+  const c=(a,b,d)=>o.map((n,i)=>n+e[0][i]*a+e[1][i]*b+e[2][i]*d)
+  for(const [k,p,q,m] of [[0,1,2,.8],[1,2,0,1.1],[2,0,1,.92]])for(const g of [-1,1]){
+   const n=(a,b)=>{const u=[0,0,0];u[k]=g;u[p]=a;u[q]=b;return c(...u)},z=[n(-1,-1),n(1,-1),n(1,1),n(-1,1)]
+   for(const i of [0,1,2,0,2,3])v.push(...z[i],...rgb.map(x=>x*m*lit*(k===1&&g<0?.75:1)),1)
+  }
+ }
+ const sway=w||calmMotion.matches?0:.012*sin(stride),x=.2-.5*turn,y=-.76+.4*lift+sway,z=1.2+.45*push,tip=.3-.5*lift+.1*push
+ const mul=(e,k)=>e.map(n=>n*k),along=[0,1,2].map(i=>F[i]*cos(tip)-B[i]*sin(tip)+R[i]*-.35*turn),l=hypot(...along),A=mul(along,1/l)
+ const S=(()=>{const c=[A[1]*B[2]-A[2]*B[1],A[2]*B[0]-A[0]*B[2],A[0]*B[1]-A[1]*B[0]],n=hypot(...c)||1;return mul(c,1/n)})(),U=[S[1]*A[2]-S[2]*A[1],S[2]*A[0]-S[0]*A[2],S[0]*A[1]-S[1]*A[0]],up=U[0]*B[0]+U[1]*B[1]+U[2]*B[2]<0?-1:1
+ const O=spot(x,y,z),part=(a,b,c)=>O.map((n,i)=>n+S[i]*a+U[i]*up*b+A[i]*c),wood=[.60,.44,.27],blade=[.36,.45,.52]
+ box(part(0,0,0),[mul(S,.21),mul(U,.008),mul(A,.19)],blade)
+ for(const g of [-1,1])box(part(g*.21,.03,0),[mul(S,.008),mul(U,.035),mul(A,.19)],blade)
+ box(part(0,.03,-.19),[mul(S,.21),mul(U,.035),mul(A,.008)],blade)
+ box(part(0,.045,-.6),[mul(S,.012),mul(U,.012),mul(A,.42)],wood)
+ if(w?.took&&t<.74)for(const [a,c,k] of [[0,0,1],[-.09,.05,.7],[.09,-.05,.75]])box(part(a,.05+.02*k,c),[mul(S,.09*k),mul(U,.055*k),mul(A,.09*k)],[.90,.93,.97])
+ shovel.bits=shovel.bits.filter(o=>now-o.at<520)
+ for(const o of shovel.bits){
+  const k=(now-o.at)/520
+  if(k<0)continue
+  const p=[0,1,2].map(i=>o.from[i]+(o.to[i]-o.from[i])*k+(i===1?2.6*k*(1-k):0)),g=o.size
+  box([p[0]+hx-X,p[1]-Y,p[2]+hz-Z],[[g*cos(o.turn),g*.3,g*sin(o.turn)],[-g*.3*cos(o.turn),g,-g*.3*sin(o.turn)],[-g*sin(o.turn),0,g*cos(o.turn)]],[.90,.93,.97])
+ }
+ if(shovel.bits.length)prev=''
+ fx.setFloat3(shovelOffset,0,0,0);const b=buf(v);bind(b);triangles(0,v.length/7);freeBuffer(b)
+}
 const drillUndo=ui('drillUndo')
 drillUndo.onclick=async()=>{
  const from=treeMode?.poses?.pop()
@@ -14958,7 +15142,7 @@ function drawDrill(){
  if(drillUndo.hidden===back)drillUndo.hidden=!back
  treeBar.classList.toggle('drills',works)
  const word=drillWords[drill.mode]
- if(drillHold.lastChild.textContent!==word){drillHold.lastChild.textContent=word;drillHold.querySelector('path').setAttribute('d',drill.mode==='bore'?'M12 20V5M5 12l7-7 7 7':'M5 19L15 9M12 4c4 0 8 4 8 8M12 4l8 8')}
+ if(drillHold.lastChild.textContent!==word||drillHold.querySelector('path').getAttribute('d')===thingLeaf.snowdig){drillHold.lastChild.textContent=word;drillHold.querySelector('path').setAttribute('d',drill.mode==='bore'?'M12 20V5M5 12l7-7 7 7':'M5 19L15 9M12 4c4 0 8 4 8 8M12 4l8 8')}
  if(works&&drill.mode==='even'){
   // A square on the wall, the floor or the ceiling under the look.
   const q=drilling?.plane||evenPlane(),c=q&&evenCell(q),R=drill.flat/2
@@ -16079,8 +16263,8 @@ function settleSoil(){clearGroves();clearMesh();resetNearLand();if(displayYear)i
 // A ground tool works in a ring in the middle of the free part of the screen, while its button is held.
 // Fingers on the map move the land under the ring, also during the work.
 // The drill of a tunnel works in front of the person, not in a ring on the land.
-const boring=()=>!!treeMode&&(treeMode.draft?treeMode.draft.species==='tunnel':treeMode.tool==='tunnel'||treeMode.tool==='snowtunnel')
-const digs=()=>!!treeMode&&!boring()&&!plotting()&&(treeMode.draft?groupOf(treeMode.draft.species)==='land':!!soilTools[treeMode.tool])
+const boring=()=>!!treeMode&&(treeMode.draft?treeMode.draft.species==='tunnel':treeMode.tool==='tunnel')
+const digs=()=>!!treeMode&&!boring()&&!plotting()&&(treeMode.draft?groupOf(treeMode.draft.species)==='land':!!soilTools[treeMode.tool]&&!onSnow())
 // A plot is drawn by its points. The oval of the brush stays for quick work.
 let skinForm='oval',plotPoint=-1,plotKnobs=''
 const plotDraft=()=>treeMode?.draft?.species==='plot'?treeMode.draft:null
@@ -16205,7 +16389,6 @@ function applyBrush(time){
  const b=brush,form=ringForm(),to=form.sharp&&b.at||aimSpot().at
  if(!to)return
  if(brushTool==='water'){if(sand){const q=aimSpot();sandTap={to,y:q.y,deep:!!q.deep,at:performance.now()};prev=''}else pourWater(b,to,time);return}
- if(onSnow()){if(snow)brushSnow(b,to,form,time);return}
  // What lies under deep snow nobody sees, so the earth there is not touched.
  if(snow&&snowOver(to,form)){if(!b.told){b.told=true;houseTip('Тут глибокий сніг. Спершу прибери його шуфлею.')}return}
  // The first touch opens a new place, or continues one that was changed before.
@@ -16235,17 +16418,6 @@ function snowOver(at,form){
  if(snow.at(...at)>SNOW_THIN)return true
  for(const k of [.4,.8])for(let i=0;i<12;i++)if(snow.at(at[0]+k*r*sin(i*Math.PI/6),at[1]+k*q*cos(i*Math.PI/6))>SNOW_THIN)return true
  return false
-}
-function brushSnow(b,to,form,time){
- b.snow??={goal:brushTool==='level'&&!brushSize.slope?landAt(...to):form.sharp?VillageSoil.pyramid(form,...to,landAt,brushTool==='heap'?1:-1):brushSize.slope?VillageSoil.incline(brushSize,...to,landAt,brushTool==='heap'?1:-1,brushTool==='level'):null}
- const from=b.at||to,far=hypot(to[0]-from[0],to[1]-from[1]),n=max(1,Math.ceil(far/(min(brushSize.width,brushSize.length)*.17))),shape=VillageSoil.brush(form)
- // Snow is lighter than earth: it goes twice as fast.
- const amount=brushTool==='level'?min(1,time*brushSize.power*2/n):time*brushSize.power*.9/n*(form.sharp?max(1,min(form.width,form.length)/14):1)
- let did=false
- for(let i=1;i<=n;i++)did=snow.stamp(brushTool,from[0]+(to[0]-from[0])*i/n,from[1]+(to[1]-from[1])*i/n,shape,amount,b.snow.goal)||did
- if(did)b.did=true
- else if(brushTool==='dig'&&!b.did&&!b.told){b.told=true;houseTip('Тут снігу вже немає.')}
- b.at=to;prev=''
 }
 // Water rises from the lowest place under the ring until it would find a way out.
 function pourWater(b,to,time){
@@ -16306,7 +16478,6 @@ function panelParts(){
  const works=digs()
  ui('digHold').hidden=!works
  if(works)ui('digHold').lastChild.textContent={dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:sand?'Лити':'Налити'}[brushTool]
- if(works&&onSnow())ui('digHold').lastChild.textContent=soilTools[treeMode.tool].name
  const plot=plotting(),plotIn=plot&&d
  ui('soilKinds').hidden=!plot&&(!works||brushTool!=='skin')
  for(const b of ui('soilKinds').children){b.setAttribute('aria-checked',String(b.dataset.skin===(plotIn?VillageSoil.skins[d.skin]:skinKind)));b.hidden=plot&&!b.dataset.skin}
@@ -16394,13 +16565,14 @@ function comeDown(home=treeMode?.home){
  bearing=home.bearing;tilt=home.tilt;if(home.level!==undefined)goDown(home.level);levelCamera();prev=''
 }
 function setTool(id){
- if(id==='tunnel'||id==='snowtunnel'){takeDrill(id);return}
+ if(id==='tunnel'){takeDrill();return}
+ if(snowTools[id]){takeShovel(id);return}
  // Land and water are two things: what was begun is kept before the other one starts.
  const d=treeMode.draft,entering=!digs()
- if(d&&soilTools[id]&&((d.species==='pond')!==(id==='water')||d.species==='plot'||snowTools[id]))doneTree()
+ if(d&&soilTools[id]&&((d.species==='pond')!==(id==='water')||d.species==='plot'))doneTree()
  treeMode.tool=id;treeMode.group=menuOf(id)
  // Water is poured from where one stands, only the earth is worked from above.
- if(soilTools[id])brushTool=snowTools[id]?.brush||id
+ if(soilTools[id])brushTool=id
  if(!soilTools[id]||id==='water')comeDown()
  // On foot the thing goes where the finger shows, so the land must be free to see.
  if(strolling&&(!soilTools[id]||id==='water')){spot=null;showPalette(false);return}
@@ -17141,6 +17313,7 @@ function aimSpot(){
 }
 function drawRing(){
  drawLine();drawPlot()
+ if(drawShovelMark())return
  if(boring()){drawDrill();return}
  if(!drillHold.hidden){drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills')}
  const show=digs()&&!walk&&(!strolling||brushTool==='water')
@@ -17246,7 +17419,7 @@ const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
 const soilTools={dig:{name:'Лопата'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},tunnel:{name:'Бур'},water:{name:sand?'Поливалка':'Ставок'}}
 // The snow has spades of its own: whoever clears a house must not dig up the yard under it.
-const snowTools=snowy?{snowdig:{name:'Прибрати',say:'Прибрати сніг',brush:'dig'},snowheap:{name:'Насипати',say:'Насипати сніг',brush:'heap'},snowlevel:{name:'Рівняти',say:'Рівняти сніг',brush:'level'},snowtunnel:{name:'Тунель',say:'Тунель у снігу'}}:{}
+const snowTools=snowy?{snowdig:{name:'Копати',say:'Шуфля'},snowheap:{name:'Накидати',say:'Накидати сніг'}}:{}
 Object.assign(soilTools,snowTools)
 const onSnow=()=>!!snowTools[treeMode?.tool]
 const pondSizes=[{key:'height',label:'Глибина',low:.1,high:12,step:.1}]
@@ -17276,14 +17449,14 @@ function keepMenu(){
  if(!treeMode)return
  const t=treeMode.tool
  if(soilTools[t])lastTool[menuOf(t)]=t
- try{localStorage.setItem(menuKey,JSON.stringify({group:treeMode.group,tool:t,open:!treeMode.folded,top:menuTop,last:lastTool,brush:brushSize,sharp:brushSharp,more:brushMore,skin:skinKind,form:skinForm,drill:{bore:drill.bore,flat:drill.flat,tilt:drill.tilt,mode:drill.mode},pour:sandWater.pour}))}catch{}
+ try{localStorage.setItem(menuKey,JSON.stringify({group:treeMode.group,tool:t,open:!treeMode.folded,top:menuTop,last:lastTool,brush:brushSize,sharp:brushSharp,more:brushMore,skin:skinKind,form:skinForm,drill:{bore:drill.bore,flat:drill.flat,tilt:drill.tilt,mode:drill.mode},pour:sandWater.pour,wide:shovel.wide}))}catch{}
 }
 function menuWas(){
  let w
  try{w=JSON.parse(localStorage.getItem(menuKey))}catch{}
  if(!w||!['items','tools','land'].includes(w.group))return null
  const number=(to,from,keys)=>{for(const k of keys)if(Number.isFinite(from?.[k]))to[k]=from[k]}
- number(brushSize,w.brush,Object.keys(brushSize));number(drill,w.drill,['bore','flat','tilt']);number(sandWater,w,['pour'])
+ number(brushSize,w.brush,Object.keys(brushSize));number(drill,w.drill,['bore','flat','tilt']);number(sandWater,w,['pour']);number(shovel,w,['wide'])
  if(['bore','even','fill'].includes(w.drill?.mode))drill.mode=w.drill.mode
  brushSharp=!!w.sharp;brushMore=!!w.more;menuTop=+w.top||0
  if(VillageSoil.skins.includes(w.skin))skinKind=w.skin
@@ -17295,7 +17468,7 @@ function menuWas(){
 window.addEventListener('pagehide',keepMenu)
 const groupOf=id=>snowTools[id]?'snow':id==='soil'||id==='pond'||id==='tunnel'||id==='plot'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
-const thingLeaf={snowdig:'M9 2.500h6M12 2.500V12M4 12h16l-1.500 8c-4 1.500-9 1.500-13 0zM9 12v8.800M15 12v8.800',snowtunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',spring:'M12 15V7M12 7c-1.200-2.500-4.500-2.500-5.500.5M12 7c1.200-2.500 4.500-2.500 5.500.5M12 10c-2-2-5.500-1-6.500 2M12 10c2-2 5.500-1 6.500 2M3 19c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0',tunnel:'M6 3h12M12 3v4M7.500 7h9L12 22zM8.500 10.500l6.500 1.500M9.500 14l4.500 1.300M10.700 17.500l2.300.8',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:sand?'M8 10h9v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zM8 16L4 9M2 10.500l4-3M17 12c4-1 4 6 0 5.500M9.500 10c0-5 6-5 6 0M2 14v1.500M4 16v1.500':'M3 11.500C3 8.500 7 6.500 12 6.500s9 2 9 5-4 6-9 6-9-3-9-6zM7 11.500c1.200-1 2.400-1 3.600 0s2.400 1 3.600 0 2-1 3 0',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M9 2.500h6M12 2.500V12M7 11.500h10V15c0 3-3 5-5 7-2-2-5-4-5-7z',heap:'M2 20c4 0 5-8 10-8s6 8 10 8zM12 2v7M9 6.500l3 3 3-3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
+const thingLeaf={snowdig:'M9 2.500h6M12 2.500V12M4 12h16l-1.500 8c-4 1.500-9 1.500-13 0zM9 12v8.800M15 12v8.800',spring:'M12 15V7M12 7c-1.200-2.500-4.500-2.500-5.500.5M12 7c1.200-2.500 4.500-2.500 5.500.5M12 10c-2-2-5.500-1-6.500 2M12 10c2-2 5.500-1 6.500 2M3 19c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0',tunnel:'M6 3h12M12 3v4M7.500 7h9L12 22zM8.500 10.500l6.500 1.500M9.500 14l4.500 1.300M10.700 17.500l2.300.8',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:sand?'M8 10h9v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zM8 16L4 9M2 10.500l4-3M17 12c4-1 4 6 0 5.500M9.500 10c0-5 6-5 6 0M2 14v1.500M4 16v1.500':'M3 11.500C3 8.500 7 6.500 12 6.500s9 2 9 5-4 6-9 6-9-3-9-6zM7 11.500c1.200-1 2.400-1 3.600 0s2.400 1 3.600 0 2-1 3 0',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M9 2.500h6M12 2.500V12M7 11.500h10V15c0 3-3 5-5 7-2-2-5-4-5-7z',heap:'M2 20c4 0 5-8 10-8s6 8 10 8zM12 2v7M9 6.500l3 3 3-3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
 for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)]){
  const part={[TreeForms.order[0]]:'Дерева',bush:'Сад і квіти',bench:'Речі'}[id]
  if(part){const h=document.createElement('h3');h.textContent=part;ui('treeKinds').append(h)}
@@ -17341,8 +17514,8 @@ for(const b of ui('skinForms').children)b.onclick=()=>{
 ui('plotSoft').onclick=()=>{const d=plotDraft();if(!d)return;plotKeep();d.soft=!d.soft;plotPoint=-1;plotSet(P2.points(d))}
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
- const d=treeMode.draft,icy=onSnow(),group=icy?'tools':d?d.species==='tunnel'?'tools':menuOf(d.species):treeMode.group,soil=d?groupOf(d.species)==='land':!!soilTools[treeMode.tool],pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=icy?'snowdig':soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=plotting()?[]:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?sand?sandSizes:pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ const d=treeMode.draft,icy=onSnow(),group=icy?'tools':d?d.species==='tunnel'?'tools':menuOf(d.species):treeMode.group,soil=!icy&&(d?groupOf(d.species)==='land':!!soilTools[treeMode.tool]),pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=icy?shovel:tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=icy?'snowdig':soil&&digs()?brushTool:d?d.species:treeMode.tool
+ const sizes=plotting()?[]:icy?shovelSizes:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?sand?sandSizes:pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
  // With empty hands the things are one list with headings. A thing in hand can only change within its own part.
  const list=!d&&group==='items',kinds=ui('treeKinds')
  kinds.classList.toggle('list',list)
@@ -17364,7 +17537,7 @@ function treeFields(){
   box.replaceChildren(...sizes.map(q=>{
    const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
    Object.assign(input,{type:'range',min:q.low,max:q.high,step:q.step});input.dataset.key=q.key
-   input.oninput=()=>{if(q.key==='pour')sandWater.pour=+input.value;else if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(lining())lineWidth(+input.value);else if(boring())drill[q.key]=+input.value;else if(q.key==='long'){setLadder(+input.value);if(treeMode.draft)treeMode.touched=treeMode.sized=true}else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;if(rungs&&treeMode.draft.level===undefined)leanLadder(treeMode.draft,ladderSize(treeMode.draft).long);treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
+   input.oninput=()=>{if(q.key==='wide')shovel.wide=+input.value;else if(q.key==='pour')sandWater.pour=+input.value;else if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(lining())lineWidth(+input.value);else if(boring())drill[q.key]=+input.value;else if(q.key==='long'){setLadder(+input.value);if(treeMode.draft)treeMode.touched=treeMode.sized=true}else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;if(rungs&&treeMode.draft.level===undefined)leanLadder(treeMode.draft,ladderSize(treeMode.draft).long);treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
    input.onchange=()=>{if(liner.wide){liner.wide=false;if(lineOf())lineSet()}}
    row.append(q.label,input,out);return row
   }))
@@ -17374,22 +17547,22 @@ function treeFields(){
    box.append(b)
   }
   if(icy){
-   // One snow shovel, four ways to use it.
+   // One snow shovel: it takes the snow away or piles it up.
    const row=document.createElement('div');row.id='snowModes';row.setAttribute('role','radiogroup');row.setAttribute('aria-label','Шуфля для снігу')
    for(const [id,{name}] of Object.entries(snowTools)){
     const b=document.createElement('button');b.type='button';b.dataset.snow=id;b.setAttribute('role','radio');b.textContent=name
-    b.onclick=()=>{setTool(id);if(treeMode.folded)showPalette(true)};row.append(b)
+    b.onclick=()=>setTool(id);row.append(b)
    }
    box.prepend(row)
   }
   if(tunnel&&(!d||lining()&&treeMode.fresh)){
    const row=document.createElement('div');row.id='drillModes';row.setAttribute('role','radiogroup')
-   for(const [mode,name] of [['bore','Копати'],['even','Рівняти'],['fill','Засипати'],['line','Лінія']].filter(([mode])=>!icy||mode==='bore'||mode==='fill')){
+   for(const [mode,name] of [['bore','Копати'],['even','Рівняти'],['fill','Засипати'],['line','Лінія']]){
     const b=document.createElement('button');b.type='button';b.dataset.drill=mode;b.setAttribute('role','radio');b.textContent=name
     b.onclick=()=>{if(mode==='line'){takeLine();return}if(lining()){drill.mode=mode;takeDrill();return}drill.mode=mode;treeFields();ui('drillModes').querySelector('[data-drill='+mode+']').focus({preventScroll:true})}
     row.append(b)
    }
-   if(icy)box.firstChild.after(row);else box.prepend(row)
+   box.prepend(row)
   }
   if(more){
    const b=document.createElement('button');b.type='button';b.id='brushMore';b.textContent=brushMore?'Менше':'Більше';b.setAttribute('aria-expanded',String(brushMore))
@@ -17405,7 +17578,7 @@ function treeFields(){
   const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():key==='pour'?sandWater.pour:store[key]??0,bent=+input.max===1
   // Rounded metres must not pull the slider from under the finger.
   if(!bent)input.value=n;else if(onCurve(+input.value)!==n)input.value=toCurve(n)
-  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):key==='pour'||key==='flow'?n+' л/с':key==='summer'?n?n+' %':'сухо':['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
+  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):key==='pour'||key==='flow'?n+' л/с':key==='summer'?n?n+' %':'сухо':['bore','flat','wide'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
   input.setAttribute('aria-valuetext',text)
  }
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
@@ -17657,20 +17830,20 @@ function openTrees(){
  treeMode={draft:null,undos:[],tool:null,group:was?.group||'items',strokes:[],fresh:false}
  document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true;ui('treesOpen').setAttribute('aria-pressed','true')
  // On foot a tool of the land would lift the person up: there only its part of the panel opens, the tool waits for a touch.
- const lifts=foot&&soilTools[was?.tool]&&was.tool!=='water'
- if(was?.tool&&!lifts)setTool(was.tool)
+ const lifts=foot&&soilTools[was?.tool]&&was.tool!=='water'&&!snowTools[was.tool]
+ if(was?.tool&&!lifts&&(foot||!snowTools[was.tool]))setTool(was.tool)
  showPalette(!!was?.open)
  if(!openTrees.told){openTrees.told=true;houseTip('Торкніться предмета, щоб змінити його.')}
 }
 function closeTrees(){
  if(!treeMode)return
- keepMenu()
+ keepMenu();stopShovel()
  if(treeMode.draft)doneTree()
  if(selectedSite)clearHouseSelection()
  delveHome();digRing.querySelector('text').textContent=''
  const home=treeMode.home
  treeMode=null;document.body.classList.remove('trees');ui('treesOpen').setAttribute('aria-pressed','false')
- treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');plotDrag=null;plotMarks.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;redrawDraft();comeDown(home);showMode()
+ treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');plotDrag=null;plotMarks.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;document.body.classList.remove('shovels');redrawDraft();comeDown(home);showMode()
 }
 // The pencil is a switch: lit, a touch takes a thing in hand. Not lit, people just walk.
 ui('treesOpen').onclick=()=>treeMode?closeTrees():openTrees()
