@@ -54,4 +54,13 @@ const pit=(x,z,X,Z,r,d)=>Math.hypot(x-X,z-Z)<r?-d*Math.min(1,(r-Math.hypot(x-X,z
  assert.ok(Math.hypot(A0+o%N+50,A0+Math.floor(o/N)-30)<8,'at its place');run(w,5);kept(w)
  w.dig({...at(400,0),move:[350,30]});assert.ok(w.total()<.2,'what is outside is gone: '+w.total());kept(w)
 }
+// Melted snow comes out where it lay, as much as it was, and a pit under it has no dry places.
+{
+ const inside=(x,z)=>Math.abs(x)<9&&Math.abs(z)<5
+ const w=D.make({land:grid((x,z)=>inside(x,z)?8+.04*Math.sin(x*1.3+1)*Math.sin(z*1.7):10+.05*z)}),wet=new Float32Array(81*81).fill(.003);let given=0
+ for(let t=0;t<70;t+=.1){w.thaw(wet);given+=.003*81*81;run(w,.099)}
+ run(w,8);kept(w);assert.ok(Math.abs(w.came/given-1)<.01,w.came+' of '+given)
+ const p=biggest(w)[0],has=new Set(p.places);assert.ok(p.level>8.3,'level '+p.level)
+ for(let z=-4;z<=4;z++)for(let x=-8;x<=8;x++)assert.ok(has.has((z-A0)*N+x-A0),'dry '+[x,z])
+}
 console.log('drops ok')

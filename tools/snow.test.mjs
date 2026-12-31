@@ -43,3 +43,11 @@ test('the snow spade clears a buried house down to the ground, roof and walls',(
  assert.equal(s.roof,0)
  for(const [a,b] of [[0,0],[5.3,0],[0,3.4],[-6,-4]])assert.ok(s.at(X+a,Z+b)<.01,'left '+s.at(X+a,Z+b))
 })
+test('melted snow gives its own water, where it lay and as much as it was',()=>{
+ const s=make();s.run(60,storm);s.water(s.x,s.z)
+ const sum=()=>{let v=0;for(let j=0;j<V.N;j++)for(let i=0;i<V.N;i++)if(yard.roof(s.x+i,s.z+j)===null)v+=s.at(s.x+i,s.z+j);return v}
+ const was=sum();let got=0,late=0
+ for(let t=0;s.any&&t<4000;t+=2){s.run(2,{heat:12},2);const w=s.water(s.x,s.z);if(w){const m=w.reduce((a,b)=>a+b,0);got+=m;if(!s.base)late+=m}}
+ assert.ok(Math.abs(got/(was*V.WET)-1)<.05,'water '+got+' of '+was*V.WET);assert.ok(late>0,'the drifts run on when the field is bare')
+ assert.equal(s.water(s.x,s.z),null)
+})
