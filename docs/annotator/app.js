@@ -28,6 +28,120 @@ async function run(fn){
 function element(tag,text,parent){
  const e=document.createElement(tag);if(text)e.textContent=text;parent.append(e);return e
 }
+const phases={marked:'Розмічено',working:'У роботі',fixed:'Виправлено',verified:'Перевірено'}
+const yearText=y=>y?y+' р.':'Рік невідомий'
+const yearLimit=new Date().getUTCFullYear()
+function readYear(id){
+ const field=$(id),v=String(field.value??'').trim()
+ if(field.validity?.badInput||v&&(!/^\d{1,4}$/.test(v)||+v<1||+v>yearLimit)){
+  field.focus();throw Error('Вкажи рік зйомки від 1 до '+yearLimit+' або залиш поле порожнім.')
+ }
+ return v?Number(v):null
+}
+let view='files',groups=[],opened=null
+function options(select){
+ for(const [id,label] of Object.entries(phases))element('option',label,select).value=id
+}
+options($('filterState'))
+function badge(item,state){
+ const b=element('span',phases[state],item);b.className='badge '+state
+}
+function statusField(parent,state,after){
+ const label=element('label','Статус хати №'+state.house,parent)
+ label.className='meta'
+ const select=element('select','',label)
+ options(select);select.value=state.status
+ const feedback=element('small','',parent);feedback.setAttribute('role','status')
+ select.onchange=async()=>{
+  if(busy){select.value=state.status;return}
+  select.disabled=true
+  await run(async()=>{
+   feedback.textContent='Зберігаю…'
+   try{
+    const result=await call('status',{house:state.house,status:select.value,version:state.version})
+    Object.assign(state,result);after(result);feedback.textContent='✓ Статус збережено'
+   }catch(e){feedback.textContent=e.message;throw e}
+  })
+  select.value=state.status;select.disabled=false
+ }
+}
+function exportJSON(data,name){
+ const a=document.createElement('a');a.download=name+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+function shotsOnly(shots){return shots.map(({image,frame,...data})=>data)}
+function renderGroups(){
+ const needle=$('houseSearch').value.replace(/\D/g,''),phase=$('filterState').value
+ const root=$('groupList');root.replaceChildren()
+ const shown=groups.filter(q=>(!needle||String(q.house).includes(needle))&&(!phase||q.status===phase))
+ $('total').textContent='Хат · '+shown.length+' з '+groups.length
+ for(const q of shown){
+  const item=element('button','',root);item.className='item'
+  const label=element('span','Хата №'+q.house,item)
+  const period=q.earliest===q.latest?yearText(q.earliest):q.earliest+'–'+q.latest+' рр.'
+  element('em',period+' · Файлів '+q.files+' · Ракурсів '+q.shots,label)
+  badge(item,q.status)
+  item.onclick=()=>run(()=>house(q.house))
+ }
+ if(!shown.length)element('p',groups.length?'За цими умовами хат не знайдено.':'Збережи ракурс із вибраною хатою, і вона з’явиться тут.',root)
+}
+$('houseSearch').oninput=$('filterState').onchange=renderGroups
+async function house(id){
+ const h=await call('house',{house:id})
+ opened=id
+ $('groupIndex').hidden=true
+ const root=$('detail');root.hidden=false;root.replaceChildren()
+ element('button','‹ Усі хати',root).onclick=()=>run(()=>switchView('houses'))
+ element('h2','Хата №'+id+' · Ракурсів '+h.shots.length,root)
+ statusField(root,h,()=>{})
+ element('button','↓ Розмітка хати JSON',root).onclick=()=>exportJSON({...h,shots:shotsOnly(h.shots)},'house-'+id)
+ let year,media
+ for(const s of h.shots){
+  if(year!==s.year){year=s.year;element('h3',yearText(year),root)}
+  if(media!==s.media){
+   media=s.media
+   const caption=element('div','',root);caption.className='caption'
+   element('strong',s.name,caption)
+   for(const n of h.comments.filter(c=>!c.shot&&c.media===media))element('p',(n.time==null?'':clock(n.time)+' · ')+n.body,caption)
+  }
+  const row=element('article','',root)
+  const pair=element('div','',row);pair.className='pair'
+  for(const [url,alt] of [[s.frame,'Кадр'],[s.image,'3D']]){
+   const a=element('a','',pair);a.href=url;a.target='_blank';a.rel='noreferrer'
+   const img=element('img','',a);img.alt=alt;img.loading='lazy';img.src=url
+  }
+  for(const n of h.comments.filter(c=>c.shot===s.id))element('p',n.body,row)
+  const actions=element('div','',row);actions.className='actions'
+  element('button',s.type.startsWith('video')?'▶ '+clock(s.time):'Фото',actions).onclick=()=>run(async()=>{
+   await openItem(s.media)
+   if(isVideo){video.pause();video.currentTime=s.time}
+   tab('shots');$('pair-'+s.id)?.scrollIntoView({block:'nearest'})
+  })
+  const link=element('a','3D ↗',actions);link.href=s.url;link.target='_blank';link.rel='noreferrer'
+  const dl=element('a','↓ Кадр',actions);dl.href=s.frame+'&download=1'
+ }
+ $('detail').scrollIntoView({block:'start'})
+}
+async function switchView(next,restore=false){
+ view=next
+ if(!restore)opened=null
+ const byHouse=view==='houses'
+ $('files').hidden=byHouse;$('groups').hidden=!byHouse
+ $('filesTab').setAttribute('aria-pressed',String(!byHouse))
+ $('housesTab').setAttribute('aria-pressed',String(byHouse))
+ if(!byHouse)return list()
+ $('detail').hidden=true;$('groupIndex').hidden=false
+ if(!valid)return
+ if(opened)return house(opened)
+ say('Завантажую хати…')
+ groups=await call('houses');renderGroups();say('Ракурси згруповані за номером хати на 3D-карті.')
+}
+$('filesTab').onclick=()=>run(()=>switchView('files'))
+$('housesTab').onclick=()=>run(()=>switchView('houses'))
+$('saveYear').onclick=()=>run(async()=>{
+ const year=readYear('shotYear')
+ await call('year',{id:current.id,year,previous:current.year})
+ current.year=year;say('✓ Рік зйомки збережено для всього файлу')
+})
 async function list(){
  $('items').replaceChildren()
  if(!valid){
@@ -42,7 +156,7 @@ async function list(){
  for(const m of data){
   const item=element('button','',$('items'));item.className='item'
   const label=element('span',m.name,item)
-  element('em',(m.type.startsWith('video')?'Відео':'Фото')+' · '+new Date(m.created).toLocaleDateString('uk')+' · Коментарів '+(m.notes||0)+' · Ракурсів '+m.count+(m.rev?' · Є маршрут':''),label)
+  element('em',(m.type.startsWith('video')?'Відео':'Фото')+' · '+yearText(m.year)+' · Коментарів '+(m.notes||0)+' · Ракурсів '+m.count+(m.rev?' · Є маршрут':''),label)
   element('b','›',item)
   item.onclick=()=>run(()=>openItem(m.id))
  }
@@ -51,10 +165,10 @@ async function list(){
 $('archive').onclick=()=>{
  if(busy||!changed())return
  dirty=false;video.pause();stop();scene.removeAttribute('src');api=null
- $('editor').hidden=true;$('home').hidden=false;run(list)
+ $('editor').hidden=true;$('home').hidden=false;run(()=>switchView(view,true))
 }
-$('refresh').onclick=()=>run(list)
-$('add').onclick=()=>{if(!busy)$('file').click()}
+$('refresh').onclick=()=>run(()=>switchView(view,true))
+$('add').onclick=()=>{if(!busy){try{readYear('uploadYear');$('file').click()}catch(e){say(e.message)}}}
 $('file').onchange=()=>run(async()=>{
  const f=$('file').files[0];$('file').value='';if(!f)return
  if(!f.size||f.size>2**32)throw Error('Вибери непорожній файл до 4 ГіБ.')
@@ -62,7 +176,7 @@ $('file').onchange=()=>run(async()=>{
  const type=f.type||({mov:'video/quicktime',mp4:'video/mp4',m4v:'video/x-m4v',webm:'video/webm',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png'})[ext]
  const progress=$('progress')
  say('Готую завантаження…')
- const {id}=await call('start',{name:f.name,type,size:f.size})
+ const {id}=await call('start',{name:f.name,type,size:f.size,year:readYear('uploadYear')})
  const size=8*1024*1024,parts=[]
  progress.hidden=false;progress.value=0
  try{
@@ -75,7 +189,7 @@ $('file').onchange=()=>run(async()=>{
    progress.value=Math.min(1,(at+size)/f.size)
   }
   await call('finish',{id,parts})
-  await openItem(id)
+  $('uploadYear').value='';opened=null;await openItem(id)
  }finally{progress.hidden=true}
 })
 async function openItem(id){
@@ -93,6 +207,7 @@ async function openItem(id){
  $('undo').hidden=!isVideo;$('save').textContent=isVideo?'Зберегти маршрут':'Зберегти точку'
  $('original').href=current.src+'&download=1'
  $('title').textContent=current.name
+ $('shotYear').value=current.year??''
  renderShots();tab('plan');fit()
 }
 let targetNote=null
@@ -131,10 +246,15 @@ function renderShots(){
  current.comments??=[]
  $('note').textContent='Коментар'+(current.comments.length?' · '+current.comments.length:'')
  const root=$('pairs');root.replaceChildren()
+ const fields=new Set()
  showNotes(root,null)
  if(!current.shots.length)element('p','Ще немає збережених ракурсів.',root)
  for(const s of current.shots){
-  const row=element('article','',root)
+  const row=element('article','',root);row.id='pair-'+s.id
+  if(!fields.has(s.house)){
+   fields.add(s.house)
+   statusField(row,s,result=>{for(const other of current.shots)if(other.house===s.house)Object.assign(other,result)})
+  }
   for(const [url,alt] of [[s.frame,'Кадр'],[s.image,'3D']]){
    const img=element('img','',row);img.alt=alt;img.src=url;img.loading='lazy'
   }
@@ -148,8 +268,7 @@ function renderShots(){
 }
 $('json').onclick=()=>{
  const {src,shots,...m}=current
- const data={...m,coordinates:'[x east metres, z north metres, video seconds]',shots:shots.map(({image,frame,...s})=>s)}
- const a=document.createElement('a');a.download=m.id+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+ exportJSON({...m,coordinates:'[x east metres, z north metres, video seconds]',shots:shotsOnly(shots)},m.id)
 }
 function tab(name){
  stop();mode=name
