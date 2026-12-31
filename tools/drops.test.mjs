@@ -72,4 +72,15 @@ const pit=(x,z,X,Z,r,d)=>Math.hypot(x-X,z-Z)<r?-d*Math.min(1,(r-Math.hypot(x-X,z
  w.dig({land:grid((x,z)=>10+pit(x,z,0,0,8,2)+(Math.hypot(x-40,z)<3?-1:0))});assert.ok(Math.abs(ice()-b)<.01,'digging far away does not break it')
  w.weather(6);run(w,200);assert.equal(ice(),0)
 }
+// Water that stays as it is says so, but not while a pit still fills. Kept and made again it is the same water.
+{
+ const land=grid((x,z)=>10-.05*z+pit(x,z,0,12,4,1)),springs=[[0,null,0,2]],w=D.make({land,springs});let at=0
+ while(w.time<900&&!at){run(w,.5);if(w.settled()>1)at=w.time}
+ assert.ok(at>60,'settled at '+at);kept(w)
+ const saved=JSON.parse(JSON.stringify(w.keep(),(k,v)=>ArrayBuffer.isView(v)?[...v]:v)),q=D.make({land,springs}),was=biggest(w)[0].vol
+ q.restore(saved);assert.ok(Math.abs(q.total()-w.total())<w.total()*.03,'restored '+[q.total(),w.total()])
+ run(q,20);assert.ok(Math.abs(biggest(q)[0].vol-was)<was*.25,'the pit is full: '+[biggest(q)[0].vol,was]);kept(q)
+ const slow=D.make({land,springs:[[0,null,0,.03]]});let sure=0;while(slow.time<400){run(slow,.5);sure=Math.max(sure,slow.settled())}
+ assert.ok(sure<2,'a pit that fills slowly is not settled')
+}
 console.log('drops ok')

@@ -15259,30 +15259,93 @@ function waterHere(q,now){
  q.still.clear();q.batch=[];q.made=[];q.meshes.clear();q.torn.clear();for(let t=0;t<TW*TW;t++)q.fresh.add(t)
 }
 // The counting has fallen or keeps silent: it begins anew, the springs go on.
-function againWater(q){q.worker?.terminate();q.worker=null;q.sent='';q.since=performance.now();q.busy=q.ready=false;q.move=null;q.is=new Float32Array(0);q.pools.clear();if(q.g)mirrors(q)}
+function againWater(q){q.worker?.terminate();q.worker=null;q.sent='';q.since=performance.now();q.busy=q.ready=false;q.move=null;q.is=new Float32Array(0);q.pools.clear();q.asleep=q.calm=0;q.mean=null;q.loop=[];if(q.g)mirrors(q)}
+// Water that stays as it is needs no counting: as long as the land, the springs and the weather are the same, the numbers
+// from before are true. The flow is drawn on from its mean, only the ripples move. It is also kept for the next visit,
+// under the hash of the land and the springs: with the same hash the water is there at once.
+const sandWaterKey=/*site*/''+'sand.water'
+function waterHash(g){
+ let h=2166136261;const mix=v=>{h=Math.imul(h^v,16777619)}
+ for(const a of [g.land,g.low])if(a)for(let k=0;k<a.length;k++)mix(a[k]===a[k]?Math.round(a[k]*50):-1)
+ if(g.open)for(let k=0;k<g.open.length;k+=1)mix(g.open[k])
+ for(const s of springs)for(const v of s)mix(Math.round((v??-1)*100))
+ return (h>>>0).toString(36)
+}
+const packed=a=>{let s='';const b=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);for(let i=0;i<b.length;i+=4096)s+=String.fromCharCode(...b.subarray(i,i+4096));return btoa(s)}
+let waterOff=false
+function keepWater(q,kept){
+ if(waterOff)return
+ try{
+  if(!kept.pools.length&&!kept.drops.length){localStorage.removeItem(sandWaterKey);return}
+  const s=JSON.stringify({v:1,at:[Math.round(DX+hx),Math.round(DZ+hz)],hash:q.hash,grain:+kept.grain.toFixed(4),pools:kept.pools,drops:packed(kept.drops)})
+  if(s.length<4e5)localStorage.setItem(sandWaterKey,s)
+ }catch{}
+}
+function savedWater(){
+ try{
+  const o=JSON.parse(localStorage.getItem(sandWaterKey)||'null')
+  if(o?.v!==1||!Array.isArray(o.at)||!Array.isArray(o.pools))return null
+  const b=Uint8Array.from(atob(o.drops),c=>c.charCodeAt(0));if(b.length%12)return null
+  return {...o,drops:new Int16Array(b.buffer)}
+ }catch{return null}
+}
+function sleepWater(q,now){
+ q.asleep=now;q.settled=false;q.cold=frostNow()<0;q.dozed=now
+ // What runs now goes on running in the picture.
+ for(let k=0;k<q.stamp.length;k++)if(now-q.stamp[k]<2500)q.stamp[k]=1e15
+}
+function wakeWater(q,now){
+ if(!q.asleep)return
+ q.asleep=0;q.settled=false;q.mean=null;q.loop=[];q.calm=0
+ for(let k=0;k<q.stamp.length;k++)if(q.stamp[k]>1e14)q.stamp[k]=now
+ for(const t of q.lit)q.fresh.add(t)
+}
+// What falls or runs under the ground while the water is asleep: the last seconds of it again and again.
+function dropsLoop(q,now){
+ const L=q.loop;if(!q.asleep||L.length<4)return q
+ const span=(L.at(-1).at-L[0].at)/(L.length-1),t=(now-L[0].at)%(span*L.length),i=min(L.length-1,floor(t/span)),is=L[i].is,dt=(t-i*span)/1000,pos=new Float32Array(is.length/9*4)
+ for(let e=0,k=0;e<is.length;e+=9,k+=4){const v=is[e+7]<0?is[e+7]+10:0;pos[k]=is[e]+is[e+3]*dt;pos[k+1]=is[e+1]+(is[e+7]<0?v*dt-4.9*dt*dt:0);pos[k+2]=is[e+2]+is[e+4]*dt;pos[k+3]=1}
+ return {is,pos}
+}
 function dropsFrame(now){
  if(!globalThis.Worker)return
- const q=drops||={worker:null,sent:'',since:0,busy:false,ready:false,asked:now,was:new Float32Array(0),is:new Float32Array(0),from:[],at:now,span:120,pools:new Map(),mirror:new Float32Array(DN*DN).fill(NaN),signed:new Float32Array(DN*DN).fill(-.02),stamp:new Float64Array(DN*DN).fill(-1e9),frost:new Float32Array(DN*DN),holes:[],icy:false,still:new Set(),batch:[],batchAt:0,made:[],tick:now,meshes:new Map(),torn:new Set(),fresh:new Set(),lit:new Set(),time:0,drawn:0}
+ const q=drops||={worker:null,sent:'',since:0,busy:false,ready:false,asked:now,was:new Float32Array(0),is:new Float32Array(0),from:[],at:now,span:120,pools:new Map(),mirror:new Float32Array(DN*DN).fill(NaN),signed:new Float32Array(DN*DN).fill(-.02),stamp:new Float64Array(DN*DN).fill(-1e9),frost:new Float32Array(DN*DN),holes:[],icy:false,still:new Set(),batch:[],batchAt:0,made:[],asleep:0,settled:false,calm:0,mean:null,loop:[],keptAt:now,tick:now,meshes:new Map(),torn:new Set(),fresh:new Set(),lit:new Set(),time:0,drawn:0}
  if(q.busy&&now-q.asked>6000&&!document.hidden)againWater(q)
  if(!q.busy)waterHere(q,now)
  holesFreeze(q,min(.25,(now-q.tick)/1000)*sandSpeed);q.tick=now;tellSnow(q,now)
  const made=soilRevision+'|'+cavesKey+'|'+springs.join('/')+'|'+plots.length+'|'+DX+'|'+DZ
+
+ if(q.asleep){
+  const cold=frostNow()<0
+  if(q.sent!==made||q.move||pours()||thaws()||cold!==q.cold||sandTap&&now-sandTap.at<400||snow?.any&&climate.weather===4&&q.pools.size)wakeWater(q,now)
+  else{
+   if((cold||q.icy)&&!q.busy&&now-q.dozed>1000){q.worker.postMessage({doze:(now-q.dozed)/1000*sandSpeed,heat:frostNow()});q.busy=true;q.asked=q.dozed=now}
+   liveWater(q,now);return
+  }
+ }
  if(q.sent!==made&&!q.busy&&now-q.since>(q.sent?250:0)&&countryside!==undefined){
   q.since=now;q.sent=made;q.ready=false
-  const g=sandLand(q);q.g=g
+  // At first: the water of the last visit, when it stood on the same land. The land itself comes a little later than the
+  // picture, so it is asked again after each change of the first seconds.
+  if(q.saved===undefined){q.saved=savedWater();q.born=now;if(q.saved){DX=q.saved.at[0]-hx;DZ=q.saved.at[1]-hz;q.bare=null}}
+  if(q.saved&&(now-q.born>20000||sandTap))q.saved=null
+  const g=sandLand(q);q.g=g;q.hash=waterHash(g)
+  const saved=q.saved?.hash===q.hash?q.saved:null
+  if(saved)q.saved=null
+  q.sent=soilRevision+'|'+cavesKey+'|'+springs.join('/')+'|'+plots.length+'|'+DX+'|'+DZ
   if(!q.worker){
    try{q.worker=new Worker(document.querySelector('script[src*="drops.js"]').src)}catch{return}
    q.worker.onmessage=e=>dropsNews(q,e.data)
    q.worker.onerror=()=>againWater(q)
   }
-  q.worker.postMessage({...g,move:q.move,springs:springs.map(([x,z,v,y])=>[x-DX-160,y??null,z-DZ-160,v/1000])});q.move=null
+  q.worker.postMessage({...g,saved,move:q.move,springs:springs.map(([x,z,v,y])=>[x-DX-160,y??null,z-DZ-160,v/1000])});q.move=null
   for(let t=0;t<TW*TW;t++)if(q.lit.has(t)||q.meshes.has(t)){q.torn.add(t);q.fresh.add(t)}
   mirrors(q)
  }
  const rains=pours()||thaws(),tap=sandTap&&(now-sandTap.at<400||!sandTap.sent)?[sandTap.to[0]-DX-160,sandTap.deep?sandTap.y:null,sandTap.to[1]-DZ-160,sandWater.pour/1000]:null
  if(q.ready&&!q.busy&&now-q.asked>90&&(rains||tap||springs.length||q.is.length||q.pools.size)){
   if(tap)sandTap.sent=true
-  q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:pours()?VillageFlood.rain(climate.power):0,thaw:snow?.water(DX,DZ),heat:frostNow(),tap});q.asked=now
+  q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:pours()?VillageFlood.rain(climate.power):0,thaw:snow?.water(DX,DZ),heat:frostNow(),tap,keep:!q.saved&&(now-q.keptAt>8000||q.calm===1)});q.asked=now;if(now-q.keptAt>8000)q.keptAt=now
  }
  liveWater(q,now)
 }
@@ -15293,10 +15356,16 @@ function skims(q,d,i){
  return a>=0&&b>=0&&a<DN&&b<DN&&!q.g.open?.[k]&&d[i+1]>q.g.land[k]-1.2&&d[i+1]<q.g.land[k]+1.8
 }
 function dropsNews(q,m){
+ if(m.asleep){
+  q.busy=false;let moved=false
+  for(const p of m.pools){const o=q.pools.get(p.id);if(o){if(abs((o.cold||0)-p.ice)>(p.ice<.06?.004:.015)||!p.ice!==!o.cold)moved=true;o.ice=p.ice}}
+  if(moved)mirrors(q);return
+ }
  if(m.ready!==undefined||!m.drops){q.ready=true;q.asked=performance.now();return}
  const now=performance.now(),old=q.is,by=new Map()
  for(let i=0;i<m.drops.length;i+=9){m.drops[i]+=DX+160;m.drops[i+2]+=DZ+160}
  for(let i=0;i<old.length;i+=9)by.set(old[i+6],i)
+ if(m.kept)keepWater(q,m.kept)
  q.busy=false;q.time=m.time;q.took=m.took;q.ran=m.ran
  q.was=old;q.is=m.drops;q.from=new Int32Array(m.drops.length/9)
  q.span=min(400,max(60,q.span*.6+(now-q.at)*.4));q.at=now
@@ -15316,6 +15385,15 @@ function dropsNews(q,m){
   const r=Math.ceil(wideOf(m.drops[i+5]))+1,a=Math.round(m.drops[i]-DX),b=Math.round(m.drops[i+2]-DZ),dug=q.g?.open,here=dug&&(dug[b*N+a]||m.drops[i+1]<q.g.land[b*N+a]-.6?1:0)
   for(let v=max(0,b-r);v<=min(N-1,b+r);v++)for(let u=max(0,a-r);u<=min(N-1,a+r);u++)if(!dug||dug[v*N+u]===here)add(v*N+u,floor(min(v,N-2)/16)*TW+floor(min(u,N-2)/16))
  }
+
+ // Settled once: its mean is taken. Settled again: it may sleep.
+ if(m.calm&&!q.calm){q.mean=null;q.loop=[]}
+ q.calm=m.calm||0
+ if(q.calm){
+  const rows=[];for(let i=0;i<m.drops.length;i+=9)if(m.drops[i+7])for(let e=0;e<9;e++)rows.push(m.drops[i+e])
+  q.loop.push({at:now,is:Float32Array.from(rows)});if(q.loop.length>26)q.loop.shift()
+  if(q.calm>1&&!q.still.size&&!q.batch.length&&(q.mean?.n>20&&now-q.mean.since>3000||!m.drops.length))sleepWater(q,now)
+ }else q.loop=[]
  if(now-(q.swept||0)>1000){q.swept=now;for(const t of q.meshes.keys())q.torn.add(t)}
  prev=''
 }
@@ -15352,13 +15430,15 @@ function liveWater(q,now){
  const n=q.is.length/9,k=min(1,(now-q.at)/q.span)
  if(!n&&!q.lit.size&&!q.fresh.size)return
  if(now-q.drawn<30&&!q.fresh.size)return
+ const hush=q.asleep?min(1,(now-q.asleep)/700):0
+ if(q.settled&&!q.fresh.size){q.drawn=now;skins(q,now);prev='';return}
  const dt=min(.1,(now-q.drawn)/1000);q.drawn=now
  const w=drawnTiles.d||={film:new Float32Array(TN*TN),x:new Float32Array(TN*TN),z:new Float32Array(TN*TN),foam:new Float32Array(TN*TN),part:new Uint8Array(TT*TT*4)}
  const now_=new Set(),pos=q.pos?.length===n*4?q.pos:q.pos=new Float32Array(n*4)
- const clean=new Set([...q.lit,...q.fresh])
+ const clean=new Set(q.settled?q.fresh:[...q.lit,...q.fresh])
  const wipe=t=>{const a=t%TW*TT,b=floor(t/TW)*TT;for(let j=b;j<b+TT;j++){const o=j*TN+a;w.film.fill(0,o,o+TT);w.x.fill(0,o,o+TT);w.z.fill(0,o,o+TT);w.foam.fill(0,o,o+TT)}}
  for(const t of clean)wipe(t)
- for(let i=0;i<n;i++){
+ if(!q.settled)for(let i=0;i<n;i++){
   const e=i*9,o=q.from[i],a=q.is
   let x=a[e],y=a[e+1],z=a[e+2],grown=1
   if(o>=0){const b=q.was;x=b[o]+(x-b[o])*k;y=b[o+1]+(y-b[o+1])*k;z=b[o+2]+(z-b[o+2])*k}else grown=k
@@ -15371,6 +15451,17 @@ function liveWater(q,now){
    const h=most*(1-d)*(1-d),o=j*TN+i;w.film[o]+=h;w.x[o]+=h*u;w.z[o]+=h*s;w.foam[o]+=h*f
   }
   for(const b of [j0>>5,j1>>5])for(const c of [i0>>5,i1>>5])now_.add(b*TW+c)
+ }
+ const cells=(t,job)=>{const a=t%TW*TT,b=floor(t/TW)*TT;for(let j=b;j<b+TT;j++)for(let o=j*TN+a,e=o+TT;o<e;o++)job(o)}
+ if(q.calm&&!q.asleep){
+  const M=q.mean||={film:new Float32Array(TN*TN),x:new Float32Array(TN*TN),z:new Float32Array(TN*TN),foam:new Float32Array(TN*TN),n:0,since:now,tiles:new Set()}
+  M.n++;for(const t of now_){M.tiles.add(t);cells(t,o=>{const h=w.film[o];if(h){M.film[o]+=h;M.x[o]+=w.x[o];M.z[o]+=w.z[o];M.foam[o]+=w.foam[o]}})}
+ }else if(q.asleep&&q.mean){
+  const M=q.mean,b=hush/M.n,a=1-hush
+  for(const t of q.settled?[...q.fresh].filter(t=>M.tiles.has(t)):new Set([...M.tiles,...now_])){
+   if(!clean.has(t)&&!now_.has(t)){wipe(t);clean.add(t)}
+   cells(t,o=>{w.film[o]=w.film[o]*a+M.film[o]*b;w.x[o]=w.x[o]*a+M.x[o]*b;w.z[o]=w.z[o]*a+M.z[o]*b;w.foam[o]=w.foam[o]*a+M.foam[o]*b});now_.add(t)
+  }
  }
  if(!liveTex){
   liveTex=g.createTexture();g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex)
@@ -15396,7 +15487,8 @@ function liveWater(q,now){
   g.texSubImage2D(g.TEXTURE_2D,0,a,b,TT,TT,g.RGBA,g.UNSIGNED_BYTE,out)
  }
  g.bindTexture(g.TEXTURE_2D,parcelTex)
- q.lit=now_;q.fresh.clear()
+ q.lit=q.settled?q.lit:now_;q.fresh.clear()
+ if(hush===1)q.settled=true
  skins(q,now)
  prev=''
 }
@@ -15549,19 +15641,19 @@ function drawDrops(){
   fx.setFloat4('liveBox',0,0,0,0);g.bindTexture(g.TEXTURE_2D,parcelTex)
  }
  // What falls through the air, and what runs under the ground.
- const v=[],L=cardLens,N=DN
- if(L&&q.pos)for(let i=0;i<q.pos.length/4;i++){
-  const w=q.is[i*9+7],x=q.pos[i*4],y=q.pos[i*4+1],z=q.pos[i*4+2];if(!w||skims(q,q.is,i*9))continue
+ const v=[],L=cardLens,N=DN,D_=dropsLoop(q,performance.now())
+ if(L&&D_.pos)for(let i=0;i<D_.pos.length/4;i++){
+  const w=D_.is[i*9+7],x=D_.pos[i*4],y=D_.pos[i*4+1],z=D_.pos[i*4+2];if(!w||skims(q,D_.is,i*9))continue
   // Over the edge of something dug the veil shows how it falls.
   if(q.g.open){const A=Math.round(x-DX),B=Math.round(z-DZ),R=w<0?2:1,{open,low}=q.g;let near=false;for(let n=-R;n<=R;n++)for(let e=-R;e<=R;e++){const k=(B+n)*N+A+e;near||=!!open[k]||w<0&&low[k]===low[k]}if(near)continue}
-  const r=wideOf(q.is[i*9+5])*q.pos[i*4+3]
+  const r=wideOf(D_.is[i*9+5])*D_.pos[i*4+3]
   if(w<0){
    // A lump of falling water, long along its way.
-   const u=q.is[i*9+3],s=w+10,c=q.is[i*9+4],l=hypot(u,s,c)||1,long=r*.3*(1+min(1,l*.15)),thin=r*.22,D=[u/l,s/l,c/l]
+   const u=D_.is[i*9+3],s=w+10,c=D_.is[i*9+4],l=hypot(u,s,c)||1,long=r*.3*(1+min(1,l*.15)),thin=r*.22,D=[u/l,s/l,c/l]
    let S=[D[1]*L.F[2]-D[2]*L.F[1],D[2]*L.F[0]-D[0]*L.F[2],D[0]*L.F[1]-D[1]*L.F[0]];const m=hypot(...S);if(m<.05)S=L.R;else S=S.map(q=>q/m)
-   const at=a=>{const e=Math.cos(a)*long,f=Math.sin(a)*thin;v.push(x+D[0]*e+S[0]*f,y+.05+D[1]*e+S[1]*f,z+D[2]*e+S[2]*f,1.01,min(1,.35+q.is[i*9+8]),.505,3)}
-   for(let e=0;e<8;e++){at(e*Math.PI/4);at((e+1)*Math.PI/4);v.push(x,y+.05,z,1.01,min(1,.35+q.is[i*9+8]),.7,3)}
-  }else for(let e=0;e<10;e++)for(const a of [e,e+1,-1])v.push(x+(a<0?0:r*.8*Math.cos(a*Math.PI/5)),y+(a<0?.05:.03),z+(a<0?0:r*.8*Math.sin(a*Math.PI/5)),1.01,min(1,q.is[i*9+8]),a<0?.62:.505,3)
+   const at=a=>{const e=Math.cos(a)*long,f=Math.sin(a)*thin;v.push(x+D[0]*e+S[0]*f,y+.05+D[1]*e+S[1]*f,z+D[2]*e+S[2]*f,1.01,min(1,.35+D_.is[i*9+8]),.505,3)}
+   for(let e=0;e<8;e++){at(e*Math.PI/4);at((e+1)*Math.PI/4);v.push(x,y+.05,z,1.01,min(1,.35+D_.is[i*9+8]),.7,3)}
+  }else for(let e=0;e<10;e++)for(const a of [e,e+1,-1])v.push(x+(a<0?0:r*.8*Math.cos(a*Math.PI/5)),y+(a<0?.05:.03),z+(a<0?0:r*.8*Math.sin(a*Math.PI/5)),1.01,min(1,D_.is[i*9+8]),a<0?.62:.505,3)
  }
  // Still water under the ground: from wall to wall.
  if(q.g.low)for(const p of q.pools.values()){
@@ -16148,6 +16240,7 @@ if(sand){
  clear.onclick=async()=>{
   if(!sure){clear.textContent='Стерти все?';sure=setTimeout(()=>{sure=0;clear.textContent='Спочатку'},3000);return}
   const own=/*site*/''+''
+  waterOff=true
   for(const k of Object.keys(localStorage))if(own&&k.startsWith(own))localStorage.removeItem(k)
   // The things and the dug land live in the journal. Without its own prefix it would be the journal of the village.
   if(own)await journalOp('readwrite',s=>s.clear()).catch(()=>{})
