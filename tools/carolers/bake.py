@@ -209,6 +209,23 @@ def body(p):
                 for g in v.groups:
                     b=own.get(o.vertex_groups[g.group].name)
                     if b:W[v.index,JN.index(b)]+=g.weight
+            if 'curl' in p:
+                # The fingers bend towards the palm, joint after joint.
+                T4={}
+                for S_ in 'LR':
+                    palm=unit(J['hand'+S_]-J['fore'+S_]);n_=np.array([0,0,-1.]);n_=unit(n_-palm*(n_@palm))
+                    for d in range(5):
+                        G=np.eye(4)
+                        for e in ('','1','2'):
+                            b=next((q for q in a.data.bones if q.name.endswith(f'{S_} Finger{d}{e}')),None)
+                            if b is None:continue
+                            A=np.array(a.matrix_world@b.head_local);B=np.array(a.matrix_world@b.tail_local) if e=='2' else np.array(a.matrix_world@next(q for q in a.data.bones if q.name.endswith(f'{S_} Finger{d}'+('1' if e=='' else '2'))).head_local)
+                            ang=math.radians(p['curl'][S_][0 if d==0 else 1+('','1','2').index(e)]);K=np.array(Matrix.Rotation(ang,3,Vector(unit(np.cross(unit(B-A),n_)))));L=np.eye(4);L[:3,:3]=K;L[:3,3]=A-K@A;G=G@L;T4[b.name]=G
+                N_=np.zeros_like(V);sm=np.zeros(len(V))
+                for v in me.vertices:
+                    for g in v.groups:
+                        b=o.vertex_groups[g.group].name;q=T4.get(b);x=V[v.index];N_[v.index]+=g.weight*(q[:3,:3]@x+q[:3,3] if q is not None else x);sm[v.index]+=g.weight
+                V=np.where(sm[:,None]>.01,N_/np.maximum(sm,.01)[:,None],V)
         uvl=me.uv_layers.active.data
         for mi,mat in enumerate(me.materials):
             t=[q for q in me.loop_triangles if q.material_index==mi]
@@ -459,22 +476,25 @@ def make(name,p):
         if arms_rest:=p.get('restarms'):pass
         t=rot('Y',b*.5);frames.append((dict(turn=dict(hips=I,spine=t,chest=t,neck=t@rot('X',-.03),head=t@rot('X',-.06+.05*math.sin(2*a+p.get('phase',0)))),dir=d,jaw=p.get('jaw',1)*max(0,.2+.16*math.sin(3*a+p.get('phase',0)))),np.array([b*.9*leg,0,0])))
     # A player who only sings stands the same way with shut bellows.
-    if p.get('accordion'):frames+=frames[wn:]
+    if p.get('accordion'):frames+=frames[wn::2]
     N0=None;poses=[];flat=len(V);play=p.get('accordion')
     if play:
         # How far the bellows are open in every frame: almost shut on the way, in and out at the door.
-        wide=[.05]*wn+[.52-.47*math.cos(2*math.pi*i/sn) for i in range(sn)]+[.05]*sn;torso=W[:,[JN.index(q) for q in('spine','chest','hips')]].sum(1)>.6;s_=p['height']/1.75
+        wide=[.05]*wn+[.52-.47*math.cos(2*math.pi*i/sn) for i in range(sn)]+[.05]*(sn//2);torso=W[:,[JN.index(q) for q in('spine','chest','hips')]].sum(1)>.6;s_=p['height']/1.75
         mid=J['chest'][2]+play.get('up',-.02);B=V[torso&(abs(V[:,2]-mid)<.2)&(abs(V[:,0]-J['hips'][0])<.16)];home=np.array([J['hips'][0]+play.get('side',.07),B[:,1].min()-.004,mid]);tilt=rot('X',play.get('tilt',-.1))
-        Q0,U0,_=accordion.build(0);st=[accordion.strap(V[W[:,[JN.index(q) for q in('neck','head','jaw')]].sum(1)<.12],J['neck'][0]+x*.15,J['neck'],0) for x in(1,-1)];SV=np.concatenate([q for q,_ in st]);SU=np.concatenate([u for _,u in st]);AU=np.concatenate([U0,SU]);na=len(AU);t=len(tiles);tiles.append(('accordion',accordion.tile()))
-        q=np.arange(na)[:,None]*4+flat;F=np.concatenate([F,q+[0,1,2],q+[0,2,3]]);UV=np.concatenate([UV,AU[:,[0,1,2]],AU[:,[0,2,3]]]);T=np.concatenate([T,np.full(2*na,t)])
+        Q0,U0,_=accordion.build(0)
+        # The straps lie on the coat and move with it.
+        coat=F[T==next(i for i,q in enumerate(tiles) if q[0]=='jacket')];coat=coat[W[:,[JN.index(q) for q in('armL','foreL','armR','foreR')]].sum(1)[coat].mean(1)<.7];st=[accordion.strap(V,W,coat,J['neck'][0]+x*.135,J['neck']) for x in(1,-1)];SV,SW,SU=(np.concatenate(q) for q in zip(*st))
+        AU=np.concatenate([U0,SU]);na=len(AU);t=len(tiles);tiles+=[('accordion',q) for q in accordion.tiles()]
+        q=np.arange(na)[:,None]*4+flat;F=np.concatenate([F,q+[0,1,2],q+[0,2,3]]);own=np.floor(AU[:,:,0].mean(1)).astype(int);AU=AU-np.stack([own,0*own],1)[:,None];UV=np.concatenate([UV,AU[:,[0,1,2]],AU[:,[0,2,3]]]);T=np.concatenate([T,np.tile(t+own,2)])
     for D,h in frames:
         R,P=pose(J,D,h,over,p.get('arms',1))
         if play:
             AV,_,out=accordion.build(wide[len(poses)]);put=lambda q:(np.asarray(q,float)@tilt.T+home-J['chest'])@R['chest'].T+P['chest'];turn=lambda v:R['chest']@(tilt@unit(np.array(v,float)));e=.01*math.sin(len(poses)*2.4)
             L=lambda a,b:np.linalg.norm(J[a]-J[b]);o2=dict(over)
-            for S_,at,pole,fing,palm in(('R',(-.335,-.165,-.07+3*e),(-.75,.35,-.9),(.62,-.12,.75),(.45,.9,-.1)),('L',np.array(out((.105,-.085,-.12)))+(.05,0,0),(.8,.35,-.8),(-.12,-.25,1),(-1,0,0))):
+            for S_,at,pole,fing,palm in accordion.hands(out,e):
                 a,b=accordion.elbow(P['arm'+S_],put(at),L('arm'+S_,'fore'+S_),L('fore'+S_,'hand'+S_),turn(pole));o2['arm'+S_]=a;o2['fore'+S_]=b;o2['hand'+S_]=(turn(fing),turn(palm))
-            R,P=pose(J,D,h,o2,1);X=np.concatenate([skin(V,W,J,R,P),put(AV),(SV-J['chest'])@R['chest'].T+P['chest']])
+            R,P=pose(J,D,h,o2,1);X=np.concatenate([skin(V,W,J,R,P),put(AV),skin(SV,SW,J,R,P)])
         else:X=skin(V,W,J,R,P)
         X[:,2]-=X[:,2].min();N=normals(X,F)
         if play:
@@ -494,7 +514,7 @@ def make(name,p):
     buf.write(uq[:,1:].astype('<u2').tobytes());buf.write(I.astype('<u2').tobytes())
     sheet=np.concatenate([np.clip(t,0,255) for _,t in tiles],1).astype('uint8');pic=io.BytesIO();Image.fromarray(sheet).save(pic,'JPEG',quality=84,optimize=True);pic=pic.getvalue();buf.write(pic)
     hand=poses[0][2]['handR'];mk=int(np.argmin(np.linalg.norm(A[0][0]-np.array([hand[0],hand[2],-hand[1]]),axis=1)))
-    head=dict(n=len(uq),k=len(I),frames=len(A),unit=float(top),size=[round(float(q),3) for q in np.ptp(A[0][0],0)],clips=dict(walk=dict(at=0,n=wn,time=1.07,speed=round(1.496*leg/G['leg'],3)),idle=dict(at=wn,n=sn,time=3.2),**(dict(rest=dict(at=wn+sn,n=sn,time=3.2)) if play else {})),picture=len(pic),marks=dict(hand=mk))
+    head=dict(n=len(uq),k=len(I),frames=len(A),unit=float(top),size=[round(float(q),3) for q in np.ptp(A[0][0],0)],clips=dict(walk=dict(at=0,n=wn,time=1.07,speed=round(1.496*leg/G['leg'],3)),idle=dict(at=wn,n=sn,time=3.2),**(dict(rest=dict(at=wn+sn,n=sn//2,time=3.2)) if play else {})),picture=len(pic),marks=dict(hand=mk))
     h=json.dumps(head,separators=(',',':'))
     h+=' '*(-(len(h)+4)%4);os.makedirs(OUT,exist_ok=True);open(f'{OUT}/{name}.bin','wb').write(struct.pack('<I',len(h))+h.encode()+buf.getvalue())
     print(name,h.strip(),'KB',(len(h)+buf.tell())//1024,'tris',len(I)//3,'hand',[round(float(q),2) for q in hand],{k:round(float(q),2) for k,q in zip('xyz',poses[0][2]['handL'])})
