@@ -104,7 +104,15 @@ const mass=m=>{let s=0;for(let k=0;k<m.depth.length;k++)if(!m.cut(k))s+=m.depth[
  const way={id:'s',line,from:80,width:2,flow:.6,end:true},m=VillageFlood.make({base,lift,lines:[line.map(p=>p.slice())],ways:[way]})
  m.begin();run(m,5,0);const wet=()=>m.news().ways[0],early=m.depth[at(118,100)]
  run(m,40,0);assert.ok(wet()[10]&&!wet()[100],'the bed below the dam is dry');assert.ok(m.depth[at(118,100)]>early+.3,'the water rises')
- run(m,1000,0);assert.ok(wet()[110]&&wet()[170],'it goes over the dam')
+ run(m,1000,0);const now=m.news();assert.ok(now.ways[0][110]&&now.ways[0][170],'it goes over the dam')
+ // A brook that runs in below the dam has its water, between them the bed stays dry. A small one counts as well.
+ for(const flow of [.3,.03]){const w={...way,flow,fed:[[200,.05]],line:way.line.concat(Array.from({length:100},(_,i)=>[X(150)+2+i*2,Z(100)]))},q=VillageFlood.make({base,lift:lift.map(v=>v*3),lines:[w.line],ways:[w]})
+  q.begin();run(q,60,0);const r=q.news().ways[0];assert.ok(r[20]&&!r[110]&&!r[150]&&r[215]&&r[280],'below the brook '+flow+[20,110,150,215,280].map(k=>r[k]))}
+}
+// A narrow bank between a wet meadow and a dry bed holds the water until it goes over the top.
+{
+ const base=Float32Array.from({length:n},(_,k)=>k%W===120?280:281),q=high=>{const m=VillageFlood.make({base,banks:high?Array.from({length:H},(_,j)=>[2*(j*W+120),281.5]):[],falls:[]});m.fall([[X0+121*D,Z0+100*D,281.3],[X0+122*D,Z0+100*D,281.3]]);run(m,3,0);return m.depth[at(120,100)]}
+ assert.equal(q(true),0);assert.ok(q(false)>.01,String(q(false)))
 }
 // The net of small squares joins the big ones without a gap.
 {
