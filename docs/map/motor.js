@@ -372,7 +372,10 @@ globalThis.VillageMotor=(()=>{
    car.clock+=clamp(delta,0,.18)
    while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
   }
-  return {car,spawn,place,descend,advance,ground,contact,hit,cg,laneOffset}
+  // What lies under a wheel. Roads of old maps have no known surface: they were earth.
+  const under=(x,z,old)=>{const e=road(x,z);return e?e.bridge||!(e.dirt||old)?'paved':'dirt':paved(x,z)?'paved':'field'}
+  const bridge=(x,z)=>!!road(x,z)?.bridge
+  return {car,spawn,place,descend,advance,ground,contact,track:under,bridge,hit,cg,laneOffset}
  }
  return {create,soilMap}
 })()

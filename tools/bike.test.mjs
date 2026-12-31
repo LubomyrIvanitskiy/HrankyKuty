@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {createBike,radius} from '../docs/map/bike.js'
+import {createBike,limbs,radius} from '../docs/map/bike.js'
 const make=(grade=0,more={})=>{const b=createBike({terrain:(x,z)=>grade*z,contact:()=>null,...more});assert(b.place(0,0,0));return b}
 const run=(b,s,input={})=>{for(let i=0;i<s*60;i++)b.advance(1/60,input);return b.car.speed}
 const gas={gas:true}
@@ -34,4 +34,13 @@ test('water and walls stop it, wheels follow the way',()=>{
 test('the same ride at 20 and 120 frames a second',()=>{
  const a=make(),b=make();for(let i=0;i<200;i++)a.advance(.05,gas);for(let i=0;i<1200;i++)b.advance(1/120,gas)
  assert(abs(a.car.z-b.car.z)<.3)
+})
+test('feet stay on the pedals and hands on the bars',()=>{
+ const b=make();run(b,6.3,{gas:true,left:true});const {pedal,grip}=limbs(b.car)
+ for(const k of [-1,1]){const [x,y,z]=pedal(k);assert(x*k>0);assert(abs(Math.hypot(y-.355,z+.096)-.181)<1e-9)}
+ assert(grip(-1)[2]<grip(1)[2]) // to the left: the left grip comes back
+})
+test('at a wall it can be turned round and ridden away',()=>{
+ const b=make(0,{contact:(x,z)=>z>12?[0,-1]:null});run(b,12,gas);assert(b.car.blocked)
+ run(b,1.8,{gas:true,right:true});const x=b.car.x;run(b,5,gas);assert(b.car.speed>1&&Math.hypot(b.car.x-x)>3,JSON.stringify([b.car.x,b.car.speed]))
 })

@@ -9,6 +9,7 @@
 {"id":"woods","parent":"land","type":"group","name":"Гаї, узлісся, сади"},
 {"id":"travel.wagon","parent":"ways","type":"travel","life":[{"from":1739,"to":1963,"v":true,"src":"view"}]},
 {"id":"travel.drive","parent":"ways","type":"travel","life":[{"from":1914,"to":null,"v":true,"src":"view"}]},
+{"id":"travel.bike","parent":"ways","type":"travel","life":[{"from":1960,"to":null,"v":true,"src":"view"}]},
 {"id":"travel.foot","parent":"ways","type":"travel","life":[{"from":1739,"to":null,"v":true,"src":"view"}]},
 {"id":"survey.1779","parent":"world","type":"survey","year":1779,"life":[{"from":1739,"to":1857,"v":true,"src":"s1779"}]},
 {"id":"survey.1861","parent":"world","type":"survey","year":1861,"life":[{"from":1857,"to":1894,"v":true,"src":"s1861"}]},
