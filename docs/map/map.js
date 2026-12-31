@@ -9013,7 +9013,7 @@ function drawDriveMap(now,car){
  if(now<nextDriveMap)return
  nextDriveMap=now+90
  // A still view needs no redraw. Satellite tiles arrive later, so that layer stays live.
- const seen=[car.x.toFixed(1),car.z.toFixed(1),car.a.toFixed(2),miniSpan,landReady,caveCut,flagRevision].join()
+ const seen=[car.x.toFixed(1),car.z.toFixed(1),car.a.toFixed(2),miniSpan,landReady,caveCut,flagRevision,villagersShown()&&villagers.dots().map(p=>p.map(Math.round))].join()
  if(!miniKind&&seen===lastDriveMap)return
  lastDriveMap=seen
  const c=drivePen,w=driveMini.width,s=w/miniSpan
@@ -9035,6 +9035,7 @@ function drawDriveMap(now,car){
  cavePaths(c,car.x,car.z,w)
  scaleBar(c,w,miniSpan,true)
  flagsNear(c,car.x,car.z,w)
+ villagerDots(c,car.x,car.z,w)
  c.save();c.translate(w/2,w/2);c.rotate(car.a)
  c.beginPath();c.moveTo(0,-24);c.lineTo(16,17);c.lineTo(0,10);c.lineTo(-16,17);c.closePath()
  c.lineJoin='round';c.lineWidth=6;c.strokeStyle='#102837';c.stroke();c.fillStyle='#53eaff';c.fill();c.restore()
@@ -12849,6 +12850,7 @@ function loop(now){
  const torchMode=updateTorch(locked)
  state+='|torch'+torchMode
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches,R))state+='|mochylo'+floor(now*.04)
+ state+=villagersFrame(now,locked,ground)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev){
   // The picture stands still over the village: time to prepare the ground for a turn or a fall.
@@ -13018,7 +13020,7 @@ function loop(now){
  if(!leafless&&clearance<34&&!(sand?snow:snowSeen()&&snow.any))drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
- sled?.draw();boats?.draw();fishing?.draw();watchers.draw()
+ sled?.draw();boats?.draw();fishing?.draw();villagers?.draw(light);watchers.draw()
  drawFlames(now,R,B)
  if(fireCast){g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)}
  }
@@ -18468,6 +18470,68 @@ const boats=globalThis.Rowing?.mount({...rideAPI,
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
  inside:withinRing,land:(x,z)=>surface(hx+x,hz+z)
 })
+// People who live here for the picture only: see villagers.js. They walk in the present village.
+let peopleShade=null,peopleSpots=null
+const villagers=sand?null:globalThis.Villagers?.mount({
+ compact:compactGPU,
+ data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
+ // The feet are on the drawn road, not on the bare survey under it.
+ ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return h===undefined||h===null?walkSurface(hx+x,hz+z):h+snowRise(x,z)},
+ drowned:(x,y,z)=>(waterOver(x,y,z)??-Infinity)>y+.5,
+ project:(x,y,z)=>{
+  if(!cardLens)return null
+  const q=onScreen(x,y,z,.6)
+  return q&&q.x>-60&&q.x<innerWidth+60&&q.y>-60&&q.y<innerHeight+260?q:null
+ },
+ stream:(o,v)=>{
+  // The number of triangles changes with the distance, the buffer only grows.
+  if(!o||o.room<v.length){if(o)freeBuffer(o.b);const room=Math.ceil(v.length*1.3/21)*21,all=new Float32Array(room);all.set(v);return {b:engine.createDynamicVertexBuffer(all),room,n:v.length/7}}
+  engine.updateDynamicVertexBuffer(o.b,v);o.n=v.length/7;return o
+ },
+ paint:o=>{bind(o.b);fx.setFloat(objects,2.375);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,o.n);fx.setFloat(objects,0)},
+ // A soft dark spot under the feet, so that nobody hangs in the air.
+ shade:list=>{
+  if(!list.length||!cardLens)return
+  peopleShade??=engine.createEffect({vertexSource:`
+   attribute vec3 p;attribute vec4 c;uniform vec3 offset,front,side,up;uniform vec3 lens;varying vec2 at;
+   void main(){vec3 r=p+offset;float z=dot(r,front);at=c.xy;gl_Position=vec4(dot(r,side)*lens.x,dot(r,up)*lens.y+lens.z*z,z*1.000001-.24,z);}`,
+   fragmentSource:'precision mediump float;varying vec2 at;void main(){float d=1.-dot(at,at);if(d<0.)discard;gl_FragColor=vec4(.02,.03,.04,.46*d);}'},['p','c'],['offset','front','side','up','lens'],[],'',null,restoreSceneProgram)
+  if(!peopleShade.isReady()){prev='';return}
+  const v=[],y=(a,b)=>max(walkSurface(hx+a,hz+b),localMesh?.sledSurface(a,b,false)??-Infinity)+.035
+  for(const [a,b,c,r] of list)for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])v.push(a+u*r,abs(y(a+u*r,c+w*r)-b)<.3?max(b+.02,y(a+u*r,c+w*r)):b+.03,c+w*r,u,w,0,0)
+  const data=new Float32Array(v)
+  if(!peopleSpots||peopleSpots.room<data.length){if(peopleSpots)freeBuffer(peopleSpots.b);const all=new Float32Array(42*16);all.set(data);peopleSpots={b:engine.createDynamicVertexBuffer(all),room:all.length}}
+  else engine.updateDynamicVertexBuffer(peopleSpots.b,data)
+  const {F,R,B,lx,ly,shift}=cardLens
+  engine.enableEffect(peopleShade);engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
+  peopleShade.setFloat3('offset',hx-X,-Y,hz-Z);peopleShade.setFloat3('front',...F);peopleShade.setFloat3('side',...R);peopleShade.setFloat3('up',...B);peopleShade.setFloat3('lens',lx,ly,shift)
+  engine.bindBuffersDirectly(peopleSpots.b,null,layout,28,peopleShade);triangles(0,v.length/7)
+  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);engine.enableEffect(fx)
+ }
+})
+const villagersShown=()=>!!villagers&&eraTime===today&&!scan3.enabled
+function villagersFrame(now,locked,ground){
+ if(!villagers)return ''
+ const riding=sled?.riding||boats?.riding||fishing?.riding
+ return villagers.frame(now,{
+  on:villagersShown()&&!waiting&&Y-ground<500,paused:locked,still:calmMotion.matches,
+  wet:climate.enabled&&climate.weather===3,storm:climate.enabled&&climate.weather>2&&climate.power>=75,snow:climate.enabled&&(climate.weather===4||climate.season===3),
+  night:climate.enabled&&sunPosition()[5]<-.1,
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,car:walk?.car?[walk.motor.car.x,walk.motor.car.z]:null,
+  busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open,
+  eye:[X-hx,Y,Z-hz]
+ })
+}
+// Where to find them: small yellow dots on the round map.
+function villagerDots(c,x,z,w){
+ if(!villagersShown())return
+ const s=w/miniSpan
+ for(const [a,b] of villagers.dots()){
+  const u=(a-x)*s,v=(z-b)*s
+  if(max(abs(u),abs(v))>w/2-10)continue
+  c.beginPath();c.arc(w/2+u,w/2+v,8,0,Math.PI*2);c.fillStyle='#ffd65c';c.fill();c.lineWidth=4;c.strokeStyle='#102837';c.stroke()
+ }
+}
 const fishing=globalThis.Tackle&&globalThis.ShoreFishing?.mount({...rideAPI,
  active:()=>eraTime===today&&!scan3.enabled&&!!countryside&&!boats?.riding&&!sled?.riding,
  heading:()=>bearing,pitch:()=>tilt,inside:withinRing,land:(x,z)=>surface(hx+x,hz+z),
