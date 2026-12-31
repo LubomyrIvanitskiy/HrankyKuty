@@ -83,3 +83,8 @@ test('the ball rolls from the foot, stops, bounces off a wall and picks up dropp
  for(let i=0;i<3;i++)for(let j=0;j<3;j++){let s=0;for(let k=0;k<3;k++)s+=b.m[i*3+k]*b.m[j*3+k];assert(Math.abs(s-(i===j?1:0))<1e-6)}
  const v=[];ballMesh(v,b,0);assert(v.length%27===0&&v.every(Number.isFinite));for(let i=1;i<v.length;i+=9)assert(v[i]>-.03&&v[i]<.26)
 })
+test('in winter only the dogs stay outside, and in summer all are back',()=>{
+ const w=create({dogs:[[0,0,0]],herds:[{kind:['cow'],x:30,z:0,r:3,n:4,room:1,pace:.5}],balls:[[5,5]],mess:[[0,0,9,5]]},data,rand),snow=globalThis.Farm.winterOf(w)
+ assert.deepEqual(snow.all.map(p=>p.kind),['dog']);assert.equal(snow.all[0],w.all[0]);assert.equal(snow.balls.length+snow.mess.length+snow.herds.length,0)
+ step(snow,.1,{you:[0,3]},models,rand);assert.equal(w.all.length,5);assert.equal(globalThis.Farm.winterOf(w),snow)
+})

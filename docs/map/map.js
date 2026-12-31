@@ -18678,11 +18678,12 @@ const farm=sand?null:globalThis.Farm?.mount({
  lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],right:()=>cardLens.R,
  free:freeBuffer,restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots,unlock:()=>logFire.unlock()
 })
+const winterNow=()=>climate.enabled&&(climate.season===3||climate.weather===4)
 const farmShown=()=>!!farm&&eraTime%100===0&&childhood(dates[slot()])&&+overlay.value>0&&!scan3.enabled
 function farmFrame(now,locked,ground){
  if(!farm)return ''
  const riding=sled?.riding||boats?.riding||fishing?.riding
- return farm.frame(now,{on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
+ return farm.frame(now,{winter:winterNow(),on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
   you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],head:Y-ground,
   busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
 }
@@ -18714,7 +18715,7 @@ function nearFence(x,z,room=.4){
  }
  return (fenceSquares.at.get(floor(x/8)+','+floor(z/8))||[]).some(([a,b,u,v])=>{const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1));return hypot(x-a-u*t,z-b-v*t)<room})
 }
-const carolersShown=()=>!!carolers&&farmShown()&&climate.enabled&&(climate.season===3||climate.weather===4)
+const carolersShown=()=>!!carolers&&farmShown()&&winterNow()
 function carolersFrame(now,locked,ground){
  if(!carolers)return ''
  const riding=sled?.riding||boats?.riding||fishing?.riding
