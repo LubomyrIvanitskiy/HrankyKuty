@@ -1,36 +1,58 @@
-// A roadster in local metres: +Z along the frame, +X to the rider's right. One gear, a freewheel
-// and a brake in the rear hub that works by pedalling back.
-const {sin,cos,abs,min,max,hypot,PI,atan2,exp,tan}=Math
-const tau=2*PI,clamp=(v,a,b)=>max(a,min(b,v))
+// A roadster in local metres: +Z along the frame, +X to the rider's right. One gear, a freewheel and a brake
+// in the rear hub that works by pedalling back, through the chain. The front brake is a lever on the bars.
+// It has to be ridden: balance comes with speed, the lean with the turn, and both can be lost.
+const {sin,cos,abs,min,max,hypot,PI,atan2,exp,tan,floor,sign}=Math
+const tau=2*PI,clamp=(v,a,b)=>max(a,min(b,v)),smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 export const base=1.19,radius=.355,gear=2.4 // wheelbase, wheel radius, turns of the wheel per turn of the cranks
-const mass=95,gravity=9.81,push=1.1 // rider and bicycle, the slowest pace up a hill
+const mass=95,gravity=9.81,tall=1.12,ahead=.66 // rider and bicycle; height of their weight and how far the front wheel stands before it
+// The holes of a road stay where they are: one cell in four has one.
+const cell=2.3
+function pit(x,z){
+ const i=floor(x/cell),j=floor(z/cell);let n=Math.imul(i,1597334677)^Math.imul(j,3812015801)
+ n=Math.imul(n^(n>>>16),0x7feb352d);n^=n>>>15
+ if((n&3)!==0)return 0
+ const u=(i+.2+.6*((n>>>4&255)/255))*cell,v=(j+.2+.6*((n>>>12&255)/255))*cell
+ return hypot(x-u,z-v)<.42?1+.8*((n>>>20&255)/255):0
+}
 // terrain(x,z) height, contact(x,z,r) wall, wet(x,z) water, soft(x,z) 0 asphalt .. 1 ploughed or snow,
-// grip(x,z) share of dry grip.
-export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,grip=()=>1}){
+// grip(x,z) share of the grip of dry asphalt, rough(x,z) 0 asphalt .. 1 a field.
+export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,grip=()=>1,rough=soft,seed=7}){
  const car={}
- let home
- function fits(x,z,a){
+ let home,dice=seed
+ const random=()=>{dice=Math.imul(dice^(dice>>>15),0x2c1b3c6d)+0x9e3779b9|0;return (dice>>>0)/4294967296}
+ function fits(x,z,a,y){
   const s=sin(a),b=cos(a)
-  let h
+  let h=y
   for(const d of [-.75,0,.75]){
-   const u=x+d*s,v=z+d*b,y=terrain(u,v)
-   if(contact(u,v,.3)||wet(u,v)||h!==undefined&&abs(y-h)>.75)return false
-   h=y
+   const u=x+d*s,v=z+d*b,g=terrain(u,v)
+   if(contact(u,v,.3)||wet(u,v)||h!==undefined&&(y===undefined?abs(g-h)>.75:g-h>.8))return false
+   if(y===undefined)h=g
   }
   return true
  }
  const slope=(x,z,a)=>{const s=sin(a)*base/2,b=cos(a)*base/2;return (terrain(x+s,z+b)-terrain(x-s,z-b))/base}
- // The frame rests on both wheels and leans into the turn about the line of contact.
- function pose(){
-  const c=car,s=sin(c.a),b=cos(c.a),k=base/2
-  const front=terrain(c.x+k*s,c.z+k*b),rear=terrain(c.x-k*s,c.z-k*b),p=atan2(front-rear,base),l=c.lean
-  c.y=(front+rear)/2
-  c.F=[s*cos(p),sin(p),b*cos(p)]
-  const up=[-s*sin(p),cos(p),-b*sin(p)],side=[b,0,-s]
-  c.R=side.map((v,i)=>v*cos(l)-up[i]*sin(l))
-  c.U=up.map((v,i)=>v*cos(l)+side[i]*sin(l))
-  c.vx=s*c.speed;c.vz=b*c.speed
+ const level=(x,z,a)=>{const s=sin(a)*base/2,b=cos(a)*base/2;return (terrain(x+s,z+b)+terrain(x-s,z-b))/2}
+ function frame(a,p,l){
+  const s=sin(a),b=cos(a),F=[s*cos(p),sin(p),b*cos(p)],up=[-s*sin(p),cos(p),-b*sin(p)],side=[b,0,-s]
+  return {F,R:side.map((v,i)=>v*cos(l)-up[i]*sin(l)),U:up.map((v,i)=>v*cos(l)+side[i]*sin(l))}
  }
+ // The frame rests on both wheels and leans about the line of contact. Over the front wheel it turns about that wheel.
+ function pose(){
+  const c=car,p=c.slope-c.dive,f=c.fall
+  c.y=c.h+max(0,c.shake)*.5+base/2*max(0,sin(c.dive))+(f?.1*smooth(f.t/.4):0)
+  Object.assign(c,frame(c.a,p,c.lean+c.tilt+c.sway))
+  c.vx=sin(c.a)*c.speed;c.vz=cos(c.a)*c.speed
+  c.thrown=null
+  if(f?.kind==='over'){
+   // The rider flies on alone: a curve through the air, then flat on the ground.
+   const t=min(f.t,.62),r=smooth(f.t/.5)*1.5,go=f.v*(t*.62+.1*(1-exp(-max(0,f.t-.62)*4))),x=c.x+sin(c.a)*go,z=c.z+cos(c.a)*go
+   const ground=terrain(x,z),y=max(ground+.2*smooth(f.t/.5),f.h+1.5*t+f.v*.05*t-gravity*t*t*.95)
+   c.thrown={...frame(c.a,-r,0),at:[x,f.t>.62?ground+.2:y,z],t:f.t}
+  }
+ }
+ const fresh=()=>({speed:0,steer:0,bars:0,lean:0,tilt:0,sway:0,rate:0,dive:0,diving:0,rush:0,back:0,last:0,slope:0,spin:0,crank:0,travel:0,effort:0,breath:1,
+  chain:true,strain:0,limit:1.4+random()*2.2,fixing:0,hands:true,grab:0,scrub:0,front:0,mode:'stand',grace:0,fall:null,
+  vy:0,air:0,shake:0,shaking:0,jolt:0,hole:'',pedalling:false,hard:false,braking:false,skid:false,blocked:false,held:0,bump:0,news:[]})
  function find(x,z,a,only){
   for(let i=0;i<=24;i++){
    const n=i?max(12,4*i):1
@@ -38,7 +60,7 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
     const t=a+tau*j/n,u=x+.25*i*sin(t),v=z+.25*i*cos(t)
     if(!fits(u,v,a))continue
     if(only)return true
-    Object.assign(car,{x:u,z:v,a,speed:0,steer:0,lean:0,spin:0,crank:0,travel:0,pedalling:false,walking:false,braking:false,blocked:false,held:0,bump:0})
+    Object.assign(car,{x:u,z:v,a},fresh());car.h=car.last=level(u,v,a);car.slope=Math.atan(slope(u,v,a))
     home=[u,v,a];pose();return true
    }
   }
@@ -54,53 +76,190 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   }
   return !!(spot&&place(...spot)||home&&place(...home))
  }
+ const say=what=>car.news.push(what)
+ // slow: lost balance, slide: the wheel went from under, over: over the bars, hit: into a wall, hole, land.
+ function topple(kind,side=sign(car.lean+car.tilt)||1){
+  const c=car
+  if(c.fall)return
+  c.fall={kind:kind==='over'||kind==='hit'?'over':'side',why:kind,side,t:0,v:max(abs(c.speed),kind==='over'?c.rush:0),h:c.h,from:c.lean+c.tilt,dive:c.dive}
+  c.hands=true;c.effort=0;c.mode='fall';say('fall')
+  // A hard knock may take the chain off as well.
+  if(c.chain&&c.fall.v>4&&random()<.2)c.chain=false
+ }
+ function rise(){Object.assign(car,{fall:null,speed:0,lean:0,tilt:0,rate:0,dive:0,diving:0,vy:0,air:0,front:0,steer:0,scrub:0,mode:'stand',grace:0,h:level(car.x,car.z,car.a)});car.last=car.h}
+ // One push on the pedal button.
+ function tap(){
+  const c=car
+  if(c.fall){if(c.fall.t>1.1)rise();return}
+  if(!c.chain){if(c.mode==='stand'&&abs(c.speed)<.1){c.fixing++;say('link');if(c.fixing>=5){c.chain=true;c.fixing=0;c.strain=0;c.limit=1.4+random()*2.2;say('chained')}}return}
+  c.effort=min(1,c.effort+.27)
+ }
+ function letGo(){
+  const c=car
+  if(c.fall||c.mode!=='ride')return c.hands=true
+  c.hands=!c.hands;return c.hands
+ }
+ function knock(k){
+  const c=car
+  c.jolt=max(c.jolt,k);c.shaking-=k*1.5
+  c.rate+=(random()-.5)*k*(c.hands?.45:3.4)
+  if(k>.5)say('hole')
+  if(c.chain&&k>1.25&&random()<.05){c.chain=false;say('chain')}
+ }
  function step(h,input){
-  const c=car,v=c.speed,loose=clamp(soft(c.x,c.z),0,1),hold=clamp(grip(c.x,c.z),.1,1)
-  const grade=clamp(slope(c.x,c.z,c.a),-.8,.8),fall=grade/hypot(1,grade)*gravity
-  const stop=input.hand||input.stop&&v>.05,gas=input.gas&&!stop,back=input.stop&&!input.hand&&v<=.05
-  c.steer+=clamp((+!!input.right- +!!input.left)-c.steer,-3.2*h,3.2*h)
-  // Held up by a fence or a bank, the rider swings the bicycle round on the spot.
+  const c=car,v=c.speed
+  c.shaking+=(-900*c.shake-16*c.shaking)*h;c.shake+=c.shaking*h
+  if(c.fall)return falling(h)
+  const loose=clamp(soft(c.x,c.z),0,1),hold=clamp(grip(c.x,c.z),.1,1),stones=clamp(rough(c.x,c.z),0,1)
+  const grade=clamp(slope(c.x,c.z,c.a),-.8,.8),down=grade/hypot(1,grade)*gravity,flying=c.air>.05
+  if((input.hand||input.left||input.right)&&!c.hands&&(input.hand||v<2.6))c.hands=true
+  const turn=+!!input.right- +!!input.left
+  // Held longer, the bars and the lean go further, past what the tyres can hold.
+  c.steer+=clamp(turn-c.steer,-(turn*c.steer<0||!turn?4.5:abs(c.steer)<.4?2.6:.45)*h,(turn*c.steer<0||!turn?4.5:abs(c.steer)<.4?2.6:.45)*h)
   if(c.held>0){
    c.held-=h
+   // Held up by a fence or a bank, the rider swings the bicycle round on the spot.
    const away=c.a+c.steer*2*h
-   if((input.left||input.right)&&!input.stop&&!input.hand&&fits(c.x,c.z,away)){c.a=away;return}
+   if(turn&&!input.stop&&!input.hand&&fits(c.x,c.z,away)){c.a=away;return}
   }
-  // Legs give a steady power, and no more than body weight on one pedal when slow.
-  const force=gas?min(230,190/max(.4,v))*clamp((8.6-v)/2,0,1)/mass:0
-  const drag=.06+.75*loose+.0034*v*v
-  let speed=v+(force-fall)*h
-  speed-=Math.sign(speed)*min(abs(speed),drag*h)
-  // Where the legs are not enough the wheel still creeps up.
-  c.walking=back||gas&&v<push+.01&&force-fall-drag<(c.walking?.3:.12)
-  if(back)speed=max(-.7,min(0,v)-1.5*h)
-  else if(c.walking)speed=v+clamp(push-v,-2*h,2*h)
-  else if(stop){const d=(input.hand?5.2:3.4)*hold*h;speed=abs(v)<=d?0:v-Math.sign(v)*d-fall*h*.3}
-  else if(!gas&&abs(v)<.25)speed=0 // a foot on the ground
-  speed=clamp(speed,-.7,15)
-  c.braking=!!stop&&abs(v)>.05;c.pedalling=!!gas&&!c.walking
-  // The faster, the less the bars turn: the lean stays within what the tyres hold.
-  const limit=tan(.56*hold)*gravity,most=min(.62,Math.atan(base*limit/max(1,speed*speed)))
-  const yaw=speed*tan(c.steer*most)/base
-  c.lean+=(clamp(c.walking?0:Math.atan(speed*yaw/gravity),-.6,.6)-c.lean)*(1-exp(-h*7))
-  c.bars=c.steer*most
+  c.effort=max(0,c.effort-h*.85)
+  const e=max(input.gas?.4:0,c.effort),legs=c.chain&&e>.05&&!input.stop&&!flying,burst=clamp((e-.45)/.55,0,1)
+  c.breath=clamp(c.breath+h*(burst>.2?-.085*burst:.05),0,1)
+  const strong=burst*(.35+.65*c.breath)
+  // Legs give power, and no more than the weight of the body on one pedal when slow. One gear: at 34 km/h they spin in vain.
+  const force=legs?min(150+210*strong,(150*min(1,e/.4)+350*strong)/max(.5,v))*clamp((9.6-v)/2.2,0,1)/mass:0
+  const drag=.06+.8*loose+.0036*v*v
+  c.pedalling=legs&&c.mode!=='walk';c.hard=c.pedalling&&burst>.3
+  if(c.mode==='stand'){
+   c.tilt+=(-.1-c.tilt)*(1-exp(-6*h));c.lean*=exp(-8*h);c.sway*=exp(-8*h);c.rate=0;c.hands=true
+   // The brake that has just stopped it does not at once push it backwards.
+   c.back=input.stop&&!input.gas?c.back+h:0
+   if(c.back>1.1)c.mode='walk'
+   else if(legs){
+    if(force>down+drag+.16){c.mode='ride';c.grace=2.1;c.tilt=0;c.rate=0}
+    else if(input.gas)c.mode='walk'
+   }else if(input.gas&&!c.chain)return
+   if(c.mode==='stand'){c.speed=0;return settle(h)}
+  }
+  let speed=v,brake=0
+  if(c.mode==='walk'){
+   // On foot beside the bicycle: up what the legs cannot ride, and back out of a corner.
+   const want=input.stop?-.7:input.gas||e>.1?1.15:0
+   c.tilt*=exp(-6*h);c.lean*=exp(-8*h);c.sway*=exp(-8*h)
+   speed+=clamp(want-speed,-3*h,2.5*h)
+   if(!want&&abs(speed)<.05){c.mode='stand';speed=0}
+   else if(want>0&&c.chain&&max(150/mass,c.hard?0:force)>down+drag+.45){c.mode='ride';c.grace=1.6;c.rate=0}
+  }else{
+   speed+=(force-down)*h;speed-=sign(speed)*min(abs(speed),drag*h)
+   // The hub brakes only through the chain. The front brake bites harder the longer it is squeezed.
+   const rear=input.stop&&c.chain?3*min(1,hold*1.2):0
+   c.front=input.hand&&!flying?min(1,c.front+2.3*h):max(0,c.front-6*h)
+   brake=c.front*9.2*min(1,hold/.5)
+   if(!flying)speed-=sign(speed)*min(abs(speed),(rear+brake)*h)
+   c.skid=rear>0&&v>2.5&&hold<.85
+   if(brake&&hold<.38&&c.front>.6&&v>2.2)return topple('slide',turn||1)
+   if((input.stop||input.hand)&&abs(speed)<.25&&c.dive<.1){speed=0;c.mode='stand';c.grace=0;c.hands=true}
+   if(speed<-.3){c.mode='stand';speed=0} // rolled back: a foot on the ground
+  }
+  c.braking=!!(brake||input.stop)&&abs(v)>.05
+  // Strain on the chain: standing on the pedals, slow and uphill.
+  if(c.mode==='ride'&&c.chain){
+   if(c.hard&&force>1.6&&down>.3)c.strain+=h*(force-1.2);else c.strain=max(0,c.strain-h*.5)
+   if(c.strain>c.limit){c.chain=false;c.strain=0;c.effort=0;say('chain')}
+  }
+  // The whole weight against the front wheel.
+  if(c.mode==='ride'&&!flying){
+   const push=(v>.4?brake*tall:0)-gravity*(ahead*cos(c.dive)-tall*sin(c.dive))-down*tall*.8
+   c.diving+=push/1.15*h;c.dive+=c.diving*h
+   if(c.dive<=0){c.dive=0;c.diving=max(0,c.diving);c.rush=v}
+   if(c.dive>.8)return topple('over')
+  }
+  // Balance. Speed holds the bicycle up; without hands it has to be a good speed.
+  const cruise=c.hands?1.45:3.1,command=c.steer*(c.hands?1:.3)
+  let yaw=0
+  if(c.mode==='ride'){
+   c.grace=max(0,c.grace-h)
+   if(!flying){
+    const most=min(tan(.5)/base*max(v,0),tan(.86)*gravity/max(1,v)),side=command*most*v/gravity
+    yaw=command*most
+    const mu=(.86*hold)*(c.skid?.75:1)*(1-.35*min(1,c.front))
+    c.scrub=abs(side)>mu?c.scrub+h:max(0,c.scrub-3*h)
+    if(c.scrub>.28)return topple('slide',sign(side))
+    c.near=abs(side)>mu*.82
+    c.lean+=(Math.atan(side)-c.lean)*(1-exp(-h*7))
+   }
+   const weak=1-v/cruise
+   if(weak>0&&c.grace<=0){
+    if(abs(c.tilt)<.02&&abs(c.rate)<.05)c.rate=(random()<.5?-1:1)*.09
+    c.rate+=(3.6*weak*c.tilt+.35*weak*sign(c.tilt)-3.4*turn)*h
+   }else c.rate+=(-(c.hands?26:9)*c.tilt-(c.hands?7:2.6)*c.rate)*h+(random()-.5)*(.02+stones*v*(c.hands?.012:.05))
+   c.tilt+=c.rate*h
+   if(abs(c.tilt)>(c.hands?.55:.42))return topple('slow',sign(c.tilt))
+   c.wobble=weak>0&&c.grace<=0&&abs(c.tilt)>.09||!c.hands&&abs(c.tilt)>.16
+   // Up off the saddle the bicycle swings under the rider.
+   c.sway+=((c.hard?.11*sin(c.crank*tau):0)-c.sway)*(1-exp(-h*9))
+   if(input.stop||input.hand)c.sway*=.98
+  }else{c.near=c.wobble=false;yaw=v*tan(clamp(c.steer,-1,1)*.5)/base}
+  c.bars=c.mode==='ride'?clamp(Math.atan(yaw*base/max(.7,v))+(c.wobble?.22*sin(c.travel*7)+c.tilt*.5:0),-.7,.7):c.steer*.5
+  speed=clamp(speed,-.7,19)
   const d=speed*h,a=c.a+yaw*h,x=c.x+d*sin(a),z=c.z+d*cos(a)
-  if(d&&!fits(x,z,a)){
-   c.bump=max(c.bump,abs(v));c.speed=0;c.blocked=true
-   c.held=.35
-   return
+  if(d&&!fits(x,z,a,c.h)){
+   c.bump=max(c.bump,abs(v));c.blocked=true;c.held=.35
+   if(v>4.2)return topple('hit')
+   c.speed=0;c.mode='stand';return
   }
   if(d)c.blocked=false
   Object.assign(c,{x,z,a,speed,spin:c.spin+d/radius,travel:c.travel+d})
-  if(c.pedalling||c.walking&&d>0)c.crank+=max(d/(tau*radius)/gear,0)
+  if(c.pedalling)c.crank+=max(d,h*.25)/(tau*radius)/gear
+  else if(legs===false&&!c.chain&&e>.1&&c.mode==='ride')c.crank+=h*1.6 // nothing to hold the pedals
+  // Small stones all the time, and holes.
+  if(c.air<.05&&c.mode==='ride'){
+   c.shaking+=(random()-.5)*stones*v*.32
+   const deep=stones>.05?pit(x,z):0,id=deep?floor(x/cell)+','+floor(z/cell):''
+   if(deep&&id!==c.hole)knock(deep*(.16+.085*v)*(.35+.65*stones))
+   c.hole=id
+  }
+  settle(h)
+ }
+ // Up and down: the ground carries, a sharp edge throws up, and what flew lands.
+ function settle(h){
+  const c=car,g=level(c.x,c.z,c.a),want=Math.atan(slope(c.x,c.z,c.a))
+  const y=c.h+(c.vy-gravity*h/2)*h,vy=c.vy-gravity*h
+  if(y>g+.004&&c.mode==='ride'){c.h=y;c.vy=vy;c.air+=h;c.slope+=(want-c.slope)*(1-exp(-h*3))}
+  else{
+   const climb=clamp((g-c.last)/h,-9,2.6),hit=climb-c.vy
+   if(c.air>.14&&!c.fall){
+    say('land');if(hit>6.8)return topple('land')
+    if(hit>1.4)knock(min(2,hit*.28))
+   }
+   c.h=g;c.vy=Number.isFinite(climb)?climb:0;c.air=0;c.slope+=(want-c.slope)*(1-exp(-h*16))
+  }
+  c.last=g
+ }
+ function falling(h){
+  const c=car,f=c.fall;f.t+=h
+  c.speed=sign(c.speed)*max(0,abs(c.speed)-(f.kind==='over'?11:6.5)*h)
+  const x=c.x+c.speed*h*sin(c.a),z=c.z+c.speed*h*cos(c.a)
+  if(fits(x,z,c.a,c.h)){c.x=x;c.z=z;c.spin+=c.speed*h/radius}else c.speed=0
+  c.h=max(level(c.x,c.z,c.a),c.h-4*h)
+  c.tilt=0;c.sway*=exp(-9*h);c.pedalling=c.hard=c.near=c.wobble=false
+  if(f.kind==='side')c.lean=f.from+(f.side*1.36-f.from)*min(1,(f.t/.48)**2)
+  else{
+   // It stands up on the front wheel, falls back and lies down on its side.
+   c.dive=f.t<.3?f.dive+(1.15-f.dive)*sin(f.t/.3*PI/2):1.15*(1-smooth((f.t-.3)/.4))
+   c.lean=f.from+(f.side*1.36-f.from)*smooth((f.t-.3)/.45)
+  }
+  if(!f.down&&f.t>.46){f.down=true;c.shaking-=1.6;say('down')}
+  if(f.t>5)rise()
  }
  let left=0
  function advance(dt,input){
-  car.bump=0
+  car.bump=0;car.jolt=0;car.news.length=0
   left=min(left+max(0,dt),.2)
   while(left>1/120-1e-9){step(1/120,input);left-=1/120}
   pose()
  }
- return {car,place,canPlace:(x,z,a)=>find(x,z,a,true),spawn,advance,contact,cg:.75}
+ return {car,place,canPlace:(x,z,a)=>find(x,z,a,true),spawn,advance,contact,tap,letGo,cg:.75}
 }
 
 // Hands on the grips, feet on the pedals. Everything below is right / up / forward from the ground between the wheels.
@@ -117,13 +276,34 @@ export function limbs(c){
   grip:k=>steer([k*.185,1.05,.28],c.bars||0)
  }
 }
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
+// How the rider holds the body: on the saddle, up on the pedals, without hands, a foot on the ground, on foot, in the air.
 function person(c){
  if(!globalThis.RiderRig||!globalThis.Riders)return null
- const {pedal,grip}=limbs(c),up=saddle[0]-.455,ahead=saddle[1]+.39,work=c.pedalling?sin(c.crank*tau)*.025:0
- const own=([x,y,z])=>[-x,y-up,z-ahead] // the figure has its left at +X
- return RiderRig.render([],(x,y,z)=>[x,y+up,ahead-z],'fisherman',{lean:-work,bend:.3+(c.pedalling?.05:0),look:-(c.steer||0)*.3,
-  boot:k=>{const [x,y,z]=pedal(-k);return own([x,y+.115,z-.075])},
-  wrist:k=>{const [x,y,z]=grip(-k);return own([x,y+.01,z-.075])},sweep:[0,0]},false)
+ const {pedal,grip}=limbs(c),ease=(k,to)=>c[k]=(c[k]??to)+(to-(c[k]??to))*.16
+ const f=c.fall,over=!!c.thrown,walk=c.mode==='walk',stand=ease('standing',c.hard?1:0),free=ease('free',c.hands?0:1),down=ease('foot',c.mode==='stand'?1:0),fast=clamp((c.speed-7)/6,0,1)*(1-free)
+ const hip=walk?[-.42,.9,-.12]:over?[0,.98,-.1]:[0,saddle[0]+.1*stand-(f?.04:0),saddle[1]+.17*stand]
+ const up=hip[1]-.455,on=hip[2]+.39,own=([x,y,z])=>[-(x-hip[0]),y-up,z-on] // the figure has its left at +X
+ const stride=c.travel*2.3,wave=over?sin(c.thrown.t*17)*.12*max(0,1-c.thrown.t):0
+ const pose={
+  lean:over?0:-(c.pedalling?.03+.09*stand:0)*sin(c.crank*tau),
+  bend:walk?.12:over?.02:.3+.2*stand+.3*fast-.3*free,look:-(c.steer||0)*.3,
+  boot:k=>{
+   const s=-k
+   if(over)return own([s*.17,.16+wave*s,-.16])
+   if(walk)return own([hip[0]+s*.1,.11+.13*max(0,cos(stride+(s>0?PI:0))),hip[2]+.02+.3*sin(stride+(s>0?PI:0))])
+   const [x,y,z]=pedal(s)
+   return own(s<0&&down>.01?mix([x,y+.115,z-.075],[-.27,.1,-.02],down):[x,y+.115,z-.075])
+  },
+  wrist:k=>{
+   const s=-k
+   if(over)return own([s*(.3+wave),1.72,.22])
+   const [x,y,z]=grip(s)
+   return own(mix([x,y+.01,z-.075],[s*.62,1.3+.05*sin(c.travel*.9+s),-.2],free))
+  }
+ }
+ if(free<.4&&!over)pose.sweep=[0,0]
+ return RiderRig.render([],(x,y,z)=>[x+hip[0],y+up,on-z],'fisherman',pose,false)
 }
 // The figure comes as loose triangles. Points in one place share a smooth normal; which ones they are never changes.
 const joined=new Map()
@@ -150,33 +330,74 @@ function dressed(mesh){
  return out
 }
 // The eye of the rider, a little behind the bars so that they stay in sight.
-// It leans only half as much as the frame, otherwise the horizon tires.
+// It leans only half as much as the frame, otherwise the horizon tires. In a fall it goes down with the rider.
 export function eye(c){
- const l=c.lean*.5,u=1.62,f=-.5,r=u*sin(l)
- return [c.x+r*cos(c.a)+f*c.F[0],c.y+u*cos(l)+f*c.F[1],c.z-r*sin(c.a)+f*c.F[2]]
+ if(c.thrown){const p=c.thrown,k=1.5*Math.max(0,1-p.t/.6);return [p.at[0]+p.U[0]*.5,p.at[1]+.35+k*.6,p.at[2]+p.U[2]*.5]}
+ const l=(c.lean+c.tilt)*.5*(c.fall?1.8:1),u=1.62,f=-.5+.35*(c.standing||0),r=u*sin(l)
+ return [c.x+r*cos(c.a)+f*c.F[0],c.y+u*cos(l)+f*c.F[1]+c.shake*1.2,c.z-r*sin(c.a)+f*c.F[2]]
 }
-// A bell of two bowls, and the soft click of the hub while the wheels roll by themselves.
-let audio,tick=0
-export function enableSound(){try{audio??=new AudioContext();if(audio.state==='suspended')audio.resume().catch(()=>{})}catch{}}
+// Everything heard is made here: the bell of two bowls, wind, chain, brakes, holes, a fall.
+let audio,tick=0,turnOf=0,noise,wind,hiss,squeal,breathing=0
+export function enableSound(){
+ try{
+  if(!audio){
+   audio=new AudioContext();noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
+   const d=noise.getChannelData(0);let low=0;for(let i=0;i<d.length;i++){low+=(Math.random()*2-1-low)*.35;d[i]=low*1.6}
+   const loop=(type,f,q)=>{const n=audio.createBufferSource(),b=audio.createBiquadFilter(),g=audio.createGain();n.buffer=noise;n.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=0;n.connect(b).connect(g).connect(audio.destination);n.start(0,Math.random());return {b,g:g.gain}}
+   wind=loop('bandpass',420,.6);hiss=loop('lowpass',240,.4)
+   const o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.value=1180;g.gain.value=0;const b=audio.createBiquadFilter();b.type='bandpass';b.frequency.value=2360;b.Q.value=9
+   o.connect(b).connect(g).connect(audio.destination);o.start();squeal={o,g:g.gain}
+  }
+  if(audio.state==='suspended')audio.resume().catch(()=>{})
+ }catch{}
+}
 function tone(at,f,level,long){
  const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f
  g.gain.setValueAtTime(level,at);g.gain.exponentialRampToValueAtTime(.0001,at+long)
  o.connect(g).connect(audio.destination);o.start(at);o.stop(at+long)
 }
+function puff(at,f,q,level,long,rise=.004){
+ const n=audio.createBufferSource(),b=audio.createBiquadFilter(),g=audio.createGain();n.buffer=noise;b.type='bandpass';b.frequency.value=f;b.Q.value=q
+ g.gain.setValueAtTime(.0001,at);g.gain.linearRampToValueAtTime(level,at+rise);g.gain.exponentialRampToValueAtTime(.0001,at+long)
+ n.connect(b).connect(g).connect(audio.destination);n.start(at,Math.random());n.stop(at+long)
+}
+function bowls(at,level=1){for(const [f,k,l] of [[2090,.05,.5],[3340,.034,.34],[5270,.02,.2]])tone(at,f*(1+Math.random()*.012),k*level,l)}
 export function bell(){
  enableSound();if(!audio)return
  const t=audio.currentTime+.01
- for(let i=0;i<9;i++)for(const [f,k,l] of [[2090,.05,.5],[3340,.034,.34],[5270,.02,.2]])tone(t+i*.055+(i>4?.16:0),f*(i%2?1.012:1),k,l)
+ for(let i=0;i<9;i++)bowls(t+i*.055+(i>4?.16:0),1.5)
 }
+export function silence(){if(audio)for(const p of [wind.g,hiss.g,squeal.g]){p.cancelScheduledValues(0);p.setTargetAtTime(0,audio.currentTime,.06)}}
+const feel=ms=>{try{navigator.vibrate?.(ms)}catch{}}
 export function sound(c,dt){
- if(audio?.state!=='running'||!dt)return
- if(c.bump>1.5)tone(audio.currentTime,90,.25,.16)
- if(c.pedalling||abs(c.speed)<.6){tick=0;return}
- tick+=abs(c.speed)*dt
- if(tick>.24){tick%=.24;tone(audio.currentTime,1450,.012,.018)}
+ if(!dt)return
+ for(const w of c.news)if(w==='down')feel([90,40,60]);else if(w==='chain')feel(40);else if(w==='link')feel(15)
+ if(c.jolt>.45)feel(Math.round(12+22*c.jolt))
+ if(audio?.state!=='running')return
+ const t=audio.currentTime,v=abs(c.speed)
+ // Each level falls away by itself, so that nothing howls on when the frames stop.
+ const hold=(p,to)=>{p.cancelScheduledValues(t);p.setTargetAtTime(to,t,.09);p.setTargetAtTime(0,t+.35,.12)}
+ hold(wind.g,Math.min(.85,(v/13)**2*.62)*(1+.25*sin(t*2.1)+.15*sin(t*5.3)));wind.b.frequency.setTargetAtTime(300+48*v,t,.2)
+ hold(hiss.g,c.air>.05||c.fall?0:Math.min(.4,v*.032));hold(squeal.g,c.front>.25&&v>1.2?.035*c.front:0);squeal.o.frequency.setTargetAtTime(1080+26*v,t,.05)
+ for(const w of c.news){
+  if(w==='down'){puff(t,150,.8,1.3,.3);puff(t+.05,2600,1.5,.35,.22);bowls(t+.03,.7);bowls(t+.21,.35)}
+  if(w==='chain')for(let i=0;i<7;i++)puff(t+i*.045+Math.random()*.02,2600+900*Math.random(),6,.7,.05)
+  if(w==='link'){puff(t,3100,7,.8,.05);puff(t+.06,2300,7,.6,.05)}
+  if(w==='chained'){puff(t,1500,4,.9,.09);bowls(t+.08,.3)}
+  if(w==='land')puff(t,120,.8,.6,.16)
+ }
+ if(c.jolt>.3){puff(t,170,1,Math.min(1.2,c.jolt),.13);puff(t+.01,2900,3,.16*c.jolt,.07);if(c.jolt>.7)bowls(t+.02,.22)}
+ if(c.bump>1.5)puff(t,130,1,.8,.2)
+ if(c.pedalling){
+  const half=Math.floor(c.crank*2);if(half!==turnOf){turnOf=half;puff(t,900,3,c.hard?.2:.07,.09);if(c.hard)puff(t+.02,430,9,.3,.12)}
+  // Out of breath.
+  breathing+=dt*(c.breath<.6?1.6:0);if(breathing>1){breathing=0;puff(t,1100,1.2,.22*(1-c.breath),.4,.16)}
+ }
+ if(c.pedalling||v<.6||!c.chain){tick=0;return}
+ tick+=v*dt;if(tick>.24){tick%=.24;tone(t,1450,.012,.018)}
 }
 export async function renderer(engine,BAB,restore){
- const response=await fetch(new URL('./bike/bike.bin?v=1',import.meta.url),{signal:AbortSignal.timeout(20000)})
+ const response=await fetch(new URL('./bike/bike.bin?v=2',import.meta.url),{signal:AbortSignal.timeout(20000)})
  if(!response.ok)throw Error('Bicycle '+response.status)
  const bytes=await response.arrayBuffer(),v=new DataView(bytes),count=v.getUint32(0,true),size=v.getUint32(4,true)
  if(!count||!size||size%3||8+count*14+size*2!==bytes.byteLength)throw Error('Invalid bicycle')
@@ -191,7 +412,7 @@ export async function renderer(engine,BAB,restore){
  const n=x=>x.toFixed(4)
  const fx=engine.createEffect({vertexSource:`
  attribute vec3 point;attribute vec4 normalPart,paint;
- uniform vec3 turn;
+ uniform vec3 turn;uniform float loose;
  varying vec3 normal,ray;varying vec4 finish;
  ${view}
  mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
@@ -200,7 +421,9 @@ export async function renderer(engine,BAB,restore){
   vec3 q=point,n=normalPart.xyz;float id=floor(normalPart.w+.5);
   if(id==2.||id==3.){vec2 o=vec2(${n(axle[0])},id==2.?${n(axle[1])}:${n(-axle[1])});mat2 r=rot(turn.x);q.yz=o+r*(q.yz-o);n.yz=r*n.yz;}
   if(id==1.||id==2.){vec3 o=vec3(0.,${n(head[0])},${n(head[1])});q=o+about(q-o,turn.y);n=about(n,turn.y);}
-  if(id>3.5){
+  // A chain that has come off hangs down from the wheel to the pedals.
+  if(id==7.&&loose>.5){float far=clamp((q.z+.62)/.5,0.,1.);q.y-=far*(q.y>.36?.13:.06);q.x+=.02*far;}
+  if(id>3.5&&id<6.5){
    vec2 o=vec2(${n(hub[0])},${n(hub[1])});mat2 r=rot(turn.z);
    if(id==4.){q.yz=o+r*(q.yz-o);n.yz=r*n.yz;}
    // A pedal goes round with the crank but stays level.
@@ -220,7 +443,7 @@ export async function renderer(engine,BAB,restore){
   if(finish.a>1.5)rgb=mix(rgb*.8,env,.42)+glint*.6;
   else if(finish.a>.5)rgb=mix(rgb,env,.05+.3*edge)+glint*.35;
   gl_FragColor=vec4(rgb*mix(vec3(.2,.27,.39),vec3(1.),day),1.);
- }`},['point','normalPart','paint'],[...names,'turn'],[],'',null,restore)
+ }`},['point','normalPart','paint'],[...names,'turn','loose'],[],'',null,restore)
  const body=engine.createEffect({vertexSource:`
  attribute vec3 point,normal,paint;
  varying vec3 tint,face,ray;
@@ -237,19 +460,19 @@ export async function renderer(engine,BAB,restore){
  let skin,room=0
  restore()
  return {draw(c,eyes,origin,F,R,B,lx,ly,day,sun){
-  const common=f=>{
+  const common=(f,own=c,at=origin)=>{
    engine.enableEffect(f)
-   f.setFloat3('origin',...origin);f.setFloat3('axisR',...c.R);f.setFloat3('axisU',...c.U);f.setFloat3('axisF',...c.F)
+   f.setFloat3('origin',...at);f.setFloat3('axisR',...own.R);f.setFloat3('axisU',...own.U);f.setFloat3('axisF',...own.F)
    f.setFloat3('front',...F);f.setFloat3('side',...R);f.setFloat3('up',...B);f.setFloat2('lens',lx,ly);f.setFloat3('sun',...sun);f.setFloat('day',day)
   }
-  common(fx);fx.setFloat3('turn',c.spin%tau,c.bars||0,c.crank*tau%tau)
+  common(fx);fx.setFloat3('turn',c.spin%tau,c.bars||0,c.crank*tau%tau);fx.setFloat('loose',c.chain?0:1)
   engine.bindBuffersDirectly(vb,ib,[3,4,4],44,fx)
   engine.drawElementsType(BAB.Constants.MATERIAL_TriangleFillMode,0,size)
   const loose=eyes?null:person(c),mesh=loose&&dressed(loose) // from the saddle only the bars are in sight
   if(mesh?.length){
    if(mesh.length>room){room=mesh.length;skin=engine.createDynamicVertexBuffer(new Float32Array(room))}
    engine.updateDynamicVertexBuffer(skin,mesh)
-   common(body);engine.bindBuffersDirectly(skin,null,[3,3,3],36,body)
+   const t=c.thrown;common(body,t||c,t?[origin[0]+t.at[0]-c.x,origin[1]+t.at[1]-c.y,origin[2]+t.at[2]-c.z]:origin);engine.bindBuffersDirectly(skin,null,[3,3,3],36,body)
    engine.drawArraysType(BAB.Constants.MATERIAL_TriangleFillMode,0,mesh.length/9)
   }
   restore()
