@@ -18,7 +18,7 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#level,#bubbles,#plotMarks,#lineMarks,#lineHint,#drillHold,#drillUndo,#torchButton,#kindle,#sitDown,#leap,#ladderUI,#fishUI,#boatUI,#sledUI,#shotDialog,#cameraPick,#routeMap,#miniOpen,#journey,#treeBar,#treePanel,#modeSwitch,#digRing,#eyesNow,#eyesMenu,#treesOpen,#sceneTools,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
+#legacy,body>:not(#level,#bubbles,#plotMarks,#lineMarks,#lineHint,#drillHold,#drillUndo,#torchButton,#kindle,#sitDown,#leap,#ladderUI,#fishUI,#boatUI,#sledUI,#shotDialog,#cameraPick,#routeMap,#miniOpen,#journey,#treeBar,#treePanel,#modeSwitch,#digRing,#eyesNow,#eyesMenu,#treesOpen,#treesPlus,#sceneTools,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
@@ -42,7 +42,7 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #skyEnabled:checked{background:#9ee2cb}
 #skyEnabled:before{content:"";display:block;margin:3px;width:18px;height:18px;border-radius:50%;background:#fff}
 #skyEnabled:checked:before{transform:translateX(15px);background:#15373b}
-#climate:has(#skyEnabled:not(:checked)) :is(div,label[for=hour],#hour,#resetSky){display:none}
+#climate:has(#skyEnabled:not(:checked)) :is(div,p,label[for=hour],label[for=power],label[for=heat],input[type=range],#resetSky){display:none}
 #climate strong{font:20px Georgia,serif;color:#fff6db;margin-right:auto}
 #climate #resetSky{width:auto;color:#afdbd2;font:14px system-ui;padding:0 8px}
 #climate #closeSky{font:26px system-ui;width:38px}
@@ -60,10 +60,18 @@ body:not(.ready) #timeline,#timeline [hidden]{display:none}
 #climate:has(#skyEnabled:not(:checked)) #solarInfo{display:none}
 #solarBearing{color:#ffe1a4}
 #hourLabel{font:600 16px system-ui;font-variant-numeric:tabular-nums;color:#ffe1a4}
-#hour{width:100%;height:40px;margin:0 0 6px;appearance:none;background:transparent;touch-action:none}
+#hour,#power,#heat{width:100%;height:40px;margin:0 0 6px;appearance:none;background:transparent;touch-action:none}
 #hour::-webkit-slider-runnable-track{background:linear-gradient(90deg,#535099,#9283ac 20%,#ffab77 28%,#ffdf9c 48%,#ffab77 74%,#535099);height:7px;border-radius:10px}
-#hour::-webkit-slider-thumb{appearance:none;background:#fff6dd;border:2px solid #25404c;box-shadow:0 0 0 1px #fff7;width:23px;height:23px;margin-top:-8px;border-radius:50%}
+#hour::-webkit-slider-thumb,#power::-webkit-slider-thumb,#heat::-webkit-slider-thumb{appearance:none;background:#fff6dd;border:2px solid #25404c;box-shadow:0 0 0 1px #fff7;width:23px;height:23px;margin-top:-8px;border-radius:50%}
 #hour::-moz-range-track{background:linear-gradient(90deg,#535099,#ffab77,#ffdf9c,#ffab77,#535099);height:7px;border-radius:10px}
+#power::-webkit-slider-runnable-track{background:linear-gradient(90deg,#9fc6d6,#4f86b5 55%,#2c4b86);height:7px;border-radius:10px}
+#power::-moz-range-track{background:linear-gradient(90deg,#9fc6d6,#4f86b5 55%,#2c4b86);height:7px;border-radius:10px}
+#heat::-webkit-slider-runnable-track{background:linear-gradient(90deg,#7db8ea,#dcecf2 39%,#f3dfa0 62%,#e88a54);height:7px;border-radius:10px}
+#heat::-moz-range-track{background:linear-gradient(90deg,#7db8ea,#dcecf2 39%,#f3dfa0 62%,#e88a54);height:7px;border-radius:10px}
+#climate [hidden]{display:none}
+#power,#heat{margin-bottom:0}
+#climate output{font-variant-numeric:tabular-nums;color:#ffe1a4}
+#stormNote{margin:0 4px 2px;color:#adc8d5;font:13px/1.45 system-ui}
 #timeline #clockBtn{color:#ffe3a1;width:50px;height:50px}
 #timeline #clockBtn[aria-expanded=true]{color:#97efdc}
 #timeline :focus-visible{outline:2px solid #97efdc}
@@ -103,7 +111,7 @@ body.onFoot #houseTools:has(#houseCard[open]){display:block!important}
 #cameraSummary,#cameraLive{white-space:pre-line;font-variant-numeric:tabular-nums;display:block}
 #houseCard #setCamera{color:#125548;border-color:#508073}
 #cameraForm [hidden],#cameraPick[hidden]{display:none!important}
-body.aiming :is(#modeSwitch,#treesOpen,#home,#timeline,#motorStart,#wagonStart,#sceneTools,#readStone,#churchWalk,#houseStatus,#miniOpen){display:none!important}
+body.aiming :is(#modeSwitch,#treesOpen,#treesPlus,#home,#timeline,#motorStart,#wagonStart,#sceneTools,#readStone,#churchWalk,#houseStatus,#miniOpen){display:none!important}
 #cameraPick{position:fixed;inset:0;pointer-events:none;z-index:15;font:600 14px/1.4 system-ui;color:white;text-align:center}
 .aimMark{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid white;box-shadow:0 0 0 1px #102935,0 1px 8px #10293588;display:grid;place-items:center}
 .aimMark:after{content:"";width:5px;height:5px;background:#99f5d9;border-radius:50%;box-shadow:0 0 0 1px #102935}
@@ -161,8 +169,15 @@ h1 a{color:white;pointer-events:auto}
 #stoneDialog::backdrop{background:#071920bb}
 #stoneText{display:block;margin:12px auto;height:clamp(155px,calc(84dvh - 250px),500px);width:auto;max-width:95%;border:9px solid #689faf;background:#f6e6d8;padding:10px}
 #closeStone{border:none;border-radius:20px;padding:11px 25px;background:#16473d;color:white;font:inherit}
+html:not(.sand) #sandTime,html:not(.sand) #sandClear{display:none!important}
+.sand #sandTime{display:block;min-width:52px;height:48px;border:0;background:none;color:#ffe08a;font:600 17px system-ui}
+.sand #sandClear{display:block!important;position:fixed;z-index:6;top:calc(16px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);height:44px;padding:0 18px;border:1px solid #7fd3c4;border-radius:22px;background:#12303cee;color:#fff;font:600 15px system-ui}
+.sand #clockBtn,.sand #eyesNow,.sand #walksOpen,.sand #miniOpen,.sand #motorStart,.sand #wagonStart,.sand #treeSpan,.sand #treeYears,.sand .shot,.sand #modeMenu [data-mode]:not([data-mode=sky]):not([data-mode=foot]){display:none!important}
+
 </style>
 <script>
+// The empty slope: ?poligon. It keeps its things apart from the map.
+if(new URLSearchParams(location.search).has('poligon')){globalThis.sand='sand.';document.documentElement.classList.add('sand')}
 const bundles={}
 let stage='Готуємо 3D-сцену…',received=0,bootFailed=false
 const coreFiles={'terrain-heights.bin':878019,'terrain-land.bin':1636838,'village-core.bin':1118841}
@@ -207,7 +222,7 @@ async function download(file,size,optional=false){
  }finally{clearTimeout(timer)}
 }
 // Every object of the village with its years. Everything in the scene is asked from it.
-bundles['history/world.json']=fetch('history/world.json?v=2').then(r=>{if(!r.ok)throw Error('world.json '+r.status);return r.json()})
+bundles['history/world.json']=fetch('history/world.json?v=3').then(r=>{if(!r.ok)throw Error('world.json '+r.status);return r.json()})
 bundles['history/world.json'].catch(mapFailed)
 // Start these small records alongside the terrain instead of waiting for the renderer.
 bundles['history/walks.json']=fetch('history/walks.json?v=2').then(r=>r.ok?r.json():{objects:[]}).catch(()=>({objects:[]}))
@@ -226,7 +241,7 @@ addEventListener('DOMContentLoaded',()=>showStage())
 function explore(){document.body.classList.add('explore')}
 for(const event of ['pointerdown','wheel','gesturestart'])addEventListener(event,explore,{capture:true,once:true})
 </script>
-<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=2.18.0"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=main1"></script><script defer src="world-time.js?v=4"></script><script defer onerror="mapFailed()" src="world.js?v=2.3.0"></script><script defer onerror="mapFailed()" src="walks.js?v=1"></script><script defer onerror="mapFailed()" src="tree-forms.js?v=2"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=under1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=6"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="publication.js?v=2"></script><script type="module" src="photo-request.js?v=8"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=2.0.0"></script><script defer src="kuty-homes.js?v=109"></script><script defer src="local-relief.js?v=2.0.0"></script><script defer src="tackle.js?v=1"></script><script defer src="fishing.js?v=2"></script><script defer src="craft.js?v=2"></script><script defer src="riders.js?v=1"></script><script defer src="rider-rig.js?v=1"></script><script defer src="rowing.js?v=2.24.1"></script><script defer src="sled.js?v=2.6.1"></script><script defer onerror="mapFailed()" src="soil.js?v=2.18.0"></script><script defer onerror="mapFailed()" src="tunnel.js?v=5"></script><script defer onerror="mapFailed()" src="water.js?v=2.24.1"></script><script defer onerror="mapFailed()" src="diver.js?v=2.21.0"></script><script defer onerror="mapFailed()" src="roofs.js?v=2.22.0"></script><script defer onerror="mapFailed()" src="yard-forms.js?v=2.8.5"></script><script defer onerror="mapFailed()" src="map.js?v=2.24.4-village1"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
+<script defer fetchpriority="high" onerror="mapFailed()" src="babylon.js"></script><script defer src="../house-editor/model.js?v=hata25"></script><script defer src="../house-editor/geometry.js?v=drain1"></script><script defer src="motor.js?v=2.18.0"></script><script defer src="vernacular.js?v=1"></script><script defer src="house-time.js?v=life3"></script><script defer src="plan-bridge.js?v=main1"></script><script defer src="world-time.js?v=4"></script><script defer onerror="mapFailed()" src="world.js?v=2.3.0"></script><script defer onerror="mapFailed()" src="walks.js?v=1"></script><script defer onerror="mapFailed()" src="tree-forms.js?v=2"></script><script defer src="album.js?v=1"></script><script defer src="photo-camera.js?v=under1"></script><script defer src="compare-drag.js?v=1"></script><script defer src="building-history.js?v=15"></script><script defer src="time-props.js?v=6"></script><script defer onerror="mapFailed()" src="house-revisions.js?v=2"></script><script type="module" src="publication.js?v=2"></script><script type="module" src="photo-request.js?v=8"></script><script defer src="family.js?v=heic1"></script><script defer onerror="mapFailed()" src="sun-tracks.js?v=1"></script><script defer onerror="mapFailed()" src="night-sky.js?v=2"></script><script defer onerror="mapFailed()" src="astronomy.browser.min.js?v=2.1.19"></script><script defer onerror="mapFailed()" src="sky-clock.js?v=2"></script><script defer src="period-land.js?v=1"></script><script defer src="drive-sound.js?v=2.0.0"></script><script defer src="kuty-homes.js?v=109"></script><script defer src="local-relief.js?v=2.0.0"></script><script defer src="tackle.js?v=1"></script><script defer src="fishing.js?v=2"></script><script defer src="craft.js?v=2"></script><script defer src="riders.js?v=1"></script><script defer src="rider-rig.js?v=1"></script><script defer src="rowing.js?v=2.24.1"></script><script defer src="sled.js?v=2.6.1"></script><script defer onerror="mapFailed()" src="soil.js?v=2.18.0"></script><script defer onerror="mapFailed()" src="tunnel.js?v=5"></script><script defer onerror="mapFailed()" src="water.js?v=3.0.0"></script><script defer onerror="mapFailed()" src="flood.js?v=3.5.1"></script><script defer src="drops.js?v=3.7.0"></script><script defer src="rivers.js?v=3.5.0"></script><script defer src="snow.js?v=3.7.1"></script><script defer onerror="mapFailed()" src="diver.js?v=2.21.0"></script><script defer onerror="mapFailed()" src="roofs.js?v=2.22.0"></script><script defer onerror="mapFailed()" src="yard-forms.js?v=2.30.0"></script><script defer onerror="mapFailed()" src="map.js?v=3.8.1-village1"></script><link rel="stylesheet" href="houses.css?v=heic1"><style>#wagonStart,#motorStart,#drivePanel button,.rideStatus{background:#102935e8;color:#fff;border:1px solid #ffffff59;box-shadow:0 2px 10px #08191d35;border-radius:25px;font:600 15px system-ui;min-height:44px;touch-action:none;-webkit-touch-callout:none;cursor:pointer;display:flex;align-items:center;justify-content:center}
 #motorStart{position:absolute;right:68px;top:max(16px,env(safe-area-inset-top));width:44px;z-index:3}
 #drivePanel[hidden],#motorStart[hidden],body:not(.ready) #motorStart,body.picking #motorStart,body.editing #motorStart,body:has(#period:not([hidden])) #motorStart,body.driving :is(#street,#motorStart,#home,#timeline,#houseTools,#churchWalk){display:none!important}
 #drivePanel{position:absolute;inset:0;z-index:7;pointer-events:none;font:500 14px system-ui}
@@ -279,8 +294,10 @@ body:has(#motorStart[hidden]) #wagonStart{right:68px}
 /* One button for the way of moving. The three old buttons stay in the page for their logic only. */
 #street,#motorStart,#wagonStart,#drivePanel #carExit{display:none!important}
 #modeSwitch{position:absolute;z-index:12;right:var(--barRight);top:var(--barTop);touch-action:manipulation}
-body:not(.ready) :is(#modeSwitch,#treesOpen),body:is(.picking,.editing) :is(#modeSwitch,#treesOpen),body.driving #treesOpen{display:none}
+body:not(.ready) :is(#modeSwitch,#treesOpen,#treesPlus),body:is(.picking,.editing) :is(#modeSwitch,#treesOpen,#treesPlus),body.driving :is(#treesOpen,#treesPlus),body.trees #treesPlus,body:has(#period:not([hidden])) #treesPlus{display:none}
 #treesOpen{position:absolute;z-index:11;right:calc(var(--barRight) + 70px);top:var(--barTop);width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:50%;border:1px solid #ffffff60;background:#102935e8;color:#fff;box-shadow:0 2px 10px #08191d35;cursor:pointer;touch-action:manipulation}
+#treesPlus{position:absolute;z-index:11;right:var(--barRight);bottom:calc(31px + env(safe-area-inset-bottom));width:54px;height:54px;display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:#9df1dc;color:#102935;box-shadow:0 3px 14px #08191d60;cursor:pointer;touch-action:manipulation}
+#treesPlus:active{transform:scale(.94)}#treesPlus:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #modeSwitch button{display:flex;align-items:center;color:#fff;cursor:pointer;font:600 15px system-ui}
 #modeNow{height:44px;width:62px;justify-content:center;gap:5px;padding:0;border-radius:24px;border:1px solid #ffffff60;background:#102935e8;box-shadow:0 2px 10px #08191d35}
 #modeNow:after{content:'';width:6px;height:6px;margin-top:-3px;border:solid #b9d3d2;border-width:0 2px 2px 0;transform:rotate(45deg)}
@@ -296,8 +313,8 @@ body:not(.ready) :is(#modeSwitch,#treesOpen),body:is(.picking,.editing) :is(#mod
 #journey b{display:block;color:#9df1dc;font-size:18px}
 #journey span{display:block;min-height:1.25em}
 #journeyBar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:#9df1dc;transform-origin:0 0;transform:scaleX(0)}
-body.journey :is(#modeSwitch,#treesOpen,#period,#timeline){display:none!important}
-body:is(.rowing,.sledding) #treesOpen,body.trees :is(#modeSwitch,#sceneTools),body.trees:has(#treePanel:not([hidden])) :is(#timeline,#period){display:none!important}
+body.journey :is(#modeSwitch,#treesOpen,#treesPlus,#period,#timeline){display:none!important}
+body:is(.rowing,.sledding,.fishing) #treesPlus,body:is(.rowing,.sledding) #treesOpen,body.trees :is(#modeSwitch,#sceneTools),body.trees:has(#treePanel:not([hidden])) :is(#timeline,#period){display:none!important}
 /* The way out stands at the bottom, under the thumb. The panel opens above it. */
 #treeBar{position:absolute;z-index:12;left:50%;bottom:max(12px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:6px;width:min(440px,calc(100vw - 20px));box-sizing:border-box;padding:5px;border-radius:29px;background:#102935f2;box-shadow:0 2px 14px #08191d50}
 #treeBar #treeTool{flex:1;justify-content:flex-start;white-space:nowrap}#treeBar #treesClose{flex:1.1;background:#9df1dc;color:#102935;min-height:48px;border-radius:24px;font-size:17px}
@@ -308,6 +325,7 @@ body.trees:is(.onFoot,.delving) #timeline{bottom:auto;top:calc(var(--barTop) + 1
 body.trees:is(.onFoot,.delving) #timeline #mapCompass svg{width:44px;height:44px;filter:drop-shadow(0 2px 6px #0008)}
 body.trees:is(.onFoot,.delving) #timeline>:not(#mapCompass){display:none!important}
 body.trees:has(#treePanel:not([hidden])) #joystick{display:none!important}
+body.trees.onFoot:has(#treePanel.slim.digging) #joystick{display:block!important;bottom:calc(190px + env(safe-area-inset-bottom))}
 #sitDown{position:absolute;z-index:11;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:46px;padding:0 24px;border:1.5px solid #9df1dcb0;border-radius:23px;background:#102935e8;color:#fff;box-shadow:0 2px 14px #08191d50;font:600 16px system-ui;cursor:pointer;touch-action:manipulation}
 #sitDown[hidden],body:not(.ready) #sitDown,body:has(#ladderUI:not([hidden])) #sitDown{display:none!important}
 #treeBar[hidden],#treePanel[hidden],#treePanel [hidden],#treeBar [hidden]{display:none!important}
@@ -318,6 +336,8 @@ body.trees:has(#treePanel:not([hidden])) #joystick{display:none!important}
 #treeFold:before{content:'';width:9px;height:9px;margin-top:-5px;border:solid #b9d3d2;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #treeKinds{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;margin:0 -12px 4px;padding:0 12px}
 #treeKinds button{flex:none;flex-direction:column;gap:1px;width:68px;min-height:62px;padding:4px 0;border-radius:16px;font:500 13px system-ui}
+#treeKinds.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:2px 4px;max-height:min(44vh,340px);overflow:hidden auto;overscroll-behavior:contain}
+#treeKinds.list button{width:auto}#treeKinds h3{grid-column:1/-1;margin:6px 4px 2px;color:#b9d3d2;font:600 13px system-ui}#treeKinds h3:first-child{margin-top:0}
 #treeKinds [aria-checked=true]{background:#9df1dc;color:#102935}
 #treeGroups,#treeSpan{display:flex;gap:4px;margin:0 0 6px;padding:3px;border-radius:18px;background:#ffffff14}
 #treeGroups button,#treeSpan button{flex:1;min-height:34px;border-radius:15px;font-size:14px}
@@ -337,8 +357,7 @@ body.trees:has(#treePanel:not([hidden])) #joystick{display:none!important}
 #treePanel #treeAway button{min-height:46px;background:#ffffff12}
 #treeTool:after{content:'';width:6px;height:6px;margin:-3px 2px 0 3px;border:solid #b9d3d2;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #treesOpen[aria-pressed=true]{background:#9df1dc;color:#102935;border-color:#9df1dc}
-#treeBar:has(#treesClose[hidden]){width:auto}
-#treeBar #treeTool.add{min-height:48px;padding:0 24px 0 18px;font-size:17px}
+#treeBar #treeTool.hint::after{display:none}#treeBar #treeTool.hint{white-space:normal;text-align:left;font-size:14px;line-height:1.2;color:#d5e6e4;cursor:default}#treeBar #treePlus{align-self:center;width:46px;min-height:46px;padding:0;background:#ffffff1f;color:#9df1dc}
 #treeTool.add:before{content:'+';margin-top:-3px;font:400 28px/1 system-ui;color:#9df1dc}#treeTool.add:after{display:none}
 #treeTool[aria-expanded=true]:after{transform:rotate(225deg);margin-top:4px}
 #digRing{position:absolute;inset:0;z-index:4;width:100%;height:100%;fill:#4fc3ff1f;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
@@ -374,7 +393,7 @@ body.trees:has(#treePanel:not([hidden])) #joystick{display:none!important}
 #eyesMenu header{min-height:44px;padding:0 12px}#eyesMenu header button{width:40px;margin-left:-12px;padding:0;text-align:center;font-size:27px;line-height:1}
 #leap{position:absolute;z-index:11;left:max(24px,env(safe-area-inset-left));bottom:calc(121px + env(safe-area-inset-bottom));width:72px;height:72px;display:grid;place-items:center;padding:0;border:1px solid #ffffff60;border-radius:50%;background:#12243468;color:#9df1dc;box-shadow:0 3px 14px #12231445;touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;cursor:pointer}
 #leap:active{background:#1b5a50c8;border-color:#9df1dc;transform:scale(.94)}
-#leap[hidden],body:not(.ready) #leap,body.trees:has(#treePanel:not([hidden])) #leap,body:has(#period:not([hidden])) #leap{display:none!important}
+body.shovels #leap,#leap[hidden],body:not(.ready) #leap,body.trees:has(#treePanel:not([hidden])) #leap,body:has(#period:not([hidden])) #leap{display:none!important}
 #ladderUI{position:absolute;z-index:11;left:14px;bottom:calc(208px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:flex-start;gap:9px}
 #ladderUI button{min-height:50px;padding:0 20px;border:1.5px solid #9df1dcb0;border-radius:25px;background:#102935e8;color:#fff;box-shadow:0 2px 14px #08191d50;font:600 16px system-ui;cursor:pointer;touch-action:manipulation}
 #ladderUI :is(#ladderClimb,#ladderPut){background:#9df1dc;color:#102935;border-color:transparent}
@@ -393,7 +412,7 @@ body.trees #houseStatus{bottom:auto;top:calc(72px + env(safe-area-inset-top))}
 #treeSizes.pairs{display:grid;grid-template-columns:1fr 1fr;gap:2px 16px}
 #treeSizes.pairs label{grid-template-columns:1fr auto;height:48px;gap:0;align-content:center}
 #treeSizes.pairs input{grid-column:1/3;grid-row:2;height:24px;margin:0}
-#treePanel #brushMore{height:44px;min-height:0;align-self:center;justify-content:center;border-radius:22px;background:#ffffff1c;font-size:15px}
+#treePanel #springCopy,#treePanel #brushMore{height:44px;min-height:0;align-self:center;justify-content:center;border-radius:22px;background:#ffffff1c;font-size:15px}
 #drillHold{position:absolute;z-index:11;left:24px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 92px);width:104px;height:104px;padding:0;border:0;border-radius:50%;display:grid;place-content:center;justify-items:center;gap:2px;background:#9df1dc;color:#102935;font:600 14px system-ui;box-shadow:0 2px 16px #08191d70;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #drillUndo{position:absolute;z-index:11;left:140px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 92px);width:58px;height:58px;padding:0;border:1px solid #ffffff3a;border-radius:50%;display:grid;place-items:center;background:#102935e8;color:#fff;box-shadow:0 2px 12px #08191d60}
 #drillUndo[hidden],body:not(.trees) #drillUndo{display:none!important}
@@ -406,7 +425,7 @@ body.delving #drillHold{left:auto;right:22px}body.delving #drillUndo{left:auto;r
 #level{position:fixed;z-index:11;left:var(--barLeft);top:calc(var(--barTop) + 110px);width:46px;height:46px;padding:0;border:0;border-radius:50%;background:none;filter:drop-shadow(0 2px 6px #0008)}
 #level[hidden]{display:none}
 #level svg{display:block;width:46px;height:46px}
-#depth{display:block;min-width:46px;margin-top:3px;color:#fff;font:600 13px system-ui;text-align:center;text-shadow:0 1px 3px #000c;white-space:nowrap}
+#depth{position:absolute;left:54px;top:12px;color:#fff;font:600 16px/22px system-ui;text-shadow:0 1px 3px #000c;white-space:nowrap}
 #depth:empty{display:none}
 #level.water .ground{fill:#0e5a5c}#level.water .air{fill:#c9f0f2}
 #bubbles{position:fixed;inset:0;z-index:2;overflow:hidden;pointer-events:none;contain:strict}
@@ -417,9 +436,9 @@ body.delving #drillHold{left:auto;right:22px}body.delving #drillUndo{left:auto;r
 #treePanel .both button{flex:1 1 auto;padding:0 8px;font-size:14px}
 #treePanel #brushSharp{height:44px;min-height:0;align-self:center;border-radius:22px;background:#ffffff1c}
 #treePanel #brushSharp[aria-pressed=true]{background:#9df1dc;color:#102935}
-#treePanel #drillModes{grid-column:1/-1;display:flex;gap:3px;padding:3px;border-radius:22px;background:#ffffff12}
-#treePanel #drillModes button{flex:1;min-height:38px;padding:0 6px;border-radius:19px}
-#treePanel #drillModes button[aria-checked=true]{background:#9df1dc;color:#102935}
+#treePanel :is(#drillModes,#snowModes){grid-column:1/-1;display:flex;gap:3px;padding:3px;border-radius:22px;background:#ffffff12}
+#treePanel :is(#drillModes,#snowModes) button{flex:1;min-height:38px;padding:0 6px;border-radius:19px}
+#treePanel :is(#drillModes,#snowModes) button[aria-checked=true]{background:#9df1dc;color:#102935}
 #soilKinds{display:flex;gap:2px;margin:0 -6px 4px}
 #treePanel #soilKinds button{flex:1;flex-direction:column;gap:3px;min-width:0;min-height:52px;padding:4px 0;border-radius:14px;font:500 12px system-ui}@media(max-width:400px){#treePanel #soilKinds button{font-size:11px}}
 #soilKinds i{width:22px;height:22px;box-sizing:border-box;border-radius:50%;border:1.5px solid #ffffff70}
@@ -545,20 +564,21 @@ body.fishing #torchButton{z-index:25}
  <div id="routeHint" role="status"></div>
 </dialog>
 <button id="miniOpen" type="button" hidden aria-label="Розгорнути карту села" aria-haspopup="dialog"><canvas id="driveMini" width="300" height="300" role="img" aria-label="Карта села. Північ угорі, стрілка показує напрямок погляду"></canvas></button>
-<button type="button" id="treesOpen" aria-pressed="false" aria-label="Дизайн" title="Дизайн"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg></button>
+<button type="button" id="treesOpen" aria-pressed="false" aria-label="Режим редагування" title="Режим редагування"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-5L16 4l4 4L9 19zM13 7l4 4"/></svg></button>
 <svg id="plotMarks" role="group" aria-label="Форма ділянки" hidden></svg><svg id="lineMarks" role="group" aria-label="Лінія тунелю" hidden></svg><p id="lineHint" role="status" hidden></p>
 <svg id="digRing" aria-hidden="true" hidden><path stroke="#04263f99" stroke-width="6"/><path stroke="#4fc3ff" stroke-width="3.500"/><text/></svg>
-<button type="button" id="eyesNow" aria-haspopup="menu" aria-label="Світи" hidden><span></span></button>
+<button type="button" id="sandClear">Спочатку</button><button type="button" id="eyesNow" aria-haspopup="menu" aria-label="Світи" hidden><span></span></button>
 <div id="eyesMenu" role="menu" aria-label="Світи" hidden></div>
 <div id="modeSwitch"><button type="button" id="modeNow" aria-haspopup="menu" aria-expanded="false" aria-controls="modeMenu"></button><div id="modeMenu" role="menu" aria-label="Як дивитися" hidden><button type="button" role="menuitemradio" aria-checked="false" data-mode="sky"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.500 10.500C10 5.500 6.500 3.500 2 3.500c.5 5 3 8.500 7 10L4 18.500l5.500-.5c5 1.500 9-1 10-6l2.500-2-3-.7c-1.500-1.800-4.500-1.300-6.500 1.200zM14.500 9C14.500 6 16 3.500 18.500 2c.8 2.500.8 4.500-.2 6.700M17.300 11.200h.1"/></svg><span>Політ</span></button><button type="button" role="menuitemradio" aria-checked="false" data-mode="foot"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="3.7" r="1.9"/><path d="M12.5 8.5l-1 6 3.5 3 1 5M11.5 14.5L10 18l-3 4.5M12.5 8.5L8.5 10 7 13.5M12.5 8.5l2.5 3.5 3.5 1"/></svg><span>Пішки</span></button><button type="button" role="menuitemradio" aria-checked="false" data-mode="car"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17v-5l2-2 2-5h10l2 5 2 2v5zM5 10h14M6 13.5h2m8 0h2M5 17v2m14-2v2"/></svg><span>Авто</span></button><button type="button" role="menuitemradio" aria-checked="false" data-mode="wagon"><svg viewBox="0 0 36 28" width="32" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 10h13l-2 7H4zM13 16l7-1m2-4 4-1 2-7 1 2 5 4-1 3-4-2-2 6h-7l-2-4 1-1zM20 15l-2 8m5-7 1 6m3-6 3 7m-11-12-3-2"/><circle cx="6" cy="20" r="3"/><circle cx="13" cy="20" r="2.5"/></svg><span>Віз</span></button><button type="button" role="menuitemradio" aria-checked="false" data-mode="boat"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 11h19c-1 4-3.500 6-6 6h-7c-2.500 0-5-2-6-6zM15.500 4L8 14M7.500 14.500L6 17M3 21c1.500-1.200 3-1.200 4.500 0s3 1.200 4.500 0 3-1.200 4.500 0 3 1.200 4.500 0"/></svg><span>Човен</span></button><button type="button" role="menuitemradio" aria-checked="false" data-mode="sled"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19h14.500c3 0 4.500-2 4.500-4.300 0-2-2.500-2.700-3.200-.7M3 11h14M6 11v8M14.500 11v8"/></svg><span>Санчата</span></button><button type="button" role="menuitem" id="walksOpen" aria-haspopup="menu"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M7 19h8a4 4 0 0 0 0-8H9a3 3 0 0 1 0-6h8"/></svg><span>Прогулянки</span></button></div><div id="walkMenu" role="menu" aria-label="Прогулянки" hidden></div></div>
 <button type="button" id="sitDown" hidden></button><button type="button" id="leap" aria-label="Стрибнути" title="Стрибнути" hidden><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l6-6 6 6M6 18.5l6-6 6 6"/></svg></button><div id="ladderUI" hidden><button type="button" id="ladderPut" hidden>Поставити драбину</button><button type="button" id="ladderClimb" hidden>Лізти</button><button type="button" id="ladderLeave" hidden>Залишити</button></div>
-<div id="treeBar" role="toolbar" aria-label="Дизайн" hidden><button type="button" id="treeTool" aria-haspopup="true" aria-expanded="false" aria-controls="treePanel"></button><button type="button" id="treeUndo" aria-label="Повернути, як було" title="Повернути, як було" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" id="treesClose">Готово</button></div>
+<button type="button" id="treesPlus" aria-label="Додати" title="Додати"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+<div id="treeBar" role="toolbar" aria-label="Дизайн" hidden><button type="button" id="treeTool" aria-haspopup="true" aria-expanded="false" aria-controls="treePanel"></button><button type="button" id="treeUndo" aria-label="Повернути, як було" title="Повернути, як було" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3"/></svg></button><button type="button" id="treePlus" aria-label="Додати" title="Додати" hidden><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button type="button" id="treesClose">Готово</button></div>
 <button type="button" id="drillHold" hidden><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L15 9M12 4c4 0 8 4 8 8M12 4l8 8"/></svg><span>Копати</span></button>
 <button type="button" id="drillUndo" aria-label="Повернути, як було" title="Повернути, як було" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3"/></svg></button>
 <section id="treePanel" aria-label="Дизайн" hidden>
 <button type="button" id="treeFold" aria-label="Згорнути панель"></button>
 <div id="treeMain">
-<div id="treeGroups" role="radiogroup" aria-label="Що додати"><button type="button" role="radio" data-group="trees">Дерева</button><button type="button" role="radio" data-group="garden">Сад</button><button type="button" role="radio" data-group="build">Предмети</button><button type="button" role="radio" data-group="land">Земля</button></div>
+<div id="treeGroups" role="radiogroup" aria-label="Розділ"><button type="button" role="radio" data-group="items">Предмети</button><button type="button" role="radio" data-group="tools">Інструменти</button><button type="button" role="radio" data-group="land">Земля</button></div>
 <div id="treeKinds" role="radiogroup" aria-label="Вид"></div>
 <div id="skinForms" role="radiogroup" aria-label="Як класти" hidden><button type="button" role="radio" data-form="oval">Овал</button><button type="button" role="radio" data-form="form">Своя форма</button></div>
 <div id="soilKinds" role="radiogroup" aria-label="Який ґрунт" hidden></div>
@@ -608,8 +628,13 @@ body.fishing #torchButton{z-index:25}
 <div id="moonGuide"><span id="moonPhase"></span><span id="moonPosition"></span><span id="moonTimes"></span></div>
 <aside id="nightGuide" hidden><span id="dipper"></span><br><span id="venus"></span></aside>
 <div role="group" aria-label="Погода" id="weather"><button data-weather="0"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Ясно</button><button data-weather="1"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18a4.5 4.5 0 0 1-.5-9 6.5 6.5 0 0 1 12.5 1 4 4 0 0 1 0 8Z"/></svg>Хмарно</button><button data-weather="2"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h14M6 10h15M2 14h14M7 18h13"/></svg>Туман</button><button data-weather="3"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 14a4 4 0 0 1 1-8 6 6 0 0 1 11 1 3.6 3.6 0 0 1 1 7H5m3 3-1 3m6-3-1 4m6-4-1 3"/></svg>Дощ</button><button data-weather="4"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M3.34 7l17.32 10M3.34 17 20.66 7M9 4l3 3 3-3M9 20l3-3 3 3M4 10l4-.4L7 6m10 12-1-3.6 4-.4M4 14l4 .4L7 18M17 6l-1 3.6 4 .4"/></svg>Сніг</button></div>
+<label for="power" id="powerRow" hidden><span id="powerName"></span><output id="powerValue" for="power"></output></label>
+<input id="power" aria-label="Сила" type="range" min="0" max="100" step="1" value="40" hidden>
+<p id="stormNote" hidden></p>
+<label for="heat"><span>Температура</span><output id="heatValue" for="heat"></output></label>
+<input id="heat" aria-label="Температура" type="range" min="-25" max="38" step="1" value="22">
 </section>
-<button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
+<button type="button" id="sandTime" aria-label="Швидкість часу ×1">×1</button><button id="clockBtn" aria-label="Час" aria-expanded="false" aria-controls="period"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 6.5V12l4 2"/></svg></button>
 <button type="button" id="mapCompass" aria-label="Мала карта" aria-pressed="false" aria-controls="miniOpen">
 <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#10252f" stroke="#b6cece"/>
 <path d="M1 16h3m24 0h3M16 1v3m0 24v3" stroke="#b6cece" stroke-width="1.5"/>

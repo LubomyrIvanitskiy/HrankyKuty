@@ -18,12 +18,12 @@ for(const f of files){
  if(f.endsWith('/visitor-log.js'))data='// This preview does not report to the shared error journal.\n'
  else if(/\.(js|mjs|html)$/.test(f)&&!vendor.test(f))data=data.toString()
   // Own drafts: the preview shares its origin with the live map and must not touch its storage.
-  .replace(/\/\*site\*\/''/g,()=>{keys++;return "'dev2.'"})
+  .replace(/\/\*site\*\/''/g,()=>{keys++;return "((globalThis.sand||'')+'dev2.')"})
  if(f==='docs/map/index.html'){
   const edit=(a,b)=>{if(data.split(a).length!==2)throw Error('Not found: '+a);data=data.replace(a,b)}
   edit('<title>3D-карта','<meta name="robots" content="noindex,nofollow"><title>DEV2 · 3D-карта')
   edit('<script async src="/visits.js"></script>\n','')
-  edit(/>‹ <svg.*?<\/svg><\/a>/.exec(data)[0],'>‹ DEV2</a>')
+  edit(/>‹ <svg.*?<\/svg><\/a>/.exec(data)[0],'>‹ <small>D2</small></a>')
   edit(/<script type="module" src="publication\.js[^>]*><\/script>/.exec(data)[0],'')
  }
  const to=join(out,f.slice(5))

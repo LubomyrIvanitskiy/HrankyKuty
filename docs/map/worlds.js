@@ -28,7 +28,7 @@ export async function secrets(name,key){
  }
 }
 // Someone else wrote what comes from the cloud. Only known fields with plain numbers and short words pass.
-const fields=new Set(['id','type','parent','species','at','height','width','turn','depth','level','drawn','corner','size','cells','skin','bores','gaps','life','outline','soft'])
+const fields=new Set(['id','type','parent','species','at','height','width','turn','depth','flow','summer','level','drawn','corner','size','cells','skin','bores','gaps','life','outline','soft'])
 const inner=new Set(['from','to','v','till','src'])
 function plain(v,long){
  if(v===null||typeof v==='boolean')return true

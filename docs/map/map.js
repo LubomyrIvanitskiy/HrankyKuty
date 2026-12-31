@@ -183,10 +183,13 @@ return {sites,init,number,matches,key,jump,hint,route:route(),fields,nameOf,show
 
 // Every house, tree, stream, road, bridge and landmark with its years: history/world.json.
 let World=null
+// An empty slope to play with land and water: the same engine and tools without the village.
+const sand=!!globalThis.sand
 // The address names the world that is seen ("world"), so that a copied link opens the same one. A world
 // that lives only in this browser has no address. Every change of the address below passes here.
 let worldLink=new URLSearchParams(window.location.search).get('world')||''
 function withWorld(url){
+ if(sand)url.searchParams.set('poligon','')
  if(worldLink)url.searchParams.set('world',worldLink);else if(url.searchParams.has('world'))url.searchParams.delete('world')
  return url
 }
@@ -197,7 +200,8 @@ function sharedWorld(url){
  return url
 }
 const setAddress=window.history.replaceState.bind(window.history)
-window.history.replaceState=(state,title,url)=>setAddress(state,title,url==null?url:withWorld(new URL(url,window.location.href)))
+let shownAddress=''
+window.history.replaceState=(state,title,url)=>{setAddress(state,title,url==null?url:withWorld(new URL(url,window.location.href)));shownAddress=window.location.href}
 // The church is another page. It takes the world along and brings it back.
 const churchPage=()=>withWorld(new URL('church.html?v=26',window.location.href)).href
 function linkWorld(mark){
@@ -205,9 +209,9 @@ function linkWorld(mark){
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
 let caves=null,caveCut=0,cavesKey='',below=false
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let drops=null,readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,storm=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
-const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','hay','soil','pond','plot'])
+const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','spring','hay','soil','pond','plot'])
 // The surveyed sheet that shows this year. World knows its window.
 Huts.sheet=y=>World.at(y,'survey')[0]
 Huts.satellite=y=>!!Huts.sheet(y)?.satellite
@@ -701,6 +705,14 @@ uniform vec3 offset,side,up,front,district;uniform float geoStage;
 uniform float eyeShift;uniform vec2 lens;uniform float pixels,treeReach;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
+#ifdef SNOW
+// The snow on the land, a knot for each metre: how high it is over the even one in two bytes, the light, and how white it makes the place.
+uniform sampler2D snowMap;uniform vec4 snowBox;uniform float snowBase;varying vec3 snowy;
+vec3 snowRead(vec2 at){
+ vec4 t=floor(texture2D(snowMap,(at+.5)*snowBox.z)*255.+.5);
+ return vec3(max(0.,snowBase+(t.r*256.+t.g-32768.)*.001),t.b*.00549,t.a*.00196);
+}
+#endif
 void main(){
  color=c;finishUV=vec3(-1.,0.,0.);
  if(objects>1.5&&objects<2.5&&c.a>=8000.){
@@ -718,6 +730,19 @@ void main(){
   color.rg=c.rg;color.b=floor(-1000.*c.a-459.5);color.a=-.48;
  }
  ray=p+offset;
+#ifdef SNOW
+ snowy=vec3(0.);
+ if(objects<.5&&sky<.5&&snowBox.w>.5){
+  vec2 q=ray.xz+district.xy-snowBox.xy;
+  snowy=vec3(snowBase,c.a,min(.5,snowBase));
+  if(min(q.x,q.y)>-.01&&max(q.x,q.y)<1./snowBox.z-1.){
+   vec2 i=floor(q+.004),f=max(q-i,0.);
+   vec3 b=snowRead(i+vec2(1.,0.)),d=snowRead(i+vec2(0.,1.));
+   snowy=f.x+f.y<=1.?snowRead(i)*(1.-f.x-f.y)+b*f.x+d*f.y:snowRead(i+1.)*(f.x+f.y-1.)+b*(1.-f.y)+d*(1.-f.x);
+  }
+  ray.y+=snowy.x;
+ }
+#endif
  if(c.a< -10.){
   float r=-10.-c.a;
   ray+=r*((2.*c.r-1.)*side+(2.*c.g-1.)*up);
@@ -775,7 +800,34 @@ precision highp float;
 varying vec4 color;varying vec3 ray;varying float hollow;varying vec3 finishUV;
 uniform float sky,objects,clockTime,nostalgia,hasSky;
 // How much of the daylight reaches this place under the ground.
-uniform float underLight;uniform vec4 dive;float cave=1.;
+uniform float underLight;uniform vec4 liveBox;
+// The frost on the waters of the village. iced: ice on still water, on rivers, the even snow on it. iceBox: where the drawn snow
+// tells about itself. iceHoles: x, z, radius, ice in it.
+uniform vec4 iced,iceBox,iceHoles[6];
+// Soft lines on running water, like threads of foam.
+float knots(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float knotsAt(vec2 p){vec2 i=mod(floor(p),512.),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(knots(i),knots(i+vec2(1.,0.)),f.x),mix(knots(i+vec2(0.,1.)),knots(i+1.),f.x),f.y);}
+// Cracks between plates of ice: 1 on the line, w is its width.
+float rift(vec2 p,float w){
+ vec2 i=floor(p),f=p-i;float m=9.,n=9.;
+ for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){
+  vec2 c=vec2(float(x),float(y)),q=mod(i+c,512.);
+  c+=vec2(knots(q),knots(q+vec2(37.,91.)))-f;float d=dot(c,c);
+  if(d<m){n=m;m=d;}else n=min(n,d);
+ }
+ return 1.-smoothstep(w,w*3.5,sqrt(n)-sqrt(m));
+}
+float threads(vec2 p){
+ vec2 i=floor(mod(p,512.)),f=fract(p);f=f*f*(3.-2.*f);
+ float n=mix(mix(knots(i),knots(i+vec2(1.,0.)),f.x),mix(knots(i+vec2(0.,1.)),knots(i+1.),f.x),f.y);
+ n=1.-abs(2.*n-1.);return n*n*n;
+}
+uniform vec4 dive,goneOne,goneTwo,dryBed[12];uniform float dryBeds;
+float dryAt(vec2 p){float dry=0.;for(int i=0;i<12;i++){if(float(i)>=dryBeds)break;vec4 b=dryBed[i];if(all(greaterThan(p,b.xy))&&all(lessThan(p,b.zw)))dry=1.;}return dry;}
+float cave=1.;
+#ifdef SNOW
+varying vec3 snowy;
+#endif
 uniform vec3 laneCenter;uniform float flowReady;uniform float geoStage,pastPass;uniform vec2 groundUV;uniform sampler2D grain,landMap,parcelMap,shadeMap,ecoMap;uniform float shaded;uniform vec3 lightDir;uniform float showBounds;uniform vec3 district,solarDir;
 float snowRetention=1.;
 uniform sampler2D photo0,photo1,photo2;
@@ -865,6 +917,24 @@ vec3 paint(vec3 base,vec4 img,vec2 uv){
  float opacity=smoothstep(0.,.12,min(margin.x,margin.y));
  vec3 lit=pow(clamp(img.rgb/max(.01,img.a),0.,1.),vec3(.82))*(.63+.60*color.a);
  return mix(base,lit,opacity*img.a);
+}
+// Ice: clear and dark while it is thin, then milky, with white cracks in it. lies: the snow on it.
+vec3 frozen(vec2 p,vec3 look,float ice,float lies,out float cover){
+ float far=1.-smoothstep(8.,75.,length(ray));
+ vec4 a=texture2D(grain,p/61.),b=texture2D(grain,p.yx/17.),d=texture2D(grain,p/2.9);
+ // Slow clouds of white in it and long cracks: nothing small, or it looks like waves.
+ float cloud=smoothstep(.25,.75,.6*(1.-abs(2.*fract(.5*knotsAt(p/7.)+.25*knotsAt(p/2.9))-1.))+.5*knotsAt(p/11.+5.));
+ float milk=smoothstep(.0,.35,ice)*(.42+.4*cloud)+.05*cloud;
+ vec2 bend=vec2(knotsAt(p/3.),knotsAt(p/3.+31.))-.5;
+ float crack=(rift(p/6.1+.3*bend,.0015+.00022*length(ray))*smoothstep(.35,.6,knotsAt(p/9.+3.))+.4*rift(p/2.3+.3*bend+7.,.003+.0005*length(ray))*smoothstep(.5,.75,knotsAt(p/6.+11.)))*far;
+ vec3 up_=reflect(look,vec3(0.,1.,0.));
+ vec3 body=mix(vec3(.085,.19,.205),vec3(.60,.72,.775),milk);
+ body+=crack*smoothstep(.015,.09,ice)*vec3(.3,.31,.3);
+ body=mix(body,skyRadiance(up_),.12+.55*pow(1.-clamp(up_.y,0.,1.),4.));
+ float glint=pow(max(0.,dot(up_,normalize(lightDir))),90.)*.5;
+ cover=smoothstep(.015,.13,lies+.06*(b.r-.5)+.03*(d.b-.5));
+ vec3 fresh=mix(vec3(.47,.575,.735),vec3(.965,.975,.98),clamp(.66+.22*(a.g-.5)+.12*(b.a-.5),0.,1.));
+ return mix(body+glint*(1.-cover),fresh,cover);
 }
 void renderVillage(){
  if(objects>.5){
@@ -1092,18 +1162,90 @@ if(finishKind<-.9){
    gl_FragColor=vec4(tint*(1.+closeMetal*(.14*panel+.12*grainVal-.43*seam)),1.);return;
   }
   if(objects>1.5&&color.a>2.5){
+   // Living water: a small map of it lies in the place of the parcels. rg: speed, b: root of the depth, a: foam.
+   vec2 livePlace=(ray.xz+district.xy-liveBox.xy)*liveBox.z;
+   vec2 liveRim=min(livePlace,1.-livePlace);
+   float living=color.r>.95&&liveBox.w>.5?clamp(min(liveRim.x,liveRim.y)*20.,0.,1.):0.;
+   vec4 stream=vec4(.5,.5,0.,0.);
+   float runs=0.,rippleB=0.,lines=0.;vec2 rippleA=vec2(0.);
+   // A river of the village carries its speed in its points: red is .5, green and blue are the speed along x and z.
+   float river=step(.48,color.r)*step(color.r,.52);
+   if(living>0.||river>.5){
+    vec2 go=(color.gb-.5)*8.;
+    if(living>0.){
+    // Four reads that make one smooth surface of the squares.
+    vec2 st=livePlace*liveBox.w-.5,at=floor(st),t=st-at;
+    vec2 w0=(1.-t)*(1.-t)*(1.-t)/6.,w1=(4.-6.*t*t+3.*t*t*t)/6.,w3=t*t*t/6.,w2=1.-w0-w1-w3;
+    vec2 g0=w0+w1,g1=w2+w3,h0=(at-.5+w1/g0)/liveBox.w,h1=(at+1.5+w3/g1)/liveBox.w;
+    stream=g0.y*(g0.x*texture2D(parcelMap,h0)+g1.x*texture2D(parcelMap,vec2(h1.x,h0.y)))+g1.y*(g0.x*texture2D(parcelMap,vec2(h0.x,h1.y))+g1.x*texture2D(parcelMap,h1));
+    go=(stream.rg-.50196)*12.;}
+    runs=length(go);
+    // The ripples go with the water: two of them in turn, each fades before it is stretched too far.
+    vec2 q=ray.xz+district.xy;
+    float c1=fract(clockTime*.55),c2=fract(clockTime*.55+.5),m=abs(2.*c1-1.);
+    vec2 q1=q-go*(c1-.5)*1.3,q2=q-go*(c2-.5)*1.3+vec2(3.7,1.9);
+    vec4 r1=texture2D(grain,q1/19.),r2=texture2D(grain,q2/19.),s1=texture2D(grain,q1/6.),s2=texture2D(grain,q2/6.);
+    rippleA=mix(r1.ab,r2.ab,m)-.5+.6*(mix(s1.ga,s2.ga,m)-.5);
+    rippleB=mix(s1.r*.6+r1.g*.4,s2.r*.6+r2.g*.4,m);
+    lines=mix(threads(q1/1.7)*.65+threads(q1/.62+7.)*.35,threads(q2/1.7)*.65+threads(q2/.62+7.)*.35,m)*(1.-smoothstep(60.,190.,length(ray)));
+   }
+   // In a flood the pond that lies under the risen water is not seen.
+   if(dive.w>1.5&&color.r<.95&&ray.y<dive.x-.02&&length(ray)<200.)discard;
    vec2 p=ray.xz+district.xy;
+   // Nor the stream below a dam.
+   if(color.b>.35&&color.r<.95&&abs(color.r-.5)>.02&&dryAt(p)>.5)discard;
+   // Nor the still water of a lake that has run out.
+   if(color.r<.95&&(all(greaterThan(p,goneOne.xy))&&all(lessThan(p,goneOne.zw))||all(greaterThan(p,goneTwo.xy))&&all(lessThan(p,goneTwo.zw))))discard;
    vec2 wave=texture2D(grain,p/vec2(18.,9.)+clockTime*vec2(.004,.012)).ab-.5;
    wave+=.44*(texture2D(grain,p.yx/vec2(9.,24.)-clockTime*.006).ab-.5);
+   wave=mix(wave,wave*.35+rippleA*(.6+min(3.2,runs*2.2)),max(living,river));
    vec3 normal=normalize(vec3(wave.x*.105,1.,wave.y*.145));
    vec3 look=normalize(ray),ref=reflect(look,normal);
    float f=pow(1.-clamp(dot(-look,normal),0.,1.),3.);
    vec2 uv=(p+ref.xz*clamp(5./max(.15,ref.y),2.,28.)+wave*.9)/3072.+vec2(.5,.4150390625);
    float trees=clamp(texture2D(ecoMap,uv).g*4.05,0.,1.);
    vec3 reflection=mix(skyRadiance(ref),vec3(.12,.23,.12),trees*(1.-smoothstep(.17,.65,ref.y)));
-   vec3 water=mix(vec3(.09,.243,.214),reflection,.14+f*.62);
+   vec3 water=mix(mix(vec3(.09,.243,.214),vec3(.37,.325,.235),clamp(color.r-1.,0.,1.)*(1.-living)),reflection,.14+f*.62);
    float shine=pow(max(0.,dot(ref,normalize(lightDir))),160.);
-   gl_FragColor=vec4(water+shine*vec3(.73,.69,.58),1.);return;
+   if(color.r>.95&&color.g>.01){
+    vec4 run=texture2D(grain,p/vec2(5.,5.)+clockTime*vec2(.11,.07)),rush=texture2D(grain,p.yx/vec2(2.3,3.1)-clockTime*vec2(.13,.19));
+    water=mix(water,mix(water,vec3(.86,.88,.86),.62),max(0.,color.g)*smoothstep(.36,.66,.5*run.r+.5*rush.g+.10*color.g));
+   }
+   if(river>.5)water+=vec3(.2,.24,.24)*lines*smoothstep(.04,1.4,runs);
+   // On the empty slope a thin layer lets the ground through: b is half a metre more than the depth.
+   float full=1.;
+   if(color.r>.95&&color.b>.05){float deep=color.b-.5;if(deep<-.01)discard;full=mix(.5,.95,smoothstep(0.,.25,deep))*smoothstep(-.01,.015,deep);}
+   if(living>0.){
+    float e=stream.b-.3,deep=.15*e/max(.02,(e>0.?.7-e:.3+e)),edge=deep+(rippleB-.5)*.008;
+    float seen=smoothstep(0.,.022,edge)*mix(.5,.95,smoothstep(.0,.4,deep));
+    float white=clamp(stream.a*1.5-.9+rippleB*.5+lines*1.1,0.,1.)*smoothstep(.02,.2,stream.a);
+    water=mix(water,mix(water,vec3(.88,.92,.92),.85),white*living);
+    // Fine streaks show the way even where it is calm.
+    water+=living*vec3(.2,.24,.24)*lines*smoothstep(.04,1.4,runs);
+    // Below nothing, g says how far from the last running water this place is.
+    full=mix(full,max(seen,white*.8*smoothstep(0.,.022,edge)),living)*(1.+min(0.,color.g));
+    if(full<.01)discard;
+    if(color.b<-.0005){
+     // Ice: clear and dark while it is thin, then milky, with white cracks and bubbles in it. Snow lies on it.
+     float ice=-color.b,cover;
+     vec3 body=frozen(p,look,ice,color.r-1.01,cover);
+     float hard=smoothstep(.0,.012,ice);
+     water=mix(water,body,hard);shine*=1.-hard;
+     full=mix(full,smoothstep(0.,.01,edge)*mix(.86,1.,max(cover,smoothstep(0.,.1,ice))),hard);
+     if(full<.01)discard;
+    }
+   }
+   if(color.r<.95&&iced.x>.0005){
+    // Where a river is fast its ice stays thin, and here and there it is open.
+    float ice=river>.5?max(0.,iced.y-.07*runs*knotsAt(p/3.7+9.)):iced.x,cover;
+    for(int i=0;i<6;i++){vec4 o=iceHoles[i];if(o.z>0.)ice=mix(min(ice,o.w),ice,smoothstep(o.z-.12,o.z,length(p-o.xy)+.3*(knotsAt(p*2.3)-.5)));}
+    vec2 own=p-iceBox.xy;
+    float even=iceBox.z>0.&&min(own.x,own.y)>0.&&max(own.x,own.y)<iceBox.z&&length(ray)<45.?0.:iced.z;
+    vec3 body=frozen(p,look,ice,even,cover);
+    float hard=smoothstep(.0,.012,ice);
+    water=mix(water,body,hard);shine*=1.-hard;
+   }
+   gl_FragColor=vec4(water+shine*vec3(.73,.69,.58),full);return;
   }
   vec3 shade=color.rgb;
 #ifdef DETAIL_MAPS
@@ -1165,13 +1307,15 @@ if(finishKind<-.9){
      vec3 cobble=mix(vec3(.45,.44,.42),vec3(.68,.65,.59),surfaceHash(best+7.))*(1.12-.5*a*a)*(1.+.4*grit.g);
      stones=mix(stones,mix(vec3(.2,.185,.15),cobble,smoothstep(.02,.16,b-a)),close);
     }
-    float paved=max(0.,-color.g),sandy=max(0.,color.g);
+    // Far over the sand is snow.
+    float icy=smoothstep(1.4,2.,color.g),paved=max(0.,-color.g),sandy=clamp(color.g,0.,1.)*(1.-icy);
     vec3 tar=vec3(.40,.40,.395)*(1.+.16*broad.g+.2*fine.r+.5*close*grit.g);
 #ifdef DETAIL_MAPS
     if(paved>.01)tar=mix(tar,texture2D(pavedPhoto,p*.25).rgb*microLight(texture2D(pavedNormal,p*.25).rgb,.42)*(1.+.2*broad.g),.85);
 #endif
     shade=earth*max(0.,1.-color.r-sandy-paved-color.b-hollow)+clay*color.r+sand*sandy+stones*color.b+lawn*hollow+tar*paved;
     if(below){
+     if(icy>0.)shade=mix(shade,mix(vec3(.60,.84,1.12),vec3(.98,.99,1.),smoothstep(.2,.95,finishUV.y))*(1.+.05*broad.g+.07*fine.r+.07*close*grit.g),icy);
      cave=finishUV.y;gl_FragColor=vec4(shade,1.);return;}
     gl_FragColor=vec4(shade*finishUV.y,1.);return;
    }
@@ -1260,6 +1404,7 @@ if(finishKind<-.9){
   vec2 pt=ray.xz+district.xy;
   vec4 historic=texture2D(shadeMap,(pt+vec2(1280.,1280.))/vec2(2560.,3276.8));
   vec3 m=historic.rgb;
+  if(m.r>.6&&dryAt(pt)>.5)m.r=.6;
   float n=texture2D(grain,pt*.07).r;
   vec3 soil=texture2D(grain,pt*.0047).rgb;
   float f=.24+.34*texture2D(grain,pt*.00037).g+.16*soil.b;
@@ -1530,7 +1675,7 @@ if(finishKind<-.9){
  gl_FragColor=vec4(sky>.5?col:drapeScan(col),1.);
  }
 // x = season (-1 disables the effect), y = weather, z = daylight, w = golden hour.
-uniform vec4 atmosphere,lunar,moonInfo;
+uniform vec4 atmosphere,lunar,moonInfo;uniform float gale;
 uniform vec3 front;
 uniform vec2 lens;
 // The sky ray is on the unit focal plane. Rotate its screen-space offset
@@ -1549,7 +1694,7 @@ float sunGap(vec2 uv,float depth){
  vec2 rg=texture2D(shadeMap,uv*vec2(.5,1.)).rg;
  return (depth-dot(rg,vec2(1.,1./255.)))*512.;
 }
-// Compare packed depth at texel centres, then interpolate visibility, not depth.
+// Compare icy depth at texel centres, then interpolate visibility, not depth.
 vec3 shadowWeights(float f,float softness){
  float r=.5;
  vec2 outer=max(vec2(0.),r+vec2(-f,f));
@@ -1841,6 +1986,19 @@ void paint(){
  }
  if(sky<.5)cave=underLight;
  renderVillage();
+#ifdef SNOW
+ if(objects<.5&&sky<.5&&snowy.z>.0005){
+  vec2 w=ray.xz+district.xy;
+  float far=length(ray),near=1.-smoothstep(10.,70.,far);
+  float broad=texture2D(grain,w/23.).g-.5,fine=texture2D(grain,w/3.1).r-.5,grit=texture2D(grain,w/.47).b-.5;
+  // Small waves that the wind leaves across its way.
+  float waves=texture2D(grain,vec2(dot(w,vec2(.86,-.5))/2.6,dot(w,vec2(.5,.86))/11.)).g-.5;
+  float lit=clamp((snowy.y-.4)/.66+.10*broad+near*(.16*waves+.07*grit),0.,1.);
+  vec3 snow=mix(vec3(.47,.575,.735),vec3(.965,.975,.98),lit);
+  snow=mix(snow,vec3(.793,.83,.85),1.-exp(-far*.0004));
+  gl_FragColor.rgb=mix(gl_FragColor.rgb,snow,smoothstep(.0,.07,snowy.z+.05*fine+.03*grit));
+ }
+#endif
  if(vehiclePos.w>.5&&sky<.5){
   vec3 p=ray-vehiclePos.xyz;
   vec2 road=vec2(dot(p.xz,vec2(vehicleDir.z,-vehicleDir.x)),dot(p.xz,vehicleDir.xz));
@@ -1867,6 +2025,7 @@ void paint(){
  vec3 horizon=mix(vec3(.105,.155,.262),vec3(.815,.884,.91),day);
  horizon=mix(horizon,vec3(1.,.555,.298),glow);
  horizon=mix(horizon,vec3(.68,.745,.79)*(.23+.77*day),overcast*.86);
+ horizon*=1.-.24*max(0.,gale)*(weather==3.?1.:.4);
  float dark=cloudNight();
  vec3 c=gl_FragColor.rgb;
  if(sky>.5){
@@ -1882,7 +2041,7 @@ void paint(){
    float cloud=texture2D(grain,uv).g*.67+texture2D(grain,uv*2.7).r*.33;
    // Atmospheric haze erases contrast before the cloud layer meets the land.
    cloud=mix(.5,cloud,smoothstep(.025,.195,d.y));
-   c=mix(c,horizon*(.64+.44*cloud),weather==2.?1.:.92);
+   c=mix(c,horizon*(.64+.44*cloud)*(weather==3.?1.-.38*max(0.,gale):1.),weather==2.?1.:.92);
   }
   c=mix(horizon,c,smoothstep(-.01,.145,d.y));
   // Project a sphere into the sky. The illuminated limb faces the Sun, including
@@ -1934,7 +2093,9 @@ void paint(){
    if(season==0.)c+=green*vec3(.07,.114,.025);
    if(season==2.)c=mix(c,vec3(1.55,.79,.26)*value,green*(tree?.97:.64));
   }
-  if(season==3.||weather==3.){
+  // Snow that lies in another season is seen on the roofs too.
+  bool white=season==3.||objects==2.&&color.a>1.9&&color.a<2.1&&iced.z>.05;
+  if(white||weather==3.){
    float top=ground?1.:0.;
    bool roof=objects==2.&&((color.a>1.9&&color.a<2.1)||color.a>3.5);
    vec3 snowNormal=vec3(0.,1.,0.);
@@ -1950,7 +2111,7 @@ void paint(){
    top=smoothstep(.26,.76,snowNormal.y);
 #endif
    float noise=texture2D(grain,(ray.xz+district.xy)*.021).g;
-   if(season==3.){
+   if(white){
     vec2 world=ray.xz+district.xy;
     float fleck=texture2D(grain,world*.15).r;
     float drift=.67*noise+.33*fleck;
@@ -1988,6 +2149,7 @@ void paint(){
    c=mix(c,vec3(1.,.68,.31),lit*(1.-day)*.94);
   }
   float density=weather==2.?.0065:weather==3.?.0019:weather==4.?.0027:.00024*overcast;
+  density*=gale<0.?1.+.6*gale:1.+gale*(weather==3.?1.1:2.6);
   density+=warm*.0013;
   float fog=1.-exp(-dist*density);
   c=mix(c,horizon*(1.-.84*dark),min(.94,fog));
@@ -2057,8 +2219,11 @@ void main(){
 const channels=['photo0','photo1','photo2','grain','landMap','parcelMap','shadeMap','ecoMap']
 const rich=engine.getCaps().maxTexturesImageUnits>=16
 if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucco','stuccoNormal','skyLight','foliage')
-const uniforms=['underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
-const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS':''))
+// Real snow. It is read where the corners of the land are placed.
+const snowUnit=channels.length,snowy=!!globalThis.VillageSnow&&g.getParameter(g.MAX_VERTEX_TEXTURE_IMAGE_UNITS)>0&&g.getParameter(g.MAX_COMBINED_TEXTURE_IMAGE_UNITS)>snowUnit
+if(snowy)channels.push('snowMap')
+const uniforms=[...snowy?['snowBox','snowBase']:[],'liveBox','iced','iceBox','iceHoles','gale','dryBed','dryBeds','goneOne','goneTwo','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
+const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS\n':'')+(snowy?'#define SNOW\n':''))
 const heightsReady=Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
 ])
@@ -2092,7 +2257,7 @@ async function decode(name,w,h){
 }
 const [base,districtHeights,valley]=await heightsReady
 function interp(a,w,i,u,v){return (1-v)*(a[i]*(1-u)+a[i+1]*u)+v*(a[i+w]*(1-u)+a[i+1+w]*u)}
-let drains=null,ecology=null,riverBed=null,grassBits=null
+let drains=sand?new Uint8Array(3072**2):null,ecology=null,riverBed=null,grassBits=null
 const ecologyTexture=g.createTexture()
 g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,ecologyTexture)
 g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))
@@ -2135,7 +2300,7 @@ async function greenLayer(){
  clearGroves();clearMesh();atlas=null;prev=''
 }
 function cutDepth(u,v){
- if(!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
+ if(sand||!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
  const x=floor(u),y=floor(v)
  const depth=interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218
  // The hen run follows road 12 past the gates. Keep both banks and
@@ -2219,9 +2384,13 @@ function schoolGrade(x,z){
  const shoulder=.085*smooth((s+12)/6)*smooth(-s/6)
  return (lift+shoulder)*smooth((66-abs(side))/49)
 }
+let snow=null
 // The relief with what people dug and heaped in the shown year.
-function height(x,z,uncut=false){
+function height(x,z,uncut=false,bare=false){
  let h=survey(x,z,uncut)
+ // The snow lies over all this, see snow.js.
+ // In the village it is told apart, see snowRise: houses and roads are built on the land, not on the snow.
+ if(sand&&snow&&!bare)h+=snow.at(x-hx,z-hz)
  if(soils.length){
   const a=x-.164*mx,b=z-.972*mz
   for(const s of soils)h+=VillageSoil.lift(s,a,b)
@@ -2232,7 +2401,15 @@ function height(x,z,uncut=false){
  }
  return h
 }
+// No meadow is a board: long shallow hollows go down the slope and small bumps lie on it, so water gathers in streams.
+const bump=(x,z)=>{
+ const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,p=u*u*u*(u*(u*6-15)+10),q=v*v*v*(v*(v*6-15)+10)
+ const n=(a,b)=>{let h=Math.imul(a,374761393)+Math.imul(b,668265263);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296-.5}
+ return (n(i,j)*(1-p)+n(i+1,j)*p)*(1-q)+(n(i,j+1)*(1-p)+n(i+1,j+1)*p)*q
+}
+const slope=(x,z)=>{const t=z-hz,a=x-hx+7*bump(t/31,9);return 275-.06*300*Math.tanh(t/300)+.62*bump(a/11,t/47)+.24*bump(a/4.3+40,t/9)+.07*bump(a/1.9,t/2.3+80)}
 function survey(x,z,uncut=false){
+ if(sand)return slope(x,z)
  const dx=x-.164*mx,dz=z-.972*mz
  if(!valley||abs(dx)>=2048||dz<=-1776||dz>=3600)return regional(x,z)
  const u=(dx+2048)/4,v=(dz+1776)/4,i=floor(u),j=floor(v)
@@ -2273,6 +2450,7 @@ function survey(x,z,uncut=false){
  return w>=380?h:regional(x,z)+(h-regional(x,z))*smooth(w/380)
 }
 function regional(x,z){
+ if(sand)return slope(x,z)
  const u=clamp(7200+x*3600/mx,0,14393.99),v=clamp(5400-z*3600/mz,0,10793.99)
  const a=floor(u/900),b=floor(v/900),m=grid.get(a+16*b)
  if(m){
@@ -2403,7 +2581,7 @@ function tile(x,z,D,relief=false){
  const S=N*D
  const v=[],M=N+3,H=new Float64Array(M*M)
  const dug=D>8?[]:soils.filter(o=>{const [a,b,c,d]=VillageSoil.box(o);return x-hx<c+6&&x-hx+S>a-6&&z-hz<d+6&&z-hz+S>b-6})
- for(let j=-1;j<=N+1;j++)for(let i=-1;i<=N+1;i++)H[(j+1)*M+i+1]=height(x+i*D,z+j*D)
+ for(let j=-1;j<=N+1;j++)for(let i=-1;i<=N+1;i++)H[(j+1)*M+i+1]=height(x+i*D,z+j*D,false,true)
  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
  let k=(j+1)*M+i+1,h=H[k],a=(H[k-1]-H[k+1])/(2*D),b=(H[k-M]-H[k+M])/(2*D),s=hypot(a,b),u=i*D,w=j*D,q=hash((x+u)*2,(z+w)*2)
  let light=.47+.65*max(0,(-.78*a+.56+.26*b)/Math.sqrt(1+s*s))+.019*q
@@ -2436,6 +2614,37 @@ function rings(X,Z,step,visit){
  }
 }
 let generation=0
+// The net of the ground: metres between its points, the finer the lower the eye.
+let groundNet=0,descending=false,groundIdle=''
+function groundStep(clearance){
+ let step=quality<.8&&clearance>60?16:8
+ while(step<32&&clearance>step*150)step*=2
+ if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
+ if(drains&&clearance<65&&abs(X-hx)<1490&&abs(Z-hz-280)<1490)step=clearance<23&&(quality>=.8||walk)?1:2
+ // On the empty slope the land is drawn as fine as the water is counted, or a ditch looks like a row of pits.
+ if(sand&&step>1&&clearance<450)return clearance<230?1:2
+ if(!sand&&drops&&step>1&&clearance<130&&hypot(X-hx-DX-160,Z-hz-DZ-160)<260)return clearance<60?1:2
+ // A pit of a few metres needs a finer net than the open land.
+ if(step>2&&drains&&clearance<170&&soils.some(s=>abs(s.corner[0]+s.size[0]/2-X+hx)<s.size[0]/2+260&&abs(s.corner[1]+s.size[1]/2-Z+hz)<s.size[1]/2+260)||step>2&&clearance<170&&plots.some(({box:b})=>X-hx>b[0]-260&&X-hx<b[2]+260&&Z-hz>b[1]-260&&Z-hz<b[3]+260))step=2
+ return step
+}
+// Makes missing pieces of ground for at most ms: what is in view first, then around, then what a fall will need.
+// Returns true when nothing is missing.
+function groundAhead(ms,inView,now=groundNet){
+ const start=performance.now(),steps=[now]
+ for(const c of [64,22]){const k=groundStep(c);if(k<steps.at(-1))steps.push(k)}
+ let done=true
+ const make=(step,test)=>rings(X,Z,step,(x,z,d,size)=>{
+  if(!test(x,z,size))return
+  const k=landKeyAt(x,z,size,d)+d+','+x+','+z,t=tiles.get(k)
+  if(t){t.used=generation;return}
+  if(performance.now()-start>ms){done=false;return}
+  const q=tile(x,z,d);q.used=generation;tiles.set(k,q)
+ })
+ if(inView)for(const k of steps)make(k,inView)
+ for(const k of steps)make(k,(x,z,size)=>hypot(x+size/2-X,z+size/2-Z)-size*.708<9000)
+ return done
+}
 let X=0,Z=0,Y=2200
 const villageStart=[49.46865,24.1603,.745]
 let vx=0,vy=0,vz=0
@@ -2621,12 +2830,12 @@ let recovering=false
 function protectFlight(){
  if(!ui('protect').checked){
   if(abs(X)>1.95*mx||abs(Z)>1.45*mz)crash('Межа карти')
-  else if(Y<=surface(X,Z)+.12)crash('Зіткнення')
+  else if(Y<=surfaceTop(X,Z)+.12)crash('Зіткнення')
   return
  }
  if(abs(X)>1.95*mx){X=clamp(X,-1.95*mx,1.95*mx);vx=0}
  if(abs(Z)>1.45*mz){Z=clamp(Z,-1.45*mz,1.45*mz);vz=0}
- const floorY=surface(X,Z)
+ const floorY=surfaceTop(X,Z)
  if(Y>floorY+1.2)return
  const f=orient([0,0,-1]),side=orient([1,0,0])
  const heading=hypot(f[0],f[2])>.02?Math.atan2(f[0],f[2]):Math.atan2(-side[2],side[0])
@@ -2668,11 +2877,11 @@ function flyStep(dt){
  }
 }
 
-function surface(x,z){
+function surface(x,z,bare=false){
  const D=drains&&abs(x-hx)<1520&&abs(z-hz-280)<1520?1:abs(x-hx)<1600&&abs(z-hz-850)<2220?4:8
  const i=floor(x/D)*D,j=floor(z/D)*D,u=(x-i)/D,v=(z-j)/D
- const b=height(i+D,j),c=height(i,j+D)
- return u+v<=1?height(i,j)*(1-u-v)+b*u+c*v:height(i+D,j+D)*(u+v-1)+b*(1-v)+c*(1-u)
+ const h=(a,b)=>height(a,b,false,bare),b=h(i+D,j),c=h(i,j+D)
+ return u+v<=1?h(i,j)*(1-u-v)+b*u+c*v:h(i+D,j+D)*(u+v-1)+b*(1-v)+c*(1-u)
 }
 
 // The DEM and EOX WGS84 tile matrix share geographic coordinates.
@@ -3129,7 +3338,7 @@ enhance.onchange=()=>{
 const grpPoint=(u,d)=>[457+u,-234+d]
 const grpYard=[grpPoint(-2.35,-1.9),grpPoint(2.35,-1.9),grpPoint(2.35,1.9),grpPoint(-2.35,1.9)]
 // A Babylon depth pass over the same interleaved buffers as the visible world.
-// Unit 6 holds packed orthographic depth today and historical land use in the past.
+// Unit 6 holds icy orthographic depth today and historical land use in the past.
 // NASA SVS CGI Moon Kit, LROC WAC / NASA GSFC / ASU, Ernie Wright.
 // https://svs.gsfc.nasa.gov/4720 — reduced to 256x128 luminance for phones.
 const lunarMap=g.createTexture(),lunarImage=new Image()
@@ -3279,7 +3488,9 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
 }
 // Time of day is independent of the historical year on the timeline.
 const compactGPU=matchMedia('(pointer:coarse)').matches
-const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weather:0}
+const skyDefaults={enabled:true,date:SkyClock.dates[1],season:1,minutes:960,weather:0,power:40,heat:22}
+// The usual warmth of a season. Under zero the rain is snow.
+const seasonHeat=[9,22,8,-6],warmthOf=()=>clamp(climate.heat,-25,38)
 const climate={...skyDefaults}
 // A new key: the atmosphere starts switched on, whatever an earlier version had stored.
 const climateKey='hranky.atmosphere.2'
@@ -3289,21 +3500,27 @@ try{
  let kept=null
  try{kept=sessionStorage.getItem(/*site*/''+climateKey)}catch{}
  const saved=JSON.parse(kept||localStorage.getItem(/*site*/''+climateKey))
+ climate.heat=NaN
  if(typeof saved?.enabled==='boolean')climate.enabled=saved.enabled
- for(const [key,max] of [['season',3],['minutes',1499],['weather',4]])
+ for(const [key,max] of [['season',3],['minutes',1499],['weather',4],['power',100]])
   if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)climate[key]=saved[key]
+ if(Number.isInteger(saved?.heat)&&abs(saved.heat)<=38)climate.heat=saved.heat
  const date=saved?.date
  climate.date=/^2026-\d\d-\d\d$/.test(date)&&Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)?date:SkyClock.dates[climate.season]
  climate.minutes=min(climate.minutes,SkyClock.calendar(climate.date).length-1)
 }catch{}
 // Restore a shared scene for this visit without changing saved preferences.
 const sceneParams=new URLSearchParams(window.location.search)
-const sharedSky=/^([01])_(2026-\d{2}-\d{2})_([0-3])_(\d{1,4})_([0-4])$/.exec(sceneParams.get('sky'))
+const sharedSky=/^([01])_(2026-\d{2}-\d{2})_([0-3])_(\d{1,4})_([0-4])(?:_(\d{1,2}|100)_(-?[0-3]?\d))?$/.exec(sceneParams.get('sky'))
 if(sharedSky&&/^#(?:camera|foot)\//.test(window.location.hash)){
- const [,on,date,season,minutes,weather]=sharedSky
+ const [,on,date,season,minutes,weather,power,heat]=sharedSky
  if(Number.isFinite(Date.parse(date))&&new Date(date).toISOString().startsWith(date)&&+minutes<SkyClock.calendar(date).length)
-  Object.assign(climate,{enabled:on==='1',date,season:+season,minutes:+minutes,weather:+weather})
+  Object.assign(climate,{enabled:on==='1',date,season:+season,minutes:+minutes,weather:+weather,power:+(power??40),heat:heat===undefined?NaN:+heat})
 }
+// What was kept before the warmth was there has the usual one of its season.
+if(Number.isNaN(climate.heat))climate.heat=climate.weather===4?min(-3,seasonHeat[climate.season]):climate.weather===3?max(4,seasonHeat[climate.season]):seasonHeat[climate.season]
+// How much stronger than usual the rain or the snow is: -.67…0…1.
+function gale(){return climate.enabled&&climate.weather>2?(climate.power-40)/60:0}
 keepSky()
 let leafless=climate.enabled&&climate.season===3
 const skyPanel=ui('climate'),skyButton=ui('sunBtn'),rainLayer=ui('precipitation')
@@ -3317,7 +3534,9 @@ function precipitation(){
  const scale=Math.min(1,Math.sqrt(540000/(innerWidth*innerHeight)))
  const w=rainLayer.width=Math.round(innerWidth*scale),h=rainLayer.height=Math.round(innerHeight*scale)
  const ctx=rainLayer.getContext('2d')
- const count=Math.min(compactGPU?136:280,Math.ceil(w*h/(snow?2600:1800)))
+ const k=gale(),up=max(0,k),many=k<0?1+1.1*k:1+up*(snow?2.2:1.5)
+ const count=Math.round(many*Math.min(compactGPU?136:280,Math.ceil(w*h/(snow?2600:1800))))
+ const falls=snow?72+90*up:690*(k<0?1+.5*k:1+.55*up),drifts=snow?14+620*up*up:92*(k<0?1+k:1+3.4*up),long=snow?.4+5*up:15*(k<0?1+.6*k:1+.9*up),lean=snow?.2+30*up*up:2+9*up
  const drops=Array.from({length:count},()=>[Math.random()*w,Math.random()*h,.3+.7*Math.random()])
  let last=-100
  function draw(now){
@@ -3329,11 +3548,11 @@ function precipitation(){
   ctx.strokeStyle=snow?'#f4faff':'#c4e4f9'
   ctx.lineCap='round'
   for(const [a,b,z] of drops){
-   const y=(b+t*z*(snow?72:690))%(h+26)-13
-   const x=(a+w+t*z*(snow?14:92)+(snow?Math.sin(t*1.45+b)*10:0))%w
+   const y=(b+t*z*falls)%(h+26)-13
+   const x=(a+w+t*z*drifts+(snow?Math.sin(t*1.45+b)*10:0))%w
    ctx.globalAlpha=z*(snow?.86:.53)
    ctx.lineWidth=snow?3.6*z:.65+z*.55
-   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(snow?.2:2*z),y+(snow?.4:15*z));ctx.stroke()
+   ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+lean*(snow?1:z),y+long*(snow?1:z));ctx.stroke()
   }
  }
  draw(0)
@@ -4571,7 +4790,7 @@ function captureShot(){
    :PhotoCamera.aerialHash(displayYear,pose,navRange)
   if(strolling&&streetFraming!==1)url.searchParams.set('framing',streetFraming)
   const origin=(level?(footTarget(url.hash)||periodTarget(url.hash)):PhotoCamera.aerialTarget(url.hash))?url.href:''
-  url.searchParams.set('sky',[+climate.enabled,climate.date,climate.season,climate.minutes,climate.weather].join('_'))
+  url.searchParams.set('sky',[+climate.enabled,climate.date,climate.season,climate.minutes,climate.weather,climate.power,climate.heat].join('_'))
   if(periods[selectedPeriod].phase===2)url.searchParams.set('phase','2')
   if(+presentMix.value)url.searchParams.set('mix',presentMix.value)
   const caption=[periods[selectedPeriod].label,climate.enabled?ui('hourLabel').value:'',compassLabel(pose[4])].filter(Boolean).join(' · ')
@@ -5171,7 +5390,7 @@ function houseShell(index,cx,cz,v,start,end=v.length){
  return {index,cx,cz,r:Math.sqrt(r)+.1,mesh,center:[cx,cz]}
 }
 async function loadVillage(){
- if(village||loadingVillage)return
+ if(sand||village||loadingVillage)return
  loadingVillage=true;loadCap()
  try{
   const [data,diff]=await Promise.all([fetch('hranky.json',{cache:'no-cache'}).then(r=>r.json()),fetch('roof-diff.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>null)])
@@ -5232,7 +5451,9 @@ function stairY(t){
  const end=hallGround(0,8)+.09
  return start+(end-start)*clamp(floor((t-2.1)/.39)/15)
 }
-function walkSurface(x,z){return bareSurface(x,z)+rampLift(x-hx,z-hz)}
+function walkSurface(x,z){return bareSurface(x,z)+rampLift(x-hx,z-hz)+snowRise(x-hx,z-hz)}
+// The land with the snow on it, as the eye meets it.
+const surfaceTop=(x,z)=>surface(x,z)+snowRise(x-hx,z-hz)
 function bareSurface(x,z){
  const h=surface(x,z),a=x-hx+45,b=z-hz+45
  if(streetScene?.lanes&&!streetWalls)return streetScene.lanes.surface(x-hx,z-hz,h)
@@ -5878,7 +6099,7 @@ function* villageSteps(only=-1,source=false){
  }
  yield;
  if(countryside&&valley){
-  const wet=(p,h)=>v.push(p[0],elevation(h),p[1],.09,.29,.31,3)
+  const wet=(p,h,bed)=>v.push(p[0],elevation(h),p[1],.09,.29,bed?.4:.31,3)
   // Terrain-derived tributary and estimated second crossing. Keep the surveyed bridge on road 114.
   {
    const brook=World.get('stream.kuty').line,bridge=World.get('bridge.4')
@@ -5890,7 +6111,7 @@ function* villageSteps(only=-1,source=false){
      const [x,z]=mix(A,B,j/n),row=[-.78,.78].map(r=>[x+(B[1]-A[1])*r/d,z-(B[0]-A[0])*r/d])
      const level=Huts.ravineFloor[i-1]+(Huts.ravineFloor[i]-Huts.ravineFloor[i-1])*j/n+.075
      row.level=level
-     if(last)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])wet(p,p===row[0]||p===row[1]?level:last.level)
+     if(last&&!globalThis.VillageRivers)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])wet(p,p===row[0]||p===row[1]?level:last.level,true)
      last=row
     }
    }
@@ -5968,7 +6189,7 @@ function* villageSteps(only=-1,source=false){
     }
    }
    if(last)for(let k=0;k<3;k++)for(const p of [last[k],last[k+1],row[k],row[k],last[k+1],row[k+1]]){
-    if(k===1)wet(p,p[2])
+    if(k===1){if(!globalThis.VillageRivers)wet(p,p[2],true)}
     else{
      const outer=p===row[0]||p===row[3]||p===last[0]||p===last[3]
      const y=outer?max(elevation(p[2])+.08,ground(p)+.032):elevation(p[2])-.07
@@ -8294,7 +8515,267 @@ function updateRozdil(){
  }catch(e){console.warn(e);rozdil=null;cityRetry=Date.now()+30000}
 }
 
+// Real snow on the empty slope: how deep it is, is counted by snow.js, here it meets the map.
+const yardFirst=(x,z)=>slope(hx+x,hz+z)
+let snowYard=snowy&&sand?VillageSnow.yard(yardFirst):null,yardSeen='',yardAt=0,yardNeeds=0,yardV=0
+// The top of the earth that carries something: the land as it was dug, down to the floor of an open hole.
+const earthAt=(x,z)=>{const h=bareAt(x,z);return caves?.field.near(x,z)?VillageTunnel.footing(caves.field,bareAt,x,h+.1,z,.1,60)??h:h}
+// The house and the fence are held by the land: who digs under them lets them down.
+function yardFrame(now,dt){
+ if(!snowYard)return
+ const seen=[soilRevision,soils.length,cavesKey,caves?.list.length||0].join()
+ if((seen!==yardSeen||brush||drilling)&&now-yardAt>300){
+  if(seen!==yardSeen||brush?.worked||drilling){yardNeeds=snowYard.lost(earthAt);if(seen!==yardSeen||yardNeeds!==snowYard.sunk)build(yardNeeds<snowYard.sunk?yardNeeds:snowYard.sunk)}
+  yardSeen=seen;yardAt=now
+ }
+ if(snowYard.sunk<yardNeeds){yardV+=9.8*dt;build(min(yardNeeds,snowYard.sunk+yardV*dt))}else yardV=0
+ function build(sunk){snowYard=VillageSnow.yard(earthAt,undefined,yardFirst,sunk);treeRevision++;if(snowCap){freeBuffer(snowCap.b);snowCap=null}
+  snow.survey();prev=''}
+}
+// The winter of the village. The snow is the same as on the empty slope; what is different: the land is read by pieces ahead,
+// a little in each frame, houses and fences are those of the shown year, and ice lies on lakes, ponds and rivers.
+const snowSeen=()=>!!snow&&snow.cx!==null&&climate.enabled&&eraTime>=300&&!scan3.enabled
+function snowRise(x,z){return !sand&&snowSeen()?snow.at(x,z):0}
+const RELIEF=32,reliefPieces=new Map(),knotX=Math.round(hx)-hx,knotZ=Math.round(hz)-hz
+// The land before people dug, by whole metres. A piece never changes, so it is read once.
+function reliefPiece(i,j){
+ const key=i+','+j;let p=reliefPieces.get(key)
+ if(!p){
+  if(reliefPieces.size>420)reliefPieces.delete(reliefPieces.keys().next().value)
+  p=new Float32Array(RELIEF*RELIEF);const x=Math.round(hx)+i*RELIEF,z=Math.round(hz)+j*RELIEF
+  for(let b=0,k=0;b<RELIEF;b++)for(let a=0;a<RELIEF;a++)p[k++]=survey(x+a,z+b)
+  reliefPieces.set(key,p)
+ }
+ return p
+}
+// Are all pieces of a square there? Some are made now, for at most ms.
+function reliefReady(x0,z0,size,ms=2.5){
+ const a=floor(x0/RELIEF),b=floor(z0/RELIEF),c=floor((x0+size-1)/RELIEF),d=floor((z0+size-1)/RELIEF),end=performance.now()+ms
+ for(let j=b;j<=d;j++)for(let i=a;i<=c;i++)if(!reliefPieces.has(i+','+j)){if(performance.now()>end)return false;reliefPiece(i,j)}
+ return true
+}
+// A square of the land with all that was dug and the beds of the lakes. x0, z0: whole numbers of its first knot.
+function landSquare(x0,z0,size,dug=true){
+ const out=new Float32Array(size*size)
+ for(let j=floor(z0/RELIEF);j*RELIEF<z0+size;j++)for(let i=floor(x0/RELIEF);i*RELIEF<x0+size;i++){
+  const p=reliefPiece(i,j),a=max(0,i*RELIEF-x0),b=min(size,(i+1)*RELIEF-x0)
+  for(let v=max(0,j*RELIEF-z0);v<min(size,(j+1)*RELIEF-z0);v++){const o=(v+z0-j*RELIEF)*RELIEF+x0-i*RELIEF;for(let u=a;u<b;u++)out[v*size+u]=p[o+u]}
+ }
+ for(const o of dug?[...soils,...beds]:beds){
+  const b=VillageSoil.box(o),X0=x0+knotX,Z0=z0+knotZ
+  for(let j=max(0,floor(b[1]-Z0));j<=min(size-1,Math.ceil(b[3]-Z0));j++)for(let i=max(0,floor(b[0]-X0));i<=min(size-1,Math.ceil(b[2]-X0));i++)out[j*size+i]+=VillageSoil.lift(o,X0+i,Z0+j)
+ }
+ return out
+}
+// The tops of the houses of the shown year in a square, NaN where there is none.
+function roofSquare(X0,Z0,size){
+ const out=new Float32Array(size*size).fill(NaN),year=houseYear()
+ for(const h of (year?epochs.get(year)?.details:shells)||[]){
+  if(!h||h.cx+h.r<X0||h.cz+h.r<Z0||h.cx-h.r>X0+size||h.cz-h.r>Z0+size||!year&&omittedBuildings.has(h.index))continue
+  const mesh=h.mesh??=cottageHitMesh(h)
+  if(!roofShapes.has(mesh))roofShapes.set(mesh,VillageRoofs.build(mesh))
+  // The knots under one roof are always the same: found once.
+  const o=roofShapes.get(mesh)
+  if(!o.knots){
+   o.knots=[]
+   for(let z=Math.ceil(h.cz-h.r-knotZ);z<=h.cz+h.r-knotZ;z++)for(let x=Math.ceil(h.cx-h.r-knotX);x<=h.cx+h.r-knotX;x++){const y=VillageRoofs.top(o,x+knotX,z+knotZ);if(y!==null)o.knots.push(x,z,y)}
+  }
+  for(let k=0;k<o.knots.length;k+=3){const i=Math.round(o.knots[k]+knotX-X0),j=Math.round(o.knots[k+1]+knotZ-Z0);if(i>=0&&j>=0&&i<size&&j<size)out[j*size+i]=o.knots[k+2]}
+ }
+ return out
+}
+const houseRevision=()=>{const y=houseYear();return y?epochs.get(y)?.details?.length||0:shells.length+'.'+omittedBuildings.size}
+function villageSquare(X0,Z0){
+ const S=VillageSnow.N,x0=Math.round(X0-knotX),z0=Math.round(Z0-knotZ),fence=new Float32Array(S*S)
+ if(!shownYear())for(const line of land?.fences||[])for(let k=1;k<line.length;k++){
+  const [a,b]=line[k-1],[c,d]=line[k]
+  if(max(a,c)<X0-1||min(a,c)>X0+S||max(b,d)<Z0-1||min(b,d)>Z0+S)continue
+  const n=max(1,Math.ceil(hypot(c-a,d-b)*2));for(let e=0;e<=n;e++){const i=Math.round(a+(c-a)*e/n-X0),j=Math.round(b+(d-b)*e/n-Z0);if(i>=0&&j>=0&&i<S&&j<S)fence[j*S+i]=1.1}
+ }
+ return {ground:landSquare(x0,z0,S),roof:roofSquare(X0,Z0,S),fence}
+}
+// The square of snow goes on only when the land there has been read.
+function squareReady(x,z){
+ if(snow.cx!==null&&hypot(x-snow.x-160.5,z-snow.z-160.5)<70)return false
+ return !!valley&&!!drains&&!!lakeBeds&&reliefReady(Math.round(x-knotX-160.5),Math.round(z-knotZ-160.5),VillageSnow.N)
+}
+// Ice: metres of it on still water and on rivers. In frost it grows, first quickly, and in warmth it melts.
+const ices={still:0,run:0,holes:[],at:0,drawn:-1,met:false}
+function villageWinter(now){
+ const dt=min(.25,(now-ices.at)/1000||0),heat=frostNow(),rain=climate.weather===3;ices.at=now
+ if(!climate.enabled||eraTime<300||scan3.enabled)return false
+ // Who opens the map in the middle of winter finds the ice there.
+ if(!ices.met){ices.met=true;if(heat<0&&climate.season===3){ices.still=.24;ices.run=.13}}
+ ices.still=VillageDrops.frost(ices.still,heat,dt,rain);ices.run=VillageDrops.frost(ices.run,min(heat,heat*.5+1),dt,rain)
+ for(const o of ices.holes)o.ice=VillageDrops.frost(o.ice,heat,dt,rain)
+ if(ices.holes.some(o=>o.ice>=ices.still-.01)){ices.holes=ices.holes.filter(o=>o.ice<ices.still-.01);prev=''}
+ const all=ices.still+ices.run+ices.holes.reduce((a,o)=>a+o.ice,0)
+ if(abs(all-ices.drawn)>.004||!all!==!ices.drawn){ices.drawn=all;prev=''}
+ return !!snow||climate.weather===4||ices.still>=ICE_HOLDS||!!kept()
+ function kept(){try{return ices.kept??=localStorage.getItem(snowKey)||''}catch{return ices.kept=''}}
+}
+const stillOver=(x,z)=>pondAt(x,z)??lakeOver(x,z)
+const icy=()=>!!drops?.icy||!sand&&ices.still>.002&&climate.enabled&&eraTime>=300&&!scan3.enabled
+function lakeIce(x,z){
+ if(ices.still<.002||stillOver(x,z)===null)return 0
+ let ice=ices.still;for(const o of ices.holes)if(hypot(o.x-x,o.z-z)<o.r)ice=min(ice,max(.001,o.ice))
+ return ice
+}
+function breakLake(x,z){
+ const near=ices.holes.find(o=>hypot(o.x-x,o.z-z)<.5)
+ if(near){near.ice=0;return}
+ ices.holes.push({x,z,r:1.35,ice:0});if(ices.holes.length>6)ices.holes.shift()
+ landWet='';prev=''
+}
+// The level of the lakes, ponds and rivers of the shown year in a square, NaN on dry land. river: 1 where it is a river.
+function waterSquare(X0,Z0,S){
+ const level=new Float32Array(S*S).fill(NaN),river=new Uint8Array(S*S)
+ restWater()
+ for(const o of restList){
+  const [a,b,c,d]=o.box
+  for(let j=max(0,Math.ceil(b-Z0));j<=min(S-1,d-Z0);j++)for(let i=max(0,Math.ceil(a-X0));i<=min(S-1,c-X0);i++)if(o.inside(X0+i,Z0+j))level[j*S+i]=o.level
+ }
+ if(!shownYear()&&riverNet)for(const s of riverNet.streams){
+  const wide=(s.half||(s.id==='stream.lower'?2.45:1.16))+.35
+  for(let k=1;k<s.line.length;k++){
+   const [a,b,h]=s.line[k-1],[c,d,g]=s.line[k];if(max(a,c)<X0-3||min(a,c)>X0+S+3||max(b,d)<Z0-3||min(b,d)>Z0+S+3)continue
+   const lift=clamp(riverNet.at(s,s.way[k]).lift,-.22,.12),u=c-a,w=d-b,q=u*u+w*w||1
+   for(let j=max(0,Math.ceil(min(b,d)-wide-Z0));j<=min(S-1,max(b,d)+wide-Z0);j++)for(let i=max(0,Math.ceil(min(a,c)-wide-X0));i<=min(S-1,max(a,c)+wide-X0);i++){
+    const x=X0+i-a,z=Z0+j-b,t=clamp((x*u+z*w)/q),o=j*S+i;if(hypot(x-u*t,z-w*t)>wide||level[o]===level[o])continue
+    level[o]=elevation(h+(g-h)*t+lift);river[o]=1
+   }
+  }
+ }
+ return {level,river}
+}
+// The snow is told where water is under it: it lies on ice that holds, and is lost in open water.
+let landWet='',wetNow=null,wetTold=0
+function tellVillage(now){
+ const holds=ices.still>=ICE_HOLDS,runs=ices.run>=ICE_HOLDS,at=[snow.cx,snow.cz,restKey,riverSeen].join()
+ const key=at+[holds,runs,...ices.holes.map(o=>[o.x,o.z,o.ice>=ICE_HOLDS].join()),drops?.wetList?.length||0,drops?.icy].join()
+ if(key===landWet||landWet&&now-wetTold<500)return
+ if(!holds&&!snow.any&&climate.weather!==4&&!wetNow?.on)return
+ const moved=!landWet;landWet=key;wetTold=now
+ const S=snow.N,X0=snow.x,Z0=snow.z
+ if(wetNow?.at!==at){
+  wetNow={at,...waterSquare(X0,Z0,S),on:false}
+ }
+ const level=wetNow.level.slice(),ice=new Float32Array(S*S)
+ for(let o=0;o<S*S;o++)if(level[o]===level[o])ice[o]=(wetNow.river[o]?runs:holds)?1:0
+ for(const o of ices.holes)if(o.ice<ICE_HOLDS)for(let j=max(0,Math.ceil(o.z-o.r-Z0));j<=min(S-1,o.z+o.r-Z0);j++)for(let i=max(0,Math.ceil(o.x-o.r-X0));i<=min(S-1,o.x+o.r-X0);i++)if(hypot(X0+i-o.x,Z0+j-o.z)<o.r)ice[j*S+i]=0
+ if(drops?.wetList)for(const k of drops.wetList){const i=Math.round(DX+k%DN-X0),j=Math.round(DZ+floor(k/DN)-Z0),o=j*S+i;if(i>=0&&j>=0&&i<S&&j<S&&level[o]!==level[o]){level[o]=drops.mirror[k];ice[o]=drops.frost[k]>=ICE_HOLDS?1:0}}
+ wetNow.on=holds||runs||!!drops?.icy
+ snow.waters(level,ice,S,X0,Z0,moved);prev=''
+}
+function useIce(is){
+ const on=icy()&&ices.still>.002
+ fx.setFloat4('iced',on?ices.still:0,on?ices.run:0,is?snow.base:0,0)
+ fx.setFloat4('iceBox',snow?.x||0,snow?.z||0,is?VillageSnow.N-1:0,0)
+ const v=new Array(24).fill(0);if(on)ices.holes.forEach((o,i)=>{v[i*4]=o.x;v[i*4+1]=o.z;v[i*4+2]=o.r;v[i*4+3]=o.ice})
+ fx.setArray4('iceHoles',v)
+}
+const snowKey=/*site*/''+(sand?'snow':'snow.village')
+let snowTex=null,snowAt=0,snowSoil='',snowKept=0,snowCap=null,snowCaves=0,snowSaved=''
+function snowFrame(now){
+ if(!snowy)return
+ if(!sand&&!villageWinter(now))return
+ // Where nobody sees the melted water run it is not kept for later.
+ if(!sand&&!drops&&snow?.cx!==null&&snow)snow.water(snow.x,snow.z)
+ if(!snow){
+  if(countryside===undefined)return
+  snow=VillageSnow.make({...sand?{ground:bareAt,roof:(x,z)=>snowYard.roof(x,z),fence:(x,z)=>snowYard.fence(x,z)}:{ground:bareAt,square:villageSquare,floats:true,deepest:2.5},shift:[Math.round(hx)-hx,Math.round(hz)-hz],sun:()=>[sunX,sunZ]})
+  try{const s=localStorage.getItem(snowKey);if(s&&snow.unpack(s))snowSaved=s}catch{}
+  if(sand)snow.focus(X-hx,Z-hz);snowAt=now;prev='';treeRevision++
+  window.addEventListener('pagehide',()=>keepSnow())
+ }
+ const dt=min(.25,(now-snowAt)/1000);snowAt=now
+ const far=strolling||delving()?[X-hx,Z-hz]:[pivotX-hx,pivotZ-hz]
+ if(!shovel.work&&(sand||squareReady(...far))&&snow.focus(...far)){prev='';landWet=''}
+ if(snow.cx===null)return
+ if(snow.sun[0]!==sunX||snow.sun[1]!==sunZ){snow.sun=[sunX,sunZ];snow.lay()}
+ // The land under the snow was dug: only while nobody holds the spade.
+ const soil=soilRevision+'/'+soils.length+(sand?'':'/'+houseYear()+'/'+(groundNow?.key??'')+'/'+houseRevision())
+ if(soil!==snowSoil||brush?.worked){
+  const d=treeMode?.draft
+  if(brush?.worked&&d?.corner)snow.survey(VillageSoil.box(d).map((v,i)=>i<2?v-2:v+2))
+  else if(soil!==snowSoil&&!brush){snowSoil=soil;snow.survey()}
+ }
+ yardFrame(now,dt)
+ if(!sand)tellVillage(now)
+ const lies=snow.base>0||snow.any
+ if(climate.enabled&&(climate.weather===4||lies)){
+  if(snow.frame(dt*sandSpeed,{falls:climate.weather===4,power:climate.power,heat:climate.heat,rain:climate.weather===3},compactGPU?4:3))prev=''
+ }
+ if(snow.moved>.06&&now-snowCaves>350){snow.moved=0;snowCaves=now;snowTunnels()}
+ if(snow.dirty)prev=''
+ if(now-snowKept>12000){snowKept=now;if(lies||snowSaved)keepSnow()}
+}
+function keepSnow(){
+ if(!snow)return
+ try{const s=snow.pack();if(s!==snowSaved){localStorage.setItem(snowKey,s);snowSaved=s}}catch{}
+}
+// Does the snow melt now? Its water goes to the drops, there where it lay: see snow.water.
+const thaws=()=>!!snow&&(sand||snowSeen())&&climate.enabled&&climate.weather!==4&&climate.heat>0&&snow.any
+// Things that were put on the snow go up and down with it.
+const snowLifts=()=>(sand?snow:snowSeen())&&treeEdits.size&&[...treeEdits.values()].some(o=>o.level!==undefined&&o.species!=='pond'&&o.species!=='tunnel')?floor(snow.base*12):0
+function useSnow(){
+ if(!snowy)return
+ g.activeTexture(g.TEXTURE0+snowUnit)
+ if(!snowTex){
+  snowTex=g.createTexture();g.bindTexture(g.TEXTURE_2D,snowTex)
+  for(const [a,b] of [[g.TEXTURE_MIN_FILTER,g.NEAREST],[g.TEXTURE_MAG_FILTER,g.NEAREST],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,a,b)
+ }else g.bindTexture(g.TEXTURE_2D,snowTex)
+ if(snow?.dirty){
+  g.pixelStorei(g.UNPACK_ALIGNMENT,4);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
+  g.texImage2D(g.TEXTURE_2D,0,g.RGBA,snow.N,snow.N,0,g.RGBA,g.UNSIGNED_BYTE,snow.pixels);snow.dirty=false
+ }
+ const is=sand?!!snow:snowSeen()&&(snow.any||ices.still>0)
+ fx.setFloat4('snowBox',snow?.x||0,snow?.z||0,1/VillageSnow.N,is?1:0);fx.setFloat('snowBase',is?snow.base:0)
+ if(!sand)useIce(is)
+}
+function drawSnowCap(){
+ if(!snowYard||!snow||snow.roof<.02)return
+ if(!snowCap||abs(snowCap.deep-snow.roof)>.01){if(snowCap)freeBuffer(snowCap.b);const v=snowYard.cap(snow.roof);snowCap={b:buf(v),n:v.length/7,deep:snow.roof}}
+ fx.setFloat3(U.offset,hx-X,-Y,hz-Z);bind(snowCap.b);triangles(0,snowCap.n)
+}
+// The snow over a tunnel became deeper or thinner: its walls are cut anew, and the holes in the snow.
+function snowTunnels(){
+ if(!caves)return
+ let near=false
+ for(const s of caves.field.all){
+  const [x,,z]=s.a,[u,,w]=s.b,top=s.edge[4]
+  if(![[x,z],[u,w],[(x+u)/2,(z+w)/2]].some(([a,b])=>top>bareAt(a,b)-.3))continue
+  near=true;markPiece(s)
+ }
+ if(near){caves.light=null;cutLand();thawTunnels()}
+}
+// A tunnel in the snow lives as long as the snow. The ways that have nothing around them any more are over.
+function thawTunnels(){
+ if(climate.weather===4||treeMode?.draft||drilling)return
+ for(const o of caves.list){
+  if(!treeEdits.has(o.id))continue
+  const lives=o.bores.filter(s=>VillageTunnel.parts(s).some(p=>{const [a,b,c,d,,f]=VillageTunnel.boxOf(p);return [[a,c],[d,c],[a,f],[d,f],[(a+d)/2,(c+f)/2]].some(([x,z])=>landAt(x,z)>b+.12)}))
+  if(lives.length===o.bores.length)continue
+  const whole=VillageTunnel.pack(lives),old=treeEdits.get(o.id)
+  // The journal keeps what was there.
+  const thawed=[...old.thawed||[],...o.bores.filter(s=>!lives.includes(s))]
+  keepTree(whole?{...old,...whole,thawed}:{...old,thawed,gone:true},old,false)
+  return
+ }
+}
+
+// The ground of the empty slope is the meadow of the old maps with nothing on it.
+let sandTex=null
+function sandMap(){
+ if(!sandTex){
+  sandTex=g.createTexture();g.bindTexture(g.TEXTURE_2D,sandTex)
+  g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR)
+ }
+ return sandTex
+}
 function drawVillage(showFlags,exclude){
+ if(sand)return
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
  // The shores rest on the beds of the lakes.
@@ -8305,7 +8786,9 @@ function drawVillage(showFlags,exclude){
   buildVillage()
  }
  bind(localMesh.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
- engine.setZOffset(-2);engine.setZOffsetUnits(-3)
+ // Under real snow the roads and the lakes lie as deep as they are.
+ const buried=snowSeen()&&snow.base>.03
+ engine.setZOffset(buried?0:-2);engine.setZOffsetUnits(buried?0:-3)
  const radius=shortRange()?840:1450
  for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  if(localMesh.cut!==caveCut)cutRoads()
@@ -8475,6 +8958,8 @@ let quality=compactGPU?.75:1,sharpness=1,wasStill=false,fps=0,frames=0,elapsed=0
 distanceInfo()
 function measure(delta){
  const still=last-lastMotion>240
+ // A fall lasts three seconds: the sharpness stays as it is.
+ if(air?.sky){frames=elapsed=0;return}
  if(paused||waiting||hit||delta<=0||delta>.5||still!==wasStill){wasStill=still;frames=elapsed=0;return}
  frames++;elapsed+=delta
  if(elapsed<.8)return
@@ -9152,7 +9637,7 @@ ui('go').onclick=()=>{
   if(footUnavailable(a,b)){
    routeHint.textContent='Точка недоступна. Виберіть вільне місце';return
   }
-  X=x;Z=z;Y=(strolling?walkSurface(x,z):surface(x,z))+1.68
+  X=x;Z=z;Y=(strolling?walkSurface(x,z):surfaceTop(x,z))+1.68
   if(walk?.free)Object.assign(walk,{dx:0,dz:0,vertical:0,grounded:true})
   levelCamera()
  }else{
@@ -9467,7 +9952,7 @@ async function startWagon(x,z,heading){
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
   const scene=oldRoads(year)
-  const terrain=(a,b)=>scene.lanes.surface(a,b,surface(hx+a,hz+b))+rampLift(a,b)
+  const terrain=(a,b)=>scene.lanes.surface(a,b,surface(hx+a,hz+b))+rampLift(a,b)+snowRise(a,b)
   const {contact}=VillageMotor.create({...scene,terrain,roadHeight:terrain})
   const pit=(x,z,r)=>inMouth(x,z)&&caves.field.at(x,landAt(x,z)-.4,z)<0?[-sin(walk?.motor?.car?.a||0),-cos(walk?.motor?.car?.a||0)]:contact(x,z,r)
   const motor=wagonModule.createTeam({...scene,terrain,contact:pit,sound:wagonModule.sound})
@@ -9590,7 +10075,7 @@ function followCar(w,dt){
  let height=target+distance*sin(k.elevation)+max(0,3.4-r)
  for(let i=1;i<=6;i++){
   const t=i/6
-  height=max(height,target+(surface(hx+c.x-r*s*t,hz+c.z-r*b*t)+.38-target)/t)
+  height=max(height,target+(surfaceTop(hx+c.x-r*s*t,hz+c.z-r*b*t)+.38-target)/t)
  }
  Y=height
  tilt=Math.atan2(Y-target,r)-min(.16,.18/aspect)*min(1,r/4)
@@ -9636,7 +10121,7 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
   if(x> -780&&x< -707&&z>872&&z<956)return .9
   return cover
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
-  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v),hollow:carFloor,bank:carBank})
+  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank})
  if(scene)motor.wet=scene.wet
  // The car stands where the person is. Only a place where it cannot stand sends it to a road.
  const result=here&&(below&&strolling&&relocate(motor,x,z,heading,feetY)||relocate(motor,x,z,heading))||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
@@ -9901,12 +10386,13 @@ function waters(){
  const list=(countryside?.[1]||[]).map(([ring,,level])=>({level,inside:(x,z)=>withinRing(ring,x,z)}))
  list.push({level:mochyloLevel,inside:(x,z)=>withinRing(mochylo,x,z)})
  if(shownYear())list.length=0
+ if(storm?.wet)return [floodWater()]
  for(const o of ponds)list.push({level:o.level,inside:(x,z)=>pondOver(x,z)?.id===o.id})
  return list
 }
 // The nearest place where a boat has room: {x,z,water,shore}.
 function findBoatPlace(){
- if(!globalThis.Craft||shownYear()&&!pondsThen.length||scan3.enabled||boats?.riding)return null
+ if(!globalThis.Craft||shownYear()&&!pondsThen.length&&!storm?.wet||scan3.enabled||boats?.riding)return null
  const from=walk||strolling?mapOrigin():groundUnder(innerWidth/2,innerHeight*.5)
  if(!from)return null
  const list=waters(),far=walk||strolling?25:60,land=(x,z)=>surface(hx+x,hz+z)
@@ -9923,7 +10409,7 @@ function findBoatPlace(){
    const b=i*Math.PI/12,u=x+d*sin(b),w=z+d*cos(b)
    if(land(u,w)>water.level+.15&&!list.some(o=>o.inside(u,w))&&!solid(hx+u,hz+w)){shore=[u,w];break}
   }
-  if(shore)return {x,z,water,shore}
+  if(shore){water.inside(x,z);return {x,z,water,shore}}
  }
  return null
 }
@@ -10571,6 +11057,9 @@ view.onpointerup=e=>{
  if(tracked&&canMoveMap()&&!walk&&terrainTap.up(e,choose))return
  if(!mapDragged)choose()
 }
+const taken='Тут уже щось стоїть. Щоб це змінити, увімкніть олівець.'
+// The crown of a tree leaves its land free, a bench does not.
+const standsAt=(o,at)=>!!o&&(groupOf(o.species)!=='trees'||!!at&&hypot(at[0]-o.at[0],at[1]-o.at[1])<.7)
 function pickTerrain(e,tap){
  if(!tap||tap.id!==e.pointerId||hypot(tap.x-e.clientX,tap.y-e.clientY)>tap.limit)return
  if(treeMode){
@@ -10581,7 +11070,7 @@ function pickTerrain(e,tap){
   if(digs()){
    const at=groundUnder(tap.x,tap.y)
    if(!at)return
-   const o=!treeMode.draft&&(pickTunnel(tap.x,tap.y)||(brushTool==='water'?pondUnder(at):soilUnder(at)))
+   const o=!treeMode.draft&&!treeMode.add&&!onSnow()&&(pickTunnel(tap.x,tap.y)||(canHeld()?null:brushTool==='water'?pondUnder(at):soilUnder(at)))
    if(o)selectTree(o)
    if(o?.species==='tunnel')return
    slideTo(at,()=>aim().y,()=>digs());return
@@ -10589,6 +11078,8 @@ function pickTerrain(e,tap){
   const o=pickTree(tap.x,tap.y)
   if(o&&o.id===treeMode.draft?.id)return
   const busy=!!treeMode.draft
+  // Who adds does not touch what stands already: that belongs to the pencil.
+  if(treeMode.add){if(busy)doneTree();else if(treeMode.tool){const at=groundUnder(tap.x,tap.y);if(standsAt(o,at))houseTip(taken);else putTool(at)}return}
   if(busy)doneTree()
   if(o){if(selectedSite)clearHouseSelection();treeMode.folded=false;selectTree(o);return}
   pickHouse(e,tap)
@@ -10765,7 +11256,7 @@ try{
  engine.enableEffect(fx)
 }catch{finalFx=null}
 // In the car, rain falls outside: it is drawn over the street and then the cabin covers it.
-const RAIN_DROPS=compactGPU?136:280
+const RAIN_DROPS=compactGPU?435:896
 let rainFx=null,rainBuffer=null
 function drawCabinRain(now){
  if(!climate.enabled||climate.weather<3)return
@@ -10773,12 +11264,12 @@ function drawCabinRain(now){
   rainFx=engine.createEffect({vertexSource:`
  precision highp float;
  attribute vec3 p;attribute vec2 corner;
- uniform vec4 rain;varying float fade;
+ uniform vec4 rain;uniform vec4 blow;varying float fade;
  void main(){
   float snow=rain.w,z=p.z;
-  float y=mod(p.y*rain.y+rain.z*z*mix(690.,72.,snow),rain.y+26.)-13.;
-  float x=mod(p.x*rain.x+rain.z*z*mix(92.,14.,snow)+snow*sin(rain.z*1.45+p.y*40.)*10.,rain.x);
-  vec2 along=mix(vec2(2.*z,15.*z),vec2(0.,3.6*z),snow);
+  float y=mod(p.y*rain.y+rain.z*z*blow.x,rain.y+26.)-13.;
+  float x=mod(p.x*rain.x+rain.z*z*blow.y+snow*sin(rain.z*1.45+p.y*40.)*10.,rain.x);
+  vec2 along=mix(blow.zw*z,vec2(0.,3.6*z)+blow.zw,snow);
   float wide=mix(.65+z*.55,3.6*z,snow);
   vec2 at=vec2(x+corner.x*wide,y)+along*corner.y;
   fade=z*mix(.53,.86,snow);
@@ -10786,7 +11277,7 @@ function drawCabinRain(now){
  }`,fragmentSource:`
  precision mediump float;
  uniform vec3 shade;varying float fade;
- void main(){gl_FragColor=vec4(shade,fade);}`},['p','corner'],['rain','shade'],[],'',null,restoreSceneProgram)
+ void main(){gl_FragColor=vec4(shade,fade);}`},['p','corner'],['rain','blow','shade'],[],'',null,restoreSceneProgram)
   const drops=[]
   for(let i=0;i<RAIN_DROPS;i++){
    const drop=[Math.random(),Math.random(),.3+.7*Math.random()]
@@ -10800,9 +11291,11 @@ function drawCabinRain(now){
  const w=innerWidth*scale,h=innerHeight*scale
  engine.enableEffect(rainFx);engine.setDepthBuffer(false);engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE)
  rainFx.setFloat4('rain',w,h,calmMotion.matches?0:now*.001%600,+snow)
+ const k=gale(),up=max(0,k)
+ rainFx.setFloat4('blow',snow?72+90*up:690*(k<0?1+.5*k:1+.55*up),snow?14+620*up*up:92*(k<0?1+k:1+3.4*up),snow?30*up*up:2+9*up,snow?5*up:15*(k<0?1+.6*k:1+.9*up))
  rainFx.setFloat3('shade',...(snow?[.957,.98,1]:[.769,.894,.976]))
  engine.bindBuffersDirectly(rainBuffer,null,[3,2],20,rainFx)
- triangles(0,6*Math.min(RAIN_DROPS,Math.ceil(w*h/(snow?2600:1800))))
+ triangles(0,6*Math.min(RAIN_DROPS,Math.round((k<0?1+1.1*k:1+up*(snow?2.2:1.5))*Math.min(compactGPU?136:280,Math.ceil(w*h/(snow?2600:1800))))))
  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthBuffer(true);engine.enableEffect(fx)
 }
 function finishFrame(w,h){
@@ -12299,16 +12792,17 @@ function loop(now){
   else{const [x,z]=mapOrigin();drawDriveMap(now,{x,z,a:lastHeading*Math.PI/180})}
  }
  checkDelve()
- if(!delving()&&!strolling&&!locked&&browse&&!walk&&!waiting&&Y<surface(X,Z)+2.2){Y=surface(X,Z)+2.2;prev=''}
+ if(!delving()&&!strolling&&!locked&&browse&&!walk&&!waiting&&Y<surfaceTop(X,Z)+2.2){Y=surfaceTop(X,Z)+2.2;prev=''}
 
  meshFrame(delta*1000,now-lastMotion<240)
  syncSoil();syncCaves()
- const ground=surface(X,Z)
+ const ground=surfaceTop(X,Z)
  below=!!caves&&(strolling?Y<ground+(swim?-.1:.5):delving()?Y<ground+.1:!!walk?.car&&Y<ground+.1)
- syncWater()
+ syncWater();stormFrame(now);snowFrame(now)
  const flood=waterOver(X-hx,Y,Z-hz),dived=flood!==null&&Y<flood,awash=flood!==null&&Y<flood+.3
  diver.frame(now,dived,[X-hx+.9*sin(bearing),Y-.5,Z-hz+.9*cos(bearing)],flood,[X-hx,Y,Z-hz],below?.35:1)
- showDepth(dived,flood)
+ // Under the ground: from the eyes up to the grass.
+ showDepth(dived,flood,below&&(strolling||delving())?ground-Y:0)
  const velocity=locked?0:hypot(vx,vy,vz)
 
  if(!locked)lastShake=browse||paused||waiting||hit?0:.00145*(motors[0]+motors[2])*.5*(sin(now*.079)+.55*sin(now*.117))
@@ -12356,7 +12850,12 @@ function loop(now){
  state+='|torch'+torchMode
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches,R))state+='|mochylo'+floor(now*.04)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
- if(state===prev)return
+ if(state===prev){
+  // The picture stands still over the village: time to prepare the ground for a turn or a fall.
+  const key=[groundNet,groundNow?.key,soilRevision,caveCut,tiles.size,Math.round(X/16),Math.round(Z/16)].join()
+  if(browse&&!strolling&&!walk&&!locked&&eraTime>=300&&groundNet&&groundNet<=16&&key!==groundIdle&&now-lastMotion>300){if(groundAhead(3))groundIdle=[...key.split(',').slice(0,-3),tiles.size,Math.round(X/16),Math.round(Z/16)].join()}
+  return
+ }
  engine.enableEffect(fx)
  if(!locked&&!paused)fx.setFloat('clockTime',now*.001)
  const [,,daylight,warm,east,up,north]=sunPosition()
@@ -12375,8 +12874,9 @@ function loop(now){
  fx.setFloat4('moonInfo',.024*.00257/moon.distance,transmission,moonlight*(.14+.86*transmission),0)
  fx.setFloat3('solarDir',east,up,north)
  fx.setFloat4('atmosphere',climate.enabled?climate.season:-1,climate.weather,daylight,warm)
+ fx.setFloat('gale',gale())
  fx.setFloat('nostalgia',summer?1:0)
- if(awash)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),1)
+ if(awash)fx.setFloat4('dive',flood-Y,.17,(climate.enabled?.05+.95*daylight*[1,.7,.6,.6,.7][climate.weather]:1)*(below?clamp(caveLight(X-hx,Y,Z-hz),.04,1):1),storm?2:1)
  else fx.setFloat4('dive',0,0,0,0)
  prev=state
  positionMaps(now)
@@ -12393,6 +12893,7 @@ function loop(now){
  }else{
   fx.setFloat4('vehiclePos',0,0,0,0);fx.setFloat4('vehicleDir',0,0,0,0)
  }
+ useSnow()
  fx.setFloat3(U.front,...F);fx.setFloat3(U.side,...R);fx.setFloat3(U.up,...B)
  fx.setFloat(showBounds,parcelReady&&ui("bounds").checked?1:0);fx.setFloat2(groundUV,X%512,Z%512);fx.setFloat3(district,X-hx,Z-hz,Y)
  const fov=walk?.car?0:eyes?102:strolling?86:walk?85:browse?delving()?86:0:(parseInt(lensMenu.value,10)||110)
@@ -12426,7 +12927,7 @@ function loop(now){
  function drawWorld(year,cleanToday=false){
  epoch=year?pastScene(year):null
  if(epoch){epochs.delete(year);epochs.set(year,epoch)}
- fx.setFloat('pastPass',year?1:0)
+ fx.setFloat('pastPass',year?1:0);sayDry()
  const relief=year===-8000&&eraTime<300
  if(relief)requestRunoff()
  g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,relief&&runoffMap?runoffMap:ecologyTexture)
@@ -12450,25 +12951,35 @@ function loop(now){
  // Skip subpixel detail at altitude and during high-speed flight.
  const clearance=Y-ground
  prepareNearLand(epoch,clearance)
- let step=quality<.8&&clearance>60?16:8
- while(step<32&&clearance>step*150)step*=2
- if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
- if(drains&&clearance<65&&abs(X-hx)<1490&&abs(Z-hz-280)<1490)step=clearance<23&&(quality>=.8||walk)?1:2
- // A pit of a few metres needs a finer net than the open land.
- if(step>2&&drains&&clearance<170&&soils.some(s=>abs(s.corner[0]+s.size[0]/2-X+hx)<s.size[0]/2+260&&abs(s.corner[1]+s.size[1]/2-Z+hz)<s.size[1]/2+260)||step>2&&clearance<170&&plots.some(({box:b})=>X-hx>b[0]-260&&X-hx<b[2]+260&&Z-hz>b[1]-260&&Z-hz<b[3]+260))step=2
+ const inView=(x,z,size)=>{
+  const a=x+size/2-X,b=z+size/2-Z,radius=size*.708
+  if(hypot(a,b)-radius>(quality<.8?48000:110000)||x+size < -2*mx||x>2*mx||z+size < -1.5*mz||z>1.5*mz)return false
+  const project=v=>a*v[0]+(1200-Y)*v[1]+b*v[2]
+  const extent=v=>radius*hypot(v[0],v[2])+1500*abs(v[1])
+  const far=project(F)+extent(F)
+  return !(far<0||abs(project(R))>extent(R)+far*W/H/lens||abs(project(B))>extent(B)+far*(1+abs(shift))/lens)
+ }
+ if(sand){fx.setFloat('pastPass',1);g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,sandMap())}
+ let step=groundStep(clearance)
+ // On the way down the finer ground is made ahead, a little in each frame, and shown when all of it is there.
+ if(air?.sky)descending=true
+ if(!relief&&groundNet&&step<groundNet&&(descending||browse&&!strolling&&!walk)){
+  groundAhead(5,inView,step)
+  let ready=true
+  rings(X,Z,step,(x,z,d,size)=>{if(ready&&inView(x,z,size)&&!tiles.has(landKeyAt(x,z,size,d)+d+','+x+','+z))ready=false})
+  if(ready)groundNet=step
+  else{step=groundNet;prev=''}
+ }else{groundNet=step;if(descending&&!relief)groundAhead(4,inView,step)}
+ if(!air?.sky&&groundNet<=groundStep(clearance))descending=false
  rings(X,Z,step,(x,z,d,size,mask)=>{
- const a=x+size/2-X,b=z+size/2-Z,radius=size*.708
- if(hypot(a,b)-radius>(quality<.8?48000:110000)||x+size < -2*mx||x>2*mx||z+size < -1.5*mz||z>1.5*mz)return
- const project=v=>a*v[0]+(1200-Y)*v[1]+b*v[2]
- const extent=v=>radius*hypot(v[0],v[2])+1500*abs(v[1])
- const far=project(F)+extent(F)
- if(far<0||abs(project(R))>extent(R)+far*W/H/lens||abs(project(B))>extent(B)+far*(1+abs(shift))/lens)return
+ if(!inView(x,z,size))return
  const k=(relief?'r':landKeyAt(x,z,size,d))+d+','+x+','+z
  let t=tiles.get(k)
  if(!t){t=tile(x,z,d,relief);tiles.set(k,t)}
  t.used=generation
  fx.setFloat3(U.offset,x-X,-Y,z-Z)
- if(t.v){const q=tileWithHoles(t,mask);if(q.n){bind(q.b);triangles(0,q.n)}return}
+ // From the sky the land stays whole until the walls of the tunnels are made.
+ if(t.v&&(!browse&&!air?.sky||caves?.ready)){const q=tileWithHoles(t,mask);if(q.n){bind(q.b);triangles(0,q.n)}return}
  bind(t.b,indices[mask])
  engine.drawElementsType(BAB.Constants.MATERIAL_TriangleFillMode,0,indexCount)
 
@@ -12478,7 +12989,8 @@ function loop(now){
   ui('credits').hidden=false
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex);epoch=null;return
  }
- if(generation%45===1)getCover(X,Z)
+ if(sand){fx.setFloat('pastPass',0);g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)}
+ if(generation%45===1&&!sand)getCover(X,Z)
  ui('credits').hidden=!cityActive&&hypot(X-hx,Z-hz)>3300
  if(epoch){
   // The shared modern mesh keeps modern surface codes. The old-map pass reads
@@ -12492,7 +13004,7 @@ function loop(now){
   if(year!==-8000||eraTime>200){bind(epoch.b);fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,epoch.dated);fx.setFloat('pastPass',0);triangles(epoch.dated,epoch.datedEnd-epoch.dated);fx.setFloat('pastPass',1);triangles(epoch.datedEnd,epoch.n-epoch.datedEnd);for(const [i,q] of epoch.patches.entries())if(q){fx.setFloat('pastPass',1-i);bind(q.b);triangles(0,q.n);fx.setFloat('pastPass',1)}drawPeople();drawOwnTrees();nearGrass(epoch,clearance);fx.setFloat(objects,0)}
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
-  if(pondsThen.length){fx.setFloat('pastPass',0);boats?.draw()}
+  if(pondsThen.length||storm?.wet){fx.setFloat('pastPass',0);boats?.draw()}
   drawFlames(now,R,B)
   epoch=null;return
  }
@@ -12501,9 +13013,9 @@ function loop(now){
   fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
   rozdil.draw();fx.setFloat(objects,0)
  }
- if(treesNear(clearance))drawGroves()
- fx.setFloat(objects,2);drawOwnTrees();fx.setFloat(objects,0)
- if(!leafless&&clearance<34)drawGrass()
+ if(treesNear(clearance)&&!sand)drawGroves()
+ fx.setFloat(objects,2);drawOwnTrees();drawSnowCap();drawShovel();fx.setFloat(objects,0)
+ if(!leafless&&clearance<34&&!(sand?snow:snowSeen()&&snow.any))drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
  sled?.draw();boats?.draw();fishing?.draw();watchers.draw()
@@ -12735,8 +13247,9 @@ async function start(){
    placeEye()
   }else fromEye(viewStart?max(.32,-viewStart[4]):.88)
  }
+ if(sand){browse=true;pivotX=hx;pivotZ=hz;navRange=60;tilt=.8;bearing=Math.PI;heightBias=0;placeEye()}
  navUI()
- clearGroves();getCover(X,Z)
+ clearGroves();if(!sand)getCover(X,Z)
  waiting=false;release();last=performance.now();pauseButton.textContent='Ⅱ'
  if(location.hash==='#haiova-foot'){browse=true;enterFoot()}
  loading.hidden=true;prev=''
@@ -12898,7 +13411,7 @@ function surfaceTextures(){
 ui('classic').onclick=()=>{ui('classic').href='reserve.html'+location.hash}
 surfaceTextures()
 await start()
-if(!village)throw Error('Missing village')
+if(!village&&!sand)throw Error('Missing village')
 
 showStage('Малюємо перший кадр…')
 // First-person navigation. X/Z stay in the same local survey coordinates.
@@ -12922,6 +13435,7 @@ window.addEventListener('keyup',e=>{
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
+ if(snowYard?.solid(a,b,feetY)&&!snowYard.solid(X-hx,Z-hz,feetY))return true
  if((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))return true
  if(cityActive&&rozdil?.blocked(a,b))return true
  if(streetWalls)return hypot(a-wayside.x,b-wayside.z)<.74||hypot(a+45,b+45)<1.36||footBlocked(streetWalls,x,z)
@@ -12975,10 +13489,10 @@ streetButton.onclick=()=>{
   const deep=caves&&sky.y<landAt(X-hx,Z-hz)-.6
   if(deep)goDown(sky.y-1.68)
   else if(sky.y-1.68>feetY+1&&!calmMotion.matches){
-   // Whatever the height, the fall takes no more than about three seconds and a half.
+   // As a bird comes down: it gathers speed and loses it again before the ground. Never longer than four seconds.
    const h=sky.y-1.68-feetY
    feetY+=h;Y=sky.y;tilt=clamp(sky.tilt,-1.2,1.28);lookDown=true
-   air={v:0,u:[0,0],sky:true,g:max(9.8,2*h/3.4**2)}
+   air={v:0,u:[0,0],sky:true,start:feetY,time:0,long:clamp(Math.sqrt(h*.3),.8,4)}
   }else feetY=floorAt(X-hx,Z-hz,max(feetY,sky.y-1.68))??feetY
  }
  strolling=true;swim=null;prev='';stepClock=performance.now();stickPad.hidden=false
@@ -13041,15 +13555,17 @@ function touchOnFoot(px,py){
   if(rideAPI.free()){const o=benchUnder(px,py);if(o)sit(o)}
   return
  }
+ if(pouring())return
  const at=footGround(px,py),far=p=>hypot(p[0]-X+hx,p[1]-Z+hz),busy=!!treeMode.draft
  let o=pickTree(px,py)
  // From inside a tunnel is taken by its walls.
- if(!o&&!treeMode.tool)o=at&&at.length>2&&tunnelAt(at)||null
+ if(!o&&!treeMode.tool&&!treeMode.add)o=at&&at.length>2&&tunnelAt(at)||null
  // The land in front of a tree is still land.
  if(o&&at&&treeMode.tool&&far(at)+1<far(o.at))o=null
  if(o&&o.id===treeMode.draft?.id)return
  if(busy)doneTree()
- if(!o&&!busy&&!treeMode.tool&&!below&&at?.length===2)o=plotAt(...at)?.o
+ if(treeMode.add&&o){if(!busy&&standsAt(o,at)){houseTip(taken);return}o=null}
+ if(!o&&!busy&&!treeMode.tool&&!treeMode.add&&!below&&at?.length===2)o=plotAt(...at)?.o
  if(o?.species==='plot'){plotPoint=-1;showWhole(o);return}
  if(o?.species==='tunnel'){showTunnel(o,at?.length>2&&at);return}
  if(o){selectTree(o);showPalette(true);faceDraft();return}
@@ -13435,12 +13951,14 @@ function floorAt(x,z,y=feetY){
  const roof=roofOver(x,z)
  if(roof!==null&&roof<=y+STEP_UP)return roof
  if(!caves||!caves.field.near(x,z))return footAt(x,z)
- return VillageTunnel.footing(caves.field,footAt,x,y,z,.45,60)
+ const g=VillageTunnel.footing(caves.field,footAt,x,y,z,.45,60),i=icy()&&!swim?iceTop(x,z,y):null
+ return i===null?g:max(g??-1e9,i)
 }
 // The houses a person may be on: their tops, made when somebody comes near.
 const STEP_UP=.45,roofShapes=new WeakMap()
 let roofNear={x:NaN,z:NaN,time:0,year:-1,list:[]},offRoof=false
 function roofOver(x,z){
+ if(snowYard){const h=snowYard.roof(x,z);return h!==null&&h+snow.roof>footAt(x,z)+.6?h+snow.roof*.8:null}
  const now=performance.now(),year=houseYear()
  if(!(hypot(x-roofNear.x,z-roofNear.z)<5)||year!==roofNear.year||now-roofNear.time>600||now<roofNear.time){
   const list=[]
@@ -13495,8 +14013,16 @@ function leanAt(x,z,y){
  // The foot of a wall is flat enough to stand on.
  return min(abs(g(x-d,z)-here),abs(g(x+d,z)-here))<.05&&min(abs(g(x,z-d)-here),abs(g(x,z+d)-here))<.05?[0,0]:[e,n]
 }
+// The way into a tunnel at a place, seen from the feet: the height of its floor, or null where there is none.
+function wayIn(x,z){
+ const f=caves?.field
+ if(!f?.near(x,z))return null
+ const y=VillageTunnel.footing(f,footAt,x,feetY,z,.65,3)
+ return y!==null&&y<footAt(x,z)-.05&&VillageTunnel.headroom(f,footAt,x,y,z,1.5)>1.24?y:null
+}
 function wallAhead(dx,dz){
  const x=X-hx,z=Z-hz,n=hypot(dx,dz),here=footAt(x,z)
+ if(wayIn(x+dx/n*.9,z+dz/n*.9)!==null)return false
  return abs(feetY-here)<.5&&footAt(x+dx/n*.35,z+dz/n*.35)>here+.35&&footAt(x+dx/n*.9,z+dz/n*.9)>here+1.15
 }
 function touchDown(impact){
@@ -13527,8 +14053,15 @@ function fallFrame(dt){
   }
  }else{
   const was=air.v
-  air.v=air.sky?air.v-air.g*dt:max(-40,air.v-9.8*dt)
+  air.v=max(-40,air.v-9.8*dt)
   let y=feetY+(was+air.v)/2*dt
+  if(air.sky){
+   air.time+=dt
+   const t=min(1,air.time/air.long),q=1-(1-t)**3*(1+3*t),end=floorAt(x,z)??footAt(x,z)
+   y=min(feetY,air.start+(end-air.start)*q);air.v=dt?(y-feetY)/dt:0
+   // The eyes rise to the horizon on the way, not after it.
+   if(lookDown&&t>.4)tilt+=(-.05-tilt)*(1-Math.exp(-dt*5*(t-.4)/.6))
+  }
   // The head does not go through the roof.
   const room=deep?T.headroom(f,footAt,x,feetY,z,3.4):3.4
   if(air.v>0&&y+1.68+EYE_ROOM>feetY+room){y=max(feetY,feetY+room-1.68-EYE_ROOM);air.v=0}
@@ -13579,6 +14112,8 @@ let diveTold=false
 function deepHere(){
  const x=X-hx,z=Z-hz,level=waterOver(x,feetY+.3,z)
  if(level===null||feetY>level-DEEP+.05||level-bedAt(x,feetY+.3,z)<DEEP)return false
+ // Nobody comes under ice that holds but through a hole.
+ if(!sand&&iceAt(x,z)>=ICE_HOLDS&&feetY>level-4){feetY=iceTop(x,z)??level;return false}
  swim={level,v:air?air.v*.5:-min(4,falling*.5),phase:0,nod:0,time:0,far:false};diver.splash(min(1,.15+max(falling,air?-air.v:0)/6));air=null;falling=0
  if(!diveTold){diveTold=true;houseTip('Щоб пірнути, дивись униз і пливи вперед')}
  return true
@@ -13601,23 +14136,27 @@ function swimFrame(dt,f,r){
  const top=swim.level+AFLOAT+(still||!flat?0:.055*beat+.018*sin(swim.time*1.7))
  const speed=(1.8+1.8*boost)*(goes?VillageDiver.push(swim.phase):1),n=max(1,hypot(f,r)),along=f/n*speed*(flat?1:cos(tilt)),aside=r/n*speed
  const lead=flat?0:-f/n*speed*sin(tilt)
+ // Thin ice breaks around a swimmer. Thick ice is an edge for one whose head is over the water, and a ceiling for one below.
+ const ice=icy()?iceAt(X-hx,Z-hz):0,lid=ice>=ICE_HOLDS?swim.level-ice-.25:1e9
+ if(ice&&ice<ICE_HOLDS&&Y>swim.level-.5)breakIce(X-hx,Z-hz)
+ const iceFor=(x,z)=>icy()&&Y>swim.level-iceAt(x,z)-.2?iceTop(x,z):null
  const steps=max(1,Math.ceil(dt*speed/.12)),h=dt/steps
  const dx=h*(along*sin(bearing)+aside*cos(bearing)),dz=h*(along*cos(bearing)-aside*sin(bearing))
  for(let i=0;i<steps;i++){
   for(const [a,b] of [[dx,0],[0,dz]]){
    if(!a&&!b||solid(X+a,Z+b))continue
-   const x=X-hx+a,z=Z-hz+b,now=tight(X-hx,Y,Z-hz)
-   if(can(x,Y,z,now)){X+=a;Z+=b;continue}
+   const x=X-hx+a,z=Z-hz+b,now=tight(X-hx,Y,Z-hz),edge=iceFor(x+3*a,z+3*b)
+   if(edge===null&&can(x,Y,z,now)){X+=a;Z+=b;continue}
    // A bottom that rises lifts the swimmer, and a low bank is climbed.
-   const up=lead>=0&&[.08,.2,.4].find(q=>Y+q<=top&&can(x,Y+q,z,0))
+   const up=edge===null&&lead>=0&&[.08,.2,.4].find(q=>Y+q<=top&&can(x,Y+q,z,0))
    if(up){X+=a;Z+=b;Y+=up;continue}
-   const bank=footAt(x+4*a,z+4*b)
+   const bank=max(footAt(x+4*a,z+4*b),edge??-1e9)
    if(over&&bank>swim.level-DEEP&&bank<swim.level+1.1&&!solid(X+4*a,Z+4*b)&&(!caves||bank>=footAt(X-hx,Z-hz)-.3)&&hollowAt(x+4*a,bank+1.3,z+4*b)){X+=4*a;Z+=4*b;feetY=bank;swim=null;prev='';return}
   }
  }
  const x=X-hx,z=Z-hz,rest=dives?0:over||Y>swim.level-.5?clamp((top-Y)*3,-1,1):.1
  swim.v+=(lead+rest-swim.v)*(1-Math.exp(-dt*(flat?7:4)))
- const y=min(top,Y+swim.v*dt)
+ const y=min(top,lid,Y+swim.v*dt)
  if(can(x,y,z,tight(x,Y,z)))Y=y;else swim.v=0
  if(Y>=top)swim.v=min(0,swim.v)
  const level=waterOver(x,Y-.35,z),bed=bedAt(x,Y-.3,z)
@@ -13626,9 +14165,9 @@ function swimFrame(dt,f,r){
  clearEye()
 }
 function stepOnFoot(){
- const now=performance.now(),dt=clamp((now-stepClock)/1000,0,.11)
+ const now=performance.now(),took=clamp((now-stepClock)/1000,0,.11),dt=air?.sky?(air.even=air.even?air.even+(took-air.even)*.15:min(took,.034)):took
  stepClock=now
- const f=stickForward+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
+ const f=(stickForward||shovelStep())+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
  const turn=Number(held.has('ArrowRight'))-Number(held.has('ArrowLeft'))
  if(turn){bearing+=turn*dt*1.8;levelCamera()}
@@ -13708,11 +14247,11 @@ function standEye(dt,bob){
  if(calmMotion.matches)knees.nod=0
  else{
   // In a fall the look goes a little down and trembles with the wind, on the bottom the head nods.
-  const lean=air?air.slide?.03+.012*sin(performance.now()*.031)*min(1,hypot(...air.u)/4):-min(.09,max(0,-air.v)*.009)+.0016*clamp(-air.v-3,0,25)*sin(performance.now()*.043):knees.y*.22
+  const lean=air?.sky?0:air?air.slide?.03+.012*sin(performance.now()*.031)*min(1,hypot(...air.u)/4):-min(.09,max(0,-air.v)*.009)+.0016*clamp(-air.v-3,0,25)*sin(performance.now()*.043):knees.y*.22
   knees.nod+=(lean-knees.nod)*(1-Math.exp(-dt*14))
   if(!air&&abs(knees.nod)<.0004&&!knees.y)knees.nod=0
  }
- Y=air||knees.y||knees.v?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
+ Y=air?.sky?high:air||knees.y||knees.v?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
  if(caves)clearEye()
  if(knees.y||knees.nod||air)prev=''
 }
@@ -13826,6 +14365,11 @@ function treesChanged(){
  World=baseWorld.amend([...treeEdits.values()])
  treeRevision++;epochs.size&&invalidateHistory();syncToday();clearGroves();atlas=null;prev=''
 }
+// The springs that people of the village have shown: spring.1 and on in history/world.json. One that somebody has put
+// on the same place, or has changed, stands instead of it.
+const knownSprings=(world,year)=>sand?[]:world.at(year,'thing').filter(o=>o.species==='spring'&&/^spring\.\d+$/.test(o.id)&&o.at)
+const knownSpring=o=>knownSprings(baseWorld,0).find(q=>q.id===o.id||hypot(q.at[0]-o.at[0],q.at[1]-o.at[1])<10)
+const freeSprings=(year,own)=>knownSprings(World,year).filter(q=>!treeEdits.has(q.id)&&!own.some(o=>o.species==='spring'&&hypot(q.at[0]-o.at[0],q.at[1]-o.at[1])<10)).map(o=>({...o,height:YardForms.kinds.spring.height,width:YardForms.kinds.spring.width}))
 // The tree under edit is drawn with its panel values, even in a year where it does not stand.
 function ownTrees(year){
  const list=[]
@@ -13865,12 +14409,16 @@ function readyTree(v,k,tone,{x,y,z,height,width,seed}){
 // out of it: its walls are drawn on their own, and the land gets a hole where it opens. Height is an axis that
 // is written only when needed. A thing without "level" stands on what carries it: the land. A thing in a tunnel
 // has the tunnel as "parent" and the height of the floor under it as "level", in metres above the sea.
-const landAt=(x,z)=>surface(hx+x,hz+z),footAt=(x,z)=>walkSurface(hx+x,hz+z)
+// landAt: with the snow on it, as feet and spades meet it. bareAt: the land itself.
+const bareAt=(x,z)=>surface(hx+x,hz+z,true),landAt=(x,z)=>surfaceTop(hx+x,hz+z),footAt=(x,z)=>{
+ // Under the ice the snow on it is no ground.
+ if(!sand&&swim)return bareSurface(hx+x,hz+z)+rampLift(x,z)+(snowSeen()?snow.bed(x,z):0)
+ const h=walkSurface(hx+x,hz+z);if(!icy()||swim)return h;const i=iceTop(x,z,feetY);return i===null?h:max(h,i)}
 const boresId=new WeakMap();let boresCount=0
 const boresMark=b=>{if(!boresId.has(b))boresId.set(b,++boresCount);return boresId.get(b)}
-const cavesNow=()=>treeEdits.size||treeMode?.draft?ownTrees(displayYear).filter(o=>o.species==='tunnel'&&VillageTunnel.valid(o.bores)):[]
+const cavesNow=()=>treeEdits.size||treeMode?.draft?ownTrees(displayYear).filter(o=>o.species==='tunnel'&&!o.gone&&VillageTunnel.valid(o.bores)):[]
 let cavesAsked='',cutTiles=[]
-const MOUTH=4,NEAR_CAVES=190
+const MOUTH=4,NEAR_CAVES=1500
 function syncCaves(keep=false){
  const asked=[displayYear,treeRevision,soilRevision].join()
  if(asked===cavesAsked&&!keep)return
@@ -13926,14 +14474,21 @@ function freeMouths(mouths){
 // Roads, grass and laid ground have to be cut again.
 function cutLand(){caveCut++;shadowRevision++;resetGrass();if(displayYear)resetNearLand();prev=''}
 // The turf hangs a little over the edge: no light shines through between it and the wall.
-const solidLand=v=>caves.field.at(v[0],v[1],v[2])+.09
+const solidLand=v=>caves.field.at(v[0],v[1]+(sand?snow?snow.at(v[0],v[2]):0:snowRise(v[0],v[2])),v[2])+.09
+// A wall of snow rises by metres within one: seen from above its triangles are small, so they are cut finer.
+function steepSnow(...p){
+ if(!snowSeen())return false
+ const x=p.map(q=>q[0]),z=p.map(q=>q[2]),h=[]
+ for(let i=min(...x);i<=max(...x)+.01;i+=.7)for(let j=min(...z);j<=max(...z)+.01;j+=.7)h.push(snow.at(i,j))
+ return max(...h)-min(...h)>.5
+}
 function tileWithHoles(t,mask){
  t.cuts??={}
  if(t.cuts[mask])return t.cuts[mask]
  const out=[],ox=t.x-hx,oz=t.z-hz,list=indexLists[mask],at=i=>{const p=t.v.slice(7*i,7*i+7);p[0]+=ox;p[2]+=oz;return p}
  for(let i=0;i<list.length;i+=3){
   const a=at(list[i]),b=at(list[i+1]),c=at(list[i+2])
-  if(mouthNear(min(a[0],b[0],c[0]),min(a[2],b[2],c[2]),max(a[0],b[0],c[0]),max(a[2],b[2],c[2])))VillageTunnel.clip(out,a,b,c,solidLand)
+  if(mouthNear(min(a[0],b[0],c[0]),min(a[2],b[2],c[2]),max(a[0],b[0],c[0]),max(a[2],b[2],c[2])))steepSnow(a,b,c)?VillageTunnel.clip(out,a,b,c,solidLand,.22,12):VillageTunnel.clip(out,a,b,c,solidLand)
   else out.push(...a,...b,...c)
  }
  for(let i=0;i<out.length;i+=7){out[i]-=ox;out[i+2]-=oz}
@@ -13955,7 +14510,7 @@ function overHoles(v,end,visit){
  for(let i=0;i<end;i+=21){
   if(!mouthNear(low(i,0),low(i,2),high(i,0),high(i,2)))continue
   let flat=true
-  for(let k=0;k<21&&flat;k+=7)flat=abs(v[i+k+1]-landAt(v[i+k],v[i+k+2]))<.5
+  for(let k=0;k<21&&flat;k+=7)flat=abs(v[i+k+1]-bareAt(v[i+k],v[i+k+2]))<.5
   if(flat)visit(i)
  }
 }
@@ -13982,16 +14537,18 @@ const caveLight=(x,y,z)=>{
  caves.light||=VillageTunnel.daylight(caves.field,landAt)
  return caves.light(x,y,z)
 }
-const nearCaves=()=>lining()||delving()?900:NEAR_CAVES
+// As far as the land is cut open: with no walls behind it an opening would show the sky.
 function relightCaves(){for(const k of caves.blocks.keys())caves.need.add(k);prev=''}
 function buildCaves(){
- if(!caves?.need.size)return
+ if(!caves)return
+ if(!caves.need.size){if(!caves.ready){caves.ready=true;prev=''}return}
  const T=VillageTunnel,start=performance.now(),x=X-hx,z=Z-hz,far=k=>{const [i,j,l]=k.split('/').map(n=>(+n+.5)*T.size);return hypot(i-x,j-Y,l-z)}
- const list=[...caves.need].map(k=>[far(k),k]).filter(q=>q[0]<nearCaves()).sort((a,b)=>a[0]-b[0])
+ const list=[...caves.need].map(k=>[far(k),k]).filter(q=>q[0]<NEAR_CAVES).sort((a,b)=>a[0]-b[0])
+ if(!list.length&&!caves.ready){caves.ready=true;prev=''}
  // Close to the eye nothing may be missing, the rest comes with the next frames.
  for(const [d,k] of list){
   // Under the ground the light of day would shine through walls that are not there yet.
-  if(performance.now()-start>(d<9?60:(below||air?.sky)&&d<90?32:9)){prev='';break}
+  if(performance.now()-start>(d<9?60:below&&d<90?32:air?.sky?6:9)){prev='';break}
   caves.need.delete(k)
   const [i,j,l]=k.split('/').map(Number),p=T.walls(caves.field,i,j,l),old=caves.blocks.get(k),v=[],made=new Map()
   if(old?.b)freeBuffer(old.b)
@@ -14003,6 +14560,8 @@ function buildCaves(){
    const shape=.8+.2*noise(q[0]*.9+q[1],q[2]*.9-q[1])
    // A trodden floor and a dark ceiling: it is clear where down is.
    const lies=(caves.field.at(q[0],q[1]-.12,q[2])-caves.field.at(q[0],q[1]+.12,q[2]))/.24,floor_=smooth((lies-.45)/.45),roof=smooth((-lies-.4)/.5),dry=1-.62*floor_
+   // In the snow the walls are white, and where little of it is left overhead the day shines through.
+   if(snow&&q[1]>bareAt(q[0],q[2])+.02&&landAt(q[0],q[2])>bareAt(q[0],q[2])+.05){c=[...q,0,3,0,8200+100*clamp(max(caveLight(...q)*(.6+.4*shape),.95*Math.exp(-max(0,deep)/1.2)),.24,1.1)];made.set(q,c);return c}
    c=[...q,clay*(1-stone)*(.72+.28*band)*dry*(1-.75*roof),.1*band*clay*dry+.5*floor_,stone*dry*(1-.75*roof),8200+100*clamp(caveLight(...q)*shape,.05,1.2)]
    made.set(q,c);return c
   }
@@ -14020,7 +14579,7 @@ function drawCaves(){
  buildCaves()
  if(!caves)return
  fx.setFloat('pastPass',0);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
- for(const q of caves.blocks.values())if(q.n&&hypot(q.x-X+hx,q.z-Z+hz)<nearCaves()){bind(q.b);triangles(0,q.n)}
+ for(const q of caves.blocks.values())if(q.n&&hypot(q.x-X+hx,q.z-Z+hz)<NEAR_CAVES){bind(q.b);triangles(0,q.n)}
  fx.setFloat('pastPass',epoch?1:0)
 }
 function cavePaths(c,x,z,w){
@@ -14036,10 +14595,11 @@ function cavePaths(c,x,z,w){
 }
 // Where a thing stands. x, z: another point of it.
 function groundOf(o,x=o.at[0],z=o.at[1]){
- if(o.level===undefined||o.species==='pond'||!caves)return landAt(x,z)
- return VillageTunnel.footing(caves.field,landAt,x,o.level,z,.5,30)??o.level
+ if(o.level===undefined||o.species==='pond'||!caves&&!snow)return bareAt(x,z)
+ // What was put on snow goes down with it, and stays where it is when more falls.
+ return VillageTunnel.footing(caves?.field||noCaves,landAt,x,o.level,z,.5,30)??o.level
 }
-const isDeep=o=>!!caves&&o.level!==undefined&&o.species!=='pond'&&o.species!=='tunnel'&&o.level<landAt(...o.at)-.6
+const isDeep=o=>(!!caves||!!snow)&&o.level!==undefined&&o.species!=='pond'&&o.species!=='tunnel'&&o.level<landAt(...o.at)-.6
 // Nobody takes a thing through the ground.
 // A ladder is within reach along its whole length: from the edge of a pit only its top is in sight.
 const reachable=o=>!caves||!strolling||o.species==='ladder'&&feetY>groundOf(o)-2.4&&feetY<groundOf(o)+o.height+2.4||abs(groundOf(o)-feetY)<2.4||!below&&!isDeep(o)
@@ -14083,7 +14643,8 @@ function stepInside(dx,dz,aslant=false){
   const land=footAt(x,z),here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
   // The tunnel controller also handles ordinary steps on the city surface.
   if((abs(x)>1890||abs(z)>1590)&&!inRozdil(x,z))return null
-  if(!inside&&solid(hx+x,hz+z))return null
+  // A tunnel in the ground goes under a house, a tunnel in the snow ends at its wall.
+  if((!inside||snow&&feetY>bareAt(x,z)-.4)&&solid(hx+x,hz+z))return null
   // On the grass, away from every hole, it is an ordinary walk.
   if(!f.near(x,z)||!inside&&feetY>here-.4&&f.at(x,land-.05,z)>.12)return land
   const y=T.footing(f,footAt,x,feetY,z,air?.35:.65,60)
@@ -14167,7 +14728,7 @@ const drillHold=ui('drillHold')
 function takeDrill(){
  if(treeMode.draft)doneTree()
  if(drill.mode==='line')drill.mode='bore'
- liner.start=null;treeMode.tool='tunnel';treeMode.group='land'
+ liner.start=null;treeMode.tool='tunnel';treeMode.group='tools'
  // Who has just been lifted from the feet to the tools of the land goes back to where they looked from.
  const h=treeMode.home
  // From a tunnel it is always back into it, unless the camera has gone far away meanwhile.
@@ -14275,6 +14836,19 @@ function evenStep(w,bores){
  return out
 }
 let drilling=null
+// The drill of the earth stops at deep snow, the drill of the snow never goes under the turf. Returns why it has to stop.
+function drillStops(a,even){
+ const look=lookWay(),hit=even||a.t===null?a.at:[X-hx,Y,Z-hz].map((v,i)=>v+look[i]*a.t)
+ if(!onSnow())return snow.depth(hit[0],hit[2])>SNOW_THIN&&hit[1]>bareAt(hit[0],hit[2])+SNOW_THIN?'Це сніг. Для нього є свій тунель: «Шуфля».':''
+ if(drill.fill)return a.at[1]<bareAt(a.at[0],a.at[2])?'Під снігом уже земля. Її засипає бур.':''
+ for(const p of [a.at,a.first])if(p){
+  let low=snowBed(p[0],p[2])
+  for(let i=0;i<8;i++)low=max(low,snowBed(p[0]+a.r*sin(i*Math.PI/4),p[2]+a.r*cos(i*Math.PI/4)))
+  p[1]=max(p[1],low+VillageTunnel.drop(a.r)+.04)
+  if(p[1]-VillageTunnel.drop(a.r)>landAt(p[0],p[2])-.1)return 'Тут немає снігу для тунелю. Землю копає бур.'
+ }
+ return ''
+}
 function startDrill(){
  if(drilling||!delving())return
  if(treeMode.draft)doneTree()
@@ -14290,24 +14864,12 @@ function goAhead(now){
  if(w.v<.02||d[1]>0&&Y>landAt(X-hx,Z-hz)+90)return
  eyeGo(d.map(v=>v*w.v*dt));holdEye()
 }
-function moveDrill(){
- if(!drilling)return
- if(!delving()){stopDrill();return}
- requestAnimationFrame(moveDrill)
- const now=performance.now()
- if(drill.mode==='bore')goAhead(now)
- if(now-drilling.last<100)return
- drilling.last=now
- const w=drilling,even=drill.mode==='even',a=even?(w.plane??=evenPlane())&&{r:1,at:w.plane.on}:drillAim()
- // From far away the button first brings the camera to the place.
- if(!w.done&&navRange>5&&(drill.fill||even)){delveAnchor();if(navRange>REACH){w.start=now;w.plane=null;comeNear(3);return}}
- if(even&&!a&&!w.told){w.told=true;houseTip('Рівняти можна в тунелі або в ямі.')}
- if(!a||drill.mode==='bore'&&a.t>spadeReach()+.5)return
- if(a.at[1]<landAt(a.at[0],a.at[2])-60)return
+// One bite of the drill, or of the snow shovel in a deep drift (w.snow).
+function carve(w,a,now,even=false){
  if(!w.done){
   // One tunnel goes on as long as it is dug in the same year. A later one is a thing of its own.
   const year=treeNow(),old=caves?.list.filter(o=>treeEdits.has(o.id)&&World.get(o.id)?.life?.[0]?.from===year&&o.bores.length<1500).map(o=>[VillageTunnel.field([o.bores]).at(...a.at),o]).filter(q=>q[0]<a.r+.6).sort((p,q)=>p[0]-q[0])[0]?.[1]
-  if(!old&&(drill.fill||even)){if(!w.told){w.told=true;houseTip(even?'Рівняти можна в тунелі або в ямі.':'Тут немає чого засипати.')}return}
+  if(!old&&!w.snow&&(drill.fill||even)){if(!w.told){w.told=true;houseTip(even?'Рівняти можна в тунелі або в ямі.':'Тут немає чого засипати.')}return}
   selectTree(old||{id:newId(),type:'tunnel',species:'tunnel',at:[a.at[0],a.at[2]],height:1,width:1},!old)
   treeMode.draft.bores=structuredClone(old?.bores||[])
   if(old)boresId.set(treeMode.draft.bores,boresMark(old.bores))
@@ -14322,7 +14884,7 @@ function moveDrill(){
   const tap=!w.stroke
   const at=tap&&a.first||a.at
   // After an open place the next wall is a new way.
-  if(tap||w.stroke.length>1500||hypot(...at.map((v,i)=>v-w.at[i]))>2.6){w.stroke=[(drill.fill?-1:1)*Math.round(a.r*100)];d.bores.push(w.stroke)}
+  if(tap||w.stroke.length>1500||hypot(...at.map((v,i)=>v-w.at[i]))>2.6){w.stroke=[(w.snow?1:drill.fill?-1:1)*Math.round(a.r*100)];d.bores.push(w.stroke)}
   w.at=at;pieces=T.drill(w.stroke,at)
   if(a.back){eyeGo(lookWay().map(v=>v*-.4));holdEye()}
   if(!pieces.length)return
@@ -14337,20 +14899,205 @@ function moveDrill(){
  }
  prev=''
 }
+function moveDrill(){
+ if(!drilling)return
+ if(!delving()){stopDrill();return}
+ requestAnimationFrame(moveDrill)
+ const now=performance.now()
+ if(drill.mode==='bore')goAhead(now)
+ if(now-drilling.last<100)return
+ drilling.last=now
+ const w=drilling,even=drill.mode==='even',a=even?(w.plane??=evenPlane())&&{r:1,at:w.plane.on}:drillAim()
+ // From far away the button first brings the camera to the place.
+ if(!w.done&&navRange>5&&(drill.fill||even)){delveAnchor();if(navRange>REACH){w.start=now;w.plane=null;comeNear(3);return}}
+ if(even&&!a&&!w.told){w.told=true;houseTip('Рівняти можна в тунелі або в ямі.')}
+ if(!a||drill.mode==='bore'&&a.t>spadeReach()+.5)return
+ if(a.at[1]<landAt(a.at[0],a.at[2])-60)return
+ const no=snow&&drillStops(a,even)
+ if(no){if(!w.told){w.told=true;houseTip(no)}return}
+ carve(w,a,now,even)
+}
 function stopDrill(){
  const w=drilling
  if(!w)return
  drilling=null;drillHold.classList.remove('held')
  if(!w.done||treeMode?.draft?.species!=='tunnel')return
+ settleDrill(w)
+}
+function settleDrill(w){
  const id=treeMode.draft.id;(treeMode.poses??=[]).push(w.from)
  doneTree()
  if(treeEdits.get(id)&&caves){cavesAsked='';syncCaves(true);caves.light=null;relightCaves();cutLand()}
 }
-drillHold.onpointerdown=e=>{if(e.button)return;e.preventDefault();try{drillHold.setPointerCapture(e.pointerId)}catch{}startDrill()}
-drillHold.onpointerup=drillHold.onpointercancel=drillHold.onlostpointercapture=drillHold.onblur=stopDrill
+const pressDrill=()=>shoveling()?startShovel():startDrill(),freeDrill=()=>{stopShovel();stopDrill()}
+drillHold.onpointerdown=e=>{if(e.button)return;e.preventDefault();try{drillHold.setPointerCapture(e.pointerId)}catch{}pressDrill()}
+drillHold.onpointerup=drillHold.onpointercancel=drillHold.onlostpointercapture=drillHold.onblur=freeDrill
 drillHold.oncontextmenu=e=>e.preventDefault()
-drillHold.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)startDrill()}}
-drillHold.onkeyup=e=>{if([' ','Enter'].includes(e.key))stopDrill()}
+drillHold.onkeydown=e=>{if([' ','Enter'].includes(e.key)){e.preventDefault();if(!e.repeat)pressDrill()}}
+drillHold.onkeyup=e=>{if([' ','Enter'].includes(e.key))freeDrill()}
+// The snow shovel. A person walks with it and clears the snow with strokes, where they look. What stands lower than they
+// can reach is taken from above and thrown aside, a higher drift is dug through as a tunnel. The earth stays as it is.
+const shovel={wide:1.6,work:null,bits:[],pose:0,told:0},shovelSizes=[{key:'wide',label:'Ширина',low:1,high:2.4,step:.2}]
+const SHOVEL_REACH=2.9,SHOVEL_HIGH=2.3,SHOVEL_TURN=.52
+const shoveling=()=>strolling&&onSnow(),shovelOffset=U.offset
+const snowDeep=(x,z)=>snowSeen()?snow.depth(x,z):0
+// What the snow lies on: the land, or the ice of a lake.
+const snowBed=(x,z)=>snowSeen()?landAt(x,z)-snow.depth(x,z):bareAt(x,z)
+function takeShovel(id){
+ if(treeMode.draft)doneTree()
+ delveHome();treeMode.tool=id;treeMode.group='tools'
+ if(selectedSite)clearHouseSelection()
+ comeDown()
+ if(!strolling){
+  // Whoever looked from above comes down to the place in the middle of the picture.
+  const at=groundUnder(innerWidth/2,innerHeight*.5)
+  if(at){pivotX=hx+at[0];pivotZ=hz+at[1]}
+  revealing++;dismounting=true
+  try{streetButton.onclick()}finally{dismounting=false}
+ }
+ if(!strolling){treeMode.tool=null;showPalette(true);houseTip('Тут ніде стати. Обери місце поруч.');return}
+ showPalette(false)
+ if(!takeShovel.told){takeShovel.told=true;houseTip('Дивись на сніг і тримай кнопку. Ноги йдуть самі.')}
+}
+function startShovel(){
+ if(shovel.work||!shoveling())return
+ if(!snowSeen()){shovelSay('Тут снігу немає.');return}
+ shovel.work={snow:true,from:[X,Y,Z,bearing,tilt],lit:0,stroke:null,done:false,t:.12,clock:performance.now(),bit:false,go:0}
+ drillHold.classList.add('held');requestAnimationFrame(moveShovel)
+}
+function stopShovel(){
+ const w=shovel.work
+ if(!w)return
+ shovel.work=null;drillHold.classList.remove('held');prev=''
+ if(w.done&&treeMode?.draft?.species==='tunnel')settleDrill(w)
+}
+function moveShovel(){
+ const w=shovel.work
+ if(!w)return
+ if(!shoveling()||seat||swim||climb||!snowSeen()){stopShovel();return}
+ requestAnimationFrame(moveShovel)
+ const now=performance.now();w.t+=min(.1,(now-w.clock)/1000)/SHOVEL_TURN;w.clock=now
+ if(w.t>=.42&&!w.bit){w.bit=true;w.took=shovelBite(w,now)}
+ if(w.t>=1){w.t%=1;w.bit=w.took=false;w.side=-(w.side||1)}
+ shovel.pose=w.t;w.go=shovelWay()?.42:0;prev=''
+}
+// How low the snow before the feet is taken. At a wall of snow one keeps the level of the feet, looking down one goes
+// deeper. On flat snow one digs in by steps, down to the turf.
+function shovelLow(x,z){
+ const u=sin(bearing),v=cos(bearing),a=X-hx,b=Z-hz,wall=max(landAt(a+u*1.2,b+v*1.2),landAt(a+u*2,b+v*2))>feetY+.7
+ return max(snowBed(x,z),feetY-max(tilt>.2?min(.5,tilt*.9):0,wall||tilt<-.15?0:.45))
+}
+// The feet go on when the way before them is clear.
+const shovelStep=()=>shovel.work&&!air?shovel.work.go:0
+function shovelWay(){
+ if(tilt>.75||tilt<-.6)return false
+ const x=X-hx,z=Z-hz,u=sin(bearing),v=cos(bearing),inside=feetY<landAt(x,z)-1.1
+ if(inside){const t=VillageTunnel.ray(caves?.field||noCaves,landAt,[x,feetY+1,z],[u,0,v],4);return (t??9)>1.25}
+ for(const k of [.6,1]){const a=x+u*k,b=z+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)continue;if(h>feetY+.35||treeMode.tool==='snowdig'&&tilt>-.15&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.14)return false}
+ return landAt(x+u,z+v)>feetY-1.3
+}
+// Where the shovel goes in: what is under the look, or the snow right before the feet.
+function shovelAim(){
+ const look=lookWay(),eye=[X-hx,Y,Z-hz],u=sin(bearing),v=cos(bearing),flat=max(.2,cos(tilt)),t=VillageTunnel.ray(caves?.field||noCaves,landAt,eye,look,SHOVEL_REACH+.1)
+ for(let k=.5;snowYard&&k<min(t??9,3.4);k+=.15){
+  const p=eye.map((q,i)=>q+look[i]*k),h=snowYard.roof(p[0],p[2])
+  if(h!==null&&p[1]<h+snow.roof+.12&&p[1]>h-.5)return {roof:true,at:p}
+ }
+ if(t!==null&&t<=SHOVEL_REACH)return {at:eye.map((q,i)=>q+look[i]*t),far:t*flat}
+ // The look goes over the snow: the shovel takes the nearest that is too high.
+ for(const k of [.9,1.4,2]){const a=eye[0]+u*k,b=eye[2]+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)return null;if(tilt<.6&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.1)return {at:[a,h,b],far:k}}
+ return null
+}
+const shovelShape=wide=>{const r=wide/2+.7;return {reach:[r,r],at:(u,v)=>clamp(1-(hypot(u,v)-wide/2)/.7)}}
+function shovelSay(text){if(performance.now()-shovel.told>4000){shovel.told=performance.now();houseTip(text)}}
+// One stroke. Returns true when there is snow on the shovel.
+function shovelBite(w,now){
+ const q=shovelAim(),u=sin(bearing),v=cos(bearing),side=w.side||1
+ if(!q)return false
+ const [x,y,z]=q.at,dirt='Тут уже земля. Її копає лопата.'
+ const fly=(from,to)=>{if(!calmMotion.matches)for(let i=0;i<16;i++)shovel.bits.push({from,to:to.map((n,k)=>n+(Math.random()-.5)*(k===1?.2:.9)),at:now+i*9,size:.018+.035*Math.random()**2,turn:Math.random()*6})}
+ const hand=[X-hx+u*1.2,Y-.35,Z-hz+v*1.2],aside=(far)=>{const a=X-hx+side*v*far+u*.6,b=Z-hz-side*u*far+v*.6;return [a,landAt(a,b),b]}
+ if(treeMode.tool==='snowheap'){
+  if(feetY<landAt(X-hx,Z-hz)-1.1){shovelSay('У тунелі сніг нема куди накидати.');return false}
+  const k=max(1.5,q.far||1.5),a=X-hx+u*k,b=Z-hz+v*k
+  if(q.roof||landAt(a,b)>feetY+SHOVEL_HIGH){shovelSay('Вище вже не докинути.');return false}
+  snow.stamp('heap',a,b,shovelShape(shovel.wide),.3);fly(hand,[a,landAt(a,b),b]);return false
+ }
+ if(q.roof){
+  if(snow.roof<.02)return false
+  snow.roof=max(0,snow.roof-.07);fly([x,y,z],aside(2.4));return true
+ }
+ const surf=landAt(x,z),bare=snowBed(x,z),inside=y<surf-.4
+ if(snowDeep(x,z)<.04||inside&&y<bare+.03&&tilt<.5){if(snowDeep(x,z)<.04?tilt>.2:true)shovelSay(snowDeep(x,z)<.04?'Тут снігу вже немає.':dirt);return false}
+ const low=tilt>.55&&!inside?max(bare,y-.5):shovelLow(x,z)
+ // The face of a drift leans back: how high it is, shows a step behind it.
+ const high=tilt>.55&&!inside?surf:min(landAt(x+u*1.2,z+v*1.2),landAt(x+u*1.8,z+v*1.8))
+ if(high-low<=SHOVEL_HIGH){
+  const was=snowDeep(x,z),shape=shovelShape(shovel.wide)
+  if(!snow.stamp('dig',x,z,shape,.55,()=>low))return false
+  const took=was-snowDeep(x,z),far=shovel.wide/2+2.3,to=aside(far)
+  if(took<.01)return false
+  // It lies down beside the way. From the bottom of a deep one it flies over the edge.
+  if(to[1]<feetY+SHOVEL_HIGH+.6)snow.stamp('heap',to[0],to[2],shovelShape(1.2),min(.3,took*.45*shovel.wide/1.6))
+  fly(hand,to);return true
+ }
+ // Too high to throw it over: a way through the drift, as high as a person.
+ const r=max(1.2,shovel.wide/2),h=max(.35,feetY<landAt(X-hx,Z-hz)-1.1?(q.far||1)-r+.9:(q.far||1)-.2),rise=abs(tilt)>.25?-Math.tan(clamp(tilt,-.7,.7))*h:0
+ const at=[X-hx+u*h,feetY+VillageTunnel.drop(r)+rise,Z-hz+v*h],a={r,t:null,at}
+ // Where the face is low, one step deeper there is room for a roof.
+ let no=drillStops(a,false)
+ for(let k=0;k<3&&no;k++){at[0]+=u*.35;at[2]+=v*.35;no=drillStops(a,false)}
+ if(no){shovelSay(dirt);return false}
+ if(solid(hx+at[0]+u*r*.6,hz+at[2]+v*r*.6)){shovelSay('Тут стіна.');return false}
+ carve(w,a,now);fly(hand,[X-hx-u*.6+side*v*.5,feetY,Z-hz-v*.6-side*u*.5]);return true
+}
+function drawShovelMark(){
+ const on=shoveling()&&treeMode.folded&&!seat&&!swim&&!climb
+ if(document.body.classList.contains('shovels')!==on)document.body.classList.toggle('shovels',on)
+ if(!on){if(!shoveling())return false}
+ if(drillHold.hidden===on)drillHold.hidden=!on
+ if(!drillUndo.hidden)drillUndo.hidden=true
+ const word=treeMode.tool==='snowheap'?'Накидати':'Копати'
+ const icon=thingLeaf.snowdig,path=drillHold.querySelector('path')
+ if(drillHold.lastChild.textContent!==word)drillHold.lastChild.textContent=word
+ if(path.getAttribute('d')!==icon)path.setAttribute('d',icon)
+ if(!digRing.hasAttribute('hidden')){digRing.setAttribute('hidden','');ringKey=''}
+ return true
+}
+// The shovel in the hands and the snow that flies from it. Everything is counted from the eyes.
+function drawShovel(){
+ if(!cardLens||!shoveling()||!treeMode.folded&&!shovel.work){shovel.bits.length=0;return}
+ const {R,B,F}=cardLens,v=[],now=performance.now(),w=shovel.work,t=w?w.t:0,lit=clamp(caves?caveLight(X-hx,Y,Z-hz):1,.25,1)
+ const ease=k=>{k=clamp(k);return k*k*(3-2*k)},side=w?.side||1
+ // In, up, aside, and back.
+ const push=ease(t/.4)-ease((t-.45)/.25),lift=ease((t-.42)/.2)-ease((t-.8)/.2),turn=(ease((t-.55)/.18)-ease((t-.8)/.2))*side
+ const spot=(a,b,c)=>[0,1,2].map(i=>R[i]*a+B[i]*b+F[i]*c)
+ const box=(o,e,rgb)=>{
+  const c=(a,b,d)=>o.map((n,i)=>n+e[0][i]*a+e[1][i]*b+e[2][i]*d)
+  for(const [k,p,q,m] of [[0,1,2,.8],[1,2,0,1.1],[2,0,1,.92]])for(const g of [-1,1]){
+   const n=(a,b)=>{const u=[0,0,0];u[k]=g;u[p]=a;u[q]=b;return c(...u)},z=[n(-1,-1),n(1,-1),n(1,1),n(-1,1)]
+   for(const i of [0,1,2,0,2,3])v.push(...z[i],...rgb.map(x=>x*m*lit*(k===1&&g<0?.75:1)),1)
+  }
+ }
+ const sway=w||calmMotion.matches?0:.012*sin(stride),x=.2-.5*turn,y=-.76+.4*lift+sway,z=1.2+.45*push,tip=.3-.5*lift+.1*push
+ const mul=(e,k)=>e.map(n=>n*k),along=[0,1,2].map(i=>F[i]*cos(tip)-B[i]*sin(tip)+R[i]*-.35*turn),l=hypot(...along),A=mul(along,1/l)
+ const S=(()=>{const c=[A[1]*B[2]-A[2]*B[1],A[2]*B[0]-A[0]*B[2],A[0]*B[1]-A[1]*B[0]],n=hypot(...c)||1;return mul(c,1/n)})(),U=[S[1]*A[2]-S[2]*A[1],S[2]*A[0]-S[0]*A[2],S[0]*A[1]-S[1]*A[0]],up=U[0]*B[0]+U[1]*B[1]+U[2]*B[2]<0?-1:1
+ const O=spot(x,y,z),part=(a,b,c)=>O.map((n,i)=>n+S[i]*a+U[i]*up*b+A[i]*c),wood=[.60,.44,.27],blade=[.36,.45,.52]
+ box(part(0,0,0),[mul(S,.21),mul(U,.008),mul(A,.19)],blade)
+ for(const g of [-1,1])box(part(g*.21,.03,0),[mul(S,.008),mul(U,.035),mul(A,.19)],blade)
+ box(part(0,.03,-.19),[mul(S,.21),mul(U,.035),mul(A,.008)],blade)
+ box(part(0,.045,-.6),[mul(S,.012),mul(U,.012),mul(A,.42)],wood)
+ if(w?.took&&t<.74)for(const [a,c,k] of [[0,0,1],[-.09,.05,.7],[.09,-.05,.75]])box(part(a,.05+.02*k,c),[mul(S,.09*k),mul(U,.055*k),mul(A,.09*k)],[.90,.93,.97])
+ shovel.bits=shovel.bits.filter(o=>now-o.at<520)
+ for(const o of shovel.bits){
+  const k=(now-o.at)/520
+  if(k<0)continue
+  const p=[0,1,2].map(i=>o.from[i]+(o.to[i]-o.from[i])*k+(i===1?2.6*k*(1-k):0)),g=o.size
+  box([p[0]+hx-X,p[1]-Y,p[2]+hz-Z],[[g*cos(o.turn),g*.3,g*sin(o.turn)],[-g*.3*cos(o.turn),g,-g*.3*sin(o.turn)],[-g*sin(o.turn),0,g*cos(o.turn)]],[.90,.93,.97])
+ }
+ if(shovel.bits.length)prev=''
+ fx.setFloat3(shovelOffset,0,0,0);const b=buf(v);bind(b);triangles(0,v.length/7);freeBuffer(b)
+}
 const drillUndo=ui('drillUndo')
 drillUndo.onclick=async()=>{
  const from=treeMode?.poses?.pop()
@@ -14373,7 +15120,7 @@ function takeLine(){
  if(treeMode.draft)doneTree()
  const near=delved,foot=strolling||near
  if(near){delved=false;document.body.classList.remove('delving');}
- treeMode.tool='tunnel';treeMode.group='land';drill.mode='line';liner.start=null;liner.i=liner.point=-1
+ treeMode.tool='tunnel';treeMode.group='tools';drill.mode='line';liner.start=null;liner.i=liner.point=-1
  const at=near?[X-hx+7*sin(bearing),Z-hz+7*cos(bearing)]:foot?riseUp():groundUnder(innerWidth/2,innerHeight*.45)
  if(foot){pivotX=hx+at[0];pivotZ=hz+at[1];heightBias=0;navRange=75;tilt=1.05;placeEye()}
  if(selectedSite)clearHouseSelection()
@@ -14587,7 +15334,7 @@ function drawDrill(){
  if(drillUndo.hidden===back)drillUndo.hidden=!back
  treeBar.classList.toggle('drills',works)
  const word=drillWords[drill.mode]
- if(drillHold.lastChild.textContent!==word){drillHold.lastChild.textContent=word;drillHold.querySelector('path').setAttribute('d',drill.mode==='bore'?'M12 20V5M5 12l7-7 7 7':'M5 19L15 9M12 4c4 0 8 4 8 8M12 4l8 8')}
+ if(drillHold.lastChild.textContent!==word||drillHold.querySelector('path').getAttribute('d')===thingLeaf.snowdig){drillHold.lastChild.textContent=word;drillHold.querySelector('path').setAttribute('d',drill.mode==='bore'?'M12 20V5M5 12l7-7 7 7':'M5 19L15 9M12 4c4 0 8 4 8 8M12 4l8 8')}
  if(works&&drill.mode==='even'){
   // A square on the wall, the floor or the ceiling under the look.
   const q=drilling?.plane||evenPlane(),c=q&&evenCell(q),R=drill.flat/2
@@ -14697,34 +15444,1008 @@ function syncSoil(){
  pondCount++
 }
 // Water follows the tunnels of the same year. It fills what is lower than the pond, or runs away through it.
-let waterKey='',pondCount=0,waterRevision=0
+let stoodAt={year:NaN,list:[]},waterKey='',pondCount=0,waterRevision=0
 function syncWater(){
  const key=pondCount+'|'+(ponds.length?cavesKey:'')
  if(key===waterKey)return
  waterKey=key
  const before=ponds.map(o=>o.level+'/'+(o.seep?.tops.length||0)).join()
+ const year=displayYear
  ponds=ponds.flatMap(o=>{
   if(o.old)return [o]
   const seep=caves?VillageWater.seep(caves.field,landAt,o.basin,o.full):null,level=seep?seep.level-(seep.level<o.full?.03:0):o.full
   return [{...o,seep,level,strips:level>o.bottom+.03?VillageSoil.flood(o.basin,level):[]}]
  })
  if(before!==ponds.map(o=>o.level+'/'+(o.seep?.tops.length||0)).join()){waterRevision++;prev=''}
+ // A pond that has lost its bank, or got a tunnel, does not vanish: its water runs away.
+ for(const o of stoodAt.year===year?stoodAt.list:[]){
+  const now=ponds.find(q=>q.id===o.id)
+  if(!o.old&&!(surge.get(o.id)?.level>=o.level)&&World.now(o.id,treeYear())&&(now?now.level<o.level-.08:true))surge.set(o.id,o)
+ }
+ stoodAt={year,list:ponds}
 }
 // The lakes of today: {level,ring,box}.
 let lakeList=null
 function lakeOver(x,z){
  if(shownYear()||scan3.enabled)return null
  if(!lakeList&&countryside)lakeList=[...countryside[1].map(([ring,,level])=>({ring,level})),{ring:mochylo,level:mochyloLevel}].map(o=>({...o,box:VillageSoil.plot.bounds(o.ring)}))
- return lakeList?.find(({ring,box:b})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&withinRing(ring,x,z))?.level??null
+ const i=lakeList?.findIndex(({ring,box:b})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&withinRing(ring,x,z))??-1
+ return i<0||runsOut('lake'+i)?null:lakeList[i].level
 }
 // The level of the water that a point at the height y belongs to, or null. y may be a little over the surface.
 function waterOver(x,y,z){
- if(caves&&y<landAt(x,z)-.02){
+ if(caves&&y<(sand?landAt:bareAt)(x,z)-.02){
   if(!caves.field.near(x,z))return null
   for(const o of ponds)if(o.seep&&VillageWater.holds(o.seep,x,min(y,o.level-.05),z)&&y<o.level+.5)return o.level
-  return null
+  return tunnelWater(x,y,z)
  }
- return pondAt(x,z)??lakeOver(x,z)
+ const still=pondAt(x,z)??lakeOver(x,z),risen=floodOver(x,z)
+ return risen===null?still:still===null?risen:max(still,risen)
+}
+// The water that moves: a storm, a pond that breaks its dam or runs out through a ditch or a tunnel. It is counted apart
+// from the picture, in a worker, on the land of the shown year with all that people dug and heaped there.
+const landHeights=new Map(),surge=new Map()
+let floodSource='',calmLand='',landWas='',dugAt=-1e6
+const pours=()=>climate.enabled&&climate.weather===3&&VillageFlood.rain(climate.power)>VillageFlood.WEAK
+// The streams of the shown year that somebody blocked, or dug into. Such a stream is counted from a place above the
+// first dug one down to the next lake or to its end. Below a dam there is only what comes round the dam, or by another stream.
+let wayKey='',wayList=[]
+function streamsDug(){
+ const key=[shownYear(),soilRevision,restKey].join()
+ if(key===wayKey)return wayList
+ wayKey=key;wayList=[]
+ const own=soils.filter(o=>o.cells).map(o=>({o,box:VillageSoil.box(o)}))
+ if(!own.length)return wayList
+ const all=stormStreams(shownYear()).filter(o=>o.width).concat(shownYear()||!countryside?.[3]?.[0]?[]:{id:'side',line:countryside[3][0],width:1.16}),F=VillageFlood,rests=restWater()
+ const inside=(x,z)=>x>F.X0+16&&z>F.Z0+16&&x<F.X0+F.W*8-24&&z<F.Z0+F.H*8-24
+ for(const {id,line,width} of all){
+  if(!own.some(({box:b})=>line.some(([x,z],i)=>{const [u,w]=line[max(0,i-1)];return boxesMeet([min(x,u),min(z,w),max(x,u),max(z,w)],b,width)})))continue
+  const path=surface(hx+line[0][0],hz+line[0][1])<surface(hx+line.at(-1)[0],hz+line.at(-1)[1])?line.slice().reverse():line,p=[]
+  for(let i=1;i<path.length;i++){const [a,b]=path[i-1],[u,w]=path[i],n=max(1,Math.ceil(hypot(u-a,w-b)/2));for(let q=0;q<n;q++)p.push([a+(u-a)*q/n,b+(w-b)*q/n])}
+  p.push(path.at(-1).slice(0,2))
+  const raised=([x,z])=>own.some(({o,box:b})=>x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1&&abs(VillageSoil.lift(o,x,z))>.3)
+  const first=p.findIndex(q=>inside(...q)&&raised(q))
+  if(first<0)continue
+  const last=p.findLastIndex(q=>inside(...q)&&raised(q))
+  let from=first,to=last,way=0
+  while(from>0&&way<44&&inside(...p[from-1])){way+=hypot(p[from][0]-p[from-1][0],p[from][1]-p[from-1][1]);from--}
+  const lake=([x,z])=>rests.some(o=>x>o.box[0]&&x<o.box[2]&&z>o.box[1]&&z<o.box[3]&&o.inside(x,z))
+  while(to<p.length-1&&inside(...p[to+1])&&(to-last<12||!lake(p[to])))to++
+  wayList.push({id,line:p.slice(from,to+1),from:first-from,width,flow:riverFlow(id,p[from])??.14*width*width,whole:to===p.length-1,end:true,fed:[]})
+ }
+ // The streams that run into a counted one bring it their water, those that are counted themselves run into it on their own.
+ for(const {id,line,width} of all)for(const w of wayList){
+  if(w.id===id)continue
+  const down=surface(hx+line[0][0],hz+line[0][1])<surface(hx+line.at(-1)[0],hz+line.at(-1)[1])?line[0]:line.at(-1)
+  let best=12,i=-1;w.line.forEach(([x,z],k)=>{const l=hypot(x-down[0],z-down[1]);if(l<best){best=l;i=k}})
+  if(i<4||i>w.line.length-4)continue
+  const own=wayList.find(o=>o.id===id&&o.whole)
+  if(own)own.end=false
+  else w.fed.push([i,riverFlow(id,down)??.14*width*width])
+ }
+ return wayList
+}
+// Boxes round the pieces of the beds that have no water now.
+function dryBeds(q){
+ const runs=[]
+ q.ways?.forEach((w,i)=>{
+  const wet=q.runs?.[i];if(!wet)return
+  let run=null
+  for(let k=w.from;k<w.line.length;k++)if(!wet[k]){if(!run)runs.push(run={w,points:[]});run.points.push(w.line[k])}else run=null
+ })
+ runs.sort((a,b)=>b.points.length-a.points.length).splice(12)
+ const total=runs.reduce((n,r)=>n+r.points.length,0),out=[]
+ runs.forEach((r,i)=>{
+  const share=max(1,min(12-out.length-(runs.length-1-i),Math.round(12*r.points.length/total))),size=Math.ceil(r.points.length/share),m=r.w.width+1.6
+  for(let k=0;k<r.points.length;k+=size){const s=r.points.slice(k,k+size+1),x=s.map(p=>p[0]),z=s.map(p=>p[1]);out.push(min(...x)-m,min(...z)-m,max(...x)+m,max(...z)+m)}
+ })
+ return out
+}
+// All ponds and lakes of the shown year: {id,level,box,inside}.
+let restKey='',restList=[]
+function restWater(){
+ const key=[shownYear(),ponds.map(o=>o.id+o.level).join(),!!countryside].join()
+ if(key!==restKey){
+  restKey=key;lakeOver(0,0)
+  restList=shownYear()?[]:(lakeList||[]).map((o,i)=>({id:'lake'+i,level:o.level,box:o.box,inside:(x,z)=>withinRing(o.ring,x,z)}))
+  for(const o of ponds){
+   const rows=rowsOf(o.strips);let a=Infinity,b=-Infinity,c=Infinity,e=-Infinity
+   for(const [z,u,v] of o.strips){a=min(a,u);b=max(b,v);c=min(c,z);e=max(e,z)}
+   restList.push({id:o.id,own:!o.old,level:o.level,box:[a,c,b,e],inside:(x,z)=>rows.get(Math.round(z))?.some(q=>x>=q[1]&&x<=q[2])})
+  }
+ }
+ return restList
+}
+const boxesMeet=(a,b,m)=>a[0]<b[2]+m&&a[2]>b[0]-m&&a[1]<b[3]+m&&a[3]>b[1]-m
+// Is there something dug beside a lake or a pond of an old map? Those of the hand keep to their basin by themselves.
+let dugKey='',dugNear=false
+function dugByWater(){
+ const key=[soilRevision,cavesKey,restKey].join()
+ if(key!==dugKey){
+  dugKey=key
+  const boxes=[...soils.filter(o=>o.cells).map(o=>VillageSoil.box(o)),...tunnelBoxes()]
+  dugNear=boxes.length>0&&restWater().some(o=>!o.own&&boxes.some(b=>boxesMeet(b,o.box,4)))
+ }
+ return dugNear
+}
+const tunnelBoxes=()=>caves?caves.list.map((_,who)=>{const all=caves.field.all.filter(s=>s.who===who&&!s.fill);return [min(...all.map(s=>s.edge[0])),min(...all.map(s=>s.edge[2])),max(...all.map(s=>s.edge[3])),max(...all.map(s=>s.edge[5]))]}):[]
+// The empty slope: living water, drops.js. thirst of the grounds: grass, earth, clay, sand, stone, asphalt.
+const THIRST=[1,1,2,.03,20,.5,0],sandWater={pour:500},DN=321,TN=640,TT=32,TW=TN/TT
+// The knots lie where the drawn land has its own, or the land would come through the water.
+// The square of living water, 320 metres wide, goes where water is poured or a spring is near: see waterHere.
+let DX=Math.round(hx-160)-hx,DZ=Math.round(hz-160)-hz
+let springs=[],wells=[],sandTap=null,sandSpeed=1,liveTex=null
+// Springs are things of the slope. Those of the first days were kept apart: they become things once.
+async function bringSprings(){
+ const key=/*site*/''+'sand.springs',old=sand&&localStorage.getItem(key)
+ if(!old)return
+ localStorage.removeItem(key)
+ try{for(const [x,z,flow] of JSON.parse(old)){const k=YardForms.kinds.spring;await keepTree({id:newId(),type:k.type,parent:'woods',species:'spring',at:[x,z],height:k.height,width:k.width,flow,life:treeLife(new Date().getFullYear(),null)},null,false)}}catch{}
+}
+// The ground as it is: the land by metres, and the hollows under it with their floor and roof.
+function sandLand(q){
+ if(!q.bare&&!sand)q.bare=landSquare(Math.round(DX-knotX),Math.round(DZ-knotZ),DN,false)
+ if(!q.bare){q.bare=new Float32Array(DN*DN);for(let k=0;k<DN*DN;k++)q.bare[k]=survey(hx+DX+k%DN,hz+DZ+floor(k/DN))}
+ const land=q.bare.slice(),thirst=new Float32Array(DN*DN).fill(1),each=(b,job)=>{for(let j=max(0,floor(b[1]-DZ));j<=min(DN-1,b[3]-DZ+1);j++)for(let i=max(0,floor(b[0]-DX));i<=min(DN-1,b[2]-DX+1);i++)job(j*DN+i,DX+i,DZ+j)}
+ for(const o of soils)if(o.cells)each(VillageSoil.box(o),(k,x,z)=>{land[k]+=VillageSoil.lift(o,x,z);const s=VillageSoil.top(o,x,z);if(s)thirst[k]=THIRST[s]})
+ for(const o of plots)if(o.box)each(o.box,(k,x,z)=>{const s=plotAt(x,z)?.skin;if(s)thirst[k]=THIRST[s]})
+ if(!sand){
+  // Water goes round the houses. Lakes and rivers take all that comes to them, unless they are frozen.
+  const roofs=roofSquare(DX,DZ,DN),wet=waterSquare(DX,DZ,DN),holds=ices.still>=ICE_HOLDS,runs=ices.run>=ICE_HOLDS
+  for(let k=0;k<DN*DN;k++){if(roofs[k]===roofs[k])land[k]+=.35;const l=wet.level[k];if(l===l&&l>land[k]){land[k]=l;if(!(wet.river[k]?runs:holds))thirst[k]=1e8}}
+ }
+ let low=null,roof=null,open=null
+ if(caves&&caves.list.length){
+  low=new Float32Array(DN*DN).fill(NaN);roof=new Float32Array(DN*DN).fill(NaN);open=new Uint8Array(DN*DN)
+  const f=caves.field,deep=min(...f.all.map(s=>s.edge[1]))-.5
+  for(const b of tunnelBoxes())each(b,(k,x,z)=>{
+   if(low[k]===low[k]||!f.near(x,z))return
+   const h=land[k],free=y=>f.at(x,y,z)<0
+   let from=null,best=null
+   for(let y=h-.05,last=false;;y-=.25){
+    const is=y>deep&&free(y)
+    if(is&&!last)from=y
+    if(!is&&last&&from-y>.7)best=[y,from]
+    last=is;if(y<=deep)break
+   }
+   if(!best)return
+   let [a,top]=best,c=a+.25;for(let s=0;s<5;s++){const m=(a+c)/2;if(free(m))c=m;else a=m}
+   low[k]=c;open[k]=top>h-.1?1:0;roof[k]=open[k]?1e4:top+.12
+  })
+ }
+ return {land,low,roof,open,thirst}
+}
+// How warm it is over the water. Without weather nothing freezes.
+const frostNow=()=>climate.enabled?climate.heat:10
+// Ice carries a person from this thickness. A hole in it, where somebody fell through, freezes over again by itself.
+const ICE_HOLDS=.05
+const iceAt=(x,z)=>{const own=sand?0:lakeIce(x,z);if(own)return own;const q=drops,a=Math.round(x-DX),b=Math.round(z-DZ);if(!q?.icy||a<0||b<0||a>=DN||b>=DN)return 0;const o=b*DN+a;return q.mirror[o]===q.mirror[o]?q.frost[o]:0}
+// The top of the ice with its snow under somebody at the height y; null where there is none, where it is thin, or over their head.
+function iceTop(x,z,y=1e9){
+ if(iceAt(x,z)<ICE_HOLDS)return null
+ const l=(sand?null:stillOver(x,z))??drops.mirror[Math.round(z-DZ)*DN+Math.round(x-DX)]
+ return y<l-.35?null:l+(snowSeen()?snow.depth(x,z):0)
+}
+function breakIce(x,z){
+ if(!sand&&stillOver(x,z)!==null){breakLake(x,z);return}
+ const q=drops,near=q.holes.find(o=>hypot(o.x-x,o.z-z)<.5)
+ if(near){near.ice=0;return}
+ q.holes.push({x,z,r:1.35,ice:0});if(q.holes.length>60)q.holes.shift()
+ mirrors(q)
+}
+function holesFreeze(q,dt){
+ if(!q.holes.length)return
+ const heat=frostNow();let done=false
+ for(const o of q.holes){o.ice=VillageDrops.frost(o.ice,heat,dt);const k=Math.round(o.z-DZ)*DN+Math.round(o.x-DX),all=q.solid?.get(k);if(all===undefined||all<=o.ice+.01){o.gone=done=true}else if(abs((o.shown??0)-o.ice)>.004){o.shown=o.ice;done=true}}
+ if(done){q.holes=q.holes.filter(o=>!o.gone);mirrors(q)}
+}
+// The snow knows where there is water under it and where ice.
+let iceTold=0,iceSquare=''
+function tellSnow(q,now){
+ if(!snow||snow.cx===null)return
+ const at=snow.cx+','+snow.cz,moved=at!==iceSquare
+ if(!moved&&(!q.retell||now-iceTold<600))return
+ iceTold=now;q.retell=false;iceSquare=at
+ if(q.wetList?.length||q.toldWet)snow.waters(q.mirror,q.frost,DN,DX,DZ,moved)
+ q.toldWet=q.wetList?.length>0
+}
+// The square of water moves when somebody pours near its edge or beyond, or comes to a spring that is there.
+function waterHere(q,now){
+ if(sandTap&&now-sandTap.at<400)q.held=now+60000
+ const own=sand?springs:thaws()?[]:springs.filter(p=>hypot(p[0]-X+hx,p[1]-Z+hz)<130)
+ const near=(p,o)=>hypot(p[0]-X+hx,p[1]-Z+hz)<hypot(o[0]-X+hx,o[1]-Z+hz)?p:o
+ const at=sandTap&&now-sandTap.at<400?sandTap.to:now<(q.held||0)&&hypot(X-hx-DX-160,Z-hz-DZ-160)<200?null:own.length?own.reduce((o,p)=>near(p,o)):rainsHere()||thaws()?[X-hx,Z-hz]:null
+ if(!at||[at[0]-DX,at[1]-DZ].every(v=>v>40&&v<DN-41))return
+ const x=Math.round(hx+at[0]-160)-hx,z=Math.round(hz+at[1]-160)-hz,move=[Math.round(x-DX),Math.round(z-DZ)]
+ DX=x;DZ=z
+ if(q.worker)q.move=q.move?[q.move[0]+move[0],q.move[1]+move[1]]:move
+ q.bare=q.g=null;q.pools.clear();q.mirror.fill(NaN);q.signed.fill(-.02);q.stamp.fill(-1e9);q.frost.fill(0);q.wetList=[]
+ for(const o of q.meshes.values())if(o.b)freeBuffer(o.b)
+ for(const [,m] of q.made)if(m?.b)freeBuffer(m.b)
+ q.still.clear();q.batch=[];q.made=[];q.meshes.clear();q.torn.clear();for(let t=0;t<TW*TW;t++)q.fresh.add(t)
+}
+// The counting has fallen or keeps silent: it begins anew, the springs go on.
+// In the village the living water is there only around the person: from the can, from melting snow and from the springs.
+function endDrops(){const q=drops;if(!q)return;q.worker?.terminate();for(const o of q.meshes.values())if(o.b)freeBuffer(o.b);for(const [,m] of q.made)if(m?.b)freeBuffer(m.b);drops=null;landWet='';prev=''}
+let dropsNeed=0
+function villageDrops(now){
+ if(scan3.enabled||eraTime<300||!valley||!drains||!lakeBeds||!riverNet&&!shownYear()){endDrops();return}
+ const near=strolling||delving()||Y-surface(X,Z)<130
+ if(sandTap&&now-sandTap.at<400||near&&(thaws()||liveSprings().some(p=>hypot(p[0]-X+hx,p[1]-Z+hz)<130)))dropsNeed=now
+ if(now-dropsNeed>20000&&(!drops||hypot(X-hx-DX-160,Z-hz-DZ-160)>400||!drops.is.length&&!drops.pools.size)){endDrops();return}
+ dropsFrame(now)
+}
+const liveSprings=()=>sand?springs:springs.filter(p=>hypot(p[0]-X+hx,p[1]-Z+hz)<300)
+const rainsHere=()=>sand&&pours()
+function againWater(q){q.worker?.terminate();q.worker=null;q.sent='';q.since=performance.now();q.busy=q.ready=false;q.move=null;q.is=new Float32Array(0);q.pools.clear();q.asleep=q.calm=0;q.mean=null;q.loop=[];if(q.g)mirrors(q)}
+// Water that stays as it is needs no counting: as long as the land, the springs and the weather are the same, the numbers
+// from before are true. The flow is drawn on from its mean, only the ripples move. It is also kept for the next visit,
+// under the hash of the land and the springs: with the same hash the water is there at once.
+const sandWaterKey=/*site*/''+'sand.water'
+function waterHash(g){
+ let h=2166136261;const mix=v=>{h=Math.imul(h^v,16777619)}
+ for(const a of [g.land,g.low])if(a)for(let k=0;k<a.length;k++)mix(a[k]===a[k]?Math.round(a[k]*50):-1)
+ if(g.open)for(let k=0;k<g.open.length;k+=1)mix(g.open[k])
+ for(const s of springs)for(const v of s)mix(Math.round((v??-1)*100))
+ return (h>>>0).toString(36)
+}
+const packed=a=>{let s='';const b=new Uint8Array(a.buffer,a.byteOffset,a.byteLength);for(let i=0;i<b.length;i+=4096)s+=String.fromCharCode(...b.subarray(i,i+4096));return btoa(s)}
+let waterOff=false
+function keepWater(q,kept){
+ if(waterOff||!sand)return
+ try{
+  if(!kept.pools.length&&!kept.drops.length){localStorage.removeItem(sandWaterKey);return}
+  const s=JSON.stringify({v:1,at:[Math.round(DX+hx),Math.round(DZ+hz)],hash:q.hash,grain:+kept.grain.toFixed(4),pools:kept.pools,drops:packed(kept.drops)})
+  if(s.length<4e5)localStorage.setItem(sandWaterKey,s)
+ }catch{}
+}
+function savedWater(){
+ try{
+  const o=JSON.parse(localStorage.getItem(sandWaterKey)||'null')
+  if(o?.v!==1||!Array.isArray(o.at)||!Array.isArray(o.pools))return null
+  const b=Uint8Array.from(atob(o.drops),c=>c.charCodeAt(0));if(b.length%12)return null
+  return {...o,drops:new Int16Array(b.buffer)}
+ }catch{return null}
+}
+function sleepWater(q,now){
+ q.asleep=now;q.settled=false;q.cold=frostNow()<0;q.dozed=now
+ // What runs now goes on running in the picture.
+ for(let k=0;k<q.stamp.length;k++)if(now-q.stamp[k]<2500)q.stamp[k]=1e15
+}
+function wakeWater(q,now){
+ if(!q.asleep)return
+ q.asleep=0;q.settled=false;q.mean=null;q.loop=[];q.calm=0
+ for(let k=0;k<q.stamp.length;k++)if(q.stamp[k]>1e14)q.stamp[k]=now
+ for(const t of q.lit)q.fresh.add(t)
+}
+// What falls or runs under the ground while the water is asleep: the last seconds of it again and again.
+function dropsLoop(q,now){
+ const L=q.loop;if(!q.asleep||L.length<4)return q
+ const span=(L.at(-1).at-L[0].at)/(L.length-1),t=(now-L[0].at)%(span*L.length),i=min(L.length-1,floor(t/span)),is=L[i].is,dt=(t-i*span)/1000,pos=new Float32Array(is.length/9*4)
+ for(let e=0,k=0;e<is.length;e+=9,k+=4){const v=is[e+7]<0?is[e+7]+10:0;pos[k]=is[e]+is[e+3]*dt;pos[k+1]=is[e+1]+(is[e+7]<0?v*dt-4.9*dt*dt:0);pos[k+2]=is[e+2]+is[e+4]*dt;pos[k+3]=1}
+ return {is,pos}
+}
+function dropsFrame(now){
+ if(!globalThis.Worker)return
+ const q=drops||={worker:null,sent:'',since:0,busy:false,ready:false,asked:now,was:new Float32Array(0),is:new Float32Array(0),from:[],at:now,span:120,pools:new Map(),mirror:new Float32Array(DN*DN).fill(NaN),signed:new Float32Array(DN*DN).fill(-.02),stamp:new Float64Array(DN*DN).fill(-1e9),frost:new Float32Array(DN*DN),holes:[],icy:false,still:new Set(),batch:[],batchAt:0,made:[],asleep:0,settled:false,calm:0,mean:null,loop:[],keptAt:now,tick:now,meshes:new Map(),torn:new Set(),fresh:new Set(),lit:new Set(),time:0,drawn:0}
+ if(q.busy&&now-q.asked>6000&&!document.hidden)againWater(q)
+ if(!q.busy)waterHere(q,now)
+ holesFreeze(q,min(.25,(now-q.tick)/1000)*sandSpeed);q.tick=now;if(sand)tellSnow(q,now)
+ const live=liveSprings(),place=sand?'':'|'+shownYear()+'|'+restKey+'|'+(ices.still>=ICE_HOLDS)+(ices.run>=ICE_HOLDS)+houseRevision()
+ const made=soilRevision+'|'+cavesKey+'|'+live.join('/')+'|'+plots.length+'|'+DX+'|'+DZ+place
+
+ if(q.asleep){
+  const cold=frostNow()<0
+  if(q.sent!==made||q.move||rainsHere()||thaws()||cold!==q.cold||sandTap&&now-sandTap.at<400||snow?.any&&climate.weather===4&&q.pools.size)wakeWater(q,now)
+  else{
+   if((cold||q.icy)&&!q.busy&&now-q.dozed>1000){q.worker.postMessage({doze:(now-q.dozed)/1000*sandSpeed,heat:frostNow()});q.busy=true;q.asked=q.dozed=now}
+   liveWater(q,now);return
+  }
+ }
+ if(q.sent!==made&&!q.busy&&now-q.since>(q.sent?250:0)&&countryside!==undefined&&(sand||reliefReady(Math.round(DX-knotX),Math.round(DZ-knotZ),DN))){
+  q.since=now;q.sent=made;q.ready=false
+  // At first: the water of the last visit, when it stood on the same land. The land itself comes a little later than the
+  // picture, so it is asked again after each change of the first seconds.
+  if(q.saved===undefined){q.saved=sand?savedWater():null;q.born=now;if(q.saved){DX=q.saved.at[0]-hx;DZ=q.saved.at[1]-hz;q.bare=null}}
+  if(q.saved&&(now-q.born>20000||sandTap))q.saved=null
+  const g=sandLand(q);q.g=g;q.hash=waterHash(g)
+  const saved=q.saved?.hash===q.hash?q.saved:null
+  if(saved)q.saved=null
+  q.sent=soilRevision+'|'+cavesKey+'|'+live.join('/')+'|'+plots.length+'|'+DX+'|'+DZ+place
+  if(!q.worker){
+   try{q.worker=new Worker(document.querySelector('script[src*="drops.js"]').src)}catch{return}
+   q.worker.onmessage=e=>dropsNews(q,e.data)
+   q.worker.onerror=()=>againWater(q)
+  }
+  q.worker.postMessage({...g,saved,move:q.move,springs:live.map(([x,z,v,y])=>[x-DX-160,y??null,z-DZ-160,v/1000])});q.move=null
+  for(let t=0;t<TW*TW;t++)if(q.lit.has(t)||q.meshes.has(t)){q.torn.add(t);q.fresh.add(t)}
+  mirrors(q)
+ }
+ const rains=rainsHere()||thaws(),tap=sandTap&&(now-sandTap.at<400||!sandTap.sent)?[sandTap.to[0]-DX-160,sandTap.deep?sandTap.y:null,sandTap.to[1]-DZ-160,sandWater.pour/1000]:null
+ if(q.ready&&!q.busy&&now-q.asked>90&&(rains||tap||live.length||q.is.length||q.pools.size)){
+  if(tap)sandTap.sent=true
+  q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:rainsHere()?VillageFlood.rain(climate.power):0,thaw:snow?.water(DX,DZ),heat:frostNow(),tap,keep:!q.saved&&(now-q.keptAt>8000||q.calm===1)});q.asked=now;if(now-q.keptAt>8000)q.keptAt=now
+ }
+ liveWater(q,now)
+}
+// Water that falls close over a steep slope is drawn on the slope, not as lumps in the air.
+function skims(q,d,i){
+ if(d[i+7]>=0||!q.g)return false
+ const a=Math.round(d[i]-DX),b=Math.round(d[i+2]-DZ),k=b*DN+a
+ return a>=0&&b>=0&&a<DN&&b<DN&&!q.g.open?.[k]&&d[i+1]>q.g.land[k]-1.2&&d[i+1]<q.g.land[k]+1.8
+}
+function dropsNews(q,m){
+ if(m.asleep){
+  q.busy=false;let moved=false
+  for(const p of m.pools){const o=q.pools.get(p.id);if(o){if(abs((o.cold||0)-p.ice)>(p.ice<.06?.004:.015)||!p.ice!==!o.cold)moved=true;o.ice=p.ice}}
+  if(moved)mirrors(q);return
+ }
+ if(m.ready!==undefined||!m.drops){q.ready=true;q.asked=performance.now();return}
+ const now=performance.now(),old=q.is,by=new Map()
+ for(let i=0;i<m.drops.length;i+=9){m.drops[i]+=DX+160;m.drops[i+2]+=DZ+160}
+ for(let i=0;i<old.length;i+=9)by.set(old[i+6],i)
+ if(m.kept)keepWater(q,m.kept)
+ q.busy=false;q.time=m.time;q.took=m.took;q.ran=m.ran
+ q.was=old;q.is=m.drops;q.from=new Int32Array(m.drops.length/9)
+ q.span=min(400,max(60,q.span*.6+(now-q.at)*.4));q.at=now
+ for(let i=0,k=0;i<m.drops.length;i+=9,k++)q.from[k]=by.get(m.drops[i+6])??-1
+ const is=new Set();let moved=false
+ for(const p of m.pools){
+  is.add(p.id);const o=q.pools.get(p.id)
+  if(!o){q.pools.set(p.id,p);moved=true}
+  else{if(p.places||abs(o.shown-p.level)>.002||abs((o.cold||0)-p.ice)>(p.ice<.06?.004:.015)||!p.ice!==!o.cold)moved=true;o.ice=p.ice;o.level=p.level;o.area=p.area;o.vol=p.vol;if(p.places)o.places=p.places}
+ }
+ for(const id of q.pools.keys())if(!is.has(id)){q.pools.delete(id);moved=true}
+ if(moved)mirrors(q)
+ // Where drops go the land gets a skin of water, the picture on it says what is wet.
+ const N=DN,add=(k,t)=>{if(now-q.stamp[k]>1500)q.torn.add(t);q.stamp[k]=now}
+ for(let i=0;i<m.drops.length;i+=9){
+  if(m.drops[i+7]&&!skims(q,m.drops,i))continue
+  const r=Math.ceil(wideOf(m.drops[i+5]))+1,a=Math.round(m.drops[i]-DX),b=Math.round(m.drops[i+2]-DZ),dug=q.g?.open,here=dug&&(dug[b*N+a]||m.drops[i+1]<q.g.land[b*N+a]-.6?1:0)
+  for(let v=max(0,b-r);v<=min(N-1,b+r);v++)for(let u=max(0,a-r);u<=min(N-1,a+r);u++)if(!dug||dug[v*N+u]===here)add(v*N+u,floor(min(v,N-2)/16)*TW+floor(min(u,N-2)/16))
+ }
+
+ // Settled once: its mean is taken. Settled again: it may sleep.
+ if(m.calm&&!q.calm){q.mean=null;q.loop=[]}
+ q.calm=m.calm||0
+ if(q.calm){
+  const rows=[];for(let i=0;i<m.drops.length;i+=9)if(m.drops[i+7])for(let e=0;e<9;e++)rows.push(m.drops[i+e])
+  q.loop.push({at:now,is:Float32Array.from(rows)});if(q.loop.length>26)q.loop.shift()
+  if(q.calm>1&&!q.still.size&&!q.batch.length&&(q.mean?.n>20&&now-q.mean.since>3000||!m.drops.length))sleepWater(q,now)
+ }else q.loop=[]
+ if(now-(q.swept||0)>1000){q.swept=now;for(const t of q.meshes.keys())q.torn.add(t)}
+ prev=''
+}
+// How wide a drop lies on the ground.
+const wideOf=v=>clamp(1.5*Math.sqrt(v/.05),.6,2.1)
+// Still water: for each metre of the land its level, and how deep it is, below zero on the shore.
+function mirrors(q){
+ const N=DN,{land,low,open}=q.g||{},m=q.mirror,s=q.signed,touch=k=>{const i=k%N,j=floor(k/N);for(const b of [j-1,j])for(const a of [i-1,i])if(a>=0&&b>=0&&a<N-1&&b<N-1){const t=floor(b/16)*TW+floor(a/16);q.still.add(t);q.fresh.add(t)}}
+ if(!land)return
+ const top=k=>open?.[k]?low[k]:land[k],old=q.wetList||[],next=[]
+ const fresh=new Map(),solid=q.solid=new Map(),f=q.frost
+ for(const p of q.pools.values()){p.shown=p.level;p.cold=p.ice||0;for(const o of p.places||[])if(o<N*N&&top(o)<p.level){fresh.set(o,p.level);if(p.cold)solid.set(o,p.cold)}}
+ q.icy=solid.size>0;q.retell=true
+ let rim=[...fresh.keys()]
+ for(let r=0;r<2;r++){
+  const more=[]
+  for(const k of rim){const l=fresh.get(k),i=k%N,j=floor(k/N);for(let b=max(0,j-1);b<=min(N-1,j+1);b++)for(let a=max(0,i-1);a<=min(N-1,i+1);a++){const o=b*N+a;if(!fresh.has(o)&&top(o)>l-.03){fresh.set(o,l);more.push(o);if(solid.has(k))solid.set(o,solid.get(k))}}}
+  rim=more
+ }
+ const now_=new Map(solid)
+ if(q.icy)for(const o of q.holes){const a=o.x-DX,b=o.z-DZ;for(let j=Math.ceil(b-o.r);j<=b+o.r;j++)for(let i=Math.ceil(a-o.r);i<=a+o.r;i++){const k=j*N+i;if(i>=0&&j>=0&&i<N&&j<N&&hypot(i-a,j-b)<o.r&&now_.has(k))now_.set(k,min(now_.get(k),o.ice))}}
+ for(const k of old)if(!fresh.has(k)){m[k]=NaN;s[k]=-.02;f[k]=0;touch(k)}
+ for(const k of fresh.keys()){const c=now_.get(k)||0;if(abs(f[k]-c)>.0035||!f[k]!==!c){f[k]=c;touch(k)}}
+ for(const [k,l] of fresh){
+  // Beside a dug wall the water goes on up to the wall, which stands somewhere between two knots.
+  const d=!open?.[k]&&low&&[1,-1,N,-N].some(n=>open[k+n]&&low[k+n]<l)?.06:max(-.6,l-top(k));if(!(abs(m[k]-l)<.001)||abs(s[k]-d)>.001){m[k]=l;s[k]=d;touch(k)}next.push(k)}
+ q.wetList=next
+}
+const drawnTiles={d:null}
+// The map of the living water for the picture, two points for a metre: speed, depth and foam. Drops are smeared on it in
+// every frame at the place where they are now.
+function liveWater(q,now){
+ if(!q.g)return
+ const n=q.is.length/9,k=min(1,(now-q.at)/q.span)
+ if(!n&&!q.lit.size&&!q.fresh.size)return
+ if(now-q.drawn<30&&!q.fresh.size)return
+ const hush=q.asleep?min(1,(now-q.asleep)/700):0
+ if(q.settled&&!q.fresh.size){q.drawn=now;skins(q,now);prev='';return}
+ const dt=min(.1,(now-q.drawn)/1000);q.drawn=now
+ const w=drawnTiles.d||={film:new Float32Array(TN*TN),x:new Float32Array(TN*TN),z:new Float32Array(TN*TN),foam:new Float32Array(TN*TN),part:new Uint8Array(TT*TT*4)}
+ const now_=new Set(),pos=q.pos?.length===n*4?q.pos:q.pos=new Float32Array(n*4)
+ const clean=new Set(q.settled?q.fresh:[...q.lit,...q.fresh])
+ const wipe=t=>{const a=t%TW*TT,b=floor(t/TW)*TT;for(let j=b;j<b+TT;j++){const o=j*TN+a;w.film.fill(0,o,o+TT);w.x.fill(0,o,o+TT);w.z.fill(0,o,o+TT);w.foam.fill(0,o,o+TT)}}
+ for(const t of clean)wipe(t)
+ if(!q.settled)for(let i=0;i<n;i++){
+  const e=i*9,o=q.from[i],a=q.is
+  let x=a[e],y=a[e+1],z=a[e+2],grown=1
+  if(o>=0){const b=q.was;x=b[o]+(x-b[o])*k;y=b[o+1]+(y-b[o+1])*k;z=b[o+2]+(z-b[o+2])*k}else grown=k
+  pos[i*4]=x;pos[i*4+1]=y;pos[i*4+2]=z;pos[i*4+3]=grown
+  if(a[e+7]&&!skims(q,a,e))continue
+  const v=a[e+5]*grown,r=wideOf(a[e+5])*(.6+.4*grown),u=a[e+3],s=a[e+4],f=a[e+8]*(a[e+7]?.35:1),R=r*2,cx=(x-DX)*2-.5,cz=(z-DZ)*2-.5,most=3*v/(Math.PI*r*r)
+  const i0=max(0,Math.ceil(cx-R)),i1=min(TN-1,floor(cx+R)),j0=max(0,Math.ceil(cz-R)),j1=min(TN-1,floor(cz+R))
+  for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+   const d=((i-cx)*(i-cx)+(j-cz)*(j-cz))/(R*R);if(d>=1)continue
+   const h=most*(1-d)*(1-d),o=j*TN+i;w.film[o]+=h;w.x[o]+=h*u;w.z[o]+=h*s;w.foam[o]+=h*f
+  }
+  for(const b of [j0>>5,j1>>5])for(const c of [i0>>5,i1>>5])now_.add(b*TW+c)
+ }
+ const cells=(t,job)=>{const a=t%TW*TT,b=floor(t/TW)*TT;for(let j=b;j<b+TT;j++)for(let o=j*TN+a,e=o+TT;o<e;o++)job(o)}
+ if(q.calm&&!q.asleep){
+  const M=q.mean||={film:new Float32Array(TN*TN),x:new Float32Array(TN*TN),z:new Float32Array(TN*TN),foam:new Float32Array(TN*TN),n:0,since:now,tiles:new Set()}
+  M.n++;for(const t of now_){M.tiles.add(t);cells(t,o=>{const h=w.film[o];if(h){M.film[o]+=h;M.x[o]+=w.x[o];M.z[o]+=w.z[o];M.foam[o]+=w.foam[o]}})}
+ }else if(q.asleep&&q.mean){
+  const M=q.mean,b=hush/M.n,a=1-hush
+  for(const t of q.settled?[...q.fresh].filter(t=>M.tiles.has(t)):new Set([...M.tiles,...now_])){
+   if(!clean.has(t)&&!now_.has(t)){wipe(t);clean.add(t)}
+   cells(t,o=>{w.film[o]=w.film[o]*a+M.film[o]*b;w.x[o]=w.x[o]*a+M.x[o]*b;w.z[o]=w.z[o]*a+M.z[o]*b;w.foam[o]=w.foam[o]*a+M.foam[o]*b});now_.add(t)
+  }
+ }
+ if(!liveTex){
+  liveTex=g.createTexture();g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex)
+  g.pixelStorei(g.UNPACK_ALIGNMENT,4);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
+  const none=new Uint8Array(TN*TN*4);for(let i=0;i<none.length;i+=4){none[i]=none[i+1]=128;none[i+2]=66}
+  g.texImage2D(g.TEXTURE_2D,0,g.RGBA,TN,TN,0,g.RGBA,g.UNSIGNED_BYTE,none)
+  for(const [a,b] of [[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,a,b)
+ }else{g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex);g.pixelStorei(g.UNPACK_ALIGNMENT,4);g.pixelStorei(g.UNPACK_FLIP_Y_WEBGL,false);g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)}
+ const s=q.signed,out=w.part
+ for(const t of new Set([...clean,...now_])){
+  const a=t%TW*TT,b=floor(t/TW)*TT
+  for(let j=0,c=0;j<TT;j++){
+   const v=(b+j+.5)/2,jj=floor(v),y=v-jj
+   for(let i=0;i<TT;i++,c+=4){
+    const u=(a+i+.5)/2,ii=floor(u),x=u-ii,e=jj*DN+ii,o=(b+j)*TN+a+i,h=w.film[o]
+    const still=(s[e]*(1-x)+s[e+1]*x)*(1-y)+(s[e+DN]*(1-x)+s[e+DN+1]*x)*y,d=max(still,h>0?h-.01:-1)
+    out[c]=h?128+max(-127,min(127,w.x[o]/h*21.25)):128;out[c+1]=h?128+max(-127,min(127,w.z[o]/h*21.25)):128
+    // Fine steps where the edge is: .3 is where the water ends.
+    out[c+2]=255*(d>=0?.3+.7*d/(d+.15):.3+.3*d/(.15-d))
+    out[c+3]=h?255*clamp(w.foam[o]/h*min(1,h/.02)):0
+   }
+  }
+  g.texSubImage2D(g.TEXTURE_2D,0,a,b,TT,TT,g.RGBA,g.UNSIGNED_BYTE,out)
+ }
+ g.bindTexture(g.TEXTURE_2D,parcelTex)
+ q.lit=q.settled?q.lit:now_;q.fresh.clear()
+ if(hush===1)q.settled=true
+ skins(q,now)
+ prev=''
+}
+// The skin of the water: flat over still water, close on the ground where drops run. The picture on it ends where the
+// water does, so its own edge is never seen.
+// The floor of one square metre of something dug, by quarters of a metre; NaN where there is earth.
+function fineFloor(q,k){
+ const all=q.g.fine||=new Map(),was=all.get(k[0])
+ if(was)return was
+ const out=new Float32Array(25).fill(NaN),h=k.map(n=>q.g.land[n]),deep=min(...k.filter(n=>q.g.open[n]).map(n=>q.g.low[n]))-1.5,i=k[0]%DN,j=floor(k[0]/DN),f=caves.field
+ // Squares that touch must find the same floor on their common side: each point is looked for by itself, from the turf down.
+ for(let w=0;w<5;w++)for(let u=0;u<5;u++){
+  const x=DX+i+u/4,z=DZ+j+w/4,top=(h[0]*(4-u)+h[1]*u)*(4-w)/16+(h[2]*(4-u)+h[3]*u)*w/16
+  let n=0;if(f.at(x,top-.05,z)>=0)continue
+  while(top-.05-n*.15>deep-3&&f.at(x,top-.05-n*.15,z)<0)n++
+  let a=top-.05-n*.15,c=a+.15;for(let e=0;e<4;e++){const m=(a+c)/2;if(f.at(x,m,z)<0)c=m;else a=m}
+  out[w*5+u]=c
+ }
+ // Into the earth the floor goes on as it is beside it, on a side by that side alone.
+ for(let r=0;r<3;r++){
+  const was=out.slice()
+  for(let n=0;n<25;n++)if(was[n]!==was[n]){
+   const u=n%5,w=floor(n/5),x=u%4===0,z=w%4===0;if(x&&z)continue
+   let sum=0,c=0;for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){if(x&&a||z&&b)continue;const o=was[(w+b)*5+u+a];if(o===o){sum+=o;c++}}
+   if(c)out[n]=sum/c
+  }
+ }
+ all.set(k[0],out);return out
+}
+// In one square metre: the turf up to the edge of what is dug, and the edge itself by short pieces, each end with
+// its height and the way out of the earth. It changes only with the land.
+function turfEdge(q,k,X0,Z0){
+ const all=q.g.edges||=new Map(),was=all.get(k[0])
+ if(was)return was
+ const Q=4,h=k.map(n=>q.g.land[n]),y=(u,w)=>(h[0]*(1-u)+h[1]*u)*(1-w)+(h[2]*(1-u)+h[3]*u)*w,flat=[],turf=[],cuts=[],f=[]
+ const p=[[0,0],[1,0],[0,1],[1,1]].map(([u,w],n)=>[X0+u,h[n],Z0+w])
+ VillageTunnel.clip(flat,p[0],p[1],p[2],solidLand);VillageTunnel.clip(flat,p[1],p[3],p[2],solidLand)
+ for(let n=0;n<flat.length;n+=3)turf.push(flat[n]-X0,flat[n+1]+.045,flat[n+2]-Z0)
+ for(let w=0;w<=Q;w++)for(let u=0;u<=Q;u++)f.push(solidLand([X0+u/Q,y(u/Q,w/Q),Z0+w/Q]))
+ for(let w=0;w<Q;w++)for(let u=0;u<Q;u++)for(const tri of [[[0,0],[1,0],[0,1]],[[1,0],[1,1],[0,1]]]){
+  const p=tri.map(([x,z])=>[u+x,w+z,f[(w+z)*(Q+1)+u+x]]),cut=[]
+  for(let e=0;e<3;e++){
+   const A=p[e],B=p[(e+1)%3];if(A[2]>0===B[2]>0)continue
+   const m=A[2]/(A[2]-B[2]),x=(A[0]+(B[0]-A[0])*m)/Q,z=(A[1]+(B[1]-A[1])*m)/Q,X=X0+x,Z=Z0+z,Y=y(x,z),g=[solidLand([X+.12,Y,Z])-solidLand([X-.12,Y,Z]),solidLand([X,Y,Z+.12])-solidLand([X,Y,Z-.12])],l=hypot(...g)||1
+   cut.push([x,z,Y,g[0]/l,g[1]/l])
+  }
+  if(cut.length===2)cuts.push(cut)
+ }
+ const out={turf,cuts};all.set(k[0],out);return out
+}
+function skins(q,now){
+ const N=DN,{land,low,open}=q.g,top=k=>open?.[k]?low[k]:land[k],start=performance.now(),NONE=1e6
+ const snowOn=k=>sand&&snow&&q.frost[k]?snow.at(DX+k%N,DZ+floor(k/N)):0
+ const put=(t,m)=>{if(m===undefined)return;const old=q.meshes.get(t);if(old?.b)freeBuffer(old.b);if(m)q.meshes.set(t,m);else q.meshes.delete(t)}
+ // Still water that rises or freezes: all its pieces are changed in one moment, or a seam would be seen between them.
+ if(!q.batch.length&&q.still.size&&now-q.batchAt>350){
+  const far=t=>hypot(DX+t%TW*16+8-X+hx,DZ+floor(t/TW)*16+8-Z+hz)
+  q.batch=[...q.still].map(t=>[far(t),t]).sort((a,b)=>a[0]-b[0]).slice(0,24).map(o=>o[1]);q.batchAt=now
+  for(const t of q.batch)q.still.delete(t)
+ }
+ while(q.batch.length&&performance.now()-start<3){const t=q.batch.pop();q.torn.delete(t);q.made.push([t,shape(t)]);if(!q.batch.length){for(const o of q.made)put(...o);q.made=[]}}
+ for(const t of q.torn){
+  if(performance.now()-start>3)break
+  // The shape of one place is made anew at most twice in a second, the picture on it goes on in every frame.
+  if(now-(q.meshes.get(t)?.at||0)<500)continue
+  q.torn.delete(t);put(t,shape(t))
+ }
+ function shape(t){
+  // Of each knot: the level of still water, and whether drops run there.
+  const a=t%TW*16,b=floor(t/TW)*16,h=new Float32Array(1156);let any=false
+  for(let j=0,o=0;j<17;j++)for(let i=0;i<17;i++,o++){
+   const k=(b+j)*N+a+i,l=q.mirror[k],film=now-q.stamp[k]<2500
+   h[o]=l===l?l:NONE;h[289+o]=film?top(k):NONE
+   if(l===l&&q.frost[k]){h[578+o]=q.frost[k]<.06?q.frost[k]:.06+(q.frost[k]-.06)*.27;h[867+o]=snowOn(k)}
+   if(l===l||film)any=true
+  }
+  const old=q.meshes.get(t)
+  if(old&&old.h.every((v,i)=>abs(v-h[i])<.004))return
+  if(!any)return null
+  // One surface of water: at its level where it stands, close on the ground where it runs, flat towards a dry bank.
+  const runsAt=k=>now-q.stamp[k]<2500,lies=k=>{const l=q.mirror[k],y=top(k);return l>y?l+snowOn(k):runsAt(k)?y+.045:l===l?l+snowOn(k):y+.02}
+  // Beside something dug the earth is a wall: the water of the floor goes on into it at its own height.
+  const bank=k=>{let sum=0,n=0;for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&open[o]&&(q.mirror[o]>top(o)||runsAt(o))){sum+=lies(o);n++}}
+   if(!n)for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&open[o]){sum+=lies(o);n++}}
+   return n?sum/n:land[k]}
+  // Is there anything of the other kind beside: something dug near the turf, or turf near what is dug?
+  const byDug=k=>{const is=!!open?.[k];if(!open)return false;for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&!!open[o]!==is)return !is}return is}
+  // How much of the turf around is under running water: where it is little, the veil does not reach the bottom.
+  const runsNear=k=>{for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&open[o]&&runsAt(o))return true}return false}
+  const wetEdge=k=>{let wet=0,all=0;for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&!open[o]){all++;if(runsAt(o))wet++}}return all?wet/all:0}
+  const turfOnly=p=>solidLand([p[0],p[1]-.045,p[2]]),mix4=(h,u,w)=>(h[0]*(1-u)+h[1]*u)*(1-w)+(h[2]*(1-u)+h[3]*u)*w
+  const v=[],sheet=(i,j,y,keep,fade)=>{
+   const at4=[0,1,N,N+1].map(n=>(b+j)*N+a+i+n),p=[[0,0],[1,0],[0,1],[1,1]].map(([u,w],n)=>[DX+a+i+u,y[n],DZ+b+j+w,1.01+min(.9,snowOn(at4[n])*2),fade?.[n]||0,-q.frost[at4[n]],3])
+   for(const [x,z,w] of [[0,1,2],[1,3,2]])if(keep)VillageTunnel.clip(v,p[x],p[z],p[w],keep);else v.push(...p[x],...p[z],...p[w])
+  }
+  for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+   const k=[0,1,N,N+1].map(n=>(b+j)*N+a+i+n),dug=k.map(n=>!!open?.[n]),holes=dug.filter(Boolean).length,mixed=holes&&holes<4
+   const low_=k.map((n,e)=>mixed&&!dug[e]?bank(n):lies(n)),fall=mixed||holes?low_:k.map(n=>open&&byDug(n)?bank(n):NaN)
+   // The edge itself is finer than the knots: it may bend into a square whose corners are all turf or all floor.
+   const edge=caves&&(mixed||k.some(n=>byDug(n)!==!!holes)),pours=edge?k.map(wetEdge):null
+   if(k.some((n,e)=>(!mixed||dug[e])&&(q.mirror[n]>top(n)||runsAt(n)))){
+    if(!holes||!caves)sheet(i,j,low_,edge?turfOnly:null,edge?k.map(n=>q.mirror[n]===q.mirror[n]||runsAt(n)?0:-1):null)
+    else{
+     // The floor of what is dug is rounder than the knots tell: running water follows the floor itself.
+     const real=fineFloor(q,k),near=k.map(n=>runsNear(n)?1:0),run=near.some(n=>n),limit=k.map((n,e)=>near[e]*(q.mirror[n]>top(n)?.12:.9)),y=(u,w)=>{const h=mix4(low_,u/4,w/4),d=real[w*5+u]+.035-h;return d>0?h+min(d,mix4(limit,u/4,w/4)):h},at=(u,w)=>v.push(DX+a+i+u/4,y(u,w),DZ+b+j+w/4,1.01+min(.9,mix4(k.map(snowOn),u/4,w/4)*2),0,-mix4(k.map(n=>q.frost[n]),u/4,w/4),3)
+     let bent=false;if(run)for(let n=0;n<25&&!bent;n++)bent=y(n%5,floor(n/5))>mix4(low_,n%5/4,floor(n/5)/4)+.004
+     if(!bent)sheet(i,j,low_)
+     else for(let w=0;w<4;w++)for(let u=0;u<4;u++){at(u,w);at(u+1,w);at(u,w+1);at(u+1,w);at(u+1,w+1);at(u,w+1)}
+    }
+   }
+   if(!pours||!pours.some(w=>w))continue
+   // Over the edge: on the turf up to it, and from it down as one veil.
+   const rim=turfEdge(q,k,DX+a+i,DZ+b+j),weight=k.map((n,e)=>dug[e]?min(1,pours[e]*2)-1:runsAt(n)?0:-1)
+   if(holes)for(let n=0;n<rim.turf.length;n+=3){const u=rim.turf[n],w=rim.turf[n+2];v.push(DX+a+i+u,rim.turf[n+1],DZ+b+j+w,1.01,mix4(weight,u,w),0,3)}
+   const some=fall.filter(l=>l===l),fall_=fall.map(l=>l===l?l:some.reduce((a,l)=>a+l,0)/some.length)
+   for(const cut of rim.cuts){
+    const rows=cut.map(([x,z,y,c,d])=>{
+     const X=DX+a+i+x,Z=DZ+b+j+z,far=min(1,mix4(pours,x,z)*2.4*(.75+.5*noise(X*2.3,Z*2.3))),to=y-(y-mix4(fall_,x,z))*far
+     return [-.12,0,.3,.6,.85,1].map(s=>[X-c*.4*s,y+.045-(s>0?max(0,y+.2-to)*s*s:0),Z-d*.4*s,1.01,s===1?-.2:0,0,3])
+    })
+    for(let n=0;n<5;n++)v.push(...rows[0][n],...rows[1][n],...rows[0][n+1],...rows[1][n],...rows[1][n+1],...rows[0][n+1])
+   }
+  }
+  return {h,at:now,b:v.length?buf(v):null,n:v.length/7}
+ }
+}
+// The level of the still water over a place of the land, or null.
+function mirrorOver(x,z){
+ const q=drops,a=x-DX,b=z-DZ
+ if(!q?.g||a<0||b<0||a>=DN-1||b>=DN-1)return null
+ const l=q.mirror[Math.round(b)*DN+Math.round(a)]
+ return l===l&&l>landAt(x,z)+.01?l:null
+}
+function caveWater(x,y,z){
+ const q=drops,a=Math.round(x-DX),b=Math.round(z-DZ)
+ if(!q?.g?.low||a<0||b<0||a>=DN||b>=DN)return null
+ const k=b*DN+a
+ for(const p of q.pools.values())if(y<p.level+.4&&q.g.low[k]<p.level&&p.level<q.g.roof[k]+2){p.set=p.of===p.places?p.set:new Set(p.of=p.places);if(p.set.has(DN*DN+k)||p.set.has(k))return p.level}
+ return null
+}
+function drawDrops(){
+ drawHose()
+ const q=drops
+ if(!q?.g)return
+ fx.setFloat('pastPass',0)
+ engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
+ // The roads of the village are drawn a little over their place, and the water over them.
+ if(!sand){engine.setZOffset(-3);engine.setZOffsetUnits(-6)}
+ if(liveTex){
+  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,liveTex);fx.setFloat4('liveBox',DX,DZ,1/320,TN)
+  for(const o of q.meshes.values())if(o.n){bind(o.b);triangles(0,o.n)}
+  fx.setFloat4('liveBox',0,0,0,0);g.bindTexture(g.TEXTURE_2D,parcelTex)
+ }
+ // What falls through the air, and what runs under the ground.
+ const v=[],L=cardLens,N=DN,D_=dropsLoop(q,performance.now())
+ if(L&&D_.pos)for(let i=0;i<D_.pos.length/4;i++){
+  const w=D_.is[i*9+7],x=D_.pos[i*4],y=D_.pos[i*4+1],z=D_.pos[i*4+2];if(!w||skims(q,D_.is,i*9))continue
+  // Over the edge of something dug the veil shows how it falls.
+  if(q.g.open){const A=Math.round(x-DX),B=Math.round(z-DZ),R=w<0?2:1,{open,low}=q.g;let near=false;for(let n=-R;n<=R;n++)for(let e=-R;e<=R;e++){const k=(B+n)*N+A+e;near||=!!open[k]||w<0&&low[k]===low[k]}if(near)continue}
+  const r=wideOf(D_.is[i*9+5])*D_.pos[i*4+3]
+  if(w<0){
+   // A lump of falling water, long along its way.
+   const u=D_.is[i*9+3],s=w+10,c=D_.is[i*9+4],l=hypot(u,s,c)||1,long=r*.3*(1+min(1,l*.15)),thin=r*.22,D=[u/l,s/l,c/l]
+   let S=[D[1]*L.F[2]-D[2]*L.F[1],D[2]*L.F[0]-D[0]*L.F[2],D[0]*L.F[1]-D[1]*L.F[0]];const m=hypot(...S);if(m<.05)S=L.R;else S=S.map(q=>q/m)
+   const at=a=>{const e=Math.cos(a)*long,f=Math.sin(a)*thin;v.push(x+D[0]*e+S[0]*f,y+.05+D[1]*e+S[1]*f,z+D[2]*e+S[2]*f,1.01,min(1,.35+D_.is[i*9+8]),.505,3)}
+   for(let e=0;e<8;e++){at(e*Math.PI/4);at((e+1)*Math.PI/4);v.push(x,y+.05,z,1.01,min(1,.35+D_.is[i*9+8]),.7,3)}
+  }else for(let e=0;e<10;e++)for(const a of [e,e+1,-1])v.push(x+(a<0?0:r*.8*Math.cos(a*Math.PI/5)),y+(a<0?.05:.03),z+(a<0?0:r*.8*Math.sin(a*Math.PI/5)),1.01,min(1,D_.is[i*9+8]),a<0?.62:.505,3)
+ }
+ // Still water under the ground: from wall to wall.
+ if(q.g.low)for(const p of q.pools.values()){
+  if(!p.places)continue
+  if(p.skinOf!==p.places||abs(p.skinAt-p.level)>.003){
+   p.skinOf=p.places;p.skinAt=p.level;const f=p.skin=[],set=new Set(),{land,low,roof,open}=q.g
+   for(const o of p.places)if(o>=N*N&&low[o-N*N]<p.level&&roof[o-N*N]>p.level-.3)set.add(o-N*N)
+   const cells=new Set();for(const k of set)for(let b=-2;b<2;b++)for(let a=-2;a<2;a++)cells.add(k+b*N+a)
+   for(const c of cells){
+    const four=[c,c+1,c+N,c+N+1];if(four.some(k=>open[k])||!four.every(k=>low[k]===low[k]||land[k]>p.level+.2))continue
+    const a=DX+c%N,b=DZ+floor(c/N);for(const [x,z] of [[0,0],[1,0],[0,1],[1,0],[1,1],[0,1]])f.push(a+x,p.level,b+z,1.01,0,.7,3)
+   }
+  }
+  for(const e of p.skin)v.push(e)
+ }
+ if(v.length){const o=buf(v);bind(o);triangles(0,v.length/7);freeBuffer(o)}
+ if(!sand){engine.setZOffset(0);engine.setZOffsetUnits(0)}
+ engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true)
+ fx.setFloat('pastPass',epoch?1:0)
+}
+let ahead=null
+function stormFrame(now){
+ if(sand){dropsFrame(now);return}
+ villageDrops(now)
+ if(!globalThis.VillageFlood||!globalThis.Worker)return
+ const fits=!scan3.enabled&&eraTime>=300&&!!valley&&!!drains&&!!lakeBeds,rains=fits&&pours()
+ if(!fits){if(storm)endStorm();return}
+ restWater()
+ const made=soilRevision+'|'+cavesKey+'|'+restKey
+ if(landWas!==displayYear+'|'+made){if(treeMode&&landWas.startsWith(displayYear+'|'))dugAt=now;landWas=displayYear+'|'+made}
+ // While somebody works on the land, its heights are read ahead, so that the water answers at once.
+ if(['land','tools'].includes(treeMode?.group)&&!storm){
+  const name=stormLand(shownYear())
+  if(ahead?.name!==name)ahead={name,read:readLand(name)}
+  const end=performance.now()+3
+  while(!ahead.done&&performance.now()<end)ahead.done=ahead.read.next().done
+ }
+ const wakes=rains||surge.size>0||calmLand!==made&&(dugByWater()||streamsDug().length>0)
+ if(!storm&&!wakes)return
+ const year=shownYear()
+ if(storm&&storm.year!==year&&stormLand(year)!==storm.land){endStorm();if(!wakes)return}
+ if(!storm)storm={id:now,year,land:stormLand(year),earth:groundNow?.key??'',levels:new Float32Array(VillageFlood.W*VillageFlood.H).fill(NaN),blocks:new Map(),skins:new Map(),torn:new Set(),wet:0,low:[],pipes:[],time:0,rained:0,busy:false,ready:false,asked:now,moved:now,sent:''}
+ storm.year=year
+ const q=storm,F=VillageFlood
+ if(q.sent!==made){
+  if(q.waits!==made){q.waits=made;q.since=now;q.survey=null}
+  // While the brush works, the land changes in every frame.
+  if(!q.sent||now-q.since>600&&!q.busy&&q.ready){
+   q.survey||=surveyLand(q,made,now)
+   const end=performance.now()+6
+   while(performance.now()<end&&!q.survey.next().done);
+  }
+ }
+ if(rains||surge.size){q.still=false;q.moved=now}
+ if(q.ready&&!q.busy&&!q.still&&now-q.asked>200){
+  if(!rains&&q.sent===made&&now-q.moved>(q.wet?15000:3000)){
+   q.still=true
+   if(!q.low.some(Boolean)&&!q.ways?.length){calmLand=made;endStorm();return}
+  }else{
+   // What has just been dug is seen almost as it goes. A minute of the storm takes a second, and later the time goes faster still.
+   // A dammed stream fills its valley slowly, so there the time hurries sooner.
+   const fills=q.ways?.length&&!q.low.some(Boolean)&&!rains,fresh=(now-dugAt)/1000,rate=dugAt<0&&!rains?1500:fills?min(clamp(750/max(.05,q.ways[0].flow),900,4000),40+fresh*30):fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
+   q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0})
+   q.asked=now
+  }
+ }
+ // The drawn water follows, a little in each frame.
+ for(const start=performance.now();q.torn.size&&performance.now()-start<2.5;prev=''){
+  const [part]=q.torn;q.torn.delete(part)
+  const old=q.skins.get(part),v=F.skin(q.levels,part,q.blocks,q.ground,q.tiny)
+  if(old)freeBuffer(old.b)
+  if(!v.length){q.skins.delete(part);continue}
+  const a=new Float32Array(v.length/3*7),mud=q.rained>1?2:1.45
+  const foam=foamOf(v)
+  for(let i=0,k=0;i<v.length;i+=3,k+=7){a[k]=v[i];a[k+1]=v[i+1];a[k+2]=v[i+2];a[k+3]=mud;a[k+4]=foam[i/3];a[k+6]=3}
+  q.skins.set(part,{b:buf(a),n:v.length/3,x:F.X0+(part%F.CW+.5)*F.CHUNK*F.D,z:F.Z0+(floor(part/F.CW)+.5)*F.CHUNK*F.D})
+ }
+}
+// Where the surface goes down steeply the water is fast and white: for each corner, by all triangles that meet there.
+function foamOf(v){
+ const at=new Map(),out=new Float32Array(v.length/3)
+ const name=i=>v[i]*8192+v[i+2]
+ for(let i=0;i<v.length;i+=9){
+  const a=v[i+3]-v[i],b=v[i+5]-v[i+2],c=v[i+6]-v[i],d=v[i+8]-v[i+2],e=a*d-b*c,p=v[i+4]-v[i+1],q=v[i+7]-v[i+1],f=hypot(p*d-q*b,q*a-p*c)/abs(e||1)
+  for(let k=i;k<i+9;k+=3){const s=at.get(name(k));if(s){s[0]+=f;s[1]++}else at.set(name(k),[f,1])}
+ }
+ for(let k=0;k<v.length;k+=3){const s=at.get(name(k));out[k/3]=clamp((s[0]/s[1]-.035)/.2)}
+ return out
+}
+// Two years with the same ponds and streams are one land.
+const stormStreams=year=>World.at(year||today,'stream').filter(o=>o.line)
+const stormLand=year=>(groundNow?.key??'')+'/'+stormStreams(year).map(o=>o.id).join()
+function endStorm(){
+ if(!storm)return
+ storm.worker?.terminate()
+ for(const o of storm.skins.values())freeBuffer(o.b)
+ if(storm.tubes)freeBuffer(storm.tubes.b)
+ if(storm.brook)freeBuffer(storm.brook.b)
+ storm=null;prev='';showStorm()
+}
+// The land goes to the worker: heights before people dug, read once and a little in each frame, and what they changed.
+const FINE=1100
+const bareLand=(x,z)=>{let h=survey(hx+x,hz+z);for(const s of beds)h+=VillageSoil.lift(s,x,z);return h}
+function* readLand(name){
+ const {W,H,X0,Z0}=VillageFlood,n=W*H,bare=bareLand
+ let land=landHeights.get(name)
+ if(!land){if(landHeights.size>2)landHeights.clear();landHeights.set(name,land={h:new Float32Array(n),at:0})}
+ for(;land.at<n;land.at++){
+  if((land.at&63)===0)yield
+  const k=land.at,x=X0+k%W*8,z=Z0+floor(k/W)*8,a=bare(x-2,z-2),b=bare(x+2,z-2),c=bare(x-2,z+2),e=bare(x+2,z+2)
+  land.h[k]=(min(a,b,c,e)+(a+b+c+e)/4)/2
+ }
+ return land
+}
+function* surveyLand(q,made,now){
+ const F=VillageFlood,{W,H,X0,Z0}=F,n=W*H,bare=bareLand,land=yield* readLand(q.land)
+ const own=soils.filter(o=>o.cells).map(o=>({o,box:VillageSoil.box(o)})),lift=new Float32Array(n),rests=restWater().slice(),dug=new Map()
+ const raise=(x,z)=>{let h=0;for(const {o,box:b} of own)if(x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1)h+=VillageSoil.lift(o,x,z);return h}
+ const eachIn=(b,m,job)=>{for(let j=max(1,Math.round((b[1]-m-Z0)/8));j<=min(H-2,Math.round((b[3]+m-Z0)/8));j++)for(let i=max(1,Math.round((b[0]-m-X0)/8));i<=min(W-2,Math.round((b[2]+m-X0)/8));i++)job(j*W+i,X0+i*8,Z0+j*8)}
+ for(const {box} of own){
+  const cells=[];eachIn(box,0,(k,x,z)=>cells.push([k,x,z]))
+  for(const [k,x,z] of cells){
+   if(dug.has(k))continue
+   yield
+   let sum=0,most=0
+   for(let q=0;q<16;q++){const v=raise(x-3+2*(q&3),z-3+2*(q>>2));sum+=v;most=max(most,abs(v))}
+   if(most>.12){lift[k]=sum/16;dug.set(k,0)}
+  }
+ }
+ const lines=stormStreams(q.year).map(o=>o.line)
+ yield
+ const pipes=caves?VillageWater.pipes(caves.field,landAt,tunnelBoxes().filter(b=>rests.some(o=>boxesMeet(b,o.box,40))||lines.some(l=>l.some(([x,z])=>x>b[0]-40&&x<b[2]+40&&z>b[1]-40&&z<b[3]+40)))):[]
+ yield
+ for(const p of pipes)for(const [x,z] of [p.a,p.b])eachIn([x,z,x,z],8,k=>dug.set(k,0))
+ // Small squares: where it is dug and around, near the water first.
+ const wide=new Map(),far=(x,z)=>{let d=1e9;for(const o of rests)d=min(d,hypot(max(o.box[0]-x,0,x-o.box[2]),max(o.box[1]-z,0,z-o.box[3])));for(const l of lines)for(const [a,b] of l)d=min(d,hypot(a-x,b-z));return d}
+ for(const k of dug.keys()){
+  const reach=far(X0+k%W*8,Z0+floor(k/W)*8)<40?4:1
+  for(let b=-reach;b<=reach;b++)for(let a=-reach;a<=reach;a++){const c=k+b*W+a,i=c%W,j=floor(c/W);if(i>0&&j>0&&i<W-1&&j<H-1&&!wide.has(c))wide.set(c,far(X0+i*8,Z0+j*8)+3*max(abs(a),abs(b)))}
+ }
+ const fine=[...wide].sort((a,b)=>a[1]-b[1]).slice(0,FINE).map(e=>e[0]).sort((a,b)=>a-b)
+ const fineBase=new Float32Array(fine.length*16),fineLift=new Float32Array(fine.length*16),finePond=new Int16Array(fine.length*16).fill(-1),pond=new Int16Array(n).fill(-1)
+ rests.forEach((o,i)=>{const b=o.box;for(let j=max(1,Math.ceil((b[1]-Z0)/8));j<min(H-1,(b[3]-Z0)/8);j++)for(let a=max(1,Math.ceil((b[0]-X0)/8));a<min(W-1,(b[2]-X0)/8);a++)if(o.inside(X0+a*8,Z0+j*8))pond[j*W+a]=i})
+ for(let b=0;b<fine.length;b++){
+  if((b&3)===0)yield
+  const c=fine[b],x=X0+c%W*8,z=Z0+floor(c/W)*8,by=rests.map((o,i)=>[o,i]).filter(([{box:e}])=>x>e[0]-5&&x<e[2]+5&&z>e[1]-5&&z<e[3]+5)
+  for(let s=0;s<16;s++){
+   const u=x-3+2*(s&3),v=z-3+2*(s>>2)
+   fineBase[b*16+s]=bare(u,v);fineLift[b*16+s]=raise(u,v)
+   for(const [o,i] of by)if(o.inside(u,v))finePond[b*16+s]=i
+  }
+ }
+ if(!q.worker){
+  floodSource||=document.querySelector('script[src*="flood.js"]').src
+  try{q.worker=new Worker(floodSource)}catch{q.sent=made;return}
+  q.worker.onmessage=e=>stormNews(q,e.data)
+ }
+ // The water of a pond that has just lost its bank stands where it was.
+ const falls=[];for(const o of surge.values())for(const [z,a,b] of o.strips)if(z%2===0)for(let x=a;x<=b;x+=2)falls.push([x,z,o.level])
+ surge.clear()
+ const ways=streamsDug()
+ // A bank is narrower than a square of 8 m: how high the ground between two squares is, along the counted streams. Or the
+ // water of a meadow would leak through the bank into the bed.
+ const banks=[],beds=new Set(),asked=new Set()
+ const walk=(line,job)=>{for(let i=1;i<line.length;i++){const [a,b]=line[i-1],[u,w]=line[i],m=max(1,Math.ceil(hypot(u-a,w-b)/2));for(let e=0;e<=m;e++){const c=Math.round((a+(u-a)*e/m-X0)/8),d=Math.round((b+(w-b)*e/m-Z0)/8);if(c>1&&d>1&&c<W-2&&d<H-2)job(c,d)}}}
+ for(const line of lines.concat(ways.map(w=>w.line))){let c0=-1,d0=-1;walk(line,(c,d)=>{if(c0>=0&&c!==c0&&d!==d0)beds.add(d0*W+c);beds.add(d*W+c);c0=c;d0=d})}
+ for(const w of ways){
+  const own=new Set();walk(w.line,(c,d)=>own.add(d*W+c))
+  for(const k of own){
+   yield
+   for(const o of [k+1,k-1,k+W,k-W]){
+    if(beds.has(o))continue
+    const a=min(k,o),down=abs(o-k)>1,name=2*a+(down?1:0);if(asked.has(name))continue
+    asked.add(name)
+    const x=X0+a%W*8,z=Z0+floor(a/W)*8;let low=1e9
+    for(const t of [-3,-1.5,0,1.5,3]){let top=-1e9;for(let e=0;e<=8;e++){const u=down?x+t:x+e,v=down?z+e:z+t;top=max(top,bare(u,v)+raise(u,v))}low=min(low,top)}
+    banks.push([name,low])
+   }
+  }
+ }
+ q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null;q.next=ways
+ q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,banks,pipes:pipes.map(({path,...p})=>p),keep:q.time>0})
+}
+function stormNews(q,m){
+ if(q!==storm)return
+ if(m.ready){
+  if(m.ready!==q.id)return
+  q.ways=q.next;q.runs=null;q.ready=true;q.asked=q.moved=performance.now()
+  for(const k of q.blocks.keys())if(!q.fine.has(k)){q.blocks.delete(k);tear(q,k)}
+  return
+ }
+ const F=VillageFlood
+ q.busy=false;q.time=m.time;q.rained=m.rained;q.took=m.took
+ if(m.parts.length)q.moved=performance.now()
+ for(const [k,v] of m.blocks){if(q.fine.has(k)){q.blocks.set(k,v);tear(q,k)}}
+ for(const [part,v] of m.parts){
+  const i0=part%F.CW*F.CHUNK,j0=floor(part/F.CW)*F.CHUNK
+  for(let j=0;j<F.CHUNK&&j0+j<F.H;j++)for(let i=0;i<F.CHUNK&&i0+i<F.W;i++){
+   const k=(j0+j)*F.W+i0+i,was=q.levels[k],is=v[j*F.CHUNK+i]
+   q.wet+=(is===is)-(was===was);q.levels[k]=is
+  }
+  tear(q,(j0+8)*F.W+i0+8)
+ }
+ if(m.low.join()!==q.low.join()){q.low=m.low;prev=''}
+ runTunnels(q,m.pipes)
+ // A path is drawn anew only when it goes another way.
+ const paths=(m.links||[]).map(l=>l.map(p=>p[0]+','+p[1]+','+p[3]).join(' ')).join('|')
+ if(paths!==(q.paths??'')){q.paths=paths;runLinks(q,m.links)}
+ if(m.ways.length||q.dry?.length){const was=q.dry?.join();q.runs=m.ways;q.dry=dryBeds(q);if(q.dry.join()!==was)prev=''}
+ showStorm()
+}
+// A square on the edge belongs to the surface of the next part as well.
+function tear(q,k){
+ const F=VillageFlood,p=floor(k%F.W/F.CHUNK),r=floor(floor(k/F.W)/F.CHUNK)
+ for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const i=p+a,j=r+b;if(i>=0&&j>=0&&i<F.CW&&j<F.CH)q.torn.add(j*F.CW+i)}
+}
+// The stream inside a tunnel: it stands as high as the highest floor on its way out.
+function runTunnels(q,state){
+ const v=[]
+ q.running=[]
+ state.forEach(([fill,speed],i)=>{
+  const t=q.tunnels[i]
+  if(!t||fill<.03||!speed)return
+  const way=speed>0?t.path:t.path.slice().reverse(),deep=.12+fill*t.high*.8
+  let top=-1e9;const tops=[]
+  for(let k=way.length-1;k>=0;k--){top=max(top,way[k][1]+deep);tops[k]=top}
+  q.running.push({way,tops,high:t.high})
+  const w=t.high*.5+.6
+  for(let k=1;k<way.length;k++){
+   const a=way[k-1],b=way[k],l=hypot(b[0]-a[0],b[2]-a[2])||1,x=(b[2]-a[2])/l*w,z=(a[0]-b[0])/l*w,p=(o,s,y)=>v.push(o[0]+s*x,y,o[2]+s*z,1.6,.35,0,3)
+   p(a,-1,tops[k-1]);p(a,1,tops[k-1]);p(b,1,tops[k]);p(a,-1,tops[k-1]);p(b,1,tops[k]);p(b,-1,tops[k])
+  }
+ })
+ if(q.tubes)freeBuffer(q.tubes.b)
+ q.tubes=v.length?{b:buf(v),n:v.length/7}:null
+ if(v.length)prev=''
+}
+// The brook that goes round a dam, where the counted water is too thin to be seen: along the lowest ground of its squares.
+function runLinks(q,links){
+ const v=[]
+ for(const link of links){
+  // The way over the squares has corners: each point goes to the lowest ground nearby, then the line is made even.
+  let line=link.map(([x,z,f,s],i)=>{
+   if(!i||i===link.length-1)return [x,z,f,s]
+   const a=link[i-1],b=link[i+1],l=hypot(b[0]-a[0],b[1]-a[1])||1,u=(b[1]-a[1])/l,w=(a[0]-b[0])/l;let best=[x,z],low=1e9
+   for(let e=-3;e<=3;e+=1){const h=surface(hx+x+u*e,hz+z+w*e)+abs(e)*.01;if(h<low){low=h;best=[x+u*e,z+w*e]}}
+   return [...best,f,s]
+  })
+  for(let pass=0;pass<3;pass++)line=line.flatMap((p,i)=>i&&i<line.length-1?[line[i-1],line[i+1]].map(o=>[p[0]*.75+o[0]*.25,p[1]*.75+o[1]*.25,p[2],p[3]]):[p])
+  let last=null
+  line.forEach((p,i)=>{
+   const a=line[max(0,i-1)],b=line[min(i+1,line.length-1)],dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)
+   if(l<.05)return
+   const wide=clamp(.5+2.6*Math.sqrt(p[2]),.6,1.9),h=surface(hx+p[0],hz+p[1])
+   const row=[-1,-.45,.45,1].map((k,e)=>{const x=p[0]+k*wide*dz/l,z=p[1]-k*wide*dx/l,c=e%3?.8:.35;return [x,max(h,surface(hx+x,hz+z))+(e%3?.07:.02),z,.5,.5+c*dx/l/8,.5+c*dz/l/8,3]})
+   if(last&&!p[3])for(let e=0;e<3;e++)v.push(...last[e],...last[e+1],...row[e],...row[e],...last[e+1],...row[e+1])
+   last=row
+  })
+ }
+ if(q.brook)freeBuffer(q.brook.b)
+ q.brook=v.length?{b:buf(v),n:v.length/7}:null;prev=''
+}
+function tunnelWater(x,y,z){
+ if(sand)return caveWater(x,y,z)
+ let best=null,d=9
+ for(const t of storm?.running||[])for(let k=0;k<t.way.length;k++){
+  const p=t.way[k],e=(p[0]-x)**2+(p[2]-z)**2
+  if(e<d&&y>p[1]-1.5&&y<t.tops[k]+1){d=e;best=t.tops[k]}
+ }
+ return best??(drops?caveWater(x,y,z):null)
+}
+function showStorm(){
+ const note=ui('stormNote'),rain=climate.enabled&&climate.weather===3
+ const minutes=storm?Math.round(storm.time/60):0,long=(minutes>=60?floor(minutes/60)+' год ':'')+minutes%60+' хв'
+ const text=!globalThis.VillageFlood?'':rain?!pours()?'Такий дощ земля вбирає, повені не буде':storm?.rained>.5?'Ллє '+long+', випало '+Math.round(storm.rained)+' мм':'Секунда тут як хвилина зливи':storm?.wet&&storm.rained>.5?'Дощ минув, вода спадає':''
+ if(note.textContent!==text)note.textContent=text
+ note.hidden=!text
+}
+// Is the pond at a point not full any more? Then only the counted water is there.
+const runsOut=id=>{const i=storm?.low.length&&(groundNow?.key??'')===storm.earth?storm.rests.findIndex(o=>o.id===id):-1;return i>=0&&storm.low[i]}
+function floodOver(x,z){
+ if(sand)return mirrorOver(x,z)
+ const own=drops?mirrorOver(x,z):null
+ if(!storm?.wet||(groundNow?.key??'')!==storm.earth)return own
+ const level=VillageFlood.level(storm.levels,x,z,storm.blocks,storm.ground,storm.tiny)
+ return level===null||level<landAt(x,z)?own:max(level,own??level)
+}
+// All the water of a storm is one: a boat goes from the pond out into the street.
+function floodWater(){
+ let level=0
+ return {get level(){return level},inside(x,z){const l=waterOver(x,1e4,z);if(l!==null)level=l;return l!==null}}
+}
+// Two years are drawn over each other while one fades: only the one that is counted has a dry bed.
+function sayDry(){
+ const q=storm&&(groundNow?.key??'')===storm.earth&&!epoch===!storm.year?storm.dry:null
+ fx.setFloat('dryBeds',q?q.length/4:0)
+ if(q?.length)fx.setArray4('dryBed',q)
+}
+function drawStorm(){
+ if(sand){drawDrops();return}
+ if(drops&&!epoch===!shownYear())drawDrops()
+ // The still water of a lake that runs out is not drawn: two of them at most.
+ const out=storm&&(groundNow?.key??'')===storm.earth&&!epoch===!storm.year?storm.rests?.filter((o,i)=>storm.low[i]&&/^lake/.test(o.id))||[]:[]
+ for(const [i,name] of ['goneOne','goneTwo'].entries())fx.setFloat4(name,...(out[i]?.box||[0,0,0,0]))
+ if(!storm||(groundNow?.key??'')!==storm.earth||!epoch!==!storm.year||!storm.skins.size&&!storm.tubes&&!storm.brook)return
+ fx.setFloat('pastPass',0)
+ const [a,,c]=cardLens?.F||[0,0,0]
+ for(const o of storm.skins.values()){
+  // What lies behind the back is not drawn, unless one looks down.
+  if((o.x+hx-X)*a+(o.z+hz-Z)*c<-110-abs(Y-300))continue
+  bind(o.b);triangles(0,o.n)
+ }
+ if(storm.brook){bind(storm.brook.b);triangles(0,storm.brook.n)}
+ if(storm.tubes){bind(storm.tubes.b);triangles(0,storm.tubes.n)}
+ fx.setFloat('pastPass',epoch?1:0)
+}
+// The rivers of today as a graph, see rivers.js. The water that is drawn has the level and the speed that the graph tells.
+const edgesOf=r=>{let s='';for(let k=1;k<r.length;k++)if(r[k]!==r[k-1])s+=k+',';return s+r[0]}
+let riverNet=null,riverMesh=null,riverSeen='',riverAsked=0
+function riverShare(){
+ if(!climate.enabled)return 1
+ // Snow melts in spring, in summer the springs are weak; a rain comes down the slopes, and so does the snow that melts now.
+ return (thaws()?1+min(1.5,.08*climate.heat):1)*[1.5,.6,.9,.8][climate.season]*(climate.weather===3?1+climate.power/60:1)*(climate.heat<-8?.8:1)
+}
+function riverFrame(){
+ const now=performance.now()
+ if(sand||!globalThis.VillageRivers||!countryside||now-riverAsked<500)return
+ riverAsked=now
+ const seen=[riverShare().toFixed(2),shownYear(),soilRevision,soils.length,wells.map(o=>[o.at,o.flow,o.summer].join()).join('/'),storm&&!storm.year&&storm.runs?storm.runs.map((r,i)=>i+':'+edgesOf(r)).join('/'):''].join()
+ if(seen===riverSeen)return
+ riverSeen=seen
+ if(!riverNet){
+  const kuty=World.get('stream.kuty').line.map(([x,z],i)=>[x,z,Huts.ravineFloor[i]+.075]),flow=w=>.14*w*w
+  riverNet=VillageRivers.make([
+   {id:'stream.lower',width:2.45,flow:flow(2.45),pond:.15,line:countryside[2]},
+   ...(countryside[3]||[]).map((line,i)=>({id:i?'stream.river':'side',width:i?2.05:1.16,flow:flow(i?2.05:1.16),line})),
+   {id:'stream.kuty',width:1.1,flow:flow(1.1),line:kuty,half:.78}],knownSprings(baseWorld,0))
+ }
+ const own=shownYear()?[]:soils.filter(o=>o.cells).map(o=>[o,VillageSoil.box(o)])
+ // In summer every spring has its own word, in the other seasons they go together.
+ const extra=new Map(),dry=climate.enabled&&climate.season===1,full=climate.enabled?[1.3,1,1,.9][climate.season]:1
+ for(const o of wells){const r=riverNet.reachOf({...o,into:o.into??knownSpring(o)?.into},150);if(r)extra.set(r.id,(extra.get(r.id)||0)+(o.flow??10)/1000*(dry?(o.summer??60)/100:full))}
+ riverNet.settle({extra,share:+riverShare().toFixed(2),land:own.length?(x,z)=>own.reduce((a,[o,b])=>x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1?a+VillageSoil.lift(o,x,z):a,0):null})
+ const v=[]
+ for(const s of riverNet.streams){
+  const half=s.half||(s.id==='stream.lower'?2.45:1.16);let last=null,step=0,was=false
+  // A bed that was blocked and has no water now: along the counted way, where the points of both go down together.
+  const way=storm&&!storm.year&&storm.runs?storm.ways.findIndex(w=>w.id===s.id):-1,path=way<0?null:storm.ways[way],wets=way<0?null:storm.runs[way]
+  const dryAt=(x,z)=>{
+   if(!path)return 0
+   const l=k=>hypot(path.line[k][0]-x,path.line[k][1]-z)
+   let best=step,m=l(step);for(let k=step;k<min(path.line.length,step+40);k++){const e=l(k);if(e<m){m=e;best=k}}
+   step=best;return m<4&&best>=path.from?2-wets[best]:0
+  }
+  for(let i=0;i<s.line.length;i++){
+   const [x,z,h]=s.line[i],a=s.line[max(0,i-1)],b=s.line[min(i+1,s.line.length-1)],dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)||1,poor=dryAt(x,z),dry=poor>1
+   const q=riverNet.at(s,s.way[i]),lift=clamp(q.lift,-.22,.12),wide=half*(s.half?1:.94+.11*noise(x*.12,z*.12))+(s.half?0:clamp(lift/.08)*1.5),speed=min(.95,q.speed)
+   // Where the water ends its surface goes into the bed.
+   const row=[-1,-.45,.45,1].map((k,e)=>{const c=speed*(e%3?1.25:.45);return [x+k*wide*dz/l,elevation(h+lift-(dry?.6:poor*.16)),z-k*wide*dx/l,.5,.5+c*dx/l/8,.5+c*dz/l/8,3]})
+   if(last&&!(dry&&was))for(let e=0;e<3;e++)v.push(...last[e],...last[e+1],...row[e],...row[e],...last[e+1],...row[e+1])
+   last=row;was=dry
+  }
+ }
+ if(riverMesh)freeBuffer(riverMesh.b)
+ riverMesh={b:buf(v),n:v.length/7};prev=''
+}
+const riverFlow=(id,[x,z])=>{const s=riverNet?.streams.find(s=>s.id===id);if(!s)return null;let d=0,m=1e9;s.line.forEach((p,i)=>{const l=hypot(p[0]-x,p[1]-z);if(l<m){m=l;d=s.way[i]}});return riverNet.at(s,d).flow}
+function drawRivers(){
+ riverFrame()
+ if(!riverMesh||shownYear()||epoch||scan3.enabled)return
+ fx.setFloat('pastPass',0);bind(riverMesh.b);triangles(0,riverMesh.n)
 }
 // The search for a basin is the slow part, the level is quick: keep the basins while the land stays.
 const basins=new Map()
@@ -14744,7 +16465,7 @@ function rowsOf(strips){
 }
 const pondOver=(x,z)=>{x=Math.round(x);z=Math.round(z);return ponds.find(o=>rowsOf(o.strips).get(z)?.some(q=>x>=q[1]&&x<=q[2]))}
 // The level of a hand-made pond at a point of the village, or null.
-const pondAt=(x,z)=>ponds.length?pondOver(x,z)?.level??null:null
+const pondAt=(x,z)=>{const o=ponds.length?pondOver(x,z):null;return !o||runsOut(o.id)?null:o.level}
 // The plot on top at a point: a later one lies over an earlier one.
 const plotAt=(x,z)=>plots.findLast(({box:b,edge})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&VillageSoil.plot.inside(edge,x,z))
 const changedGround=(x,z)=>!!plotAt(x,z)||soils.some(o=>VillageSoil.top(o,x,z)||abs(VillageSoil.lift(o,x,z))>.25)
@@ -14762,7 +16483,7 @@ function settleSoil(){clearGroves();clearMesh();resetNearLand();if(displayYear)i
 // Fingers on the map move the land under the ring, also during the work.
 // The drill of a tunnel works in front of the person, not in a ring on the land.
 const boring=()=>!!treeMode&&(treeMode.draft?treeMode.draft.species==='tunnel':treeMode.tool==='tunnel')
-const digs=()=>!!treeMode&&!boring()&&!plotting()&&(treeMode.draft?groupOf(treeMode.draft.species)==='land':!!soilTools[treeMode.tool])
+const digs=()=>!!treeMode&&!boring()&&!plotting()&&(treeMode.draft?groupOf(treeMode.draft.species)==='land':!!soilTools[treeMode.tool]&&!onSnow())
 // A plot is drawn by its points. The oval of the brush stays for quick work.
 let skinForm='oval',plotPoint=-1,plotKnobs=''
 const plotDraft=()=>treeMode?.draft?.species==='plot'?treeMode.draft:null
@@ -14886,7 +16607,9 @@ function moveBrush(){
 function applyBrush(time){
  const b=brush,form=ringForm(),to=form.sharp&&b.at||aimSpot().at
  if(!to)return
- if(brushTool==='water'){pourWater(b,to,time);return}
+ if(brushTool==='water'){if(canHeld()){const q=aimSpot();sandTap={to,y:q.y,deep:!!q.deep,at:performance.now()};prev=''}else pourWater(b,to,time);return}
+ // What lies under deep snow nobody sees, so the earth there is not touched.
+ if(snowSeen()&&snowOver(to,form)){if(!b.told){b.told=true;houseTip('Тут глибокий сніг. Спершу прибери його шуфлею.')}return}
  // The first touch opens a new place, or continues one that was changed before.
  if(!treeMode.draft){const old=soilUnder(to);selectTree(old||{id:newId(),type:'land',at:to,species:'soil',height:1,width:4},!old)}
  const d=treeMode.draft,shape=VillageSoil.brush(form),[r,q]=shape.reach
@@ -14901,13 +16624,24 @@ function applyBrush(time){
   const x=from[0]+(to[0]-from[0])*i/n,z=from[1]+(to[1]-from[1])*i/n
   if(!VillageSoil.stamp(d,brushTool,x,z,form,amount,ground,b.goal)){houseTip('Далі вже почни нове місце: збережи це й додай ще одне.',true);break}
   if(brushTool!=='skin')freeSoil([x-r,z-q,x+r,z+q])
+  // A thin crust goes away with the turf, or a fresh pit would be white.
+  if(snowSeen())snow.stamp('dig',x,z,shape,1)
  }
  if(!soils.includes(d))soilKey=''
  b.at=to;treeMode.touched=treeMode.shaped=true;treeRevision++;prev=''
 }
+// The spade in the snow. It leaves no record: the snow is the weather, it goes away by itself.
+const SNOW_THIN=.3
+function snowOver(at,form){
+ const [r,q]=VillageSoil.brush(form).reach
+ if(snow.depth(...at)>SNOW_THIN)return true
+ for(const k of [.4,.8])for(let i=0;i<12;i++)if(snow.depth(at[0]+k*r*sin(i*Math.PI/6),at[1]+k*q*cos(i*Math.PI/6))>SNOW_THIN)return true
+ return false
+}
 // Water rises from the lowest place under the ring until it would find a way out.
 function pourWater(b,to,time){
  if(b.full)return
+ if(aimSpot().deep){b.full=true;houseTip('Під землею тут не налити. Стань надворі, біля ями.');return}
  if(!treeMode.draft){
   const old=pondUnder(to),q=!old&&basinAt(to)
   if(!old&&(!q||q.spill-q.bottom<.15)){b.full=true;houseTip('Тут вода не втримається. Спершу викопай яму.');return}
@@ -14962,7 +16696,7 @@ function panelParts(){
  }
  const works=digs()
  ui('digHold').hidden=!works
- if(works)ui('digHold').lastChild.textContent={dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:'Налити'}[brushTool]
+ if(works)ui('digHold').lastChild.textContent={dig:'Копати',heap:'Насипати',level:'Рівняти',skin:'Покласти',water:canHeld()?'Лити':'Налити'}[brushTool]
  const plot=plotting(),plotIn=plot&&d
  ui('soilKinds').hidden=!plot&&(!works||brushTool!=='skin')
  for(const b of ui('soilKinds').children){b.setAttribute('aria-checked',String(b.dataset.skin===(plotIn?VillageSoil.skins[d.skin]:skinKind)));b.hidden=plot&&!b.dataset.skin}
@@ -14975,10 +16709,8 @@ function panelParts(){
  treePanel.classList.toggle('digging',works)
  if(works&&!blank&&brushTool!=='water'&&!brushMore&&treeMode.fresh||plotIn&&treeMode.fresh)ui('treeYears').hidden=true
  treeBar.hidden=!blank&&!treeMode.folded&&!works
- // With empty hands the pencil itself is the way out.
- ui('treesClose').hidden=!d&&!treeMode.tool
  // A thing that stands stays what it is.
- ui('treeKinds').hidden=!!plotIn||!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
+ ui('treeKinds').hidden=!!plotIn||d?.species==='spring'||!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
  // Undo belongs to the last saved change, not to the thing in hand.
  ui('treeUndo').hidden=d?!lining()||!treeMode.strokes.length:!treeMode.undos?.length
  const whole=standing(),many=whole&&d.bores.length>1
@@ -15016,6 +16748,20 @@ function ringFit(at){
  return seen>.6?seen/.6:seen<.4?seen/.4:1
 }
 let slideAt=null
+if(sand){
+ const speeds=[1,5,20],b=ui('sandTime')
+ b.onclick=()=>{sandSpeed=speeds[(speeds.indexOf(sandSpeed)+1)%speeds.length];b.textContent='×'+sandSpeed;b.setAttribute('aria-label','Швидкість часу ×'+sandSpeed)}
+ const clear=ui('sandClear');let sure=0
+ clear.onclick=async()=>{
+  if(!sure){clear.textContent='Стерти все?';sure=setTimeout(()=>{sure=0;clear.textContent='Спочатку'},3000);return}
+  const own=/*site*/''+''
+  waterOff=true
+  for(const k of Object.keys(localStorage))if(own&&k.startsWith(own))localStorage.removeItem(k)
+  // The things and the dug land live in the journal. Without its own prefix it would be the journal of the village.
+  if(own)await journalOp('readwrite',s=>s.clear()).catch(()=>{})
+  window.location.reload()
+ }
+}
 // The ring got another size: the same place stays under it.
 function fitRing(){
  const at=slideAt||aimSpot().at
@@ -15037,13 +16783,16 @@ function comeDown(home=treeMode?.home){
 }
 function setTool(id){
  if(id==='tunnel'){takeDrill();return}
+ if(snowTools[id]){takeShovel(id);return}
  // Land and water are two things: what was begun is kept before the other one starts.
  const d=treeMode.draft,entering=!digs()
- if(d&&soilTools[id]&&((d.species==='pond')!==(id==='water')||d.species==='plot'))doneTree()
- treeMode.tool=id;treeMode.group=groupOf(id)
- if(soilTools[id])brushTool=id;else comeDown()
+ if(d&&soilTools[id]&&(id==='can'||(d.species==='pond')!==(id==='water')||d.species==='plot'))doneTree()
+ treeMode.tool=id;treeMode.group=menuOf(id)
+ // Water is poured from where one stands, only the earth is worked from above.
+ if(soilTools[id])brushTool=soilTools[id].brush||id
+ if(!soilTools[id]||brushTool==='water')comeDown()
  // On foot the thing goes where the finger shows, so the land must be free to see.
- if(strolling&&!soilTools[id]){showPalette(false);return}
+ if(strolling&&(!soilTools[id]||brushTool==='water')){spot=null;showPalette(false);return}
  const raised=strolling&&riseUp()
  if(selectedSite)clearHouseSelection()
  const middle=raised||groundUnder(innerWidth/2,innerHeight*.5)
@@ -15055,15 +16804,21 @@ function setTool(id){
  if(middle&&(tilt<STEEP-.1||!at||hypot(at[0]-middle[0],at[1]-middle[1])>navRange*.8||ringFit(at)!==1))slideTo(middle,()=>aim().y,digs,STEEP,true)
 }
 function showPalette(open){
+ // A tool taken without a thing in hand means that something new begins, also from the pencil.
+ if(treeMode.tool&&!treeMode.draft)treeMode.add=true
+ const idle=!treeMode.tool&&!treeMode.draft
+ // The pencil waits for a touch on a thing: until then it has nothing to show.
+ if(idle&&!treeMode.add)open=false
+ document.body.classList.toggle('adding',!!treeMode.add);ui('treesOpen').setAttribute('aria-pressed',String(!treeMode.add));ui('treePlus').hidden=!!treeMode.add||!idle
  const p=aim(),spot=digs()&&treeMode.folded===open&&groundUnder(p.x,p.y)
  treeMode.folded=!open;treePanel.hidden=!open&&!digs();treePanel.classList.toggle('slim',!open);ui('treeFold').setAttribute('aria-label',open?'Згорнути панель':'Розгорнути панель');ui('treeAway').hidden=true;ui('treeMain').hidden=false
- const d=treeMode.draft,id=boring()?'tunnel':d&&groupOf(d.species)==='land'?d.species==='plot'?'skin':brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
+ const d=treeMode.draft,id=onSnow()?treeMode.tool:boring()?'tunnel':d&&groupOf(d.species)==='land'?d.species==='plot'?'skin':brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
  b.setAttribute('aria-expanded',String(open))
  const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id).firstChild.cloneNode(true)
  if(icon){icon.setAttribute('width',24);icon.setAttribute('height',24)}
- b.replaceChildren(...icon?[icon]:[],id?formOf(id).name:d?'Дерево':'Додати');b.classList.toggle('add',!id&&!d)
+ b.replaceChildren(...icon?[icon]:[],id?snowTools[id]?.say||formOf(id).name:d?'Дерево':treeMode.add?'Оберіть, що додати':'Торкніться того, що змінити');b.classList.toggle('hint',idle);b.disabled=idle
  treeFields();redrawDraft()
- if(spot)slideTo(spot,()=>aim().y,digs)
+ if(spot&&!strolling)slideTo(spot,()=>aim().y,digs)
 }
 function putTool(at){
  if(!at)return
@@ -15075,19 +16830,20 @@ function putTool(at){
   if(near&&away(near)<2.4){const d=away(near)||1;at=[...[0,1].map(i=>near.at[i]+(at[i]-near.at[i])*2.4/d),...at.slice(2)]}
   if(k.turn!==undefined)k.turn=(Math.round((near?Math.atan2(near.at[0]-at[0],near.at[1]-at[1]):bearing)*180/Math.PI)%360+360)%360
  }
- const o={id:newId(),type:'tree',...setPlace({},at),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.turn!==undefined&&{turn:k.turn}}
+ const o={id:newId(),type:'tree',...setPlace({},at),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.flow&&{flow:k.flow},...k.summer!==undefined&&{summer:k.summer},...k.turn!==undefined&&{turn:k.turn}}
  selectTree(species==='ladder'?fitLadder(o,strolling?bearing:undefined):o,true)
  if(strolling)doneTree()
 }
 function prepareOwnTrees(){
- const year=treeYear(),key=[year,leafless,treeRevision,caveCut,fallStep()].join()
+ const year=treeYear(),key=[year,leafless,treeRevision,caveCut,fallStep(),snowLifts()].join()
  if(key===ownKey)return
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
  const v=[]
- ramps=[];fires=[];benches=[];ladders=[]
+ ramps=[];fires=[];benches=[];ladders=[];springs=[];wells=[]
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
+ props.push(...freeSprings(year,props))
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
   props.push({species:'bush',at,width:2.45,height:1.84})
   const k=hash(...at),angle=k*6.28
@@ -15095,6 +16851,7 @@ function prepareOwnTrees(){
  }
  const deep=[]
  let top=-1
+ if(snowYard)for(let i=0;i<snowYard.v.length;i++)v.push(snowYard.v[i])
  // First what stands on the land, then what stands under it.
  props.sort((a,b)=>isDeep(a)-isDeep(b))
  for(const o of props){
@@ -15110,6 +16867,8 @@ function prepareOwnTrees(){
    YardForms.build(v,o.species==='ladder'?fallPose(o):o,{ground:(a,b)=>groundOf(o,a,b),timber:PeriodLand.timber,seed,leafless})
    if(o.species==='ramp')ramps.push(o)
    if(o.species==='bench')benches.push(o)
+   if(o.species==='spring')wells.push(o)
+   if(o.species==='spring')springs.push([...o.at,o.flow||500,...isDeep(o)?[o.level]:[]])
    if(o.species==='ladder')ladders.push(o)
    if(o.species==='fire')fires.push({...o,first,end:v.length/7})
    continue
@@ -15548,7 +17307,7 @@ function localShadows(lights,beam,W,H){
  g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,fireAtlas.texture._hardwareTexture.underlyingResource)
  return true
 }
-// Only read the packed depth after sustained illumination, never on every frame.
+// Only read the icy depth after sustained illumination, never on every frame.
 const lightSample=new Uint8Array(4)
 function checkWatcherLight(beam,cast,W,H){
  let bound=false
@@ -15674,7 +17433,7 @@ function layWater(v,o){
  }
 }
 function layPlot(v,{edge,skin,box:b},over){
- const mix=[0,0,0,0,0,0,0],made=new Map(),ground=(x,z)=>surface(hx+x,hz+z)
+ const mix=[0,0,0,0,0,0,0],made=new Map(),ground=bareAt
  mix[skin]=1
  const point=([x,z])=>{
   const key=Math.round(x*200)+4e5+(Math.round(z*200)+4e5)*1e6
@@ -15689,7 +17448,7 @@ function layPlot(v,{edge,skin,box:b},over){
  for(const q of P2.pieces(edge,large>4e4?3:large>1e4?2:1)){const a=point(q[0]);for(let i=2;i<q.length;i++)v.push(...a,...point(q[i-1]),...point(q[i]))}
 }
 function layGround(v,s){
- const [w,h]=s.size,[X0,Z0]=s.corner,made=new Map(),ground=(x,z)=>surface(hx+x,hz+z)
+ const [w,h]=s.size,[X0,Z0]=s.corner,made=new Map(),ground=bareAt
  const skin=(i,j)=>i<0||j<0||i>=w||j>=h?0:+s.skin[j*w+i]
  const point=(i,j)=>{
   const key=j*(w+1)+i
@@ -15722,10 +17481,13 @@ function drawOwnTrees(){
  }
  drawCaves()
  drawRing()
+ drawRivers()
+ drawStorm()
  if(!landMesh&&!groundNow?.ponds.length)return
  fx.setFloat('pastPass',0)
  if(landMesh){bind(landMesh.b);triangles(0,landMesh.n)}
  for(const o of groundNow?.ponds||[]){
+  if(runsOut(o.id))continue
   if(!o.mesh){const v=[];layWater(v,o);o.mesh={b:buf(v),n:v.length/7}}
   bind(o.mesh.b);triangles(0,o.mesh.n)
  }
@@ -15738,7 +17500,32 @@ let ringKey=''
 let spot=null
 // The place under the ring. It stays while the camera stays: a pit that grows under the ring must not
 // drag the brush along. A map moved during the work slides under it on the level of its start.
+// On foot water goes where the person looks, some steps ahead at most. In a cave: onto its floor.
+function gazeSpot(){
+ const key=[X,Y,Z,bearing,tilt,soilRevision].join()
+ if(spot?.key===key)return spot
+ const x=X-hx,z=Z-hz,p=footGround(innerWidth/2,innerHeight/2),far=p?hypot(p[0]-x,p[1]-z):1e9
+ if(p?.length>2)return spot={key,at:[p[0],p[1]],y:p[2],deep:true}
+ if(below)return spot={key,at:null,y:0}
+ const at=far<7?p:[x+7*sin(bearing),z+7*cos(bearing)]
+ return spot={key,at,y:surfaceTop(hx+at[0],hz+at[1])}
+}
+const canHeld=()=>sand?brushTool==='water':treeMode?.tool==='can'
+const pouring=()=>strolling&&!!treeMode&&digs()&&brushTool==='water'
+// The stream from the hand to the ground.
+function drawHose(){
+ if(!sandTap||!strolling||performance.now()-sandTap.at>250||!cardLens)return
+ const {x,y,z,R,F}=cardLens,[a,c]=sandTap.to,b=max(sandTap.y,waterOver(a,sandTap.y+3,c)??-1e9),w=.012+.02*Math.sqrt(sandWater.pour/500),v=[]
+ const from=[x+F[0]*1.1-R[0]*.32,y-.5,z+F[2]*1.1-R[2]*.32],d=hypot(a-from[0],c-from[2]),rise=.1*d,N=14
+ const at=t=>[from[0]+(a-from[0])*t,from[1]+(b-from[1])*t+4*rise*t*(1-t),from[2]+(c-from[2])*t,w*(1+3*t*t)]
+ for(let k=0;k<N;k++){
+  const p=at(k/N),q=at((k+1)/N),e=(o,s)=>v.push(o[0]+s*o[3]*R[0],o[1],o[2]+s*o[3]*R[2],1.01,.75+.25*k/N,0,3)
+  e(p,-1);e(p,1);e(q,1);e(p,-1);e(q,1);e(q,-1)
+ }
+ const o=buf(v);bind(o);triangles(0,v.length/7);freeBuffer(o);prev=''
+}
 function aimSpot(){
+ if(pouring())return gazeSpot()
  const L=cardLens,p=aim(),key=[L.x,L.y,L.z,...L.F,...L.R,innerWidth,view.clientHeight,p.y].join()
  if(spot?.key===key)return spot
  if(brush?.worked&&spot?.at){
@@ -15746,13 +17533,14 @@ function aimSpot(){
   return spot={key,y:spot.y,at:t>0&&t<2500?[L.x+d[0]*t,L.z+d[2]*t]:spot.at}
  }
  const at=groundUnder(p.x,p.y)
- return spot={key,at,y:at?surface(hx+at[0],hz+at[1]):0}
+ return spot={key,at,y:at?surfaceTop(hx+at[0],hz+at[1]):0}
 }
 function drawRing(){
  drawLine();drawPlot()
+ if(drawShovelMark())return
  if(boring()){drawDrill();return}
  if(!drillHold.hidden){drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills')}
- const show=digs()&&!walk&&!strolling
+ const show=digs()&&!walk&&(!strolling||brushTool==='water')
  if(digRing.hasAttribute('hidden')===show)digRing.toggleAttribute('hidden',!show)
  if(!show){ringKey='';return}
  const {at,key:place}=aimSpot(),key=[place,brushTool,brushSharp,...Object.values(brushSize)].join()
@@ -15760,16 +17548,16 @@ function drawRing(){
  ringKey=key
  let path=''
  if(at){
-  const level=pondAt(...at)??-9999,rim=VillageSoil.brush(ringForm()).rim(56).map(([u,w])=>{
+  const q=aimSpot(),level=q.deep?-9999:pondAt(...at)??-9999,rim=VillageSoil.brush(ringForm()).rim(56).map(([u,w])=>{
    const x=at[0]+u,z=at[1]+w
-   return onScreen(x,max(surface(hx+x,hz+z),level),z)
+   return onScreen(x,q.deep?q.y+.03:max(surfaceTop(hx+x,hz+z),level),z)
   })
   if(rim.every(Boolean))path='M'+rim.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')+'Z'
  }
  // A slope has a direction: a small arrow outside of the ring shows where it leads.
  if(at&&path&&brushSize.slope&&!ringForm().sharp&&brushTool!=='skin'&&brushTool!=='water'){
   const t=brushSize.turn*Math.PI/180,s=sin(t),c=cos(t),n=broad()*.07,end=brushSize.length/2+n
-  const tip=[[-n,0],[0,n],[n,0]].map(([u,v])=>{const x=at[0]+u*c+(end+v)*s,z=at[1]-u*s+(end+v)*c;return onScreen(x,surface(hx+x,hz+z),z)})
+  const tip=[[-n,0],[0,n],[n,0]].map(([u,v])=>{const x=at[0]+u*c+(end+v)*s,z=at[1]-u*s+(end+v)*c;return onScreen(x,surfaceTop(hx+x,hz+z),z)})
   if(tip.every(Boolean))path+='M'+tip.map(q=>q.x.toFixed(1)+' '+q.y.toFixed(1)).join('L')
  }
  for(const line of digRing.querySelectorAll('path'))line.setAttribute('d',path)
@@ -15787,7 +17575,7 @@ function onScreen(x,y,z,least=1){
 }
 function groundUnder(px,py){
  const {F,R,B,lx,ly,shift}=cardLens,u=2*px/innerWidth-1,w=1-2*py/view.clientHeight-shift
- const d=F.map((v,i)=>v+u*R[i]/lx+w*B[i]/ly),above=t=>cardLens.y+d[1]*t-surface(hx+cardLens.x+d[0]*t,hz+cardLens.z+d[2]*t)
+ const d=F.map((v,i)=>v+u*R[i]/lx+w*B[i]/ly),above=t=>cardLens.y+d[1]*t-surfaceTop(hx+cardLens.x+d[0]*t,hz+cardLens.z+d[2]*t)
  let a=0,b=2
  while(above(b)>0){a=b;b*=1.12;if(b>2500)return null}
  for(let i=0;i<14;i++){const m=(a+b)/2;if(above(m)>0)a=m;else b=m}
@@ -15798,6 +17586,7 @@ function standingTrees(){
  const year=treeYear(),list=[],cx=(strolling?X:pivotX)-hx,cz=(strolling?Z:pivotZ)-hz,reach=strolling?70:min(420,60+navRange*1.6)
  const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
  for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&o.species!=='tunnel'&&o.species!=='plot'&&near(...o.at))list.push(o)}
+ list.push(...freeSprings(year,ownTrees(year)).filter(o=>near(...o.at)))
  if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
   if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})
@@ -15852,10 +17641,15 @@ function pickTree(px,py){
 }
 const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
-const soilTools={dig:{name:'Копати'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},water:{name:'Вода'},tunnel:{name:'Тунель'}}
+const soilTools={dig:{name:'Лопата'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},tunnel:{name:'Бур'},water:{name:sand?'Поливалка':'Ставок'},...sand?{}:{can:{name:'Поливалка',brush:'water'}}}
+// The snow has spades of its own: whoever clears a house must not dig up the yard under it.
+const snowTools=snowy?{snowdig:{name:'Копати',say:'Шуфля'},snowheap:{name:'Накидати',say:'Накидати сніг'}}:{}
+Object.assign(soilTools,snowTools)
+const onSnow=()=>!!snowTools[treeMode?.tool]
 const pondSizes=[{key:'height',label:'Глибина',low:.1,high:12,step:.1}]
 // One size for everyday work, the rest unfolds. A wide range moves unevenly: fine steps for small places.
 const curve={low:0,high:1,step:.002,curve:true},onCurve=v=>Math.round(2*(BROAD/2)**v),toCurve=n=>Math.log(n/2)/Math.log(BROAD/2)
+const sandSizes=[{key:'pour',label:'Сила',low:20,high:2000,step:20}]
 const soilSize=[{key:'size',label:'Розмір',...curve}]
 const soilSizes=[{key:'width',label:'Ширина',...curve},{key:'length',label:'Довжина',...curve},{key:'turn',label:'Поворот',low:0,high:355,step:5},{key:'slope',label:'Нахил',low:0,high:60,step:5},{key:'power',label:'Сила',low:1,high:10,step:1}]
 function setBrush(key,n){
@@ -15863,19 +17657,56 @@ function setBrush(key,n){
  if(key!=='turn'&&key!=='slope'&&key!=='power')fitRing()
 }
 const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]||soilTools[id]||{height:1,width:4}
-const groupOf=id=>id==='soil'||id==='pond'||id==='tunnel'||id==='plot'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
+// In the village a spring is a real one: some litres in a second, and in summer it may dry up. On the empty slope it is a toy.
+if(!sand)Object.assign(YardForms.kinds.spring,{flow:10,summer:60,sizes:[{key:'flow',label:'Сила',low:1,high:100,step:1},{key:'summer',label:'Улітку',low:0,high:100,step:10}]})
+const springText=()=>{
+ const d=treeMode?.draft,all=wells.filter(o=>o.id!==d?.id);if(d?.species==='spring')all.push(d)
+ return 'Джерела ('+all.length+'), x z, л/с, влітку %:\n'+all.map((o,i)=>i+1+') '+o.at.map(v=>Math.round(v)).join(' ')+', '+(o.flow??10)+', '+(o.summer??60)).join('\n')
+}
+// Where a thing is in the panel. There are three parts: what one puts (trees, garden, build, one list with headings), what one works with (tools),
+// and the land itself with its ponds and springs. On the empty slope water is poured from a can, in the village it is a pond.
+const menuOf=id=>id==='dig'||id==='tunnel'||id==='water'&&sand||id==='can'||snowTools[id]?'tools':id==='spring'||groupOf(id)==='land'?'land':'items'
+// The panel opens as it was left, also after the page was closed.
+const menuKey=/*site*/''+'toolPanel',lastTool={tools:'dig',land:'heap'}
+let menuTop=0
+function keepMenu(){
+ if(!treeMode?.add)return
+ const t=treeMode.tool
+ if(soilTools[t])lastTool[menuOf(t)]=t
+ try{localStorage.setItem(menuKey,JSON.stringify({group:treeMode.group,tool:t,open:!treeMode.folded,top:menuTop,last:lastTool,brush:brushSize,sharp:brushSharp,more:brushMore,skin:skinKind,form:skinForm,drill:{bore:drill.bore,flat:drill.flat,tilt:drill.tilt,mode:drill.mode},pour:sandWater.pour,wide:shovel.wide}))}catch{}
+}
+function menuWas(){
+ let w
+ try{w=JSON.parse(localStorage.getItem(menuKey))}catch{}
+ if(!w||!['items','tools','land'].includes(w.group))return null
+ const number=(to,from,keys)=>{for(const k of keys)if(Number.isFinite(from?.[k]))to[k]=from[k]}
+ number(brushSize,w.brush,Object.keys(brushSize));number(drill,w.drill,['bore','flat','tilt']);number(sandWater,w,['pour']);number(shovel,w,['wide'])
+ if(['bore','even','fill'].includes(w.drill?.mode))drill.mode=w.drill.mode
+ brushSharp=!!w.sharp;brushMore=!!w.more;menuTop=+w.top||0
+ if(VillageSoil.skins.includes(w.skin))skinKind=w.skin
+ if(w.form==='form'||w.form==='oval')skinForm=w.form
+ const known=t=>!!soilTools[t]||!!TreeForms.kinds[t]||!!YardForms.kinds[t]
+ for(const k of ['tools','land'])if(soilTools[w.last?.[k]]&&menuOf(w.last[k])===k)lastTool[k]=w.last[k]
+ return {...w,tool:known(w.tool)&&menuOf(w.tool)===w.group?w.tool:null}
+}
+window.addEventListener('pagehide',keepMenu)
+const groupOf=id=>snowTools[id]?'snow':id==='soil'||id==='pond'||id==='tunnel'||id==='plot'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
-const thingLeaf={tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
+const thingLeaf={can:'M8 10h9v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zM8 16L4 9M2 10.500l4-3M17 12c4-1 4 6 0 5.500M9.500 10c0-5 6-5 6 0M2 14v1.500M4 16v1.500',snowdig:'M9 2.500h6M12 2.500V12M4 12h16l-1.500 8c-4 1.500-9 1.500-13 0zM9 12v8.800M15 12v8.800',spring:'M12 15V7M12 7c-1.200-2.500-4.500-2.500-5.500.5M12 7c1.200-2.500 4.500-2.500 5.500.5M12 10c-2-2-5.500-1-6.500 2M12 10c2-2 5.500-1 6.500 2M3 19c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0',tunnel:'M6 3h12M12 3v4M7.500 7h9L12 22zM8.500 10.500l6.500 1.500M9.500 14l4.500 1.300M10.700 17.500l2.300.8',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:sand?'M8 10h9v9a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1zM8 16L4 9M2 10.500l4-3M17 12c4-1 4 6 0 5.500M9.500 10c0-5 6-5 6 0M2 14v1.500M4 16v1.500':'M3 11.500C3 8.500 7 6.500 12 6.500s9 2 9 5-4 6-9 6-9-3-9-6zM7 11.500c1.200-1 2.400-1 3.600 0s2.400 1 3.600 0 2-1 3 0',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M9 2.500h6M12 2.500V12M7 11.500h10V15c0 3-3 5-5 7-2-2-5-4-5-7z',heap:'M2 20c4 0 5-8 10-8s6 8 10 8zM12 2v7M9 6.500l3 3 3-3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
 for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)]){
+ const part={[TreeForms.order[0]]:'Дерева',bush:'Сад і квіти',bench:'Речі'}[id]
+ if(part){const h=document.createElement('h3');h.textContent=part;ui('treeKinds').append(h)}
  const b=document.createElement('button')
  b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
- b.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(treeLeaf[id]||thingLeaf[id])+'"/></svg><span></span>'
- b.lastChild.textContent=formOf(id).name
+ b.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(treeLeaf[id]||thingLeaf[id]||thingLeaf[id.slice(4)])+'"/></svg><span></span>'
+ b.lastChild.textContent=id==='snowdig'?'Шуфля':formOf(id).name
+ if(id==='water'&&sand||id==='can')b.style.width='80px'
+ if(id==='snowdig')b.setAttribute('aria-label','Шуфля для снігу')
  b.onclick=()=>{
   const d=treeMode.draft,k=formOf(id)
   if(!d||soilTools[id]){setTool(id);return}
   if(YardForms.kinds[id]||YardForms.kinds[d.species]){
-   if(d.species!==id){for(const key of ['height','width','depth','turn'])if(k[key]===undefined)delete d[key];else d[key]=k[key]}
+   if(d.species!==id){for(const key of ['height','width','depth','turn','flow','summer'])if(k[key]===undefined)delete d[key];else d[key]=k[key]}
   }else
   // A measured tree keeps its height. A new one takes the usual size of its kind.
   if(treeMode.fresh&&!treeMode.sized){d.height=k.height;d.width=k.width}
@@ -15884,6 +17715,9 @@ for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)
  }
  ui('treeKinds').append(b)
 }
+// The spring stands after the work of the relief.
+ui('treeKinds').append(ui('treeKinds').querySelector('[data-species=spring]'))
+ui('treeKinds').addEventListener('scroll',()=>{if(ui('treeKinds').classList.contains('list')&&!treePanel.hidden)menuTop=ui('treeKinds').scrollTop},{passive:true})
 for(const [id,name,colour] of [['','Як було',''],['grass','Трава','#66853a'],['earth','Земля','#5a4630'],['clay','Глина','#ab7345'],['sand','Пісок','#d3bb84'],['stone','Каміння','#99968d'],['asphalt','Асфальт','#55575a']]){
  const b=document.createElement('button')
  b.type='button';b.dataset.skin=id;b.setAttribute('role','radio');b.innerHTML='<i></i>';b.append(name)
@@ -15904,26 +17738,47 @@ for(const b of ui('skinForms').children)b.onclick=()=>{
 ui('plotSoft').onclick=()=>{const d=plotDraft();if(!d)return;plotKeep();d.soft=!d.soft;plotPoint=-1;plotSet(P2.points(d))}
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
- const d=treeMode.draft,group=d?groupOf(d.species):treeMode.group,soil=group==='land',pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=plotting()?[]:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
- for(const b of ui('treeKinds').children){
-  b.setAttribute('aria-checked',String(b.dataset.species===picked));b.hidden=groupOf(b.dataset.species)!==group
+ const d=treeMode.draft,icy=onSnow(),group=icy?'tools':d?d.species==='tunnel'?'tools':menuOf(d.species):treeMode.group,soil=!icy&&(d?groupOf(d.species)==='land':!!soilTools[treeMode.tool]),pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=icy?shovel:tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=icy?'snowdig':treeMode.tool==='can'?'can':soil&&digs()?brushTool:d?d.species:treeMode.tool
+ const sizes=plotting()?[]:icy?shovelSizes:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?canHeld()?sandSizes:pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ // With empty hands the things are one list with headings. A thing in hand can only change within its own part.
+ const list=!d&&group==='items',kinds=ui('treeKinds')
+ kinds.classList.toggle('list',list)
+ for(const b of kinds.children){
+  const id=b.dataset.species
+  if(!id){b.hidden=!list;continue}
+  b.setAttribute('aria-checked',String(id===picked));b.hidden=!!snowTools[id]&&id!=='snowdig'||(d&&menuOf(d.species)==='items'?id==='spring'||groupOf(id)!==groupOf(d.species):(d&&soil?groupOf:menuOf)(id)!==group)
  }
+ if(list&&kinds.scrollTop!==menuTop)kinds.scrollTop=menuTop
+
  for(const b of ui('treeGroups').children)b.setAttribute('aria-checked',String(b.dataset.group===group))
  // An existing tree stays a tree: it can only change its kind.
  panelParts()
  const box=ui('treeSizes')
  box.classList.toggle('pairs',soil&&!pond&&!(tunnel&&d))
- const more=soil&&!pond&&!tunnel&&!plotting()&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(brushMore&&['dig','heap'].includes(brushTool))+tunnel+(tunnel?treeMode.fresh+drill.mode+lining()+!!lineOf():'')+(d?.species||group)
+ const more=soil&&!pond&&!tunnel&&!plotting()&&brushTool!=='water',shape=sizes.map(q=>q.label).join()+more+(canHeld()&&'can')+(sand&&brushTool)+(brushMore&&['dig','heap'].includes(brushTool))+icy+tunnel+(tunnel?treeMode.fresh+drill.mode+lining()+!!lineOf():'')+(d?.species||group)
  if(box.dataset.shape!==shape){
   box.dataset.shape=shape
   box.replaceChildren(...sizes.map(q=>{
    const row=document.createElement('label'),input=document.createElement('input'),out=document.createElement('output')
    Object.assign(input,{type:'range',min:q.low,max:q.high,step:q.step});input.dataset.key=q.key
-   input.oninput=()=>{if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(lining())lineWidth(+input.value);else if(boring())drill[q.key]=+input.value;else if(q.key==='long'){setLadder(+input.value);if(treeMode.draft)treeMode.touched=treeMode.sized=true}else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;if(rungs&&treeMode.draft.level===undefined)leanLadder(treeMode.draft,ladderSize(treeMode.draft).long);treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
+   input.oninput=()=>{if(q.key==='wide')shovel.wide=+input.value;else if(q.key==='pour')sandWater.pour=+input.value;else if(treeMode.draft?.species==='pond')setLevel(treeMode.draft,basinAt(treeMode.draft.at)?.bottom+ +input.value);else if(lining())lineWidth(+input.value);else if(boring())drill[q.key]=+input.value;else if(q.key==='long'){setLadder(+input.value);if(treeMode.draft)treeMode.touched=treeMode.sized=true}else if(digs())setBrush(q.key,q.curve?onCurve(+input.value):+input.value);else{treeMode.draft[q.key]=+input.value;if(rungs&&treeMode.draft.level===undefined)leanLadder(treeMode.draft,ladderSize(treeMode.draft).long);treeMode.touched=treeMode.sized=true}treeFields();redrawDraft()}
    input.onchange=()=>{if(liner.wide){liner.wide=false;if(lineOf())lineSet()}}
    row.append(q.label,input,out);return row
   }))
+  if(d?.species==='spring'&&!sand){
+   const b=document.createElement('button');b.type='button';b.id='springCopy';b.textContent='Скопіювати джерела'
+   b.onclick=async()=>{try{await navigator.clipboard.writeText(springText());b.textContent='Скопійовано'}catch{b.textContent='Не вдалося скопіювати'}setTimeout(()=>b.textContent='Скопіювати джерела',2500)}
+   box.append(b)
+  }
+  if(icy){
+   // One snow shovel: it takes the snow away or piles it up.
+   const row=document.createElement('div');row.id='snowModes';row.setAttribute('role','radiogroup');row.setAttribute('aria-label','Шуфля для снігу')
+   for(const [id,{name}] of Object.entries(snowTools)){
+    const b=document.createElement('button');b.type='button';b.dataset.snow=id;b.setAttribute('role','radio');b.textContent=name
+    b.onclick=()=>setTool(id);row.append(b)
+   }
+   box.prepend(row)
+  }
   if(tunnel&&(!d||lining()&&treeMode.fresh)){
    const row=document.createElement('div');row.id='drillModes';row.setAttribute('role','radiogroup')
    for(const [mode,name] of [['bore','Копати'],['even','Рівняти'],['fill','Засипати'],['line','Лінія']]){
@@ -15944,24 +17799,27 @@ function treeFields(){
   }
  }
  for(const row of box.querySelectorAll('label')){
-  const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():store[key]??0,bent=+input.max===1
+  const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():key==='pour'?sandWater.pour:store[key]??0,bent=+input.max===1
   // Rounded metres must not pull the slider from under the finger.
   if(!bent)input.value=n;else if(onCurve(+input.value)!==n)input.value=toCurve(n)
-  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
+  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):key==='pour'||key==='flow'?n+' л/с':key==='summer'?n?n+' %':'сухо':['bore','flat','wide'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
   input.setAttribute('aria-valuetext',text)
  }
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
+ for(const b of ui('snowModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.snow===treeMode.tool))
  for(const b of ui('drillModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.drill===drill.mode))
- ui('treeSince').textContent=soil?'Є від':group==='build'?'Стоїть від':'Росте від'
+ ui('treeSince').textContent=soil?'Є від':d&&(groupOf(d.species)==='build')?'Стоїть від':'Росте від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
 }
 for(const b of ui('treeGroups').children)b.onclick=()=>{
  if(treeMode.draft)cancelTree()
- treeMode.group=b.dataset.group
+ keepMenu();treeMode.group=b.dataset.group
  // The ground tools share one brush, so the first of them is ready at once.
- // The other tools work from above. Who stands in a tunnel stays there and digs on.
- if(b.dataset.group==='land')setTool(strolling&&below&&!swim?'tunnel':brushTool)
- else{if(soilTools[treeMode.tool])treeMode.tool=null;showPalette(true)}
+ // The tools of the relief work from above. Who stands in a tunnel stays there: the drill is ready, the rest waits for a touch.
+ const inside=strolling&&below&&!swim
+ if(b.dataset.group==='tools')setTool(inside?'tunnel':lastTool.tools)
+ else if(b.dataset.group==='land'&&!inside)setTool(lastTool.land)
+ else{if(treeMode.tool&&menuOf(treeMode.tool)!==treeMode.group)treeMode.tool=null;showPalette(true)}
 }
 for(const [field,key] of [['treeFrom','from'],['treeTo','to']])ui(field).onchange=()=>{
  const n=parseInt(ui(field).value,10)
@@ -15992,6 +17850,7 @@ function selectTree(o,fresh=false){
  treeMode.strokes=[];treeMode.shaped=treeMode.always=false
  if(o.species==='pond')brushTool=treeMode.tool='water'
  if(o.species==='soil'&&brushTool==='water')brushTool=treeMode.tool='dig'
+ if(onSnow()&&o.species!=='tunnel')treeMode.tool=groupOf(o.species)==='land'?brushTool:null
  if(o.species==='soil')Object.assign(treeMode.draft,o.cells?VillageSoil.open(o):VillageSoil.make(o.at))
  Object.assign(treeMode,{fresh,years:false,sized:false,touched:fresh,dated:fresh,gaps:whole?.gaps||[],
   from:stands.length&&stands[0].from>LONG_AGO?stands[0].from:null,to:stands.at(-1)?.to??null})
@@ -16044,7 +17903,7 @@ function slideTo(to,y,wanted,steep=.6,fit=false){
 }
 function treeRecord(){
  const m=treeMode,d=m.draft,o={id:d.id,type:YardForms.kinds[d.species]?.type||'tree',parent:'woods',at:d.at,height:d.height,width:d.width}
- for(const key of ['turn','depth'])if(d[key]!==undefined)o[key]=d[key]
+ for(const key of ['turn','depth','flow','summer'])if(d[key]!==undefined)o[key]=d[key]
  if(d.level!==undefined&&d.species!=='pond'){o.level=d.level;o.parent=d.parent}
  if(d.species)o.species=d.species
  const kept=treeEdits.get(d.id)
@@ -16097,6 +17956,8 @@ async function keepTree(o,old,note=true){
 const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(treeMode.draft.id)||null
 function closeTree(){
  treeMode.draft=null;treeMode.borrowed=null;treeRevision++
+ // What was changed is let go. Only what is added goes on with the same tool.
+ if(!treeMode.add)treeMode.tool=null
  treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undos?.length
  if(strolling&&treeMode.glance!==undefined){tilt=treeMode.glance;delete treeMode.glance;levelCamera();prev=''}
  showPalette(!strolling&&!treeMode.folded&&!!treeMode.tool)
@@ -16182,8 +18043,12 @@ ui('treeRemove').onclick=()=>{
  ui('treeMain').hidden=true;ui('treeAway').hidden=false
 }
 ui('treeTool').onclick=()=>showPalette(treeMode.folded)
-ui('treeFold').onclick=()=>showPalette(treeMode.folded)
-function openTrees(){
+// With empty hands there is nothing to fold it for: it goes away.
+ui('treeFold').onclick=()=>treeMode.add&&!treeMode.tool&&!treeMode.draft?closeTrees():showPalette(treeMode.folded)
+// Two ways in: the plus opens what can be added, the pencil lets change what is there.
+function openTrees(add=false){
+ let undos=[]
+ if(treeMode){undos=treeMode.undos;closeTrees()}
  toMyWorld()
  if(walk)leaveWalk()
  const foot=strolling
@@ -16191,22 +18056,27 @@ function openTrees(){
  if(selectedSite)clearHouseSelection()
  openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
  if(!foot){explore();release()}
- treeMode={draft:null,undos:[],tool:null,group:'trees',strokes:[],fresh:false}
- document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true;ui('treesOpen').setAttribute('aria-pressed','true')
- showPalette(false)
- if(!openTrees.told){openTrees.told=true;houseTip('Торкніться предмета, щоб змінити його.')}
+ const was=menuWas()
+ treeMode={add,draft:null,undos,tool:null,group:was?.group||'items',strokes:[],fresh:false}
+ document.body.classList.add('trees');treeBar.hidden=false
+ // On foot a tool of the land would lift the person up: there only its part of the panel opens, the tool waits for a touch.
+ const lifts=foot&&soilTools[was?.tool]&&was.tool!=='water'&&was.tool!=='can'&&!snowTools[was.tool]
+ if(add&&was?.tool&&!lifts&&(foot||!snowTools[was.tool]))setTool(was.tool)
+ showPalette(add)
 }
 function closeTrees(){
  if(!treeMode)return
+ keepMenu();stopShovel()
  if(treeMode.draft)doneTree()
  if(selectedSite)clearHouseSelection()
  delveHome();digRing.querySelector('text').textContent=''
  const home=treeMode.home
- treeMode=null;document.body.classList.remove('trees');ui('treesOpen').setAttribute('aria-pressed','false')
- treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');plotDrag=null;plotMarks.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;redrawDraft();comeDown(home);showMode()
+ treeMode=null;document.body.classList.remove('trees','adding');ui('treesOpen').setAttribute('aria-pressed','false')
+ treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');plotDrag=null;plotMarks.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;document.body.classList.remove('shovels');redrawDraft();comeDown(home);showMode()
 }
-// The pencil is a switch: lit, a touch takes a thing in hand. Not lit, people just walk.
-ui('treesOpen').onclick=()=>treeMode?closeTrees():openTrees()
+// The pencil is a switch: lit, a touch takes a thing in hand. Not lit, people just look and walk.
+ui('treesOpen').onclick=()=>treeMode&&!treeMode.add?closeTrees():openTrees()
+ui('treesPlus').onclick=ui('treePlus').onclick=()=>openTrees(true)
 ui('treesClose').onclick=closeTrees
 // A finger that starts on the chosen tree carries the tree, not the map.
 let carried=null
@@ -16262,7 +18132,7 @@ async function bringTrees(){
 }
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
-const worldCloud=()=>import('./worlds.js?v=4')
+const worldCloud=()=>import('./worlds.js?v=6')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
@@ -16513,7 +18383,7 @@ async function loadTrees(){
   })
  }catch{}
 }
-loadTrees()
+loadTrees().then(bringSprings)
 
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 const rideAPI={
@@ -16588,12 +18458,12 @@ function prepareSplash(){
  })
 }
 const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
- ground:(x,z)=>localMesh?.sledSurface(x,z,false)??walkSurface(hx+x,hz+z),
+ ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return h===undefined||h===null?walkSurface(hx+x,hz+z):h+snowRise(x,z)},
  wet:(x,z)=>localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
  blocked:(x,z)=>solid(hx+x,hz+z)
 })
 const boats=globalThis.Rowing?.mount({...rideAPI,
- active:()=>(!shownYear()||!!pondsThen.length)&&!scan3.enabled&&!!countryside,
+ active:()=>(!shownYear()||!!pondsThen.length||!!storm?.wet)&&!scan3.enabled&&!!countryside,
  moored:()=>!shownYear(),
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
  inside:withinRing,land:(x,z)=>surface(hx+x,hz+z)
@@ -16605,10 +18475,10 @@ const fishing=globalThis.Tackle&&globalThis.ShoreFishing?.mount({...rideAPI,
 })
 const diver=VillageDiver.mount({unlock:()=>logFire.unlock(),project:(...a)=>cardLens?onScreen(...a):null,calm:()=>calmMotion.matches})
 let depthText=''
-function showDepth(on,level){
- const text=on?(level-Y<9.95?(level-Y).toFixed(1).replace('.',','):Math.round(level-Y))+' м':''
+function showDepth(on,level,deep=0){
+ const say=v=>(v<9.95?v.toFixed(1).replace('.',','):Math.round(v))+' м',text=on?say(level-Y):deep>.3?'↑ '+say(deep):''
  if(text===depthText)return
- if(!text!==!depthText)ui('level').classList.toggle('water',!!text)
+ ui('level').classList.toggle('water',on)
  depthText=text;ui('depth').textContent=text
 }
 function advanceFlight(){
@@ -16917,6 +18787,16 @@ function displayClimate(){
  ui('skyEnabled').checked=climate.enabled
  for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
   b.setAttribute('aria-pressed',String(+b.dataset[key]===climate[key]))
+ const falls=climate.weather>2,snow=climate.weather===4,mm=globalThis.VillageFlood?VillageFlood.rain(climate.power):0
+ ui('powerRow').hidden=ui('power').hidden=!falls
+ ui('power').value=climate.power
+ ui('powerName').textContent=(snow?['Сніжок','Сніг','Густий сніг','Хуртовина']:['Мряка','Дощ','Сильний дощ','Злива'])[climate.power<20?0:climate.power<53?1:climate.power<80?2:3]
+ ui('powerValue').value=snow?'':(mm<10?mm.toFixed(1).replace('.',','):Math.round(mm))+' мм за годину'
+ ui('power').setAttribute('aria-valuetext',ui('powerName').textContent+' '+ui('powerValue').value)
+ ui('heat').value=climate.heat
+ ui('heatValue').value=(climate.heat>0?'+':climate.heat<0?'−':'')+abs(climate.heat)+'°'
+ ui('heat').setAttribute('aria-valuetext',ui('heatValue').value)
+ showStorm()
  ui('hour').value=climate.minutes
  ui('hourLabel').value=local
  ui('hour').setAttribute('aria-valuetext',ui('hourLabel').value)
@@ -16945,15 +18825,27 @@ ui('skyEnabled').onchange=e=>{climate.enabled=e.target.checked;applyClimate()}
 ui('resetSky').onclick=()=>{Object.assign(climate,skyDefaults);applyClimate()}
 ui('hour').oninput=e=>{climate.minutes=+e.target.value;displayClimate();prev=''}
 ui('hour').onchange=applyClimate
+ui('power').oninput=e=>{climate.power=+e.target.value;displayClimate();precipitation();prev=''}
+// Under zero the rain turns to snow, over it the snow turns to rain.
+function byHeat(){if(climate.weather===3&&climate.heat<=0)climate.weather=4;else if(climate.weather===4&&climate.heat>0)climate.weather=3}
+ui('heat').oninput=e=>{const was=climate.weather;climate.heat=+e.target.value;byHeat();displayClimate();if(was!==climate.weather)precipitation();prev=''}
+ui('power').onchange=ui('heat').onchange=applyClimate
 for(const key of ['weather','season'])for(const b of skyPanel.querySelectorAll('[data-'+key+']'))
  b.onclick=()=>{
   if(key==='season')selectDate(SkyClock.dates[+b.dataset.season])
-  else{climate.weather=+b.dataset.weather;applyClimate()}
+  else{
+   climate.weather=+b.dataset.weather
+   if(climate.weather===3&&climate.heat<=0)climate.heat=2
+   if(climate.weather===4&&climate.heat>0)climate.heat=-2
+   applyClimate()
+  }
  }
 function selectDate(date){
  const time=skyNow().local
  climate.date=date
+ const season=climate.season
  climate.season=Math.floor((Number(date.slice(5,7))%12)/3+3)%4
+ if(season!==climate.season){climate.heat=seasonHeat[climate.season];byHeat()}
  const day=SkyClock.calendar(date)
  const [h,m]=time.split(':').map(Number)
  climate.minutes=min(day.length-1,h*60+m)
@@ -17094,7 +18986,7 @@ function selectHouse(id,anchor){
   const base=ref!=null?'Хата №'+(ref+1):'Хата · '+dateNames[slot()]
   const name=text=>{ui('houseLabel').textContent=text;ui('houseInfo').setAttribute('aria-label','Родинна сторінка · '+text);houseButton.setAttribute('aria-label','Редагувати вигляд · '+text)}
   // The map tells about a house. Changing it belongs to the design mode.
-  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode;ui('houseInfo').hidden=!!treeMode
+  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode||treeMode.add;ui('houseInfo').hidden=!!treeMode
   const site=selectedSite
   if(ref!=null)journalOp('readonly',s=>s.get('story:'+ref)).then(row=>{
    if(row?.title&&site===selectedSite){name(row.title);positionHouse()}
@@ -17447,6 +19339,45 @@ window.addEventListener('hashchange',()=>{
  start()
 })
 if(window.location.hash)readCardLink()
+// The Back button of a phone puts away what is open over the map, and only then leaves the map.
+// While something is open the history holds one step more: Back takes that step, and the map stays.
+const covers=[modeMenu,ui('eyesMenu'),skyPanel,periodBox]
+function putAway(){
+ if(!modeMenu.hidden)openModes(false)
+ else if(!ui('eyesMenu').hidden)openEyes(false)
+ else if(!skyPanel.hidden)openClimate(false)
+ else if(!periodBox.hidden)togglePeriod()
+ else if(!treeMode)return
+ else if(!ui('treeAway').hidden&&!treePanel.hidden){ui('treeAway').hidden=true;ui('treeMain').hidden=false}
+ else if(treeMode.draft&&!treeMode.folded){doneTree();if(treeMode.tool)showPalette(false)}
+ else if(treeMode.tool&&!treeMode.folded)showPalette(false)
+ else closeTrees()
+}
+let backStep=false,backUnder='',backTimer=0,backLeaving=false
+function backSync(){
+ const open=!!treeMode||covers.some(b=>!b.hidden)
+ if(backLeaving)return
+ if(open){
+  clearTimeout(backTimer);backTimer=0
+  if(!backStep){backStep=true;backUnder=shownAddress=window.location.href;window.history.pushState(window.history.state,'')}
+ }else if(backStep&&!backTimer){
+  // Closed by hand: the step is not needed any more. A page that is opening just now must not be stopped.
+  window.addEventListener('beforeunload',()=>{clearTimeout(backTimer)},{once:true})
+  backTimer=setTimeout(()=>{backTimer=0;backLeaving=true;shownAddress=window.location.href;window.history.back()},150)
+ }
+}
+window.addEventListener('popstate',()=>{
+ if(!backStep)return
+ const byHand=backLeaving
+ // A link to another place of the map goes on top. It is not a way back.
+ if(!byHand&&window.location.href!==backUnder){backStep=false;backSync();return}
+ clearTimeout(backTimer);backTimer=0;backStep=backLeaving=false
+ // The address may have changed while something was open.
+ if(window.location.href!==shownAddress)setAddress(window.history.state,'',shownAddress)
+ if(!byHand)putAway()
+ backSync()
+})
+{const o=new MutationObserver(backSync);for(const b of covers)o.observe(b,{attributes:true,attributeFilter:['hidden']});o.observe(treeBar,{attributes:true,attributeFilter:['hidden']});o.observe(document.body,{attributes:true,attributeFilter:['class']});backSync()}
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})
 engine.runRenderLoop(()=>{
