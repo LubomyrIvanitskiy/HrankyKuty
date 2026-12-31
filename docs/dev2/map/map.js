@@ -10140,7 +10140,7 @@ async function startBike(x,z,heading){
  cabinLoad=true
  try{
   houseTip('Викочуємо ровер…',true)
-  bikeModule??=await import('./bike.js?v=7')
+  bikeModule??=await import('./bike.js?v=6')
   bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
@@ -10180,7 +10180,7 @@ function bikeStep(w,dt,input){
  }
  const why={slow:'Надто повільно, впав',slide:'Занадто нахилився',over:'Через кермо!',hit:'Влетів!',land:'Приземлився…'}
  const label=c.fall?why[c.fall.why]:!c.chain?c.mode==='stand'?'Накинь ланцюг: тапай '+(5-c.fixing):'Ланцюг злетів! Спинись переднім':performance.now()<w.until?w.message:c.blocked?'Перешкода':
-  c.dab?c.dab.good?'Вперся ногою!':'Нога не втримала!':c.dive>.12?'Відпусти переднє!':c.wobble&&c.hands?'Тримай рівновагу!':c.near?'Не лягай так!':!c.hands?'Без рук!':c.mode==='walk'?'Ведеш ровер':c.air>.12?'Летиш!':c.breath<.25?'Захекався':w.scene?w.scene.year+' р.':'Ровер «Україна»'
+  c.dive>.12?'Відпусти переднє!':c.wobble&&c.hands?'Тримай рівновагу!':c.near?'Не лягай так!':!c.hands?'Без рук!':c.mode==='walk'?'Ведеш ровер':c.air>.12?'Летиш!':c.breath<.25?'Захекався':w.scene?w.scene.year+' р.':'Ровер «Україна»'
  const push=c.fall?'Вставай':!c.chain?'Ланцюг':'Крути'
  if(w.push!==push){ui('gasCar').textContent=push;w.push=push}
  const breath=Math.round(c.breath*20)*5
