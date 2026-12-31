@@ -8487,8 +8487,8 @@ function keepSnow(){
  if(!snow)return
  try{const s=snow.pack();if(s!==snowSaved){localStorage.setItem(snowKey,s);snowSaved=s}}catch{}
 }
-// What melts now, as millimetres of rain in an hour: the water runs from under the drifts.
-const snowMelt=()=>snow&&climate.enabled&&climate.weather!==4&&climate.heat>0&&snow.base>.02?min(60,climate.heat*3):0
+// Does the snow melt now? Its water goes to the drops, there where it lay: see snow.water.
+const thaws=()=>!!snow&&climate.enabled&&climate.weather!==4&&climate.heat>0&&snow.any
 // Things that were put on the snow go up and down with it.
 const snowLifts=()=>snow&&treeEdits.size&&[...treeEdits.values()].some(o=>o.level!==undefined&&o.species!=='pond'&&o.species!=='tunnel')?floor(snow.base*12):0
 function useSnow(){
@@ -15163,7 +15163,7 @@ function sandLand(q){
 function waterHere(q,now){
  if(sandTap&&now-sandTap.at<400)q.held=now+60000
  const near=(p,o)=>hypot(p[0]-X+hx,p[1]-Z+hz)<hypot(o[0]-X+hx,o[1]-Z+hz)?p:o
- const at=sandTap&&now-sandTap.at<400?sandTap.to:now<(q.held||0)&&hypot(X-hx-DX-160,Z-hz-DZ-160)<200?null:springs.length?springs.reduce((o,p)=>near(p,o)):pours()||snowMelt()>0?[X-hx,Z-hz]:null
+ const at=sandTap&&now-sandTap.at<400?sandTap.to:now<(q.held||0)&&hypot(X-hx-DX-160,Z-hz-DZ-160)<200?null:springs.length?springs.reduce((o,p)=>near(p,o)):pours()||thaws()?[X-hx,Z-hz]:null
  if(!at||[at[0]-DX,at[1]-DZ].every(v=>v>40&&v<DN-41))return
  const x=Math.round(hx+at[0]-160)-hx,z=Math.round(hz+at[1]-160)-hz,move=[Math.round(x-DX),Math.round(z-DZ)]
  DX=x;DZ=z
@@ -15192,10 +15192,10 @@ function dropsFrame(now){
   for(let t=0;t<TW*TW;t++)if(q.lit.has(t)||q.meshes.has(t)){q.torn.add(t);q.fresh.add(t)}
   mirrors(q)
  }
- const rains=pours()||snowMelt()>0,tap=sandTap&&(now-sandTap.at<400||!sandTap.sent)?[sandTap.to[0]-DX-160,sandTap.deep?sandTap.y:null,sandTap.to[1]-DZ-160,sandWater.pour/1000]:null
+ const rains=pours()||thaws(),tap=sandTap&&(now-sandTap.at<400||!sandTap.sent)?[sandTap.to[0]-DX-160,sandTap.deep?sandTap.y:null,sandTap.to[1]-DZ-160,sandWater.pour/1000]:null
  if(q.ready&&!q.busy&&now-q.asked>90&&(rains||tap||springs.length||q.is.length||q.pools.size)){
   if(tap)sandTap.sent=true
-  q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:(pours()?VillageFlood.rain(climate.power):0)+snowMelt(),tap});q.asked=now
+  q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:pours()?VillageFlood.rain(climate.power):0,thaw:snow?.water(DX,DZ),tap});q.asked=now
  }
  liveWater(q,now)
 }

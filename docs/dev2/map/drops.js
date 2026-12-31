@@ -18,8 +18,12 @@ globalThis.VillageDrops=(()=>{
   const own=new Int32Array(2*NN).fill(-1),asked=new Int32Array(2*NN).fill(-1)
   const px=new Float32Array(CAP),py=new Float32Array(CAP),pz=new Float32Array(CAP),vx=new Float32Array(CAP),vy=new Float32Array(CAP),vz=new Float32Array(CAP)
   const vol=new Float32Array(CAP),name=new Float64Array(CAP),cave=new Uint8Array(CAP),calm=new Float32Array(CAP),fly=new Uint8Array(CAP),deep=new Float32Array(CAP),foam=new Float32Array(CAP)
+  // Water that came from everywhere at once, from snow or rain, is a thin film: it is seen where it has run together. 1: seen.
+  const seen=new Float32Array(CAP),film=new Uint8Array(CAP)
   const ax=new Float32Array(CAP),az=new Float32Array(CAP),sx=new Float32Array(CAP),sz=new Float32Array(CAP)
-  let n=0,born=0,time=0,grain=.012,came=0,gone=0,shower=0,fast=0,number=0,spare=0
+  let n=0,born=0,time=0,grain=.012,came=0,gone=0,shower=0,fast=0,number=0,spare=0,melting=0,crumb=0
+  // Water of the snow that has melted, by cells of 4 metres: it comes out in about half a second.
+  const CELL=4,CELLS=Math.ceil(N/CELL),owed=new Float32Array(CELLS*CELLS)
   const pools=new Map(),due=springs.map(()=>0);let tapDue=0,tap=null
   lay({land,low,roof,open,thirst})
   function lay(q){
@@ -109,16 +113,17 @@ globalThis.VillageDrops=(()=>{
    if(rest>0){p.vol-=rest;add(p,rest)}else if(rest<0){p.vol-=rest;sink(p,-rest)}
   }
   // A small hollow behind the edge fills at once: it is a part of the same bed and not a way out.
+  // true: filled. null: it is closed all around, but takes more than can be given at once.
   function dip(p,o,level){
    if(foot[o]>=level||atEdge(o))return false
    const row=[o],seen=new Set(row),most=max(.4,p.vol*.25);let need=0
    for(let q=0;q<row.length;q++){
     need+=level-foot[row[q]]
-    if(row.length>500||need>most||atEdge(row[q]))return false
+    if(row.length>500||atEdge(row[q]))return false
     for(const e of around(row[q]))if(!seen.has(e)&&own[e]!==p.id&&foot[e]<level-1e-4){seen.add(e);row.push(e)}
    }
+   if(need>most||need>p.vol*.5)return null
    for(const e of row){const q=pools.get(own[e]);if(q&&q.vol>max(.5,p.vol*.3))return false}
-   if(need>p.vol*.5)return false
    for(const e of row){const q=pools.get(own[e]);if(q){const v=q.vol;q.vol=0;drain(q);p.vol+=v;need-=v}}
    for(const e of row)if(own[e]!==p.id){own1(p,e);asked[e]=p.id;if(wetAt(p,e))p.area++}
    for(const e of row)look(p,e)
@@ -133,7 +138,10 @@ globalThis.VillageDrops=(()=>{
     if(own[e.to]===p.id){list[i]=list.at(-1);list.pop();continue}
     const head=p.level-e.sill
     if(head<=.003)continue
-    if(e.fresh!==false&&(e.fresh===true||time>e.fresh)){e.fresh=time+2;if(dip(p,e.to,p.level)){if(!pools.has(p.id))return;i=min(i,list.length);continue}}
+    if(e.fresh!==false&&(e.fresh===true||time>e.fresh)){e.fresh=time+2;const is=dip(p,e.to,p.level);e.shut=is===null;if(is){if(!pools.has(p.id))return;i=min(i,list.length);continue}}
+    // A dry place in the middle of standing water: no drop comes to rest there, so it gets a water of its own, which rises
+    // until both are one.
+    if(e.shut&&own[e.to]<0&&head>.05&&foot[e.to]>=e.sill-.02)pool(e.to)
     const q=pools.get(own[e.to])
     if(q&&q.level>e.sill-.02){
      if(abs(q.level-p.level)<.03){list[i]=list.at(-1);list.pop();join(p,q);return}
@@ -157,16 +165,16 @@ globalThis.VillageDrops=(()=>{
     drop(A0+b%N-dx*.35+dz*w,max(foot[e.to],e.sill+head*.3),A0+floor(b/N)-dz*.35+dx*w,dx*s,dz*s,grain,e.to>=NN||under[b]?1:0)
    }
   }
-  function drop(x,y,z,u,w,v,inn){
+  function drop(x,y,z,u,w,v,inn,thin=0){
    v+=spare;spare=0
    if(n>=CAP){// No place for one more: the volume goes to another drop.
     const i=floor(random()*n);vol[i]+=v;return}
-   px[n]=x;py[n]=y;pz[n]=z;vx[n]=u;vz[n]=w;vy[n]=0;vol[n]=v;cave[n]=inn;calm[n]=0;fly[n]=0;deep[n]=.03;foam[n]=0;name[n]=++born;n++
+   px[n]=x;py[n]=y;pz[n]=z;vx[n]=u;vz[n]=w;vy[n]=0;vol[n]=v;cave[n]=inn;calm[n]=0;fly[n]=0;deep[n]=.03;foam[n]=0;film[n]=thin;seen[n]=1-thin;name[n]=++born;n++
   }
   function kill(i){
    n--
    if(i===n)return
-   for(const a of [px,py,pz,vx,vy,vz,vol,cave,calm,fly,deep,foam,name])a[i]=a[n]
+   for(const a of [px,py,pz,vx,vy,vz,vol,cave,calm,fly,deep,foam,name,seen,film])a[i]=a[n]
   }
   // The ground under a drop: its height and how it goes up along x and z.
   let gh=0,gx=0,gz=0,gk=0
@@ -219,6 +227,7 @@ globalThis.VillageDrops=(()=>{
   }
   function roll(dt){
    crowd();fast=0
+   for(let i=0;i<n;i++)if(film[i])seen[i]+=(max(0,min(1,(deep[i]/(vol[i]*SPIKE+1e-9)-1.25)*.8))-seen[i])*min(1,dt*1.5)
    for(let i=n-1;i>=0;i--){
     let x=px[i],y=py[i],z=pz[i],u=vx[i],w=vz[i]
     ground(x,y,z,cave[i])
@@ -291,13 +300,27 @@ globalThis.VillageDrops=(()=>{
    // As many drops as a phone can carry: the more water comes, the bigger they are.
    let flow=tap?tap[3]:0;for(const q of springs)flow+=q[3]
    if(rain>WEAK)flow+=(rain-WEAK)/3.6e6*N*N
+   flow+=melting
    const aim=min(.4,max(.01,flow*110/FULL))*max(1,(n/FULL)**3);grain+=(aim-grain)*min(1,dt*.5)
    springs.forEach(([x,y,z,flow],i)=>{due[i]=give(x,y,z,flow,due[i],dt)})
    if(tap)tapDue=give(...tap,tapDue,dt)
    if(rain>WEAK){
     const flow=(rain-WEAK)/3.6e6*(N-20)**2;shower+=flow*dt;came+=flow*dt
     const v=max(grain,.02)
-    while(shower>v){shower-=v;const i=10+floor(random()*(N-20)),j=10+floor(random()*(N-20)),k=j*N+i,p=pools.get(own[k]);if(p&&p.level>foot[k])add(p,v);else drop(A0+i,surf[k],A0+j,0,0,v,under[k])}
+    while(shower>v){shower-=v;const i=10+floor(random()*(N-20)),j=10+floor(random()*(N-20)),k=j*N+i,p=pools.get(own[k]);if(p&&p.level>foot[k])add(p,v);else drop(A0+i,surf[k],A0+j,0,0,v,under[k],1)}
+   }
+   if(melting>0){
+    const part=min(1,dt*2),v=max(grain,.02);let out=0
+    for(let c=0;c<owed.length;c++){
+     let w=owed[c];if(!w)continue
+     w=w<1e-6?w:w*part;owed[c]-=w;out+=w;crumb+=w
+     while(crumb>v){
+      crumb-=v
+      const i=max(2,min(N-3,c%CELLS*CELL+floor(random()*CELL))),j=max(2,min(N-3,floor(c/CELLS)*CELL+floor(random()*CELL))),k=j*N+i,p=pools.get(own[k])
+      if(p&&p.level>foot[k])add(p,v);else drop(A0+i+random()*.8-.4,surf[k],A0+j+random()*.8-.4,0,0,v,under[k],1)
+     }
+    }
+    came+=out;melting=out/dt;if(out<1e-7)melting=0
    }
    roll(dt)
    for(const p of [...pools.values()]){
@@ -347,15 +370,15 @@ globalThis.VillageDrops=(()=>{
    }
    for(let i=0;i<n;i++){ground(px[i],py[i],pz[i],cave[i]);if(py[i]<gh)py[i]=gh}
   }
-  const total=()=>{let s=shower+tapDue+spare;for(let i=0;i<n;i++)s+=vol[i];for(const p of pools.values())s+=p.vol+p.due;for(const d of due)s+=d;return s}
+  const total=()=>{let s=shower+tapDue+spare+crumb;for(let i=0;i<n;i++)s+=vol[i];for(const p of pools.values())s+=p.vol+p.due;for(const d of due)s+=d;return s}
   function news(){
    const v=new Float32Array(n*9)
-   for(let i=0,k=0;i<n;i++,k+=9){v[k]=px[i];v[k+1]=py[i];v[k+2]=pz[i];v[k+3]=vx[i];v[k+4]=vz[i];v[k+5]=vol[i];v[k+6]=name[i]%1e6;v[k+7]=fly[i]?vy[i]-10:cave[i]&&!under[max(0,min(N-1,round(pz[i]-A0)))*N+max(0,min(N-1,round(px[i]-A0)))]?1:0;v[k+8]=foam[i]}
+   for(let i=0,k=0;i<n;i++,k+=9){v[k]=px[i];v[k+1]=py[i];v[k+2]=pz[i];v[k+3]=vx[i];v[k+4]=vz[i];v[k+5]=vol[i]*max(.004,seen[i]*seen[i]);v[k+6]=name[i]%1e6;v[k+7]=fly[i]?vy[i]-10:cave[i]&&!under[max(0,min(N-1,round(pz[i]-A0)))*N+max(0,min(N-1,round(px[i]-A0)))]?1:0;v[k+8]=foam[i]*seen[i]}
    const list=[]
    for(const p of pools.values()){const fresh=p.told!==p.places.length;p.told=p.places.length;list.push({id:p.id,level:p.level,area:p.area,vol:p.vol,...fresh&&{places:Int32Array.from(p.places)}})}
    return {drops:v,pools:list}
   }
-  return {step,news,dig,total,pour(t){if(!t!==!tap)tapDue=t?tapDue:0;tap=t},aim(list){springs=list;while(due.length<list.length)due.push(0)},pools,get time(){return time},get count(){return n},get came(){return came},get gone(){return gone},get grain(){return grain},places:[px,py,pz]}
+  return {step,thaw(w){for(let c=0;c<w.length;c++)owed[c]+=w[c];melting=max(melting,1e-6)},news,dig,total,pour(t){if(!t!==!tap)tapDue=t?tapDue:0;tap=t},aim(list){springs=list;while(due.length<list.length)due.push(0)},pools,get time(){return time},get count(){return n},get came(){return came},get gone(){return gone},get grain(){return grain},places:[px,py,pz]}
  }
  return {make,N,A0,REACH}
 })()
@@ -368,6 +391,7 @@ if(typeof importScripts==='function'){
   }
   if(!water)return
   water.pour(m.tap)
+  if(m.thaw)water.thaw(m.thaw)
   const start=performance.now(),from=water.time,until=from+m.seconds
   while(water.time<until-.01&&performance.now()-start<m.most)water.step(m.rain,min1(until-water.time))
   const q=water.news();postMessage({time:water.time,ran:water.time-from,took:performance.now()-start,...q},[q.drops.buffer])
