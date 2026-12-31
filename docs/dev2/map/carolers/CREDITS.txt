@@ -32,7 +32,11 @@ SOFTWARE.
 
 star     made for this map, tools/carolers/star.py
 
-Words of the carols: folk songs of the village of Kavsko, Stryi district, written down in 2000 by the monks of the Univ Lavra
-         (expedition led by Hieromonk Metodii Kostiuk), https://studyty.org.ua/0327-2/
-         Ми прийшли до тебе, пане господарю 0446, Темная нічка тьмою світ закрила 0330,
-         На Рождество Христа всі ми веселі 0329, По всьому світі 0443. Shortened to fit one door; in the first one the names in the wish are left out.
+Singing and words of the carols: folk songs recorded in the village of Kavsko, Stryi district, in 2000 by the monks of the
+         Univ Lavra (expedition led by Hieromonk Metodii Kostiuk), https://studyty.org.ua/0327-2/
+         Used on this map with the permission of the Univ Lavra, asked by the owner of the site.
+         pryishly.mp3    Ми прийшли до тебе, пане господарю       https://studyty.org.ua/0446-2/
+         nichka.mp3      Темная нічка тьмою світ закрила          https://studyty.org.ua/0330-2/
+         rozhdestvo.mp3  На Рождество Христа всі ми веселі        https://studyty.org.ua/0329-2/
+         svit.mp3        По всьому світі                          https://studyty.org.ua/0443-2/
+         Changed: only some of the verses, mono, even loudness.

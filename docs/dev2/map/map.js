@@ -18688,7 +18688,7 @@ function farmFrame(now,locked,ground){
 }
 // Winter evenings of the same years: carolers with a star, see carolers.js.
 const carolers=sand?null:globalThis.Carolers?.mount({
- engine,BAB,g,compact:compactGPU,version:'4.5.0',stops:[[-58,-30],[162,123],[-58,-30]],
+ engine,BAB,g,compact:compactGPU,version:'4.7.0',stops:[[-58,-30],[162,123],[-58,-30]],
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true)||nearFence(x,z))({walls:footWalls()})}:null,
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
  project:(x,y,z)=>{
@@ -18696,7 +18696,7 @@ const carolers=sand?null:globalThis.Carolers?.mount({
   const q=onScreen(x,y,z,.6)
   return q&&q.x>-90&&q.x<innerWidth+90&&q.y>-60&&q.y<innerHeight+260?q:null
  },
- lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots
+ lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],restore:restoreSceneProgram,right:()=>cardLens.R,unlock:()=>logFire.unlock(),changed:()=>{prev=''},shade:shadeSpots
 })
 // Whether a fence or a closed gate stands closer than half a step; they are sought by squares of 8 m.
 // Of the gates on the way of the carolers only the one at 27.7, -21 is drawn open.

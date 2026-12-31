@@ -13,15 +13,18 @@ globalThis.Carolers=(()=>{
   {kind:'puffer',back:2.7,side:-.45,at:[-1.55,.75]},
   {kind:'grandpa',back:3.5,side:.4,at:[1.75,.95]}
  ]
- // Folk carols as they were sung in Kavsko, Stryi district, in 2000; for the source see carolers/CREDITS.txt.
- // Eight lines are heard at a door, then the wish.
+ // Folk carols as they were sung in Kavsko, Stryi district, in 2000: both the voices and the words, see carolers/CREDITS.txt.
+ // time: how long the recording is. lines: from which second every line is sung.
  const songs=[
-  ['Ми прийшли до тебе, пане господарю, до тебе, до тебе:','Чи ти нам позволиш заколядувати у себе?','Ой, зачекайте хоч годиноньку одную, одную –','Нехай ся вберу у сорочину новую.','А наші ноги попримерзали до леду, до леду,','А ваші уста поприлипали до меду.','Ой, дайте, дайте нам горівочки, ще й меду, ще й меду,','Будете мати щастя і долю для дому.','Дай вам, Боже, здоровлє! Многая літа!'],
-  ['Темная нічка тьмою світ закрила,','На небеснім полю зоря запалила.','Лиш одна зіронька понад все сіяє','Та й над Вефлеємом проміння зливає.','А у Вефлеємі нині мир явився,','Люди веселіться, там Бог народився.','І ми підем з ними, поклін Йому даймо','І радісну пісню всі враз заспіваймо.','Христос народився!'],
-  ['На Рождество Христа всі ми веселі,','Воскликають хвалу в небі ангели.','Радость велія нам явися,','Спас Бог мира народився','Із Духа Святого, з Пречистой Діви.','І ми велегласно враз заспіваймо,','Нарожденну Пану дари складаймо;','Душі, серця, совість чисту.','Христос народився!'],
-  ['По всьому світі, по всьому світі','Сталася новина:','Пречиста Діва, Пречиста Діва','Породила Сина.','Як породила, як породила,','В пелени повила,','Сінцем зеленим, сінцем зеленим','Йому постелила.','Христос народився!']
+  {file:'pryishly',time:76.2,lines:[[0,'Ми прийшли до тебе, пане господарю, до тебе, до тебе:'],[11.3,'Чи ти нам позволиш заколядувати у себе?'],[26.1,'А наші ноги попримерзали до леду, до леду,'],[38.3,'А ваші уста поприлипали до меду.'],[51.6,'Ой, дайте, дайте нам горівочки, ще й меду, ще й меду,'],[62.2,'Будете мати щастя і долю для дому.']],wish:'Дай вам, Боже, здоровлє! Многая літа!'},
+  {file:'nichka',time:64.1,lines:[[0,'Темная нічка тьмою світ закрила,'],[6.6,'На небеснім полю зоря запалила.'],[22.9,'Лиш одна зіронька понад все сіяє'],[30.2,'Та й над Вефлеємом проміння зливає.'],[43.9,'А у Вефлеємі нині мир явився,'],[50.9,'Люди веселіться, там Бог народився.']],wish:'Христос народився!'},
+  {file:'rozhdestvo',time:43.1,lines:[[0,'На Рождество Христа всі ми веселі,'],[7.8,'Воскликають хвалу в небі ангели.'],[14.7,'Радость велія нам явися,'],[19.3,'Спас Бог мира народився'],[23.7,'Із Духа Святого, з Пречистой Діви.'],[29.1,'Радость велія нам явися,'],[33,'Спас Бог мира народився'],[37.7,'Із Духа Святого, з Пречистой Діви.']],wish:'Христос народився!'},
+  {file:'svit',time:67.6,lines:[[0,'По всьому світі, по всьому світі'],[8.4,'Сталася новина:'],[14.2,'Пречиста Діва, Пречиста Діва'],[20.9,'Породила Сина.'],[25.2,'Пречиста Діва, Пречиста Діва'],[31.8,'Породила Сина.'],[35.6,'Як породила, як породила,'],[43.2,'В пелени повила,'],[47.7,'Сінцем зеленим, сінцем зеленим'],[54.3,'Йому постелила.'],[57.8,'Сінцем зеленим, сінцем зеленим'],[64.4,'Йому постелила.']],wish:'Христос народився!'}
  ]
- const SING=34,PACE=1.2
+ // They get ready, sing, and wish well before they go.
+ const READY=2.5,WISH=4,PACE=1.2,songOf=w=>songs[w.song%songs.length],stay=w=>READY+songOf(w).time+WISH
+ // The second of the recording that is heard now; below 0 or above time there is no singing.
+ const heard=w=>w.sing>0?songOf(w).time+WISH-w.sing:-1
  // Up and down the streets named by stops, at every house with a path from the road.
  function create(data,stops){
   const V=globalThis.Villagers,net=V.network(data.roads),legs=stops.slice(1).map((q,i)=>V.route(net,stops[i],q)).filter(Boolean)
@@ -80,7 +83,7 @@ globalThis.Carolers=(()=>{
    // Nobody is left behind, and nobody walks into a guest.
    const slow=w.all.some(p=>p.late>2.5)?.35:1,you=env.you,block=you&&hypot(you[0]-lead.x,you[1]-lead.z)<1.3&&cos(gap(lead.a,atan2(you[0]-lead.x,you[1]-lead.z)))>.3
    if(!block)w.s+=PACE*slow*dt
-   if(call&&w.s>=call.s&&w.s<call.s+3){w.s=call.s;w.sing=SING}
+   if(call&&w.s>=call.s&&w.s<call.s+3){w.s=call.s;w.sing=stay(w)}
    if(w.s>=w.length){w.s-=w.length;w.next=0}
   }
   const here=w.sing>0?call:null
@@ -105,12 +108,13 @@ globalThis.Carolers=(()=>{
  // What is heard now: a line of the carol, at the end the wish.
  function words(w){
   if(w.sing<=0||w.all[0].late>.6)return ''
-  const t=SING-w.sing,s=songs[w.song%songs.length],i=floor((t-1.2)/3.6)
-  return t<1.2?'':s[min(i,8)]
+  const s=songOf(w),t=heard(w)
+  return t<0?'':t>=s.time?s.wish:s.lines.filter(l=>l[0]<=t).at(-1)[1]
  }
  function mount(api){
   const {engine,BAB,g}=api,models={},failed={}
-  let world=null,last=0,seen=[],fx=null,stamp=0
+  let world=null,last=0,seen=[],fx=null,stamp=0,ctx=null,armed=false,voice=null
+  const tapes={}
   const box=document.createElement('div'),style=document.createElement('style')
   box.id='carolSays';box.hidden=true
   style.textContent=`#carolSays{position:fixed;left:0;top:0;z-index:4;max-width:min(250px,66vw);padding:9px 14px 10px;border-radius:16px;background:#fffdf4f2;color:#1c2b2b;font:500 16px/1.3 system-ui;box-shadow:0 3px 14px #10263255;pointer-events:none;will-change:transform}#carolSays[hidden]{display:none}`
@@ -161,6 +165,32 @@ globalThis.Carolers=(()=>{
    const [a,b,k]=poseOf(m,p),q=[0,1,2].map(c=>(m.hand[a][c]*(1-k)+m.hand[b][c]*k)*p.size);q[2]+=.05
    return [p.x+q[0]*cos(p.a)+q[2]*sin(p.a),p.y+q[1],p.z+q[2]*cos(p.a)-q[0]*sin(p.a)]
   }
+  // The recording is fetched when somebody comes near, and plays from the place where they are in the carol.
+  function hush(){if(!voice)return;const {s,v}=voice;voice=null;try{v.gain.setTargetAtTime(0,ctx.currentTime,.08);s.stop(ctx.currentTime+.4)}catch{}}
+  function tape(song){
+   const t=tapes[song.file]??={};if(t.sound||t.wait>performance.now())return t.sound
+   t.wait=Infinity
+   fetch('carolers/'+song.file+'.mp3?v='+api.version).then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()}).then(b=>ctx.decodeAudioData(b)).then(b=>{t.sound=b}).catch(()=>{t.wait=performance.now()+15000})
+  }
+  function sing(env){
+   const boy=world.all[0],[x,,z]=env.eye,d=hypot(boy.x-x,boy.z-z,(boy.y??env.eye[1])+1.4-env.eye[1])
+   if(!ctx||ctx.state!=='running'||document.hidden||env.still||env.paused||d>75){hush();return}
+   const song=songOf(world),sound=tape(song),t=heard(world)
+   if(!sound||t<0||t>=song.time){if(voice?.song!==song||t>=song.time)hush();return}
+   if(voice&&voice.song!==song)hush()
+   if(!voice){
+    const s=ctx.createBufferSource(),v=ctx.createGain(),pan=ctx.createStereoPanner?.()
+    s.buffer=sound;v.gain.value=0;s.connect(v);if(pan)v.connect(pan).connect(ctx.destination);else v.connect(ctx.destination)
+    s.start(0,t);voice={s,v,pan,song,from:ctx.currentTime-t}
+   }
+   // The words and the walk on follow the voice, also when the picture is slow.
+   world.sing=max(.01,song.time+WISH-min(song.time,ctx.currentTime-voice.from))
+   const R=api.right(),k=1/(1+(d/11)**2)
+   voice.v.gain.setTargetAtTime(k*clamp((75-d)/20),ctx.currentTime,.12)
+   voice.pan?.pan.setTargetAtTime(.6*clamp(((boy.x-x)*R[0]+(boy.z-z)*R[2])/max(3,d),-1,1),ctx.currentTime,.12)
+  }
+  for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(armed)ctx=api.unlock()||ctx},true)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()})
   function say(env){
    const p=world.all[0],near=env.you&&!env.busy&&hypot(p.x-env.you[0],p.z-env.you[1])<22,text=near?words(world):'',q=text&&api.project(p.x,p.y+2.75,p.z)
    box.hidden=!q;if(!q)return
@@ -171,18 +201,19 @@ globalThis.Carolers=(()=>{
   return {
    frame(now,env){
     const dt=min(.1,max(0,(now-last)/1000));last=now;seen=[]
-    if(!env.on){box.hidden=true;return ''}
-    if(!world){const data=api.data();if(!data)return '';world=create(data,api.stops)||{all:[]};if(world.line)for(let i=0;i<900&&!(world.sing>0&&world.sing<SING-5);i++)step(world,.1,{},models)}
+    armed=!!env.on
+    if(!env.on){hush();box.hidden=true;return ''}
+    if(!world){const data=api.data();if(!data)return '';world=create(data,api.stops)||{all:[]};if(world.line)for(let i=0;i<900&&!(world.sing>0);i++)step(world,.1,{},models)}
     if(!world.line)return ''
     if(!env.still&&!env.paused)step(world,dt,env,models)
     const [ex,ey,ez]=env.eye
-    if(hypot(world.all[0].x-ex,world.all[0].z-ez)>260){box.hidden=true;return ''}
+    if(hypot(world.all[0].x-ex,world.all[0].z-ez)>260){hush();box.hidden=true;return ''}
     if(!fx)effect()
     for(const p of world.all){
      load(p.kind);p.y=api.ground(p.x,p.z);p.far=hypot(p.x-ex,p.z-ez,p.y+1-ey)
      if(p.far<9||api.project(p.x,p.y+1,p.z))seen.push(p)
     }
-    load('star');say(env)
+    load('star');sing(env);say(env)
     if(!seen.length)return ''
     const d=min(...seen.map(p=>p.far));stamp=floor(now*(d<60?api.compact?.03:.045:.02))
     return '|carol'+(env.still||env.paused?seen.length:stamp)
@@ -204,8 +235,8 @@ globalThis.Carolers=(()=>{
     if(s&&hand)put(s,...hand,boy.a,frameOf(s,'idle',world.time),1,-.06+.03*sin(world.time*1.9),.25+.75*night)
     api.restore()
    },
-   get world(){return world},get models(){return models}
+   get world(){return world},get models(){return models},get voice(){return voice}
   }
  }
- return {cast,create,place,step,words,mount,SING}
+ return {cast,create,place,step,words,mount,songs,heard}
 })()
