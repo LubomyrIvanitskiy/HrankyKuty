@@ -16,8 +16,9 @@ globalThis.VillageSnow=(()=>{
  const rate=power=>.003+.022*(power/100)**1.5
  const thaw=(heat,rain)=>max(0,heat)*.0006*(rain?2:1)
  // ground(x,z): the land without snow. roof(x,z): the top of a house, or null. fence(x,z): how high a fence is there, or 0.
- // shift: the knots lie at whole numbers plus this.
- function make({ground,roof=()=>null,fence=()=>0,shift=[0,0],sun=()=>[0,0]}){
+ // shift: the knots lie at whole numbers plus this. square(x,z): all of ground, roof and fence of a square at once, as arrays.
+ // floats: over ice the snow is told by its whole height over the bed, so that the drawn land itself comes up through the water.
+ function make({ground,roof=()=>null,fence=()=>0,shift=[0,0],sun=()=>[0,0],square=null,floats=false,deepest=MOST}){
   const n=N*N,G=new Float32Array(n),R=new Float32Array(n),F=new Float32Array(n),D=new Float32Array(n),out=new Float32Array(n),W=new Float32Array(n),M=new Float32Array(n)
   const E=new Float32Array(n),B=new Float32Array(n),S=new Float32Array(n),over=new Uint8Array(n),wet=new Float32Array(CELLS*CELLS),pixels=new Uint8Array(n*4),pieces=new Map()
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const e=clamp(min(i,j,N-1-i,N-1-j)/RIM);W[j*N+i]=e*e*(3-2*e)}
@@ -28,6 +29,8 @@ globalThis.VillageSnow=(()=>{
   // cx, cz: the number of the first knot.
   const q={N,base:0,roof:0,cx:null,cz:0,moved:0,dirty:true,out,pixels,time:0,get x(){return q.cx+shift[0]},get z(){return q.cz+shift[1]},get any(){return q.base>0||pieces.size>0||q.drifts}}
   const depth=k=>max(0,q.base+D[k])
+  // What the ice lifts the snow by.
+  const lift=k=>floats&&T[k]===1?G[k]-H[k]:0
   function light(k){
    const i=k%N,j=floor(k/N),w=k-(i?1:0),e=k+(i<N-1?1:0),s=k-(j?N:0),t=k+(j<N-1?N:0)
    const a=(S[w]-S[e])/2,b=(S[s]-S[t])/2,[x,z]=q.sun
@@ -35,8 +38,9 @@ globalThis.VillageSnow=(()=>{
    return clamp(.84+(-x*a-z*b)/Math.sqrt(1+a*a+b*b)-clamp(.35*dent,-.12,.3),.3,1.38)
   }
   function paint(k){
-   const v=clamp(round(out[k]/.0005)+32768,0,65535),c=k*4
-   pixels[c]=v>>8;pixels[c+1]=v&255;pixels[c+2]=round(light(k)/1.4*255);pixels[c+3]=255
+   // Bare ice is drawn by the water, a little over its level: the bed stays under it. Snow on it hides it at once, or the mud would be seen.
+   const up=lift(k),lies=max(0,q.base+out[k]),h=!up?out[k]:(lies>.02?up+lies+.07:max(0,up-.05))-q.base,v=clamp(round(h/.001)+32768,0,65535),c=k*4
+   pixels[c]=v>>8;pixels[c+1]=v&255;pixels[c+2]=round(light(k)/1.4*255);pixels[c+3]=round(clamp(lies*(up?4:1),0,.5)*510)
   }
   const lay=(a=0,b=0,c=N-1,d=N-1)=>{
    for(let j=max(0,b);j<=min(N-1,d);j++)for(let i=max(0,a);i<=min(N-1,c);i++){const k=j*N+i;out[k]=D[k]*W[k];S[k]=G[k]+max(0,q.base+out[k])}
@@ -45,9 +49,13 @@ globalThis.VillageSnow=(()=>{
   }
   // The land has changed: heights are read again in a box, or everywhere.
   function survey(box){
+   const all=!box&&square?square(q.x,q.z):null
    const [a,b,c,d]=box?[floor(box[0]-q.x)-1,floor(box[1]-q.z)-1,floor(box[2]-q.x)+2,floor(box[3]-q.z)+2]:[0,0,N-1,N-1]
-   for(let j=max(0,b);j<=min(N-1,d);j++)for(let i=max(0,a);i<=min(N-1,c);i++){
-    const k=j*N+i,x=q.x+i,z=q.z+j,h=roof(x,z);H[k]=ground(x,z);if(!T[k]||H[k]>G[k])G[k]=H[k];R[k]=h===null?NaN:h;F[k]=fence(x,z)
+   if(all){H.set(all.ground);R.set(all.roof);F.set(all.fence);for(let k=0;k<n;k++)if(!T[k]||H[k]>G[k])G[k]=H[k]}
+   else for(let j=max(0,b);j<=min(N-1,d);j++)for(let i=max(0,a);i<=min(N-1,c);i++){
+    const k=j*N+i,x=q.x+i,z=q.z+j;H[k]=ground(x,z);if(!T[k]||H[k]>G[k])G[k]=H[k]
+    if(square)continue
+    const h=roof(x,z);R[k]=h===null?NaN:h;F[k]=fence(x,z)
    }
    if(!box){
     homes=[]
@@ -106,11 +114,13 @@ globalThis.VillageSnow=(()=>{
    q.cx=round(x-shift[0]-N/2);q.cz=round(z-shift[1]-N/2);recall();survey();q.moved=1
    return true
   }
-  // The depth over a place, by the same triangles as the land is drawn.
-  function at(x,z){
+  // How high the snow is over the land at a place, by the same triangles as the land is drawn. depth: only the snow itself,
+  // without the water under the ice that carries it. bed: only what lies on dry land.
+  const at=(x,z)=>read(x,z,e=>max(0,q.base+out[e])+lift(e)),depthAt=(x,z)=>read(x,z,e=>max(0,q.base+out[e])),bed=(x,z)=>read(x,z,e=>T[e]?0:max(0,q.base+out[e]))
+  function read(x,z,h){
    const a=x-q.x,b=z-q.z
    if(q.cx===null||a<0||b<0||a>=N-1||b>=N-1)return q.base
-   const i=floor(a),j=floor(b),u=a-i,v=b-j,k=j*N+i,h=e=>max(0,q.base+out[e])
+   const i=floor(a),j=floor(b),u=a-i,v=b-j,k=j*N+i
    return u+v<=1?h(k)*(1-u-v)+h(k+1)*u+h(k+N)*v:h(k+N+1)*(u+v-1)+h(k+1)*(1-v)+h(k+N)*(1-u)
   }
   // How high the calm reaches behind (dir 1) or before (dir -1) everything that stands in the wind.
@@ -199,7 +209,7 @@ globalThis.VillageSnow=(()=>{
   let grown=0,passed=0
   // seconds of the weather went by. most: how many milliseconds the counting may take now.
   function frame(seconds,{falls=false,power=40,heat=0,rain=false},most=3){
-   const fall=falls&&q.base<MOST?rate(power):0,melt=falls?0:thaw(heat,rain)
+   const fall=falls&&q.base<deepest?rate(power):0,melt=falls?0:thaw(heat,rain)
    if(!fall&&!(melt&&q.any)&&!job)return false
    const was=q.base
    q.base=clamp(q.base+(fall-melt)*seconds,0,MOST)
@@ -255,7 +265,7 @@ globalThis.VillageSnow=(()=>{
   }
   const buried=(x,z)=>{const i=round(x-q.x),j=round(z-q.z);return i>=0&&j>=0&&i<N&&j<N&&!!over[j*N+i]}
   q.sun=sun()
-  return Object.assign(q,{focus,survey,at,water,waters,frame,run,stamp,pack,unpack,buried,lay})
+  return Object.assign(q,{depth:depthAt,bed,focus,survey,at,water,waters,frame,run,stamp,pack,unpack,buried,lay})
  }
  // A small yard for the empty slope: a house with a steep roof and a fence, so that the wind has something to meet.
  // v: triangles for the picture, seven numbers for a corner. mesh: x, y, z of the roof for the feet.
