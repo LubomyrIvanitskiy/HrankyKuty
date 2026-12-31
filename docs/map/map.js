@@ -18670,7 +18670,7 @@ function farmFrame(now,locked,ground){
 // Winter evenings of the same years: carolers with a star, see carolers.js.
 const carolers=sand?null:globalThis.Carolers?.mount({
  engine,BAB,g,compact:compactGPU,version:'4.5.0',stops:[[-58,-30],[162,123],[-58,-30]],
- data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true))({walls:footWalls()})}:null,
+ data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true)||nearFence(x,z))({walls:footWalls()})}:null,
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
  project:(x,y,z)=>{
   if(!cardLens)return null
@@ -18679,6 +18679,22 @@ const carolers=sand?null:globalThis.Carolers?.mount({
  },
  lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots
 })
+// Whether a fence or a closed gate stands closer than half a step; they are sought by squares of 8 m.
+// Of the gates on the way of the carolers only the one at 27.7, -21 is drawn open.
+// The last two are in no list, they are drawn with houses: the railing of 658 and the red panel beside the yellow house.
+let fenceSquares=null
+function nearFence(x,z,room=.4){
+ if(fenceSquares?.of!==land.fences){
+  fenceSquares={of:land.fences,at:new Map()}
+  for(const line of [...land.fences,...(streets?.gates||[]).filter(([a])=>a[0]!==27.7||a[1]!==-21),[[56.5,-39.1],[60,-45.1]],[[15.1,-12],[19,-14.5]]])for(let k=1;k<line.length;k++){
+   const [a,b]=line[k-1],[c,d]=line[k]
+   for(let i=floor((min(a,c)-1)/8);i<=floor((max(a,c)+1)/8);i++)for(let j=floor((min(b,d)-1)/8);j<=floor((max(b,d)+1)/8);j++){
+    const key=i+','+j;if(!fenceSquares.at.has(key))fenceSquares.at.set(key,[]);fenceSquares.at.get(key).push([a,b,c-a,d-b])
+   }
+  }
+ }
+ return (fenceSquares.at.get(floor(x/8)+','+floor(z/8))||[]).some(([a,b,u,v])=>{const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1));return hypot(x-a-u*t,z-b-v*t)<room})
+}
 const carolersShown=()=>!!carolers&&farmShown()&&climate.enabled&&(climate.season===3||climate.weather===4)
 function carolersFrame(now,locked,ground){
  if(!carolers)return ''
