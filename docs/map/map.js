@@ -18513,9 +18513,29 @@ const villagers=sand?null:globalThis.Villagers?.mount({
 })
 // Yard dogs, cows, hens and geese of today: see farm.js.
 const FARM=globalThis.FarmPlaces
+// Still water, the pool on the Luh, or the shallow stream.
+const farmStream=[]
+const farmWater=(x,z)=>{
+ const still=waterOver(x,1e4,z);if(still!==null)return still
+ if(withinRing(lugLines[1],x,z))return lugWater
+ if(!farmStream.length)for(const line of land.rivers)line.slice(1).forEach((b,i)=>farmStream.push([line[i],b,Math.min(line[i][0],b[0])-1,Math.max(line[i][0],b[0])+1]))
+ for(const [a,b,low,high] of farmStream)if(x>low&&x<high){
+  const u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1))
+  if(hypot(x-a[0]-u*t,z-a[1]-v*t)<.95)return walkSurface(hx+x,hz+z)+.13
+ }
+ return null
+}
 const farm=sand?null:globalThis.Farm?.mount({
  engine,BAB,g,compact:compactGPU,version:'4.0.0',cast:FARM,
- data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]]}:null,
+ data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater}:null,
+ // A hoof: thrown back a little, never through a wall.
+ kicked:(x,z)=>{
+  if(!strolling)return
+  for(let i=0;i<12&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  stopStreet();prev='';navigator.vibrate?.(140)
+  if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(-14px,18px) rotate(-2.2deg) scale(1.05)'},{transform:'translate(10px,-9px) rotate(1.4deg) scale(1.03)'},{transform:'translate(-4px,4px) scale(1.01)'},{transform:'none'}],{duration:520,easing:'ease-out'})
+ },
+ water:farmWater,wall:(x,z)=>solid(hx+x,hz+z),
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
  floor:(x,z)=>max(bareSurface(hx+x,hz+z),localMesh?.sledSurface(x,z,false)??-Infinity),
  groundKey:()=>[soilRevision,caveCut].join(),
@@ -18532,7 +18552,8 @@ function farmFrame(now,locked,ground){
  if(!farm)return ''
  const riding=sled?.riding||boats?.riding||fishing?.riding
  return farm.frame(now,{on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
-  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz]})
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],
+  busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
 }
 const villagersShown=()=>!!villagers&&eraTime===today&&!scan3.enabled
 function villagersFrame(now,locked,ground){

@@ -9,5 +9,10 @@ hen     Chicken, MAXDESIGN-3D                    https://sketchfab.com/3d-models
 rooster Chicken walk, LostBoyz2078               https://sketchfab.com/3d-models/chicken-walk-4f17286860b84c90b8e0671003a896a8
 goose   Canada Goose, osuecampus                 https://sketchfab.com/3d-models/canada-goose-d32e8f0c49a04dccbfdeb3593649197d
 goose2  Goose, OlegPopka                         https://sketchfab.com/3d-models/goose-3d68cfc98dfa4ed39d26df5b126791f0
+flying  Canada Goose - in Flight, osuecampus     https://sketchfab.com/3d-models/canada-goose-in-flight-25fbbb9e607a4bccb05ae05c08fd0039
+turkey  Turkey (Rigged), Dreaming In Alternation 27  https://sketchfab.com/3d-models/turkey-rigged-eb134287d1b548bb86148f6fb0c50352
+duck    Duck_Walk (Free), Nyilonelycompany       https://sketchfab.com/3d-models/duck-walk-free-415584bc3224484fba20a482592e2157
+
+Some movements (grazing, pecking, steps, the kick of the red cow) were added for the map.
 
 bark.mp3: "Dog barking (mono)", CC0, https://opengameart.org/content/dog-barking-mono

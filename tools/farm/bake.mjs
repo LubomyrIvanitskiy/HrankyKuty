@@ -40,14 +40,21 @@ function value(sampler,t,size,turn){
  const v=a.map((u,j)=>u+(b[j]*s-u)*k)
  return turn?unit(v):v
 }
-function worlds(clip,t){
+// Movements the author did not make: joints turned about the side axis over what the clip does.
+// bend {joint: [degrees, swing, where in the circle it starts, lift while going forward, circles in the clip]}, down and back are plus.
+function lean(m,q,u){
+ const [base,swing=0,start=0,lift=0,times=1]=q,f=2*Math.PI*(u*times+start),a=(base+swing*Math.sin(f)+lift*Math.max(0,-Math.cos(f)))*Math.PI/180,c=Math.cos(a),s=Math.sin(a),[x,y,z]=m.slice(12)
+ const w=(opt.yaw||0)*Math.PI/180,C=Math.cos(w),S=Math.sin(w),go=[1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1],back=[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]
+ return mul(back,mul([C,0,S,0,0,1,0,0,-S,0,C,0,0,0,0,1],mul([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1],mul([C,0,-S,0,0,1,0,0,S,0,C,0,0,0,0,1],mul(go,m)))))
+}
+function worlds(clip,t,bend,u){
  const own=new Map()
  for(const c of clip?.listChannels()||[]){
   const n=c.getTargetNode(),p=c.getTargetPath();if(!n||p==='weights')continue
   if(!own.has(n))own.set(n,{});own.get(n)[p]=value(c.getSampler(),t,p==='rotation'?4:3,p==='rotation')
  }
  const all=new Map()
- const visit=(n,up)=>{const o=own.get(n)||{},m=mul(up,compose(o.translation||n.getTranslation(),o.rotation||n.getRotation(),o.scale||n.getScale()));all.set(n,m);for(const c of n.listChildren())visit(c,m)}
+ const visit=(n,up)=>{const o=own.get(n)||{};let m=mul(up,compose(o.translation||n.getTranslation(),o.rotation||n.getRotation(),o.scale||n.getScale()));if(bend?.[n.getName()])m=lean(m,bend[n.getName()],u);all.set(n,m);for(const c of n.listChildren())visit(c,m)}
  for(const s of root.listScenes())for(const n of s.listChildren())visit(n,[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1])
  return all
 }
@@ -61,8 +68,8 @@ for(const node of root.listNodes()){
   parts.push({node,skin:node.getSkin(),mat,count,pos,nor:p.getAttribute('NORMAL'),uv:p.getAttribute('TEXCOORD_'+(mat?.getBaseColorTextureInfo()?.getTexCoord()||0)),joints:p.getAttribute('JOINTS_0'),weights:p.getAttribute('WEIGHTS_0'),faces:p.getIndices()?Array.from(p.getIndices().getArray()):Array.from({length:count},(_,i)=>i)})
  }
 }
-function pose(clip,t){
- const all=worlds(clip,t),P=[],N=[]
+function pose(clip,t,bend,u){
+ const all=worlds(clip,t,bend,u),P=[],N=[]
  for(const q of parts){
   const bind=q.skin?.getInverseBindMatrices(),bones=q.skin?.listJoints().map((j,i)=>mul(all.get(j),bind.getElement(i,[]))),own=all.get(q.node)
   for(let i=0;i<q.count;i++){
@@ -75,14 +82,25 @@ function pose(clip,t){
 }
 // All pictures side by side in one row, plain colours as small squares.
 const mats=[...new Set(parts.map(p=>p.mat))],S=opt.texture||512
-const wide=mats.length,tiles=[]
+const wide=mats.length,tiles=[];let cut=false
 for(const [i,m] of mats.entries()){
  const t=m?.getBaseColorTexture(),f=m?.getBaseColorFactor()||[1,1,1,1],c=f.map(v=>Math.round(255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055)))
- let img=t?sharp(Buffer.from(t.getImage())).resize(S,S,{fit:'fill'}).removeAlpha():sharp({create:{width:S,height:S,channels:3,background:{r:c[0],g:c[1],b:c[2]}}})
+ let img=t?sharp(Buffer.from(t.getImage())).resize(S,S,{fit:'fill'}):sharp({create:{width:S,height:S,channels:3,background:{r:c[0],g:c[1],b:c[2]}}})
+ if(t){
+  // Feathers are cut out by the transparent parts, elsewhere the picture is whole.
+  if(m.getAlphaMode()==='OPAQUE')img=img.removeAlpha()
+  else{
+   cut=true;const raw=await img.ensureAlpha().raw().toBuffer(),mean=[0,0,0];let n=0
+   for(let j=0;j<raw.length;j+=4)if(raw[j+3]>200){n++;for(let k=0;k<3;k++)mean[k]+=raw[j+k]}
+   for(let j=0;j<raw.length;j+=4)if(raw[j+3]<128)for(let k=0;k<3;k++)raw[j+k]=mean[k]/n
+   img=sharp(raw,{raw:{width:S,height:S,channels:4}})
+  }
+ }
  if(t&&c.slice(0,3).some(v=>v<250))img=img.linear(c.slice(0,3).map(v=>v/255),[0,0,0])
  tiles.push({input:await img.png().toBuffer(),left:i*S,top:0})
 }
-const picture=await sharp({create:{width:wide*S,height:S,channels:3,background:'#888'}}).composite(tiles).jpeg({quality:86,mozjpeg:true}).toBuffer()
+const sheet=sharp(cut?{create:{width:wide*S,height:S,channels:4,background:{r:0,g:0,b:0,alpha:0}}}:{create:{width:wide*S,height:S,channels:3,background:'#888'}}).composite(tiles.map(t=>({...t,blend:'over'})))
+const picture=cut?await (wide>1?sheet:sharp(tiles[0].input)).webp({quality:86,alphaQuality:90,exact:true}).toBuffer():await sheet.jpeg({quality:86,mozjpeg:true}).toBuffer()
 const UV=[],faces=[];let base=0
 for(const q of parts){
  const k=mats.indexOf(q.mat),e=1.5/S
@@ -91,7 +109,11 @@ for(const q of parts){
 }
 // Fewer triangles where the shape does not need them.
 const first=pose(clips[Object.values(opt.clips||{})[0]?.of??0],0)
-let F=Uint32Array.from(faces)
+// Points of one place and picture are one point, with the middle normal.
+const wideness=Math.max(...[0,1,2].map(a=>{let l=1/0,h=-1/0;for(const p of first.P){l=Math.min(l,p[a]);h=Math.max(h,p[a])}return h-l}))
+const same=new Map(),first1=[],group=[]
+first.P.forEach((p,i)=>{const key=[...p.map(v=>Math.round(v/wideness*20000)),UV[i*2].toFixed(4),UV[i*2+1].toFixed(4)].join();if(!same.has(key)){same.set(key,i);first1[i]=[]}const j=same.get(key);first1[j].push(i);group[i]=j})
+let F=Uint32Array.from(faces,i=>group[i])
 const goal=(opt.triangles||4000)*3
 if(F.length>goal){
  const attr=Float32Array.from(UV),span=Math.max(...[0,1,2].map(a=>Math.max(...first.P.map(p=>p[a]))-Math.min(...first.P.map(p=>p[a]))))
@@ -106,17 +128,20 @@ const f0=kept.map(i=>rot(first.P[i])),lo=[0,1,2].map(c=>Math.min(...f0.map(p=>p[
 const scale=opt.length?opt.length/(hi[2]-lo[2]):(opt.height||1)/(hi[1]-lo[1]),mid=[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2]
 const frames=[],list={}
 for(const [id,c] of Object.entries(opt.clips||{idle:{of:0}})){
- const clip=clips[c.of??0],end=c.to??Math.max(1,...(clip?.listSamplers()||[]).map(s=>s.getInput().getMax([])[0])),from=c.from||0,n=c.frames||16
- list[id]={at:frames.length,n,time:+(end-from).toFixed(3),once:c.once||undefined}
+ const clip=clips[c.of??0],end=c.to??Math.max(...(clip?.listSamplers()||[]).map(s=>s.getInput().getMax([])[0])),from=c.from||0,n=c.frames||16
+ list[id]={at:frames.length,n,time:c.time||+(end-from).toFixed(3),once:c.once||undefined,speed:c.speed}
  for(let i=0;i<n;i++){
-  const q=pose(clip,from+(end-from)*i/(c.once?n-1:n)),p=kept.map(j=>rot(q.P[j]).map((v,k)=>(v-mid[k])*scale)),nn=kept.map(j=>rot(q.N[j]))
+  const q=pose(clip,from+(end-from)*i/(c.once?n-1:n),c.bend,i/n),p=kept.map(j=>rot(q.P[j]).map((v,k)=>(v-mid[k])*scale)),nn=kept.map(j=>rot(unit([0,1,2].map(c=>first1[j].reduce((s,i)=>s+q.N[i][c],0)))))
+  // Legs without joints: everything under the belly steps, left and right in turn.
+  if(c.stride){const {top,swing,lift}=c.stride;for(const v of p)if(v[1]<top){const f=2*Math.PI*(i/n+(v[0]<0?.5:0)),k=1-Math.max(0,v[1])/top;v[2]-=swing*Math.sin(f)*k;v[1]+=lift*Math.max(0,-Math.cos(f))*Math.min(1,k*3)}}
   // A walk that goes away from its place: the map moves the animal itself.
   if(c.hold){const x=p.reduce((s,v)=>s+v[0],0)/p.length,z=p.reduce((s,v)=>s+v[2],0)/p.length;for(const v of p){v[0]-=x;v[2]-=z}}
   if(c.floor){const y=Math.min(...p.map(v=>v[1]));for(const v of p)v[1]-=y}
   frames.push([p,nn])
  }
 }
-const top=Math.max(...frames.flatMap(([p])=>p.flatMap(v=>v.map(Math.abs)))),unitSize=top/32767
+let top=0;for(const [p] of frames)for(const v of p)for(const c of v)top=Math.max(top,Math.abs(c))
+const unitSize=top/32767
 const n=kept.length,body=Buffer.alloc(frames.length*n*8+n*4+I.length*2+picture.length);let o=0
 for(const [p,nn] of frames)for(let i=0;i<n;i++){
  for(const v of p[i]){body.writeInt16LE(Math.round(v/unitSize),o);o+=2}
@@ -129,7 +154,7 @@ for(const i of kept){body.writeUInt16LE(Math.round(Math.min(1,Math.max(0,UV[i*2]
 for(const i of I){body.writeUInt16LE(i,o);o+=2}
 picture.copy(body,o)
 const size=[0,1,2].map(c=>+((hi[c]-lo[c])*scale).toFixed(3))
-let head=JSON.stringify({n,k:I.length,frames:frames.length,unit:unitSize*32767,size,clips:list,picture:picture.length,marks:Object.fromEntries(Object.entries(opt.marks||{}).map(([id,[x,y,z]])=>[id,f0.map((p,i)=>[Math.hypot(...p.map((v,c)=>(v-mid[c])*scale-[x,y,z][c])),i]).sort((a,b)=>a[0]-b[0])[0][1]])),by:opt.by})
+let head=JSON.stringify({n,k:I.length,cut:cut||undefined,frames:frames.length,unit:unitSize*32767,size,clips:list,picture:picture.length,marks:Object.fromEntries(Object.entries(opt.marks||{}).map(([id,[x,y,z]])=>[id,f0.map((p,i)=>[Math.hypot(...p.map((v,c)=>(v-mid[c])*scale-[x,y,z][c])),i]).sort((a,b)=>a[0]-b[0])[0][1]])),by:opt.by})
 while((Buffer.byteLength(head)+4)%4)head+=' '
 const h=Buffer.from(head),len=Buffer.alloc(4);len.writeUInt32LE(h.length)
 const out=new URL('../../docs/map/farm/',import.meta.url);fs.mkdirSync(out,{recursive:true})

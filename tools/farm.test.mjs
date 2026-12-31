@@ -29,3 +29,38 @@ test('kennel and chain are finite and rest on the ground',()=>{
  const v=[],hook=kennelMesh(v,{x:0,z:0,a:1},()=>5),c=[];chainMesh(c,hook,[2,5.5,1],()=>5,CHAIN)
  for(const m of [v,c]){assert(m.length&&m.length%27===0&&m.every(Number.isFinite));for(let i=1;i<m.length;i+=9)assert(m[i]>4.9&&m[i]<6.6)}
 })
+test('the flock flies low from one end to the other and does not hit the guest',()=>{
+ const fly=[[0,0],[40,10],[150,10],[260,-20],[300,-40]],w=create({dogs:[],herds:[{kind:['goose'],x:0,z:0,r:5,n:7,room:1,pace:.3,fly}]},data,rand),m={goose:models.cow,flying:{clips:{idle:{}}}}
+ let high=0,close=9,far=0,you=[150,10]
+ w.herds[0].clock=0
+ for(let i=0;i<1600&&(i<10||w.herds[0].air);i++){step(w,.05,{you},m,rand);for(const p of w.all){assert(Number.isFinite(p.x+p.z+p.up));high=Math.max(high,p.up);const d=Math.hypot(p.x-you[0],p.z-you[1]);if(p.up<1.9)close=Math.min(close,d+(p.up<.6?0:0));if(d<1.2)far=Math.max(far,p.up)}}
+ assert(!w.herds[0].air,'landed');assert(high>1.4&&high<4,'height '+high);assert(close>.8,'gap '+close)
+ for(const p of w.all){assert(Math.hypot(p.x-300,p.z+40)<14);assert(!p.as&&!p.up)}
+ assert(w.herds[0].back)
+})
+test('the gobbler runs after the guest and gives up at the end of its place',()=>{
+ const w=create({dogs:[],herds:[{kind:['turkey'],x:0,z:0,r:3,n:3,room:1,pace:.45,chase:13,leash:26}]},data,rand),m={turkey:{clips:{idle:{},walk:{speed:.5},angry:{speed:.5}}}},t=w.all[0]
+ for(let i=0;i<200;i++)step(w,.05,{you:[10,0]},m,rand)
+ const d=Math.hypot(t.x-10,t.z);assert(d<1.7&&d>.8,'near '+d);assert.equal(t.clip,'angry')
+ for(let i=0;i<900;i++)step(w,.05,{you:[60,0]},m,rand)
+ assert(!t.angry&&Math.hypot(t.x,t.z)<5)
+ for(let i=0;i<300;i++)step(w,.05,{you:[10,0],wall:x=>x>4},m,rand)
+ assert(t.x<4)
+})
+test('a cow goes where the stick sends it, the others along, not into the water',()=>{
+ const w=create({dogs:[],herds:[{kind:['cow'],x:0,z:0,r:3,n:4,room:1,pace:.5}]},data,rand),c=w.all[0],m={cow:models.cow}
+ assert.equal(globalThis.Farm.drive(w,[c.x,c.z-9],0,rand),null)
+ for(const p of w.all.slice(1)){p.x+=6}
+ const from=w.all.map(p=>p.z);assert.equal(globalThis.Farm.drive(w,[c.x,c.z-2],0,rand),c)
+ for(let i=0;i<500;i++)step(w,.05,{you:null},m,rand)
+ w.all.forEach((p,i)=>assert(p.z-from[i]>6,'went '+(p.z-from[i])));assert(w.herds[0].z>6)
+ const wet=(x,z)=>z>c.z+4-1e-9?1:null,edge=c.z+4,no=(x,z)=>z>edge?1:null
+ globalThis.Farm.drive(w,[c.x,c.z-2],0,rand);for(let i=0;i<500;i++){step(w,.05,{you:null,wet:no},m,rand);assert(c.z<edge)}
+})
+test('an angry cow kicks whoever stands behind it, then runs',()=>{
+ const w=create({dogs:[],herds:[{kind:['cow'],x:0,z:0,r:.1,n:1,room:1,pace:.5}]},data,rand),c=w.all[0],m={cow:{clips:{idle:{},walk:{speed:.6},kick:{time:1.1,once:1}}}},you=[c.x,c.z-2]
+ let hits=0,seen=false
+ globalThis.Farm.drive(w,you,0,()=>.1)
+ for(let i=0;i<300;i++){step(w,.05,{you,kicked:(x,z)=>{hits++;assert(z<-.7)}},m,rand);seen||=c.clip==='kick'}
+ assert(seen);assert.equal(hits,1);assert(c.z>8)
+})
