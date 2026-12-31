@@ -14963,7 +14963,8 @@ const tunnelBoxes=()=>caves?caves.list.map((_,who)=>{const all=caves.field.all.f
 // The empty slope: living water, drops.js. thirst of the grounds: grass, earth, clay, sand, stone, asphalt.
 const THIRST=[1,1,2,.03,20,.5,0],sandWater={pour:500},DN=321,TN=640,TT=32,TW=TN/TT
 // The knots lie where the drawn land has its own, or the land would come through the water.
-const DX=Math.round(hx-160)-hx,DZ=Math.round(hz-160)-hz
+// The square of living water, 320 metres wide, goes where water is poured or a spring is near: see waterHere.
+let DX=Math.round(hx-160)-hx,DZ=Math.round(hz-160)-hz
 let springs=[],sandTap=null,sandSpeed=1,drops=null,liveTex=null
 // Springs are things of the slope. Those of the first days were kept apart: they become things once.
 async function bringSprings(){
@@ -14999,23 +15000,42 @@ function sandLand(q){
  }
  return {land,low,roof,open,thirst}
 }
+// The square of water moves when somebody pours near its edge or beyond, or comes to a spring that is there.
+function waterHere(q,now){
+ if(sandTap&&now-sandTap.at<400)q.held=now+60000
+ const near=(p,o)=>hypot(p[0]-X+hx,p[1]-Z+hz)<hypot(o[0]-X+hx,o[1]-Z+hz)?p:o
+ const at=sandTap&&now-sandTap.at<400?sandTap.to:now<(q.held||0)&&hypot(X-hx-DX-160,Z-hz-DZ-160)<200?null:springs.length?springs.reduce((o,p)=>near(p,o)):pours()?[X-hx,Z-hz]:null
+ if(!at||[at[0]-DX,at[1]-DZ].every(v=>v>40&&v<DN-41))return
+ const x=Math.round(hx+at[0]-160)-hx,z=Math.round(hz+at[1]-160)-hz,move=[Math.round(x-DX),Math.round(z-DZ)]
+ DX=x;DZ=z
+ if(q.worker)q.move=q.move?[q.move[0]+move[0],q.move[1]+move[1]]:move
+ q.bare=q.g=null;q.pools.clear();q.mirror.fill(NaN);q.signed.fill(-.02);q.stamp.fill(-1e9);q.wetList=[]
+ for(const o of q.meshes.values())if(o.b)freeBuffer(o.b)
+ q.meshes.clear();q.torn.clear();for(let t=0;t<TW*TW;t++)q.fresh.add(t)
+}
+// The counting has fallen or keeps silent: it begins anew, the springs go on.
+function againWater(q){q.worker?.terminate();q.worker=null;q.sent='';q.since=performance.now();q.busy=q.ready=false;q.move=null;q.is=new Float32Array(0);q.pools.clear();if(q.g)mirrors(q)}
 function dropsFrame(now){
  if(!globalThis.Worker)return
  const q=drops||={worker:null,sent:'',since:0,busy:false,ready:false,asked:now,was:new Float32Array(0),is:new Float32Array(0),from:[],at:now,span:120,pools:new Map(),mirror:new Float32Array(DN*DN).fill(NaN),signed:new Float32Array(DN*DN).fill(-.02),stamp:new Float64Array(DN*DN).fill(-1e9),meshes:new Map(),torn:new Set(),fresh:new Set(),lit:new Set(),time:0,drawn:0}
- const made=soilRevision+'|'+cavesKey+'|'+springs.join('/')+'|'+plots.length
+ if(q.busy&&now-q.asked>6000&&!document.hidden)againWater(q)
+ if(!q.busy)waterHere(q,now)
+ const made=soilRevision+'|'+cavesKey+'|'+springs.join('/')+'|'+plots.length+'|'+DX+'|'+DZ
  if(q.sent!==made&&!q.busy&&now-q.since>(q.sent?250:0)&&countryside!==undefined){
   q.since=now;q.sent=made;q.ready=false
   const g=sandLand(q);q.g=g
   if(!q.worker){
    try{q.worker=new Worker(document.querySelector('script[src*="drops.js"]').src)}catch{return}
    q.worker.onmessage=e=>dropsNews(q,e.data)
+   q.worker.onerror=()=>againWater(q)
   }
-  q.worker.postMessage({...g,springs:springs.map(([x,z,v,y])=>[x-DX-160,y??null,z-DZ-160,v/1000])})
+  q.worker.postMessage({...g,move:q.move,springs:springs.map(([x,z,v,y])=>[x-DX-160,y??null,z-DZ-160,v/1000])});q.move=null
   for(let t=0;t<TW*TW;t++)if(q.lit.has(t)||q.meshes.has(t)){q.torn.add(t);q.fresh.add(t)}
   mirrors(q)
  }
- const rains=pours(),tap=sandTap&&now-sandTap.at<400?[sandTap.to[0]-DX-160,sandTap.deep?sandTap.y:null,sandTap.to[1]-DZ-160,sandWater.pour/1000]:null
+ const rains=pours(),tap=sandTap&&(now-sandTap.at<400||!sandTap.sent)?[sandTap.to[0]-DX-160,sandTap.deep?sandTap.y:null,sandTap.to[1]-DZ-160,sandWater.pour/1000]:null
  if(q.ready&&!q.busy&&now-q.asked>90&&(rains||tap||springs.length||q.is.length||q.pools.size)){
+  if(tap)sandTap.sent=true
   q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:rains?VillageFlood.rain(climate.power):0,tap});q.asked=now
  }
  liveWater(q,now)

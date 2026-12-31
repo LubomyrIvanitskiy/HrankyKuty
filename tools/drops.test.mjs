@@ -46,4 +46,12 @@ const pit=(x,z,X,Z,r,d)=>Math.hypot(x-X,z-Z)<r?-d*Math.min(1,(r-Math.hypot(x-X,z
  run(w,30);let past=0;for(let i=0;i<w.count;i++)if(w.places[2][i]>12)past++
  assert.ok(past>20&&biggest(w)[0].vol<before.vol-20,'it breaks out: '+past);kept(w)
 }
+// The square of water goes to another place: what is still inside it stays where it was in the world.
+{
+ const at=(dx,dz)=>({land:grid((x,z)=>100-.06*(z+dz)+pit(x+dx,z+dz,0,0,6,2))}),w=D.make({...at(0,0),springs:[[0,null,0,1]]})
+ run(w,60);const was=biggest(w)[0],level=was.level,vol=was.vol;w.dig({...at(50,-30),move:[50,-30]});w.aim([])
+ const p=biggest(w)[0],o=p.places[0]%(N*N);assert.ok(Math.abs(p.level-level)<.03&&Math.abs(p.vol-vol)<1,'it stays: '+[level,p.level,vol,p.vol])
+ assert.ok(Math.hypot(A0+o%N+50,A0+Math.floor(o/N)-30)<8,'at its place');run(w,5);kept(w)
+ w.dig({...at(400,0),move:[350,30]});assert.ok(w.total()<.2,'what is outside is gone: '+w.total());kept(w)
+}
 console.log('drops ok')
