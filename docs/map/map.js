@@ -208,7 +208,7 @@ function linkWorld(mark){
  worldLink=mark;window.history.replaceState(window.history.state,'',window.location.href)
 }
 let caves=null,caveCut=0,cavesKey='',below=false
-let readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,storm=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
+let drops=null,readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,storm=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
 const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','spring','hay','soil','pond','plot'])
 // The surveyed sheet that shows this year. World knows its window.
@@ -802,6 +802,17 @@ uniform float sky,objects,clockTime,nostalgia,hasSky;
 uniform float underLight;uniform vec4 liveBox;
 // Soft lines on running water, like threads of foam.
 float knots(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+float knotsAt(vec2 p){vec2 i=mod(floor(p),512.),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(knots(i),knots(i+vec2(1.,0.)),f.x),mix(knots(i+vec2(0.,1.)),knots(i+1.),f.x),f.y);}
+// Cracks between plates of ice: 1 on the line, w is its width.
+float rift(vec2 p,float w){
+ vec2 i=floor(p),f=p-i;float m=9.,n=9.;
+ for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){
+  vec2 c=vec2(float(x),float(y)),q=mod(i+c,512.);
+  c+=vec2(knots(q),knots(q+vec2(37.,91.)))-f;float d=dot(c,c);
+  if(d<m){n=m;m=d;}else n=min(n,d);
+ }
+ return 1.-smoothstep(w,w*3.5,sqrt(n)-sqrt(m));
+}
 float threads(vec2 p){
  vec2 i=floor(mod(p,512.)),f=fract(p);f=f*f*(3.-2.*f);
  float n=mix(mix(knots(i),knots(i+vec2(1.,0.)),f.x),mix(knots(i+vec2(0.,1.)),knots(i+1.),f.x),f.y);
@@ -1167,7 +1178,7 @@ if(finishKind<-.9){
    vec2 uv=(p+ref.xz*clamp(5./max(.15,ref.y),2.,28.)+wave*.9)/3072.+vec2(.5,.4150390625);
    float trees=clamp(texture2D(ecoMap,uv).g*4.05,0.,1.);
    vec3 reflection=mix(skyRadiance(ref),vec3(.12,.23,.12),trees*(1.-smoothstep(.17,.65,ref.y)));
-   vec3 water=mix(mix(vec3(.09,.243,.214),vec3(.37,.325,.235),clamp(color.r-1.,0.,1.)),reflection,.14+f*.62);
+   vec3 water=mix(mix(vec3(.09,.243,.214),vec3(.37,.325,.235),clamp(color.r-1.,0.,1.)*(1.-living)),reflection,.14+f*.62);
    float shine=pow(max(0.,dot(ref,normalize(lightDir))),160.);
    if(color.r>.95&&color.g>.01){
     vec4 run=texture2D(grain,p/vec2(5.,5.)+clockTime*vec2(.11,.07)),rush=texture2D(grain,p.yx/vec2(2.3,3.1)-clockTime*vec2(.13,.19));
@@ -1186,6 +1197,27 @@ if(finishKind<-.9){
     // Below nothing, g says how far from the last running water this place is.
     full=mix(full,max(seen,white*.8*smoothstep(0.,.022,edge)),living)*(1.+min(0.,color.g));
     if(full<.01)discard;
+    if(color.b<-.0005){
+     // Ice: clear and dark while it is thin, then milky, with white cracks and bubbles in it. Snow lies on it.
+     float ice=-color.b,far=1.-smoothstep(8.,75.,length(ray));
+     vec4 a=texture2D(grain,p/61.),b=texture2D(grain,p.yx/17.),d=texture2D(grain,p/2.9);
+     // Slow clouds of white in it and long cracks: nothing small, or it looks like waves.
+     float cloud=smoothstep(.25,.75,.6*(1.-abs(2.*fract(.5*knotsAt(p/7.)+.25*knotsAt(p/2.9))-1.))+.5*knotsAt(p/11.+5.));
+     float milk=smoothstep(.0,.35,ice)*(.42+.4*cloud)+.05*cloud;
+     vec2 bend=vec2(knotsAt(p/3.),knotsAt(p/3.+31.))-.5;
+     float crack=(rift(p/6.1+.3*bend,.0015+.00022*length(ray))*smoothstep(.35,.6,knotsAt(p/9.+3.))+.4*rift(p/2.3+.3*bend+7.,.003+.0005*length(ray))*smoothstep(.5,.75,knotsAt(p/6.+11.)))*far;
+     vec3 up_=reflect(look,vec3(0.,1.,0.));
+     vec3 body=mix(vec3(.085,.19,.205),vec3(.60,.72,.775),milk);
+     body+=crack*smoothstep(.015,.09,ice)*vec3(.3,.31,.3);
+     body=mix(body,skyRadiance(up_),.12+.55*pow(1.-clamp(up_.y,0.,1.),4.));
+     float glint=pow(max(0.,dot(up_,normalize(lightDir))),90.)*.5;
+     float cover=smoothstep(.015,.13,color.r-1.01+.06*(b.r-.5)+.03*(d.b-.5));
+     vec3 fresh=mix(vec3(.47,.575,.735),vec3(.965,.975,.98),clamp(.66+.22*(a.g-.5)+.12*(b.a-.5),0.,1.));
+     float hard=smoothstep(.0,.012,ice);
+     water=mix(water,mix(body+glint*(1.-cover),fresh,cover),hard);shine*=1.-hard;
+     full=mix(full,smoothstep(0.,.01,edge)*mix(.86,1.,max(cover,smoothstep(0.,.1,ice))),hard);
+     if(full<.01)discard;
+    }
    }
    gl_FragColor=vec4(water+shine*vec3(.73,.69,.58),full);return;
   }
@@ -8452,14 +8484,28 @@ function updateRozdil(){
 }
 
 // Real snow on the empty slope: how deep it is, is counted by snow.js, here it meets the map.
-const snowYard=snowy?VillageSnow.yard((x,z)=>slope(hx+x,hz+z)):null
+const yardFirst=(x,z)=>slope(hx+x,hz+z)
+let snowYard=snowy?VillageSnow.yard(yardFirst):null,yardSeen='',yardAt=0,yardNeeds=0,yardV=0
+// The top of the earth that carries something: the land as it was dug, down to the floor of an open hole.
+const earthAt=(x,z)=>{const h=bareAt(x,z);return caves?.field.near(x,z)?VillageTunnel.footing(caves.field,bareAt,x,h+.1,z,.1,60)??h:h}
+// The house and the fence are held by the land: who digs under them lets them down.
+function yardFrame(now,dt){
+ const seen=[soilRevision,soils.length,cavesKey,caves?.list.length||0].join()
+ if((seen!==yardSeen||brush||drilling)&&now-yardAt>300){
+  if(seen!==yardSeen||brush?.worked||drilling){yardNeeds=snowYard.lost(earthAt);if(seen!==yardSeen||yardNeeds!==snowYard.sunk)build(yardNeeds<snowYard.sunk?yardNeeds:snowYard.sunk)}
+  yardSeen=seen;yardAt=now
+ }
+ if(snowYard.sunk<yardNeeds){yardV+=9.8*dt;build(min(yardNeeds,snowYard.sunk+yardV*dt))}else yardV=0
+ function build(sunk){snowYard=VillageSnow.yard(earthAt,undefined,yardFirst,sunk);treeRevision++;if(snowCap){freeBuffer(snowCap.b);snowCap=null}
+  snow.survey();prev=''}
+}
 const snowKey=/*site*/''+'snow'
 let snowTex=null,snowAt=0,snowSoil='',snowKept=0,snowCap=null,snowCaves=0,snowSaved=''
 function snowFrame(now){
  if(!snowy)return
  if(!snow){
   if(countryside===undefined)return
-  snow=VillageSnow.make({ground:bareAt,roof:snowYard.roof,fence:snowYard.fence,shift:[Math.round(hx)-hx,Math.round(hz)-hz],sun:()=>[sunX,sunZ]})
+  snow=VillageSnow.make({ground:bareAt,roof:(x,z)=>snowYard.roof(x,z),fence:(x,z)=>snowYard.fence(x,z),shift:[Math.round(hx)-hx,Math.round(hz)-hz],sun:()=>[sunX,sunZ]})
   try{const s=localStorage.getItem(snowKey);if(s&&snow.unpack(s))snowSaved=s}catch{}
   snow.focus(X-hx,Z-hz);snowAt=now;prev='';treeRevision++
   window.addEventListener('pagehide',()=>keepSnow())
@@ -8475,6 +8521,7 @@ function snowFrame(now){
   if(brush?.worked&&d?.corner)snow.survey(VillageSoil.box(d).map((v,i)=>i<2?v-2:v+2))
   else if(soil!==snowSoil&&!brush){snowSoil=soil;snow.survey()}
  }
+ yardFrame(now,dt)
  const lies=snow.base>0||snow.any
  if(climate.enabled&&(climate.weather===4||lies)){
   if(snow.frame(dt*sandSpeed,{falls:climate.weather===4,power:climate.power,heat:climate.heat,rain:climate.weather===3},compactGPU?4:3))prev=''
@@ -13198,7 +13245,7 @@ window.addEventListener('keyup',e=>{
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
- if(snowYard?.solid(a,b,feetY))return true
+ if(snowYard?.solid(a,b,feetY)&&!snowYard.solid(X-hx,Z-hz,feetY))return true
  if((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))return true
  if(cityActive&&rozdil?.blocked(a,b))return true
  if(streetWalls)return hypot(a-wayside.x,b-wayside.z)<.74||hypot(a+45,b+45)<1.36||footBlocked(streetWalls,x,z)
@@ -13713,7 +13760,8 @@ function floorAt(x,z,y=feetY){
  const roof=roofOver(x,z)
  if(roof!==null&&roof<=y+STEP_UP)return roof
  if(!caves||!caves.field.near(x,z))return footAt(x,z)
- return VillageTunnel.footing(caves.field,footAt,x,y,z,.45,60)
+ const g=VillageTunnel.footing(caves.field,footAt,x,y,z,.45,60),i=drops?.icy&&!swim?iceTop(x,z,y):null
+ return i===null?g:max(g??-1e9,i)
 }
 // The houses a person may be on: their tops, made when somebody comes near.
 const STEP_UP=.45,roofShapes=new WeakMap()
@@ -13887,23 +13935,27 @@ function swimFrame(dt,f,r){
  const top=swim.level+AFLOAT+(still||!flat?0:.055*beat+.018*sin(swim.time*1.7))
  const speed=(1.8+1.8*boost)*(goes?VillageDiver.push(swim.phase):1),n=max(1,hypot(f,r)),along=f/n*speed*(flat?1:cos(tilt)),aside=r/n*speed
  const lead=flat?0:-f/n*speed*sin(tilt)
+ // Thin ice breaks around a swimmer. Thick ice is an edge for one whose head is over the water, and a ceiling for one below.
+ const ice=drops?.icy?iceAt(X-hx,Z-hz):0,lid=ice>=ICE_HOLDS?swim.level-ice-.25:1e9
+ if(ice&&ice<ICE_HOLDS&&Y>swim.level-.5)breakIce(X-hx,Z-hz)
+ const iceFor=(x,z)=>drops?.icy&&Y>swim.level-iceAt(x,z)-.2?iceTop(x,z):null
  const steps=max(1,Math.ceil(dt*speed/.12)),h=dt/steps
  const dx=h*(along*sin(bearing)+aside*cos(bearing)),dz=h*(along*cos(bearing)-aside*sin(bearing))
  for(let i=0;i<steps;i++){
   for(const [a,b] of [[dx,0],[0,dz]]){
    if(!a&&!b||solid(X+a,Z+b))continue
-   const x=X-hx+a,z=Z-hz+b,now=tight(X-hx,Y,Z-hz)
-   if(can(x,Y,z,now)){X+=a;Z+=b;continue}
+   const x=X-hx+a,z=Z-hz+b,now=tight(X-hx,Y,Z-hz),edge=iceFor(x+3*a,z+3*b)
+   if(edge===null&&can(x,Y,z,now)){X+=a;Z+=b;continue}
    // A bottom that rises lifts the swimmer, and a low bank is climbed.
-   const up=lead>=0&&[.08,.2,.4].find(q=>Y+q<=top&&can(x,Y+q,z,0))
+   const up=edge===null&&lead>=0&&[.08,.2,.4].find(q=>Y+q<=top&&can(x,Y+q,z,0))
    if(up){X+=a;Z+=b;Y+=up;continue}
-   const bank=footAt(x+4*a,z+4*b)
+   const bank=max(footAt(x+4*a,z+4*b),edge??-1e9)
    if(over&&bank>swim.level-DEEP&&bank<swim.level+1.1&&!solid(X+4*a,Z+4*b)&&(!caves||bank>=footAt(X-hx,Z-hz)-.3)&&hollowAt(x+4*a,bank+1.3,z+4*b)){X+=4*a;Z+=4*b;feetY=bank;swim=null;prev='';return}
   }
  }
  const x=X-hx,z=Z-hz,rest=dives?0:over||Y>swim.level-.5?clamp((top-Y)*3,-1,1):.1
  swim.v+=(lead+rest-swim.v)*(1-Math.exp(-dt*(flat?7:4)))
- const y=min(top,Y+swim.v*dt)
+ const y=min(top,lid,Y+swim.v*dt)
  if(can(x,y,z,tight(x,Y,z)))Y=y;else swim.v=0
  if(Y>=top)swim.v=min(0,swim.v)
  const level=waterOver(x,Y-.35,z),bed=bedAt(x,Y-.3,z)
@@ -14152,7 +14204,7 @@ function readyTree(v,k,tone,{x,y,z,height,width,seed}){
 // is written only when needed. A thing without "level" stands on what carries it: the land. A thing in a tunnel
 // has the tunnel as "parent" and the height of the floor under it as "level", in metres above the sea.
 // landAt: with the snow on it, as feet and spades meet it. bareAt: the land itself.
-const bareAt=(x,z)=>surface(hx+x,hz+z,true),landAt=(x,z)=>surface(hx+x,hz+z),footAt=(x,z)=>walkSurface(hx+x,hz+z)
+const bareAt=(x,z)=>surface(hx+x,hz+z,true),landAt=(x,z)=>surface(hx+x,hz+z),footAt=(x,z)=>{const h=walkSurface(hx+x,hz+z);if(!drops?.icy||swim)return h;const i=iceTop(x,z,feetY);return i===null?h:max(h,i)}
 const boresId=new WeakMap();let boresCount=0
 const boresMark=b=>{if(!boresId.has(b))boresId.set(b,++boresCount);return boresId.get(b)}
 const cavesNow=()=>treeEdits.size||treeMode?.draft?ownTrees(displayYear).filter(o=>o.species==='tunnel'&&!o.gone&&VillageTunnel.valid(o.bores)):[]
@@ -15124,7 +15176,7 @@ const THIRST=[1,1,2,.03,20,.5,0],sandWater={pour:500},DN=321,TN=640,TT=32,TW=TN/
 // The knots lie where the drawn land has its own, or the land would come through the water.
 // The square of living water, 320 metres wide, goes where water is poured or a spring is near: see waterHere.
 let DX=Math.round(hx-160)-hx,DZ=Math.round(hz-160)-hz
-let springs=[],sandTap=null,sandSpeed=1,drops=null,liveTex=null
+let springs=[],sandTap=null,sandSpeed=1,liveTex=null
 // Springs are things of the slope. Those of the first days were kept apart: they become things once.
 async function bringSprings(){
  const key=/*site*/''+'sand.springs',old=sand&&localStorage.getItem(key)
@@ -15159,6 +15211,39 @@ function sandLand(q){
  }
  return {land,low,roof,open,thirst}
 }
+// How warm it is over the water. Without weather nothing freezes.
+const frostNow=()=>climate.enabled?climate.heat:10
+// Ice carries a person from this thickness. A hole in it, where somebody fell through, freezes over again by itself.
+const ICE_HOLDS=.05
+const iceAt=(x,z)=>{const q=drops,a=Math.round(x-DX),b=Math.round(z-DZ);if(!q?.icy||a<0||b<0||a>=DN||b>=DN)return 0;const o=b*DN+a;return q.mirror[o]===q.mirror[o]?q.frost[o]:0}
+// The top of the ice with its snow under somebody at the height y; null where there is none, where it is thin, or over their head.
+function iceTop(x,z,y=1e9){
+ if(iceAt(x,z)<ICE_HOLDS)return null
+ const l=drops.mirror[Math.round(z-DZ)*DN+Math.round(x-DX)]
+ return y<l-.35?null:l+(snow?snow.at(x,z):0)
+}
+function breakIce(x,z){
+ const q=drops,near=q.holes.find(o=>hypot(o.x-x,o.z-z)<.5)
+ if(near){near.ice=0;return}
+ q.holes.push({x,z,r:1.35,ice:0});if(q.holes.length>60)q.holes.shift()
+ mirrors(q)
+}
+function holesFreeze(q,dt){
+ if(!q.holes.length)return
+ const heat=frostNow();let done=false
+ for(const o of q.holes){o.ice=VillageDrops.frost(o.ice,heat,dt);const k=Math.round(o.z-DZ)*DN+Math.round(o.x-DX),all=q.solid?.get(k);if(all===undefined||all<=o.ice+.01){o.gone=done=true}else if(abs((o.shown??0)-o.ice)>.004){o.shown=o.ice;done=true}}
+ if(done){q.holes=q.holes.filter(o=>!o.gone);mirrors(q)}
+}
+// The snow knows where there is water under it and where ice.
+let iceTold=0,iceSquare=''
+function tellSnow(q,now){
+ if(!snow||snow.cx===null)return
+ const at=snow.cx+','+snow.cz,moved=at!==iceSquare
+ if(!moved&&(!q.retell||now-iceTold<600))return
+ iceTold=now;q.retell=false;iceSquare=at
+ if(q.wetList?.length||q.toldWet)snow.waters(q.mirror,q.frost,DN,DX,DZ,moved)
+ q.toldWet=q.wetList?.length>0
+}
 // The square of water moves when somebody pours near its edge or beyond, or comes to a spring that is there.
 function waterHere(q,now){
  if(sandTap&&now-sandTap.at<400)q.held=now+60000
@@ -15168,17 +15253,19 @@ function waterHere(q,now){
  const x=Math.round(hx+at[0]-160)-hx,z=Math.round(hz+at[1]-160)-hz,move=[Math.round(x-DX),Math.round(z-DZ)]
  DX=x;DZ=z
  if(q.worker)q.move=q.move?[q.move[0]+move[0],q.move[1]+move[1]]:move
- q.bare=q.g=null;q.pools.clear();q.mirror.fill(NaN);q.signed.fill(-.02);q.stamp.fill(-1e9);q.wetList=[]
+ q.bare=q.g=null;q.pools.clear();q.mirror.fill(NaN);q.signed.fill(-.02);q.stamp.fill(-1e9);q.frost.fill(0);q.wetList=[]
  for(const o of q.meshes.values())if(o.b)freeBuffer(o.b)
- q.meshes.clear();q.torn.clear();for(let t=0;t<TW*TW;t++)q.fresh.add(t)
+ for(const [,m] of q.made)if(m?.b)freeBuffer(m.b)
+ q.still.clear();q.batch=[];q.made=[];q.meshes.clear();q.torn.clear();for(let t=0;t<TW*TW;t++)q.fresh.add(t)
 }
 // The counting has fallen or keeps silent: it begins anew, the springs go on.
 function againWater(q){q.worker?.terminate();q.worker=null;q.sent='';q.since=performance.now();q.busy=q.ready=false;q.move=null;q.is=new Float32Array(0);q.pools.clear();if(q.g)mirrors(q)}
 function dropsFrame(now){
  if(!globalThis.Worker)return
- const q=drops||={worker:null,sent:'',since:0,busy:false,ready:false,asked:now,was:new Float32Array(0),is:new Float32Array(0),from:[],at:now,span:120,pools:new Map(),mirror:new Float32Array(DN*DN).fill(NaN),signed:new Float32Array(DN*DN).fill(-.02),stamp:new Float64Array(DN*DN).fill(-1e9),meshes:new Map(),torn:new Set(),fresh:new Set(),lit:new Set(),time:0,drawn:0}
+ const q=drops||={worker:null,sent:'',since:0,busy:false,ready:false,asked:now,was:new Float32Array(0),is:new Float32Array(0),from:[],at:now,span:120,pools:new Map(),mirror:new Float32Array(DN*DN).fill(NaN),signed:new Float32Array(DN*DN).fill(-.02),stamp:new Float64Array(DN*DN).fill(-1e9),frost:new Float32Array(DN*DN),holes:[],icy:false,still:new Set(),batch:[],batchAt:0,made:[],tick:now,meshes:new Map(),torn:new Set(),fresh:new Set(),lit:new Set(),time:0,drawn:0}
  if(q.busy&&now-q.asked>6000&&!document.hidden)againWater(q)
  if(!q.busy)waterHere(q,now)
+ holesFreeze(q,min(.25,(now-q.tick)/1000)*sandSpeed);q.tick=now;tellSnow(q,now)
  const made=soilRevision+'|'+cavesKey+'|'+springs.join('/')+'|'+plots.length+'|'+DX+'|'+DZ
  if(q.sent!==made&&!q.busy&&now-q.since>(q.sent?250:0)&&countryside!==undefined){
   q.since=now;q.sent=made;q.ready=false
@@ -15195,7 +15282,7 @@ function dropsFrame(now){
  const rains=pours()||thaws(),tap=sandTap&&(now-sandTap.at<400||!sandTap.sent)?[sandTap.to[0]-DX-160,sandTap.deep?sandTap.y:null,sandTap.to[1]-DZ-160,sandWater.pour/1000]:null
  if(q.ready&&!q.busy&&now-q.asked>90&&(rains||tap||springs.length||q.is.length||q.pools.size)){
   if(tap)sandTap.sent=true
-  q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:pours()?VillageFlood.rain(climate.power):0,thaw:snow?.water(DX,DZ),tap});q.asked=now
+  q.busy=true;q.worker.postMessage({seconds:min(.25,(now-q.asked)/1000)*sandSpeed,most:70,rain:pours()?VillageFlood.rain(climate.power):0,thaw:snow?.water(DX,DZ),heat:frostNow(),tap});q.asked=now
  }
  liveWater(q,now)
 }
@@ -15218,7 +15305,7 @@ function dropsNews(q,m){
  for(const p of m.pools){
   is.add(p.id);const o=q.pools.get(p.id)
   if(!o){q.pools.set(p.id,p);moved=true}
-  else{if(p.places||abs(o.shown-p.level)>.002)moved=true;o.level=p.level;o.area=p.area;o.vol=p.vol;if(p.places)o.places=p.places}
+  else{if(p.places||abs(o.shown-p.level)>.002||abs((o.cold||0)-p.ice)>(p.ice<.06?.004:.015)||!p.ice!==!o.cold)moved=true;o.ice=p.ice;o.level=p.level;o.area=p.area;o.vol=p.vol;if(p.places)o.places=p.places}
  }
  for(const id of q.pools.keys())if(!is.has(id)){q.pools.delete(id);moved=true}
  if(moved)mirrors(q)
@@ -15236,18 +15323,22 @@ function dropsNews(q,m){
 const wideOf=v=>clamp(1.5*Math.sqrt(v/.05),.6,2.1)
 // Still water: for each metre of the land its level, and how deep it is, below zero on the shore.
 function mirrors(q){
- const N=DN,{land,low,open}=q.g||{},m=q.mirror,s=q.signed,touch=k=>{const i=k%N,j=floor(k/N);for(const b of [j-1,j])for(const a of [i-1,i])if(a>=0&&b>=0&&a<N-1&&b<N-1){const t=floor(b/16)*TW+floor(a/16);q.torn.add(t);q.fresh.add(t)}}
+ const N=DN,{land,low,open}=q.g||{},m=q.mirror,s=q.signed,touch=k=>{const i=k%N,j=floor(k/N);for(const b of [j-1,j])for(const a of [i-1,i])if(a>=0&&b>=0&&a<N-1&&b<N-1){const t=floor(b/16)*TW+floor(a/16);q.still.add(t);q.fresh.add(t)}}
  if(!land)return
  const top=k=>open?.[k]?low[k]:land[k],old=q.wetList||[],next=[]
- const fresh=new Map()
- for(const p of q.pools.values()){p.shown=p.level;for(const o of p.places||[])if(o<N*N&&top(o)<p.level)fresh.set(o,p.level)}
+ const fresh=new Map(),solid=q.solid=new Map(),f=q.frost
+ for(const p of q.pools.values()){p.shown=p.level;p.cold=p.ice||0;for(const o of p.places||[])if(o<N*N&&top(o)<p.level){fresh.set(o,p.level);if(p.cold)solid.set(o,p.cold)}}
+ q.icy=solid.size>0;q.retell=true
  let rim=[...fresh.keys()]
  for(let r=0;r<2;r++){
   const more=[]
-  for(const k of rim){const l=fresh.get(k),i=k%N,j=floor(k/N);for(let b=max(0,j-1);b<=min(N-1,j+1);b++)for(let a=max(0,i-1);a<=min(N-1,i+1);a++){const o=b*N+a;if(!fresh.has(o)&&top(o)>l-.03){fresh.set(o,l);more.push(o)}}}
+  for(const k of rim){const l=fresh.get(k),i=k%N,j=floor(k/N);for(let b=max(0,j-1);b<=min(N-1,j+1);b++)for(let a=max(0,i-1);a<=min(N-1,i+1);a++){const o=b*N+a;if(!fresh.has(o)&&top(o)>l-.03){fresh.set(o,l);more.push(o);if(solid.has(k))solid.set(o,solid.get(k))}}}
   rim=more
  }
- for(const k of old)if(!fresh.has(k)){m[k]=NaN;s[k]=-.02;touch(k)}
+ const now_=new Map(solid)
+ if(q.icy)for(const o of q.holes){const a=o.x-DX,b=o.z-DZ;for(let j=Math.ceil(b-o.r);j<=b+o.r;j++)for(let i=Math.ceil(a-o.r);i<=a+o.r;i++){const k=j*N+i;if(i>=0&&j>=0&&i<N&&j<N&&hypot(i-a,j-b)<o.r&&now_.has(k))now_.set(k,min(now_.get(k),o.ice))}}
+ for(const k of old)if(!fresh.has(k)){m[k]=NaN;s[k]=-.02;f[k]=0;touch(k)}
+ for(const k of fresh.keys()){const c=now_.get(k)||0;if(abs(f[k]-c)>.0035||!f[k]!==!c){f[k]=c;touch(k)}}
  for(const [k,l] of fresh){
   // Beside a dug wall the water goes on up to the wall, which stands somewhere between two knots.
   const d=!open?.[k]&&low&&[1,-1,N,-N].some(n=>open[k+n]&&low[k+n]<l)?.06:max(-.6,l-top(k));if(!(abs(m[k]-l)<.001)||abs(s[k]-d)>.001){m[k]=l;s[k]=d;touch(k)}next.push(k)}
@@ -15358,24 +15449,35 @@ function turfEdge(q,k,X0,Z0){
 }
 function skins(q,now){
  const N=DN,{land,low,open}=q.g,top=k=>open?.[k]?low[k]:land[k],start=performance.now(),NONE=1e6
+ const snowOn=k=>snow&&q.frost[k]?snow.at(DX+k%N,DZ+floor(k/N)):0
+ const put=(t,m)=>{if(m===undefined)return;const old=q.meshes.get(t);if(old?.b)freeBuffer(old.b);if(m)q.meshes.set(t,m);else q.meshes.delete(t)}
+ // Still water that rises or freezes: all its pieces are changed in one moment, or a seam would be seen between them.
+ if(!q.batch.length&&q.still.size&&now-q.batchAt>350){
+  const far=t=>hypot(DX+t%TW*16+8-X+hx,DZ+floor(t/TW)*16+8-Z+hz)
+  q.batch=[...q.still].map(t=>[far(t),t]).sort((a,b)=>a[0]-b[0]).slice(0,24).map(o=>o[1]);q.batchAt=now
+  for(const t of q.batch)q.still.delete(t)
+ }
+ while(q.batch.length&&performance.now()-start<3){const t=q.batch.pop();q.torn.delete(t);q.made.push([t,shape(t)]);if(!q.batch.length){for(const o of q.made)put(...o);q.made=[]}}
  for(const t of q.torn){
   if(performance.now()-start>3)break
   // The shape of one place is made anew at most twice in a second, the picture on it goes on in every frame.
   if(now-(q.meshes.get(t)?.at||0)<500)continue
-  q.torn.delete(t)
+  q.torn.delete(t);put(t,shape(t))
+ }
+ function shape(t){
   // Of each knot: the level of still water, and whether drops run there.
-  const a=t%TW*16,b=floor(t/TW)*16,h=new Float32Array(578);let any=false
+  const a=t%TW*16,b=floor(t/TW)*16,h=new Float32Array(1156);let any=false
   for(let j=0,o=0;j<17;j++)for(let i=0;i<17;i++,o++){
    const k=(b+j)*N+a+i,l=q.mirror[k],film=now-q.stamp[k]<2500
    h[o]=l===l?l:NONE;h[289+o]=film?top(k):NONE
+   if(l===l&&q.frost[k]){h[578+o]=q.frost[k]<.06?q.frost[k]:.06+(q.frost[k]-.06)*.27;h[867+o]=snowOn(k)}
    if(l===l||film)any=true
   }
   const old=q.meshes.get(t)
-  if(old&&old.h.every((v,i)=>abs(v-h[i])<.004))continue
-  if(old?.b)freeBuffer(old.b)
-  if(!any){q.meshes.delete(t);continue}
+  if(old&&old.h.every((v,i)=>abs(v-h[i])<.004))return
+  if(!any)return null
   // One surface of water: at its level where it stands, close on the ground where it runs, flat towards a dry bank.
-  const runsAt=k=>now-q.stamp[k]<2500,lies=k=>{const l=q.mirror[k],y=top(k);return l>y?l:runsAt(k)?y+.045:l===l?l:y+.02}
+  const runsAt=k=>now-q.stamp[k]<2500,lies=k=>{const l=q.mirror[k],y=top(k);return l>y?l+snowOn(k):runsAt(k)?y+.045:l===l?l+snowOn(k):y+.02}
   // Beside something dug the earth is a wall: the water of the floor goes on into it at its own height.
   const bank=k=>{let sum=0,n=0;for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&open[o]&&(q.mirror[o]>top(o)||runsAt(o))){sum+=lies(o);n++}}
    if(!n)for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&open[o]){sum+=lies(o);n++}}
@@ -15387,7 +15489,7 @@ function skins(q,now){
   const wetEdge=k=>{let wet=0,all=0;for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&!open[o]){all++;if(runsAt(o))wet++}}return all?wet/all:0}
   const turfOnly=p=>solidLand([p[0],p[1]-.045,p[2]]),mix4=(h,u,w)=>(h[0]*(1-u)+h[1]*u)*(1-w)+(h[2]*(1-u)+h[3]*u)*w
   const v=[],sheet=(i,j,y,keep,fade)=>{
-   const p=[[0,0],[1,0],[0,1],[1,1]].map(([u,w],n)=>[DX+a+i+u,y[n],DZ+b+j+w,1.01,fade?.[n]||0,0,3])
+   const at4=[0,1,N,N+1].map(n=>(b+j)*N+a+i+n),p=[[0,0],[1,0],[0,1],[1,1]].map(([u,w],n)=>[DX+a+i+u,y[n],DZ+b+j+w,1.01+min(.9,snowOn(at4[n])*2),fade?.[n]||0,-q.frost[at4[n]],3])
    for(const [x,z,w] of [[0,1,2],[1,3,2]])if(keep)VillageTunnel.clip(v,p[x],p[z],p[w],keep);else v.push(...p[x],...p[z],...p[w])
   }
   for(let j=0;j<16;j++)for(let i=0;i<16;i++){
@@ -15399,7 +15501,7 @@ function skins(q,now){
     if(!holes||!caves)sheet(i,j,low_,edge?turfOnly:null,edge?k.map(n=>q.mirror[n]===q.mirror[n]||runsAt(n)?0:-1):null)
     else{
      // The floor of what is dug is rounder than the knots tell: running water follows the floor itself.
-     const real=fineFloor(q,k),near=k.map(n=>runsNear(n)?1:0),run=near.some(n=>n),limit=k.map((n,e)=>near[e]*(q.mirror[n]>top(n)?.12:.9)),y=(u,w)=>{const h=mix4(low_,u/4,w/4),d=real[w*5+u]+.035-h;return d>0?h+min(d,mix4(limit,u/4,w/4)):h},at=(u,w)=>v.push(DX+a+i+u/4,y(u,w),DZ+b+j+w/4,1.01,0,0,3)
+     const real=fineFloor(q,k),near=k.map(n=>runsNear(n)?1:0),run=near.some(n=>n),limit=k.map((n,e)=>near[e]*(q.mirror[n]>top(n)?.12:.9)),y=(u,w)=>{const h=mix4(low_,u/4,w/4),d=real[w*5+u]+.035-h;return d>0?h+min(d,mix4(limit,u/4,w/4)):h},at=(u,w)=>v.push(DX+a+i+u/4,y(u,w),DZ+b+j+w/4,1.01+min(.9,mix4(k.map(snowOn),u/4,w/4)*2),0,-mix4(k.map(n=>q.frost[n]),u/4,w/4),3)
      let bent=false;if(run)for(let n=0;n<25&&!bent;n++)bent=y(n%5,floor(n/5))>mix4(low_,n%5/4,floor(n/5)/4)+.004
      if(!bent)sheet(i,j,low_)
      else for(let w=0;w<4;w++)for(let u=0;u<4;u++){at(u,w);at(u+1,w);at(u,w+1);at(u+1,w);at(u+1,w+1);at(u,w+1)}
@@ -15418,7 +15520,7 @@ function skins(q,now){
     for(let n=0;n<5;n++)v.push(...rows[0][n],...rows[1][n],...rows[0][n+1],...rows[1][n],...rows[1][n+1],...rows[0][n+1])
    }
   }
-  q.meshes.set(t,{h,at:now,b:v.length?buf(v):null,n:v.length/7})
+  return {h,at:now,b:v.length?buf(v):null,n:v.length/7}
  }
 }
 // The level of the still water over a place of the land, or null.

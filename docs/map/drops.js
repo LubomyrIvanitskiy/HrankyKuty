@@ -10,6 +10,8 @@ globalThis.VillageDrops=(()=>{
  const G=9.81,REACH=1.5,ROUGH=.0021,STICK=.12,STILL=.1,DRINK=30/3.6e6,WEAK=8
  const BIN=.02,BINS=2000,FILM=.02
  const SPIKE=6/(PI*REACH*REACH)
+ // Ice on still water: metres after dt seconds of a frost or of warmth. Thick ice grows slowly, for it keeps the water warm.
+ const frost=(ice,heat,dt,rain)=>heat<0?min(.8,ice-heat*1.25e-5/(ice+.01)*dt):max(0,ice-heat*.0005*(rain?2:1)*dt)
  // land: heights. low, roof: the hollow under the land, NaN where there is none; open: it has no roof there.
  // thirst: how fast each knot drinks. springs: [x,y,z,cubic metres in a second].
  function make({land,low=null,roof=null,open=null,thirst=null,springs=[]}){
@@ -21,7 +23,7 @@ globalThis.VillageDrops=(()=>{
   // Water that came from everywhere at once, from snow or rain, is a thin film: it is seen where it has run together. 1: seen.
   const seen=new Float32Array(CAP),film=new Uint8Array(CAP)
   const ax=new Float32Array(CAP),az=new Float32Array(CAP),sx=new Float32Array(CAP),sz=new Float32Array(CAP)
-  let n=0,born=0,time=0,grain=.012,came=0,gone=0,shower=0,fast=0,number=0,spare=0,melting=0,crumb=0
+  let n=0,born=0,time=0,grain=.012,came=0,gone=0,shower=0,fast=0,number=0,spare=0,melting=0,crumb=0,heat=10
   // Water of the snow that has melted, by cells of 4 metres: it comes out in about half a second.
   const CELL=4,CELLS=Math.ceil(N/CELL),owed=new Float32Array(CELLS*CELLS)
   const pools=new Map(),due=springs.map(()=>0);let tapDue=0,tap=null
@@ -49,12 +51,12 @@ globalThis.VillageDrops=(()=>{
   // Still water.
   const binOf=(p,h)=>max(0,min(BINS-1,floor((h-p.base)/BIN)))
   function pool(at){
-   const p={id:++number,low:1e9,level:foot[at],base:foot[at]-8,floors:new Int16Array(BINS),roofs:new Int16Array(BINS),area:0,vol:0,places:[],edge:[],over:[],due:0,dry:0,drink:0}
+   const p={id:++number,low:1e9,level:foot[at],base:foot[at]-8,floors:new Int16Array(BINS),roofs:new Int16Array(BINS),area:0,vol:0,places:[],edge:[],over:[],due:0,dry:0,drink:0,ice:0,sky:0}
    pools.set(p.id,p);take(p,at);return p
   }
   // Is this place wet at the level of its water? Counted by the same steps of height as the area is.
   const wetAt=(p,o)=>{const b=binOf(p,p.level);return binOf(p,foot[o])<=b&&(top[o]>1e8||binOf(p,top[o])>b)}
-  function own1(p,o){own[o]=p.id;if(foot[o]<p.low)p.low=foot[o];p.places.push(o);p.floors[binOf(p,foot[o])]++;if(top[o]<1e8)p.roofs[binOf(p,top[o])]++;p.drink+=thirst?thirst[o%NN]:1}
+  function own1(p,o){own[o]=p.id;if(o<NN)p.sky++;if(foot[o]<p.low)p.low=foot[o];p.places.push(o);p.floors[binOf(p,foot[o])]++;if(top[o]<1e8)p.roofs[binOf(p,top[o])]++;p.drink+=thirst?thirst[o%NN]:1}
   function take(p,o){
    own1(p,o);if(wetAt(p,o))p.area++
    look(p,o)
@@ -104,6 +106,7 @@ globalThis.VillageDrops=(()=>{
   function join(p,q){
    if(q.places.length>p.places.length&&!p.busy){/* the bigger one would be cheaper to keep, but p goes on rising */}
    pools.delete(q.id)
+   p.ice=(p.ice*p.area+q.ice*q.area)/max(1,p.area+q.area)
    const level=p.level;let less=0
    for(const o of q.places){if(own[o]!==q.id)continue;own1(p,o);asked[o]=p.id;if(wetAt(p,o))p.area++;less+=max(0,min(level,top[o])-foot[o])}
    for(const o of q.edge)if(own[o]!==p.id&&asked[o]!==p.id){asked[o]=p.id;if(foot[o]>=level-FILM-1e-3)push(p.edge,o);else p.over.push({to:o,from:o,sill:foot[o],fresh:true})}
@@ -136,7 +139,8 @@ globalThis.VillageDrops=(()=>{
    for(let i=list.length-1;i>=0;i--){
     const e=list[i];e.run=0
     if(own[e.to]===p.id){list[i]=list.at(-1);list.pop();continue}
-    const head=p.level-e.sill
+    // Under the ice only what is deeper than it runs out.
+    const head=p.level-e.sill-p.ice*.9
     if(head<=.003)continue
     if(e.fresh!==false&&(e.fresh===true||time>e.fresh)){e.fresh=time+2;const is=dip(p,e.to,p.level);e.shut=is===null;if(is){if(!pools.has(p.id))return;i=min(i,list.length);continue}}
     // A dry place in the middle of standing water: no drop comes to rest there, so it gets a water of its own, which rises
@@ -154,7 +158,7 @@ globalThis.VillageDrops=(()=>{
     e.run=1.7*head**1.5;all+=e.run
    }
    if(!all)return
-   const most=max(...list.map(e=>e.run?p.level-e.sill:0)),f=min(all*dt,most*max(1,p.area)*.25,p.vol*.3)
+   const most=max(...list.map(e=>e.run?p.level-e.sill-p.ice*.9:0)),f=min(all*dt,most*max(1,p.area)*.25,p.vol*.3)
    p.due+=f;sink(p,f)
    if(!pools.has(p.id)){return}
    while(p.due>=grain){
@@ -278,7 +282,7 @@ globalThis.VillageDrops=(()=>{
       if(o>=0){const q=pools.get(own[o])||pool(o);add(q,vol[i]);kill(i);continue}
      }
     }else calm[i]=0
-    const v=vol[i]*DRINK*(thirst?thirst[gk]:1)/max(.03,deep[i])*dt;gone+=min(v,vol[i]);vol[i]-=v
+    const v=heat<0?0:vol[i]*DRINK*(thirst?thirst[gk]:1)/max(.03,deep[i])*dt;gone+=min(v,vol[i]);vol[i]-=v
     if(vol[i]<2e-4){gone+=max(0,vol[i]);kill(i)}
    }
   }
@@ -325,7 +329,9 @@ globalThis.VillageDrops=(()=>{
    roll(dt)
    for(const p of [...pools.values()]){
     if(!pools.has(p.id))continue
-    const v=min(p.vol,DRINK*p.area*p.drink/p.places.length*dt);gone+=v;sink(p,v)
+    // Under the open sky it freezes, in a tunnel it does not. Frozen earth does not drink.
+    p.ice=p.sky*2<p.places.length?0:frost(p.ice,heat,dt,rain>0)
+    const v=heat<0?0:min(p.vol,DRINK*p.area*p.drink/p.places.length*dt);gone+=v;sink(p,v)
     if(pools.has(p.id))runOver(p,dt)
    }
    time+=dt
@@ -359,7 +365,7 @@ globalThis.VillageDrops=(()=>{
      v=min(left,v);left-=v
      if(v<.001)continue
      row.sort((a,b)=>foot[a]-foot[b])
-     const fresh={id:++number,low:1e9,level:foot[row[0]],base:foot[row[0]]-8,floors:new Int16Array(BINS),roofs:new Int16Array(BINS),area:0,vol:0,places:[],edge:[],over:[],due:0,drink:0}
+     const fresh={id:++number,low:1e9,level:foot[row[0]],base:foot[row[0]]-8,floors:new Int16Array(BINS),roofs:new Int16Array(BINS),area:0,vol:0,places:[],edge:[],over:[],due:0,drink:0,ice:p.ice,sky:0}
      pools.set(fresh.id,fresh)
      for(const e of row)if(own[e]<0){own1(fresh,e);asked[e]=fresh.id}
      fresh.area=row.reduce((a,e)=>a+(wetAt(fresh,e)?1:0),0);add(fresh,v)
@@ -375,12 +381,12 @@ globalThis.VillageDrops=(()=>{
    const v=new Float32Array(n*9)
    for(let i=0,k=0;i<n;i++,k+=9){v[k]=px[i];v[k+1]=py[i];v[k+2]=pz[i];v[k+3]=vx[i];v[k+4]=vz[i];v[k+5]=vol[i]*max(.004,seen[i]*seen[i]);v[k+6]=name[i]%1e6;v[k+7]=fly[i]?vy[i]-10:cave[i]&&!under[max(0,min(N-1,round(pz[i]-A0)))*N+max(0,min(N-1,round(px[i]-A0)))]?1:0;v[k+8]=foam[i]*seen[i]}
    const list=[]
-   for(const p of pools.values()){const fresh=p.told!==p.places.length;p.told=p.places.length;list.push({id:p.id,level:p.level,area:p.area,vol:p.vol,...fresh&&{places:Int32Array.from(p.places)}})}
+   for(const p of pools.values()){const fresh=p.told!==p.places.length;p.told=p.places.length;list.push({id:p.id,level:p.level,area:p.area,vol:p.vol,ice:p.ice,...fresh&&{places:Int32Array.from(p.places)}})}
    return {drops:v,pools:list}
   }
-  return {step,thaw(w){for(let c=0;c<w.length;c++)owed[c]+=w[c];melting=max(melting,1e-6)},news,dig,total,pour(t){if(!t!==!tap)tapDue=t?tapDue:0;tap=t},aim(list){springs=list;while(due.length<list.length)due.push(0)},pools,get time(){return time},get count(){return n},get came(){return came},get gone(){return gone},get grain(){return grain},places:[px,py,pz]}
+  return {step,weather(t){heat=t},thaw(w){for(let c=0;c<w.length;c++)owed[c]+=w[c];melting=max(melting,1e-6)},news,dig,total,pour(t){if(!t!==!tap)tapDue=t?tapDue:0;tap=t},aim(list){springs=list;while(due.length<list.length)due.push(0)},pools,get time(){return time},get count(){return n},get came(){return came},get gone(){return gone},get grain(){return grain},places:[px,py,pz]}
  }
- return {make,N,A0,REACH}
+ return {make,frost,N,A0,REACH}
 })()
 if(typeof importScripts==='function'){
  let water=null
@@ -392,6 +398,7 @@ if(typeof importScripts==='function'){
   if(!water)return
   water.pour(m.tap)
   if(m.thaw)water.thaw(m.thaw)
+  water.weather(m.heat??10)
   const start=performance.now(),from=water.time,until=from+m.seconds
   while(water.time<until-.01&&performance.now()-start<m.most)water.step(m.rain,min1(until-water.time))
   const q=water.news();postMessage({time:water.time,ran:water.time-from,took:performance.now()-start,...q},[q.drops.buffer])

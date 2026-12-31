@@ -63,4 +63,13 @@ const pit=(x,z,X,Z,r,d)=>Math.hypot(x-X,z-Z)<r?-d*Math.min(1,(r-Math.hypot(x-X,z
  const p=biggest(w)[0],has=new Set(p.places);assert.ok(p.level>8.3,'level '+p.level)
  for(let z=-4;z<=4;z++)for(let x=-8;x<=8;x++)assert.ok(has.has((z-A0)*N+x-A0),'dry '+[x,z])
 }
+// Frost: a crust that grows ever slower, the water under it is kept, in warmth it is gone. In a tunnel nothing freezes.
+{
+ const w=D.make({land:grid((x,z)=>10+pit(x,z,0,0,8,2)),springs:[[0,null,0,2]]});run(w,60);w.aim([]);run(w,6)
+ const vol=()=>biggest(w)[0].vol,ice=()=>biggest(w)[0].ice,was=vol()
+ w.weather(-12);run(w,30);const a=ice();run(w,30);const b=ice()
+ assert.ok(a>.05&&b>a&&b-a<a,'ice '+[a,b]);assert.ok(Math.abs(vol()-was)<.5);kept(w)
+ w.dig({land:grid((x,z)=>10+pit(x,z,0,0,8,2)+(Math.hypot(x-40,z)<3?-1:0))});assert.ok(Math.abs(ice()-b)<.01,'digging far away does not break it')
+ w.weather(6);run(w,200);assert.equal(ice(),0)
+}
 console.log('drops ok')

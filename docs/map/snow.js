@@ -21,6 +21,8 @@ globalThis.VillageSnow=(()=>{
   const n=N*N,G=new Float32Array(n),R=new Float32Array(n),F=new Float32Array(n),D=new Float32Array(n),out=new Float32Array(n),W=new Float32Array(n),M=new Float32Array(n)
   const E=new Float32Array(n),B=new Float32Array(n),S=new Float32Array(n),over=new Uint8Array(n),wet=new Float32Array(CELLS*CELLS),pixels=new Uint8Array(n*4),pieces=new Map()
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const e=clamp(min(i,j,N-1-i,N-1-j)/RIM);W[j*N+i]=e*e*(3-2*e)}
+  // H: the land itself. G: what the snow lies on, the land or the water over it. T: 1 on ice, 2 on open water.
+  const H=new Float32Array(n),T=new Uint8Array(n)
   let homes=[],eaves=[],job=null,waits=0,flat=0
   const cell=k=>floor(k/N/CELL)*CELLS+floor(k%N/CELL)
   // cx, cz: the number of the first knot.
@@ -45,7 +47,7 @@ globalThis.VillageSnow=(()=>{
   function survey(box){
    const [a,b,c,d]=box?[floor(box[0]-q.x)-1,floor(box[1]-q.z)-1,floor(box[2]-q.x)+2,floor(box[3]-q.z)+2]:[0,0,N-1,N-1]
    for(let j=max(0,b);j<=min(N-1,d);j++)for(let i=max(0,a);i<=min(N-1,c);i++){
-    const k=j*N+i,x=q.x+i,z=q.z+j,h=roof(x,z);G[k]=ground(x,z);R[k]=h===null?NaN:h;F[k]=fence(x,z)
+    const k=j*N+i,x=q.x+i,z=q.z+j,h=roof(x,z);H[k]=ground(x,z);if(!T[k]||H[k]>G[k])G[k]=H[k];R[k]=h===null?NaN:h;F[k]=fence(x,z)
    }
    if(!box){
     homes=[]
@@ -58,6 +60,23 @@ globalThis.VillageSnow=(()=>{
    }
    if(!box){const near=new Set();for(const k of homes)for(const o of [k-1,k+1,k-N,k+N])if(o>=0&&o<n&&R[o]!==R[o])near.add(o);eaves=[...near]}
    lay(a,b,c,d)
+  }
+  // Still water, by the knots of a square of size W from X, Z: its level or NaN, and how thick the ice on it is. Snow lies on
+  // the ice; what falls into open water becomes water. moved: the square is another one, the snow already lies as it should.
+  function waters(level,ice,W,X,Z,moved=false){
+   const a=round(q.x-X),b=round(q.z-Z)
+   for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+    const k=j*N+i,u=i+a,v=j+b,e=u>=0&&v>=0&&u<W&&v<W?v*W+u:-1,l=e<0?NaN:level[e]
+    let is=l>H[k]+.01?ice[e]>.01?1:2:0
+    if(!is&&!T[k])continue
+    const d=depth(k),lies=(T[k]===1?G[k]:H[k])+d
+    // Snow that rises out of the water stays.
+    if(is===2&&!T[k]&&lies>l&&!moved)is=0
+    if(is===2&&d>0){wet[cell(k)]+=d*WET;D[k]=-q.base}
+    if(is===1&&T[k]!==1&&!moved)D[k]=max(0,lies-l)-q.base
+    T[k]=is;G[k]=is?l:H[k]
+   }
+   lay()
   }
   const name=(i,j)=>floor(i/PIECE)+','+floor(j/PIECE)
   function store(){
@@ -78,7 +97,7 @@ globalThis.VillageSnow=(()=>{
     const a=q.cx+i,b=q.cz+j,p=pieces.get(name(a,b))
     D[j*N+i]=p?p[(b-floor(b/PIECE)*PIECE)*PIECE+a-floor(a/PIECE)*PIECE]/100:0
    }
-   over.fill(0)
+   over.fill(0);T.fill(0)
   }
   // The square goes with the person. Returns true when it moved.
   function focus(x,z,far=70){
@@ -122,6 +141,7 @@ globalThis.VillageSnow=(()=>{
     for(let i=0;i<N;i++){
      const k=j*N+i
      if(R[k]===R[k]&&!over[k])continue
+     if(T[k]===2){if(fall)wet[cell(k)]+=inc*WET;D[k]=-q.base;continue}
      let d=0
      if(fall){
       const h=S[k],a=max(0,i-3),b=min(N-1,i+3),e=max(0,j-3),f=min(N-1,j+3)
@@ -235,12 +255,14 @@ globalThis.VillageSnow=(()=>{
   }
   const buried=(x,z)=>{const i=round(x-q.x),j=round(z-q.z);return i>=0&&j>=0&&i<N&&j<N&&!!over[j*N+i]}
   q.sun=sun()
-  return Object.assign(q,{focus,survey,at,water,frame,run,stamp,pack,unpack,buried,lay})
+  return Object.assign(q,{focus,survey,at,water,waters,frame,run,stamp,pack,unpack,buried,lay})
  }
  // A small yard for the empty slope: a house with a steep roof and a fence, so that the wind has something to meet.
  // v: triangles for the picture, seven numbers for a corner. mesh: x, y, z of the roof for the feet.
- function yard(ground,[X,Z]=[-30,-24]){
-  const L=5,D=3,H=2.5,RIDGE=5.4,OUT=.6,base=max(...[[-L,-D],[L,-D],[-L,D],[L,D],[0,0]].map(([a,b])=>ground(X+a,Z+b)))+.25
+ // The land is its parent. ground: as it is now, with what people dug; first: as it was when the house was built; sunk: how
+ // far the house has gone down since.
+ function yard(ground,[X,Z]=[-30,-24],first=ground,sunk=0){
+  const L=5,D=3,H=2.5,RIDGE=5.4,OUT=.6,base=max(...[[-L,-D],[L,-D],[-L,D],[L,D],[0,0]].map(([a,b])=>first(X+a,Z+b)))+.25-sunk
   const slopeOf=(RIDGE-H)/(D),eave=H-OUT*slopeOf,v=[],mesh=[]
   const quad=(a,b,c,d,rgb,k=1)=>{for(const p of [a,b,c,a,c,d])v.push(X+p[0],base+p[1],Z+p[2],rgb[0]*k,rgb[1]*k,rgb[2]*k,1)}
   const tri=(a,b,c,rgb,k=1)=>{for(const p of [a,b,c])v.push(X+p[0],base+p[1],Z+p[2],rgb[0]*k,rgb[1]*k,rgb[2]*k,1)}
@@ -287,9 +309,16 @@ globalThis.VillageSnow=(()=>{
    }
    return c
   }
-  return {at:[X,Z],base,v,mesh:new Float32Array(mesh),roof,cap,eave:base+eave,ridge:base+RIDGE,fence:(x,z)=>away(x,z)<.72?HIGH*.8:0,
+  // How far down the house has to go to find support. It stands while a good part of the earth under it is left, for the
+  // foundation goes half a metre and more into it.
+  function lost(land){
+   const all=[]
+   for(let i=-3;i<=3;i++)for(let j=-2;j<=2;j++){const x=X+i*L/3,z=Z+j*D/2;all.push(first(x,z)-land(x,z)-.6)}
+   const d=all.sort((a,b)=>a-b)[floor(all.length*.4)];return d>.05?d:0
+  }
+  return {at:[X,Z],base,v,lost,sunk,mesh:new Float32Array(mesh),roof,cap,eave:base+eave,ridge:base+RIDGE,fence:(x,z)=>away(x,z)<.72?HIGH*.8:0,
    // The house from the feet up, and the boards while they stand out of the snow.
-   solid:(x,z,feet,room=.3)=>abs(x-X)<L+room&&abs(z-Z)<D+room&&feet<base+H-.3+(abs(z-Z)<D?(D-abs(z-Z))*slopeOf:0)||away(x,z)<.28&&feet<ground(x,z)+HIGH-.5}
+   solid:(x,z,feet,room=.3)=>abs(x-X)<L+room&&abs(z-Z)<D+room&&feet>base-4&&feet<base+H-.3+(abs(z-Z)<D?(D-abs(z-Z))*slopeOf:0)||away(x,z)<.28&&feet<ground(x,z)+HIGH-.5}
  }
  return {N,make,yard,rate,thaw,WET}
 })()

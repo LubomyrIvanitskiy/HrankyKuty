@@ -51,3 +51,19 @@ test('melted snow gives its own water, where it lay and as much as it was',()=>{
  assert.ok(Math.abs(got/(was*V.WET)-1)<.05,'water '+got+' of '+was*V.WET);assert.ok(late>0,'the drifts run on when the field is bare')
  assert.equal(s.water(s.x,s.z),null)
 })
+test('snow lies on ice from its top, falls into open water, and drops into the pit when both are gone',()=>{
+ const s=make(),n=V.N,level=new Float32Array(n*n).fill(NaN),ice=new Float32Array(n*n),k=Math.round(0-s.z)*n+Math.round(60-s.x)
+ for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++)level[k+j*n+i]=9.7
+ s.waters(level,ice,n,s.x,s.z);s.water(s.x,s.z);s.run(60,cold);s.waters(level,ice,n,s.x,s.z)
+ assert.ok(s.at(60,0)<1e-6);assert.ok(s.water(s.x,s.z).reduce((a,b)=>a+b,0)>3,'fell into the water')
+ ice.fill(.2);s.waters(level,ice,n,s.x,s.z);assert.ok(s.at(60,0)<1e-6)
+ s.run(40,cold);const d=s.at(60,0);assert.ok(d>.1&&d<s.base,'on ice '+d)
+ s.waters(level,ice,n,s.x,s.z,true);assert.ok(Math.abs(s.at(60,0)-d)<1e-3)
+ ice.fill(0);s.waters(level,ice,n,s.x,s.z);assert.ok(s.at(60,0)<1e-6)
+})
+test('the house stands on the land: a small hole does nothing, a big one lets it down',()=>{
+ const [X,Z]=yard.at,hole=(r,d)=>(x,z)=>land(x,z)-(Math.hypot(x-X,z-Z)<r?d:0)
+ assert.equal(yard.lost(land),0);assert.equal(yard.lost(hole(1.5,3)),0)
+ const d=yard.lost(hole(9,3));assert.ok(d>2&&d<3,'down '+d)
+ assert.ok(Math.abs(V.yard(hole(9,3),undefined,land,d).base-yard.base+d)<1e-9)
+})
