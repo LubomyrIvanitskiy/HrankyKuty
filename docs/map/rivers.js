@@ -9,8 +9,10 @@ globalThis.VillageRivers=(()=>{
  const hashOf=(numbers,hashes)=>{let h=2166136261;for(const v of numbers)h=mix(h,round(v*1e6)|0);for(const v of hashes)h=mix(h,v|0);return h>>>0}
  // How deep the water runs in a bed of this width and slope, by Manning.
  const depth=(flow,width,slope)=>flow<=0?0:(ROUGH*flow/width/sqrt(max(4e-4,slope)))**.6
+ // springs: {at,flow,into}, litres in a second. A stream that has known springs lives on them: its banks give as much again,
+ // for not every spring is known, and "pond" is what a pond above lets out. The width then tells nothing about the flow.
  // streams: {id,width,flow,line:[[x,z,level]]}: the level is that of an ordinary day with the flow at the end of the stream.
- function make(streams){
+ function make(streams,springs=[]){
   const list=streams.map(s=>{
    const a=s.line[0],b=s.line.at(-1),line=a[2]<b[2]?s.line.slice().reverse():s.line,way=[0]
    for(let i=1;i<line.length;i++)way.push(way[i-1]+hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]))
@@ -36,9 +38,15 @@ globalThis.VillageRivers=(()=>{
   const order=[],seen=new Set(),visit=r=>{if(seen.has(r))return;seen.add(r);for(const u of r.up)visit(u);order.push(r)};all.forEach(visit)
   // The flow of a stream is that at its end: what its tributaries do not bring comes from its spring and from its banks.
   const brings=s=>list.filter(o=>o.into?.s===s).reduce((a,o)=>a+o.flow,0)
-  for(const s of list){const own=max(.1*s.flow,s.flow-brings(s)),m=s.reaches.length;s.reaches.forEach((r,i)=>r.own=own*((i?0:.6)+.4/m))}
-  const net={streams:list,reaches:all,order,counted:0,asked:0,settle,at,near}
-  for(const r of order){r.normal=r.own+r.up.reduce((a,u)=>a+u.normal,0)}
+  const fed=new Map(),wet=new Set()
+  for(const o of springs){const r=reachOf(o,150);if(r){fed.set(r.id,(fed.get(r.id)||0)+o.flow/1000);wet.add(r.s)}}
+  for(const s of list){
+   const m=s.reaches.length
+   if(wet.has(s)){const banks=s.reaches.reduce((a,r)=>a+(fed.get(r.id)||0),0);s.reaches.forEach((r,i)=>r.own=(i?0:s.pond||0)+banks/m)}
+   else{const own=max(.1*s.flow,s.flow-brings(s));s.reaches.forEach((r,i)=>r.own=own*((i?0:.6)+.4/m))}
+  }
+  const net={streams:list,reaches:all,order,counted:0,asked:0,settle,at,near,reachOf}
+  for(const r of order){r.normal=r.own+(fed.get(r.id)||0)+r.up.reduce((a,u)=>a+u.normal,0)}
   // share: how much of an ordinary day's water the springs give now. land(x,z): how much people have heaped there, or dug.
   // extra: what springs that people have marked bring to a reach, by its number.
   function settle({share=1,land=null,extra=null}={}){
@@ -69,6 +77,8 @@ globalThis.VillageRivers=(()=>{
   }
   // The reach that is nearest to a place, not farther than most metres.
   function near(p,most){let best=null;for(const s of list){const [l,d]=nearest(s,p);if(l<=most&&(!best||l<best.l))best={l,r:s.reaches.find(r=>r.to>=d)||s.reaches.at(-1)}}return best?.r??null}
+  // Where a spring comes to the rivers. One that fills a pond says itself which stream begins there: it comes to its head.
+  function reachOf(o,most){return o.into?list.find(s=>s.id===o.into)?.reaches[0]??null:near(o.at,most)}
   // The flow, the change of the level and the speed at a place of a stream.
   function at(s,d){
    const m=s.reaches,k=min(m.length-1,max(0,d/(s.long/m.length)-.5)),i=floor(k),t=k-i,a=m[i],b=m[min(m.length-1,i+1)],f=n=>a[n]+(b[n]-a[n])*t

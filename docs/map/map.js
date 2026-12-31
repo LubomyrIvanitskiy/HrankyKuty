@@ -14170,6 +14170,11 @@ function treesChanged(){
  World=baseWorld.amend([...treeEdits.values()])
  treeRevision++;epochs.size&&invalidateHistory();syncToday();clearGroves();atlas=null;prev=''
 }
+// The springs that people of the village have shown: spring.1 and on in history/world.json. One that somebody has put
+// on the same place, or has changed, stands instead of it.
+const knownSprings=(world,year)=>sand?[]:world.at(year,'thing').filter(o=>o.species==='spring'&&/^spring\.\d+$/.test(o.id)&&o.at)
+const knownSpring=o=>knownSprings(baseWorld,0).find(q=>q.id===o.id||hypot(q.at[0]-o.at[0],q.at[1]-o.at[1])<10)
+const freeSprings=(year,own)=>knownSprings(World,year).filter(q=>!treeEdits.has(q.id)&&!own.some(o=>o.species==='spring'&&hypot(q.at[0]-o.at[0],q.at[1]-o.at[1])<10)).map(o=>({...o,height:YardForms.kinds.spring.height,width:YardForms.kinds.spring.width}))
 // The tree under edit is drawn with its panel values, even in a year where it does not stand.
 function ownTrees(year){
  const list=[]
@@ -15940,13 +15945,14 @@ function riverFrame(){
  if(!riverNet){
   const kuty=World.get('stream.kuty').line.map(([x,z],i)=>[x,z,Huts.ravineFloor[i]+.075]),flow=w=>.14*w*w
   riverNet=VillageRivers.make([
-   {id:'stream.lower',width:2.45,flow:flow(2.45),line:countryside[2]},
+   {id:'stream.lower',width:2.45,flow:flow(2.45),pond:.15,line:countryside[2]},
    ...(countryside[3]||[]).map((line,i)=>({id:i?'stream.river':'side',width:i?2.05:1.16,flow:flow(i?2.05:1.16),line})),
-   {id:'stream.kuty',width:1.1,flow:flow(1.1),line:kuty,half:.78}])
+   {id:'stream.kuty',width:1.1,flow:flow(1.1),line:kuty,half:.78}],knownSprings(baseWorld,0))
  }
  const own=shownYear()?[]:soils.filter(o=>o.cells).map(o=>[o,VillageSoil.box(o)])
- const extra=new Map(),dry=climate.enabled&&climate.season===1
- for(const o of wells){const r=riverNet.near(o.at,150);if(r)extra.set(r.id,(extra.get(r.id)||0)+(o.flow??10)/1000*(dry?(o.summer??60)/100:1))}
+ // In summer every spring has its own word, in the other seasons they go together.
+ const extra=new Map(),dry=climate.enabled&&climate.season===1,full=climate.enabled?[1.3,1,1,.9][climate.season]:1
+ for(const o of wells){const r=riverNet.reachOf({...o,into:o.into??knownSpring(o)?.into},150);if(r)extra.set(r.id,(extra.get(r.id)||0)+(o.flow??10)/1000*(dry?(o.summer??60)/100:full))}
  riverNet.settle({extra,share:+riverShare().toFixed(2),land:own.length?(x,z)=>own.reduce((a,[o,b])=>x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1?a+VillageSoil.lift(o,x,z):a,0):null})
  if(riverMesh&&!riverNet.counted)return
  const v=[]
@@ -16373,6 +16379,7 @@ function prepareOwnTrees(){
  ramps=[];fires=[];benches=[];ladders=[];springs=[];wells=[]
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
+ props.push(...freeSprings(year,props))
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
   props.push({species:'bush',at,width:2.45,height:1.84})
   const k=hash(...at),angle=k*6.28
@@ -17113,6 +17120,7 @@ function standingTrees(){
  const year=treeYear(),list=[],cx=(strolling?X:pivotX)-hx,cz=(strolling?Z:pivotZ)-hz,reach=strolling?70:min(420,60+navRange*1.6)
  const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
  for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&o.species!=='tunnel'&&o.species!=='plot'&&near(...o.at))list.push(o)}
+ list.push(...freeSprings(year,ownTrees(year)).filter(o=>near(...o.at)))
  if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
   if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})

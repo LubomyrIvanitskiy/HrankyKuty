@@ -26,4 +26,7 @@ net.settle();
 const spring=net.near([450,1500],60);assert.equal(spring.s,side)
 net.settle({extra:new Map([[spring.id,.05]])})
 assert.ok(Math.abs(end.flow-.85)<1e-6&&Math.abs(side.reaches[0].flow-side.reaches[0].normal)<1e-9);assert.ok(net.counted<n*.75,'counted '+net.counted)
+// Known springs: 20 litres and as much again from the banks, the width of the bed tells nothing.
+{const n=VillageRivers.make([{id:'a',width:2,flow:.5,line:[[0,0,10],[600,0,7]]}],[{at:[300,20],flow:15},{at:[2000,0],flow:5,into:'a'},{at:[2000,0],flow:99}]),e=n.reaches.at(-1)
+ assert.ok(Math.abs(e.normal-.04)<1e-9,String(e.normal));n.settle({share:0,extra:new Map([[n.reachOf({at:[300,20]},150).id,.015]])});assert.ok(Math.abs(e.flow-.015)<1e-9&&n.reaches[0].flow===0)}
 console.log('rivers ok')
