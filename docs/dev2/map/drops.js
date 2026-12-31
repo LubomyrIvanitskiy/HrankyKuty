@@ -308,8 +308,21 @@ globalThis.VillageDrops=(()=>{
    time+=dt
   }
   // Somebody has dug: the water stays where it was, and goes on from there.
+  // move: the square itself has gone so many metres along x and z; what is left outside is gone.
   function dig(q){
-   const old=[...pools.values()],was=foot
+   const old=[...pools.values()];let was=foot
+   if(q.move){
+    const [u,w]=q.move,to=o=>{const k=o%NN,i=k%N-u,j=floor(k/N)-w;return i<1||j<1||i>=N-1||j>=N-1?-1:j*N+i+(o-k)}
+    was=new Float32Array(2*NN).fill(NaN)
+    for(let o=0;o<2*NN;o++){const t=to(o);if(t>=0)was[t]=foot[o]}
+    for(const p of old){
+     let out=0;const mine=[]
+     for(const o of p.places){const t=to(o);if(t>=0)mine.push(t);else out+=max(0,min(p.level,top[o])-foot[o])}
+     if(!mine.length)out=p.vol+p.due
+     p.places=mine;out=min(out,p.vol+p.due);p.vol-=out;gone+=out
+    }
+    for(let i=n-1;i>=0;i--){px[i]-=u;pz[i]-=w;if(px[i]<A0+1||pz[i]<A0+1||px[i]>A0+N-2||pz[i]>A0+N-2){gone+=vol[i];kill(i)}}
+   }
    lay(q)
    own.fill(-1);asked.fill(-1);pools.clear()
    for(const p of old){
@@ -330,7 +343,7 @@ globalThis.VillageDrops=(()=>{
      if(pools.has(fresh.id))for(const e of row)look(fresh,e)
     }
     // What had no place any more goes away as drops.
-    if(left>.01){const o=p.places[0]%NN;for(let i=0;i<20;i++)drop(A0+o%N+random()-.5,surf[o],A0+floor(o/N)+random()-.5,0,0,left/20,0)}
+    if(left>.01&&p.places.length){const o=p.places[0]%NN;for(let i=0;i<20;i++)drop(A0+o%N+random()-.5,surf[o],A0+floor(o/N)+random()-.5,0,0,left/20,0)}
    }
    for(let i=0;i<n;i++){ground(px[i],py[i],pz[i],cave[i]);if(py[i]<gh)py[i]=gh}
   }
