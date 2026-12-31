@@ -185,9 +185,12 @@ globalThis.VillageSnow=(()=>{
   function stamp(tool,x,z,shape,amount,goal){
    const [r,t]=shape.reach
    let did=false
+   // The spade over a house clears its roof too.
+   if(tool==='dig'&&q.roof>0&&roof(x,z)!==null){q.roof=max(0,q.roof-amount);did=true}
    for(let j=max(1,Math.ceil(z-t-q.z));j<=min(N-2,z+t-q.z);j++)for(let i=max(1,Math.ceil(x-r-q.x));i<=min(N-2,x+r-q.x);i++){
     const u=q.x+i,v=q.z+j,f=shape.at(u-x,v-z)**2,k=j*N+i
-    if(!f||R[k]===R[k]&&!over[k])continue
+    // Snow is not put under a roof, but what leans on the walls under the eaves is taken away.
+    if(!f||R[k]===R[k]&&!over[k]&&tool!=='dig')continue
     const h=S[k],to=typeof goal==='function'?goal(u,v):tool==='level'?goal:null,part=min(1,f*1.6)
     let d=tool==='level'?(to-h)*min(1,amount*part):(tool==='dig'?-1:1)*(to===null?amount*f:min(max(0,(h-to)*(tool==='dig'?1:-1)),amount*part))
     d=max(d,-depth(k));if(!d)continue
