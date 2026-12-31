@@ -12850,7 +12850,7 @@ function loop(now){
  const torchMode=updateTorch(locked)
  state+='|torch'+torchMode
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches,R))state+='|mochylo'+floor(now*.04)
- state+=villagersFrame(now,locked,ground)
+ state+=villagersFrame(now,locked,ground)+farmFrame(now,locked,ground)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev){
   // The picture stands still over the village: time to prepare the ground for a turn or a fall.
@@ -13020,7 +13020,7 @@ function loop(now){
  if(!leafless&&clearance<34&&!(sand?snow:snowSeen()&&snow.any))drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
- sled?.draw();boats?.draw();fishing?.draw();villagers?.draw(light);watchers.draw()
+ sled?.draw();boats?.draw();fishing?.draw();villagers?.draw(light);farm?.draw(light,climate.enabled?daylight:1);watchers.draw()
  drawFlames(now,R,B)
  if(fireCast){g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)}
  }
@@ -13437,6 +13437,7 @@ window.addEventListener('keyup',e=>{
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
+ if(farmShown()&&farm.solid(a,b)&&!farm.solid(X-hx,Z-hz))return true
  if(snowYard?.solid(a,b,feetY)&&!snowYard.solid(X-hx,Z-hz,feetY))return true
  if((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))return true
  if(cityActive&&rozdil?.blocked(a,b))return true
@@ -15007,7 +15008,7 @@ function shovelAim(){
  }
  if(t!==null&&t<=SHOVEL_REACH)return {at:eye.map((q,i)=>q+look[i]*t),far:t*flat}
  // The look goes over the snow: the shovel takes the nearest that is too high.
- for(const k of [.9,1.4,2]){const a=eye[0]+u*k,b=eye[2]+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)return null;if(tilt<.6&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.1)return {at:[a,h,b],far:k}}
+ for(const k of [.6,.9,1.4,2]){const a=eye[0]+u*k,b=eye[2]+v*k,h=landAt(a,b);if(wayIn(a,b)!==null)return null;if(tilt<.6&&snowDeep(a,b)>.05&&h>shovelLow(a,b)+.1)return {at:[a,h,b],far:k}}
  return null
 }
 const shovelShape=wide=>{const r=wide/2+.7;return {reach:[r,r],at:(u,v)=>clamp(1-(hypot(u,v)-wide/2)/.7)}}
@@ -18472,6 +18473,24 @@ const boats=globalThis.Rowing?.mount({...rideAPI,
 })
 // People who live here for the picture only: see villagers.js. They walk in the present village.
 let peopleShade=null,peopleSpots=null
+const shadeSpots=list=>{
+ if(!list.length||!cardLens)return
+ peopleShade??=engine.createEffect({vertexSource:`
+  attribute vec3 p;attribute vec4 c;uniform vec3 offset,front,side,up;uniform vec3 lens;varying vec2 at;
+  void main(){vec3 r=p+offset;float z=dot(r,front);at=c.xy;gl_Position=vec4(dot(r,side)*lens.x,dot(r,up)*lens.y+lens.z*z,z*1.000001-.24,z);}`,
+  fragmentSource:'precision mediump float;varying vec2 at;void main(){float d=1.-dot(at,at);if(d<0.)discard;gl_FragColor=vec4(.02,.03,.04,.46*d);}'},['p','c'],['offset','front','side','up','lens'],[],'',null,restoreSceneProgram)
+ if(!peopleShade.isReady()){prev='';return}
+ const v=[],y=(a,b)=>max(walkSurface(hx+a,hz+b),localMesh?.sledSurface(a,b,false)??-Infinity)+.035
+ for(const [a,b,c,r] of list)for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])v.push(a+u*r,abs(y(a+u*r,c+w*r)-b)<.3?max(b+.02,y(a+u*r,c+w*r)):b+.03,c+w*r,u,w,0,0)
+ const data=new Float32Array(v)
+ if(!peopleSpots||peopleSpots.room<data.length){if(peopleSpots)freeBuffer(peopleSpots.b);const all=new Float32Array(max(42*16,data.length));all.set(data);peopleSpots={b:engine.createDynamicVertexBuffer(all),room:all.length}}
+ else engine.updateDynamicVertexBuffer(peopleSpots.b,data)
+ const {F,R,B,lx,ly,shift}=cardLens
+ engine.enableEffect(peopleShade);engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
+ peopleShade.setFloat3('offset',hx-X,-Y,hz-Z);peopleShade.setFloat3('front',...F);peopleShade.setFloat3('side',...R);peopleShade.setFloat3('up',...B);peopleShade.setFloat3('lens',lx,ly,shift)
+ engine.bindBuffersDirectly(peopleSpots.b,null,layout,28,peopleShade);triangles(0,v.length/7)
+ engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);engine.enableEffect(fx)
+}
 const villagers=sand?null:globalThis.Villagers?.mount({
  compact:compactGPU,
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
@@ -18490,25 +18509,52 @@ const villagers=sand?null:globalThis.Villagers?.mount({
  },
  paint:o=>{bind(o.b);fx.setFloat(objects,2.375);fx.setFloat3(U.offset,hx-X,-Y,hz-Z);triangles(0,o.n);fx.setFloat(objects,0)},
  // A soft dark spot under the feet, so that nobody hangs in the air.
- shade:list=>{
-  if(!list.length||!cardLens)return
-  peopleShade??=engine.createEffect({vertexSource:`
-   attribute vec3 p;attribute vec4 c;uniform vec3 offset,front,side,up;uniform vec3 lens;varying vec2 at;
-   void main(){vec3 r=p+offset;float z=dot(r,front);at=c.xy;gl_Position=vec4(dot(r,side)*lens.x,dot(r,up)*lens.y+lens.z*z,z*1.000001-.24,z);}`,
-   fragmentSource:'precision mediump float;varying vec2 at;void main(){float d=1.-dot(at,at);if(d<0.)discard;gl_FragColor=vec4(.02,.03,.04,.46*d);}'},['p','c'],['offset','front','side','up','lens'],[],'',null,restoreSceneProgram)
-  if(!peopleShade.isReady()){prev='';return}
-  const v=[],y=(a,b)=>max(walkSurface(hx+a,hz+b),localMesh?.sledSurface(a,b,false)??-Infinity)+.035
-  for(const [a,b,c,r] of list)for(const [u,w] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]])v.push(a+u*r,abs(y(a+u*r,c+w*r)-b)<.3?max(b+.02,y(a+u*r,c+w*r)):b+.03,c+w*r,u,w,0,0)
-  const data=new Float32Array(v)
-  if(!peopleSpots||peopleSpots.room<data.length){if(peopleSpots)freeBuffer(peopleSpots.b);const all=new Float32Array(42*16);all.set(data);peopleSpots={b:engine.createDynamicVertexBuffer(all),room:all.length}}
-  else engine.updateDynamicVertexBuffer(peopleSpots.b,data)
-  const {F,R,B,lx,ly,shift}=cardLens
-  engine.enableEffect(peopleShade);engine.setAlphaMode(BAB.Constants.ALPHA_COMBINE);engine.setDepthWrite(false)
-  peopleShade.setFloat3('offset',hx-X,-Y,hz-Z);peopleShade.setFloat3('front',...F);peopleShade.setFloat3('side',...R);peopleShade.setFloat3('up',...B);peopleShade.setFloat3('lens',lx,ly,shift)
-  engine.bindBuffersDirectly(peopleSpots.b,null,layout,28,peopleShade);triangles(0,v.length/7)
-  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);engine.enableEffect(fx)
- }
+ shade:list=>shadeSpots(list)
 })
+// Yard dogs, cows, hens and geese of today: see farm.js.
+const FARM=globalThis.FarmPlaces
+// Still water, the pool on the Luh, or the shallow stream.
+const farmStream=[]
+const farmWater=(x,z)=>{
+ const still=waterOver(x,1e4,z);if(still!==null)return still
+ if(withinRing(lugLines[1],x,z))return lugWater
+ if(!farmStream.length)for(const line of land.rivers)line.slice(1).forEach((b,i)=>farmStream.push([line[i],b,Math.min(line[i][0],b[0])-1,Math.max(line[i][0],b[0])+1]))
+ for(const [a,b,low,high] of farmStream)if(x>low&&x<high){
+  const u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1))
+  if(hypot(x-a[0]-u*t,z-a[1]-v*t)<.95)return walkSurface(hx+x,hz+z)+.13
+ }
+ return null
+}
+const farm=sand?null:globalThis.Farm?.mount({
+ engine,BAB,g,compact:compactGPU,version:'4.0.0',cast:FARM,
+ data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater}:null,
+ // A hoof: thrown back a little, never through a wall.
+ kicked:(x,z)=>{
+  if(!strolling)return
+  for(let i=0;i<12&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  stopStreet();prev='';navigator.vibrate?.(140)
+  if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(-14px,18px) rotate(-2.2deg) scale(1.05)'},{transform:'translate(10px,-9px) rotate(1.4deg) scale(1.03)'},{transform:'translate(-4px,4px) scale(1.01)'},{transform:'none'}],{duration:520,easing:'ease-out'})
+ },
+ water:farmWater,wall:(x,z)=>solid(hx+x,hz+z),
+ ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
+ floor:(x,z)=>max(bareSurface(hx+x,hz+z),localMesh?.sledSurface(x,z,false)??-Infinity),
+ groundKey:()=>[soilRevision,caveCut].join(),
+ project:(x,y,z)=>{
+  if(!cardLens)return null
+  const q=onScreen(x,y,z,.6)
+  return q&&q.x>-90&&q.x<innerWidth+90&&q.y>-90&&q.y<innerHeight+260?q:null
+ },
+ lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],right:()=>cardLens.R,
+ free:freeBuffer,restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots,unlock:()=>logFire.unlock()
+})
+const farmShown=()=>!!farm&&eraTime===today&&!scan3.enabled
+function farmFrame(now,locked,ground){
+ if(!farm)return ''
+ const riding=sled?.riding||boats?.riding||fishing?.riding
+ return farm.frame(now,{on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],
+  busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
+}
 const villagersShown=()=>!!villagers&&eraTime===today&&!scan3.enabled
 function villagersFrame(now,locked,ground){
  if(!villagers)return ''
