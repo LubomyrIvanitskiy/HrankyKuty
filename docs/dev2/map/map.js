@@ -4382,8 +4382,9 @@ function applyBuildingYear(year,base,force=false){
  if(approx)next.set(892,approx)
  const changed=force||next.size!==datedHouses.size||[...next].some(([id,r])=>datedHouses.get(id)!==r)
  // A late model snapshot refreshes today's geometry without ending a walk or sled ride.
- if(strolling&&(year!==displayYear||changed&&year))leaveStreet()
- if(walk&&(changed||year!==displayYear))leaveWalk()
+ // The same holds for a past year: only another year puts a person off the street or the bicycle.
+ if(strolling&&year!==displayYear)leaveStreet()
+ if(walk&&year!==displayYear)leaveWalk()
  const rebuild=modernVersions.size||(!base&&next.size)
  // Use the existing modern context, not a guessed construction date.
  if(localOffset&&raisedRoad!==!!todayStands(year)){
@@ -4404,6 +4405,7 @@ function applyBuildingYear(year,base,force=false){
   atlas=null;nextMap=0;prev=''
  }
  if(strolling&&changed&&streetWalls)streetWalls.walls=footWalls()
+ if(strolling&&changed&&streetScene)streetScene=pastScene(sceneYear(slot()))
 }
 function rebuildVersionStops(){
  oldDrafts=localVersions.filter(BuildingHistory.oldVerandaDraft)
