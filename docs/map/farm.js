@@ -70,8 +70,8 @@ globalThis.Farm=(()=>{
    p.x=p.start[0]+(x-p.start[0])*on;p.z=p.start[1]+(z-p.start[1])*on
    p.a=towards(p.a,h,dt*4);p.v=a.v
    let up=ease((s-9)/42)*ease((end-s-2)/45)*(1.5+.35*abs(p.lane[0])+.25*sin(a.s*.06+p.lane[0]*2))
-   // Close over the head, but not through it.
-   if(env.you){const q=hypot(p.x-env.you[0],p.z-env.you[1]);if(q<7&&up>.5)up=max(up,.5+(2.25-.5)*ease((7-q)/5))}
+   // At the height of a head. Who sits down low has them close above, who stands gets hit.
+   if(env.you){const q=hypot(p.x-env.you[0],p.z-env.you[1]);const high=env.head===undefined||env.head>1.3,tall=high?1.5:1.8;if(q<11&&up>.5)up+=(tall-up)*ease((11-q)/6);if(high&&!a.hit&&q<.95&&up>1&&up<2.1&&a.v>4&&(env.head??1.7)<2.2){a.hit=true;env.struck?.(sin(h),cos(h))}}
    p.up=up;p.as=a.s>5&&(end-s>2.5||up>.12)?'flying':undefined
    if(a.s>=end)down++
   }
@@ -392,7 +392,7 @@ globalThis.Farm=(()=>{
     if(!fx)effects()
     for(const k of new Set(close.map(p=>p.kind).concat(flying.flatMap(g=>[...g.kind,'flying']))))load(k)
     if(close.some(p=>p.kind==='dog'))noisy||=!noise
-    if(!env.still&&!env.paused)for(const p of step(world,dt,{...env,kicked:api.kicked,wet:api.water,wall:env.you?api.wall:null},models))sound(p)
+    if(!env.still&&!env.paused)for(const p of step(world,dt,{...env,kicked:api.kicked,struck:(x,z)=>{knock();api.struck(x,z)},wet:api.water,wall:env.you?api.wall:null},models))sound(p)
     for(const p of close){
      const level=p.herd&&!p.as?api.water(p.x,p.z):null;p.y=api.ground(p.x,p.z)+(p.up||0);p.swims=level!==null&&level>p.y+.06
      if(p.swims)p.y=level-(models[p.kind]?.size[1]||.5)*(p.kind==='duck'?.17:.2)+.008*sin(now*.002+p.size*99)

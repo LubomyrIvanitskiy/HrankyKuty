@@ -13486,7 +13486,7 @@ streetButton.onclick=()=>{
   }
   if(!free)return
  }
- X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;air=null;knees.y=knees.v=knees.nod=stun=0;walkWay=[0,0];tilt=-.05;bearing=heading;levelCamera()
+ X=px;Z=pz;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68;air=null;knees.y=knees.v=knees.nod=stun=0;setSquat(false);squat.y=squat.fell=0;walkWay=[0,0];tilt=-.05;bearing=heading;levelCamera()
  lookDown=false
  if(sky){
   const deep=caves&&sky.y<landAt(X-hx,Z-hz)-.6
@@ -13912,6 +13912,8 @@ function eaveAhead(){
 function ladderFrame(shown){
  const jump=shown&&!climb
  if(leapButton.hidden===jump)leapButton.hidden=!jump
+ const low=jump&&!swim
+ if(squatButton.hidden===low)squatButton.hidden=!low
  const now=performance.now()
  if(shown&&now<ladderAsk&&!ladderUI.hidden)return
  if(now<ladderAsk&&ladderUI.hidden&&shown)return
@@ -13948,7 +13950,7 @@ ui('ladderLeave').onclick=()=>{climb=null;ladderAsk=0;prev=''}
 // slide: the body goes down a wall that is too steep to stand on. knees: how far the legs give way after landing.
 // A short touch of the stick is a jump, about a metre high.
 let air=null,stun=0
-const knees={y:0,v:0,nod:0},HOLD=.42,STEEP_WALL=1.15
+const knees={y:0,v:0,nod:0},squat={on:false,y:0,fell:0},HOLD=.42,STEEP_WALL=1.15
 // The floor under a place, for feet at the height y. null = earth.
 function floorAt(x,z,y=feetY){
  const roof=roofOver(x,z)
@@ -14094,13 +14096,20 @@ function leapUp(){
   // A little too early before the ground: the jump comes at the landing.
   if(!(air.slide||now-air.edge<180)){leapWish=now;return}
  }
- leapWish=0;falling=0
+ leapWish=0;falling=0;setSquat(false)
  air={v:4.7,u:(air?air.u:walkWay).slice()};stepClock=min(stepClock+100,now)
 }
 let leapWish=0
 const leapButton=ui('leap')
 leapButton.onpointerdown=e=>{e.preventDefault();leapUp()}
 leapButton.onclick=e=>{if(!e.detail)leapUp()}
+// Down on the haunches and up again: low enough for the geese to pass over.
+const squatButton=ui('squat')
+function setSquat(on){squat.on=on;squatButton.setAttribute('aria-pressed',on);squatButton.setAttribute('aria-label',on?'Встати':'Присісти');squatButton.title=on?'Встати':'Присісти'}
+function toggleSquat(){if(strolling&&!climb&&!seat&&!swim){setSquat(!squat.on);prev=''}}
+squatButton.onpointerdown=e=>{e.preventDefault();toggleSquat()}
+squatButton.onclick=e=>{if(!e.detail)toggleSquat()}
+window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,select,[contenteditable],dialog'))toggleSquat()})
 let padTap=null
 stickPad.addEventListener('pointerdown',e=>{padTap={x:e.clientX,y:e.clientY,time:e.timeStamp,now:performance.now(),id:e.pointerId}},{capture:true})
 stickPad.addEventListener('pointermove',e=>{if(padTap&&hypot(e.clientX-padTap.x,e.clientY-padTap.y)>12)padTap=null},{capture:true})
@@ -14185,7 +14194,7 @@ function stepOnFoot(){
  const wish=hypot(f,r)>.04?footPace():0
  stun=max(0,stun-dt)
  boost=wish>boost?min(wish,boost+dt/.15):wish
- const speed=2.9+5.8*boost
+ const speed=(2.9+5.8*boost)*(1-.55*min(1,squat.y/.75))
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  // Water up to the waist slows the legs.
  const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
@@ -14194,7 +14203,7 @@ function stepOnFoot(){
  if(stun>0){dx*=1-.75*min(1,stun*2);dz*=1-.75*min(1,stun*2)}
  settleDown()
  if(onLadder(clamp(f,-1,1)*(1+.6*boost),dt)){air=swim=null;walkWay=[0,0];knees.y=knees.v=0;clearEye();return}
- if(swim||deepHere()){walkWay=[0,0];knees.y=knees.v=0;swimFrame(dt,f,r);return}
+ if(swim||deepHere()){setSquat(false);squat.y=squat.fell=0;walkWay=[0,0];knees.y=knees.v=0;swimFrame(dt,f,r);return}
  let parts=steps
  if(air&&dt){
   // Without the ground there is nothing to push from: the stick only bends the flight a little.
@@ -14245,8 +14254,11 @@ function standEye(dt,bob){
   knees.v+=(-62*knees.y-11.5*knees.v)*h;knees.y=clamp(knees.y+knees.v*h,-1.05,.12)
   if(abs(knees.y)<.001&&abs(knees.v)<.01)knees.y=knees.v=0
  }
+ squat.fell=max(0,squat.fell-dt)
+ const low=squat.fell?1.12:squat.on?.75:0,bent=squat.y
+ squat.y+=(low-squat.y)*(1-Math.exp(-dt*(squat.fell?13:squat.on?11:6)));if(abs(low-squat.y)<.004)squat.y=low
  const x=X-hx,z=Z-hz,f=caves?.field,room=f?.near(x,z)?VillageTunnel.headroom(f,footAt,x,feetY,z,2):2
- const high=feetY+max(.5,min(1.68,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)+bob
+ const high=feetY+max(.5,min(1.68-squat.y,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)+bob
  if(calmMotion.matches)knees.nod=0
  else{
   // In a fall the look goes a little down and trembles with the wind, on the bottom the head nods.
@@ -14254,9 +14266,9 @@ function standEye(dt,bob){
   knees.nod+=(lean-knees.nod)*(1-Math.exp(-dt*14))
   if(!air&&abs(knees.nod)<.0004&&!knees.y)knees.nod=0
  }
- Y=air?.sky?high:air||knees.y||knees.v?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
+ Y=air?.sky?high:air||knees.y||knees.v||squat.y!==bent?high+(Y-high)*Math.exp(-dt*30):abs(Y-high)<.002?high:Y+(high-Y)*min(1,dt*15)
  if(caves)clearEye()
- if(knees.y||knees.nod||air)prev=''
+ if(knees.y||knees.nod||air||squat.y!==bent)prev=''
 }
 
 // A walk plays itself: walks.js says where the camera is and which year is on screen.
@@ -18526,7 +18538,7 @@ const farmWater=(x,z)=>{
  return null
 }
 const farm=sand?null:globalThis.Farm?.mount({
- engine,BAB,g,compact:compactGPU,version:'4.0.0',cast:FARM,
+ engine,BAB,g,compact:compactGPU,version:'4.1.0',cast:FARM,
  data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater}:null,
  // A hoof: thrown back a little, never through a wall.
  kicked:(x,z)=>{
@@ -18534,6 +18546,13 @@ const farm=sand?null:globalThis.Farm?.mount({
   for(let i=0;i<12&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
   stopStreet();prev='';navigator.vibrate?.(140)
   if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(-14px,18px) rotate(-2.2deg) scale(1.05)'},{transform:'translate(10px,-9px) rotate(1.4deg) scale(1.03)'},{transform:'translate(-4px,4px) scale(1.01)'},{transform:'none'}],{duration:520,easing:'ease-out'})
+ },
+ // A goose at full speed: the guest is thrown along and lands on the ground, then gets up.
+ struck:(x,z)=>{
+  if(!strolling||climb||swim||seat)return
+  for(let i=0;i<7&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  stopStreet();squat.fell=1.3;stun=max(stun,1.3);prev='';navigator.vibrate?.([90,40,160])
+  if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(16px,-14px) rotate(4deg) scale(1.1)'},{transform:'translate(-12px,16px) rotate(-3deg) scale(1.07)'},{transform:'translate(5px,-5px) rotate(1deg) scale(1.02)'},{transform:'none'}],{duration:760,easing:'ease-out'})
  },
  water:farmWater,wall:(x,z)=>solid(hx+x,hz+z),
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
@@ -18552,7 +18571,7 @@ function farmFrame(now,locked,ground){
  if(!farm)return ''
  const riding=sled?.riding||boats?.riding||fishing?.riding
  return farm.frame(now,{on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
-  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],head:Y-ground,
   busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
 }
 const villagersShown=()=>!!villagers&&eraTime===today&&!scan3.enabled

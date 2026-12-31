@@ -29,14 +29,17 @@ test('kennel and chain are finite and rest on the ground',()=>{
  const v=[],hook=kennelMesh(v,{x:0,z:0,a:1},()=>5),c=[];chainMesh(c,hook,[2,5.5,1],()=>5,CHAIN)
  for(const m of [v,c]){assert(m.length&&m.length%27===0&&m.every(Number.isFinite));for(let i=1;i<m.length;i+=9)assert(m[i]>4.9&&m[i]<6.6)}
 })
-test('the flock flies low from one end to the other and does not hit the guest',()=>{
- const fly=[[0,0],[40,10],[150,10],[260,-20],[300,-40]],w=create({dogs:[],herds:[{kind:['goose'],x:0,z:0,r:5,n:7,room:1,pace:.3,fly}]},data,rand),m={goose:models.cow,flying:{clips:{idle:{}}}}
- let high=0,close=9,far=0,you=[150,10]
- w.herds[0].clock=0
- for(let i=0;i<1600&&(i<10||w.herds[0].air);i++){step(w,.05,{you},m,rand);for(const p of w.all){assert(Number.isFinite(p.x+p.z+p.up));high=Math.max(high,p.up);const d=Math.hypot(p.x-you[0],p.z-you[1]);if(p.up<1.9)close=Math.min(close,d+(p.up<.6?0:0));if(d<1.2)far=Math.max(far,p.up)}}
- assert(!w.herds[0].air,'landed');assert(high>1.4&&high<4,'height '+high);assert(close>.8,'gap '+close)
- for(const p of w.all){assert(Math.hypot(p.x-300,p.z+40)<14);assert(!p.as&&!p.up)}
- assert(w.herds[0].back)
+test('the flock knocks down whoever stands, and passes over whoever sits low',()=>{
+ for(const head of [1.68,.93]){
+  const fly=[[0,0],[40,10],[150,10],[260,-20],[300,-40]],w=create({dogs:[],herds:[{kind:['goose'],x:0,z:0,r:5,n:7,room:1,pace:.3,fly}]},data,rand),m={goose:models.cow,flying:{clips:{idle:{}}}}
+  let high=0,near=9,hits=0,you=[150,10]
+  w.herds[0].clock=0
+  for(let i=0;i<1600&&(i<10||w.herds[0].air);i++){step(w,.05,{you,head,struck:(x,z)=>{hits++;assert(Math.abs(Math.hypot(x,z)-1)<1e-9&&x>.9)}},m,rand);for(const p of w.all){assert(Number.isFinite(p.x+p.z+p.up));high=Math.max(high,p.up);if(Math.hypot(p.x-you[0],p.z-you[1])<1.2)near=Math.min(near,p.up)}}
+  assert(!w.herds[0].air,'landed');assert(high>1.4&&high<4,'height '+high)
+  assert.equal(hits,head>1.3?1:0);if(head<1.3)assert(near>1.5,'over the head '+near)
+  for(const p of w.all){assert(Math.hypot(p.x-300,p.z+40)<14);assert(!p.as&&!p.up)}
+  assert(w.herds[0].back)
+ }
 })
 test('the gobbler runs after the guest and gives up at the end of its place',()=>{
  const w=create({dogs:[],herds:[{kind:['turkey'],x:0,z:0,r:3,n:3,room:1,pace:.45,chase:13,leash:26}]},data,rand),m={turkey:{clips:{idle:{},walk:{speed:.5},angry:{speed:.5}}}},t=w.all[0]
