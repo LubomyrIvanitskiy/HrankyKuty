@@ -18688,7 +18688,7 @@ function farmFrame(now,locked,ground){
 }
 // Winter evenings of the same years: carolers with a star, see carolers.js.
 const carolers=sand?null:globalThis.Carolers?.mount({
- engine,BAB,g,compact:compactGPU,version:'4.7.1',stops:[[-58,-30],[162,123],[-58,-30]],
+ engine,BAB,g,compact:compactGPU,version:'4.7.2',stops:[[-58,-30],[162,123],[-58,-30]],
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true)||nearFence(x,z))({walls:footWalls()})}:null,
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
  project:(x,y,z)=>{
