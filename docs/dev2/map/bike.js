@@ -14,18 +14,20 @@ function pit(x,z){
  const u=(i+.2+.6*((n>>>4&255)/255))*cell,v=(j+.2+.6*((n>>>12&255)/255))*cell
  return hypot(x-u,z-v)<.42?1+.8*((n>>>20&255)/255):0
 }
-// terrain(x,z) height, contact(x,z,r) wall, wet(x,z) water, soft(x,z) 0 asphalt .. 1 ploughed or snow,
+// terrain(x,z) height, contact(x,z,r) wall, water(x,z) [level, depth] or null, soft(x,z) 0 asphalt .. 1 ploughed or snow,
 // grip(x,z) share of the grip of dry asphalt, rough(x,z) 0 asphalt .. 1 a field.
-export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,grip=()=>1,rough=soft,seed=7}){
+export function createBike({terrain,contact,water=()=>null,roads=[],soft=()=>0,grip=()=>1,rough=soft,seed=7}){
  const car={}
  let home,dice=seed
  const random=()=>{dice=Math.imul(dice^(dice>>>15),0x2c1b3c6d)+0x9e3779b9|0;return (dice>>>0)/4294967296}
+ const depth=(x,z)=>water(x,z)?.[1]||0,DEEP=.75
+ // y: riding on from that height. Without it a dry place to stand is looked for.
  function fits(x,z,a,y){
   const s=sin(a),b=cos(a)
   let h=y
   for(const d of [-.75,0,.75]){
    const u=x+d*s,v=z+d*b,g=terrain(u,v)
-   if(contact(u,v,.3)||wet(u,v)||h!==undefined&&(y===undefined?abs(g-h)>.75:g-h>.8))return false
+   if(contact(u,v,.3)||depth(u,v)>(y===undefined?.02:DEEP)||h!==undefined&&(y===undefined?abs(g-h)>.75:g-h>.8))return false
    if(y===undefined)h=g
   }
   return true
@@ -48,12 +50,12 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   if(f?.kind==='over'){
    // The rider flies on alone: a curve through the air, then flat on the ground.
    const t=min(f.t,.62),r=smooth(f.t/.5)*1.5,go=f.v*(t*.62+.1*(1-exp(-max(0,f.t-.62)*4))),x=c.x+sin(c.a)*go,z=c.z+cos(c.a)*go
-   const ground=terrain(x,z),y=max(ground+.2*smooth(f.t/.5),f.h+1.5*t+f.v*.05*t-gravity*t*t*.95)
+   const pool=water(x,z),ground=max(terrain(x,z),pool?pool[0]-.28:-1e9),y=max(ground+.2*smooth(f.t/.5),f.h+1.5*t+f.v*.05*t-gravity*t*t*.95)
    c.thrown={...frame(c.a,-r,0),at:[x,f.t>.62?ground+.2:y,z],t:f.t}
   }
  }
  const fresh=()=>({speed:0,steer:0,bars:0,lean:0,tilt:0,sway:0,rate:0,dive:0,diving:0,rush:0,back:0,last:0,slope:0,spin:0,crank:0,travel:0,effort:0,breath:1,
-  chain:true,strain:0,limit:1.4+random()*2.2,fixing:0,hands:true,grab:0,scrub:0,front:0,mode:'stand',grace:0,fall:null,dab:null,saves:0,foot:-1,twist:0,
+  chain:true,strain:0,limit:1.4+random()*2.2,fixing:0,hands:true,grab:0,scrub:0,front:0,mode:'stand',grace:0,fall:null,depth:0,wade:0,drops:[],dry:null,dab:null,saves:0,foot:-1,twist:0,
   vy:0,air:0,shake:0,shaking:0,jolt:0,hole:'',pedalling:false,hard:false,braking:false,skid:false,blocked:false,held:0,bump:0,news:[]})
  function find(x,z,a,only){
   for(let i=0;i<=24;i++){
@@ -62,7 +64,7 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
     const t=a+tau*j/n,u=x+.25*i*sin(t),v=z+.25*i*cos(t)
     if(!fits(u,v,a))continue
     if(only)return true
-    Object.assign(car,{x:u,z:v,a},fresh());car.h=car.last=level(u,v,a);car.slope=Math.atan(slope(u,v,a))
+    Object.assign(car,{x:u,z:v,a},fresh());car.dry=car.shore=[u,v,a];car.h=car.last=level(u,v,a);car.slope=Math.atan(slope(u,v,a))
     home=[u,v,a];pose();return true
    }
   }
@@ -83,12 +85,15 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
  function topple(kind,side=sign(car.lean+car.tilt)||1){
   const c=car
   if(c.fall)return
-  c.fall={kind:kind==='over'||kind==='hit'?'over':'side',why:kind,side,t:0,v:max(abs(c.speed),kind==='over'?c.rush:0),h:c.h,from:c.lean+c.tilt,dive:c.dive}
+  c.fall={kind:kind==='over'||kind==='hit'||kind==='water'?'over':'side',why:kind,side,t:0,v:max(abs(c.speed),kind==='over'?c.rush:0),h:c.h,from:c.lean+c.tilt,dive:c.dive}
   c.hands=true;c.effort=0;c.mode='fall';c.dab=null;c.foot=side;say('fall')
   // A hard knock may take the chain off as well.
   if(c.chain&&c.fall.v>4&&random()<.2)c.chain=false
  }
- function rise(){Object.assign(car,{fall:null,dab:null,twist:0,speed:0,lean:0,tilt:0,rate:0,dive:0,diving:0,vy:0,air:0,front:0,steer:0,scrub:0,mode:'stand',grace:0,h:level(car.x,car.z,car.a)});car.last=car.h}
+ function rise(){
+  // Out of deep water: back to the bank, turned away from the water.
+  if(car.fall?.why==='water'){const chain=car.chain,at=car.dry;if(place(at[0],at[1],at[2]+PI)||place(...at))car.chain=chain;return}
+  Object.assign(car,{fall:null,dab:null,twist:0,speed:0,lean:0,tilt:0,rate:0,dive:0,diving:0,vy:0,air:0,front:0,steer:0,scrub:0,mode:'stand',grace:0,h:level(car.x,car.z,car.a)});car.last=car.h}
  // One push on the pedal button.
  function tap(){
   const c=car
@@ -121,6 +126,9 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   const grade=clamp(slope(c.x,c.z,c.a),-.8,.8),down=grade/hypot(1,grade)*gravity,flying=c.air>.05
   if((input.hand||input.left||input.right)&&!c.hands&&(input.hand||v<2.6))c.hands=true
   const turn=+!!input.right- +!!input.left
+  const deep=c.depth=depth(c.x,c.z)
+  // The place to come back to is a little way before the water.
+  if(!deep&&c.mode==='ride'&&hypot(c.x-c.shore[0],c.z-c.shore[1])>2){c.dry=c.shore;c.shore=[c.x,c.z,c.a]}
   // Held longer, the bars and the lean go further, past what the tyres can hold.
   c.steer+=clamp(turn-c.steer,-(turn*c.steer<0||!turn?4.5:abs(c.steer)<.4?2.6:.45)*h,(turn*c.steer<0||!turn?4.5:abs(c.steer)<.4?2.6:.45)*h)
   if(c.held>0){
@@ -134,8 +142,8 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   c.breath=clamp(c.breath+h*(burst>.2?-.085*burst:.05),0,1)
   const strong=burst*(.35+.65*c.breath)
   // Legs give power, and no more than the weight of the body on one pedal when slow. One gear: at 34 km/h they spin in vain.
-  const force=legs?min(150+210*strong,(150*min(1,e/.4)+350*strong)/max(.5,v))*clamp((9.6-v)/2.2,0,1)/mass:0
-  const drag=.06+.8*loose+.0036*v*v
+  const force=legs?min(150+210*strong,(150*min(1,e/.4)+350*strong)/max(.5,v))*clamp((9.6-v)/2.2,0,1)*clamp((.7-deep)/.3,0,1)/mass:0
+  const drag=.06+.8*loose+.0036*v*v+deep*(.9+.5*v*v)
   c.pedalling=legs&&c.mode!=='walk';c.hard=c.pedalling&&burst>.3
   if(c.mode==='stand'){
    c.dab=null;c.tilt+=(.1*c.foot-c.tilt)*(1-exp(-6*h));c.lean*=exp(-8*h);c.sway*=exp(-8*h);c.rate=0;c.hands=true
@@ -224,7 +232,11 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   speed=clamp(speed,-.7,19)
   const d=speed*h,a=c.a+yaw*h,x=c.x+d*sin(a),z=c.z+d*cos(a)
   if(d&&!fits(x,z,a,c.h)){
-   c.bump=max(c.bump,abs(v));c.blocked=true;c.held=.35
+   const lake=[.75,0,-.75].some(k=>depth(x+k*sin(a),z+k*cos(a))>DEEP)
+   if(lake&&v>2.1)return topple('water')
+   c.lake=lake
+   if(!lake)c.bump=max(c.bump,abs(v))
+   c.blocked=true;c.held=.35
    if(v>4.2)return topple('hit')
    c.speed=0;c.mode='stand';return
   }
@@ -260,8 +272,9 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   const c=car,f=c.fall;f.t+=h
   c.speed=sign(c.speed)*max(0,abs(c.speed)-(f.kind==='over'?11:6.5)*h)
   const x=c.x+c.speed*h*sin(c.a),z=c.z+c.speed*h*cos(c.a)
-  if(fits(x,z,c.a,c.h)){c.x=x;c.z=z;c.spin+=c.speed*h/radius}else c.speed=0
-  c.h=max(level(c.x,c.z,c.a),c.h-4*h)
+  c.depth=depth(c.x,c.z)
+  if(f.why==='water'?!contact(x,z,.3):fits(x,z,c.a,c.h)){c.x=x;c.z=z;c.spin+=c.speed*h/radius}else c.speed=0
+  c.h=max(level(c.x,c.z,c.a),c.h-(c.depth>.3?1.4:4)*h)
   c.tilt=0;c.sway*=exp(-9*h);c.pedalling=c.hard=c.near=c.wobble=false
   if(f.kind==='side'){
    // The bicycle drops, bounces once and swings round its front wheel.
@@ -274,13 +287,44 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
    c.lean=f.from+(f.side*1.36-f.from)*smooth((f.t-.3)/.45)
   }
   if(!f.down&&f.t>.46){f.down=true;c.shaking-=1.6;say('down')}
+  // The rider goes in a moment after the bicycle.
+  if(f.kind==='over'&&!f.in&&f.t>.6){f.in=true;pose();const [x,,z]=c.thrown.at,pool=water(x,z);if(pool&&pool[1]>.04){burst(x,pool[0],z,min(1,.35+f.v*.08),c.a,f.v*.3);say('plunge')}}
+  if(f.kind==='side'&&!f.in&&f.t>.42){f.in=true;const x=c.x+f.side*.6*cos(c.a),z=c.z-f.side*.6*sin(c.a),pool=water(x,z);if(pool&&pool[1]>.04){burst(x,pool[0],z,min(.8,.3+f.v*.08),c.a,f.v*.3);say('plunge')}}
   if(f.t>5)rise()
+ }
+ // Water thrown about: drops {x,y,z,u,v,w,t,r,level} fly and fall back, rings spread where something went in.
+ const drop=(x,y,z,u,v,w,r,level)=>{if(car.drops.length<320)car.drops.push({x,y,z,u,v,w,t:0,r,level})}
+ function burst(x,y,z,power,a,on){
+  for(let i=0;i<30+110*power;i++){const b=random()*tau,q=(.5+2.6*random())*(.4+power);drop(x,y,z,q*sin(b)+on*sin(a),(1.5+4*random())*(.45+.75*power),q*cos(b)+on*cos(a),.014+.036*random(),y)}
+  for(const t of [0,-.18])car.drops.push({ring:true,x,y,z,t,power})
+ }
+ // Each wheel in the water throws a fan to both sides, the rear one a tail behind.
+ let owed=0
+ function splash(dt){
+  const c=car,v=abs(c.speed),s=sin(c.a),b=cos(c.a)
+  for(const o of c.drops){o.t+=dt;if(!o.ring){o.v-=gravity*dt;o.x+=o.u*dt;o.y+=o.v*dt;o.z+=o.w*dt}}
+  c.drops=c.drops.filter(o=>o.ring?o.t<1.5:o.y>o.level-.03&&o.t<2)
+  let wet=0
+  if(c.fall&&c.fall.t>.3){c.wade=0;return}
+  for(const k of [base/2,-base/2]){
+   const x=c.x+k*s,z=c.z+k*b,pool=water(x,z);if(!pool||pool[1]<.012||c.air>.05)continue
+   wet=max(wet,min(1,pool[1]/.16))
+   if(k>0&&!c.wade&&v>1.2){burst(x,pool[0],z,min(.75,v*.075),c.a,v*.35);say('splash')}
+   owed+=dt*v*v*4.2*min(1,pool[1]/.1)*(k>0?1:.8)
+   for(;owed>1;owed--){
+    const side=random()<.5?-1:1,out=side*(.25+.24*v*random()),back=k>0?.45*v*random():-.12*v*random(),lift=(.5+.34*v*random())*(k>0?.8:1.15)
+    drop(x+side*.04*b,pool[0]+.01,z-side*.04*s,out*b+back*s,lift,-out*s+back*b,.012+.026*random(),pool[0])
+   }
+   if(random()<dt*v*1.6)c.drops.push({ring:true,x,y:pool[0],z,t:.1,power:.1})
+  }
+  c.wade=wet
  }
  let left=0
  function advance(dt,input){
   car.bump=0;car.jolt=0;car.news.length=0
   left=min(left+max(0,dt),.2)
   while(left>1/120-1e-9){step(1/120,input);left-=1/120}
+  splash(clamp(dt,0,.1))
   pose()
  }
  return {car,place,canPlace:(x,z,a)=>find(x,z,a,true),spawn,advance,contact,tap,letGo,cg:.75}
@@ -391,14 +435,29 @@ export function eye(c){
  return [c.x+r*cos(c.a)+f*c.F[0],c.y+u*cos(l)+f*c.F[1]+c.shake*1.2,c.z-r*sin(c.a)+f*c.F[2]]
 }
 // Everything heard is made here: the bell of two bowls, wind, chain, brakes, holes, a fall.
-let audio,tick=0,turnOf=0,noise,wind,hiss,squeal,breathing=0
+// The drops as short streaks and the rings as thin bands, as loose triangles: place from the bicycle, normal, colour.
+function waterMesh(c){
+ const out=[],face=(p,q,o,k)=>{for(const a of [p,q,o])out.push(a[0]-c.x,a[1]-c.y,a[2]-c.z,0,1,0,.66*k,.8*k,.88*k)}
+ for(const o of c.drops){
+  if(o.ring){
+   if(o.t<=0)continue
+   const r=.1+(.55+1.1*o.power)*o.t,w=.07*(1-o.t/1.5),at=(i,q)=>[o.x+q*cos(i*PI/12),o.y+.02,o.z+q*sin(i*PI/12)]
+   for(let i=0;i<24;i++){face(at(i,r),at(i+1,r),at(i,r+w),.9);face(at(i+1,r),at(i+1,r+w),at(i,r+w),.9)}
+   continue
+  }
+  const q=.03,r=o.r*(1-.3*o.t),b=o.x*31+o.z*17,u=cos(b)*r,w=sin(b)*r,tip=[o.x+q*o.u,o.y+q*o.v+r,o.z+q*o.w]
+  face([o.x-w,o.y,o.z+u],[o.x+w,o.y,o.z-u],tip,1.05);face([o.x-u,o.y,o.z-w],[o.x+u,o.y,o.z+w],tip,.92)
+ }
+ return new Float32Array(out)
+}
+let audio,tick=0,turnOf=0,noise,wind,hiss,squeal,wash,breathing=0
 export function enableSound(){
  try{
   if(!audio){
    audio=new AudioContext();noise=audio.createBuffer(1,audio.sampleRate*2,audio.sampleRate)
    const d=noise.getChannelData(0);let low=0;for(let i=0;i<d.length;i++){low+=(Math.random()*2-1-low)*.35;d[i]=low*1.6}
    const loop=(type,f,q)=>{const n=audio.createBufferSource(),b=audio.createBiquadFilter(),g=audio.createGain();n.buffer=noise;n.loop=true;b.type=type;b.frequency.value=f;b.Q.value=q;g.gain.value=0;n.connect(b).connect(g).connect(audio.destination);n.start(0,Math.random());return {b,g:g.gain}}
-   wind=loop('bandpass',420,.6);hiss=loop('lowpass',240,.4)
+   wind=loop('bandpass',420,.6);hiss=loop('lowpass',240,.4);wash=loop('bandpass',1500,.5)
    const o=audio.createOscillator(),g=audio.createGain();o.type='sawtooth';o.frequency.value=1180;g.gain.value=0;const b=audio.createBiquadFilter();b.type='bandpass';b.frequency.value=2360;b.Q.value=9
    o.connect(b).connect(g).connect(audio.destination);o.start();squeal={o,g:g.gain}
   }
@@ -421,18 +480,18 @@ export function bell(){
  const t=audio.currentTime+.01
  for(let i=0;i<9;i++)bowls(t+i*.055+(i>4?.16:0),1.5)
 }
-export function silence(){if(audio)for(const p of [wind.g,hiss.g,squeal.g]){p.cancelScheduledValues(0);p.setTargetAtTime(0,audio.currentTime,.06)}}
+export function silence(){if(audio)for(const p of [wind.g,hiss.g,squeal.g,wash.g]){p.cancelScheduledValues(0);p.setTargetAtTime(0,audio.currentTime,.06)}}
 const feel=ms=>{try{navigator.vibrate?.(ms)}catch{}}
 export function sound(c,dt){
  if(!dt)return
- for(const w of c.news)if(w==='down')feel([90,40,60]);else if(w==='chain')feel(40);else if(w==='link')feel(15);else if(w==='dab')feel(30)
+ for(const w of c.news)if(w==='down')feel([90,40,60]);else if(w==='chain')feel(40);else if(w==='link')feel(15);else if(w==='dab')feel(30);else if(w==='splash')feel(25)
  if(c.jolt>.45)feel(Math.round(12+22*c.jolt))
  if(audio?.state!=='running')return
  const t=audio.currentTime,v=abs(c.speed)
  // Each level falls away by itself, so that nothing howls on when the frames stop.
  const hold=(p,to)=>{p.cancelScheduledValues(t);p.setTargetAtTime(to,t,.09);p.setTargetAtTime(0,t+.35,.12)}
  hold(wind.g,Math.min(.85,(v/13)**2*.62)*(1+.25*sin(t*2.1)+.15*sin(t*5.3)));wind.b.frequency.setTargetAtTime(300+48*v,t,.2)
- hold(hiss.g,c.air>.05||c.fall?0:Math.min(.4,v*.032));hold(squeal.g,c.front>.25&&v>1.2?.035*c.front:0);squeal.o.frequency.setTargetAtTime(1080+26*v,t,.05)
+ hold(hiss.g,c.air>.05||c.fall?0:Math.min(.4,v*.032));hold(wash.g,c.fall?0:Math.min(1.1,c.wade*v*.17)*(1+.3*sin(t*17)*sin(t*6.1)));hold(squeal.g,c.front>.25&&v>1.2?.035*c.front:0);squeal.o.frequency.setTargetAtTime(1080+26*v,t,.05)
  for(const w of c.news){
   if(w==='down'){puff(t,150,.8,1.3,.3);puff(t+.05,2600,1.5,.35,.22);bowls(t+.03,.7);bowls(t+.21,.35)}
   if(w==='chain')for(let i=0;i<7;i++)puff(t+i*.045+Math.random()*.02,2600+900*Math.random(),6,.7,.05)
@@ -512,7 +571,7 @@ export async function renderer(engine,BAB,restore){
  }`},['point','normal','paint'],names,[],'',null,restore)
  for(const f of [fx,body])await new Promise((ok,fail)=>{f.onErrorObservable.add(()=>fail(Error(f.getCompilationError())));f.executeWhenCompiled(ok)})
  const vb=engine.createVertexBuffer(data),ib=engine.createIndexBuffer(new Uint16Array(bytes.slice(8+count*14)))
- let skin,room=0
+ let skin,room=0,pool,space=0
  restore()
  return {draw(c,eyes,origin,F,R,B,lx,ly,day,sun){
   const common=(f,own=c,at=origin)=>{
@@ -529,6 +588,15 @@ export async function renderer(engine,BAB,restore){
    engine.updateDynamicVertexBuffer(skin,mesh)
    const t=c.thrown;common(body,t||c,t?[origin[0]+t.at[0]-c.x,origin[1]+t.at[1]-c.y,origin[2]+t.at[2]-c.z]:origin);engine.bindBuffersDirectly(skin,null,[3,3,3],36,body)
    engine.drawArraysType(BAB.Constants.MATERIAL_TriangleFillMode,0,mesh.length/9)
+  }
+  if(c.drops.length){
+   const v=waterMesh(c)
+   if(v.length){
+    if(v.length>space){space=v.length*2;pool=engine.createDynamicVertexBuffer(new Float32Array(space))}
+    engine.updateDynamicVertexBuffer(pool,v)
+    common(body,{R:[1,0,0],U:[0,1,0],F:[0,0,1]});engine.bindBuffersDirectly(pool,null,[3,3,3],36,body)
+    engine.drawArraysType(BAB.Constants.MATERIAL_TriangleFillMode,0,v.length/9)
+   }
   }
   restore()
  }}
