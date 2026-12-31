@@ -11,13 +11,18 @@ test('held pedals cruise, hard work goes faster and takes the breath',()=>{
  const calm=make(),hard=make();run(calm,20,gas);run(hard,12,gas,5)
  assert(calm.car.speed*3.6>18&&calm.car.speed*3.6<26);assert(hard.car.speed>calm.car.speed+1);assert(hard.car.breath<.6&&calm.car.breath>.95)
 })
-test('too slow is a fall, braked in time is a foot on the ground',()=>{
- const b=make();run(b,8,gas);run(b,60,c=>c.fall?gas:{});assert.equal(b.car.fall?.why||'slow','slow')
- const c=make();run(c,8,gas);assert(run(c,40).includes('fall'))
+// Rides up to speed and lets it run out.
+const runOut=seed=>{const b=make(0,{seed:seed*7919});run(b,8,gas);const news=[];for(let i=0;i<60&&!b.car.fall&&b.car.mode!=='stand';i++)news.push(...run(b,1));return [b,news]}
+test('too slow: a foot goes out, sometimes it holds and sometimes it does not; braked in time there is no trouble',()=>{
+ let fell=0,held=0
+ for(let seed=1;seed<41;seed++){const [b,news]=runOut(seed);assert(news.includes('dab'));b.car.fall||news.includes('fall')?fell++:held++}
+ assert(fell>8&&held>8,fell+' '+held)
  const d=make();run(d,8,gas);assert(!run(d,2.2,{stop:true}).includes('fall'));assert.equal(d.car.mode,'stand');assert.equal(run(d,5).length,0)
 })
 test('after a fall a push on the pedals gets up again, and it rides on',()=>{
- const b=make();run(b,8,gas);while(!b.car.fall)run(b,.1);b.tap();assert(b.car.fall);run(b,1.3);b.tap();assert(!b.car.fall);run(b,6,gas);assert(b.car.speed>3)
+ let b=null;for(let seed=1;seed<40&&!b?.car.fall;seed++){b=make(0,{seed:seed*7919});run(b,8,gas);for(let i=0;i<600&&!b.car.fall&&b.car.mode!=='stand';i++)run(b,.1)}
+ assert(b.car.fall);assert.equal(b.car.fall.kind,'side');assert(b.car.thrown)
+ b.tap();assert(b.car.fall);run(b,1.3);b.tap();assert(!b.car.fall);assert.equal(b.car.twist,0);run(b,6,gas);assert(b.car.speed>3)
 })
 test('the front brake at speed throws over the bars, in short squeezes and from the hub it does not',()=>{
  const b=make();run(b,20,gas);const news=run(b,1.6,{hand:true});assert(news.includes('fall'));assert.equal(b.car.fall.why,'over');assert(b.car.thrown)
@@ -44,7 +49,7 @@ test('too steep to ride is walked, and over the top it is ridden again',()=>{
 })
 test('downhill it flies by itself; without hands only at speed',()=>{
  const b=make(-.1);run(b,3,gas);const crank=b.car.crank;run(b,15);assert(b.car.speed*3.6>38);assert.equal(b.car.crank,crank)
- const c=make();run(c,15,gas);c.letGo();assert(!c.car.hands);assert(!run(c,8,gas).includes('fall'));assert(run(c,40).includes('fall'))
+ const c=make();run(c,15,gas);c.letGo();assert(!c.car.hands);assert(!run(c,8,gas).includes('fall'));assert(run(c,40).some(w=>w==='fall'||w==='dab'))
 })
 test('holes of an earth road shake, asphalt does not',()=>{
  const jolts=more=>{const b=make(-.05,more);b.place(1.1,0,0);let n=0,k=0;run(b,3,gas);for(let i=0;i<900;i++){b.advance(1/60,{});if(b.car.jolt>.4)n++;k=Math.max(k,abs(b.car.shake))}return [n,k]}
