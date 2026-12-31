@@ -2515,7 +2515,7 @@ function groundStep(clearance){
  if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
  if(drains&&clearance<65&&abs(X-hx)<1490&&abs(Z-hz-280)<1490)step=clearance<23&&(quality>=.8||walk)?1:2
  // On the empty slope the land is drawn as fine as the water is counted, or a ditch looks like a row of pits.
- if(sand&&step>1&&clearance<100)return 1
+ if(sand&&step>1&&clearance<450)return clearance<230?1:2
  // A pit of a few metres needs a finer net than the open land.
  if(step>2&&drains&&clearance<170&&soils.some(s=>abs(s.corner[0]+s.size[0]/2-X+hx)<s.size[0]/2+260&&abs(s.corner[1]+s.size[1]/2-Z+hz)<s.size[1]/2+260)||step>2&&clearance<170&&plots.some(({box:b})=>X-hx>b[0]-260&&X-hx<b[2]+260&&Z-hz>b[1]-260&&Z-hz<b[3]+260))step=2
  return step
@@ -12610,7 +12610,8 @@ function loop(now){
  if(!t){t=tile(x,z,d,relief);tiles.set(k,t)}
  t.used=generation
  fx.setFloat3(U.offset,x-X,-Y,z-Z)
- if(t.v){const q=tileWithHoles(t,mask);if(q.n){bind(q.b);triangles(0,q.n)}return}
+ // From the sky the land stays whole until the walls of the tunnels are made.
+ if(t.v&&(!browse||caves?.ready)){const q=tileWithHoles(t,mask);if(q.n){bind(q.b);triangles(0,q.n)}return}
  bind(t.b,indices[mask])
  engine.drawElementsType(BAB.Constants.MATERIAL_TriangleFillMode,0,indexCount)
 
@@ -14015,7 +14016,7 @@ const boresId=new WeakMap();let boresCount=0
 const boresMark=b=>{if(!boresId.has(b))boresId.set(b,++boresCount);return boresId.get(b)}
 const cavesNow=()=>treeEdits.size||treeMode?.draft?ownTrees(displayYear).filter(o=>o.species==='tunnel'&&VillageTunnel.valid(o.bores)):[]
 let cavesAsked='',cutTiles=[]
-const MOUTH=4,NEAR_CAVES=190
+const MOUTH=4,NEAR_CAVES=1500
 function syncCaves(keep=false){
  const asked=[displayYear,treeRevision,soilRevision].join()
  if(asked===cavesAsked&&!keep)return
@@ -14127,12 +14128,14 @@ const caveLight=(x,y,z)=>{
  caves.light||=VillageTunnel.daylight(caves.field,landAt)
  return caves.light(x,y,z)
 }
-const nearCaves=()=>lining()||delving()?900:NEAR_CAVES
+// As far as the land is cut open: with no walls behind it an opening would show the sky.
 function relightCaves(){for(const k of caves.blocks.keys())caves.need.add(k);prev=''}
 function buildCaves(){
- if(!caves?.need.size)return
+ if(!caves)return
+ if(!caves.need.size){if(!caves.ready){caves.ready=true;prev=''}return}
  const T=VillageTunnel,start=performance.now(),x=X-hx,z=Z-hz,far=k=>{const [i,j,l]=k.split('/').map(n=>(+n+.5)*T.size);return hypot(i-x,j-Y,l-z)}
- const list=[...caves.need].map(k=>[far(k),k]).filter(q=>q[0]<nearCaves()).sort((a,b)=>a[0]-b[0])
+ const list=[...caves.need].map(k=>[far(k),k]).filter(q=>q[0]<NEAR_CAVES).sort((a,b)=>a[0]-b[0])
+ if(!list.length&&!caves.ready){caves.ready=true;prev=''}
  // Close to the eye nothing may be missing, the rest comes with the next frames.
  for(const [d,k] of list){
   // Under the ground the light of day would shine through walls that are not there yet.
@@ -14165,7 +14168,7 @@ function drawCaves(){
  buildCaves()
  if(!caves)return
  fx.setFloat('pastPass',0);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
- for(const q of caves.blocks.values())if(q.n&&hypot(q.x-X+hx,q.z-Z+hz)<nearCaves()){bind(q.b);triangles(0,q.n)}
+ for(const q of caves.blocks.values())if(q.n&&hypot(q.x-X+hx,q.z-Z+hz)<NEAR_CAVES){bind(q.b);triangles(0,q.n)}
  fx.setFloat('pastPass',epoch?1:0)
 }
 function cavePaths(c,x,z,w){
