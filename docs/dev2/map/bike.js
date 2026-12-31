@@ -40,9 +40,11 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
  function pose(){
   const c=car,p=c.slope-c.dive,f=c.fall
   c.y=c.h+max(0,c.shake)*.5+base/2*max(0,sin(c.dive))+(f?.1*smooth(f.t/.4):0)
-  Object.assign(c,frame(c.a,p,c.lean+c.tilt+c.sway))
+  Object.assign(c,frame(c.a+c.twist,p,c.lean+c.tilt+c.sway))
   c.vx=sin(c.a)*c.speed;c.vz=cos(c.a)*c.speed
   c.thrown=null
+  // Falling aside the rider and the bicycle part: he comes down by foot, hand and seat.
+  if(f?.kind==='side')c.thrown={...frame(c.a,Math.atan(slope(c.x,c.z,c.a)),0),at:[c.x,level(c.x,c.z,c.a),c.z],t:f.t}
   if(f?.kind==='over'){
    // The rider flies on alone: a curve through the air, then flat on the ground.
    const t=min(f.t,.62),r=smooth(f.t/.5)*1.5,go=f.v*(t*.62+.1*(1-exp(-max(0,f.t-.62)*4))),x=c.x+sin(c.a)*go,z=c.z+cos(c.a)*go
@@ -51,7 +53,7 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   }
  }
  const fresh=()=>({speed:0,steer:0,bars:0,lean:0,tilt:0,sway:0,rate:0,dive:0,diving:0,rush:0,back:0,last:0,slope:0,spin:0,crank:0,travel:0,effort:0,breath:1,
-  chain:true,strain:0,limit:1.4+random()*2.2,fixing:0,hands:true,grab:0,scrub:0,front:0,mode:'stand',grace:0,fall:null,
+  chain:true,strain:0,limit:1.4+random()*2.2,fixing:0,hands:true,grab:0,scrub:0,front:0,mode:'stand',grace:0,fall:null,dab:null,saves:0,foot:-1,twist:0,
   vy:0,air:0,shake:0,shaking:0,jolt:0,hole:'',pedalling:false,hard:false,braking:false,skid:false,blocked:false,held:0,bump:0,news:[]})
  function find(x,z,a,only){
   for(let i=0;i<=24;i++){
@@ -82,11 +84,11 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   const c=car
   if(c.fall)return
   c.fall={kind:kind==='over'||kind==='hit'?'over':'side',why:kind,side,t:0,v:max(abs(c.speed),kind==='over'?c.rush:0),h:c.h,from:c.lean+c.tilt,dive:c.dive}
-  c.hands=true;c.effort=0;c.mode='fall';say('fall')
+  c.hands=true;c.effort=0;c.mode='fall';c.dab=null;c.foot=side;say('fall')
   // A hard knock may take the chain off as well.
   if(c.chain&&c.fall.v>4&&random()<.2)c.chain=false
  }
- function rise(){Object.assign(car,{fall:null,speed:0,lean:0,tilt:0,rate:0,dive:0,diving:0,vy:0,air:0,front:0,steer:0,scrub:0,mode:'stand',grace:0,h:level(car.x,car.z,car.a)});car.last=car.h}
+ function rise(){Object.assign(car,{fall:null,dab:null,twist:0,speed:0,lean:0,tilt:0,rate:0,dive:0,diving:0,vy:0,air:0,front:0,steer:0,scrub:0,mode:'stand',grace:0,h:level(car.x,car.z,car.a)});car.last=car.h}
  // One push on the pedal button.
  function tap(){
   const c=car
@@ -98,6 +100,11 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   const c=car
   if(c.fall||c.mode!=='ride')return c.hands=true
   c.hands=!c.hands;return c.hands
+ }
+ // A foot goes out to the ground. It holds or it does not: the faster and the oftener, the worse the odds.
+ function stepOut(side,odds){
+  const c=car;c.dab={side,t:0,good:random()<odds-.18*c.saves};c.foot=side;c.saves=min(3,c.saves+1);c.hands=true;c.effort*=.3;say('dab')
+  return c.dab.good
  }
  function knock(k){
   const c=car
@@ -131,7 +138,7 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   const drag=.06+.8*loose+.0036*v*v
   c.pedalling=legs&&c.mode!=='walk';c.hard=c.pedalling&&burst>.3
   if(c.mode==='stand'){
-   c.tilt+=(-.1-c.tilt)*(1-exp(-6*h));c.lean*=exp(-8*h);c.sway*=exp(-8*h);c.rate=0;c.hands=true
+   c.dab=null;c.tilt+=(.1*c.foot-c.tilt)*(1-exp(-6*h));c.lean*=exp(-8*h);c.sway*=exp(-8*h);c.rate=0;c.hands=true
    // The brake that has just stopped it does not at once push it backwards.
    c.back=input.stop&&!input.gas?c.back+h:0
    if(c.back>1.1)c.mode='walk'
@@ -183,13 +190,26 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
     const most=min(tan(.5)/base*max(v,0),tan(.86)*gravity/max(1,v)),side=command*most*v/gravity
     yaw=command*most
     const mu=(.86*hold)*(c.skid?.75:1)*(1-.35*min(1,c.front))
-    c.scrub=abs(side)>mu?c.scrub+h:max(0,c.scrub-3*h)
-    if(c.scrub>.28)return topple('slide',sign(side))
+    c.scrub=abs(side)>mu?c.scrub+h:c.scrub<0?min(0,c.scrub+h):max(0,c.scrub-3*h)
+    if(c.scrub>.28){
+     if(v>6||!stepOut(sign(side),.62-.05*v))return topple('slide',sign(side))
+     // The boot scrapes along and holds the wheel up, at the price of half the turn.
+     c.scrub=-.35;c.steer*=.25;speed*=.72;c.shaking-=.5
+    }
     c.near=abs(side)>mu*.82
     c.lean+=(Math.atan(side)-c.lean)*(1-exp(-h*7))
    }
    const weak=1-v/cruise
-   if(weak>0&&c.grace<=0){
+   c.saves=max(0,c.saves-h*.12)
+   if(c.dab){
+    const b=c.dab;b.t+=h
+    if(b.good){
+     // Leaning on the leg, then pushed off it.
+     c.rate+=(-60*(c.tilt-b.side*(b.t<.22?.2:-.03))-11*c.rate)*h;speed*=exp(-(b.t<.3?1.5:0)*h)
+     if(b.t>.5){c.dab=null;c.grace=1.1;if(speed<.75&&!legs){speed=0;c.mode='stand'}}
+    }else c.rate+=b.side*(b.t<.16?-2:7)*h // the leg gives way
+   }else if(weak>0&&c.grace<=0&&abs(c.tilt)>.24&&c.tilt*c.rate>0)stepOut(sign(c.tilt),c.hands?.68:.35)
+   else if(weak>0&&c.grace<=0){
     if(abs(c.tilt)<.02&&abs(c.rate)<.05)c.rate=(random()<.5?-1:1)*.09
     c.rate+=(3.6*weak*c.tilt+.35*weak*sign(c.tilt)-3.4*turn)*h
    }else c.rate+=(-(c.hands?26:9)*c.tilt-(c.hands?7:2.6)*c.rate)*h+(random()-.5)*(.02+stones*v*(c.hands?.012:.05))
@@ -243,7 +263,11 @@ export function createBike({terrain,contact,wet=()=>false,roads=[],soft=()=>0,gr
   if(fits(x,z,c.a,c.h)){c.x=x;c.z=z;c.spin+=c.speed*h/radius}else c.speed=0
   c.h=max(level(c.x,c.z,c.a),c.h-4*h)
   c.tilt=0;c.sway*=exp(-9*h);c.pedalling=c.hard=c.near=c.wobble=false
-  if(f.kind==='side')c.lean=f.from+(f.side*1.36-f.from)*min(1,(f.t/.48)**2)
+  if(f.kind==='side'){
+   // The bicycle drops, bounces once and swings round its front wheel.
+   const t=max(0,f.t-.12)/.42;c.lean=f.from+(f.side*1.38-f.from)*(t<1?t*t:1-.09*abs(sin((t-1)*5))*exp(-(t-1)*2.6))
+   c.twist=f.side*min(.75,.12+.07*f.v)*smooth(f.t/.8);c.bars+=(f.side*.62-c.bars)*(1-exp(-7*h))
+  }
   else{
    // It stands up on the front wheel, falls back and lies down on its side.
    c.dive=f.t<.3?f.dive+(1.15-f.dive)*sin(f.t/.3*PI/2):1.15*(1-smooth((f.t-.3)/.4))
@@ -277,23 +301,52 @@ export function limbs(c){
  }
 }
 const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
+// How the rider comes down beside the bicycle: a leg out, it folds, a hand to the ground, the seat, and there he sits.
+function tumble(c){
+ const f=c.fall,s=f.side,t=f.t,hard=clamp((f.v-2.5)/5,0,1),{pedal,grip}=limbs(c),from=clamp(f.from,-.8,.8)
+ const tip=([x,y,z])=>[x*cos(from)+y*sin(from),y*cos(from)-x*sin(from),z] // a point of the bicycle where the fall began
+ const start=tip([0,...saddle]),go=smooth(t/.62),land=min(1,t/.56),away=.72+.5*hard
+ const hip=[start[0]+(s*away-start[0])*go,start[1]+(.2-start[1])*land*land+(t>.56?.07*max(0,sin((t-.56)*9))*exp(-(t-.56)*5):0),start[2]+(-.2+.55*hard-start[2])*go]
+ // The body tips after the hip, rolls the further the faster it was, and sits up again.
+ const up=smooth((t-.75-.45*hard)/.75),roll=s*(abs(from)*.7+(.62+.75*hard-abs(from)*.7)*smooth(t/.5))*(1-up)+s*.1*up
+ const cr=cos(roll),sr=sin(roll)
+ const own=([x,y,z])=>{const X=x-hip[0],Y=y-hip[1];return [-(X*cr-Y*sr),X*sr+Y*cr+.455,z-hip[2]-.39]}
+ const sat=smooth((t-.2)/.6),seat=(k,far)=>[hip[0]+k*.17,.1+(k===s?0:.16*hard*(1-up)),hip[2]+far]
+ return {hip,render:(at,pose)=>RiderRig.render([],at,'fisherman',pose,false),
+  at:(x,y,z)=>{const Y=y-.455;return [hip[0]+x*cr+Y*sr,hip[1]+Y*cr-x*sr,hip[2]-z+.39]},
+  pose:{lean:-s*.16*sin(min(1,t/.8)*PI),bend:.3*(1-sat)-.24*up+.42*sat*(1-up),look:-s*.55*smooth(t/.25)*(1-up)+.25*sin(t*2.2)*up,
+   boot:k=>{
+    const q=-k,[x,y,z]=pedal(q),rest=tip([x,y+.115,z-.075])
+    // The near foot is already out on the ground; the far one is drawn over the frame.
+    const out=q===s?[start[0]+s*(.12+.3*smooth(t/.14)),.1,-.02]:mix(rest,[hip[0]-s*.12,.42,.32],smooth(t/.4))
+    return own(mix(q===s?mix(rest,out,smooth(t/.1)):out,seat(q,q===s?.52:.42),sat))
+   },
+   wrist:k=>{
+    const q=-k,[x,y,z]=grip(q),hold=tip([x,y+.01,z-.075])
+    if(q===s)return own(mix(hold,[hip[0]+s*(.44-.1*up),.05,hip[2]+.12-.3*up],smooth((t-.05)/.3)))
+    return own(mix(hold,[hip[0]-s*.13,.5,hip[2]+.36],smooth((t-.3)/.5)))
+   }}}
+}
 // How the rider holds the body: on the saddle, up on the pedals, without hands, a foot on the ground, on foot, in the air.
 function person(c){
  if(!globalThis.RiderRig||!globalThis.Riders)return null
- const {pedal,grip}=limbs(c),ease=(k,to)=>c[k]=(c[k]??to)+(to-(c[k]??to))*.16
- const f=c.fall,over=!!c.thrown,walk=c.mode==='walk',stand=ease('standing',c.hard?1:0),free=ease('free',c.hands?0:1),down=ease('foot',c.mode==='stand'?1:0),fast=clamp((c.speed-7)/6,0,1)*(1-free)
- const hip=walk?[-.42,.9,-.12]:over?[0,.98,-.1]:[0,saddle[0]+.1*stand-(f?.04:0),saddle[1]+.17*stand]
+ if(c.fall?.kind==='side'){const q=tumble(c);return q.render(q.at,q.pose)}
+ const {pedal,grip}=limbs(c),ease=(k,to,by=.16)=>c[k]=(c[k]??to)+(to-(c[k]??to))*by
+ const over=!!c.thrown,walk=c.mode==='walk',stand=ease('standing',c.hard?1:0),free=ease('free',c.hands?0:1),down=ease('reach',c.mode==='stand'||c.dab?1:0,c.dab?.45:.16),fast=clamp((c.speed-7)/6,0,1)*(1-free)
+ const hip=walk?[-.42,.9,-.12]:over?[0,.98,-.1]:[c.dab?c.dab.side*-.05*down:0,saddle[0]+.1*stand,saddle[1]+.17*stand]
  const up=hip[1]-.455,on=hip[2]+.39,own=([x,y,z])=>[-(x-hip[0]),y-up,z-on] // the figure has its left at +X
  const stride=c.travel*2.3,wave=over?sin(c.thrown.t*17)*.12*max(0,1-c.thrown.t):0
+ // A foot on the ground stays on the ground however the frame leans.
+ const l=c.lean+c.tilt+c.sway,wide=c.foot*(c.dab?.46:.27),ground=[wide*cos(l)-.1*sin(l),.1*cos(l)+wide*sin(l),c.dab?.12-.5*min(.5,c.dab.t)*min(1,c.speed/2):-.02]
  const pose={
-  lean:over?0:-(c.pedalling?.03+.09*stand:0)*sin(c.crank*tau),
-  bend:walk?.12:over?.02:.3+.2*stand+.3*fast-.3*free,look:-(c.steer||0)*.3,
+  lean:over?0:-(c.pedalling?.03+.09*stand:0)*sin(c.crank*tau)+(c.dab?c.dab.side*.3*down:0),
+  bend:walk?.12:over?.02:.3+.2*stand+.3*fast-.3*free,look:-(c.steer||0)*.3-(c.dab?c.dab.side*.4:0),
   boot:k=>{
    const s=-k
    if(over)return own([s*.17,.16+wave*s,-.16])
    if(walk)return own([hip[0]+s*.1,.11+.13*max(0,cos(stride+(s>0?PI:0))),hip[2]+.02+.3*sin(stride+(s>0?PI:0))])
    const [x,y,z]=pedal(s)
-   return own(s<0&&down>.01?mix([x,y+.115,z-.075],[-.27,.1,-.02],down):[x,y+.115,z-.075])
+   return own(s===c.foot&&down>.01?mix([x,y+.115,z-.075],ground,down):[x,y+.115,z-.075])
   },
   wrist:k=>{
    const s=-k
@@ -332,6 +385,7 @@ function dressed(mesh){
 // The eye of the rider, a little behind the bars so that they stay in sight.
 // It leans only half as much as the frame, otherwise the horizon tires. In a fall it goes down with the rider.
 export function eye(c){
+ if(c.fall?.kind==='side'){const {hip}=tumble(c),p=c.thrown;return [p.at[0]+hip[0]*p.R[0],p.at[1]+hip[1]+.68,p.at[2]+hip[0]*p.R[2]]}
  if(c.thrown){const p=c.thrown,k=1.5*Math.max(0,1-p.t/.6);return [p.at[0]+p.U[0]*.5,p.at[1]+.35+k*.6,p.at[2]+p.U[2]*.5]}
  const l=(c.lean+c.tilt)*.5*(c.fall?1.8:1),u=1.62,f=-.5+.35*(c.standing||0),r=u*sin(l)
  return [c.x+r*cos(c.a)+f*c.F[0],c.y+u*cos(l)+f*c.F[1]+c.shake*1.2,c.z-r*sin(c.a)+f*c.F[2]]
@@ -371,7 +425,7 @@ export function silence(){if(audio)for(const p of [wind.g,hiss.g,squeal.g]){p.ca
 const feel=ms=>{try{navigator.vibrate?.(ms)}catch{}}
 export function sound(c,dt){
  if(!dt)return
- for(const w of c.news)if(w==='down')feel([90,40,60]);else if(w==='chain')feel(40);else if(w==='link')feel(15)
+ for(const w of c.news)if(w==='down')feel([90,40,60]);else if(w==='chain')feel(40);else if(w==='link')feel(15);else if(w==='dab')feel(30)
  if(c.jolt>.45)feel(Math.round(12+22*c.jolt))
  if(audio?.state!=='running')return
  const t=audio.currentTime,v=abs(c.speed)
@@ -384,6 +438,7 @@ export function sound(c,dt){
   if(w==='chain')for(let i=0;i<7;i++)puff(t+i*.045+Math.random()*.02,2600+900*Math.random(),6,.7,.05)
   if(w==='link'){puff(t,3100,7,.8,.05);puff(t+.06,2300,7,.6,.05)}
   if(w==='chained'){puff(t,1500,4,.9,.09);bowls(t+.08,.3)}
+  if(w==='dab'){puff(t,700,1.2,.8,.2);puff(t+.02,190,1,.7,.1)}
   if(w==='land')puff(t,120,.8,.6,.16)
  }
  if(c.jolt>.3){puff(t,170,1,Math.min(1.2,c.jolt),.13);puff(t+.01,2900,3,.16*c.jolt,.07);if(c.jolt>.7)bowls(t+.02,.22)}
