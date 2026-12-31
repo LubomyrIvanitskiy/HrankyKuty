@@ -17,7 +17,7 @@ test('they stop at every house, sing there and go on',()=>{
   for(const p of w.all)assert(Number.isFinite(p.x+p.z+p.a))
   if(w.sing>0){sung.add(w.next);heard.add(words(w))}else assert.equal(words(w),'')
  }
- assert.equal(sung.size,3);assert([...heard].some(t=>/Нова радість/.test(t))&&[...heard].some(t=>/Христос народився/.test(t)))
+ assert.equal(sung.size,3);assert([...heard].some(t=>/пане господарю/.test(t))&&[...heard].some(t=>/Христос народився/.test(t)));assert(heard.size>18&&!heard.has(undefined))
 })
 test('at the door everybody has a place and looks at the door',()=>{
  const w=create(data,stops)

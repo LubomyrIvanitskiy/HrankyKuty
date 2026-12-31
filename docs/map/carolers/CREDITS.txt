@@ -31,3 +31,8 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 star     made for this map, tools/carolers/star.py
+
+Words of the carols: folk songs of the village of Kavsko, Stryi district, written down in 2000 by the monks of the Univ Lavra
+         (expedition led by Hieromonk Metodii Kostiuk), https://studyty.org.ua/0327-2/
+         Ми прийшли до тебе, пане господарю 0446, Темная нічка тьмою світ закрила 0330,
+         На Рождество Христа всі ми веселі 0329, По всьому світі 0443. Shortened to fit one door; in the first one the names in the wish are left out.

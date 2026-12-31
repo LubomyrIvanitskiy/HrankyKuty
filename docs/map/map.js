@@ -10010,12 +10010,14 @@ function wagonStep(w,dt,input){
 function transportControls(kind){
  const wagon=kind==='wagon',bike=kind==='bike'
  ui('gasCar').textContent=wagon?'Вйо!':bike?'Крути':'Газ'
- ui('handCar').textContent=wagon?'Пррр!':bike?'Стій':'Ручник'
+ ui('handCar').textContent=wagon?'Пррр!':bike?'Переднє гальмо':'Ручник'
  ui('resetCar').title=wagon?'Повернути віз на шлях':bike?'Повернути ровер на дорогу':'Повернути авто на дорогу'
  ui('resetCar').setAttribute('aria-label',ui('resetCar').title)
  ui('driveMini').setAttribute('aria-label',wagon?'Карта руху воза':bike?'Карта руху ровера':'Карта руху авто')
  ui('cruise').title=wagon?'Змінити хід (P) · Крок 6, рись 14, галоп 26 км/год':bike?'Дзвінок (P)':'Автопілот (P)'
  ui('cruise').classList.toggle('bell',bike)
+ ui('stopCar').innerHTML=bike?'Гальмо<br>педалі назад':'Гальмо<br>↓ R'
+ if(!bike)ui('gasCar').style.removeProperty('--breath')
  if(wagon||bike){
   ui('pilotSpeed').hidden=true;ui('cruise').removeAttribute('aria-pressed')
   for(const id of ['leftCar','rightCar'])ui(id).classList.remove('chosen')
@@ -10069,14 +10071,15 @@ function followCar(w,dt){
   k.delay=max(0,k.delay-dt)
   if(!k.delay){
    k.orbit*=Math.exp(-dt*3.6)
-   k.elevation=.36+(k.elevation-.36)*Math.exp(-dt*4)
+   const rest=w.bike?.36-.17*clamp((c.speed-5)/8,0,1):.36 // the faster, the lower the eye flies behind
+   k.elevation=rest+(k.elevation-rest)*Math.exp(-dt*4)
   }
  }
  bearing=k.heading+k.orbit
  const s=sin(bearing),b=cos(bearing)
  const aspect=innerWidth/innerHeight
  const base=aspect<1?max(6.9,3.25/aspect):max(6.15,aspect*3.15)
- const distance=base*(w.bike?.68:1)+(w.wagon?1.35:0)+min(1.25,hypot(c.vx,c.vz)*.042)
+ const distance=base*(w.bike?.68:1)+(w.wagon?1.35:0)+min(w.bike?1.7:1.25,hypot(c.vx,c.vz)*(w.bike?.12:.042))
  const horizontal=distance*cos(k.elevation)
  let reach=horizontal
  // Shorten the boom before it passes through a house.
@@ -10137,22 +10140,25 @@ async function startBike(x,z,heading){
  cabinLoad=true
  try{
   houseTip('Викочуємо ровер…',true)
-  bikeModule??=await import('./bike.js?v=3')
+  bikeModule??=await import('./bike.js?v=6')
   bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
   const {scene,motor:land}=villageMotor(year),terrain=(a,b)=>land.ground(a,b)
   const pit=(a,b,r)=>caves&&inMouth(a,b)&&caves.field.at(a,landAt(a,b)-.4,b)<0?[1,0]:land.contact(a,b,r)
+  // In the years of childhood the street already has its asphalt, but old and full of holes.
+  const young=!!scene&&childhood(year),under=(a,b)=>land.track(a,b,!!scene&&!young)
   const wintry=()=>climate.enabled&&(climate.weather===4||climate.season===3),wet=()=>climate.enabled&&climate.weather===3
   const motor=bikeModule.createBike({terrain,contact:pit,wet:(a,b)=>!land.bridge(a,b)&&(scene?scene.wet(a,b):blockedSite(a,b)),
    roads:scene?scene.roads:village.roads,
-   soft:(a,b)=>{const t=land.track(a,b,!!scene);return (t==='paved'?0:t==='dirt'?.12:.5)+(wintry()?.22:wet()&&t!=='paved'?.18:0)},
-   grip:(a,b)=>wintry()?.5:wet()?(land.track(a,b,!!scene)==='paved'?.7:.58):1})
+   soft:(a,b)=>{const t=under(a,b);return (t==='paved'?0:t==='dirt'?.12:.5)+(wintry()?.22:wet()&&t!=='paved'?.18:0)},
+   rough:(a,b)=>{const t=under(a,b);return t==='paved'?young?.3:.04:t==='dirt'?.45:.9},
+   grip:(a,b)=>{const t=under(a,b),k=t==='paved'?1:t==='dirt'?.8:.72;return wintry()?.42*k:wet()?.76*k:k}})
   const free=motor.place(x,z,heading)
   if(!free&&!motor.spawn(x,z,heading)){houseTip('Тут роверу немає місця. Виберіть вільне місце.');return}
   if(strolling)leaveStreet()
   walk={car:true,bike:true,scene,motor,turn:0,pitch:.3,speed:0,choice:0,auto:false,until:0,chase:chaseStart(motor.car)}
-  if(!free){walk.message='Тут не стати · ровер на дорозі';walk.until=performance.now()+3000}
+  walk.message=free?'Тапай «Крути» частіше, щоб гнати':'Тут не стати · ровер на дорозі';walk.until=performance.now()+(free?6000:3000)
   browse=true;recovering=false;resetBody(0);release();clearCarInput();pause(false)
   cameraUI(walk);navUI();driveStep(0)
  }catch(err){
@@ -10163,7 +10169,7 @@ function bikeStep(w,dt,input){
  const c=w.motor.car
  w.motor.advance(dt,input);w.speed=c.speed
  bikeModule.sound(c,dt)
- if(w.chase)followCar(w,dt)
+ if(w.chase){followCar(w,dt);Y+=c.shake*.7}
  else{
   if(!fingers.size){
    w.turn*=Math.exp(-dt*5)
@@ -10172,7 +10178,14 @@ function bikeStep(w,dt,input){
   const e=bikeModule.eye(c);X=hx+e[0];Y=e[1];Z=hz+e[2]
   bearing=c.a+w.turn;tilt=w.pitch;levelCamera()
  }
- const label=performance.now()<w.until?w.message:c.blocked?'Перешкода':c.walking&&c.speed>0?'Круто, ледве тягнеш':w.scene?w.scene.year+' р.':'Ровер «Україна»'
+ const why={slow:'Надто повільно, впав',slide:'Занадто нахилився',over:'Через кермо!',hit:'Влетів!',land:'Приземлився…'}
+ const label=c.fall?why[c.fall.why]:!c.chain?c.mode==='stand'?'Накинь ланцюг: тапай '+(5-c.fixing):'Ланцюг злетів! Спинись переднім':performance.now()<w.until?w.message:c.blocked?'Перешкода':
+  c.dive>.12?'Відпусти переднє!':c.wobble&&c.hands?'Тримай рівновагу!':c.near?'Не лягай так!':!c.hands?'Без рук!':c.mode==='walk'?'Ведеш ровер':c.air>.12?'Летиш!':c.breath<.25?'Захекався':w.scene?w.scene.year+' р.':'Ровер «Україна»'
+ const push=c.fall?'Вставай':!c.chain?'Ланцюг':'Крути'
+ if(w.push!==push){ui('gasCar').textContent=push;w.push=push}
+ const breath=Math.round(c.breath*20)*5
+ if(w.breath!==breath){ui('gasCar').style.setProperty('--breath',breath+'%');w.breath=breath}
+ if(w.hands!==c.hands){ui('bikeHands').setAttribute('aria-pressed',String(!c.hands));ui('bikeHands').textContent=c.hands?'Без рук':'За кермо';w.hands=c.hands}
  const reading=(c.speed<-.1?'R ':'')+Math.round(abs(c.speed)*3.6)
  if(w.label!==label){ui('driveInfo').textContent=label;w.label=label}
  if(w.reading!==reading){ui('limitCar').textContent=reading;w.reading=reading}
@@ -10391,16 +10404,18 @@ function carInput(id,action){
   const dir=action==='left'?-1:1
   walk.choice=walk.choice===dir?0:dir
  }else{
-  walk.auto=false;walk.choice=0;walk.until=0
+  walk.auto=false;walk.choice=0;if(!walk.bike)walk.until=0
   pedals.set(id,action)
+  if(walk.bike&&action==='gas')walk.motor.tap()
  }
 }
 function carKey(e){
  if(e.code==='Escape'){leaveWalk();return}
- if(!carKeys.has(e.code)&&!['KeyR','KeyP','KeyC'].includes(e.code))return
+ if(!carKeys.has(e.code)&&!['KeyR','KeyP','KeyC'].includes(e.code)&&!(walk.bike&&e.code==='KeyH'))return
  e.preventDefault()
  if(e.repeat)return
- if(e.code==='KeyR')ui('resetCar').click()
+ if(e.code==='KeyH')ui('bikeHands').click()
+ else if(e.code==='KeyR')ui('resetCar').click()
  else if(e.code==='KeyC')cameraButton.click()
  else if(e.code==='KeyP')ui('cruise').click()
  else carInput(e.code,carKeys.get(e.code))
@@ -10424,6 +10439,8 @@ for(const el of document.querySelectorAll('#drivePanel [data-action]')){
 }
 ui('wagonStart').onclick=()=>mount('wagon')
 ui('bikeStart').onclick=()=>mount('bike')
+ui('bikeBell').onpointerdown=e=>{e.preventDefault();if(walk?.bike)bikeModule.bell()}
+ui('bikeHands').onclick=()=>{if(walk?.bike){bikeModule.enableSound();walk.motor.letGo()}}
 ui('carHere').onclick=ui('motorStart').onclick=()=>mount('car')
 function mount(kind){
  const wagon=kind==='wagon'
@@ -10749,6 +10766,7 @@ let dismounting=false
 function leaveWalk(){
  globalThis.DriveSound?.stop()
  if(walk?.wagon)wagonModule.silenceDriver()
+ if(walk?.bike)bikeModule.silence()
  const ride=walk?.scene||walk?.bike?walk.motor.car:null
  if(walk?.car){clearCarInput();pause(false)}
  clearPad()
@@ -10836,6 +10854,7 @@ function navUI(){
  ui('walkPanel').hidden=!walk||!!walk.free||!!walk.car||expanded
  ui('drivePanel').hidden=!walk?.car||expanded
  document.body.classList.toggle('driving',!!walk?.car)
+ document.body.classList.toggle('biking',!!walk?.bike)
  showPip()
  showMode()
  if(walk?.car)transportControls(currentMode())
