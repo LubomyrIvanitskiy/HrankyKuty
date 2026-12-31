@@ -299,7 +299,9 @@ globalThis.VillageDrops=(()=>{
    }
    return q
   }
+  let wetSky=false
   function step(rain,most=.1){
+   wetSky=rain>WEAK
    const dt=max(.02,min(most,.45*REACH/max(1,fast+1.2)))
    // As many drops as a phone can carry: the more water comes, the bigger they are.
    let flow=tap?tap[3]:0;for(const q of springs)flow+=q[3]
@@ -336,6 +338,15 @@ globalThis.VillageDrops=(()=>{
    }
    time+=dt
   }
+  // A still water made anew on the places that it had.
+  function refill(row,v,ice){
+   row.sort((a,b)=>foot[a]-foot[b])
+   const fresh={id:++number,low:1e9,level:foot[row[0]],base:foot[row[0]]-8,floors:new Int16Array(BINS),roofs:new Int16Array(BINS),area:0,vol:0,places:[],edge:[],over:[],due:0,drink:0,ice,sky:0}
+   pools.set(fresh.id,fresh)
+   for(const e of row)if(own[e]<0){own1(fresh,e);asked[e]=fresh.id}
+   fresh.area=row.reduce((a,e)=>a+(wetAt(fresh,e)?1:0),0);add(fresh,v)
+   if(pools.has(fresh.id))for(const e of row)look(fresh,e)
+  }
   // Somebody has dug: the water stays where it was, and goes on from there.
   // move: the square itself has gone so many metres along x and z; what is left outside is gone.
   function dig(q){
@@ -352,7 +363,7 @@ globalThis.VillageDrops=(()=>{
     }
     for(let i=n-1;i>=0;i--){px[i]-=u;pz[i]-=w;if(px[i]<A0+1||pz[i]<A0+1||px[i]>A0+N-2||pz[i]>A0+N-2){gone+=vol[i];kill(i)}}
    }
-   lay(q)
+   lay(q);mark=null;calm_=0
    own.fill(-1);asked.fill(-1);pools.clear()
    for(const p of old){
     const mine=new Set(p.places.filter(o=>was[o]<p.level)),level=p.level
@@ -364,17 +375,53 @@ globalThis.VillageDrops=(()=>{
      for(let e=0;e<row.length;e++){v+=max(0,min(level,top[row[e]])-was[row[e]]);mine.delete(row[e]);for(const a of around(row[e]))if(mine.has(a)&&!seen.has(a)&&max(foot[a],foot[row[e]])<level){seen.add(a);row.push(a)}}
      v=min(left,v);left-=v
      if(v<.001)continue
-     row.sort((a,b)=>foot[a]-foot[b])
-     const fresh={id:++number,low:1e9,level:foot[row[0]],base:foot[row[0]]-8,floors:new Int16Array(BINS),roofs:new Int16Array(BINS),area:0,vol:0,places:[],edge:[],over:[],due:0,drink:0,ice:p.ice,sky:0}
-     pools.set(fresh.id,fresh)
-     for(const e of row)if(own[e]<0){own1(fresh,e);asked[e]=fresh.id}
-     fresh.area=row.reduce((a,e)=>a+(wetAt(fresh,e)?1:0),0);add(fresh,v)
-     if(pools.has(fresh.id))for(const e of row)look(fresh,e)
+     refill(row,v,p.ice)
     }
     // What had no place any more goes away as drops.
     if(left>.01&&p.places.length){const o=p.places[0]%NN;for(let i=0;i<20;i++)drop(A0+o%N+random()-.5,surf[o],A0+floor(o/N)+random()-.5,0,0,left/20,0)}
    }
    for(let i=0;i<n;i++){ground(px[i],py[i],pz[i],cave[i]);if(py[i]<gh)py[i]=gh}
+  }
+  // Does the water stay as it is? Then as much goes away as comes. How many times in a row this was so; for water without
+  // springs it is enough that nothing runs any more.
+  let mark=null,calm_=0
+  function settled(){
+   if(tap||melting>0||wetSky){mark=null;return calm_=0}
+   const flow=springs.reduce((a,q)=>a+q[3],0)
+   if(!flow){mark=null;return calm_=n?0:9}
+   // The number of drops goes up and down by itself for ever, so it tells nothing. What tells: the still water keeps its
+   // volume, and nothing runs where it was dry before.
+   let still=0;for(const p of pools.values())still+=p.vol
+   if(!mark){mark={time,still,at:time,seen:new Uint8Array(6561),fresh:0,all:0};return calm_=0}
+   for(let i=0;i<n;i++){const c=floor((pz[i]-A0)/4)*81+floor((px[i]-A0)/4);if(mark.seen[c]<9&&++mark.seen[c]===9){mark.fresh++;mark.all++}}
+   const passed=time-mark.at
+   if(passed>8){
+    if(abs(still-mark.still)>.35*flow*passed+1e-3||mark.fresh>2+mark.all*.02)mark.time=time
+    mark.at=time;mark.still=still;mark.fresh=0
+   }
+   const quiet=time-mark.time
+   // The water on the way has to be that of the same spring: as long as it takes to get through, no less.
+   const way=min(240,max(30,1.1*(total()-still)/flow))
+   return calm_=quiet<way?0:quiet<way+20?1:2
+  }
+  // Only the frost, for water that is asleep.
+  function doze(dt,rain){for(const p of pools.values())p.ice=p.sky*2<p.places.length?0:frost(p.ice,heat,dt,rain)}
+  // The water in a few numbers, and the same water made of them again: of still water its places by rows and its volume.
+  function keep(){
+   const v=new Int16Array(n*6);let k=0
+   for(let i=0;i<n;i++){if(fly[i])continue;v[k++]=round(px[i]*100);v[k++]=round(pz[i]*100);v[k++]=round(vx[i]*1000);v[k++]=round(vz[i]*1000);v[k++]=round(min(3.2,vol[i])*1e4);v[k++]=cave[i]|film[i]<<1}
+   const list=[];for(const p of pools.values()){if(p.vol<.005)continue;const rows=[];for(const o of p.places.slice().sort((a,b)=>a-b)){if(rows.length&&rows.at(-2)+rows.at(-1)===o)rows[rows.length-1]++;else rows.push(o,1)}list.push([+(p.vol+p.due).toFixed(4),+p.ice.toFixed(4),rows])}
+   return {pools:list,drops:v.slice(0,k),grain}
+  }
+  function restore(q){
+   grain=q.grain||grain
+   for(const [v,ice,rows] of q.pools){const row=[];for(let i=0;i<rows.length;i+=2)for(let e=0;e<rows[i+1];e++){const o=rows[i]+e;if(foot[o]===foot[o]&&own[o]<0)row.push(o)}if(!row.length||!(v>0))continue;refill(row,v,ice||0);came+=v}
+   const d=q.drops||[]
+   for(let i=0;i<d.length;i+=6){
+    const x=d[i]/100,z=d[i+1]/100,inn=d[i+5]&1;if(!(abs(x)<158&&abs(z)<158))continue
+    const k=round(z-A0)*N+round(x-A0);ground(x,inn?foot[NN+k]:0,z,inn);if(!(gh===gh))continue
+    const v=d[i+4]/1e4;drop(x,gh,z,d[i+2]/1000,d[i+3]/1000,v,inn,d[i+5]>>1&1);came+=v
+   }
   }
   const total=()=>{let s=shower+tapDue+spare+crumb;for(let i=0;i<n;i++)s+=vol[i];for(const p of pools.values())s+=p.vol+p.due;for(const d of due)s+=d;return s}
   function news(){
@@ -384,7 +431,7 @@ globalThis.VillageDrops=(()=>{
    for(const p of pools.values()){const fresh=p.told!==p.places.length;p.told=p.places.length;list.push({id:p.id,level:p.level,area:p.area,vol:p.vol,ice:p.ice,...fresh&&{places:Int32Array.from(p.places)}})}
    return {drops:v,pools:list}
   }
-  return {step,weather(t){heat=t},thaw(w){for(let c=0;c<w.length;c++)owed[c]+=w[c];melting=max(melting,1e-6)},news,dig,total,pour(t){if(!t!==!tap)tapDue=t?tapDue:0;tap=t},aim(list){springs=list;while(due.length<list.length)due.push(0)},pools,get time(){return time},get count(){return n},get came(){return came},get gone(){return gone},get grain(){return grain},places:[px,py,pz]}
+  return {step,settled,doze,keep,restore,weather(t){heat=t},thaw(w){for(let c=0;c<w.length;c++)owed[c]+=w[c];melting=max(melting,1e-6)},news,dig,total,pour(t){if(!t!==!tap)tapDue=t?tapDue:0;tap=t},aim(list){springs=list;while(due.length<list.length)due.push(0)},pools,get time(){return time},get count(){return n},get came(){return came},get gone(){return gone},get grain(){return grain},places:[px,py,pz]}
  }
  return {make,frost,N,A0,REACH}
 })()
@@ -392,16 +439,17 @@ if(typeof importScripts==='function'){
  let water=null
  onmessage=({data:m})=>{
   if(m.land){
-   if(water){water.dig(m);water.aim(m.springs)}else water=VillageDrops.make(m)
+   if(water&&!m.saved){water.dig(m);water.aim(m.springs)}else{water=VillageDrops.make(m);if(m.saved)try{water.restore(m.saved)}catch{}}
    postMessage({ready:m.id});return
   }
   if(!water)return
+  if(m.doze){water.weather(m.heat);water.doze(m.doze,m.wet);const q=water.news();postMessage({time:water.time,ran:0,took:0,asleep:true,pools:q.pools});return}
   water.pour(m.tap)
   if(m.thaw)water.thaw(m.thaw)
   water.weather(m.heat??10)
   const start=performance.now(),from=water.time,until=from+m.seconds
   while(water.time<until-.01&&performance.now()-start<m.most)water.step(m.rain,min1(until-water.time))
-  const q=water.news();postMessage({time:water.time,ran:water.time-from,took:performance.now()-start,...q},[q.drops.buffer])
+  const q=water.news();postMessage({time:water.time,ran:water.time-from,took:performance.now()-start,calm:water.settled(),...m.keep&&{kept:water.keep()},...q},[q.drops.buffer])
  }
  const min1=v=>Math.min(.1,Math.max(.02,v))
 }
