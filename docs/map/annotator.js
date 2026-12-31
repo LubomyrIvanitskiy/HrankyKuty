@@ -16233,6 +16233,7 @@ const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
  blocked:(x,z)=>solid(hx+x,hz+z)
 })
 const boats=globalThis.Rowing?.mount({...rideAPI,
+ moored:()=>eraTime===today,
  active:()=>eraTime===today&&!scan3.enabled&&!!countryside,
  lake:()=>countryside[1].find(([p])=>withinRing(p,-777,1585)),
  inside:withinRing,land:(x,z)=>surface(hx+x,hz+z)
