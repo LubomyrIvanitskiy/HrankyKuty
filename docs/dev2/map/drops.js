@@ -307,7 +307,7 @@ globalThis.VillageDrops=(()=>{
    let flow=tap?tap[3]:0;for(const q of springs)flow+=q[3]
    if(rain>WEAK)flow+=(rain-WEAK)/3.6e6*N*N
    flow+=melting
-   const aim=min(.4,max(.01,flow*110/FULL))*max(1,(n/FULL)**3);grain+=(aim-grain)*min(1,dt*.5)
+   const aim=min(.4,max(.002,flow*110/FULL))*max(1,(n/FULL)**3);grain+=(aim-grain)*min(1,dt*.5)
    springs.forEach(([x,y,z,flow],i)=>{due[i]=give(x,y,z,flow,due[i],dt)})
    if(tap)tapDue=give(...tap,tapDue,dt)
    if(rain>WEAK){
