@@ -54,3 +54,30 @@ nav button{padding-inline:5px;white-space:nowrap}
 #pairs .comment{margin:8px 0;padding:10px 13px;background:#eaf4ee;border-left:3px solid #238569;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;color:#153730}
 #pairs .comment small{display:block;letter-spacing:0;font-weight:500;margin-bottom:3px}
 @media(max-width:360px){nav{gap:3px}nav button{padding-inline:2px;font-size:12px}}
+.meta,.filters,.actions,.switch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.meta{justify-content:space-between;margin:8px 0 14px;font-size:14px;font-weight:600}
+.meta input{width:118px}
+input[type=text],input[type=search],select{font:400 16px system-ui;border:1px solid #bfd5cc;background:white;color:#174336;border-radius:11px;padding:8px 10px;min-width:0;min-height:43px}
+.switch{background:#e5efeb;border-radius:13px;gap:0;flex-wrap:nowrap}
+.switch [aria-pressed=true]{background:var(--sea);color:white}
+.section{margin-bottom:14px}
+#refresh{padding-inline:8px}
+.filters>*{flex:1;width:0}
+.filters select{flex:1.45}
+.badge{font-size:12px;font-weight:650;padding:6px 10px;border-radius:18px;white-space:nowrap;background:#e7efee;color:#365d52}
+.working{background:#ffedc8;color:#814700}
+.fixed{background:#e0ebfa;color:#274a89}
+.verified{background:#cef4df;color:#0c5b39}
+#detail{scroll-margin-top:16px}
+#detail h3{margin-top:26px;border-bottom:1px solid #ccded5;padding-bottom:6px}
+#detail article{padding:10px;background:white;border:1px solid #d5e4de;border-radius:16px;margin:10px 0}
+.caption{margin:16px 0 8px;overflow-wrap:anywhere}
+#detail p{white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:2px;border-radius:9px;overflow:hidden;background:#17322e}
+.pair a{padding:0;background:none;min-width:0}
+.pair img{width:100%;max-height:48vh;object-fit:contain}
+.actions{margin-top:10px}
+.meta+small{display:block;color:var(--sea);letter-spacing:0;margin-bottom:8px}
+#shots .meta input{flex:1;max-width:135px;width:94px}
+#shots>.meta{padding-inline:4px}
+@media(max-width:370px){.section button{padding-inline:7px}.item{padding:11px}.badge{padding:5px 7px}.meta{gap:5px}}

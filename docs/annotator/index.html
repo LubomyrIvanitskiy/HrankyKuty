@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
 <title>Гранки-Кути · Анотатор</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header><strong>Гранки-Кути <span> / Анотатор</span></strong><button id="archive">Матеріали</button></header>
@@ -15,13 +15,21 @@
 <small>ПОЛЬОВИЙ АРХІВ</small>
 <h1>Фото й відео</h1>
 <p>Додай фото й знайди його ракурс на вулиці. Для відео познач на карті, де перебував оператор у вибрані моменти.</p>
+<label class="meta">Рік зйомки<input id="uploadYear" type="text" inputmode="numeric" maxlength="4" placeholder="Невідомий"></label>
 <input type="file" id="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,video/ogg,video/3gpp,.mov,.m4v">
 <button class="primary" id="add" disabled>＋ Додати фото або відео</button>
 <progress hidden id="progress" max="1"></progress>
 <p id="status" role="status">З’єднуюся зі сховищем…</p>
 </div>
-<div class="section"><h2>Збережене</h2><button id="refresh">Оновити</button></div>
-<div id="items"></div>
+<div class="section"><div class="switch"><button id="filesTab" aria-pressed="true">Файли</button><button id="housesTab" aria-pressed="false">За хатами</button></div><button id="refresh">Оновити</button></div>
+<section id="files"><div id="items"></div></section>
+<section id="groups" hidden>
+<div id="groupIndex">
+<div class="filters"><input type="search" inputmode="numeric" id="houseSearch" placeholder="№ хати" aria-label="Номер хати"><select id="filterState" aria-label="Статус реставрації"><option value="">Усі статуси</option></select></div>
+<p id="total" role="status"></p><div id="groupList"></div>
+</div>
+<div id="detail" hidden></div>
+</section>
 </main>
 <main id="editor" hidden>
 <section class="source"><img id="photo" crossorigin="anonymous" hidden alt="Фото для розмітки"><video controls playsinline preload="metadata" id="movie" crossorigin="anonymous" hidden></video><div id="unreadable" hidden>Браузер не відтворює цей формат. Оригінал збережено.</div></section>
@@ -36,7 +44,8 @@
 <div class="surface"><iframe id="scene" title="3D-вулиця" tabindex="-1"></iframe><div id="glass"><i id="pin" hidden></i></div><div id="pad"><b></b></div></div>
 <div class="tools"><button id="again">До точки</button><button class="primary" id="snap" disabled>📷 Зберегти ракурс</button></div>
 </div>
-<div id="shots" class="page" hidden><h2 id="title"></h2><div class="tools"><a id="original">↓ Оригінал</a><button id="json">↓ Розмітка JSON</button></div><div id="pairs"></div></div>
+<div id="shots" class="page" hidden><h2 id="title"></h2><div class="tools"><a id="original">↓ Оригінал</a><button id="json">↓ Розмітка JSON</button></div><div class="meta"><label for="shotYear">Рік зйомки</label><input id="shotYear" type="text" inputmode="numeric" maxlength="4" placeholder="Невідомий"><button id="saveYear">Зберегти</button></div>
+<div id="pairs"></div></div>
 <div id="hint" role="status"></div>
 </section>
 </main>
@@ -48,5 +57,5 @@
 <div class="tools"><button id="cancelNote">Скасувати</button><button class="primary" id="post">Зберегти</button></div>
 </dialog>
 <script src="geo.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body></html>

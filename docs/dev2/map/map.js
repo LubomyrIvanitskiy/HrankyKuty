@@ -1146,13 +1146,18 @@ if(finishKind<-.9){
    float living=color.r>.95&&liveBox.w>.5?clamp(min(liveRim.x,liveRim.y)*20.,0.,1.):0.;
    vec4 stream=vec4(.5,.5,0.,0.);
    float runs=0.,rippleB=0.,lines=0.;vec2 rippleA=vec2(0.);
-   if(living>0.){
+   // A river of the village carries its speed in its points: red is .5, green and blue are the speed along x and z.
+   float river=step(.48,color.r)*step(color.r,.52);
+   if(living>0.||river>.5){
+    vec2 go=(color.gb-.5)*8.;
+    if(living>0.){
     // Four reads that make one smooth surface of the squares.
     vec2 st=livePlace*liveBox.w-.5,at=floor(st),t=st-at;
     vec2 w0=(1.-t)*(1.-t)*(1.-t)/6.,w1=(4.-6.*t*t+3.*t*t*t)/6.,w3=t*t*t/6.,w2=1.-w0-w1-w3;
     vec2 g0=w0+w1,g1=w2+w3,h0=(at-.5+w1/g0)/liveBox.w,h1=(at+1.5+w3/g1)/liveBox.w;
     stream=g0.y*(g0.x*texture2D(parcelMap,h0)+g1.x*texture2D(parcelMap,vec2(h1.x,h0.y)))+g1.y*(g0.x*texture2D(parcelMap,vec2(h0.x,h1.y))+g1.x*texture2D(parcelMap,h1));
-    vec2 go=(stream.rg-.50196)*12.;runs=length(go);
+    go=(stream.rg-.50196)*12.;}
+    runs=length(go);
     // The ripples go with the water: two of them in turn, each fades before it is stretched too far.
     vec2 q=ray.xz+district.xy;
     float c1=fract(clockTime*.55),c2=fract(clockTime*.55+.5),m=abs(2.*c1-1.);
@@ -1171,7 +1176,7 @@ if(finishKind<-.9){
    if(color.r<.95&&(all(greaterThan(p,goneOne.xy))&&all(lessThan(p,goneOne.zw))||all(greaterThan(p,goneTwo.xy))&&all(lessThan(p,goneTwo.zw))))discard;
    vec2 wave=texture2D(grain,p/vec2(18.,9.)+clockTime*vec2(.004,.012)).ab-.5;
    wave+=.44*(texture2D(grain,p.yx/vec2(9.,24.)-clockTime*.006).ab-.5);
-   wave=mix(wave,wave*.35+rippleA*(.6+min(3.2,runs*2.2)),living);
+   wave=mix(wave,wave*.35+rippleA*(.6+min(3.2,runs*2.2)),max(living,river));
    vec3 normal=normalize(vec3(wave.x*.105,1.,wave.y*.145));
    vec3 look=normalize(ray),ref=reflect(look,normal);
    float f=pow(1.-clamp(dot(-look,normal),0.,1.),3.);
@@ -1184,6 +1189,7 @@ if(finishKind<-.9){
     vec4 run=texture2D(grain,p/vec2(5.,5.)+clockTime*vec2(.11,.07)),rush=texture2D(grain,p.yx/vec2(2.3,3.1)-clockTime*vec2(.13,.19));
     water=mix(water,mix(water,vec3(.86,.88,.86),.62),max(0.,color.g)*smoothstep(.36,.66,.5*run.r+.5*rush.g+.10*color.g));
    }
+   if(river>.5)water+=vec3(.2,.24,.24)*lines*smoothstep(.04,1.4,runs);
    // On the empty slope a thin layer lets the ground through: b is half a metre more than the depth.
    float full=1.;
    if(color.r>.95&&color.b>.05){float deep=color.b-.5;if(deep<-.01)discard;full=mix(.5,.95,smoothstep(0.,.25,deep))*smoothstep(-.01,.015,deep);}
@@ -6079,7 +6085,7 @@ function* villageSteps(only=-1,source=false){
      const [x,z]=mix(A,B,j/n),row=[-.78,.78].map(r=>[x+(B[1]-A[1])*r/d,z-(B[0]-A[0])*r/d])
      const level=Huts.ravineFloor[i-1]+(Huts.ravineFloor[i]-Huts.ravineFloor[i-1])*j/n+.075
      row.level=level
-     if(last)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])wet(p,p===row[0]||p===row[1]?level:last.level,true)
+     if(last&&!globalThis.VillageRivers)for(const p of [last[0],last[1],row[0],row[0],last[1],row[1]])wet(p,p===row[0]||p===row[1]?level:last.level,true)
      last=row
     }
    }
@@ -6157,7 +6163,7 @@ function* villageSteps(only=-1,source=false){
     }
    }
    if(last)for(let k=0;k<3;k++)for(const p of [last[k],last[k+1],row[k],row[k],last[k+1],row[k+1]]){
-    if(k===1)wet(p,p[2],true)
+    if(k===1){if(!globalThis.VillageRivers)wet(p,p[2],true)}
     else{
      const outer=p===row[0]||p===row[3]||p===last[0]||p===last[3]
      const y=outer?max(elevation(p[2])+.08,ground(p)+.032):elevation(p[2])-.07
@@ -15123,7 +15129,7 @@ function streamsDug(){
   while(from>0&&way<44&&inside(...p[from-1])){way+=hypot(p[from][0]-p[from-1][0],p[from][1]-p[from-1][1]);from--}
   const met=([x,z])=>rests.some(o=>x>o.box[0]&&x<o.box[2]&&z>o.box[1]&&z<o.box[3]&&o.inside(x,z))||all.some(o=>o.id!==id&&[o.line[0],o.line.at(-1)].some(([a,b])=>hypot(a-x,b-z)<7))
   while(to<p.length-1&&inside(...p[to+1])&&(to-last<12||!met(p[to])))to++
-  wayList.push({id,line:p.slice(from,to+1),from:first-from,width,flow:.14*width*width,end:to<p.length-1||met(p[to])})
+  wayList.push({id,line:p.slice(from,to+1),from:first-from,width,flow:riverFlow(id,p[from])??.14*width*width,end:to<p.length-1||met(p[to])})
  }
  return wayList
 }
@@ -15176,7 +15182,7 @@ const THIRST=[1,1,2,.03,20,.5,0],sandWater={pour:500},DN=321,TN=640,TT=32,TW=TN/
 // The knots lie where the drawn land has its own, or the land would come through the water.
 // The square of living water, 320 metres wide, goes where water is poured or a spring is near: see waterHere.
 let DX=Math.round(hx-160)-hx,DZ=Math.round(hz-160)-hz
-let springs=[],sandTap=null,sandSpeed=1,liveTex=null
+let springs=[],wells=[],sandTap=null,sandSpeed=1,liveTex=null
 // Springs are things of the slope. Those of the first days were kept apart: they become things once.
 async function bringSprings(){
  const key=((globalThis.sand||'')+'dev2.')+'sand.springs',old=sand&&localStorage.getItem(key)
@@ -15917,6 +15923,52 @@ function drawStorm(){
  if(storm.tubes){bind(storm.tubes.b);triangles(0,storm.tubes.n)}
  fx.setFloat('pastPass',epoch?1:0)
 }
+// The rivers of today as a graph, see rivers.js. The water that is drawn has the level and the speed that the graph tells.
+let riverNet=null,riverMesh=null,riverSeen='',riverAsked=0
+function riverShare(){
+ if(!climate.enabled)return 1
+ // Snow melts in spring, in summer the springs are weak; a rain comes down the slopes.
+ return [1.5,.6,.9,.8][climate.season]*(climate.weather===3?1+climate.power/60:1)*(climate.heat<-8?.8:1)
+}
+function riverFrame(){
+ const now=performance.now()
+ if(sand||!globalThis.VillageRivers||!countryside||now-riverAsked<500)return
+ riverAsked=now
+ const seen=[riverShare().toFixed(2),shownYear(),soilRevision,soils.length,wells.map(o=>[o.at,o.flow,o.summer].join()).join('/')].join()
+ if(seen===riverSeen)return
+ riverSeen=seen
+ if(!riverNet){
+  const kuty=World.get('stream.kuty').line.map(([x,z],i)=>[x,z,Huts.ravineFloor[i]+.075]),flow=w=>.14*w*w
+  riverNet=VillageRivers.make([
+   {id:'stream.lower',width:2.45,flow:flow(2.45),line:countryside[2]},
+   ...(countryside[3]||[]).map((line,i)=>({id:i?'stream.river':'side',width:i?2.05:1.16,flow:flow(i?2.05:1.16),line})),
+   {id:'stream.kuty',width:1.1,flow:flow(1.1),line:kuty,half:.78}])
+ }
+ const own=shownYear()?[]:soils.filter(o=>o.cells).map(o=>[o,VillageSoil.box(o)])
+ const extra=new Map(),dry=climate.enabled&&climate.season===1
+ for(const o of wells){const r=riverNet.near(o.at,150);if(r)extra.set(r.id,(extra.get(r.id)||0)+(o.flow??10)/1000*(dry?(o.summer??60)/100:1))}
+ riverNet.settle({extra,share:+riverShare().toFixed(2),land:own.length?(x,z)=>own.reduce((a,[o,b])=>x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1?a+VillageSoil.lift(o,x,z):a,0):null})
+ if(riverMesh&&!riverNet.counted)return
+ const v=[]
+ for(const s of riverNet.streams){
+  const half=s.half||(s.id==='stream.lower'?2.45:1.16);let last=null
+  for(let i=0;i<s.line.length;i++){
+   const [x,z,h]=s.line[i],a=s.line[max(0,i-1)],b=s.line[min(i+1,s.line.length-1)],dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)||1,n=max(1,Math.ceil(i?hypot(x-s.line[i-1][0],z-s.line[i-1][1])/4:1))
+   const q=riverNet.at(s,s.way[i]),lift=clamp(q.lift,-.22,.12),wide=half*(s.half?1:.94+.11*noise(x*.12,z*.12))+(s.half?0:clamp(lift/.08)*1.5),speed=min(.95,q.speed)
+   const row=[-1,-.45,.45,1].map((k,e)=>{const c=speed*(e%3?1.25:.45);return [x+k*wide*dz/l,elevation(h+lift),z-k*wide*dx/l,.5,.5+c*dx/l/8,.5+c*dz/l/8,3]})
+   if(last)for(let e=0;e<3;e++)v.push(...last[e],...last[e+1],...row[e],...row[e],...last[e+1],...row[e+1])
+   last=row
+  }
+ }
+ if(riverMesh)freeBuffer(riverMesh.b)
+ riverMesh={b:buf(v),n:v.length/7};prev=''
+}
+const riverFlow=(id,[x,z])=>{const s=riverNet?.streams.find(s=>s.id===id);if(!s)return null;let d=0,m=1e9;s.line.forEach((p,i)=>{const l=hypot(p[0]-x,p[1]-z);if(l<m){m=l;d=s.way[i]}});return riverNet.at(s,d).flow}
+function drawRivers(){
+ riverFrame()
+ if(!riverMesh||shownYear()||epoch||scan3.enabled)return
+ fx.setFloat('pastPass',0);bind(riverMesh.b);triangles(0,riverMesh.n)
+}
 // The search for a basin is the slow part, the level is quick: keep the basins while the land stays.
 const basins=new Map()
 function basinAt(at){
@@ -16308,7 +16360,7 @@ function putTool(at){
   if(near&&away(near)<2.4){const d=away(near)||1;at=[...[0,1].map(i=>near.at[i]+(at[i]-near.at[i])*2.4/d),...at.slice(2)]}
   if(k.turn!==undefined)k.turn=(Math.round((near?Math.atan2(near.at[0]-at[0],near.at[1]-at[1]):bearing)*180/Math.PI)%360+360)%360
  }
- const o={id:newId(),type:'tree',...setPlace({},at),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.flow&&{flow:k.flow},...k.turn!==undefined&&{turn:k.turn}}
+ const o={id:newId(),type:'tree',...setPlace({},at),species,height:k.height,width:k.width,...k.depth&&{depth:k.depth},...k.flow&&{flow:k.flow},...k.summer!==undefined&&{summer:k.summer},...k.turn!==undefined&&{turn:k.turn}}
  selectTree(species==='ladder'?fitLadder(o,strolling?bearing:undefined):o,true)
  if(strolling)doneTree()
 }
@@ -16318,7 +16370,7 @@ function prepareOwnTrees(){
  ownKey=key;shadowRevision++
  if(ownMesh)freeBuffer(ownMesh.b)
  const v=[]
- ramps=[];fires=[];benches=[];ladders=[];springs=[]
+ ramps=[];fires=[];benches=[];ladders=[];springs=[];wells=[]
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
@@ -16344,6 +16396,7 @@ function prepareOwnTrees(){
    YardForms.build(v,o.species==='ladder'?fallPose(o):o,{ground:(a,b)=>groundOf(o,a,b),timber:PeriodLand.timber,seed,leafless})
    if(o.species==='ramp')ramps.push(o)
    if(o.species==='bench')benches.push(o)
+   if(o.species==='spring')wells.push(o)
    if(o.species==='spring')springs.push([...o.at,o.flow||500,...isDeep(o)?[o.level]:[]])
    if(o.species==='ladder')ladders.push(o)
    if(o.species==='fire')fires.push({...o,first,end:v.length/7})
@@ -16957,6 +17010,7 @@ function drawOwnTrees(){
  }
  drawCaves()
  drawRing()
+ drawRivers()
  drawStorm()
  if(!landMesh&&!groundNow?.ponds.length)return
  fx.setFloat('pastPass',0)
@@ -17130,10 +17184,16 @@ function setBrush(key,n){
  if(key!=='turn'&&key!=='slope'&&key!=='power')fitRing()
 }
 const formOf=id=>TreeForms.kinds[id]||YardForms.kinds[id]||soilTools[id]||{height:1,width:4}
+// In the village a spring is a real one: some litres in a second, and in summer it may dry up. On the empty slope it is a toy.
+if(!sand)Object.assign(YardForms.kinds.spring,{flow:10,summer:60,sizes:[{key:'flow',label:'Сила',low:1,high:100,step:1},{key:'summer',label:'Улітку',low:0,high:100,step:10}]})
+const springText=()=>{
+ const d=treeMode?.draft,all=wells.filter(o=>o.id!==d?.id);if(d?.species==='spring')all.push(d)
+ return 'Джерела ('+all.length+'), x z, л/с, влітку %:\n'+all.map((o,i)=>i+1+') '+o.at.map(v=>Math.round(v)).join(' ')+', '+(o.flow??10)+', '+(o.summer??60)).join('\n')
+}
 const groupOf=id=>snowTools[id]?'snow':id==='soil'||id==='pond'||id==='tunnel'||id==='plot'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
 const thingLeaf={snowdig:'M20 4l-8.500 8.500M17.500 2.500l4 4M6 9.500l8.500 8.500c-3.500 3.500-8 4-11 3-1-3-.5-8 2.500-11.500zM5 4h.1M9 3h.1M8 7h.1',spring:'M12 15V7M12 7c-1.200-2.500-4.500-2.500-5.500.5M12 7c1.200-2.500 4.500-2.500 5.500.5M12 10c-2-2-5.500-1-6.500 2M12 10c2-2 5.500-1 6.500 2M3 19c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0',tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
-for(const id of [...TreeForms.order,...YardForms.order.filter(id=>sand||id!=='spring'),...Object.keys(soilTools)]){
+for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)]){
  const b=document.createElement('button')
  b.type='button';b.dataset.species=id;b.setAttribute('role','radio')
  b.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(treeLeaf[id]||thingLeaf[id]||thingLeaf[id.slice(4)])+'"/></svg><span></span>'
@@ -17142,7 +17202,7 @@ for(const id of [...TreeForms.order,...YardForms.order.filter(id=>sand||id!=='sp
   const d=treeMode.draft,k=formOf(id)
   if(!d||soilTools[id]){setTool(id);return}
   if(YardForms.kinds[id]||YardForms.kinds[d.species]){
-   if(d.species!==id){for(const key of ['height','width','depth','turn','flow'])if(k[key]===undefined)delete d[key];else d[key]=k[key]}
+   if(d.species!==id){for(const key of ['height','width','depth','turn','flow','summer'])if(k[key]===undefined)delete d[key];else d[key]=k[key]}
   }else
   // A measured tree keeps its height. A new one takes the usual size of its kind.
   if(treeMode.fresh&&!treeMode.sized){d.height=k.height;d.width=k.width}
@@ -17191,6 +17251,11 @@ function treeFields(){
    input.onchange=()=>{if(liner.wide){liner.wide=false;if(lineOf())lineSet()}}
    row.append(q.label,input,out);return row
   }))
+  if(d?.species==='spring'&&!sand){
+   const b=document.createElement('button');b.type='button';b.id='springCopy';b.textContent='Скопіювати джерела'
+   b.onclick=async()=>{try{await navigator.clipboard.writeText(springText());b.textContent='Скопійовано'}catch{b.textContent='Не вдалося скопіювати'}setTimeout(()=>b.textContent='Скопіювати джерела',2500)}
+   box.append(b)
+  }
   if(tunnel&&(!d||lining()&&treeMode.fresh)){
    const row=document.createElement('div');row.id='drillModes';row.setAttribute('role','radiogroup')
    for(const [mode,name] of [['bore','Копати'],['even','Рівняти'],['fill','Засипати'],['line','Лінія']].filter(([mode])=>!icy||mode==='bore'||mode==='fill')){
@@ -17214,7 +17279,7 @@ function treeFields(){
   const input=row.children[0],key=input.dataset.key,n=key==='size'?broad():key==='pour'?sandWater.pour:store[key]??0,bent=+input.max===1
   // Rounded metres must not pull the slider from under the finger.
   if(!bent)input.value=n;else if(onCurve(+input.value)!==n)input.value=toCurve(n)
-  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):key==='pour'||key==='flow'?n+' л/с':['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
+  const text=row.children[1].textContent=key==='tilt'&&!n?'як є':key==='long'?String(Math.round(n*10)/10).replace('.',',')+' м':key==='turn'||key==='slope'||key==='tilt'?Math.round(n)+'°':key==='power'?String(n):key==='pour'||key==='flow'?n+' л/с':key==='summer'?n?n+' %':'сухо':['bore','flat'].includes(key)?n.toFixed(1).replace('.',',')+' м':(n<10&&d&&(pond||YardForms.kinds[d.species])?String(Math.round(n*10)/10).replace('.',','):Math.round(n))+(key==='bore'?'':' м')
   input.setAttribute('aria-valuetext',text)
  }
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
@@ -17313,7 +17378,7 @@ function slideTo(to,y,wanted,steep=.6,fit=false){
 }
 function treeRecord(){
  const m=treeMode,d=m.draft,o={id:d.id,type:YardForms.kinds[d.species]?.type||'tree',parent:'woods',at:d.at,height:d.height,width:d.width}
- for(const key of ['turn','depth','flow'])if(d[key]!==undefined)o[key]=d[key]
+ for(const key of ['turn','depth','flow','summer'])if(d[key]!==undefined)o[key]=d[key]
  if(d.level!==undefined&&d.species!=='pond'){o.level=d.level;o.parent=d.parent}
  if(d.species)o.species=d.species
  const kept=treeEdits.get(d.id)
@@ -17531,7 +17596,7 @@ async function bringTrees(){
 }
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
-const worldCloud=()=>import('./worlds.js?v=5')
+const worldCloud=()=>import('./worlds.js?v=6')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
