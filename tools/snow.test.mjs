@@ -36,3 +36,10 @@ test('kept and read again, also after a walk far away',()=>{
  assert.equal(t.unpack('{"v":1,"base":-4}'),false)
 })
 test('the edge of the square has no step',()=>{const s=make();s.run(60,storm);assert.ok(Math.abs(s.at(s.x+1.5,5)-s.base)<.03)})
+test('the snow spade clears a buried house down to the ground, roof and walls',()=>{
+ const s=make(),[X,Z]=yard.at,shape={reach:[12,12],at:(x,z)=>Math.max(0,1-(x*x+z*z)/144)}
+ s.run(300,storm);assert.ok(s.buried(X,Z))
+ for(let i=0;i<400;i++)s.stamp('dig',X,Z,shape,.2)
+ assert.equal(s.roof,0)
+ for(const [a,b] of [[0,0],[5.3,0],[0,3.4],[-6,-4]])assert.ok(s.at(X+a,Z+b)<.01,'left '+s.at(X+a,Z+b))
+})
