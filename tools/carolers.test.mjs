@@ -1,0 +1,43 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+await import('../docs/map/villagers.js')
+await import('../docs/map/farm.js')
+await import('../docs/map/carolers.js')
+const {cast,create,step,words,SING}=globalThis.Carolers
+// Three houses north of a road; a path is a strip of triangles, as in villagers.test.mjs.
+const strip=[[29,2],[31,2],[30,6],[31,2],[30,6],[32,6],[30,6],[32,6],[31,12]],house=[[28,10],[34,10],[34,20],[28,20]]
+const at=(x,l)=>l.map(p=>[p[0]+x,p[1]]),data={roads:[[4.6,[[0,0],[60,0],[120,0]]]],paths:[0,30,60].map(x=>({path:at(x,strip),walls:at(x,house)}))}
+const stops=[[2,0],[118,0]]
+test('they stop at every house, sing there and go on',()=>{
+ const w=create(data,stops);assert.equal(w.calls.length,3)
+ const sung=new Set(),heard=new Set()
+ for(let i=0;i<4000;i++){
+  step(w,.1,{})
+  for(const p of w.all)assert(Number.isFinite(p.x+p.z+p.a))
+  if(w.sing>0){sung.add(w.next);heard.add(words(w))}else assert.equal(words(w),'')
+ }
+ assert.equal(sung.size,3);assert([...heard].some(t=>/Нова радість/.test(t))&&[...heard].some(t=>/Христос народився/.test(t)))
+})
+test('at the door everybody has a place and looks at the door',()=>{
+ const w=create(data,stops)
+ for(let i=0;i<4000&&!(w.sing>0&&w.sing<SING-15);i++)step(w,.1,{})
+ assert(w.sing>0)
+ w.all.forEach((p,i)=>{assert.equal(p.clip,'idle');assert(Math.cos(p.a-w.calls[w.next].a)>.9);w.all.slice(i+1).forEach(q=>assert(Math.hypot(p.x-q.x,p.z-q.z)>.5))})
+})
+test('they do not go through a closed gate, nor stand in a wall',()=>{
+ assert(create(data,stops).calls.every(c=>c.at[1]>6.5))
+ const wall=(x,z)=>Math.abs(z-6)<.3,w=create({...data,wall},stops);assert.equal(w.calls.length,3)
+ for(const c of w.calls){assert(c.at[1]<5.7);for(const [x,z] of c.spots)assert(!wall(x,z))}
+})
+test('they wait for a guest who stands in the way',()=>{
+ const w=create(data,stops),b=w.all[0];for(let i=0;i<20;i++)step(w,.1,{})
+ const s=w.s;for(let i=0;i<50;i++)step(w,.1,{you:[b.x+Math.sin(b.a),b.z+Math.cos(b.a)]});assert(w.s-s<.6)
+})
+test('all models are there, with the walk, the singing and the hand for the star',async()=>{
+ for(const kind of [...cast.map(p=>p.kind),'star']){
+  const b=await readFile(new URL('../docs/map/carolers/'+kind+'.bin',import.meta.url)),m=globalThis.Farm.decode(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))
+  assert(m.n>50&&m.k>100&&m.clips.idle,kind);if(kind!=='star')assert(m.clips.walk.n>5&&m.clips.walk.speed>.5,kind)
+  if(kind==='boy')assert(m.marks.hand!==undefined)
+ }
+})

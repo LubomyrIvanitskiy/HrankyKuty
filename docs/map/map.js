@@ -10555,9 +10555,9 @@ function footWalls(){
  })
  return walls
 }
-function footBlocked(w,X1,Z1){
+function footBlocked(w,X1,Z1,anyYear=false){
  if(abs(X1)>1.949*mx||abs(Z1)>1.449*mz)return true
- if(eraTime<atDate(2009)&&+overlay.value>0)return false
+ if(!anyYear&&eraTime<atDate(2009)&&+overlay.value>0)return false
  const x=X1-hx,z=Z1-hz
  if(cityActive&&rozdil?.blocked(x,z))return true
  if(window.KutyHomes?.blockedYard?.(x,z)&&!houseYear())return true
@@ -12868,7 +12868,7 @@ function loop(now){
  const torchMode=updateTorch(locked)
  state+='|torch'+torchMode
  if(watchers.update(now,F,!locked&&!waiting&&!paused&&!expanded&&!calmMotion.matches,R))state+='|mochylo'+floor(now*.04)
- state+=villagersFrame(now,locked,ground)+farmFrame(now,locked,ground)
+ state+=villagersFrame(now,locked,ground)+farmFrame(now,locked,ground)+carolersFrame(now,locked,ground)
  if(burning.size&&!calmMotion.matches&&visibleFires.length)state+='|fire'+floor(now*.025)
  if(state===prev){
   // The picture stands still over the village: time to prepare the ground for a turn or a fall.
@@ -13029,6 +13029,7 @@ function loop(now){
    fx.setFloat('pastPass',0)
    if(!leafless&&clearance<34&&!(snowSeen()&&snow.any))drawGrass()
    farm.draw(light,climate.enabled?daylight:1)
+   if(carolersShown())carolers.draw(light,daylight)
   }
   drawFlames(now,R,B)
   epoch=null;return
@@ -18595,6 +18596,26 @@ function farmFrame(now,locked,ground){
  const riding=sled?.riding||boats?.riding||fishing?.riding
  return farm.frame(now,{on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
   you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],head:Y-ground,
+  busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
+}
+// Winter evenings of the same years: carolers with a star, see carolers.js.
+const carolers=sand?null:globalThis.Carolers?.mount({
+ engine,BAB,g,compact:compactGPU,version:'4.5.0',stops:[[-58,-30],[162,123],[-58,-30]],
+ data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true))({walls:footWalls()})}:null,
+ ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
+ project:(x,y,z)=>{
+  if(!cardLens)return null
+  const q=onScreen(x,y,z,.6)
+  return q&&q.x>-90&&q.x<innerWidth+90&&q.y>-60&&q.y<innerHeight+260?q:null
+ },
+ lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots
+})
+const carolersShown=()=>!!carolers&&farmShown()&&climate.enabled&&(climate.season===3||climate.weather===4)
+function carolersFrame(now,locked,ground){
+ if(!carolers)return ''
+ const riding=sled?.riding||boats?.riding||fishing?.riding
+ return carolers.frame(now,{on:carolersShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],
   busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
 }
 const villagersShown=()=>!!villagers&&eraTime===today&&!scan3.enabled
