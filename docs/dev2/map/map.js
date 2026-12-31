@@ -8652,7 +8652,7 @@ let landWet='',wetNow=null,wetTold=0
 function tellVillage(now){
  const holds=ices.still>=ICE_HOLDS,runs=ices.run>=ICE_HOLDS,at=[snow.cx,snow.cz,restKey,riverSeen].join()
  const key=at+[holds,runs,...ices.holes.map(o=>[o.x,o.z,o.ice>=ICE_HOLDS].join()),drops?.wetList?.length||0,drops?.icy].join()
- if(key===landWet||now-wetTold<500)return
+ if(key===landWet||landWet&&now-wetTold<500)return
  if(!holds&&!snow.any&&climate.weather!==4&&!wetNow?.on)return
  const moved=!landWet;landWet=key;wetTold=now
  const S=snow.N,X0=snow.x,Z0=snow.z
@@ -11056,6 +11056,9 @@ view.onpointerup=e=>{
  if(tracked&&canMoveMap()&&!walk&&terrainTap.up(e,choose))return
  if(!mapDragged)choose()
 }
+const taken='Тут уже щось стоїть. Щоб це змінити, увімкніть олівець.'
+// The crown of a tree leaves its land free, a bench does not.
+const standsAt=(o,at)=>!!o&&(groupOf(o.species)!=='trees'||!!at&&hypot(at[0]-o.at[0],at[1]-o.at[1])<.7)
 function pickTerrain(e,tap){
  if(!tap||tap.id!==e.pointerId||hypot(tap.x-e.clientX,tap.y-e.clientY)>tap.limit)return
  if(treeMode){
@@ -11066,7 +11069,7 @@ function pickTerrain(e,tap){
   if(digs()){
    const at=groundUnder(tap.x,tap.y)
    if(!at)return
-   const o=!treeMode.draft&&!onSnow()&&(pickTunnel(tap.x,tap.y)||(canHeld()?null:brushTool==='water'?pondUnder(at):soilUnder(at)))
+   const o=!treeMode.draft&&!treeMode.add&&!onSnow()&&(pickTunnel(tap.x,tap.y)||(canHeld()?null:brushTool==='water'?pondUnder(at):soilUnder(at)))
    if(o)selectTree(o)
    if(o?.species==='tunnel')return
    slideTo(at,()=>aim().y,()=>digs());return
@@ -11074,6 +11077,8 @@ function pickTerrain(e,tap){
   const o=pickTree(tap.x,tap.y)
   if(o&&o.id===treeMode.draft?.id)return
   const busy=!!treeMode.draft
+  // Who adds does not touch what stands already: that belongs to the pencil.
+  if(treeMode.add){if(busy)doneTree();else if(treeMode.tool){const at=groundUnder(tap.x,tap.y);if(standsAt(o,at))houseTip(taken);else putTool(at)}return}
   if(busy)doneTree()
   if(o){if(selectedSite)clearHouseSelection();treeMode.folded=false;selectTree(o);return}
   pickHouse(e,tap)
@@ -13553,12 +13558,13 @@ function touchOnFoot(px,py){
  const at=footGround(px,py),far=p=>hypot(p[0]-X+hx,p[1]-Z+hz),busy=!!treeMode.draft
  let o=pickTree(px,py)
  // From inside a tunnel is taken by its walls.
- if(!o&&!treeMode.tool)o=at&&at.length>2&&tunnelAt(at)||null
+ if(!o&&!treeMode.tool&&!treeMode.add)o=at&&at.length>2&&tunnelAt(at)||null
  // The land in front of a tree is still land.
  if(o&&at&&treeMode.tool&&far(at)+1<far(o.at))o=null
  if(o&&o.id===treeMode.draft?.id)return
  if(busy)doneTree()
- if(!o&&!busy&&!treeMode.tool&&!below&&at?.length===2)o=plotAt(...at)?.o
+ if(treeMode.add&&o){if(!busy&&standsAt(o,at)){houseTip(taken);return}o=null}
+ if(!o&&!busy&&!treeMode.tool&&!treeMode.add&&!below&&at?.length===2)o=plotAt(...at)?.o
  if(o?.species==='plot'){plotPoint=-1;showWhole(o);return}
  if(o?.species==='tunnel'){showTunnel(o,at?.length>2&&at);return}
  if(o){selectTree(o);showPalette(true);faceDraft();return}
@@ -16702,8 +16708,6 @@ function panelParts(){
  treePanel.classList.toggle('digging',works)
  if(works&&!blank&&brushTool!=='water'&&!brushMore&&treeMode.fresh||plotIn&&treeMode.fresh)ui('treeYears').hidden=true
  treeBar.hidden=!blank&&!treeMode.folded&&!works
- // With empty hands the pencil itself is the way out.
- ui('treesClose').hidden=!d&&!treeMode.tool
  // A thing that stands stays what it is.
  ui('treeKinds').hidden=!!plotIn||d?.species==='spring'||!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
  // Undo belongs to the last saved change, not to the thing in hand.
@@ -16799,13 +16803,19 @@ function setTool(id){
  if(middle&&(tilt<STEEP-.1||!at||hypot(at[0]-middle[0],at[1]-middle[1])>navRange*.8||ringFit(at)!==1))slideTo(middle,()=>aim().y,digs,STEEP,true)
 }
 function showPalette(open){
+ // A tool taken without a thing in hand means that something new begins, also from the pencil.
+ if(treeMode.tool&&!treeMode.draft)treeMode.add=true
+ const idle=!treeMode.tool&&!treeMode.draft
+ // The pencil waits for a touch on a thing: until then it has nothing to show.
+ if(idle&&!treeMode.add)open=false
+ document.body.classList.toggle('adding',!!treeMode.add);ui('treesOpen').setAttribute('aria-pressed',String(!treeMode.add));ui('treePlus').hidden=!!treeMode.add||!idle
  const p=aim(),spot=digs()&&treeMode.folded===open&&groundUnder(p.x,p.y)
  treeMode.folded=!open;treePanel.hidden=!open&&!digs();treePanel.classList.toggle('slim',!open);ui('treeFold').setAttribute('aria-label',open?'Згорнути панель':'Розгорнути панель');ui('treeAway').hidden=true;ui('treeMain').hidden=false
  const d=treeMode.draft,id=onSnow()?treeMode.tool:boring()?'tunnel':d&&groupOf(d.species)==='land'?d.species==='plot'?'skin':brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
  b.setAttribute('aria-expanded',String(open))
  const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id).firstChild.cloneNode(true)
  if(icon){icon.setAttribute('width',24);icon.setAttribute('height',24)}
- b.replaceChildren(...icon?[icon]:[],id?snowTools[id]?.say||formOf(id).name:d?'Дерево':'Додати');b.classList.toggle('add',!id&&!d)
+ b.replaceChildren(...icon?[icon]:[],id?snowTools[id]?.say||formOf(id).name:d?'Дерево':treeMode.add?'Оберіть, що додати':'Торкніться того, що змінити');b.classList.toggle('hint',idle);b.disabled=idle
  treeFields();redrawDraft()
  if(spot&&!strolling)slideTo(spot,()=>aim().y,digs)
 }
@@ -17659,7 +17669,7 @@ const menuOf=id=>id==='dig'||id==='tunnel'||id==='water'&&sand||id==='can'||snow
 const menuKey=((globalThis.sand||'')+'dev2.')+'toolPanel',lastTool={tools:'dig',land:'heap'}
 let menuTop=0
 function keepMenu(){
- if(!treeMode)return
+ if(!treeMode?.add)return
  const t=treeMode.tool
  if(soilTools[t])lastTool[menuOf(t)]=t
  try{localStorage.setItem(menuKey,JSON.stringify({group:treeMode.group,tool:t,open:!treeMode.folded,top:menuTop,last:lastTool,brush:brushSize,sharp:brushSharp,more:brushMore,skin:skinKind,form:skinForm,drill:{bore:drill.bore,flat:drill.flat,tilt:drill.tilt,mode:drill.mode},pour:sandWater.pour,wide:shovel.wide}))}catch{}
@@ -17945,6 +17955,8 @@ async function keepTree(o,old,note=true){
 const savedTree=()=>treeMode.borrowed===treeMode.draft.id?null:treeEdits.get(treeMode.draft.id)||null
 function closeTree(){
  treeMode.draft=null;treeMode.borrowed=null;treeRevision++
+ // What was changed is let go. Only what is added goes on with the same tool.
+ if(!treeMode.add)treeMode.tool=null
  treeMode.strokes=[];ui('treeUndo').hidden=!treeMode.undos?.length
  if(strolling&&treeMode.glance!==undefined){tilt=treeMode.glance;delete treeMode.glance;levelCamera();prev=''}
  showPalette(!strolling&&!treeMode.folded&&!!treeMode.tool)
@@ -18030,8 +18042,12 @@ ui('treeRemove').onclick=()=>{
  ui('treeMain').hidden=true;ui('treeAway').hidden=false
 }
 ui('treeTool').onclick=()=>showPalette(treeMode.folded)
-ui('treeFold').onclick=()=>showPalette(treeMode.folded)
-function openTrees(){
+// With empty hands there is nothing to fold it for: it goes away.
+ui('treeFold').onclick=()=>treeMode.add&&!treeMode.tool&&!treeMode.draft?closeTrees():showPalette(treeMode.folded)
+// Two ways in: the plus opens what can be added, the pencil lets change what is there.
+function openTrees(add=false){
+ let undos=[]
+ if(treeMode){undos=treeMode.undos;closeTrees()}
  toMyWorld()
  if(walk)leaveWalk()
  const foot=strolling
@@ -18040,13 +18056,12 @@ function openTrees(){
  openModes(false);periodBox.hidden=true;clockBtn.setAttribute('aria-expanded','false')
  if(!foot){explore();release()}
  const was=menuWas()
- treeMode={draft:null,undos:[],tool:null,group:was?.group||'items',strokes:[],fresh:false}
- document.body.classList.add('trees');treeBar.hidden=false;ui('treeUndo').hidden=true;ui('treesOpen').setAttribute('aria-pressed','true')
+ treeMode={add,draft:null,undos,tool:null,group:was?.group||'items',strokes:[],fresh:false}
+ document.body.classList.add('trees');treeBar.hidden=false
  // On foot a tool of the land would lift the person up: there only its part of the panel opens, the tool waits for a touch.
  const lifts=foot&&soilTools[was?.tool]&&was.tool!=='water'&&was.tool!=='can'&&!snowTools[was.tool]
- if(was?.tool&&!lifts&&(foot||!snowTools[was.tool]))setTool(was.tool)
- showPalette(!!was?.open)
- if(!openTrees.told){openTrees.told=true;houseTip('Торкніться предмета, щоб змінити його.')}
+ if(add&&was?.tool&&!lifts&&(foot||!snowTools[was.tool]))setTool(was.tool)
+ showPalette(add)
 }
 function closeTrees(){
  if(!treeMode)return
@@ -18055,11 +18070,12 @@ function closeTrees(){
  if(selectedSite)clearHouseSelection()
  delveHome();digRing.querySelector('text').textContent=''
  const home=treeMode.home
- treeMode=null;document.body.classList.remove('trees');ui('treesOpen').setAttribute('aria-pressed','false')
+ treeMode=null;document.body.classList.remove('trees','adding');ui('treesOpen').setAttribute('aria-pressed','false')
  treeBar.hidden=treePanel.hidden=drillHold.hidden=drillUndo.hidden=true;treeBar.classList.remove('drills');digRing.setAttribute('hidden','');plotDrag=null;plotMarks.setAttribute('hidden','');lineMarks.setAttribute('hidden','');lineHint.hidden=true;lineHint.textContent='';liner.start=null;document.body.classList.remove('shovels');redrawDraft();comeDown(home);showMode()
 }
-// The pencil is a switch: lit, a touch takes a thing in hand. Not lit, people just walk.
-ui('treesOpen').onclick=()=>treeMode?closeTrees():openTrees()
+// The pencil is a switch: lit, a touch takes a thing in hand. Not lit, people just look and walk.
+ui('treesOpen').onclick=()=>treeMode&&!treeMode.add?closeTrees():openTrees()
+ui('treesPlus').onclick=ui('treePlus').onclick=()=>openTrees(true)
 ui('treesClose').onclick=closeTrees
 // A finger that starts on the chosen tree carries the tree, not the map.
 let carried=null
@@ -18969,7 +18985,7 @@ function selectHouse(id,anchor){
   const base=ref!=null?'Хата №'+(ref+1):'Хата · '+dateNames[slot()]
   const name=text=>{ui('houseLabel').textContent=text;ui('houseInfo').setAttribute('aria-label','Родинна сторінка · '+text);houseButton.setAttribute('aria-label','Редагувати вигляд · '+text)}
   // The map tells about a house. Changing it belongs to the design mode.
-  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode;ui('houseInfo').hidden=!!treeMode
+  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode||treeMode.add;ui('houseInfo').hidden=!!treeMode
   const site=selectedSite
   if(ref!=null)journalOp('readonly',s=>s.get('story:'+ref)).then(row=>{
    if(row?.title&&site===selectedSite){name(row.title);positionHouse()}
