@@ -2,7 +2,16 @@
 const $=id=>document.getElementById(id)
 const endpoint='https://hranky-kuty-media.greatcroissant33.chatgpt.site/api'
 const key=location.hash.slice(1)
-const valid=/^[A-Za-z0-9_-]{43}$/.test(key)
+const keyAccess=/^[A-Za-z0-9_-]{43}$/.test(key)
+let editorUser
+async function connectEditor(){
+ const [{firebaseConfig},F,A]=await Promise.all([import('../dialect/community-config.js'),import('https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js')])
+ const auth=A.getAuth(F.getApps().find(a=>a.name==='[DEFAULT]')||F.initializeApp(firebaseConfig))
+ await auth.authStateReady()
+ const uid=auth.currentUser?.uid
+ A.onAuthStateChanged(auth,user=>{if(user?.uid!==uid)location.reload()})
+ if(auth.currentUser&&!auth.currentUser.isAnonymous)editorUser=auth.currentUser
+}
 const say=s=>$( $('editor').hidden?'status':'hint').textContent=s
 const clock=t=>Math.floor(t/60)+':'+(t%60).toFixed(1).padStart(4,'0')
 let busy=false,current,route=[],dirty=false,isVideo=false,selected=0,api,mode,focusPoint
@@ -12,7 +21,10 @@ const changed=()=>!dirty||confirm('Вийти без збереження змі
 window.onbeforeunload=e=>{if(dirty||busy){e.preventDefault();e.returnValue=true}}
 async function call(action,params={},files={}){
  const f=new FormData()
- f.append('key',key);f.append('data',JSON.stringify({action,...params}))
+ if(keyAccess)f.append('key',key)
+ else if(editorUser)f.append('editorToken',await editorUser.getIdToken())
+ else throw Error('Увійди через кабінет редактора.')
+ f.append('data',JSON.stringify({action,...params}))
  for(const [k,v] of Object.entries(files))f.append(k,v,'upload.bin')
  const r=await fetch(endpoint,{method:'POST',body:f,credentials:'omit',referrerPolicy:'no-referrer'})
  const d=await r.json()
@@ -130,7 +142,7 @@ async function switchView(next,restore=false){
  $('housesTab').setAttribute('aria-pressed',String(byHouse))
  if(!byHouse)return list()
  $('detail').hidden=true;$('groupIndex').hidden=false
- if(!valid)return
+ if(!keyAccess&&!editorUser)return
  if(opened)return house(opened)
  say('Завантажую хати…')
  groups=await call('houses');renderGroups();say('Ракурси згруповані за номером хати на 3D-карті.')
@@ -144,9 +156,8 @@ $('saveYear').onclick=()=>run(async()=>{
 })
 async function list(){
  $('items').replaceChildren()
- if(!valid){
-  say('Відкрий повне посилання з ключем після знака #.')
-  try{await call('list')}catch(e){if(e.message.includes('повне посилання'))say('Сховище доступне. Відкрий повне посилання з ключем після знака #.')}
+ if(!keyAccess&&!editorUser){
+  say('Щоб відкрити архів, увійди через Google у кабінеті редактора й натисни «Анотатор».')
   return
  }
  say('Завантажую перелік…')
@@ -440,4 +451,9 @@ $('snap').onclick=()=>run(async()=>{
  current=await call('get',{id:current.id});renderShots()
  say('✓ Збережено №'+s.house+' · '+clock(t)+' · дивись «Архів»')
 })
-tick();run(list)
+tick();run(async()=>{
+ if(!keyAccess){
+  try{await connectEditor()}catch{throw Error('Не вдалося підключити кабінет. Онови сторінку.')}
+ }
+ await list()
+})
