@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 await import('../docs/map/villagers.js')
 await import('../docs/map/farm.js')
 await import('../docs/map/carolers.js')
-const {cast,create,step,words,songs,heard}=globalThis.Carolers
+const {cast,create,step,words,songs,heard,ear}=globalThis.Carolers
 // Three houses north of a road; a path is a strip of triangles, as in villagers.test.mjs.
 const strip=[[29,2],[31,2],[30,6],[31,2],[30,6],[32,6],[30,6],[32,6],[31,12]],house=[[28,10],[34,10],[34,20],[28,20]]
 const at=(x,l)=>l.map(p=>[p[0]+x,p[1]]),data={roads:[[4.6,[[0,0],[60,0],[120,0]]]],paths:[0,30,60].map(x=>({path:at(x,strip),walls:at(x,house)}))}
@@ -46,4 +46,11 @@ test('every recording is there and its lines go in order',async()=>{
   const b=await readFile(new URL('../docs/map/carolers/'+file+'.mp3',import.meta.url));assert(Math.abs(b.length*8/56000-time)<2.5,file+' '+b.length*8/56000)
   assert.equal(lines[0][0],0);assert(wish);lines.forEach(([t,text],i)=>assert(text&&t<time&&(!i||t>lines[i-1][0]+2)))
  }
+})
+test('the singing tells where to go: louder near, left and right, duller behind',()=>{
+ // Looking north: the right hand is east.
+ const R=[1,0,0],at=(x,z)=>ear(x,z,Math.hypot(x,z),R)
+ assert(at(0,10).loud>at(0,60).loud&&at(0,60).loud>at(0,150).loud&&at(0,150).loud>.01);assert.equal(at(0,240).loud,0)
+ assert(at(50,0).side>.8&&at(-50,0).side<-.8&&Math.abs(at(0,50).side)<1e-9)
+ assert(at(0,-40).clear<.6*at(0,40).clear)
 })

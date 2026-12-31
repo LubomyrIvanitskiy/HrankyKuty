@@ -30,6 +30,13 @@ globalThis.Carolers=(()=>{
  const READY=2.5,WISH=4,PACE=1.2,songOf=w=>songs[w.song%songs.length],stay=w=>READY+songOf(w).time+WISH
  // The second of the recording that is heard now; below 0 or above time there is no singing.
  const heard=w=>w.sing>0?songOf(w).time+WISH-w.sing:-1
+ // Heard from afar, so that they can be found by ear: how loud, how far to a side (-1 left, 1 right) and how clear, in hertz.
+ // What is behind the back, or far away, sounds duller. R is the right hand of the listener.
+ const FAR=240
+ function ear(x,z,d,R){
+  const flat=max(3,hypot(x,z)),l=hypot(R[0],R[2])||1,side=clamp((x*R[0]+z*R[2])/l/flat,-1,1),front=(z*R[0]-x*R[2])/l/flat
+  return {loud:clamp((FAR-d)/60)/(1+(d/17)**1.5),side:.9*side,clear:(900+7000/(1+d/45))*(front<0?1+.5*front:1)}
+ }
  // Up and down the streets named by stops, at every house with a path from the road.
  function create(data,stops){
   const V=globalThis.Villagers,net=V.network(data.roads),legs=stops.slice(1).map((q,i)=>V.route(net,stops[i],q)).filter(Boolean)
@@ -179,20 +186,21 @@ globalThis.Carolers=(()=>{
   }
   function sing(env){
    const boy=world.all[0],[x,,z]=env.eye,d=hypot(boy.x-x,boy.z-z,(boy.y??env.eye[1])+1.4-env.eye[1])
-   if(!ctx||ctx.state!=='running'||document.hidden||env.still||env.paused||d>75){hush();return}
+   if(!ctx||ctx.state!=='running'||document.hidden||env.still||env.paused||d>FAR){hush();return}
    const song=songOf(world),sound=tape(song),t=heard(world)
    if(!sound||t<0||t>=song.time){if(voice?.song!==song||t>=song.time)hush();return}
    if(voice&&voice.song!==song)hush()
    if(!voice){
-    const s=ctx.createBufferSource(),v=ctx.createGain(),pan=ctx.createStereoPanner?.()
-    s.buffer=sound;v.gain.value=0;s.connect(v);if(pan)v.connect(pan).connect(ctx.destination);else v.connect(ctx.destination)
-    s.start(0,t);voice={s,v,pan,song,from:ctx.currentTime-t}
+    const s=ctx.createBufferSource(),v=ctx.createGain(),dull=ctx.createBiquadFilter(),pan=ctx.createStereoPanner?.()
+    s.buffer=sound;v.gain.value=0;dull.type='lowpass';dull.frequency.value=6000;s.connect(dull).connect(v);if(pan)v.connect(pan).connect(ctx.destination);else v.connect(ctx.destination)
+    s.start(0,t);voice={s,v,pan,dull,song,from:ctx.currentTime-t}
    }
    // The words and the walk on follow the voice, also when the picture is slow.
    world.sing=max(.01,song.time+WISH-min(song.time,ctx.currentTime-voice.from))
-   const R=api.right(),k=1/(1+(d/11)**2)
-   voice.v.gain.setTargetAtTime(k*clamp((75-d)/20),ctx.currentTime,.12)
-   voice.pan?.pan.setTargetAtTime(.6*clamp(((boy.x-x)*R[0]+(boy.z-z)*R[2])/max(3,d),-1,1),ctx.currentTime,.12)
+   const R=api.right(),e=ear(boy.x-x,boy.z-z,d,R),now=ctx.currentTime
+   voice.v.gain.setTargetAtTime(e.loud,now,.12)
+   voice.dull.frequency.setTargetAtTime(e.clear,now,.12)
+   voice.pan?.pan.setTargetAtTime(e.side,now,.08)
   }
   for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(armed)ctx=api.unlock()||ctx},true)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()})
@@ -243,5 +251,5 @@ globalThis.Carolers=(()=>{
    get world(){return world},get models(){return models},get voice(){return voice}
   }
  }
- return {cast,create,place,step,words,mount,songs,heard}
+ return {cast,create,place,step,words,mount,songs,heard,ear}
 })()
