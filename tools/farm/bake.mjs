@@ -43,9 +43,31 @@ function value(sampler,t,size,turn){
 // Movements the author did not make: joints turned about the side axis over what the clip does.
 // bend {joint: [degrees, swing, where in the circle it starts, lift while going forward, circles in the clip]}, down and back are plus.
 function lean(m,q,u){
- const [base,swing=0,start=0,lift=0,times=1]=q,f=2*Math.PI*(u*times+start),a=(base+swing*Math.sin(f)+lift*Math.max(0,-Math.cos(f)))*Math.PI/180,c=Math.cos(a),s=Math.sin(a),[x,y,z]=m.slice(12)
+ const [base,swing=0,start=0,lift=0,times=1,wag=0,drop=0]=q,f=2*Math.PI*(u*times+start),a=(base+swing*Math.sin(f)+lift*Math.max(0,-Math.cos(f)))*Math.PI/180,c=Math.cos(a),s=Math.sin(a),[x,y,z]=m.slice(12)
  const w=(opt.yaw||0)*Math.PI/180,C=Math.cos(w),S=Math.sin(w),go=[1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1],back=[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]
+ // Drop: a short neck that has to reach the grass, in metres.
+ if(drop){m=[...m];m[13]-=drop/scale;go[13]+=drop/scale;back[13]-=drop/scale}
+ // Wag: from side to side about the upright axis.
+ if(wag){const r=wag*Math.PI/180*Math.sin(2*Math.PI*u+1),e=Math.cos(r),h=Math.sin(r);m=mul(back,mul([e,0,-h,0,0,1,0,0,h,0,e,0,0,0,0,1],mul(go,m)))}
  return mul(back,mul([C,0,S,0,0,1,0,0,-S,0,C,0,0,0,0,1],mul([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1],mul([C,0,-S,0,0,1,0,0,S,0,C,0,0,0,0,1],mul(go,m)))))
+}
+// A walk by the feet: each hoof stands still on the ground while the body goes over it, then it is lifted and carried
+// forward. The two joints above follow the hoof. gait {step, stand (part of the circle on the ground), up, sink (metres),
+// legs: [[upper joint, lower joint, fetlock, when it starts, 1 = the knee looks forward, -1 = back, move forward (metres)]]}
+const side=p=>{const w=(opt.yaw||0)*Math.PI/180;return [-p[0]*Math.sin(w)+p[2]*Math.cos(w),p[1]]}
+function strides(gait,clip,t,u,size){
+ const at=worlds(clip,t,null,0),name=new Map([...at.keys()].map(n=>[n.getName(),n])),out={},deg=180/Math.PI,ang=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1]),near=a=>Math.atan2(Math.sin(a),Math.cos(a))
+ for(const [upper,lower,foot,start,knee,shift=0,up=gait.up] of gait.legs){
+  const [H,K,F]=[upper,lower,foot].map(n=>side(at.get(name.get(n)).slice(12))),a=Math.hypot(K[0]-H[0],K[1]-H[1]),b=Math.hypot(F[0]-K[0],F[1]-K[1])
+  const f=(u+start)%1,air=f>gait.stand?(f-gait.stand)/(1-gait.stand):0,ease=air*air*(3-2*air),lift=Math.sin(Math.PI*air)**1.3
+  const go=air?-.5+ease:.5-f/gait.stand,T=[F[0]+(shift+gait.step*go)/size,F[1]+(gait.sink+up*lift)/size]
+  const d=Math.min((a+b)*.9995,Math.max(Math.abs(a-b)*1.01,Math.hypot(T[0]-H[0],T[1]-H[1]))),way=ang(H,T),open=Math.acos(Math.min(1,Math.max(-1,(a*a+d*d-b*b)/(2*a*d))))
+  // Angles are counted from straight up, forward is plus: a leg looks down, so a knee to the front turns the upper bone back.
+  const one=way-knee*open,P=[H[0]+a*Math.sin(one),H[1]+a*Math.cos(one)],E=[H[0]+d*Math.sin(way),H[1]+d*Math.cos(way)]
+  const A=near(one-ang(H,K)),all=near(ang(P,E)-ang(K,F))
+  out[upper]=[A*deg];out[lower]=[near(all-A)*deg];out[foot]=[-all*deg*(1-.75*lift)+34*lift]
+ }
+ return out
 }
 function worlds(clip,t,bend,u){
  const own=new Map()
@@ -131,7 +153,7 @@ for(const [id,c] of Object.entries(opt.clips||{idle:{of:0}})){
  const clip=clips[c.of??0],end=c.to??Math.max(...(clip?.listSamplers()||[]).map(s=>s.getInput().getMax([])[0])),from=c.from||0,n=c.frames||16
  list[id]={at:frames.length,n,time:c.time||+(end-from).toFixed(3),once:c.once||undefined,speed:c.speed}
  for(let i=0;i<n;i++){
-  const q=pose(clip,from+(end-from)*i/(c.once?n-1:n),c.bend,i/n),p=kept.map(j=>rot(q.P[j]).map((v,k)=>(v-mid[k])*scale)),nn=kept.map(j=>rot(unit([0,1,2].map(c=>first1[j].reduce((s,i)=>s+q.N[i][c],0)))))
+  const time=from+(end-from)*i/(c.once?n-1:n),q=pose(clip,time,c.gait?{...strides(c.gait,clip,time,i/n,scale),...c.bend}:c.bend,i/n),p=kept.map(j=>rot(q.P[j]).map((v,k)=>(v-mid[k])*scale)),nn=kept.map(j=>rot(unit([0,1,2].map(c=>first1[j].reduce((s,i)=>s+q.N[i][c],0)))))
   // Legs without joints: everything under the belly steps, left and right in turn.
   if(c.stride){const {top,swing,lift}=c.stride;for(const v of p)if(v[1]<top){const f=2*Math.PI*(i/n+(v[0]<0?.5:0)),k=1-Math.max(0,v[1])/top;v[2]-=swing*Math.sin(f)*k;v[1]+=lift*Math.max(0,-Math.cos(f))*Math.min(1,k*3)}}
   // A walk that goes away from its place: the map moves the animal itself.

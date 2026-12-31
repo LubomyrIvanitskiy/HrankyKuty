@@ -88,24 +88,35 @@ globalThis.Farm=(()=>{
    homes.push(home)
    all.push({kind:'dog',home,x:home.hook[0]+sin(a+.5)*1.1,z:home.hook[1]+cos(a+.5)*1.1,a:a+.4,clip:'idle',t:rand()*9,hop:0,wait:0,size:1})
   }
-  for(const place of cast.herds){const g={...place};if(g.fly)g.flight=route(g.fly);herds.push(g);for(let i=0;i<g.n;i++){
+  for(const place of cast.herds){const g={...place};if(g.fly)g.flight=route(g.fly)
+   // A herd that goes round its pasture all day is somewhere else at every hour.
+   if(g.trail){g.way=route([...g.trail,g.trail[0]]);g.s=floor((data.day||0)*2%1*(g.way.length-1));[g.x,g.z]=g.way[g.s]}
+   herds.push(g);for(let i=0;i<g.n;i++){
    const u=TAU*(i/g.n+rand()*.1),r=g.r*(.35+.6*rand())
    const at=[g.x+sin(u)*r,g.z+cos(u)*r]
    if(g.wet)for(let j=0;j<40&&!data.wet?.(...at);j++){const u=TAU*rand(),r=g.r*sqrt(rand());at[0]=g.x+sin(u)*r;at[1]=g.z+cos(u)*r}
-   all.push({kind:g.kind[i%g.kind.length],herd:g,lead:!i,x:at[0],z:at[1],a:rand()*TAU,clip:'idle',t:rand()*9,wait:2+rand()*9,hop:0,eats:rand()<.6,size:.94+rand()*.12,up:0,lane:[(i%2?1:-1)*(.5+(i>>1)*1.15),floor((i+1)/2)*.95+rand()*.3]})
+   if(g.trail){at[0]=g.x+sin(i*2.4)*g.r*sqrt((i+.5)/g.n);at[1]=g.z+cos(i*2.4)*g.r*sqrt((i+.5)/g.n)}
+   all.push({kind:g.kind[i%g.kind.length],herd:g,lead:!i,x:at[0],z:at[1],a:rand()*TAU,clip:'idle',t:rand()*9,wait:2+rand()*9,hop:0,eats:rand()<.6,size:.94+rand()*.12,up:0,slot:[sin(i*2.4)*g.r*sqrt((i+.5)/g.n),cos(i*2.4)*g.r*sqrt((i+.5)/g.n)],lane:[(i%2?1:-1)*(.5+(i>>1)*1.15),floor((i+1)/2)*.95+rand()*.3]})
   }}
-  return {all,homes,herds}
+  const mess=[]
+  for(const [x,z,r,n,big] of cast.mess||[])for(let i=0;i<n;i++){const u=rand()*TAU,q=r*sqrt(rand()),a=x+sin(u)*q,b=z+cos(u)*q;if((data.wet?.(a,b)??null)===null&&!data.roads.some(([w,l])=>l.slice(1).some((e,j)=>off([a,b],l[j],e)<abs(w)/2+.3)))mess.push([a,b,big,i,big&&i%3===0?2+i%4:0])}
+  const balls=(cast.balls||[]).map(([x,z])=>({x,z,home:[x,z],h:0,v:[0,0,0],m:[1,0,0,0,1,0,0,0,1],stuck:[],rest:0}))
+  return {all,homes,herds,mess,balls}
  }
- const swap=(p,clip)=>{if(p.clip!==clip){p.was=[p.clip,p.t];p.clip=clip;p.t=0;p.mix=0}}
+ const swap=(p,clip,t=0)=>{if(p.clip!==clip){p.was=[p.clip,p.t];p.clip=clip;p.t=t;p.mix=0}}
 
  // They live on by dt seconds. env: you [x,z] on foot. Answers who barks now.
  function step(world,dt,env,models,rand=random){
   const barks=[]
-  for(const g of world.herds)if(g.flight)flock(g,world.all,dt,env,models,rand)
+  for(const g of world.herds){
+   if(g.flight)flock(g,world.all,dt,env,models,rand)
+   // The herd eats its way along the pasture. Driven off, it comes back to its way little by little.
+   if(g.way){const [x,z]=g.way[g.s],d=hypot(x-g.x,z-g.z),n=min(d,g.roam*dt);if(d>.01){g.x+=(x-g.x)/d*n;g.z+=(z-g.z)/d*n}if(d<2)g.s=(g.s+1)%(g.way.length-1)}
+  }
   for(const p of world.all){
    if(p.herd?.air){p.t+=dt*(p.as?1:3);swap(p,p.as?'idle':'walk');p.mix=p.was=undefined;continue}
-   const clips=models[p.kind]?.clips||{idle:1},has=c=>!!clips[c]
-   p.t+=dt*(p.pace||1);if(p.mix!==undefined&&(p.mix+=dt*4)>=1)p.mix=p.was=undefined
+   const clips=models[p.kind]?.clips||{idle:1},has=c=>!!clips[c],cow=p.kind.startsWith('cow')
+   p.t+=dt*(p.pace||1);if(p.mix!==undefined&&(p.mix+=dt*(!cow?4:p.clip==='kick'?6:p.clip==='walk'?2.6:1.3))>=1)p.mix=p.was=undefined
    let go=null,speed=0
    if(p.kind==='dog'){
     const h=p.home,near=inYard(h,env.you)
@@ -127,7 +138,17 @@ globalThis.Farm=(()=>{
     if(!keepOut(h,p,go))go=around(h,p,go)
    }else{
     const g=p.herd
-    if(p.wait>0){
+    if(g.way&&!p.drive&&!p.kick){
+     // Each has its place in the herd, eats there, goes on a few steps with the nose in the grass, and hurries when left behind.
+     p.wait-=dt
+     const x=g.x+p.slot[0]-p.x,z=g.z+p.slot[1]-p.z,d=hypot(x,z)
+     if(p.late?d<2.5:d>9)p.late=!p.late
+     if(p.late&&!p.goal||p.wait<=0&&!p.goal&&d>1.2){
+      const n=p.late?min(d,6):min(d,1.5+rand()*2.5),a=atan2(x,z)+(rand()-.5)*(p.late?.2:.7);let goal=null
+      for(const e of [0,.6,-.6,1.2,-1.2]){const q=[p.x+sin(a+e)*n,p.z+cos(a+e)*n];if(!env.wall?.(...q)&&(env.wet?.(...q)??null)===null&&!world.all.some(o=>o!==p&&o.herd===g&&hypot(o.x-q[0],o.z-q[1])<g.room)){goal=q;break}}
+      p.goal=goal;if(!goal)p.wait=1+rand()*2
+     }
+    }else if(p.wait>0){
      p.wait-=dt
      if(p.wait<=0){
       const u=rand()*TAU,r=g.r*sqrt(rand());p.goal=[g.x+sin(u)*r,g.z+cos(u)*r]
@@ -136,7 +157,7 @@ globalThis.Farm=(()=>{
       if(!has('walk')||g.wet&&!env.wet?.(...p.goal)||world.all.some(q=>q!==p&&q.herd===g&&hypot(q.x-p.goal[0],q.z-p.goal[1])<g.room)){p.goal=null;p.wait=2+rand()*4}
      }
     }
-    if(p.goal){go=p.goal;speed=g.pace}
+    if(p.goal){go=p.goal;speed=p.late?.8:g.pace}
     // Sent on with the stick: straight that way, round the walls, never into the water.
     if(p.kick){
      // It turns its back to whoever hit it, throws up the hind legs, and only then runs.
@@ -177,7 +198,9 @@ globalThis.Farm=(()=>{
    if(d>.12){
     const a=atan2(go[0]-p.x,go[1]-p.z),turn=abs(gap(p.a,a))
     p.a=towards(p.a,a,dt*(p.kind==='dog'||p.angry?7:p.drive?1.7:p.herd.kind[0].startsWith('cow')?.7:2.5))
-    const v=speed*max(0,1-turn/1.3)
+    let v=speed*max(cow?.45:0,1-turn/1.3)
+    // So much weight neither starts nor stops at once.
+    if(cow)v=min(v,(p.v||0)+dt*.7,.12+d*1.1)
     const n=min(d,v*dt)
     let b=p.a
     // Round the corner of a house or along a fence.
@@ -187,15 +210,88 @@ globalThis.Farm=(()=>{
    }else{
     p.v=0
     if(p.look!==undefined)p.a=towards(p.a,p.look,dt*7)
-    else if(p.goal&&p.herd){p.goal=null;p.wait=5+rand()*14;p.eats=has('eat')&&rand()<.75}
+    else if(p.goal&&p.herd){p.goal=null;p.wait=(p.late?.1:p.herd.way?3:5)+rand()*(p.late?.3:p.herd.way?9:14);p.eats=has('eat')&&rand()<(p.herd.way?.9:.75)}
    }
    const moving=p.v>.05&&d>.12
    if(p.sings!==undefined&&(p.sings-=dt)<=0)p.sings=undefined
    if(!moving&&p.sings===undefined&&has('call')&&rand()<dt*.03){p.sings=clips.call.time;p.eats=false}
-   swap(p,p.kick?.t!==undefined&&has('kick')?'kick':p.angry&&has('angry')?'angry':moving&&has('walk')&&!p.swims?'walk':p.sings!==undefined?'call':p.eats&&has('eat')?'eat':'idle')
+   swap(p,p.kick?.t!==undefined&&has('kick')?'kick':p.angry&&has('angry')?'angry':moving&&has('walk')&&!p.swims?cow&&!p.late&&!p.drive&&p.v<.5&&has('graze')?'graze':'walk':p.sings!==undefined?'call':p.eats&&has('eat')?'eat':'idle',cow&&!p.kick?rand()*3:0)
    const stride=clips[p.clip]?.speed;p.pace=stride?moving?clamp(p.v/stride,.5,4):0:1
   }
   return barks
+ }
+ // A football. It rolls from the foot, down the slope and off the walls, and what lies in the grass sticks to it.
+ // h: how high over the ground, v: east, up, north, m: how it is turned, stuck: spots on it, [direction, size, pale].
+ const BALL=.11
+ function roll(world,dt,env){
+  const you=env.you,was=world.foot,walk=you&&was&&dt?[(you[0]-was[0])/dt,(you[1]-was[1])/dt]:[0,0],pace=min(9,hypot(...walk)),ground=env.ground||(()=>0),kicks=[]
+  world.foot=you&&[...you]
+  for(const b of world.balls){
+   b.rest=max(0,b.rest-dt)
+   if(you){
+    const x=b.x-you[0],z=b.z-you[1],d=hypot(x,z)||1e-6
+    if(d<.48&&b.h<.6&&!b.rest&&pace>.2){
+     // Mostly where the foot goes, a little to the side it was hit on.
+     const u=x/d*.45+walk[0]/pace*.55,w=z/d*.45+walk[1]/pace*.55,l=hypot(u,w)||1,s=1.6+pace*1.25
+     b.v=[u/l*s,pace>4?1.4+pace*.22:.25,w/l*s];b.rest=.3;kicks.push([b,s])
+    }else if(d>70&&hypot(b.x-b.home[0],b.z-b.home[1])>55){[b.x,b.z]=b.home;b.v=[0,0,0];b.h=0}
+   }
+   const go=hypot(b.v[0],b.v[2]),wet=(env.wet?.(b.x,b.z)??null)!==null
+   if(go<.02&&b.h<=0&&abs(b.v[1])<.1&&!b.moved)continue
+   const y=ground(b.x,b.z),n=max(1,Math.ceil(go*dt/.2))
+   for(let i=0;i<n;i++)for(const j of [0,2]){
+    const s=b.v[j]*dt/n,x=b.x+(j?0:s),z=b.z+(j?s:0)
+    if(env.wall?.(x+(j?0:Math.sign(s)*BALL),z+(j?Math.sign(s)*BALL:0)))b.v[j]*=-.5
+    else{b.x=x;b.z=z}
+   }
+   const next=ground(b.x,b.z)
+   b.v[1]-=9.8*dt;b.h+=b.v[1]*dt+y-next
+   const touch=b.h<=.01
+   if(touch){
+    b.h=0;b.v[1]=b.v[1]<-1.2?-b.v[1]*.45:0
+    const e=.25,k=wet?3:1,low=(go<.15?.35:1),gx=(ground(b.x+e,b.z)-ground(b.x-e,b.z))/(2*e),gz=(ground(b.x,b.z+e)-ground(b.x,b.z-e))/(2*e)
+    // Grass holds a slow ball even on a gentle slope.
+    if(hypot(gx,gz)>.07){b.v[0]-=gx*5*dt*low;b.v[2]-=gz*5*dt*low}
+    const s=hypot(b.v[0],b.v[2]),left=max(0,s-(1.15*k+s*.22*k)*dt);if(s){b.v[0]*=left/s;b.v[2]*=left/s}
+   }
+   const s=hypot(b.v[0],b.v[2]);b.moved=s>.02||b.h>0
+   if(s>.001){
+    const a=s*dt/BALL,c=cos(a),q=sin(a),ux=b.v[2]/s,uz=-b.v[0]/s,t=1-c,r=[t*ux*ux+c,-q*uz,t*ux*uz,q*uz,c,-q*ux,t*ux*uz,q*ux,t*uz*uz+c],m=b.m
+    b.m=[0,1,2].flatMap(i=>[0,1,2].map(j=>r[i*3]*m[j]+r[i*3+1]*m[3+j]+r[i*3+2]*m[6+j]))
+   }
+   if(wet)b.stuck.length=0
+   else if(touch&&s>.05){
+    const i=world.mess.findIndex(q=>abs(q[0]-b.x)<.3&&hypot(q[0]-b.x,q[1]-b.z)<(q[2]?.2:.1))
+    if(i>=0&&b.last!==world.mess[i]){
+     b.last=world.mess[i]
+     const [,,big,seed]=world.mess[i]
+     // Down, as the ball itself sees it.
+     for(let k=0;k<(big?4:1)&&b.stuck.length<36;k++){const d=[sin(seed*3+k*2)*.3*(big||.4),-1,cos(seed*5+k*2)*.3*(big||.4)],l=hypot(...d);b.stuck.push([[0,1,2].map(j=>(b.m[j]*d[0]+b.m[3+j]*d[1]+b.m[6+j]*d[2])/l),(big?.034:.024)*(.8+.4*abs(sin(seed+k))),big?0:1])}
+     if(!big)world.mess.splice(i,1);else{b.v[0]*=.6;b.v[2]*=.6}
+     world.trodden=(world.trodden||0)+1
+    }
+   }
+  }
+  return kicks
+ }
+ // Twelve black patches and twenty white ones on a unit ball: [direction, colour] by threes.
+ const leather=(()=>{
+  const f=(1+sqrt(5))/2,V=[[-1,f,0],[1,f,0],[-1,-f,0],[1,-f,0],[0,-1,f],[0,1,f],[0,-1,-f],[0,1,-f],[f,0,-1],[f,0,1],[-f,0,-1],[-f,0,1]],out=[],one=v=>{const l=hypot(...v);return v.map(q=>q/l)},mid=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
+  for(const [a,b,c] of [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]].map(q=>q.map(i=>V[i]))){
+   const p=[mid(a,b,1/3),mid(a,b,2/3),mid(b,c,1/3),mid(b,c,2/3),mid(c,a,1/3),mid(c,a,2/3)],m=mid(mid(a,b,.5),c,1/3),add=(k,...q)=>{for(const v of q)out.push([one(v),k])}
+   add(0,a,p[0],p[5]);add(0,b,p[2],p[1]);add(0,c,p[4],p[3])
+   for(let i=0;i<6;i++){const u=p[i],w=p[(i+1)%6],x=mid(m,u,.55),y=mid(m,w,.55),h=mid(u,w,.5);add(1,m,x,y);add(1,x,u,h);add(1,x,h,y);add(1,y,h,w)}
+  }
+  return out
+ })()
+ function ballMesh(out,b,y){
+  const m=b.m,dirt=min(1,b.stuck.length/36),turn=v=>[0,1,2].map(i=>m[i*3]*v[0]+m[i*3+1]*v[1]+m[i*3+2]*v[2]),white=[.86-.2*dirt,.85-.22*dirt,.8-.3*dirt],black=[.09,.09,.1]
+  for(const [v,k] of leather){const n=turn(v);out.push(b.x+n[0]*BALL,y+BALL+n[1]*BALL,b.z+n[2]*BALL,...n,...(k?white:black))}
+  for(const [d,r,pale] of b.stuck){
+   const s=hypot(d[0],d[2])>.3?[d[2],0,-d[0]]:[0,d[2],-d[1]],l=hypot(...s),u=s.map(v=>v/l),w=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]]
+   const at=(a,q,h)=>{const e=[0,1,2].map(i=>d[i]*(BALL+h)+(u[i]*cos(a)*1.3+w[i]*sin(a))*q);return turn(e)},n=turn(d),c=pale?[.3,.3,.17]:[.22,.16,.08],top=pale?[.72,.72,.62]:[.27,.2,.1]
+   for(let i=0;i<6;i++){const a=TAU*i/6,e=TAU*(i+1)/6;for(const [q,k] of [[at(a,r,-.004),c],[at(e,r,-.004),c],[at(0,0,.012),top]])out.push(b.x+q[0],y+BALL+q[1],b.z+q[2],...n,...k)}
+  }
  }
  // A tap with the stick: the cow before you goes where you look, those beside it go along.
  function drive(world,you,a,rand=random){
@@ -205,7 +301,7 @@ globalThis.Farm=(()=>{
   if(rand()<.2)ahead.p.kick={turn:.35,done:false}
   for(const q of cows){
    const d=hypot(q.x-ahead.p.x,q.z-ahead.p.z)
-   if(q===ahead.p||q.herd===ahead.p.herd&&d<11)q.drive={a:a+(q===ahead.p?0:(rand()-.5)*.25),left:q===ahead.p?17:15-d*.4,wait:q===ahead.p?.12:.3+d*.12,v:q===ahead.p?ahead.p.kick?2.3:1.5:1.3}
+   if(q===ahead.p||q.herd===ahead.p.herd&&d<14)q.drive={a:a+(q===ahead.p?0:(rand()-.5)*.25),left:q===ahead.p?17:16-d*.3,wait:q===ahead.p?.12:.3+d*.12,v:q===ahead.p?ahead.p.kick?2.1:1.35:1.05+rand()*.3}
   }
   return ahead.p
  }
@@ -262,6 +358,35 @@ globalThis.Farm=(()=>{
   }
   return P(w-.09,.21,d+.06)
  }
+ // What geese and cows leave in the grass. Small: a grey-green coil with a white cap. Of a cow: a round flat cake,
+ // dried out in the sun, and field mushrooms like to come up from under it.
+ function messMesh(out,[x,z,big,seed,caps],ground){
+  const n=big?14:6,r=(big?.15:.032)*(.8+.5*abs(sin(seed*7.1))),dry=big?.55+.45*abs(sin(seed*3.3)):1,rings=big?[[1,-.004],[.93,.018],[.72,.024],[.66,.017],[.38,.021],[.32,.015]]:[[1,-.004],[.55,.018]],top=big?.017:.033
+  const k=big?[.36,.28,.17].map(v=>v*dry):[.27,.27,.15],cap=big?[.44,.35,.22].map(v=>v*dry):[.8,.8,.74],turn=seed*2.4
+  const at=(i,[s,h])=>{const a=turn+TAU*i/n,q=r*s*(1+(big?.045*sin(TAU*i/n*2+seed):.22*sin(i*2.3+seed))),u=x+cos(a)*q*(big?1:1.7),w=z+sin(a)*q;return [u,ground(u,w)+h,w]}
+  for(let i=0;i<n;i++){
+   const e=(i+1)%n,m=turn+TAU*(i+.5)/n
+   rings.slice(1).forEach((q,j)=>{const a=at(i,rings[j]),b=at(e,rings[j]),c=at(i,q),d=at(e,q),t=j?.15*Math.sign(q[1]-rings[j][1]):.55,o=j%2?cap:k;for(const v of [a,b,d,a,d,c])out.push(...v,cos(m)*t,.9,sin(m)*t,...o)})
+   for(const v of [at(i,rings.at(-1)),at(e,rings.at(-1)),[x,ground(x,z)+top,z]])out.push(...v,0,1,0,...cap)
+  }
+  for(let i=0;i<(caps||0);i++){
+   const a=seed*4.1+i*1.15,d=r*(.98+.16*abs(sin(seed+i*2))),R=.026+.016*abs(sin(seed*5+i*3)),h=.03+.02*abs(sin(seed*2+i)),u=x+cos(a)*d,w=z+sin(a)*d,y=ground(u,w),N=9
+   const ring=(q,b,j)=>[u+cos(TAU*j/N)*q,y+b,w+sin(TAU*j/N)*q]
+   for(let j=0;j<N;j++){
+    const c=cos(TAU*(j+.5)/N),t=sin(TAU*(j+.5)/N),put=(p,q,m,f,o)=>{for(const v of [ring(...p,j),ring(...p,j+1),ring(...q,j+1),ring(...p,j),ring(...q,j+1),ring(...q,j)])out.push(...v,c*m,f,t*m,...o)}
+    put([R*.36,-.01],[R*.32,h],1,.1,[.86,.83,.77]);put([R*.3,h],[R*.96,h-.003],.2,-.9,[.62,.42,.38])
+    put([R*.96,h-.003],[R,h+R*.28],.95,.3,[.93,.91,.86]);put([R,h+R*.28],[R*.66,h+R*.72],.6,.8,[.95,.93,.89]);put([R*.66,h+R*.72],[0,h+R*.86],.15,1,[.96,.95,.91])
+   }
+  }
+ }
+ // A haycock on the meadow, with the pole it was made around.
+ function hayMesh(out,x,z,size,ground){
+  const n=14,rows=[[1.12,-.1],[1.25,.3],[1.2,.75],[.98,1.2],[.62,1.62],[.24,1.93],[0,2.02]],w=(i,j)=>1+.06*sin(i*2.7+j*1.9+x)+.04*sin(i*5.1-j*3+z)
+  const at=(i,j)=>{const a=TAU*i/n,q=rows[j][0]*size*w(i%n,j),u=x+cos(a)*q,v=z+sin(a)*q;return [u,ground(x,z)+(j?rows[j][1]*size:min(0,ground(u,v)-ground(x,z))-.05),v]}
+  const nor=(i,j)=>{const a=TAU*i/n,p=rows[max(0,j-1)],q=rows[min(6,j+1)],d=q[1]-p[1],e=p[0]-q[0],l=hypot(d,e);return [cos(a)*d/l,e/l,sin(a)*d/l]}
+  for(let j=0;j<6;j++)for(let i=0;i<n;i++)for(const [a,b] of [[i,j],[i+1,j],[i+1,j+1],[i,j],[i+1,j+1],[i,j+1]]){const t=.84+.3*abs(sin((a%n)*12.9+b*7.7+x));out.push(...at(a,b),...nor(a,b),.66*t,.56*t,.29*t)}
+  const y=ground(x,z)+1.9*size;for(let i=0;i<5;i++){const a=TAU*i/5,b=TAU*(i+1)/5,p=(q,h)=>[x+cos(q)*.035,y+h,z+sin(q)*.035];for(const v of [p(a,0),p(b,0),p(b,.45),p(a,0),p(b,.45),p(a,.45)])out.push(...v,cos(a),0,sin(a),.4,.31,.2)}
+ }
  // The chain hangs from the ring to the collar and lies on the ground where it is long.
  function chainMesh(out,from,to,ground,length){
   const n=26,d=hypot(...from.map((v,i)=>to[i]-v)),slack=max(0,length-d),sag=sqrt(slack*max(d,.3)*.375)+.03,p=[]
@@ -283,22 +408,34 @@ globalThis.Farm=(()=>{
 
  function mount(api){
   const {engine,BAB,g}=api,models={},failed={}
-  let world=null,last=0,seen=[],stamp=0,fx=null,plain=null,still=null,loose=null,hooks=[],noise=null,noisy=false,ctx=null,bed=null
+  let world=null,last=0,rolls='',seen=[],stamp=0,fx=null,plain=null,still=null,litter=null,loose=null,hooks=[],noise=null,noisy=false,ctx=null,bed=null
     // The stick in the hand beside the cows.
   const button=document.createElement('button'),style=document.createElement('style')
   let swing=0,hit=false,held=0
   button.id='cowStick';button.type='button';button.hidden=true;button.textContent='Вдарити'
   button.setAttribute('aria-label','Вдарити корову палкою, щоб ішла туди, куди дивишся')
-  style.textContent=`#cowStick{position:absolute;z-index:11;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:46px;padding:0 24px;border:1.5px solid #9df1dcb0;border-radius:23px;background:#102935e8;color:#fff;box-shadow:0 2px 14px #08191d50;font:600 16px system-ui;cursor:pointer;touch-action:manipulation}
-   #cowStick[hidden],body:not(.ready) #cowStick,body:has(#sitDown:not([hidden])) #cowStick{display:none!important}`
-  document.head.append(style);document.body.append(button)
+  style.textContent=`#cowStick,#mushroomPick{position:absolute;z-index:11;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%);min-height:46px;padding:0 24px;border:1.5px solid #9df1dcb0;border-radius:23px;background:#102935e8;color:#fff;box-shadow:0 2px 14px #08191d50;font:600 16px system-ui;cursor:pointer;touch-action:manipulation}
+   #mushroomPick{bottom:calc(160px + env(safe-area-inset-bottom))}
+   #mushroomPick[hidden],body:not(.ready) #mushroomPick,#cowStick[hidden],body:not(.ready) #cowStick,body:has(#sitDown:not([hidden])) #cowStick{display:none!important}`
+  // Field mushrooms under the dry cakes.
+  const pick=document.createElement('button');let found=null,basket=0,told=0
+  pick.id='mushroomPick';pick.type='button';pick.hidden=true
+  document.head.append(style);document.body.append(button,pick)
+  pick.onclick=()=>{if(!found)return;basket+=found[4];found[4]=0;found=null;world.trodden=(world.trodden||0)+1;told=performance.now()+2600;pick.textContent='Печериць: '+basket;navigator.vibrate?.(18);api.changed()}
+  function look(env){
+   if(performance.now()<told)return
+   const you=env.you&&!env.busy?env.you:null,F=api.lens()?.F,far=q=>hypot(q[0]-you[0],q[1]-you[1])
+   found=you&&F?world.mess.filter(q=>q[4]&&far(q)<2.1&&((q[0]-you[0])*F[0]+(q[1]-you[1])*F[2]>0||far(q)<.6)).sort((a,b)=>far(a)-far(b))[0]:null
+   if(pick.hidden===!!found)pick.hidden=!found
+   if(found&&pick.textContent!=='Зірвати печериці')pick.textContent='Зірвати печериці'
+  }
   button.onclick=()=>{if(swing<=0){swing=1;hit=false}}
   addEventListener('keydown',e=>{if(e.code==='KeyE'&&!button.hidden&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))button.click()})
-  function knock(){
+  function knock(tone=430,loud=.5){
    const a=api.unlock();if(a?.state!=='running')return
    const n=Math.ceil(a.sampleRate*.09),b=a.createBuffer(1,n,a.sampleRate),d=b.getChannelData(0),src=a.createBufferSource(),f=a.createBiquadFilter(),v=a.createGain()
    for(let i=0;i<n;i++)d[i]=(random()*2-1)*Math.exp(-i/n*7)
-   src.buffer=b;f.type='bandpass';f.frequency.value=430;f.Q.value=.9;v.gain.value=.5;src.connect(f).connect(v).connect(a.destination);src.start()
+   src.buffer=b;f.type='bandpass';f.frequency.value=tone;f.Q.value=.9;v.gain.value=loud;src.connect(f).connect(v).connect(a.destination);src.start()
   }
   function stickMesh(out,[X,Y,Z],{F,R,B}){
    const u=1-swing,k=swing>0?u<.42?-.5*sin(u/.42*PI/2):-.5+1.75*sin(clamp((u-.42)/.22)*PI/2)*(1-ease((u-.72)/.28)):0,tilt=1.12-k,low=(1-held)*.9
@@ -307,6 +444,7 @@ globalThis.Farm=(()=>{
    const ring=i=>[0,1,2,3,4,5].map(j=>{const a=TAU*j/6,c=cos(a),s=sin(a);return {v:at(p[i][0]+c*wide(i),p[i][1]+s*wide(i)*cos(tilt),p[i][2]-s*wide(i)*sin(tilt)),n:at(c,s*cos(tilt),-s*sin(tilt)).map((q,m)=>q-[X,Y,Z][m])}})
    for(let i=0;i<n;i++){const a=ring(i),b=ring(i+1),c=i%3===2?[.3,.21,.13]:[.42,.3,.18];for(let j=0;j<6;j++){const e=(j+1)%6;for(const q of [a[j],a[e],b[e],a[j],b[e],b[j]])out.push(...q.v,...q.n,...c)}}
   }
+  const shows=(x,z)=>world.homes.some(h=>hypot(h.x-x,h.z-z)<170)||(api.cast.hay||[]).some(q=>hypot(q[0]-x,q[1]-z)<260)
   const light=`(.6+.17*n.y+.42*max(0.,dot(n,sun)))*mix(vec3(.2,.26,.38),vec3(1.),day)`
   function effects(){
    fx=engine.createEffect({vertexSource:`
@@ -363,7 +501,7 @@ globalThis.Farm=(()=>{
   for(const e of ['pointerup','keydown'])addEventListener(e,arm,true)
   const frameOf=(m,clip,t)=>{const c=m.clips[clip]||m.clips.idle||Object.values(m.clips)[0],u=c.once?min(.9999,t/c.time)*(c.n-1):t/c.time%1*c.n,i=floor(u);return [c.at+i,c.at+(c.once?min(c.n-1,i+1):(i+1)%c.n),u-i]}
   const poseOf=(m,p)=>{const f=frameOf(m,p.clip,p.t);if(p.was){const w=frameOf(m,...p.was);return [w[w[2]<.5?0:1],f[f[2]<.5?0:1],p.mix]}return f}
-  const tip=p=>(p.kind==='dog'?-.2:.45)*sin(PI*p.hop)
+  const tip=p=>(p.kind==='dog'?-.2:.45)*sin(PI*p.hop)+(p.lean||0)
   // Where a marked point of the body is now.
   function mark(m,p,id){
    const i=m.marks?.[id];if(i===undefined)return null
@@ -374,9 +512,10 @@ globalThis.Farm=(()=>{
   return {
    frame(now,env){
     const dt=min(.1,max(0,(now-last)/1000));last=now;seen=[]
-    if(!env.on){button.hidden=true;held=0;return ''}
+    if(!env.on){button.hidden=pick.hidden=true;held=0;return ''}
     const [ex,ey,ez]=env.eye
     if(!world){const data=api.data();if(!data)return '';world=create(api.cast,data);for(let i=0;i<60;i++)step(world,.25,{you:null,wet:data.wet},models)}
+    look(env)
     const cow=env.you&&!env.busy&&world.all.some(p=>p.kind.startsWith('cow')&&hypot(p.x-env.you[0],p.z-env.you[1])<(button.hidden?8:10)&&!p.swims)
     if(button.hidden===!!cow)button.hidden=!cow
     if(!env.paused){
@@ -388,7 +527,12 @@ globalThis.Farm=(()=>{
     }
     const close=world.all.filter(p=>hypot(p.x-ex,p.z-ez)<(p.kind==='dog'?170:p.herd.kind[0].startsWith('cow')||p.as?300:140))
     const flying=world.herds.filter(g=>g.flight?.some((q,i)=>i%20===0&&hypot(q[0]-ex,q[1]-ez)<160))
-    if(!close.length&&!flying.length)return ''
+    rolls=''
+    if(!env.paused){
+     for(const [,s] of roll(world,dt,{you:env.you,wet:api.water,wall:api.wall,ground:api.ground})){knock(170,.35+s*.03);navigator.vibrate?.(12)}
+     for(const b of world.balls)if(b.moved&&hypot(b.x-ex,b.z-ez)<60)rolls+='|'+b.x.toFixed(2)+b.z.toFixed(2)+b.h.toFixed(2)
+    }
+    if(!close.length&&!flying.length&&!world.balls.some(b=>hypot(b.x-ex,b.z-ez)<60))return ''
     if(!fx)effects()
     for(const k of new Set(close.map(p=>p.kind).concat(flying.flatMap(g=>[...g.kind,'flying']))))load(k)
     if(close.some(p=>p.kind==='dog'))noisy||=!noise
@@ -396,17 +540,22 @@ globalThis.Farm=(()=>{
     for(const p of close){
      const level=p.herd&&!p.as?api.water(p.x,p.z):null;p.y=api.ground(p.x,p.z)+(p.up||0);p.swims=level!==null&&level>p.y+.06
      if(p.swims)p.y=level-(models[p.kind]?.size[1]||.5)*(p.kind==='duck'?.17:.2)+.008*sin(now*.002+p.size*99)
+     // On a slope the whole cow leans with the ground.
+     if(p.kind.startsWith('cow')&&!p.swims){
+      if(p.leanAt===undefined||hypot(p.x-p.leanAt[0],p.z-p.leanAt[1])+abs(p.a-p.leanAt[2])>.12){const c=cos(p.a)*.75,s=sin(p.a)*.75,f=api.ground(p.x+s,p.z+c),b=api.ground(p.x-s,p.z-c);p.leanAt=[p.x,p.z,p.a];p.leanTo=clamp(atan2(b-f,1.5),-.5,.5);p.mid=(f+b)/2-p.y}
+      p.lean=p.lean===undefined?p.leanTo:p.lean+(p.leanTo-p.lean)*min(1,dt*3);p.y+=clamp(p.mid,-.15,.15)
+     }
      p.far=hypot(p.x-ex,p.z-ez,p.y+.5-ey)
      if(p.far<300)seen.push(p)
     }
     const view=seen=seen.filter(p=>p.far<9||api.project(p.x,p.y+.5,p.z))
-    if(!view.length)return held>0||swing>0?'|farm'+held.toFixed(2)+swing.toFixed(2):''
+    if(!view.length)return held>0||swing>0?'|farm'+held.toFixed(2)+swing.toFixed(2)+rolls:rolls
     const d=min(...view.map(p=>p.far))
     stamp=floor(now*(d<60?api.compact?.03:.045:d<130?.02:.01))
-    return '|farm'+(env.still||env.paused?view.length:stamp)
+    return '|farm'+(env.still||env.paused?view.length:stamp)+rolls
    },
    draw(sun,day){
-    if(!world||!fx||!seen.length&&held<=0&&!world.homes.some(h=>hypot(h.x-api.eye()[0],h.z-api.eye()[2])<170))return
+    if(!world||!fx||!seen.length&&held<=0&&!shows(api.eye()[0],api.eye()[2])&&!world.balls.some(b=>hypot(b.x-api.eye()[0],b.z-api.eye()[2])<60))return
     if(!fx.isReady()||!plain.isReady()){api.changed();return}
     const {F,R,B,lx,ly,shift}=api.lens(),[X,Y,Z]=api.eye(),set=e=>{e.setFloat3('front',...F);e.setFloat3('side',...R);e.setFloat3('up',...B);e.setFloat3('lens',lx,ly,shift);e.setFloat3('sun',...sun);e.setFloat('day',day)}
     // The kennels stand still. Their mesh counts from the first one, because the video card is short of digits far from zero.
@@ -415,17 +564,28 @@ globalThis.Farm=(()=>{
      if(still)api.free(still.b)
      const v=[],o=world.homes[0];hooks=[]
      for(const h of world.homes)hooks.push(kennelMesh(v,h,api.floor))
+     for(const q of api.cast.hay||[])hayMesh(v,...q,api.floor)
      for(let i=0;i<v.length;i+=9){v[i]-=o.x;v[i+2]-=o.z}
      still={b:engine.createVertexBuffer(new Float32Array(v)),n:v.length/9,net,x:o.x,z:o.z}
     }
+    // Only what lies near is made: such small things are not seen from afar.
+    if(!litter||litter.net!==net||litter.trodden!==world.trodden||hypot(litter.x-X,litter.z-Z)>12){
+     if(litter?.b)api.free(litter.b)
+     const v=[]
+     for(const q of world.mess)if(hypot(q[0]-X,q[1]-Z)<(q[2]?52:34))messMesh(v,q,api.ground)
+     for(let i=0;i<v.length;i+=9){v[i]-=X;v[i+2]-=Z}
+     litter={b:v.length?engine.createVertexBuffer(new Float32Array(v)):null,n:v.length/9,net,x:X,z:Z,trodden:world.trodden}
+    }
     const dogs=seen.filter(p=>p.kind==='dog')
-    api.shade(seen.filter(p=>p.far<120&&models[p.kind]&&!p.swims&&!(p.up>.3)).map(p=>[p.x,p.y,p.z,(models[p.kind].size[2]*.42)*p.size]))
+    api.shade(seen.filter(p=>p.far<120&&models[p.kind]&&!p.swims&&!(p.up>.3)).map(p=>[p.x,p.y,p.z,(models[p.kind].size[2]*.42)*p.size]).concat(world.balls.filter(b=>b.h<.5&&hypot(b.x-X,b.z-Z)<45).map(b=>[b.x,api.ground(b.x,b.z),b.z,.13])))
     engine.enableEffect(plain);set(plain)
-    if(world.homes.some(h=>hypot(h.x-X,h.z-Z)<170)){plain.setFloat3('at',still.x-X,-Y,still.z-Z);engine.bindBuffersDirectly(still.b,null,[3,3,3],36,plain);engine.drawArraysType(BAB.Constants.MATERIAL_TriangleFillMode,0,still.n)}
+    if(shows(X,Z)){plain.setFloat3('at',still.x-X,-Y,still.z-Z);engine.bindBuffersDirectly(still.b,null,[3,3,3],36,plain);engine.drawArraysType(BAB.Constants.MATERIAL_TriangleFillMode,0,still.n)}
+    if(litter.b){plain.setFloat3('at',litter.x-X,-Y,litter.z-Z);engine.bindBuffersDirectly(litter.b,null,[3,3,3],36,plain);engine.drawArraysType(BAB.Constants.MATERIAL_TriangleFillMode,0,litter.n)}
     const v=[],o=[X,Z]
     for(const p of dogs)if(p.far<45&&models.dog){
      const neck=mark(models.dog,p,'collar');if(neck)chainMesh(v,hooks[world.homes.indexOf(p.home)],neck,api.ground,CHAIN)
     }
+    for(const b of world.balls)if(hypot(b.x-X,b.z-Z)<45)ballMesh(v,b,api.ground(b.x,b.z)+b.h)
     if(held>0)stickMesh(v,[X,Y,Z],api.lens())
     if(v.length){
      for(let i=0;i<v.length;i+=9){v[i]-=o[0];v[i+2]-=o[1]}
@@ -447,11 +607,11 @@ globalThis.Farm=(()=>{
     api.restore()
    },
    // The kennels stand in the way of whoever walks.
-   solid:(x,z)=>world?world.homes.some(h=>{if(abs(h.x-x)+abs(h.z-z)>3)return false;const [u,v]=local(h,x,z);return abs(u)<kennel.w+.3&&abs(v)<kennel.d+.3}):false,
+   solid:(x,z)=>world?(api.cast.hay||[]).some(q=>hypot(q[0]-x,q[1]-z)<1.35*q[2])||world.homes.some(h=>{if(abs(h.x-x)+abs(h.z-z)>3)return false;const [u,v]=local(h,x,z);return abs(u)<kennel.w+.3&&abs(v)<kennel.d+.3}):false,
    get world(){return world},get models(){return models}
   }
  }
- return {decode,route,drive,create,step,inYard,yardOf,kennelMesh,chainMesh,mount,CHAIN}
+ return {decode,messMesh,hayMesh,roll,ballMesh,route,drive,create,step,inYard,yardOf,kennelMesh,chainMesh,mount,CHAIN}
 })()
 // Where they live. dogs: [x, z, where the kennel looks], in fenced yards beside the path to the house.
 // herds: a place, how far they go from it, how many, how near they come to each other, how fast they walk.
@@ -459,7 +619,10 @@ globalThis.FarmPlaces={
  dogs:[[-376.8,-163.2,.97],[-257.9,-378.9,-2.11],[-245.3,-261.2,-.82],[-173.2,-198.4,-.69],[-205.8,-618.5,-1.52],[145.2,-106.8,-2.51],[538.5,-187.2,3.02],
   [-73.6,196.1,-2.07],[-4.5,-233.2,-1.17],[-82.8,-91,-.98],[273.2,-180.8,.19],[67.8,-36.2,2.04],[399.1,-187.4,-2.9]],
  herds:[
-  {kind:['cow','cow2'],x:208,z:-222,r:19,n:5,room:4,pace:.55},{kind:['cow2','cow'],x:-125,z:145,r:24,n:4,room:4,pace:.55},{kind:['cow2','cow'],x:510,z:-226,r:13,n:3,room:4,pace:.55},
+  // Pasovysko, as a villager drew it: one herd keeps together and eats its way round all day long.
+  {kind:['cow','cow2','cow'],r:12,n:14,room:2.6,pace:.33,roam:.14,trail:[[75,-405],[140,-375],[230,-355],[320,-340],[385,-355],[395,-400],[330,-425],[250,-440],[170,-465],[105,-470],[65,-440]]},
+  // Stavysko: geese, ducks and hens, and nobody could play football there.
+  {kind:['goose2'],x:508,z:-228,r:8,n:9,room:1.1,pace:.32},{kind:['duck'],x:474,z:-232,r:5,n:6,room:.8,pace:.25},{kind:['rooster','hen','hen','hen','hen','hen'],x:488,z:-224,r:5,n:8,room:.7,pace:.3},
   {kind:['goose2'],x:22,z:-92,r:7,n:5,room:1.1,pace:.32},{kind:['duck'],wet:1,x:248,z:-251,r:7,n:5,room:.8,pace:.28},{kind:['duck'],wet:1,x:260,z:363,r:13,n:6,room:.8,pace:.28},
   // From the end of Haiova street, low over it, to the Luh at its beginning, and back.
   {kind:['goose'],x:590,z:-219,r:6,n:9,room:1.1,pace:.32,fly:[[590,-219],[563,-200],[542,-198],[459,-208],[435,-207],[340,-184],[217,-160],[196,-153],[182,-158],[168,-178],[155,-206]]},
@@ -473,5 +636,17 @@ globalThis.FarmPlaces={
   {kind:['rooster','hen','hen','hen','hen','hen'],x:-69.6,z:189.1,r:3,n:6,room:.6,pace:.3},
   {kind:['rooster','hen','hen','hen','hen','hen'],x:-0.5,z:-226.2,r:3,n:5,room:.6,pace:.3},
   {kind:['rooster','hen','hen','hen','hen','hen'],x:-77.8,z:-97,r:3,n:6,room:.6,pace:.3},
- ]
+ ],
+ // The childhood of a villager, 2000-2005: all this is there in these years only.
+ years:[2002,2004,2005],
+ // Luh, the triangle between the road above and the waters beside: mown grass, willows, one mighty oak by the river.
+ // Trees that have grown over it since are left out.
+ meadow:[[78,-166],[130,-168],[170,-188],[250,-208],[300,-234],[204,-280],[112,-291],[96,-228]],
+ trees:[['oak',127,-238,21,21],['willow',91,-152,11,11],['willow',97,-170,12,11],['willow',104,-189,10,10],['willow',110,-208,12,12],['willow',119,-262,11,12],['willow',122,-281,12,11],
+  ['willow',141,-284,10,10],['willow',163,-282,12,12],['willow',187,-278,11,11],['willow',211,-274,12,11],['willow',237,-268,10,10],['willow',262,-258,12,12],['willow',172,-248,11,12],['willow',214,-246,10,10]],
+ hay:[[178,-199,1],[192,-207,.9],[206,-214,1.05],[186,-220,1],[200,-228,.95],[165,-226,1],[150,-226,.9],[149,-250,1.05],[190,-242,1],[222,-226,.95]],
+ // Footballs: on Stavysko among the geese, and a clean one on the stadium.
+ balls:[[497,-233],[-404,-670]],
+ // Droppings: x, z, how far around, how many, 1 = of a cow.
+ mess:[[505,-229,15,170],[480,-229,13,120],[155,-206,9,40],[22,-92,8,40],[140,-385,45,34,1],[250,-395,50,40,1],[350,-385,45,34,1],[110,-450,35,22,1]]
 }
