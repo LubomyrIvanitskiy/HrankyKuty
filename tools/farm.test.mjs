@@ -67,3 +67,19 @@ test('an angry cow kicks whoever stands behind it, then runs',()=>{
  for(let i=0;i<300;i++){step(w,.05,{you,kicked:(x,z)=>{hits++;assert(z<-.7)}},m,rand);seen||=c.clip==='kick'}
  assert(seen);assert.equal(hits,1);assert(c.z>8)
 })
+test('the herd keeps together, eats its way along and keeps off each other',()=>{
+ const trail=[[0,0],[60,0],[60,40],[0,40]],w=create({dogs:[],herds:[{kind:['cow'],r:12,n:14,room:2.6,pace:.33,roam:.14,trail}]},{...data,day:0},rand),g=w.herds[0]
+ const m={cow:{clips:{idle:{},eat:{},walk:{speed:.7},graze:{speed:.27}}}},seen=new Set(),from=[g.x,g.z];let far=0,still=0,all=0
+ for(let i=0;i<8000;i++){step(w,.05,{you:null},m,rand);if(i>400)for(const p of w.all){far=Math.max(far,Math.hypot(p.x-g.x,p.z-g.z));seen.add(p.clip);all++;if(!p.v)still++}}
+ assert(Math.hypot(g.x-from[0],g.z-from[1])>25,'moved on');assert(far<26,'apart '+far);assert(seen.has('graze')&&seen.has('eat'));assert(still/all>.35&&still/all<.9,'rest '+still/all)
+ let near=9;for(const p of w.all)for(const q of w.all)if(p!==q)near=Math.min(near,Math.hypot(p.x-q.x,p.z-q.z));assert(near>.9,'near '+near)
+})
+test('the ball rolls from the foot, stops, bounces off a wall and picks up droppings',()=>{
+ const {roll,ballMesh}=globalThis.Farm,w=create({dogs:[],herds:[],balls:[[0,0]],mess:[]},data,rand),b=w.balls[0]
+ w.mess=[[0,1.5,undefined,1],[.02,2,1,2]]
+ let kicks=0
+ for(let i=0;i<200;i++)kicks+=roll(w,.05,{you:[0,Math.min(-.3,-2+i*.15)],wall:(x,z)=>z>5}).length
+ assert.equal(kicks,1);assert(b.z>1.5&&b.z<5);assert(!b.moved,'stopped');assert(b.stuck.length>=5,'stuck '+b.stuck.length);assert.equal(w.mess.length,1)
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++){let s=0;for(let k=0;k<3;k++)s+=b.m[i*3+k]*b.m[j*3+k];assert(Math.abs(s-(i===j?1:0))<1e-6)}
+ const v=[];ballMesh(v,b,0);assert(v.length%27===0&&v.every(Number.isFinite));for(let i=1;i<v.length;i+=9)assert(v[i]>-.03&&v[i]<.26)
+})

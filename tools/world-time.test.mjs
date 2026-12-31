@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import '../docs/map/world-time.js'
 const {stops,yardVisible,plans}=WorldTime
-assert.equal(stops.length,9)
+assert.equal(stops.length,10)
 assert.equal(yardVisible(1991,{built:1991,demolished:2005}),true)
 assert.equal(yardVisible(2005,{built:1991,demolished:2005}),false)
 import '../docs/map/house-time.js'

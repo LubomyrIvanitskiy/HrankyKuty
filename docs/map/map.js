@@ -3761,6 +3761,7 @@ async function loadLand(){
      }
      crowns.get(k).push([a-x,b-z,canopy[i+2],widths?.[i/3]/10,thuja,i/3])
     }
+    if(childhood(displayYear))syncToday()
     clearGroves()
    }
   }catch{canopy=null}
@@ -4356,10 +4357,22 @@ function syncToday(){
  const year=todayStands(displayYear)?displayYear:0,same=(a,b)=>a.size===b.size&&[...a].every(i=>b.has(i))
  const trees=World.gone('trees.today',year),fences=World.gone('fences.today',year)
  absentHouses=World.gone('houses.today',year)
+ if(childhood(year))for(const row of luhGrowth())trees.add(row)
  // An edited tree is drawn with its own shape.
  for(const id of treeEdits.keys())if(/^t\d+$/.test(id))trees.add(+id.slice(1)-1)
  if(!same(trees,absentTrees)){absentTrees=trees;clearGroves();atlas=null}
  if(!same(fences,absentFences)){absentFences=fences;clearMesh()}
+}
+// The years of somebody's childhood: the farm animals, the willows and the hay of the Luh are there only then.
+const FARM=globalThis.FarmPlaces,childhood=year=>!!FARM?.years.includes(year)
+let overgrown=null
+function luhGrowth(){
+ if(!canopy)return []
+ if(overgrown?.of!==canopy){
+  overgrown={of:canopy,rows:[]}
+  for(let i=0;i<canopy.length;i+=3)if(withinRing(FARM.meadow,canopy[i],canopy[i+1])||FARM.trees.some(t=>hypot(t[1]-canopy[i],t[2]-canopy[i+1])<(t[0]==='oak'?11:4)))overgrown.rows.push(i/3)
+ }
+ return overgrown.rows
 }
 // The present village is on the map from 1976. Before that the scene comes from old surveys.
 function todayStands(year){return World.on('b1',year)}
@@ -11376,6 +11389,11 @@ const sheetName=y=>({1779:'1779–83',1861:'1861–64'})[y]||String(y)
  evidence.splice(at,0,'Каменоломня · М. Олексин. Млин · Б. Мрочковський. Точні місця невідомі. Тло 1914 року.')
  refs.splice(at,0,'ruhlyna.html#directory')
 }
+{
+ const i=dates.indexOf(2009)
+ dates.splice(i,0,2002);dateNames.splice(i,0,'2000–05 · Дитинство')
+ evidence.splice(i,0,'Спогад мешканця про 2000–2005 роки. Табун корів на Пасовиську, гуси, качки й кури на Ставиську, верби, дуб і копиці сіна в Лузі. Місця верб і копиць умовні.');refs.splice(i,0,'mochylo.html')
+}
 for(const y of [2004,2005]){
  const i=dates.indexOf(2009)
  dates.splice(i,0,y);dateNames.splice(i,0,y===2004?'2004':'2005–08')
@@ -13007,6 +13025,11 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   if(pondsThen.length||storm?.wet){fx.setFloat('pastPass',0);boats?.draw()}
+  if(farmShown()){
+   fx.setFloat('pastPass',0)
+   if(!leafless&&clearance<34&&!(snowSeen()&&snow.any))drawGrass()
+   farm.draw(light,climate.enabled?daylight:1)
+  }
   drawFlames(now,R,B)
   epoch=null;return
  }
@@ -13020,7 +13043,7 @@ function loop(now){
  if(!leafless&&clearance<34&&!(sand?snow:snowSeen()&&snow.any))drawGrass()
  drawWires(W,H,daylight,warm)
  drawCap(F,H*lens*.5)
- sled?.draw();boats?.draw();fishing?.draw();villagers?.draw(light);farm?.draw(light,climate.enabled?daylight:1);watchers.draw()
+ sled?.draw();boats?.draw();fishing?.draw();villagers?.draw(light);watchers.draw()
  drawFlames(now,R,B)
  if(fireCast){g.activeTexture(g.TEXTURE0+5);g.bindTexture(g.TEXTURE_2D,parcelTex)}
  }
@@ -16859,6 +16882,7 @@ function prepareOwnTrees(){
  // Shore bushes are scenery only and never enter the editor journal.
  const props=ownTrees(year)
  props.push(...freeSprings(year,props))
+ if(childhood(year))for(const [species,x,z,height,width] of FARM.trees)props.push({species,at:[x,z],height,width})
  if(!year||todayStands(year))for(const row of thickets)for(const at of row){
   props.push({species:'bush',at,width:2.45,height:1.84})
   const k=hash(...at),angle=k*6.28
@@ -18523,8 +18547,7 @@ const villagers=sand?null:globalThis.Villagers?.mount({
  // A soft dark spot under the feet, so that nobody hangs in the air.
  shade:list=>shadeSpots(list)
 })
-// Yard dogs, cows, hens and geese of today: see farm.js.
-const FARM=globalThis.FarmPlaces
+// Yard dogs, cows, hens and geese of 2000-2005, as a villager remembers them: see farm.js.
 // Still water, the pool on the Luh, or the shallow stream.
 const farmStream=[]
 const farmWater=(x,z)=>{
@@ -18538,8 +18561,8 @@ const farmWater=(x,z)=>{
  return null
 }
 const farm=sand?null:globalThis.Farm?.mount({
- engine,BAB,g,compact:compactGPU,version:'4.1.0',cast:FARM,
- data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater}:null,
+ engine,BAB,g,compact:compactGPU,version:'4.3.0',cast:FARM,
+ data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater,day:(new Date().getHours()+new Date().getMinutes()/60)/24}:null,
  // A hoof: thrown back a little, never through a wall.
  kicked:(x,z)=>{
   if(!strolling)return
@@ -18566,7 +18589,7 @@ const farm=sand?null:globalThis.Farm?.mount({
  lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],right:()=>cardLens.R,
  free:freeBuffer,restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots,unlock:()=>logFire.unlock()
 })
-const farmShown=()=>!!farm&&eraTime===today&&!scan3.enabled
+const farmShown=()=>!!farm&&eraTime%100===0&&childhood(dates[slot()])&&+overlay.value>0&&!scan3.enabled
 function farmFrame(now,locked,ground){
  if(!farm)return ''
  const riding=sled?.riding||boats?.riding||fishing?.riding
