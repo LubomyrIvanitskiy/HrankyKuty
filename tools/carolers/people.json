@@ -358,5 +358,94 @@
     -0.9
    ]
   }
+ },
+ "woman": {
+  "rocket": "Adults/Female_Adult_14",
+  "sex": "f",
+  "height": 1.65,
+  "triangles": 4600,
+  "phase": 0.6,
+  "jacket": {
+   "color": [
+    92,
+    44,
+    58
+   ],
+   "quilt": false,
+   "long": -0.02,
+   "thick": 0.028,
+   "smooth": 14,
+   "zip": false
+  },
+  "mittens": [
+   60,
+   40,
+   46
+  ],
+  "skirt": {
+   "belt": [
+    52,
+    26,
+    34
+   ],
+   "long": 0.1,
+   "waist": 0.12
+  },
+  "kerchief": [
+   132,
+   18,
+   36
+  ],
+  "cuffs": [
+   128,
+   106,
+   88
+  ],
+  "jaw": 0.6
+ },
+ "accordionist": {
+  "rocket": "Adults/Male_Adult_14",
+  "sex": "m",
+  "height": 1.77,
+  "triangles": 4600,
+  "phase": 4.4,
+  "jacket": {
+   "color": [
+    70,
+    54,
+    42
+   ],
+   "quilt": false,
+   "long": 0.26,
+   "thick": 0.024,
+   "smooth": 4,
+   "zip": false
+  },
+  "fur": [
+   34,
+   30,
+   30
+  ],
+  "scarf": [
+   [
+    120,
+    28,
+    36
+   ],
+   [
+    70,
+    20,
+    28
+   ]
+  ],
+  "accordion": {
+   "up": -0.02
+  },
+  "legs": [
+   0.34,
+   0.34,
+   0.4
+  ],
+  "jaw": 0.6
  }
 }
