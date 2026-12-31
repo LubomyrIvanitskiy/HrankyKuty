@@ -1147,7 +1147,7 @@ if(finishKind<-.9){
    float shine=pow(max(0.,dot(ref,normalize(lightDir))),160.);
    if(color.r>.95&&color.g>.01){
     vec4 run=texture2D(grain,p/vec2(5.,5.)+clockTime*vec2(.11,.07)),rush=texture2D(grain,p.yx/vec2(2.3,3.1)-clockTime*vec2(.13,.19));
-    water=mix(water,mix(water,vec3(.86,.88,.86),.62),color.g*smoothstep(.36,.66,.5*run.r+.5*rush.g+.10*color.g));
+    water=mix(water,mix(water,vec3(.86,.88,.86),.62),max(0.,color.g)*smoothstep(.36,.66,.5*run.r+.5*rush.g+.10*color.g));
    }
    // On the empty slope a thin layer lets the ground through: b is half a metre more than the depth.
    float full=1.;
@@ -1159,7 +1159,8 @@ if(finishKind<-.9){
     water=mix(water,mix(water,vec3(.88,.92,.92),.85),white*living);
     // Fine streaks show the way even where it is calm.
     water+=living*vec3(.2,.24,.24)*lines*smoothstep(.04,1.4,runs);
-    full=mix(full,max(seen,white*.8*smoothstep(0.,.022,edge)),living);
+    // Below nothing, g says how far from the last running water this place is.
+    full=mix(full,max(seen,white*.8*smoothstep(0.,.022,edge)),living)*(1.+min(0.,color.g));
     if(full<.01)discard;
    }
    gl_FragColor=vec4(water+shine*vec3(.73,.69,.58),full);return;
@@ -15047,6 +15048,12 @@ function dropsFrame(now){
  }
  liveWater(q,now)
 }
+// Water that falls close over a steep slope is drawn on the slope, not as lumps in the air.
+function skims(q,d,i){
+ if(d[i+7]>=0||!q.g)return false
+ const a=Math.round(d[i]-DX),b=Math.round(d[i+2]-DZ),k=b*DN+a
+ return a>=0&&b>=0&&a<DN&&b<DN&&!q.g.open?.[k]&&d[i+1]>q.g.land[k]-1.2&&d[i+1]<q.g.land[k]+1.8
+}
 function dropsNews(q,m){
  if(m.ready!==undefined||!m.drops){q.ready=true;q.asked=performance.now();return}
  const now=performance.now(),old=q.is,by=new Map()
@@ -15067,7 +15074,7 @@ function dropsNews(q,m){
  // Where drops go the land gets a skin of water, the picture on it says what is wet.
  const N=DN,add=(k,t)=>{if(now-q.stamp[k]>1500)q.torn.add(t);q.stamp[k]=now}
  for(let i=0;i<m.drops.length;i+=9){
-  const w=m.drops[i+7];if(w)continue
+  if(m.drops[i+7]&&!skims(q,m.drops,i))continue
   const r=Math.ceil(wideOf(m.drops[i+5]))+1,a=Math.round(m.drops[i]-DX),b=Math.round(m.drops[i+2]-DZ),dug=q.g?.open,here=dug&&(dug[b*N+a]||m.drops[i+1]<q.g.land[b*N+a]-.6?1:0)
   for(let v=max(0,b-r);v<=min(N-1,b+r);v++)for(let u=max(0,a-r);u<=min(N-1,a+r);u++)if(!dug||dug[v*N+u]===here)add(v*N+u,floor(min(v,N-2)/16)*TW+floor(min(u,N-2)/16))
  }
@@ -15114,8 +15121,8 @@ function liveWater(q,now){
   let x=a[e],y=a[e+1],z=a[e+2],grown=1
   if(o>=0){const b=q.was;x=b[o]+(x-b[o])*k;y=b[o+1]+(y-b[o+1])*k;z=b[o+2]+(z-b[o+2])*k}else grown=k
   pos[i*4]=x;pos[i*4+1]=y;pos[i*4+2]=z;pos[i*4+3]=grown
-  if(a[e+7])continue
-  const v=a[e+5]*grown,r=wideOf(a[e+5])*(.6+.4*grown),u=a[e+3],s=a[e+4],f=a[e+8],R=r*2,cx=(x-DX)*2-.5,cz=(z-DZ)*2-.5,most=3*v/(Math.PI*r*r)
+  if(a[e+7]&&!skims(q,a,e))continue
+  const v=a[e+5]*grown,r=wideOf(a[e+5])*(.6+.4*grown),u=a[e+3],s=a[e+4],f=a[e+8]*(a[e+7]?.35:1),R=r*2,cx=(x-DX)*2-.5,cz=(z-DZ)*2-.5,most=3*v/(Math.PI*r*r)
   const i0=max(0,Math.ceil(cx-R)),i1=min(TN-1,floor(cx+R)),j0=max(0,Math.ceil(cz-R)),j1=min(TN-1,floor(cz+R))
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
    const d=((i-cx)*(i-cx)+(j-cz)*(j-cz))/(R*R);if(d>=1)continue
@@ -15153,6 +15160,42 @@ function liveWater(q,now){
 }
 // The skin of the water: flat over still water, close on the ground where drops run. The picture on it ends where the
 // water does, so its own edge is never seen.
+// The floor of one square metre of something dug, by quarters of a metre; NaN where there is earth.
+function fineFloor(q,k){
+ const all=q.g.fine||=new Map(),was=all.get(k[0])
+ if(was)return was
+ const out=new Float32Array(25).fill(NaN),{open,low}=q.g,h=k.filter(n=>open[n]).map(n=>low[n]),mean=h.reduce((a,b)=>a+b,0)/h.length,i=k[0]%DN,j=floor(k[0]/DN),f=caves.field
+ for(let w=0;w<5;w++)for(let u=0;u<5;u++){
+  const x=DX+i+u/4,z=DZ+j+w/4,most=max(...h)+.7
+  let y=most;while(y>mean-1&&f.at(x,y,z)>=0)y-=.15
+  if(y<=mean-1)continue
+  while(y>mean-1.5&&f.at(x,y,z)<0)y-=.15
+  let a=y,c=y+.15;for(let n=0;n<4;n++){const m=(a+c)/2;if(f.at(x,m,z)<0)c=m;else a=m}
+  out[w*5+u]=c
+ }
+ all.set(k[0],out);return out
+}
+// In one square metre: the turf up to the edge of what is dug, and the edge itself by short pieces, each end with
+// its height and the way out of the earth. It changes only with the land.
+function turfEdge(q,k,X0,Z0){
+ const all=q.g.edges||=new Map(),was=all.get(k[0])
+ if(was)return was
+ const Q=4,h=k.map(n=>q.g.land[n]),y=(u,w)=>(h[0]*(1-u)+h[1]*u)*(1-w)+(h[2]*(1-u)+h[3]*u)*w,flat=[],turf=[],cuts=[],f=[]
+ const p=[[0,0],[1,0],[0,1],[1,1]].map(([u,w],n)=>[X0+u,h[n],Z0+w])
+ VillageTunnel.clip(flat,p[0],p[1],p[2],solidLand);VillageTunnel.clip(flat,p[1],p[3],p[2],solidLand)
+ for(let n=0;n<flat.length;n+=3)turf.push(flat[n]-X0,flat[n+1]+.045,flat[n+2]-Z0)
+ for(let w=0;w<=Q;w++)for(let u=0;u<=Q;u++)f.push(solidLand([X0+u/Q,y(u/Q,w/Q),Z0+w/Q]))
+ for(let w=0;w<Q;w++)for(let u=0;u<Q;u++)for(const tri of [[[0,0],[1,0],[0,1]],[[1,0],[1,1],[0,1]]]){
+  const p=tri.map(([x,z])=>[u+x,w+z,f[(w+z)*(Q+1)+u+x]]),cut=[]
+  for(let e=0;e<3;e++){
+   const A=p[e],B=p[(e+1)%3];if(A[2]>0===B[2]>0)continue
+   const m=A[2]/(A[2]-B[2]),x=(A[0]+(B[0]-A[0])*m)/Q,z=(A[1]+(B[1]-A[1])*m)/Q,X=X0+x,Z=Z0+z,Y=y(x,z),g=[solidLand([X+.12,Y,Z])-solidLand([X-.12,Y,Z]),solidLand([X,Y,Z+.12])-solidLand([X,Y,Z-.12])],l=hypot(...g)||1
+   cut.push([x,z,Y,g[0]/l,g[1]/l])
+  }
+  if(cut.length===2)cuts.push(cut)
+ }
+ const out={turf,cuts};all.set(k[0],out);return out
+}
 function skins(q,now){
  const N=DN,{land,low,open}=q.g,top=k=>open?.[k]?low[k]:land[k],start=performance.now(),NONE=1e6
  for(const t of q.torn){
@@ -15181,8 +15224,9 @@ function skins(q,now){
   const byDug=k=>{const is=!!open?.[k];if(!open)return false;for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&!!open[o]!==is)return !is}return is}
   // How much of the turf around is under running water: where it is little, the veil does not reach the bottom.
   const wetEdge=k=>{let wet=0,all=0;for(const u of [-N,0,N])for(const w of [-1,0,1]){const o=k+u+w;if(o>=0&&o<N*N&&!open[o]){all++;if(runsAt(o))wet++}}return all?wet/all:0}
-  const v=[],sheet=(i,j,y,keep)=>{
-   const p=[[0,0],[1,0],[0,1],[1,1]].map(([u,w],n)=>[DX+a+i+u,y[n],DZ+b+j+w,1.01,0,0,3])
+  const turfOnly=p=>solidLand([p[0],p[1]-.045,p[2]]),mix4=(h,u,w)=>(h[0]*(1-u)+h[1]*u)*(1-w)+(h[2]*(1-u)+h[3]*u)*w
+  const v=[],sheet=(i,j,y,keep,fade)=>{
+   const p=[[0,0],[1,0],[0,1],[1,1]].map(([u,w],n)=>[DX+a+i+u,y[n],DZ+b+j+w,1.01,fade?.[n]||0,0,3])
    for(const [x,z,w] of [[0,1,2],[1,3,2]])if(keep)VillageTunnel.clip(v,p[x],p[z],p[w],keep);else v.push(...p[x],...p[z],...p[w])
   }
   for(let j=0;j<16;j++)for(let i=0;i<16;i++){
@@ -15190,22 +15234,27 @@ function skins(q,now){
    const low_=k.map((n,e)=>mixed&&!dug[e]?bank(n):lies(n)),fall=mixed||holes?low_:k.map(n=>open&&byDug(n)?bank(n):NaN)
    // The edge itself is finer than the knots: it may bend into a square whose corners are all turf or all floor.
    const edge=caves&&(mixed||k.some(n=>byDug(n)!==!!holes)),pours=edge?k.map(wetEdge):null
-   if(k.some((n,e)=>(!mixed||dug[e])&&(q.mirror[n]>top(n)||runsAt(n))))sheet(i,j,low_,edge&&!holes?solidLand:null)
+   if(k.some((n,e)=>(!mixed||dug[e])&&(q.mirror[n]>top(n)||runsAt(n)))){
+    if(!holes||!caves)sheet(i,j,low_,edge?turfOnly:null,edge?k.map(n=>q.mirror[n]===q.mirror[n]||runsAt(n)?0:-1):null)
+    else{
+     // The floor of what is dug is rounder than the knots tell: running water follows the floor itself.
+     const real=fineFloor(q,k),run=k.some((n,e)=>dug[e]&&runsAt(n)),most=k.some((n,e)=>dug[e]&&q.mirror[n]>top(n))?.12:.9,y=(u,w)=>{const h=mix4(low_,u/4,w/4),d=real[w*5+u]+.035-h;return run&&d>0&&d<most?h+d:h},at=(u,w)=>v.push(DX+a+i+u/4,y(u,w),DZ+b+j+w/4,1.01,0,0,3)
+     let bent=false;if(run)for(let n=0;n<25&&!bent;n++)bent=y(n%5,floor(n/5))>mix4(low_,n%5/4,floor(n/5)/4)+.02
+     if(!bent)sheet(i,j,low_)
+     else for(let w=0;w<4;w++)for(let u=0;u<4;u++){at(u,w);at(u+1,w);at(u,w+1);at(u+1,w);at(u+1,w+1);at(u,w+1)}
+    }
+   }
    if(!pours||!pours.some(w=>w))continue
    // Over the edge: on the turf up to it, and from it down as one veil.
-   if(holes&&pours.some(w=>w>.3))sheet(i,j,k.map(n=>land[n]+.045),solidLand)
+   const rim=turfEdge(q,k,DX+a+i,DZ+b+j),weight=k.map((n,e)=>dug[e]?min(1,pours[e]*2)-1:runsAt(n)?0:-1)
+   if(holes)for(let n=0;n<rim.turf.length;n+=3){const u=rim.turf[n],w=rim.turf[n+2];v.push(DX+a+i+u,rim.turf[n+1],DZ+b+j+w,1.01,mix4(weight,u,w),0,3)}
    const some=fall.filter(l=>l===l),fall_=fall.map(l=>l===l?l:some.reduce((a,l)=>a+l,0)/some.length)
-   const Q=4,mix4=(h,u,w)=>(h[0]*(1-u)+h[1]*u)*(1-w)+(h[2]*(1-u)+h[3]*u)*w,turf=k.map(n=>land[n]),f=[]
-   for(let w=0;w<=Q;w++)for(let u=0;u<=Q;u++)f.push(solidLand([DX+a+i+u/Q,mix4(turf,u/Q,w/Q),DZ+b+j+w/Q]))
-   for(let w=0;w<Q;w++)for(let u=0;u<Q;u++)for(const tri of [[[0,0],[1,0],[0,1]],[[1,0],[1,1],[0,1]]]){
-    const p=tri.map(([x,z])=>[u+x,w+z,f[(w+z)*(Q+1)+u+x]]),cut=[]
-    for(let e=0;e<3;e++){const A=p[e],B=p[(e+1)%3];if(A[2]>0!==B[2]>0){const m=A[2]/(A[2]-B[2]);cut.push([(A[0]+(B[0]-A[0])*m)/Q,(A[1]+(B[1]-A[1])*m)/Q])}}
-    if(cut.length<2)continue
-    const rows=cut.map(([x,z])=>{
-     const X=DX+a+i+x,Z=DZ+b+j+z,y=mix4(turf,x,z),e=.12,g=[solidLand([X+e,y,Z])-solidLand([X-e,y,Z]),solidLand([X,y,Z+e])-solidLand([X,y,Z-e])],l=hypot(...g)||1,far=min(1,mix4(pours,x,z)*2.4*(.75+.5*noise(X*2.3,Z*2.3))),to=y-(y-mix4(fall_,x,z))*far
-     return [0,.3,.6,.85,1].map(s=>[X-g[0]/l*(.02+.4*s),y+.045-max(0,y-to)*s*s,Z-g[1]/l*(.02+.4*s),1.01,0,0,3])
+   for(const cut of rim.cuts){
+    const rows=cut.map(([x,z,y,c,d])=>{
+     const X=DX+a+i+x,Z=DZ+b+j+z,far=min(1,mix4(pours,x,z)*2.4*(.75+.5*noise(X*2.3,Z*2.3))),to=y-(y-mix4(fall_,x,z))*far
+     return [-.12,0,.3,.6,.85,1].map(s=>[X-c*.4*s,y+.045-(s>0?max(0,y+.045-to)*s*s:0),Z-d*.4*s,1.01,s===1?-.85:0,0,3])
     })
-    for(let n=0;n<4;n++)v.push(...rows[0][n],...rows[1][n],...rows[0][n+1],...rows[1][n],...rows[1][n+1],...rows[0][n+1])
+    for(let n=0;n<5;n++)v.push(...rows[0][n],...rows[1][n],...rows[0][n+1],...rows[1][n],...rows[1][n+1],...rows[0][n+1])
    }
   }
   q.meshes.set(t,{h,at:now,b:v.length?buf(v):null,n:v.length/7})
@@ -15239,7 +15288,7 @@ function drawDrops(){
  // What falls through the air, and what runs under the ground.
  const v=[],L=cardLens,N=DN
  if(L&&q.pos)for(let i=0;i<q.pos.length/4;i++){
-  const w=q.is[i*9+7],x=q.pos[i*4],y=q.pos[i*4+1],z=q.pos[i*4+2];if(!w)continue
+  const w=q.is[i*9+7],x=q.pos[i*4],y=q.pos[i*4+1],z=q.pos[i*4+2];if(!w||skims(q,q.is,i*9))continue
   // Over the edge of something dug the veil shows how it falls.
   if(q.g.open){const A=Math.round(x-DX),B=Math.round(z-DZ),R=w<0?2:1,{open,low}=q.g;let near=false;for(let n=-R;n<=R;n++)for(let e=-R;e<=R;e++){const k=(B+n)*N+A+e;near||=!!open[k]||w<0&&low[k]===low[k]}if(near)continue}
   const r=wideOf(q.is[i*9+5])*q.pos[i*4+3]
@@ -15259,7 +15308,7 @@ function drawDrops(){
    for(const o of p.places)if(o>=N*N&&low[o-N*N]<p.level&&roof[o-N*N]>p.level-.3)set.add(o-N*N)
    const cells=new Set();for(const k of set)for(let b=-2;b<2;b++)for(let a=-2;a<2;a++)cells.add(k+b*N+a)
    for(const c of cells){
-    const four=[c,c+1,c+N,c+N+1];if(!four.every(k=>low[k]===low[k]||land[k]>p.level+.2))continue
+    const four=[c,c+1,c+N,c+N+1];if(four.some(k=>open[k])||!four.every(k=>low[k]===low[k]||land[k]>p.level+.2))continue
     const a=DX+c%N,b=DZ+floor(c/N);for(const [x,z] of [[0,0],[1,0],[0,1],[1,0],[1,1],[0,1]])f.push(a+x,p.level,b+z,1.01,0,.7,3)
    }
   }
