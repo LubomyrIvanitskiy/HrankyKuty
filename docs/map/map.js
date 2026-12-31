@@ -8652,7 +8652,7 @@ let landWet='',wetNow=null,wetTold=0
 function tellVillage(now){
  const holds=ices.still>=ICE_HOLDS,runs=ices.run>=ICE_HOLDS,at=[snow.cx,snow.cz,restKey,riverSeen].join()
  const key=at+[holds,runs,...ices.holes.map(o=>[o.x,o.z,o.ice>=ICE_HOLDS].join()),drops?.wetList?.length||0,drops?.icy].join()
- if(key===landWet||now-wetTold<500)return
+ if(key===landWet||landWet&&now-wetTold<500)return
  if(!holds&&!snow.any&&climate.weather!==4&&!wetNow?.on)return
  const moved=!landWet;landWet=key;wetTold=now
  const S=snow.N,X0=snow.x,Z0=snow.z
