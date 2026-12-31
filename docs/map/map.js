@@ -200,7 +200,8 @@ function sharedWorld(url){
  return url
 }
 const setAddress=window.history.replaceState.bind(window.history)
-window.history.replaceState=(state,title,url)=>setAddress(state,title,url==null?url:withWorld(new URL(url,window.location.href)))
+let shownAddress=''
+window.history.replaceState=(state,title,url)=>{setAddress(state,title,url==null?url:withWorld(new URL(url,window.location.href)));shownAddress=window.location.href}
 // The church is another page. It takes the world along and brings it back.
 const churchPage=()=>withWorld(new URL('church.html?v=26',window.location.href)).href
 function linkWorld(mark){
@@ -19338,6 +19339,45 @@ window.addEventListener('hashchange',()=>{
  start()
 })
 if(window.location.hash)readCardLink()
+// The Back button of a phone puts away what is open over the map, and only then leaves the map.
+// While something is open the history holds one step more: Back takes that step, and the map stays.
+const covers=[modeMenu,ui('eyesMenu'),skyPanel,periodBox]
+function putAway(){
+ if(!modeMenu.hidden)openModes(false)
+ else if(!ui('eyesMenu').hidden)openEyes(false)
+ else if(!skyPanel.hidden)openClimate(false)
+ else if(!periodBox.hidden)togglePeriod()
+ else if(!treeMode)return
+ else if(!ui('treeAway').hidden&&!treePanel.hidden){ui('treeAway').hidden=true;ui('treeMain').hidden=false}
+ else if(treeMode.draft&&!treeMode.folded){doneTree();if(treeMode.tool)showPalette(false)}
+ else if(treeMode.tool&&!treeMode.folded)showPalette(false)
+ else closeTrees()
+}
+let backStep=false,backUnder='',backTimer=0,backLeaving=false
+function backSync(){
+ const open=!!treeMode||covers.some(b=>!b.hidden)
+ if(backLeaving)return
+ if(open){
+  clearTimeout(backTimer);backTimer=0
+  if(!backStep){backStep=true;backUnder=shownAddress=window.location.href;window.history.pushState(window.history.state,'')}
+ }else if(backStep&&!backTimer){
+  // Closed by hand: the step is not needed any more. A page that is opening just now must not be stopped.
+  window.addEventListener('beforeunload',()=>{clearTimeout(backTimer)},{once:true})
+  backTimer=setTimeout(()=>{backTimer=0;backLeaving=true;shownAddress=window.location.href;window.history.back()},150)
+ }
+}
+window.addEventListener('popstate',()=>{
+ if(!backStep)return
+ const byHand=backLeaving
+ // A link to another place of the map goes on top. It is not a way back.
+ if(!byHand&&window.location.href!==backUnder){backStep=false;backSync();return}
+ clearTimeout(backTimer);backTimer=0;backStep=backLeaving=false
+ // The address may have changed while something was open.
+ if(window.location.href!==shownAddress)setAddress(window.history.state,'',shownAddress)
+ if(!byHand)putAway()
+ backSync()
+})
+{const o=new MutationObserver(backSync);for(const b of covers)o.observe(b,{attributes:true,attributeFilter:['hidden']});o.observe(treeBar,{attributes:true,attributeFilter:['hidden']});o.observe(document.body,{attributes:true,attributeFilter:['class']});backSync()}
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})
 engine.runRenderLoop(()=>{
