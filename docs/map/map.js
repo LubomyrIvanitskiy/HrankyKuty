@@ -1171,7 +1171,7 @@ if(finishKind<-.9){
    if(dive.w>1.5&&color.r<.95&&ray.y<dive.x-.02&&length(ray)<200.)discard;
    vec2 p=ray.xz+district.xy;
    // Nor the stream below a dam.
-   if(color.b>.35&&color.r<.95&&dryAt(p)>.5)discard;
+   if(color.b>.35&&color.r<.95&&abs(color.r-.5)>.02&&dryAt(p)>.5)discard;
    // Nor the still water of a lake that has run out.
    if(color.r<.95&&(all(greaterThan(p,goneOne.xy))&&all(lessThan(p,goneOne.zw))||all(greaterThan(p,goneTwo.xy))&&all(lessThan(p,goneTwo.zw))))discard;
    vec2 wave=texture2D(grain,p/vec2(18.,9.)+clockTime*vec2(.004,.012)).ab-.5;
@@ -15111,7 +15111,7 @@ const landHeights=new Map(),surge=new Map()
 let floodSource='',calmLand='',landWas='',dugAt=-1e6
 const pours=()=>climate.enabled&&climate.weather===3&&VillageFlood.rain(climate.power)>VillageFlood.WEAK
 // The streams of the shown year that somebody blocked, or dug into. Such a stream is counted from a place above the
-// first dug one down to the next lake or stream, for there it has water again.
+// first dug one down to the next lake or to its end. Below a dam there is only what comes round the dam, or by another stream.
 let wayKey='',wayList=[]
 function streamsDug(){
  const key=[shownYear(),soilRevision,restKey].join()
@@ -15132,9 +15132,19 @@ function streamsDug(){
   const last=p.findLastIndex(q=>inside(...q)&&raised(q))
   let from=first,to=last,way=0
   while(from>0&&way<44&&inside(...p[from-1])){way+=hypot(p[from][0]-p[from-1][0],p[from][1]-p[from-1][1]);from--}
-  const met=([x,z])=>rests.some(o=>x>o.box[0]&&x<o.box[2]&&z>o.box[1]&&z<o.box[3]&&o.inside(x,z))||all.some(o=>o.id!==id&&[o.line[0],o.line.at(-1)].some(([a,b])=>hypot(a-x,b-z)<7))
-  while(to<p.length-1&&inside(...p[to+1])&&(to-last<12||!met(p[to])))to++
-  wayList.push({id,line:p.slice(from,to+1),from:first-from,width,flow:riverFlow(id,p[from])??.14*width*width,end:to<p.length-1||met(p[to])})
+  const lake=([x,z])=>rests.some(o=>x>o.box[0]&&x<o.box[2]&&z>o.box[1]&&z<o.box[3]&&o.inside(x,z))
+  while(to<p.length-1&&inside(...p[to+1])&&(to-last<12||!lake(p[to])))to++
+  wayList.push({id,line:p.slice(from,to+1),from:first-from,width,flow:riverFlow(id,p[from])??.14*width*width,whole:to===p.length-1,end:true,fed:[]})
+ }
+ // The streams that run into a counted one bring it their water, those that are counted themselves run into it on their own.
+ for(const {id,line,width} of all)for(const w of wayList){
+  if(w.id===id)continue
+  const down=surface(hx+line[0][0],hz+line[0][1])<surface(hx+line.at(-1)[0],hz+line.at(-1)[1])?line[0]:line.at(-1)
+  let best=12,i=-1;w.line.forEach(([x,z],k)=>{const l=hypot(x-down[0],z-down[1]);if(l<best){best=l;i=k}})
+  if(i<4||i>w.line.length-4)continue
+  const own=wayList.find(o=>o.id===id&&o.whole)
+  if(own)own.end=false
+  else w.fed.push([i,riverFlow(id,down)??.14*width*width])
  }
  return wayList
 }
@@ -15724,7 +15734,7 @@ function stormFrame(now){
   }else{
    // What has just been dug is seen almost as it goes. A minute of the storm takes a second, and later the time goes faster still.
    // A dammed stream fills its valley slowly, so there the time hurries sooner.
-   const fills=q.ways?.length&&!q.low.some(Boolean)&&!rains,fresh=(now-dugAt)/1000,rate=dugAt<0&&!rains?1500:fills?min(900,40+fresh*30):fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
+   const fills=q.ways?.length&&!q.low.some(Boolean)&&!rains,fresh=(now-dugAt)/1000,rate=dugAt<0&&!rains?1500:fills?min(clamp(750/max(.05,q.ways[0].flow),900,4000),40+fresh*30):fresh<40?6:min(rains?60:240,6+(fresh-40)*4)
    q.busy=true;q.worker.postMessage({id:q.id,seconds:max(1,min(.5,(now-q.asked)/1000)*rate),most:110,rain:rains?F.rain(climate.power):0})
    q.asked=now
   }
@@ -15760,6 +15770,7 @@ function endStorm(){
  storm.worker?.terminate()
  for(const o of storm.skins.values())freeBuffer(o.b)
  if(storm.tubes)freeBuffer(storm.tubes.b)
+ if(storm.brook)freeBuffer(storm.brook.b)
  storm=null;prev='';showStorm()
 }
 // The land goes to the worker: heights before people dug, read once and a little in each frame, and what they changed.
@@ -15823,8 +15834,27 @@ function* surveyLand(q,made,now){
  const falls=[];for(const o of surge.values())for(const [z,a,b] of o.strips)if(z%2===0)for(let x=a;x<=b;x+=2)falls.push([x,z,o.level])
  surge.clear()
  const ways=streamsDug()
+ // A bank is narrower than a square of 8 m: how high the ground between two squares is, along the counted streams. Or the
+ // water of a meadow would leak through the bank into the bed.
+ const banks=[],beds=new Set(),asked=new Set()
+ const walk=(line,job)=>{for(let i=1;i<line.length;i++){const [a,b]=line[i-1],[u,w]=line[i],m=max(1,Math.ceil(hypot(u-a,w-b)/2));for(let e=0;e<=m;e++){const c=Math.round((a+(u-a)*e/m-X0)/8),d=Math.round((b+(w-b)*e/m-Z0)/8);if(c>1&&d>1&&c<W-2&&d<H-2)job(c,d)}}}
+ for(const line of lines.concat(ways.map(w=>w.line))){let c0=-1,d0=-1;walk(line,(c,d)=>{if(c0>=0&&c!==c0&&d!==d0)beds.add(d0*W+c);beds.add(d*W+c);c0=c;d0=d})}
+ for(const w of ways){
+  const own=new Set();walk(w.line,(c,d)=>own.add(d*W+c))
+  for(const k of own){
+   yield
+   for(const o of [k+1,k-1,k+W,k-W]){
+    if(beds.has(o))continue
+    const a=min(k,o),down=abs(o-k)>1,name=2*a+(down?1:0);if(asked.has(name))continue
+    asked.add(name)
+    const x=X0+a%W*8,z=Z0+floor(a/W)*8;let low=1e9
+    for(const t of [-3,-1.5,0,1.5,3]){let top=-1e9;for(let e=0;e<=8;e++){const u=down?x+t:x+e,v=down?z+e:z+t;top=max(top,bare(u,v)+raise(u,v))}low=min(low,top)}
+    banks.push([name,low])
+   }
+  }
+ }
  q.sent=made;q.ready=false;q.still=false;q.moved=now;q.rests=rests;q.fine=new Set(fine);q.ground=land.h.map((v,k)=>v+lift[k]);q.tiny=new Map(fine.map((k,b)=>[k,fineBase.subarray(b*16,b*16+16).map((v,s)=>v+fineLift[b*16+s])]));q.tunnels=pipes;q.survey=null;q.next=ways
- q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,pipes:pipes.map(({path,...p})=>p),keep:q.time>0})
+ q.worker.postMessage({id:q.id,base:land.h,lift,pond,fine,fineBase,fineLift,finePond,levels:rests.map(o=>o.level),falls,lines,ways,banks,pipes:pipes.map(({path,...p})=>p),keep:q.time>0})
 }
 function stormNews(q,m){
  if(q!==storm)return
@@ -15848,6 +15878,9 @@ function stormNews(q,m){
  }
  if(m.low.join()!==q.low.join()){q.low=m.low;prev=''}
  runTunnels(q,m.pipes)
+ // A path is drawn anew only when it goes another way.
+ const paths=(m.links||[]).map(l=>l.map(p=>p[0]+','+p[1]+','+p[3]).join(' ')).join('|')
+ if(paths!==(q.paths??'')){q.paths=paths;runLinks(q,m.links)}
  if(m.ways.length||q.dry?.length){const was=q.dry?.join();q.runs=m.ways;q.dry=dryBeds(q);if(q.dry.join()!==was)prev=''}
  showStorm()
 }
@@ -15876,6 +15909,31 @@ function runTunnels(q,state){
  if(q.tubes)freeBuffer(q.tubes.b)
  q.tubes=v.length?{b:buf(v),n:v.length/7}:null
  if(v.length)prev=''
+}
+// The brook that goes round a dam, where the counted water is too thin to be seen: along the lowest ground of its squares.
+function runLinks(q,links){
+ const v=[]
+ for(const link of links){
+  // The way over the squares has corners: each point goes to the lowest ground nearby, then the line is made even.
+  let line=link.map(([x,z,f,s],i)=>{
+   if(!i||i===link.length-1)return [x,z,f,s]
+   const a=link[i-1],b=link[i+1],l=hypot(b[0]-a[0],b[1]-a[1])||1,u=(b[1]-a[1])/l,w=(a[0]-b[0])/l;let best=[x,z],low=1e9
+   for(let e=-3;e<=3;e+=1){const h=surface(hx+x+u*e,hz+z+w*e)+abs(e)*.01;if(h<low){low=h;best=[x+u*e,z+w*e]}}
+   return [...best,f,s]
+  })
+  for(let pass=0;pass<3;pass++)line=line.flatMap((p,i)=>i&&i<line.length-1?[line[i-1],line[i+1]].map(o=>[p[0]*.75+o[0]*.25,p[1]*.75+o[1]*.25,p[2],p[3]]):[p])
+  let last=null
+  line.forEach((p,i)=>{
+   const a=line[max(0,i-1)],b=line[min(i+1,line.length-1)],dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)
+   if(l<.05)return
+   const wide=clamp(.5+2.6*Math.sqrt(p[2]),.6,1.9),h=surface(hx+p[0],hz+p[1])
+   const row=[-1,-.45,.45,1].map((k,e)=>{const x=p[0]+k*wide*dz/l,z=p[1]-k*wide*dx/l,c=e%3?.8:.35;return [x,max(h,surface(hx+x,hz+z))+(e%3?.07:.02),z,.5,.5+c*dx/l/8,.5+c*dz/l/8,3]})
+   if(last&&!p[3])for(let e=0;e<3;e++)v.push(...last[e],...last[e+1],...row[e],...row[e],...last[e+1],...row[e+1])
+   last=row
+  })
+ }
+ if(q.brook)freeBuffer(q.brook.b)
+ q.brook=v.length?{b:buf(v),n:v.length/7}:null;prev=''
 }
 function tunnelWater(x,y,z){
  if(sand)return caveWater(x,y,z)
@@ -15917,7 +15975,7 @@ function drawStorm(){
  // The still water of a lake that runs out is not drawn: two of them at most.
  const out=storm&&(groundNow?.key??'')===storm.earth&&!epoch===!storm.year?storm.rests?.filter((o,i)=>storm.low[i]&&/^lake/.test(o.id))||[]:[]
  for(const [i,name] of ['goneOne','goneTwo'].entries())fx.setFloat4(name,...(out[i]?.box||[0,0,0,0]))
- if(!storm||(groundNow?.key??'')!==storm.earth||!epoch!==!storm.year||!storm.skins.size&&!storm.tubes)return
+ if(!storm||(groundNow?.key??'')!==storm.earth||!epoch!==!storm.year||!storm.skins.size&&!storm.tubes&&!storm.brook)return
  fx.setFloat('pastPass',0)
  const [a,,c]=cardLens?.F||[0,0,0]
  for(const o of storm.skins.values()){
@@ -15925,10 +15983,12 @@ function drawStorm(){
   if((o.x+hx-X)*a+(o.z+hz-Z)*c<-110-abs(Y-300))continue
   bind(o.b);triangles(0,o.n)
  }
+ if(storm.brook){bind(storm.brook.b);triangles(0,storm.brook.n)}
  if(storm.tubes){bind(storm.tubes.b);triangles(0,storm.tubes.n)}
  fx.setFloat('pastPass',epoch?1:0)
 }
 // The rivers of today as a graph, see rivers.js. The water that is drawn has the level and the speed that the graph tells.
+const edgesOf=r=>{let s='';for(let k=1;k<r.length;k++)if(r[k]!==r[k-1])s+=k+',';return s+r[0]}
 let riverNet=null,riverMesh=null,riverSeen='',riverAsked=0
 function riverShare(){
  if(!climate.enabled)return 1
@@ -15939,7 +15999,7 @@ function riverFrame(){
  const now=performance.now()
  if(sand||!globalThis.VillageRivers||!countryside||now-riverAsked<500)return
  riverAsked=now
- const seen=[riverShare().toFixed(2),shownYear(),soilRevision,soils.length,wells.map(o=>[o.at,o.flow,o.summer].join()).join('/')].join()
+ const seen=[riverShare().toFixed(2),shownYear(),soilRevision,soils.length,wells.map(o=>[o.at,o.flow,o.summer].join()).join('/'),storm&&!storm.year&&storm.runs?storm.runs.map((r,i)=>i+':'+edgesOf(r)).join('/'):''].join()
  if(seen===riverSeen)return
  riverSeen=seen
  if(!riverNet){
@@ -15954,16 +16014,24 @@ function riverFrame(){
  const extra=new Map(),dry=climate.enabled&&climate.season===1,full=climate.enabled?[1.3,1,1,.9][climate.season]:1
  for(const o of wells){const r=riverNet.reachOf({...o,into:o.into??knownSpring(o)?.into},150);if(r)extra.set(r.id,(extra.get(r.id)||0)+(o.flow??10)/1000*(dry?(o.summer??60)/100:full))}
  riverNet.settle({extra,share:+riverShare().toFixed(2),land:own.length?(x,z)=>own.reduce((a,[o,b])=>x>b[0]-1&&x<b[2]+1&&z>b[1]-1&&z<b[3]+1?a+VillageSoil.lift(o,x,z):a,0):null})
- if(riverMesh&&!riverNet.counted)return
  const v=[]
  for(const s of riverNet.streams){
-  const half=s.half||(s.id==='stream.lower'?2.45:1.16);let last=null
+  const half=s.half||(s.id==='stream.lower'?2.45:1.16);let last=null,step=0,was=false
+  // A bed that was blocked and has no water now: along the counted way, where the points of both go down together.
+  const way=storm&&!storm.year&&storm.runs?storm.ways.findIndex(w=>w.id===s.id):-1,path=way<0?null:storm.ways[way],wets=way<0?null:storm.runs[way]
+  const dryAt=(x,z)=>{
+   if(!path)return 0
+   const l=k=>hypot(path.line[k][0]-x,path.line[k][1]-z)
+   let best=step,m=l(step);for(let k=step;k<min(path.line.length,step+40);k++){const e=l(k);if(e<m){m=e;best=k}}
+   step=best;return m<4&&best>=path.from?2-wets[best]:0
+  }
   for(let i=0;i<s.line.length;i++){
-   const [x,z,h]=s.line[i],a=s.line[max(0,i-1)],b=s.line[min(i+1,s.line.length-1)],dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)||1,n=max(1,Math.ceil(i?hypot(x-s.line[i-1][0],z-s.line[i-1][1])/4:1))
+   const [x,z,h]=s.line[i],a=s.line[max(0,i-1)],b=s.line[min(i+1,s.line.length-1)],dx=b[0]-a[0],dz=b[1]-a[1],l=hypot(dx,dz)||1,poor=dryAt(x,z),dry=poor>1
    const q=riverNet.at(s,s.way[i]),lift=clamp(q.lift,-.22,.12),wide=half*(s.half?1:.94+.11*noise(x*.12,z*.12))+(s.half?0:clamp(lift/.08)*1.5),speed=min(.95,q.speed)
-   const row=[-1,-.45,.45,1].map((k,e)=>{const c=speed*(e%3?1.25:.45);return [x+k*wide*dz/l,elevation(h+lift),z-k*wide*dx/l,.5,.5+c*dx/l/8,.5+c*dz/l/8,3]})
-   if(last)for(let e=0;e<3;e++)v.push(...last[e],...last[e+1],...row[e],...row[e],...last[e+1],...row[e+1])
-   last=row
+   // Where the water ends its surface goes into the bed.
+   const row=[-1,-.45,.45,1].map((k,e)=>{const c=speed*(e%3?1.25:.45);return [x+k*wide*dz/l,elevation(h+lift-(dry?.6:poor*.16)),z-k*wide*dx/l,.5,.5+c*dx/l/8,.5+c*dz/l/8,3]})
+   if(last&&!(dry&&was))for(let e=0;e<3;e++)v.push(...last[e],...last[e+1],...row[e],...row[e],...last[e+1],...row[e+1])
+   last=row;was=dry
   }
  }
  if(riverMesh)freeBuffer(riverMesh.b)
