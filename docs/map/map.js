@@ -16224,6 +16224,7 @@ function stopBrush(tap){
 function panelParts(){
  const d=treeMode.draft,soil=!!d&&groupOf(d.species)==='land',blank=!d||soil&&treeMode.fresh&&!treeMode.strokes.length&&!lining()
  ui('treeGroups').hidden=!blank
+ ui('treeItems').hidden=!blank||!ITEMS.includes(treeMode.group)||onSnow()
  ui('treeYears').hidden=ui('treeRow').hidden=blank
  ui('treeBack').hidden=!soil||!treeMode.strokes.length
  ui('treeRemove').hidden=treeMode.fresh
@@ -16253,7 +16254,7 @@ function panelParts(){
  // With empty hands the pencil itself is the way out.
  ui('treesClose').hidden=!d&&!treeMode.tool
  // A thing that stands stays what it is.
- ui('treeKinds').hidden=!!plotIn||!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
+ ui('treeKinds').hidden=!!plotIn||d?.species==='spring'||!!d&&!treeMode.fresh&&(d.species==='tunnel'||groupOf(d.species)!=='trees'&&groupOf(d.species)!=='land')
  // Undo belongs to the last saved change, not to the thing in hand.
  ui('treeUndo').hidden=d?!lining()||!treeMode.strokes.length:!treeMode.undos?.length
  const whole=standing(),many=whole&&d.bores.length>1
@@ -17175,7 +17176,7 @@ function pickTree(px,py){
 }
 const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
-const soilTools={dig:{name:'Лопата'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},tunnel:{name:'Бур'},water:{name:'Поливалка'}}
+const soilTools={dig:{name:'Лопата'},heap:{name:'Насипати'},level:{name:'Рівняти'},skin:{name:'Ґрунт'},tunnel:{name:'Бур'},water:{name:sand?'Поливалка':'Ставок'}}
 // The snow has spades of its own: whoever clears a house must not dig up the yard under it.
 const snowTools=snowy?{snowdig:{name:'Прибрати',say:'Прибрати сніг',brush:'dig'},snowheap:{name:'Насипати',say:'Насипати сніг',brush:'heap'},snowlevel:{name:'Рівняти',say:'Рівняти сніг',brush:'level'},snowtunnel:{name:'Тунель',say:'Тунель у снігу'}}:{}
 Object.assign(soilTools,snowTools)
@@ -17197,8 +17198,11 @@ const springText=()=>{
  const d=treeMode?.draft,all=wells.filter(o=>o.id!==d?.id);if(d?.species==='spring')all.push(d)
  return 'Джерела ('+all.length+'), x z, л/с, влітку %:\n'+all.map((o,i)=>i+1+') '+o.at.map(v=>Math.round(v)).join(' ')+', '+(o.flow??10)+', '+(o.summer??60)).join('\n')
 }
-// Where a tool is in the panel. Shovels, the drill and the watering can are tools, "land" is what shapes the relief.
-const menuOf=id=>['dig','tunnel','water'].includes(id)||snowTools[id]?'tools':groupOf(id)
+// Where a thing is in the panel. There are three parts: what one puts (trees, garden, build), what one works with (tools),
+// and the land itself with its ponds and springs. On the empty slope water is poured from a can, in the village it is a pond.
+const menuOf=id=>id==='dig'||id==='tunnel'||id==='water'&&sand||snowTools[id]?'tools':id==='spring'?'land':groupOf(id)
+const ITEMS=['trees','garden','build']
+let lastItems='trees'
 const groupOf=id=>snowTools[id]?'snow':id==='soil'||id==='pond'||id==='tunnel'||id==='plot'||soilTools[id]?'land':YardForms.kinds[id]?.group||'trees'
 const treeSizes=[{key:'height',label:'Висота',low:2,high:35,step:.5},{key:'width',label:'Крона',low:1,high:26,step:.5}]
 const thingLeaf={snowdig:'M20 4l-8.500 8.500M17.500 2.500l4 4M6 9.500l8.500 8.500c-3.500 3.500-8 4-11 3-1-3-.5-8 2.500-11.500zM5 4h.1M9 3h.1M8 7h.1',spring:'M12 15V7M12 7c-1.200-2.500-4.500-2.500-5.500.5M12 7c1.200-2.500 4.500-2.500 5.500.5M12 10c-2-2-5.500-1-6.500 2M12 10c2-2 5.500-1 6.500 2M3 19c1.500-1.300 3-1.300 4.500 0s3 1.300 4.500 0 3-1.300 4.500 0 3 1.300 4.500 0',tunnel:'M3 20V13a9 9 0 0 1 18 0v7M8 20v-6a4 4 0 0 1 8 0v6M2 20h20',hay:'M4 20c0-8 3-14 8-14s8 6 8 14zM12 6V2.500M8.500 20c0-4 .8-7 2-9M15.500 20c0-4-.8-7-2-9M12 20v-4',skin:'M3 9l9-5 9 5-9 5zM3 13.500l9 5 9-5M9 9h.1M13 7.500h.1M13.500 10.500h.1',water:'M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11zM9 14.500a3 3 0 0 0 3 3',fire:'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 2 2 2 1-3-1-5 1-8zM4 21l16-3M4 18l16 3',dig:'M3 8h4c2 0 2 9 5 9s3-9 5-9h4M12 3v8M9 8l3 3 3-3',heap:'M3 18h3c3 0 3-8 6-8s3 8 6 8h3M12 8V2M9 5l3-3 3 3',level:'M3 16h18M7 12l-3-3 3-3M17 12l3-3-3-3M4 9h16',bush:'M4 19c-2-4 0-8 3-8 0-4 5-6 7-3 4-1 7 3 5 6 2 2 1 5-1 5zM12 19v-5',flowers:'M12 12a2.500 2.500 0 1 0-.1 0M12 7c0-4 4-4 4-1s-1 3-2 3M14 10c4 0 4 4 1 4M10 10c-4 0-4 4-1 4M12 7c0-4-4-4-4-1s1 3 2 3M12 13v8M12 18c2-2 4-2 5-1',bed:'M3 18h18M5 14h14M7 10h10M8 10V7M12 10V6M16 10V7',ladder:'M8 21L9.500 3M16 21L14.500 3M8.300 17.500h7.400M8.600 13.500h6.800M9 9.500h6M9.300 5.500h5.400',bench:'M4 11h16M4 7h16M3 14h18M6 14v5M18 14v5',ramp:'M3 19h18V7C16 13 10 17 3 17zM17 19v-7'}
@@ -17221,6 +17225,8 @@ for(const id of [...TreeForms.order,...YardForms.order,...Object.keys(soilTools)
  }
  ui('treeKinds').append(b)
 }
+// The spring stands after the work of the relief.
+ui('treeKinds').append(ui('treeKinds').querySelector('[data-species=spring]'))
 for(const [id,name,colour] of [['','Як було',''],['grass','Трава','#66853a'],['earth','Земля','#5a4630'],['clay','Глина','#ab7345'],['sand','Пісок','#d3bb84'],['stone','Каміння','#99968d'],['asphalt','Асфальт','#55575a']]){
  const b=document.createElement('button')
  b.type='button';b.dataset.skin=id;b.setAttribute('role','radio');b.innerHTML='<i></i>';b.append(name)
@@ -17241,12 +17247,14 @@ for(const b of ui('skinForms').children)b.onclick=()=>{
 ui('plotSoft').onclick=()=>{const d=plotDraft();if(!d)return;plotKeep();d.soft=!d.soft;plotPoint=-1;plotSet(P2.points(d))}
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
- const d=treeMode.draft,icy=onSnow(),group=icy?'tools':d?d.species==='tunnel'?'tools':groupOf(d.species):treeMode.group,soil=(group==='land'||group==='tools')&&!!(d||treeMode.tool),pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=icy?'snowdig':soil&&digs()?brushTool:d?d.species:treeMode.tool
+ const d=treeMode.draft,icy=onSnow(),group=icy?'tools':d?d.species==='tunnel'?'tools':menuOf(d.species):treeMode.group,soil=d?groupOf(d.species)==='land':!!soilTools[treeMode.tool],pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=icy?'snowdig':soil&&digs()?brushTool:d?d.species:treeMode.tool
  const sizes=plotting()?[]:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?sand?sandSizes:pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
  for(const b of ui('treeKinds').children){
-  b.setAttribute('aria-checked',String(b.dataset.species===picked));b.hidden=!!snowTools[b.dataset.species]&&b.dataset.species!=='snowdig'||(d&&group==='land'?groupOf:menuOf)(b.dataset.species)!==group
+  b.setAttribute('aria-checked',String(b.dataset.species===picked));b.hidden=!!snowTools[b.dataset.species]&&b.dataset.species!=='snowdig'||(d&&soil?groupOf:menuOf)(b.dataset.species)!==group
  }
- for(const b of ui('treeGroups').children)b.setAttribute('aria-checked',String(b.dataset.group===group))
+ if(ITEMS.includes(group))lastItems=group
+ for(const b of ui('treeGroups').children)b.setAttribute('aria-checked',String(b.dataset.group===(ITEMS.includes(group)?'items':group)))
+ for(const b of ui('treeItems').children)b.setAttribute('aria-checked',String(b.dataset.group===group))
  // An existing tree stays a tree: it can only change its kind.
  panelParts()
  const box=ui('treeSizes')
@@ -17304,12 +17312,12 @@ function treeFields(){
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
  for(const b of ui('snowModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.snow===treeMode.tool))
  for(const b of ui('drillModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.drill===drill.mode))
- ui('treeSince').textContent=soil?'Є від':group==='build'?'Стоїть від':'Росте від'
+ ui('treeSince').textContent=soil?'Є від':group==='build'||group==='land'?'Стоїть від':'Росте від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
 }
-for(const b of ui('treeGroups').children)b.onclick=()=>{
+for(const b of [...ui('treeGroups').children,...ui('treeItems').children])b.onclick=()=>{
  if(treeMode.draft)cancelTree()
- treeMode.group=b.dataset.group
+ treeMode.group=b.dataset.group==='items'?lastItems:b.dataset.group
  // The ground tools share one brush, so the first of them is ready at once.
  // The tools of the relief work from above. Who stands in a tunnel stays there: the drill is ready, the rest waits for a touch.
  const inside=strolling&&below&&!swim

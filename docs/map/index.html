@@ -336,7 +336,7 @@ body.trees.onFoot:has(#treePanel.slim.digging) #joystick{display:block!important
 #treeKinds button{flex:none;flex-direction:column;gap:1px;width:68px;min-height:62px;padding:4px 0;border-radius:16px;font:500 13px system-ui}
 #treePanel #treeKinds [data-species=water]{width:80px}#treeKinds [aria-checked=true]{background:#9df1dc;color:#102935}
 #treeGroups,#treeSpan{display:flex;gap:4px;margin:0 0 6px;padding:3px;border-radius:18px;background:#ffffff14}
-#treeGroups button,#treeSpan button{flex:1;min-height:34px;border-radius:15px;font-size:14px}#treePanel #treeGroups{gap:0}#treePanel #treeGroups button{flex:auto;min-width:0;padding:0 3px;font-size:clamp(12px,3.55vw,14px)}
+#treeGroups button,#treeSpan button{flex:1;min-height:34px;border-radius:15px;font-size:14px}#treeItems{display:flex;gap:6px;margin:0 0 6px}#treePanel #treeItems button{flex:none;min-height:34px;padding:0 14px;border-radius:17px;font-size:14px;background:none}#treePanel #treeItems [aria-checked=true]{background:#ffffff1c}
 #treeGroups [aria-checked=true],#treeSpan [aria-checked=true]{background:#ffffff2b}
 #treeSizes label{display:grid;grid-template-columns:70px 1fr 56px;align-items:center;gap:8px;height:40px}
 #treeMain output{text-align:right;white-space:nowrap}
@@ -574,7 +574,7 @@ body.fishing #torchButton{z-index:25}
 <section id="treePanel" aria-label="Дизайн" hidden>
 <button type="button" id="treeFold" aria-label="Згорнути панель"></button>
 <div id="treeMain">
-<div id="treeGroups" role="radiogroup" aria-label="Що додати"><button type="button" role="radio" data-group="trees">Дерева</button><button type="button" role="radio" data-group="garden">Сад</button><button type="button" role="radio" data-group="build">Предмети</button><button type="button" role="radio" data-group="tools">Інструменти</button><button type="button" role="radio" data-group="land">Земля</button></div>
+<div id="treeGroups" role="radiogroup" aria-label="Розділ"><button type="button" role="radio" data-group="items">Предмети</button><button type="button" role="radio" data-group="tools">Інструменти</button><button type="button" role="radio" data-group="land">Земля</button></div><div id="treeItems" role="radiogroup" aria-label="Які предмети"><button type="button" role="radio" data-group="trees">Дерева</button><button type="button" role="radio" data-group="garden">Сад і квіти</button><button type="button" role="radio" data-group="build">Речі</button></div>
 <div id="treeKinds" role="radiogroup" aria-label="Вид"></div>
 <div id="skinForms" role="radiogroup" aria-label="Як класти" hidden><button type="button" role="radio" data-form="oval">Овал</button><button type="button" role="radio" data-form="form">Своя форма</button></div>
 <div id="soilKinds" role="radiogroup" aria-label="Який ґрунт" hidden></div>
