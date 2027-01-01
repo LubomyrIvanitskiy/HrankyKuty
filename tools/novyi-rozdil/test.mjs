@@ -6,7 +6,7 @@ import {create} from '../../docs/map/novyi-rozdil/scene.js'
 const cfg=JSON.parse(await readFile(new URL('../../docs/map/novyi-rozdil/city.json',import.meta.url)))
 cfg.local=[]
 const cells=grid(cfg.bounds)
-assert.equal(cells.length,12)
+assert.equal(cells.length,16)
 const cell=cells.find(({box:[a,b,c,d]})=>a< -2147&&c> -2147&&b<94&&d>94)
 const num=n=>n<128?[n]:[128+(n%128),...num(Math.floor(n/128))]
 const field=(k,n)=>typeof n==='number'?[k*8,...num(n)]:[k*8+2,...num(n.length),...n]
@@ -25,7 +25,7 @@ for(const detail of [true,false]){
 }
 let requests=0,allocated=0,draws=0
 global.fetch=async url=>{
- if(String(url).endsWith('city.json'))return Response.json(cfg)
+ if(/city\.json(\?|$)/.test(url))return Response.json(cfg)
  requests++;return new Response(tile)
 }
 const api={ground,buf:a=>++allocated,free:()=>allocated--,draw:()=>draws++,refresh(){},houses:[]}

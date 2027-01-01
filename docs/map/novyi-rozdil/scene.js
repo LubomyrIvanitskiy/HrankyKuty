@@ -1,6 +1,11 @@
-import {identify} from './landmarks.js?v=nr80'
+import {landscape,local} from './promenade.js?v=sv1'
+import {identify} from './landmarks.js?v=sv1'
 import {grid,download} from './data.js'
-import {mesh,inside} from './mesh.js?v=nr80'
+import {mesh,inside} from './mesh.js?v=sv1'
+import {roadIndex} from './clearance.js'
+import {placeYard} from './street-detail.js?v=sv1'
+import {archive} from './period.js'
+import {touches,near} from './sections.js?v=sv1'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -8,13 +13,22 @@ const bounds=p=>{
  return [min(...xs),min(...zs),max(...xs),max(...zs)]
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json',import.meta.url))).json()
- const cells=grid(cfg.bounds)
- const old=api.houses.filter(([p])=>p.length&&p.some(([x])=>x<-1160)).map(([p])=>p)
+ const cfg=await (await fetch(new URL('city.json?v=sv1',import.meta.url))).json()
+ // The annotation map crosses the old village cut. Keep the original
+ // standalone bounds and stream only cells close to the camera.
+ const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
+ const villageRoad=roadIndex([],api.roads)
+ const roadAt=(x,z,r)=>villageRoad(x,z,r)||cells.some(c=>c.road&&
+  x>c.box[0]-12&&x<c.box[2]+12&&z>c.box[1]-12&&z<c.box[3]+12&&c.road(x,z,r))
+ const old=api.houses.flatMap(([p])=>p.length&&(api.fullCity||p.some(([x])=>x<-1160))?[{p,box:bounds(p)}]:[])
+ const overlaps=([l,b,r,t],[u,v,w,h])=>l<=w&&r>=u&&b<=h&&t>=v
+ function duplicate(box,p,x,z){
+  return old.some(q=>overlaps(q.box,box)&&(inside(q.p,x,z)||q.p.some(([a,c])=>inside(p,a,c))||(api.fullCity&&p.some(([a,c])=>inside(q.p,a,c)))))
+ }
  function discard(cell){
   cell.ctrl?.abort();cell.ctrl=null
   for(const g of cell.groups||[])for(const k of ['base','near'])if(g[k]?.b)api.free(g[k].b)
-  cell.groups=null
+  cell.groups=null;cell.road=null;cell.walk=null
  }
  async function load(cell){
   const ctrl=cell.ctrl=new AbortController()
@@ -25,10 +39,34 @@ export async function create(api){
     await download(cell,ctrl.signal)
    if(cell.ctrl!==ctrl||ctrl.signal.aborted)return
    const groups=new Map()
-   for(const row of identify(rows,cell)){
+   const features=identify(rows,cell)
+   cell.road=roadIndex(rows)
+   if(!archive&&cell.key==='9290-5593')features.push(placeYard(rows,roadAt,inside))
+   if(!archive&&(['9289-5593','9290-5593'].includes(cell.key)||touches(cell.box))){
+    cell.walk=landscape(features,inside,roadAt,cell.box)
+    features.push(...cell.walk.extra)
+   }
+   // Rebuild previously rendered vegetation along a newly loaded tile edge.
+   for(const c of cells)for(const g of c.groups||[]){
+    if(!g.base||!g.rows.some(r=>['forest','wood','park','garden'].includes(r[0])))continue
+    const [l,b,r,t]=g.box
+    if(overlaps([l-12,b-12,r+12,t+12],cell.box)){
+     if(g.base.b)api.free(g.base.b)
+     g.base=null
+    }
+   }
+   // The original landmarks have fixed world coordinates. Keep the palace
+   // even if a map update changes the footprint used to identify it.
+   if(api.fullCity&&cell.key==='9290-5593'&&!features.some(r=>r[5]==='palace')){
+    features.push(['site','',0,0,[[-2123,125]],'palace'])
+   }
+   for(const row of features){
     if(row[0]==='skip'||row[5]==='school5'&&api.editedSchool?.())continue
     const p=row[4],box=bounds(p),[l,b,r,t]=box,x=(l+r)/2,z=(b+t)/2
-    if(row[0]==='b'&&!row[5]&&r>-1360&&old.some(q=>inside(q,x,z)||q.some(([a,c])=>inside(p,a,c))))continue
+    if(row[0]==='b'&&!row[5]){
+     if(r>-1360&&duplicate(box,p,x,z))continue
+     if(api.fullCity&&(inside(p,-2123,125)||inside(p,-912,-185)))continue
+    }
     const key=Math.floor(x/130)+','+Math.floor(z/130)
     if(!groups.has(key))groups.set(key,{box:box.slice(),rows:[],walls:[]})
     const g=groups.get(key)
@@ -48,6 +86,9 @@ export async function create(api){
  }
  let visible=[]
  return {
+  roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),
+  // Surveyed stretches list their own trees, so the estimated ones make way.
+  planted:(x,z,r=45)=>!archive&&near(x,z,r),
   blocked(x,z){
    return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!distance(w.box,x,z)&&inside(w.p,x,z))))
   },
@@ -73,7 +114,7 @@ export async function create(api){
       const limit=k==='base'?far:near
       if(d>limit+95&&g[k]){if(g[k].b)api.free(g[k].b);g[k]=null}
       if(d>limit)continue
-      if(!g[k])todo.push({g,k,d:d+(k==='near'?90:0)})
+      if(!g[k])todo.push({g,k,c,d:d+(k==='near'?90:0)})
       else if(g[k].b)visible.push(g[k])
      }
     }
@@ -81,8 +122,8 @@ export async function create(api){
    if(todo.length){
     todo.sort((a,b)=>a.d-b.d)
     const start=performance.now()
-    for(const {g,k} of todo){
-     const a=mesh(g.rows,api.ground,k==='near')
+    for(const {g,k,c} of todo){
+     const a=mesh(g.rows,api.ground,k==='near',roadAt,c.walk)
      g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='school5'),b:a.length?api.buf(a):null,n:a.length/7}
      if(g[k].b)visible.push(g[k])
      api.refresh()
@@ -90,6 +131,10 @@ export async function create(api){
     }
    }
    return error?'Дані міста завантажено не повністю':pending?'Завантажую Новий Розділ…':''
+  },
+  nearReady(x,z){
+   return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&
+    c.groups.every(g=>distance(g.box,x,z)>150||g.base))
   },
   schoolVisible(){return visible.some(t=>t.replaces)},
   draw(){for(const t of visible)api.draw(t.b,t.n)}
