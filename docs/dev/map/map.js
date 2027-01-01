@@ -2309,7 +2309,8 @@ function haiovaThuja(v,u,w,y,far){
   if(j<bands.length-1){vertex(i+1,j-1);vertex(i,j);vertex(i+1,j)}
  }
 }
-const includeRozdil=true,cityRide=false,rideCamera=false,archiveNR=new URLSearchParams(window.location.search).get('nr')==='1980'
+const rideCamera=parent!==window&&new URLSearchParams(window.location.search).get('rideCamera')==='1'
+const includeRozdil=true,cityRide=rideCamera&&new URLSearchParams(window.location.search).get('city')==='1',archiveNR=new URLSearchParams(window.location.search).get('nr')==='1980'
 const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1200)&&z>=-2100&&z<=2400
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
@@ -2331,12 +2332,12 @@ function updateRozdil(){
   if(rideCamera)window.rideCityReady=!inRozdil(x,z)||!!rozdil?.nearReady(x,z)
   if(active&&checkCitySpawn&&rozdil&&!rideCamera){
    checkCitySpawn=false
-   if(strolling&&abs(feetY-walkSurface(X,Z))<.5&&rozdil.blocked(x,z)){
+   if(strolling&&abs(Y-1.68-walkSurface(X,Z))<.5&&rozdil.blocked(x,z)){
     escape:for(let r=.5;r<=64;r+=.5)for(let i=0;i<32;i++){
      const dir=bearing+Math.PI+i*Math.PI/16
      const u=X+r*sin(dir),v=Z+r*cos(dir)
      if(solid(u,v)||blockedSite(u-hx,v-hz))continue
-     X=u;Z=v;feetY=walkSurface(u,v);Y=feetY+1.68;prev='';break escape
+     X=u;Z=v;Y=walkSurface(u,v)+1.68;prev='';break escape
     }
    }
   }
@@ -13661,11 +13662,31 @@ window.addEventListener('hashchange',()=>{
 if(window.location.hash)readCardLink()
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})
+if(rideCamera){
+ if(!strolling&&village)visitFoot({x:-2147,z:-220,heading:0,tilt:0})
+ if(!strolling)window.streetFailed=true
+ window.streetAPI={
+  pick(u,v){return houseHit(2*u-1,1-2*v)+1},
+  move(r,f){stickRight=r;stickForward=f;pull=0;stepClock=performance.now()},
+  snap(){return [X-hx,Z-hz,bearing,-tilt]},
+  follow(x,z,angle,pitch,zoom,bob=0){
+   if(!strolling||![x,z,angle,pitch,zoom,bob].every(Number.isFinite))return false
+   if(cityRide&&inRozdil(x,z)&&!rozdil?.nearReady(x,z))window.streetRendered=false
+   X=hx+x;Z=hz+z;Y=walkSurface(X,Z)+1.68+bob
+   bearing=angle*Math.PI/180;tilt=clamp(pitch,-1.2,1.28);levelCamera()
+   return true
+  }
+ }
+}
 engine.runRenderLoop(()=>{
  try{
   if(expanded){drawMap(performance.now());return}
   if(encodingShot||shotDialog.open){last=performance.now();return}
-  advanceFlight();loop(performance.now());revealFlight();frameFailures=0
+  if(rideCamera&&(!view.clientWidth||!view.clientHeight))return
+  if(!rideCamera)advanceFlight()
+  else if(stickRight||stickForward){stepOnFoot();Y=walkSurface(X,Z)+1.35}
+  loop(performance.now());revealFlight();frameFailures=0
+  if(rideCamera)window.streetRendered=!!(cardLens&&strolling&&(!cityActive||window.rideCityReady))
   if(pendingVersionEditor){
    const {id,year}=pendingVersionEditor
    pendingVersionEditor=null
