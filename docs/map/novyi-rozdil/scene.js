@@ -1,11 +1,12 @@
-import {landscape,local,walking} from './promenade.js?v=sv4'
-import {identify} from './landmarks.js?v=sv4'
+import {landscape,local,walking} from './promenade.js?v=sv5'
+import {identify} from './landmarks.js?v=sv5'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv4'
+import {meshSteps,inside} from './mesh.js?v=sv5'
 import {roadIndex} from './clearance.js'
-import {placeYard} from './street-detail.js?v=sv4'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv5'
+import {placeYard} from './street-detail.js?v=sv5'
 import {archive} from './period.js'
-import {touches,near} from './sections.js?v=sv4'
+import {touches,near} from './sections.js?v=sv5'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -13,8 +14,12 @@ const bounds=p=>{
  return [min(...xs),min(...zs),max(...xs),max(...zs)]
 }
 export const quarter=[-1050,-420,-690,30]
+function* build(rows,...rest){
+ const spans=[],a=yield* meshSteps(rows,...rest,spans)
+ return {a,hard:yield* hardSteps(a,spans,rest[0])}
+}
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv4',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv5',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
@@ -28,13 +33,28 @@ export async function create(api){
  function duplicate(box,p,x,z){
   return old.some(q=>overlaps(q.box,box)&&(inside(q.p,x,z)||q.p.some(([a,c])=>inside(p,a,c))||(api.fullCity&&p.some(([a,c])=>inside(q.p,a,c)))))
  }
+ const solids=new Map()
  function discard(cell){
   cell.ctrl?.abort();cell.ctrl=null
   for(const g of cell.groups||[])for(const k of ['base','near'])if(g[k]?.b)api.free(g[k].b)
   cell.groups=null;cell.road=null;cell.walk=null;cell.asphalt=null
   if(job?.c===cell)job=null
+  solids.clear()
  }
  let visible=[],job=null
+ // Solid pieces near a place. A moving car asks hundreds of times in a frame, so the answer
+ // for a square of 8 m is kept until some piece appears or goes.
+ function hardNear(x,z){
+  const i=Math.floor(x/8),j=Math.floor(z/8),key=i*65536+j
+  let list=solids.get(key)
+  if(!list){
+   list=[]
+   for(const c of cells)if(c.groups&&distance(c.box,i*8+4,j*8+4)<66)for(const g of c.groups)if(distance(g.box,i*8+4,j*8+4)<19)for(const k of ['base','near'])if(g[k]?.hard)list.push(g[k].hard)
+   if(solids.size>400)solids.clear()
+   solids.set(key,list)
+  }
+  return list
+ }
  async function load(cell){
   const ctrl=cell.ctrl=new AbortController()
   const timeout=setTimeout(()=>ctrl.abort(),18000)
@@ -67,7 +87,7 @@ export async function create(api){
     const [l,b,r,t]=g.box
     if(overlaps([l-12,b-12,r+12,t+12],cell.box)){
      if(g.base.b)api.free(g.base.b)
-     g.base=null
+     g.base=null;solids.clear()
     }
    }
    // The original landmarks have fixed world coordinates. Keep the palace
@@ -76,7 +96,7 @@ export async function create(api){
     features.push(['site','',0,0,[[-2123,125]],'palace'])
    }
    for(const row of features){
-    if(row[0]==='skip'||row[5]==='section:s15:b0'&&api.editedSchool?.())continue
+    if(row[0]==='skip'||api.absent?.has(row[5])||row[5]==='section:s15:b0'&&api.editedSchool?.())continue
     const p=row[4],box=bounds(p),[l,b,r,t]=box,x=(l+r)/2,z=(b+t)/2
     if(row[0]==='b'&&!row[5]){
      if(r>-1360&&duplicate(box,p,x,z))continue
@@ -100,12 +120,26 @@ export async function create(api){
   }
  }
  return {
+  // Other buildings stand in another year: everything is asked again.
+  reset(){for(const c of cells)discard(c)},
   asphalt:(x,z)=>cells.some(c=>c.asphalt&&distance(c.box,x,z)<12&&c.asphalt(x,z,.3)),
   roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),
   // Surveyed stretches list their own trees, so the estimated ones make way.
   planted:(x,z,r=45)=>!archive&&near(x,z,r),
   blocked(x,z){
    return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!distance(w.box,x,z)&&inside(w.p,x,z))))
+  },
+  // The nearest wall, fence or step within r between two heights: [distance, x, z away from it].
+  wall(x,z,r,lo,hi,tall){
+   let best=null
+   for(const o of hardNear(x,z)){const w=wallIn(o,x,z,r,lo,hi,tall);if(w&&(!best||w[0]<best[0]))best=w}
+   return best
+  },
+  // A step, a porch or a slab under the feet, not higher than top.
+  floor(x,z,top){
+   let best=null
+   for(const o of hardNear(x,z)){const y=floorIn(o,x,z,top);if(y!==null&&(best===null||y>best))best=y}
+   return best
   },
   // smooth: the milliseconds that a moving car can spare in this frame, or 0 to build without waiting.
   update(x,z,light,active,smooth=0){
@@ -128,7 +162,7 @@ export async function create(api){
      const d=distance(g.box,x,z)
      for(const k of ['base','near']){
       const limit=k==='base'?far:near
-      if(d>limit+95&&g[k]){if(g[k].b)api.free(g[k].b);g[k]=null}
+      if(d>limit+95&&g[k]){if(g[k].b)api.free(g[k].b);g[k]=null;solids.clear()}
       if(d>limit)continue
       if(!g[k])todo.push({g,k,c,d:d+(k==='near'?90:0)})
       else if(g[k].b)visible.push(g[k])
@@ -142,13 +176,14 @@ export async function create(api){
     if(job&&todo.some(t=>t.g===job.g&&t.k===job.k))todo.unshift(job)
     for(const {g,k,c} of todo){
      if(g[k])continue
-     if(job?.g!==g||job.k!==k)job={g,k,c,steps:meshSteps(g.rows,api.ground,k==='near',roadAt,c.walk)}
+     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.ground,k==='near',roadAt,c.walk)}
      let r
      while(!(r=job.steps.next()).done&&!(smooth&&performance.now()-start>smooth));
      if(!r.done){api.refresh();break}
-     const a=r.value
+     const {a,hard}=r.value
      job=null
-     g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='section:s15:b0'),b:a.length?api.buf(a):null,n:a.length/7}
+     g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='section:s15:b0'),b:a.length?api.buf(a):null,n:a.length/7,hard}
+     if(hard)solids.clear()
      if(g[k].b)visible.push(g[k])
      api.refresh()
      if(performance.now()-start>(smooth||4))break

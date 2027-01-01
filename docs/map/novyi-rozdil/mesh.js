@@ -1,6 +1,6 @@
-import {deciduous,walking,local} from './promenade.js?v=sv4'
-import {footpath,along as onStreet} from './street-detail.js?v=sv4'
-import {drawSite} from './landmarks.js?v=sv4'
+import {deciduous,walking,local} from './promenade.js?v=sv5'
+import {footpath,along as onStreet} from './street-detail.js?v=sv5'
+import {drawSite} from './landmarks.js?v=sv5'
 import {area} from './data.js'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -26,10 +26,10 @@ function fill(poly,emit){
  }
 }
 import {widths,roadIndex} from './clearance.js'
-import {between} from './between.js?v=sv4'
-import {street,yard} from './street-detail.js?v=sv4'
+import {between} from './between.js?v=sv5'
+import {street,yard} from './street-detail.js?v=sv5'
 import {archive} from './period.js'
-import {drawSection,near,driven} from './sections.js?v=sv4'
+import {drawSection,near,driven} from './sections.js?v=sv5'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
 export function mesh(...a){
@@ -39,15 +39,19 @@ export function mesh(...a){
  return r.value
 }
 // The same in small steps, so that a moving picture does not wait for a whole quarter.
-export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk){
+export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=[]){
  const out=[]
+ let from=0
  function tri(a,b,c,col,tag=1,s=1){
   const r=(col>>16)*s/255,g=(col>>8&255)*s/255,t=(col&255)*s/255
   for(const v of [a,b,c])out.push(v[0],v[1],v[2],r,g,t,tag)
  }
  function quad(a,b,c,d,...paint){tri(a,b,c,...paint);tri(a,c,d,...paint)}
  const floor=([x,z],h)=>[x,ground(x,z)+h,z]
- for(const [kind,cls,height,base,p,id] of rows){
+ // spans: which numbers belong to which row.
+ const close=i=>{if(i&&out.length>from)spans.push([from,out.length,rows[i-1]]);from=out.length}
+ for(const [i,[kind,cls,height,base,p,id]] of rows.entries()){
+  close(i)
   yield
   if(kind==='avenue'){deciduous(p[0],height,base,ground,tri,detail);continue}
   if(kind==='yard'){yard(p[0],ground,quad,tri,detail,roadAt);continue}
@@ -147,5 +151,6 @@ export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk){
    }
   }
  }
+ close(rows.length)
  return new Float32Array(out)
 }
