@@ -9272,13 +9272,16 @@ function drawDriveMap(now,car){
  c.strokeText('Пн',w-51,34);c.fillText('Пн',w-51,34)
 }
 // Plan of Novyi Rozdil for the corner map and the full map, baked by tools/novyi-rozdil/minimap.mjs.
-let town=null,townLoading=false,townRetry=0,townSheet=null
+let town=null,townLoading=false,townRetry=0,townSheet=null,townGround=null,townLand=null
 const townShown=()=>townStands()
 const mapWest=()=>townShown()?-4900:-1536,mapSouth=()=>townShown()?-2100:-1256,mapNorth=()=>townShown()?2400:1816
 function loadTown(){
  if(town||townLoading||Date.now()<townRetry)return
  townLoading=true
- window.fetch('novyi-rozdil/minimap.json?v=mm2').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(o=>{
+ const load=f=>window.fetch('novyi-rozdil/'+f).then(r=>{if(!r.ok)throw Error(r.status);return r.json()})
+ // Without the land cover the plan still shows streets and houses.
+ Promise.all([load('minimap.json?v=mm2'),load('land.json?v=1').catch(e=>(console.warn('Покрив Нового Роздолу',e),null))]).then(([o,land])=>{
+  townLand=land
   const shape=(p,extra={})=>{
    const line=[];let l=1e9,b=1e9,r=-1e9,t=-1e9
    for(let i=0;i<p.length;i+=2){line.push([p[i],p[i+1]]);l=min(l,p[i]);r=max(r,p[i]);b=min(b,p[i+1]);t=max(t,p[i+1])}
@@ -9288,40 +9291,100 @@ function loadTown(){
    green:o.green.map(([wood,p])=>shape(p,{wood})),water:o.water.map(p=>shape(p)),streams:o.streams.map(p=>shape(p)),
    // Footpaths first, main streets on top.
    roads:o.roads.map(([w,p])=>shape(p,{w})).sort((a,b)=>a.w-b.w),
-   buildings:o.buildings.map(p=>shape(p)),names:o.names.map(([name,lines])=>({name,lines:lines.map(p=>shape(p).line)}))
+   // Houses cut by the edge of the plan are whole in the village layer.
+   buildings:o.buildings.map(p=>shape(p)).filter(o=>o.box[2]<-1050||o.box[3]<-1256),names:o.names.map(([name,lines])=>({name,lines:lines.map(p=>shape(p).line)}))
   }
   indexTown();nextMap=nextDriveMap=0;lastDriveMap=''
   if(expanded)placeHint()
  }).catch(e=>{console.warn('Карта Нового Роздолу',e);townRetry=Date.now()+15000;setTimeout(()=>{nextMap=0;lastDriveMap=''},15500)}).finally(()=>{townLoading=false})
 }
-function paintTown(c,[l,b,r,t]){
- const seen=({box:[x,z,u,v]})=>x<=r&&u>=l&&z<=t&&v>=b
- const trace=p=>{c.beginPath();c.moveTo(...p[0]);for(let i=1;i<p.length;i++)c.lineTo(...p[i])}
- c.lineJoin=c.lineCap='round'
- c.fillStyle='#203f39';c.fillRect(-4900,-2100,3364,4500)
- // The surveyed blocks replace the older outlines of the village layer.
- c.fillRect(-1540,-420,490,670)
- for(const o of town.green)if(seen(o)){trace(o.line);c.fillStyle=o.wood?'#31573f':'#3c6247';c.fill()}
- for(const o of town.water)if(seen(o)){trace(o.line);c.fillStyle='#398cad';c.fill()}
- c.strokeStyle='#59bde1';c.lineWidth=2.5
- for(const o of town.streams)if(seen(o)){trace(o.line);c.stroke()}
- c.fillStyle='#a79c8c'
- for(const o of town.buildings)if(seen(o)){trace(o.line);c.fill()}
- for(const o of town.roads)if(seen(o)){
-  trace(o.line);c.lineWidth=abs(o.w)+1;c.strokeStyle=o.w<0?'#6b6f74':o.w<=3?'#a7a993':'#fff3d6';c.stroke()
+const tracePath=(c,p)=>{c.beginPath();c.moveTo(...p[0]);for(let i=1;i<p.length;i++)c.lineTo(...p[i])}
+const inBox=({box:[x,z,u,v]},[l,b,r,t])=>x<=r&&u>=l&&z<=t&&v>=b
+const planShade={grass:'#779455',wood:'#526e49',crown:'#488357',field:'#496c47',pitch:'#588457',water:'#398cad',stream:'#59bde1',block:'#6f7c88'}
+// Relief of the plan, the same shading for the village and the town.
+function paintRelief(c,l,b,r,t,d=8){
+ if(!valley)return
+ for(let z=b;z<t;z+=d)for(let x=l;x<r;x+=d){
+  const h=height(hx+x,hz+z),slope=height(hx+x+8,hz+z)-h
+  const q=clamp((h-260)*.64+slope*7,0,55)
+  c.fillStyle='rgb('+floor(28+q)+','+floor(66+q*.78)+','+floor(57+q*.35)+')'
+  c.fillRect(x,z,d,d)
  }
+}
+// Woods, grass and fields west of the village survey, in its own squares and crowns (tools/novyi-rozdil/land.py).
+function paintTownLand(c){
+ if(!townLand)return
+ const {x,z,step,cols,runs}=townLand,crowns=[]
+ let n=0
+ for(const [,kind,size] of runs.matchAll(/([NGTF])(\d+)/g)){
+  let left=+size
+  while(left>0){
+   const i=n%cols,k=min(left,cols-i),a=x+i*step,b=z+(n-i)/cols*step
+   if(kind!=='N'){
+    c.fillStyle=kind==='T'?planShade.wood:kind==='G'?planShade.grass:planShade.field
+    if(kind==='F')c.fillRect(a,b,k*step,step)
+    else for(let j=0;j<k;j++)c.fillRect(a+j*step,b,step,step)
+   }
+   if(kind==='T')for(let j=0;j<k;j++)crowns.push([a+j*step,b])
+   n+=k;left-=k
+  }
+ }
+ c.fillStyle=planShade.crown;c.beginPath()
+ for(const [a,b] of crowns){
+  const q=abs(sin(a*12.9898+b*78.233)*43758.5453)%1,w=q*97%1,u=a+step*q,v=b+step*w,r=4.4+2.6*(q*31%1)
+  c.moveTo(u+r,v);c.arc(u,v,r,0,Math.PI*2)
+ }
+ c.fill()
+}
+function paintTown(c,box){
+ c.lineJoin=c.lineCap='round'
+ for(const o of town.water)if(inBox(o,box)){tracePath(c,o.line);c.fillStyle=planShade.water;c.fill()}
+ c.strokeStyle=planShade.stream;c.lineWidth=2.5
+ for(const o of town.streams)if(inBox(o,box)){tracePath(c,o.line);c.stroke()}
+ c.fillStyle=planShade.block
+ for(const o of town.buildings)if(inBox(o,box)){tracePath(c,o.line);c.fill()}
+ // Yard drives are as thin and grey as in the village.
+ for(const o of town.roads)if(inBox(o,box)){
+  tracePath(c,o.line);c.lineWidth=abs(o.w)+1;c.strokeStyle=o.w<0?'#6b6f74':o.w<=4?'#a7a993':'#fff3d6';c.stroke()
+ }
+}
+// The ground is painted once, a strip at a time, so that the ride does not stop for it.
+function makeTownGround(sheet){
+ let c,z=-2100
+ const made=townGround={ready:false,sheet:sheet(q=>{c=q})}
+ const step=()=>{
+  const end=performance.now()+6
+  while(z<2400&&performance.now()<end){
+   paintRelief(c,-4900,z,z<-1256||z>1800?-1050:-1532,z+16,16)
+   z+=16
+  }
+  if(z<2400)return setTimeout(step,16)
+  paintTownLand(c)
+  if(!townLand)for(const o of town.green){tracePath(c,o.line);c.fillStyle=o.wood?planShade.wood:planShade.field;c.fill()}
+  made.ready=true;nextMap=nextDriveMap=0;lastDriveMap=''
+ }
+ step()
 }
 // Draws in local metres, north up. Wide views use a prepared sheet.
 function drawTown(c,cx,cz,span){
- const h=span*.5
- if(!townShown()||cx-h>-1050)return
+ const h=span*.5,[l,b,r,t]=[-4900,-2100,-1050,2400]
+ if(!townShown()||cx-h>r)return
  if(!town){loadTown();return}
- if(span<=900){paintTown(c,[cx-h,cz-h,cx+h,cz+h]);return}
- if(!townSheet){
-  townSheet=document.createElement('canvas');townSheet.width=1540;townSheet.height=1800
-  const t=townSheet.getContext('2d');t.setTransform(.4,0,0,-.4,1960,960);paintTown(t,[-4900,-2100,-1050,2400])
+ const sheet=paint=>{
+  const o=document.createElement('canvas');o.width=1540;o.height=1800
+  const q=o.getContext('2d');q.setTransform(.4,0,0,-.4,1960,960);paint(q);return o
  }
- c.save();c.scale(1,-1);c.drawImage(townSheet,-4900,-2400,3850,4500);c.restore()
+ const lay=o=>{c.save();c.scale(1,-1);c.drawImage(o,l,-t,r-l,t-b);c.restore()}
+ if(landReady&&(cx-h<-1536||cz-h<-1256||cz+h>1816)){
+  // The ground goes around the village sheet, which has its own.
+  if(!townGround)makeTownGround(sheet)
+  c.save();c.beginPath();c.rect(l,b,-1535-l,t-b);c.rect(-1536,b,486,-1255-b);c.rect(-1536,1815,486,t-1815);c.clip()
+  if(townGround.ready)lay(townGround.sheet)
+  else{c.fillStyle='#203f39';c.fillRect(l,b,r-l,t-b)}
+  c.restore()
+ }
+ if(span<=900)paintTown(c,[cx-h,cz-h,cx+h,cz+h])
+ else lay(townSheet||=sheet(q=>paintTown(q,[l,b,r,t])))
 }
 function indexTown(){
  for(const {name,lines} of town.names){
@@ -9333,23 +9396,23 @@ function indexTown(){
  }
 }
 function drawAtlasRoads(c){
+ // West of the seam the town plan has the same streets.
+ const shared=townShown()
  for(const [w,p] of village.roads){
+  if(shared&&p.every(([x])=>x<-1050))continue
   c.beginPath();c.moveTo(...p[0])
   for(let i=1;i<p.length;i++)c.lineTo(...p[i])
   c.lineWidth=abs(w)+1;c.strokeStyle=w<0?'#59bde1':w<=3?'#a7a993':'#fff3d6';c.stroke()
  }
 }
+// Filmed houses east of the town plan, and across its edge, stand on the map by their village outlines.
+const onPlan=i=>!neverStood.has(i)&&(!townShown()||village.houses[i][0].some(([x])=>x>-1050))
 function drawAtlas(){
  atlas=document.createElement('canvas');atlas.width=atlas.height=1536
  const c=atlas.getContext('2d')
  c.setTransform(.5,0,0,-.5,768,908)
  c.fillStyle='#203f39';c.fillRect(-1536,-1256,3072,3072)
- if(valley)for(let z=-1256;z<1816;z+=8)for(let x=-1536;x<1536;x+=8){
-  const h=height(hx+x,hz+z),slope=height(hx+x+8,hz+z)-h
-  const l=clamp((h-260)*.64+slope*7,0,55)
-  c.fillStyle='rgb('+floor(28+l)+','+floor(66+l*.78)+','+floor(57+l*.35)+')'
-  c.fillRect(x,z,8,8)
- }
+ paintRelief(c,-1536,-1256,1536,1816)
  function path(points){
   c.beginPath();c.moveTo(...points[0])
   for(let i=1;i<points.length;i++)c.lineTo(...points[i])
@@ -9357,10 +9420,10 @@ function drawAtlas(){
  if(ecology)for(let j=1;j<1024;j+=3)for(let i=1;i<1024;i+=3){
   const k=4*(i+j*1024)
   if(ecology[k+2]<21)continue
-  c.fillStyle=ecology[k+2]>42?'#526e49':'#779455'
+  c.fillStyle=ecology[k+2]>42?planShade.wood:planShade.grass
   c.fillRect(i*3-1540,j*3-1260,9,9)
  }
- for(const [group,shade] of [[land.fields,'#496c47'],[land.pitches,'#588457'],[land.water.concat([mochylo,lugLines[1]]),'#398cad']]){
+ for(const [group,shade] of [[land.fields,planShade.field],[land.pitches,planShade.pitch],[land.water.concat([mochylo,lugLines[1]]),planShade.water]]){
   c.fillStyle=shade
   for(const polygon of group){path(polygon);c.fill()}
  }
@@ -9375,10 +9438,10 @@ function drawAtlas(){
  for(const p of [...land.rivers,World.get('stream.river').line,World.get('stream.kuty').line]){path(p);c.strokeStyle='#59bde1';c.lineWidth=7;c.stroke()}
  c.strokeStyle='#a4b594';c.lineWidth=1.6
  for(const f of land.fences)if(!townOver(f[0])){path(f);c.stroke()}
- c.fillStyle='#488357'
+ c.fillStyle=planShade.crown
  if(canopy)for(let i=0;i<canopy.length;i+=3)if(!absentTrees.has(i/3)){c.beginPath();c.arc(canopy[i],canopy[i+1],widths?.[i/3]/10||min(6,1.5+canopy[i+2]*.29),0,Math.PI*2);c.fill()}
  for(const o of ownTrees(todayStands(displayYear)?displayYear:0))if(!FLAT.has(o.species)){c.beginPath();c.arc(...o.at,o.width/2,0,Math.PI*2);c.fill()}
- for(const [index,[p,t]] of village.houses.entries()){if(omittedBuildings.has(index))continue;const f=village.forms?.[index];path(f?f[1].slice(0,f[0]):p);c.fillStyle='rgb('+rgbAt(index).join(',')+')';c.fill()}
+ for(const [index,[p,t]] of village.houses.entries()){if(!onPlan(index))continue;const f=village.forms?.[index];path(f?f[1].slice(0,f[0]):p);c.fillStyle='rgb('+rgbAt(index).join(',')+')';c.fill()}
  if(streets){
   for(const p of streets.entries){path(p);c.lineWidth=2.9;c.strokeStyle='#c2ae8b';c.stroke()}
   for(const p of streets.extra){path(p);c.fillStyle='#aaa99d';c.fill()}
@@ -9977,10 +10040,12 @@ function drawMap(now){
  else{
   pen.save();pen.setTransform(s,0,0,-s,sx(0),sy(0));drawAtlasRoads(pen);pen.restore()
  }
- const credit=miniKind?satellite(pen,cx,cz,span):'© OpenStreetMap contributors'
+ const credit=miniKind?satellite(pen,cx,cz,span):'© OpenStreetMap'+(townLand&&townShown()&&cx-span/2<-1536?' · ESA WorldCover':' contributors')
  if(!miniKind&&landReady&&spanM<=768){
   pen.save();pen.setTransform(s,0,0,-s,sx(0),sy(0))
   function path(p){pen.beginPath();pen.moveTo(...p[0]);for(let j=1;j<p.length;j++)pen.lineTo(...p[j])}
+  // Close up the sheet is soft, so its streets are drawn again.
+  pen.lineJoin=pen.lineCap='round';drawAtlasRoads(pen);pen.lineJoin='miter';pen.lineCap='butt'
   pen.lineWidth=.52;pen.strokeStyle='#abc29b'
   pen.save();pen.strokeStyle='#aa9869';pen.lineWidth=.55
   for(const f of land.margins){path(f);pen.stroke()}
@@ -10006,7 +10071,7 @@ function drawMap(now){
     pen.fill()
    }
   }
-  for(const [i,[p,t]] of village.houses.entries()){if(omittedBuildings.has(i))continue;
+  for(const [i,[p,t]] of village.houses.entries()){if(!onPlan(i))continue;
    if(abs(p[0][0]-cx)>span/2+60||abs(p[0][1]-cz)>span/2+60)continue
    const form=village.forms?.[i];path(form?form[1].slice(0,form[0]):p);pen.closePath()
    pen.fillStyle='rgb('+rgbAt(i).join(',')+')';pen.fill();pen.strokeStyle='#243d36';pen.stroke()
