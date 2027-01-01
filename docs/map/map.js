@@ -4937,8 +4937,12 @@ function townThing(id){
 const townSizes={height:(a,b)=>({key:'height',label:'Висота',low:a,high:b,step:.1}),width:{key:'width',label:'Довжина',low:1,high:150,step:.5},turn:{key:'turn',label:'Поворот',low:0,high:345,step:15}}
 for(const [id,name,low,high] of [['bars','Паркан',.4,4],['mesh','Сітка',.4,8],['solid','Паркан',.4,5],['concrete','Бетонний паркан',.4,5],['hedge','Живопліт',.3,5]])
  YardForms.kinds[id]={name,group:'street',type:'fence',height:1.6,width:10,sizes:[townSizes.height(low,high),townSizes.width,townSizes.turn]}
-for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5],['footbridge','Місток',5,5,3]])
+for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5],['footbridge','Місток',5,5,3],
+ ['playground','Майданчик',1,6,4],['slide','Гірка',1,5,3],['climber','Драбинка',.5,4,2],['swing','Гойдалка',1,4,4],['box','Ящик',.4,3,1.2],['shelter','Зупинка',1.5,5,4]])
  YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:low<high?[townSizes.height(low,high),townSizes.turn]:[townSizes.turn]}
+// A section may draw a thing of a new kind. Without this one unknown kind would leave the pencil with nothing to take.
+for(const [type,set] of Object.entries({fence:'fences.rozdil',thing:'things.rozdil'}))for(const {species:id} of baseWorld.all(type,set))
+ YardForms.kinds[id]??={name:type==='fence'?'Паркан':'Річ',group:'street',type,height:3,width:2,sizes:[townSizes.height(.4,10),townSizes.turn]}
 // Roads and paths. The town is made of pieces of the map data, and each piece asks for its road.
 YardForms.kinds.road={name:'Дорога',group:'street',type:'road',height:.2,width:5,sizes:[]}
 YardForms.kinds.trail={name:'Стежка',group:'street',type:'trail',height:.2,width:2,sizes:[]}
@@ -4966,7 +4970,8 @@ function wayUnder([x,z]){
  }
  return best
 }
-const isStreet=o=>YardForms.kinds[o.species]?.group==='street'
+// A bench of the town has the kind of a bench from the yard, but the town draws it: its id tells.
+const isStreet=o=>/^n[fo]\d/.test(o.id)||YardForms.kinds[o.species]?.group==='street'
 // The line of a fence, moved, turned and stretched like its drawing: see moved() in novyi-rozdil/props.js.
 function fenceWay(o){
  const was=baseWorld.get(o.id),line=was?.line
@@ -8984,7 +8989,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv16').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv17').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -10752,12 +10757,13 @@ let renderCabin,cabinLoad
 const pedals=new Map(),carKeys=new Map(Object.entries({
  KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
 }))
+const townUnder=(x,z)=>cityActive&&rozdil?rozdil.under(x,z,surface(hx+x,hz+z)):null
 // The village as a vehicle feels it: roads, walls, soil and snow.
 function villageMotor(year){
  const scene=year?oldRoads(year):null
  // The car feels the ground laid by hand: asphalt is a road, grass and stones are firmer than a garden.
  const laid=(x,z)=>scene?0:plotAt(x,z)?.skin||soils.reduce((k,o)=>VillageSoil.top(o,x,z)||k,0)
- const motor=VillageMotor.create({paved:(x,z)=>laid(x,z)===6||!scene&&cityActive&&!!rozdil?.asphalt(x,z),soil:(x,z)=>{
+ const motor=VillageMotor.create({paved:(x,z)=>laid(x,z)===6||!scene&&!!townUnder(x,z)?.laid,soil:(x,z)=>{
   const own=laid(x,z)
   if(own)return [0,-.4,.3,.2,.6,-.2,-1][own]
   if(scene&&!todayStands(displayYear))return 0
@@ -10767,9 +10773,9 @@ function villageMotor(year){
   if(x> -780&&x< -707&&z>872&&z<956)return .9
   return cover
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?[...scene.footprints,grpYard]:[],
-  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank,inside:(x,z)=>!scene&&inRozdil(x,z)&&x< -1050,
+  terrain:(u,v)=>(!scene&&townUnder(u,v)?.y||surface(hx+u,hz+v))+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank,inside:(x,z)=>!scene&&inRozdil(x,z)&&x< -1050,
   // Houses, and the fences and lamp posts of the town. Kerbs are driven over.
-  wall:scene?undefined:(x,z,r)=>{const y=surface(hx+x,hz+z);return solids.wall(x,z,r,y+.4,y+1.3,MEETS.car)},
+  wall:scene?undefined:(x,z,r)=>{const y=townUnder(x,z)?.y??surface(hx+x,hz+z);return solids.wall(x,z,r,y+.4,y+1.3,MEETS.car)},
   // The reset button looks for the nearest lane among the streets of the town too.
   streets:(x,z)=>!scene&&cityActive&&rozdil?.streets(x,z,250)||[]})
  if(scene)motor.wet=scene.wet
@@ -18608,7 +18614,7 @@ ui('plotSoft').onclick=()=>{const d=plotDraft();if(!d)return;plotKeep();d.soft=!
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
  const d=treeMode.draft,icy=onSnow(),group=icy?'tools':d?d.species==='tunnel'?'tools':menuOf(d.species):treeMode.group,soil=!icy&&(d?groupOf(d.species)==='land':!!soilTools[treeMode.tool]),pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=icy?shovel:tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=icy?'snowdig':treeMode.tool==='can'?'can':soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=plotting()?[]:icy?shovelSizes:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?canHeld()?sandSizes:pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ const sizes=plotting()?[]:icy?shovelSizes:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?canHeld()?sandSizes:pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species==='bench'&&isStreet(d)?'box':d.species]?.sizes||treeSizes
  // With empty hands the things are one list with headings. A thing in hand can only change within its own part.
  const list=!d&&group==='items',kinds=ui('treeKinds')
  kinds.classList.toggle('list',list)

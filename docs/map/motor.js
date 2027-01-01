@@ -123,7 +123,7 @@ globalThis.VillageMotor=(()=>{
    const e=road(x,z)
    w.base=deep(x,z,c.y+w.x*R[1]+w.z*F[1],e)
    w.drag=0
-   if(e?!e.dirt||e.bridge:paved(x,z)){w.relief=0;return w.base}
+   if(e&&(!e.dirt||e.bridge)||paved(x,z)){w.relief=0;return w.base}
    const cover=e?0:clamp(soil(x,z),-1,1),ploughed=max(0,cover)
    const strength=e ? .28 : 1+.55*ploughed+.7*min(0,cover)
    // Long undulations rock the body, shorter clods work the suspension.
@@ -271,7 +271,7 @@ globalThis.VillageMotor=(()=>{
    const c=car,{R,U,F}=c,s=sin(c.a),b=cos(c.a),e=road(c.x,c.z)
    const f=c.vx*s+c.vz*b,side=c.vx*b-c.vz*s,v=abs(f)
    const load=suspension(c,dt),soft=c.resistance
-   const firm=e?!e.dirt:paved(c.x,c.z)
+   const laid=paved(c.x,c.z),firm=e&&!e.dirt||laid
    const grip=(weather[firm?0:e?1:2]??weather)*max(.39,(firm?1:e?.77:.56)-.14*max(0,soft-1))
    const gas=+!!input.gas,stop=+!!input.stop,hand=input.hand
    // Read-only cues for engine load and tyre noise, including autopilot.
@@ -346,7 +346,7 @@ globalThis.VillageMotor=(()=>{
    if(load)c.wheelRate=(c.speed+Math.sign(gas-stop)*9*c.slip)/.295
    else c.wheelRate*=exp(-dt*(c.brake?12:.16))
    c.spin+=dt*c.wheelRate
-   c.label=e?.name||(e?e.dirt?'Ґрунтова дорога':'Дорога':firm?'Асфальт':'Бездоріжжя')
+   c.label=e?.name||(laid?'Асфальт':e?e.dirt?'Ґрунтова дорога':'Дорога':'Бездоріжжя')
   }
   function advance(delta,input,weather=1){
    // Preserve brief impacts across all physics substeps of this audio frame.
@@ -359,7 +359,7 @@ globalThis.VillageMotor=(()=>{
    if(n)car.clock=0
   }
   // What lies under a wheel. Roads of old maps have no known surface: they were earth.
-  const under=(x,z,old)=>{const e=road(x,z);return e?e.bridge||!(e.dirt||old)?'paved':'dirt':paved(x,z)?'paved':'field'}
+  const under=(x,z,old)=>{const e=road(x,z);return e&&(e.bridge||!(e.dirt||old))||paved(x,z)?'paved':e?'dirt':'field'}
   const bridge=(x,z)=>!!road(x,z)?.bridge
   return {car,spawn,place,descend,advance,ground,contact,track:under,bridge,hit,cg,laneOffset}
  }

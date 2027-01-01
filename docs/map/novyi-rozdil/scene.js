@@ -3,7 +3,7 @@ import {identify} from './landmarks.js?v=sv16'
 import {grid,download} from './data.js'
 import {meshSteps,inside} from './mesh.js?v=sv16'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv16'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv17'
 import {placeYard} from './street-detail.js?v=sv16'
 import {archive} from './period.js'
 import {partOf} from './parts.js'
@@ -14,6 +14,8 @@ export {thingKey}
 export {waysIndex} from './ways.js'
 import {touches,near} from './sections.js?v=sv16'
 const {min,max,hypot}=Math
+// How high the band of a street lies over the land: see mesh.js.
+const BAND=.13
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
  const xs=p.map(a=>a[0]),zs=p.map(a=>a[1])
@@ -199,6 +201,25 @@ export async function create(api){
    let best=null
    for(const o of hardNear(x,z)){const y=floorIn(o,x,z,top);if(y!==null&&(best===null||y>best))best=y}
    return best
+  },
+  // What a wheel stands on at a place where the land is at `land`: {y, laid}. The sections draw their streets, lawns and
+  // kerbs over the land, the other streets lie as a band on it.
+  under(x,z,land){
+   let y=land,laid=false
+   const list=hardNear(x,z),at=(u,v)=>{
+    let best=null
+    for(const o of list){const f={},h=floorIn(o,u,v,land+.45,f);if(h!==null&&(!best||h>best[0]))best=[h,f.laid]}
+    return best
+   }
+   let top=list.length?at(x,z):null
+   // A street and its kerb may be drawn with a crack between them. A wheel does not fall into it.
+   if(!top&&list.length)for(const [u,v] of [[.35,0],[0,.35],[.25,.25],[.25,-.25]]){
+    const a=at(x+u,z+v),b=a&&at(x-u,z-v)
+    if(b){top=a[0]<b[0]?a:b;break}
+   }
+   if(top&&top[0]>y)[y,laid]=top
+   if(y<land+BAND&&this.asphalt(x,z)){y=land+BAND;laid=true}
+   return {y,laid}
   },
   // The building at a place: {part, outline, height}, or null.
   house(x,z){
