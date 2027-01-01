@@ -190,7 +190,14 @@ canvas.onpointerup=e=>{
 }
 new ResizeObserver(draw).observe(canvas)
 select(0)
-async function data(name){const r=await fetch(name+'.json');if(!r.ok)throw Error(name);return r.json()}
+const packed=fetch('village-core.bin?v=2').then(r=>{
+ if(!r.ok)throw Error(r.status)
+ return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()
+})
+async function data(name){
+ const [start,len]={hranky:[2278411,510710],frontages:[481588,314074],'garden-land':[398263,83325]}[name]
+ return JSON.parse(new TextDecoder().decode(new Uint8Array(await packed,start,len)))
+}
 data('hranky').then(v=>{
  roads=v.roads;homes=v.houses.map(([p],i)=>{const f=v.forms?.[i];return f?f[1].slice(0,f[0]):p})
  ready=true;refresh()
