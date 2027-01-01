@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 await import('../docs/map/villagers.js')
 await import('../docs/map/farm.js')
 await import('../docs/map/carolers.js')
-const {cast,create,step,words,songs,heard,ear}=globalThis.Carolers
+const {cast,create,step,words,songs,heard,ear,chords,reeds,plays}=globalThis.Carolers
 // Three houses north of a road; a path is a strip of triangles, as in villagers.test.mjs.
 const strip=[[29,2],[31,2],[30,6],[31,2],[30,6],[32,6],[30,6],[32,6],[31,12]],house=[[28,10],[34,10],[34,20],[28,20]]
 const at=(x,l)=>l.map(p=>[p[0]+x,p[1]]),data={roads:[[4.6,[[0,0],[60,0],[120,0]]]],paths:[0,30,60].map(x=>({path:at(x,strip),walls:at(x,house)}))}
@@ -23,7 +23,7 @@ test('at the door everybody has a place and looks at the door',()=>{
  const w=create(data,stops)
  for(let i=0;i<4000&&!(w.sing>0&&heard(w)>15);i++)step(w,.1,{})
  assert(w.sing>0)
- w.all.forEach((p,i)=>{assert.equal(p.clip,'idle');assert(Math.cos(p.a-w.calls[w.next].a)>.9);w.all.slice(i+1).forEach(q=>assert(Math.hypot(p.x-q.x,p.z-q.z)>.5))})
+ w.all.forEach((p,i)=>{assert.equal(p.clip,p.plays&&!plays(w)?'rest':'idle');assert(Math.cos(p.a-w.calls[w.next].a)>.9);w.all.slice(i+1).forEach(q=>assert(Math.hypot(p.x-q.x,p.z-q.z)>.5))})
 })
 test('they do not go through a closed gate, nor stand in a wall',()=>{
  assert(create(data,stops).calls.every(c=>c.at[1]>6.5))
@@ -53,4 +53,14 @@ test('the singing tells where to go: louder near, left and right, duller behind'
  assert(at(0,10).loud>at(0,60).loud&&at(0,60).loud>at(0,150).loud&&at(0,150).loud>.01);assert.equal(at(0,240).loud,0)
  assert(at(50,0).side>.8&&at(-50,0).side<-.8&&Math.abs(at(0,50).side)<1e-9)
  assert(at(0,-40).clear<.6*at(0,40).clear)
+})
+test('the accordion plays only to carols whose chords are known, and rests with shut bellows at the others',()=>{
+ for(const [file,list] of Object.entries(chords)){
+  const s=songs.find(s=>s.file===file);assert(s&&list[0][0]===0);list.forEach(([t,r,q],i)=>assert(t<s.time&&r>-2&&r<14&&(q===0||q===1)&&(!i||t>list[i-1][0])))
+  for(const c of list){const f=reeds(c);assert(f.length===5&&f.slice(2).every(v=>v>219&&v<441));assert(Math.abs(12*Math.log2(f[4]/f[0])%12-7)<1e-6)}
+ }
+ const w=create(data,stops),seen={}
+ for(let i=0;i<16000;i++){step(w,.1,{});const t=heard(w),p=w.all.find(p=>p.plays);if(t>12&&t<30&&p.v===0&&p.mix===undefined)(seen[songs[w.song%songs.length].file]??=new Set()).add(p.clip)}
+ for(const s of songs)if(seen[s.file])assert.deepEqual([...seen[s.file]],[chords[s.file]?'idle':'rest'],s.file)
+ assert(Object.keys(seen).length>5)
 })

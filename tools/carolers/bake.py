@@ -4,7 +4,9 @@
 import bpy,bmesh,sys,json,struct,math,io,os
 import numpy as np
 from mathutils import Vector,Matrix
-from PIL import Image,ImageFilter
+from PIL import Image,ImageFilter,ImageDraw
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import accordion
 people=json.load(open(sys.argv[1]));OUT=sys.argv[2];ROCK=sys.argv[3];only=sys.argv[4:]
 S=512
 def clear(): bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -65,11 +67,33 @@ def tile_jacket(c,rows=9,quilt=True,zipper=True):
         yy,xx=np.mgrid[0:S,0:S]
         for b in range(5):im[((yy-60-b*95)/8)**2+((xx-S//4+6)/4)**2<1]=np.array([28,26,24])
     elif zipper:im[:,abs(x-S//4)<2]=np.array([95,95,98]);im[:,(abs(x-S//4)>=2)&(abs(x-S//4)<6)]*=.55
+    else:
+        # An overcoat: the edge of its front and big buttons.
+        im[:,abs(x-S//4-16)<2]*=.5;yy,xx=np.mgrid[0:S,0:S]
+        for b in range(5):q=((yy-70-b*88)/11)**2+((xx-S//4)/7)**2;im[q<1.5]*=.6;im[q<1]=np.array([34,28,26])
     return im
 def tile_knit(rows):
     y,x=np.mgrid[0:S,0:S];im=np.zeros((S,S,3));n=len(rows)
     for i,c in enumerate(rows): im[i*S//n:(i+1)*S//n]=np.array(c)
     v=((x+(abs(y%16-8)))%16)/16;return im*(.72+.4*np.sin(np.pi*v))[...,None]*(1+.12*noise(S,S,9))[...,None]
+# A kerchief with roses, as grandmothers wore, and a black curly sheepskin.
+def tile_roses(ground):
+    r=np.random.default_rng(3);im=Image.new('RGB',(S,S),tuple(ground));d=ImageDraw.Draw(im);k=S/512
+    for i in range(700):x,y=r.random(2)*S;d.ellipse((x-1,y-1,x+1,y+1),fill=(232,196,120))
+    spots=[(x*102+(51 if y%2 else 0)+r.integers(-9,9),y*92+40+r.integers(-9,9)) for y in range(6) for x in range(6)]
+    for x,y in spots:
+        for a in r.random(5)*6.3:
+            u,v=math.cos(a),math.sin(a);d.polygon([((x+u*22)*k,(y+v*22)*k),((x+u*36-v*9)*k,(y+v*36+u*9)*k),((x+u*50)*k,(y+v*50)*k),((x+u*36+v*9)*k,(y+v*36-u*9)*k)],fill=[(60,122,62),(92,150,70)][int(a*10)%2])
+        c=[(206,40,62),(232,120,140),(238,206,170)][int(r.integers(3))]
+        for q,f in((27,.62),(23,.95),(17,.72),(12,1.08),(6,.6)):
+            for e in range(5):
+                a=e*1.257+q;X,Y=x+math.cos(a)*q*.35,y+math.sin(a)*q*.35;d.ellipse(((X-q*.7)*k,(Y-q*.7)*k,(X+q*.7)*k,(Y+q*.7)*k),fill=tuple(min(255,int(v*f)) for v in c))
+    return np.asarray(im,float)*(1+.1*noise(S,S,3))[...,None]
+def tile_fur(c):
+    n=noise(S,S,9,4)+.7*noise(S,S,17,5)+.4*noise(S,S,4,6);return np.array(c)*(1+1.5*n)[...,None]
+def tile_wool(c):
+    y,x=np.mgrid[0:S,0:S];im=np.ones((S,S,3))*np.array(c)*(1+.12*noise(S,S,3))[...,None]
+    im*=(.8+.2*np.cos(x/S*2*np.pi*14))[...,None];return im
 class Mesh:
     def __init__(s): s.V=[];s.W=[];s.F=[];s.UV=[];s.T=[];s.n=0
     def add(s,V,F,UV,W,tile):
@@ -185,6 +209,23 @@ def body(p):
                 for g in v.groups:
                     b=own.get(o.vertex_groups[g.group].name)
                     if b:W[v.index,JN.index(b)]+=g.weight
+            if 'curl' in p:
+                # The fingers bend towards the palm, joint after joint.
+                T4={}
+                for S_ in 'LR':
+                    palm=unit(J['hand'+S_]-J['fore'+S_]);n_=np.array([0,0,-1.]);n_=unit(n_-palm*(n_@palm))
+                    for d in range(5):
+                        G=np.eye(4)
+                        for e in ('','1','2'):
+                            b=next((q for q in a.data.bones if q.name.endswith(f'{S_} Finger{d}{e}')),None)
+                            if b is None:continue
+                            A=np.array(a.matrix_world@b.head_local);B=np.array(a.matrix_world@b.tail_local) if e=='2' else np.array(a.matrix_world@next(q for q in a.data.bones if q.name.endswith(f'{S_} Finger{d}'+('1' if e=='' else '2'))).head_local)
+                            ang=math.radians(p['curl'][S_][0 if d==0 else 1+('','1','2').index(e)]);K=np.array(Matrix.Rotation(ang,3,Vector(unit(np.cross(unit(B-A),n_)))));L=np.eye(4);L[:3,:3]=K;L[:3,3]=A-K@A;G=G@L;T4[b.name]=G
+                N_=np.zeros_like(V);sm=np.zeros(len(V))
+                for v in me.vertices:
+                    for g in v.groups:
+                        b=o.vertex_groups[g.group].name;q=T4.get(b);x=V[v.index];N_[v.index]+=g.weight*(q[:3,:3]@x+q[:3,3] if q is not None else x);sm[v.index]+=g.weight
+                V=np.where(sm[:,None]>.01,N_/np.maximum(sm,.01)[:,None],V)
         uvl=me.uv_layers.active.data
         for mi,mat in enumerate(me.materials):
             t=[q for q in me.loop_triangles if q.material_index==mi]
@@ -256,10 +297,10 @@ def dress(p,J,V,W,F,UV,T,tiles,extra):
         trunk=(w('hips','spine','chest','thighL','thighR','neck')[F].mean(1)>.5)&(C[:,2]>hem)&((C-J['neck']-np.array([0,0,p.get('collar',.02)*s]))@np.array([0,.35,1])<0)
         coat=trunk|sleeve
         # The jacket is the same cloth pushed outwards, so what was under it goes.
-        idx=np.unique(F[coat]);V=even(V,F[coat],c.get('smooth',2));N=normals(V,F);new=np.full(len(V),-1);new[idx]=len(V)+np.arange(len(idx))
+        idx=np.unique(F[coat]);a_=w('armL','foreL','handL','armR','foreR','handR')[:,None];V=even(V,F[coat],c.get('smooth',2))*(1-a_)+even(V,F[coat],min(3,c.get('smooth',2)))*a_ if 'skirt' in p else even(V,F[coat],c.get('smooth',2));N=normals(V,F);new=np.full(len(V),-1);new[idx]=len(V)+np.arange(len(idx))
         flare=np.where(w('hips','thighL','thighR','spine')[idx]>.5,.012,0);thick=c.get('thick',.026)*s
         X=V[idx]+N[idx]*(thick+flare)[:,None] if np.ndim(flare) else V[idx]
-        jt=len(tiles);tiles.append(('jacket',tile_jacket(c['color'],c.get('rows',9),c.get('quilt',True))))
+        jt=len(tiles);tiles.append(('jacket',tile_jacket(c['color'],c.get('rows',9),c.get('quilt',True),c.get('zip',True))))
         FC=F[coat];uv=np.zeros((len(FC),3,2));top=J['neck'][2]+.1*s
         for i,f in enumerate(np.where(coat)[0]):
             P=V[F[f]]
@@ -272,7 +313,18 @@ def dress(p,J,V,W,F,UV,T,tiles,extra):
         if 'mittens' in p:
             pt=len(tiles);tiles.append(('mittens',tile_plain([p['mittens']])));T=np.where(hand,pt,T);UV=UV.copy();UV[hand,:,0]=.03
             z=V[F[hand]];UV[hand,:,1]=np.clip((z[...,2]-z[...,2].min())/(np.ptp(z[...,2])+1e-9),.1,.9);i=np.unique(F[hand]);N=normals(V,F);V[i]+=N[i]*.007*s
+    if 'legs' in p:
+        # Winter trousers: darker than those of the model.
+        g=W[:,[JN.index(q) for q in('thighL','thighR','shinL','shinR','footL','footR')]].sum(1)[F].min(1)>.5
+        for k in range(len(tiles)):
+            if tiles[k][0]!='jacket' and (g&(T==k)).any():tiles.append(('legs',tiles[k][1]*np.array(p['legs'])));T=np.where(g&(T==k),len(tiles)-1,T)
     m=Mesh();m.add(V,F,UV,W,0);m.T=[T]
+    if 'cuffs' in p:
+        # Fur round the sleeves.
+        t=len(tiles);tiles.append(('cuffs',tile_fur(p['cuffs'])*.45+np.array(p['cuffs'])*.55))
+        for S_ in 'LR':
+            A,B=J['fore'+S_],J['hand'+S_];d=unit(B-A);G=align(np.array([0,0,1.]),d);on=(W[:,JN.index('fore'+S_)]>.5)&(((V-B)@d)>-.09*s)&(((V-B)@d)<-.02*s);c=V[on].mean(0);q=np.linalg.norm((V[on]-c)-((V[on]-c)@d)[:,None]*d,axis=1).max();c=B+d*((c-B)@d);l=np.linalg.norm(B-A)
+            o=Mesh();lathe([((0,0,z*s),q+e*s,q+e*s,0,v) for z,e,v in((.048,-.02,.02),(.05,.004,.1),(.03,.015,.25),(-.02,.015,.6),(-.045,.004,.8),(-.045,-.02,.95))],12,one(('fore'+S_,1)),o,t);m.add(o.V[0]@G.T+c,o.F[0],o.UV[0],o.W[0],t)
     hd=W[:,JN.index('head')]+W[:,JN.index('jaw')]>.6;HV=V[hd];top=HV[:,2].max();chin=HV[:,2].min();h=min(top-chin,.27*s)
     if 'hat' in p:
         t=len(tiles);tiles.append(('hat',tile_knit(p['hat'])));z0=top-h*p.get('brow',.44)
@@ -284,6 +336,75 @@ def dress(p,J,V,W,F,UV,T,tiles,extra):
         lathe(R,16,one(('head',1)),m,t)
         if p.get('pompom',True):
             q=.032*s;lathe([((c[0],c[1],z0+hh+q*(1-math.cos(a))-.008),q*math.sin(a)+1e-4,q*math.sin(a)+1e-4,0,.05+.1*a) for a in np.linspace(0,np.pi,6)],9,one(('head',1)),m,t)
+    if 'fur' in p:
+        # A tall sheepskin hat.
+        t=len(tiles);tiles.append(('fur',tile_fur(p['fur'])));z0=top-h*p.get('brow',.44);U=HV[HV[:,2]>top-h*.3];lo,hi=U.min(0),U.max(0);c=(lo+hi)/2;rx,ry=(hi[0]-lo[0])/2+.014*s,(hi[1]-lo[1])/2+.016*s;hh=top-z0+.05*s
+        lathe([((c[0],c[1],z0+z*hh),rx*k,ry*k,.02*s*(1-z),v) for z,k,v in((0,.98,.98),(-.03,1.1,.94),(.08,1.17,.86),(.4,1.18,.6),(.75,1.14,.35),(.93,1.02,.2),(1,.7,.1),(.96,.03,.02))],18,one(('head',1)),m,t)
+    if 'skirt' in p:
+        # The lower half of a long winter coat, from the belt down; its sides go with the legs.
+        c=p['skirt'];im=tile_jacket(p['jacket']['color'],quilt=False,zipper=False);im=np.roll(im,S//4,1);im[:,:S//4]=im[:,-S//4:];t=len(tiles);tiles.append(('coat',im));tiles.append(('belt',tile_plain([c['belt']]*16)))
+        q=J['hips'];zw=q[2]+c.get('waist',.1)*s;z1=J['shinL'][2]-c['long']*s;n=24;VV=[];WW=[];FF=[];UU=[];trunk=m.V[0][m.W[0][:,[JN.index(k) for k in('hips','spine','chest','thighL','thighR')]].sum(1)>.7]
+        def girth(z,d=.04):
+            Q=trunk[abs(trunk[:,2]-z)<d*s];return (Q[:,0].min()+Q[:,0].max())/2,(Q[:,1].min()+Q[:,1].max())/2,np.ptp(Q[:,0])/2,np.ptp(Q[:,1])/2
+        cx,cy,rx0,ry0=girth(zw);_,cy2,rx1,ry1=girth(q[2]-.05*s);rows=9
+        for j in range(rows):
+            k=j/(rows-1);z=zw+(z1-zw)*k;e=min(1,k/.3);rx=(rx0+(rx1-rx0+.012*s)*e+.05*s*max(0,k-.3)/.7)+.004*s;ry=(ry0+(ry1-ry0+.012*s)*e+.075*s*max(0,k-.3)/.7)+.004*s;y0=cy+(cy2-cy)*e
+            for i in range(n):
+                a=2*np.pi*i/n;f=1+.03*k*(1 if i%2 else -1);x,y=rx*f*np.sin(a),-ry*f*np.cos(a);VV.append((cx+x,y0+y,z));l=np.clip(.5+x/(.16*s),0,1);g=.86*np.clip((zw-.09*s-z)/(.3*s),0,1);low=.34*max(0,(k-.6)/.4);up=.5*max(0,1-k*4)
+                WW.append(one(('spine',up),('hips',1-g-up),('thighL',(g-low)*l),('thighR',(g-low)*(1-l)),('shinL',low*l),('shinR',low*(1-l))))
+        for j in range(rows-1):
+            for i in range(n):
+                a,b=j*n+i,j*n+(i+1)%n;e=[a,b,b+n,a+n];h0=(i/n+.5)%1;u=[(h0,.3+.65*j/(rows-1)),(h0+1/n,.3+.65*j/(rows-1)),(h0+1/n,.3+.65*(j+1)/(rows-1)),(h0,.3+.65*(j+1)/(rows-1))]
+                for w3 in((0,2,1),(0,3,2)):FF.append([e[g] for g in w3]);UU.append([u[g] for g in w3])
+        m.add(VV,FF,UU,WW,t)
+        # What is under the coat is never seen, and would show through it at every step.
+        z_=m.V[0][m.F[0]][...,2];low=m.W[0][:,[JN.index(k) for k in('hips','thighL','thighR','shinL','shinR','spine')]].sum(1)[m.F[0]].min(1)>.5;keep=~(low&(z_.max(1)<zw-.01*s)&(z_.min(1)>z1+.1*s));m.F[0]=m.F[0][keep];m.UV[0]=m.UV[0][keep];m.T[0]=m.T[0][keep]
+        w0=.032*s;lathe([((cx,cy,zw+z*w0),rx0+e*s,ry0+e*s,0,v) for z,e,v in((1,-.01,.1),(1,.012,.2),(0,.016,.5),(-1,.012,.8),(-1,-.01,.9))],20,one(('spine',.5),('hips',.5)),m,t+1)
+    if 'kerchief' in p:
+        # Folded in a triangle: round the face, over the hair, tied under the chin; the corner lies on the back.
+        t=len(tiles);tiles.append(('kerchief',tile_roses(p['kerchief'])));hx=J['head'][0];sk=HV[HV[:,2]>top-h*.9];lo,hi=sk.min(0),sk.max(0);face=HV[abs(HV[:,2]-(top-h*.55))<.03*s][:,1].min()
+        rx=(hi[0]-lo[0])/2;y0=face+p.get('open',.05)*s;y1=hi[1]+.02*s;VV=[];WW=[];FF=[];UU=[];n=24;rows=[]
+        zt=top+.014*s;zb=chin-.004*s
+        for j,(k,g,dz) in enumerate([(-.03,.9,.0),(0,.99,0),(.12,1.06,0),(.35,1.1,0),(.6,1.08,.0),(.82,.97,0),(.96,.74,0),(1.03,.3,0),(1.04,.004,0)]):
+            y=y0+(y1-y0)*k
+            for i in range(n):
+                a=2*np.pi*i/n;up=np.cos(a);x=np.sin(a);zc=(zt+zb)/2;hh=(zt-zb)/2
+                wide=(rx+.02*s)*(1 if up>-.2 else 1-.38*((-up-.2)/.8)**1.3)
+                z=zc+hh*up*g*(1 if up>0 else 1+.12*k);fy=y+(.035*s*max(0,up)**2*(1-min(1,k*2)) if k<.5 else 0)-(.03*s*max(0,-up)*(1-k))
+                VV.append((hx+x*wide*g,fy,z+(.03*s*k*(1 if up<0 else 0))*-1));low=np.clip(-up,0,1)*.5;WW.append(one(('head',1-low),('neck',low)))
+        for j in range(8):
+            for i in range(n):
+                a,b=j*n+i,j*n+(i+1)%n;e=[a,b,b+n,a+n];A,B=2*np.pi*i/n,2*np.pi*(i+1)/n;q0,q1=.48-.44*j/8,.48-.44*(j+1)/8;u=[(.5+q0*np.sin(A),.5-q0*np.cos(A)),(.5+q0*np.sin(B),.5-q0*np.cos(B)),(.5+q1*np.sin(B),.5-q1*np.cos(B)),(.5+q1*np.sin(A),.5-q1*np.cos(A))]
+                for w3 in((0,1,2),(0,2,3)):FF.append([e[g] for g in w3]);UU.append([u[g] for g in w3])
+        m.add(VV,FF,UU,WW,t)
+        # The hair under it is not needed.
+        z_=m.V[0][m.F[0]];hid=(hd[m.F[0]].all(1) if len(hd)==len(m.V[0]) else np.zeros(len(m.F[0]),bool))&(z_[...,1].min(1)>y0+.055*s)&(z_[...,2].min(1)>chin+.03*s);m.F[0]=m.F[0][~hid];m.UV[0]=m.UV[0][~hid];m.T[0]=m.T[0][~hid]
+        # The corner on the back and the shoulders.
+        torso=np.concatenate(m.V[:1]);C=[];n=9;rows=7;zs=J['neck'][2]+.055*s
+        for j in range(rows):
+            k=j/(rows-1)
+            for i in range(n):
+                a=(i/(n-1)*2-1);half=.1*s+.06*s*min(1,k*3)-.13*s*max(0,k-.25)/.75;x=hx+a*half;z=zs-k*.27*s-abs(a)*.02*s
+                near=torso[(abs(torso[:,0]-x)<.035*s)&(abs(torso[:,2]-z)<.035*s)];y=(near[:,1].max() if len(near) else J['neck'][1]+.06*s);C.append([x,y+.014*s,z])
+        C=np.array(C);G=C[:,1].reshape(rows,n).copy()
+        for _ in range(3):G[1:-1,1:-1]=np.maximum(G[1:-1,1:-1],(G[:-2,1:-1]+G[2:,1:-1]+G[1:-1,:-2]+G[1:-1,2:])/4)
+        G[0]=np.minimum(G[0],J['neck'][1]+.085*s);C[:,1]=G.ravel();FF=[];UU=[]
+        for j in range(rows-1):
+            for i in range(n-1):
+                e=[j*n+i,j*n+i+1,(j+1)*n+i+1,(j+1)*n+i];u=[(.1+.8*(g%n)/(n-1),.05+.9*(g//n)/(rows-1)) for g in e]
+                for w3 in((0,2,1),(0,3,2)):FF.append([e[g] for g in w3]);UU.append([u[g] for g in w3])
+        m.add(C,FF,UU,[one(('chest',min(1,.45+j)),('neck',max(0,.55-j))) for j in np.repeat(np.linspace(0,1.6,rows),n)],t)
+        # The knot and its two ends.
+        kz=zb-.012*s;ky=min(face+.03*s,y0-.035*s)
+        lathe([((hx,ky,kz+.02*s*math.cos(a)),.024*s*math.sin(a)+1e-4,.02*s*math.sin(a)+1e-4,0,.4+.05*a) for a in np.linspace(0,np.pi,5)][::-1],8,one(('neck',.7),('chest',.3)),m,t)
+        for sx in(-1,1):
+            P=[(hx+sx*.008*s,ky,kz,.012),(hx+sx*.035*s,ky-.016*s,kz-.045*s,.03),(hx+sx*.055*s,ky-.012*s,kz-.115*s,.004)];VV=[];FF=[];UU=[]
+            for x,y,z,w1 in P:VV+=[(x-w1*s,y,z),(x,y-.008*s,z),(x+w1*s,y,z)]
+            for j in range(2):
+                for i in range(2):
+                    a=j*3+i
+                    for e in((a,a+4,a+1),(a,a+3,a+4)):FF.append(e);UU.append([(.2+.12*(g%3)+(.4 if sx>0 else 0),.3+.15*(g//3)) for g in e])
+            m.add(VV,FF,UU,np.tile(one(('neck',.5),('chest',.5)),(9,1)),t)
     if 'scarf' in p:
         t=len(tiles);tiles.append(('scarf',np.transpose(tile_knit(p['scarf']*4),(1,0,2))));q=J['neck']*.45+J['head']*.55
         NV=V[(abs(V[:,2]-q[2])<.03*s)&(np.hypot(V[:,0]-q[0],V[:,1]-q[1])<.105*s)];c=(NV.min(0)+NV.max(0))/2;r=(min(.075*s,np.ptp(NV[:,0])/2),min(.08*s,np.ptp(NV[:,1])/2))
@@ -315,6 +436,9 @@ def pose(J,D,hips,over={},arms=1,rest=None):
             r=J[AIM[k]]-J[k];want=over.get(k,D['dir'][k])
             if k[:3] in('arm','for') and k not in over and arms<1:want=unit(arms*unit(want)+(1-arms)*unit(R['chest']@r))
             R[k]=align(R[up]@r,want)@R[up]
+        elif k in over:
+            # The hand of a player: where the fingers point, then where the palm looks.
+            f,look=over[k];S_=k[-1];rest=unit(J[k]-J['fore'+S_]);Q=align(R[up]@rest,f)@R[up];n_=Q@np.array([0,0,-1.]);n_=unit(n_-f*(n_@f));w_=unit(look-f*(look@f));R[k]=align(n_,w_)@Q
         elif k.startswith('hand') and PALM:R[k]=np.array(Matrix.Rotation(PALM*(1 if k[-1]=='L' else -1),3,Vector(unit(R[up]@(J[k]-J['fore'+k[-1]])))))@R[up]
         elif k.startswith('foot') and 'toe'+k[-1] in J:R[k]=align(R[up]@(J['toe'+k[-1]]-J[k]),D['dir'][k])@R[up]
     return R,P
@@ -350,10 +474,32 @@ def make(name,p):
         for s,x in (('L',1),('R',-1)):
             d['arm'+s]=unit([x*.2,-.02,-1]);d['fore'+s]=unit([x*.02,-.22,-1]);d['thigh'+s]=unit([x*.05-b*.6,0,-1]);d['shin'+s]=unit([x*.02-b*.6,.02,-1]);d['foot'+s]=unit([x*.25,-1,-.45])
         if arms_rest:=p.get('restarms'):pass
-        t=rot('Y',b*.5);frames.append((dict(turn=dict(hips=I,spine=t,chest=t,neck=t@rot('X',-.03),head=t@rot('X',-.06+.05*math.sin(2*a+p.get('phase',0)))),dir=d,jaw=max(0,.2+.16*math.sin(3*a+p.get('phase',0)))),np.array([b*.9*leg,0,0])))
-    N0=None;poses=[]
+        t=rot('Y',b*.5);frames.append((dict(turn=dict(hips=I,spine=t,chest=t,neck=t@rot('X',-.03),head=t@rot('X',-.06+.05*math.sin(2*a+p.get('phase',0)))),dir=d,jaw=p.get('jaw',1)*max(0,.2+.16*math.sin(3*a+p.get('phase',0)))),np.array([b*.9*leg,0,0])))
+    # A player who only sings stands the same way with shut bellows.
+    if p.get('accordion'):frames+=frames[wn::2]
+    N0=None;poses=[];flat=len(V);play=p.get('accordion')
+    if play:
+        # How far the bellows are open in every frame: almost shut on the way, in and out at the door.
+        wide=[.05]*wn+[.52-.47*math.cos(2*math.pi*i/sn) for i in range(sn)]+[.05]*(sn//2);torso=W[:,[JN.index(q) for q in('spine','chest','hips')]].sum(1)>.6;s_=p['height']/1.75
+        mid=J['chest'][2]+play.get('up',-.02);B=V[torso&(abs(V[:,2]-mid)<.2)&(abs(V[:,0]-J['hips'][0])<.16)];home=np.array([J['hips'][0]+play.get('side',.07),B[:,1].min()-.004,mid]);tilt=rot('X',play.get('tilt',-.1))
+        Q0,U0,_=accordion.build(0)
+        # The straps lie on the coat and move with it.
+        coat=F[T==next(i for i,q in enumerate(tiles) if q[0]=='jacket')];coat=coat[W[:,[JN.index(q) for q in('armL','foreL','armR','foreR')]].sum(1)[coat].mean(1)<.7];st=[accordion.strap(V,W,coat,J['neck'][0]+x*.135,J['neck']) for x in(1,-1)];SV,SW,SU=(np.concatenate(q) for q in zip(*st))
+        AU=np.concatenate([U0,SU]);na=len(AU);t=len(tiles);tiles+=[('accordion',q) for q in accordion.tiles()]
+        q=np.arange(na)[:,None]*4+flat;F=np.concatenate([F,q+[0,1,2],q+[0,2,3]]);own=np.floor(AU[:,:,0].mean(1)).astype(int);AU=AU-np.stack([own,0*own],1)[:,None];UV=np.concatenate([UV,AU[:,[0,1,2]],AU[:,[0,2,3]]]);T=np.concatenate([T,np.tile(t+own,2)])
     for D,h in frames:
-        R,P=pose(J,D,h,over,p.get('arms',1));X=skin(V,W,J,R,P);X[:,2]-=X[:,2].min();poses.append((X,normals(X,F),P))
+        R,P=pose(J,D,h,over,p.get('arms',1))
+        if play:
+            AV,_,out=accordion.build(wide[len(poses)]);put=lambda q:(np.asarray(q,float)@tilt.T+home-J['chest'])@R['chest'].T+P['chest'];turn=lambda v:R['chest']@(tilt@unit(np.array(v,float)));e=.01*math.sin(len(poses)*2.4)
+            L=lambda a,b:np.linalg.norm(J[a]-J[b]);o2=dict(over)
+            for S_,at,pole,fing,palm in accordion.hands(out,e):
+                a,b=accordion.elbow(P['arm'+S_],put(at),L('arm'+S_,'fore'+S_),L('fore'+S_,'hand'+S_),turn(pole));o2['arm'+S_]=a;o2['fore'+S_]=b;o2['hand'+S_]=(turn(fing),turn(palm))
+            R,P=pose(J,D,h,o2,1);X=np.concatenate([skin(V,W,J,R,P),put(AV),skin(SV,SW,J,R,P)])
+        else:X=skin(V,W,J,R,P)
+        X[:,2]-=X[:,2].min();N=normals(X,F)
+        if play:
+            A_=X[flat:].reshape(-1,4,3);g=unit(np.cross(A_[:,1]-A_[:,0],A_[:,2]-A_[:,0]));m0=A_.mean(1)-put((0,-.08,0));N[flat:]=np.repeat(g,4,0)
+        poses.append((X,N,P))
     # One point for every place, picture place and tile.
     n=len(tiles);S_=1.5/S;u=np.clip(UV[...,0]-np.floor(UV[...,0]-1e-9)*((UV[...,0]<0)|(UV[...,0]>1)),S_,1-S_);v=UV[...,1]-np.floor(UV[...,1])*((UV[...,1]<0)|(UV[...,1]>1))
     corner=np.stack([F.ravel(),np.round((np.repeat(T,3)+u.ravel())/n*65535).astype(int),np.round(np.clip(v.ravel(),0,1)*65535).astype(int)],1)
@@ -368,7 +514,7 @@ def make(name,p):
     buf.write(uq[:,1:].astype('<u2').tobytes());buf.write(I.astype('<u2').tobytes())
     sheet=np.concatenate([np.clip(t,0,255) for _,t in tiles],1).astype('uint8');pic=io.BytesIO();Image.fromarray(sheet).save(pic,'JPEG',quality=84,optimize=True);pic=pic.getvalue();buf.write(pic)
     hand=poses[0][2]['handR'];mk=int(np.argmin(np.linalg.norm(A[0][0]-np.array([hand[0],hand[2],-hand[1]]),axis=1)))
-    head=dict(n=len(uq),k=len(I),frames=len(A),unit=float(top),size=[round(float(q),3) for q in np.ptp(A[0][0],0)],clips=dict(walk=dict(at=0,n=wn,time=1.07,speed=round(1.496*leg/G['leg'],3)),idle=dict(at=wn,n=sn,time=3.2)),picture=len(pic),marks=dict(hand=mk))
+    head=dict(n=len(uq),k=len(I),frames=len(A),unit=float(top),size=[round(float(q),3) for q in np.ptp(A[0][0],0)],clips=dict(walk=dict(at=0,n=wn,time=1.07,speed=round(1.496*leg/G['leg'],3)),idle=dict(at=wn,n=sn,time=3.2),**(dict(rest=dict(at=wn+sn,n=sn//2,time=3.2)) if play else {})),picture=len(pic),marks=dict(hand=mk))
     h=json.dumps(head,separators=(',',':'))
     h+=' '*(-(len(h)+4)%4);os.makedirs(OUT,exist_ok=True);open(f'{OUT}/{name}.bin','wb').write(struct.pack('<I',len(h))+h.encode()+buf.getvalue())
     print(name,h.strip(),'KB',(len(h)+buf.tell())//1024,'tris',len(I)//3,'hand',[round(float(q),2) for q in hand],{k:round(float(q),2) for k,q in zip('xyz',poses[0][2]['handL'])})

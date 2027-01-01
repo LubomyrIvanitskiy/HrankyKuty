@@ -5,7 +5,7 @@ puffer   Casual Portrait In A Navy Puffer Jacket, restore50   https://sketchfab.
 grandpa  Old Village Grandpa - Stylized Character, atomizr    https://sketchfab.com/3d-models/old-village-grandpa-stylized-character-c36bbe5b39364afc95a75ed6d9517e28
          Both CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 
-boy, girl, man   Male_Child_01, Female_Child_01, Male_Adult_10 and the walks of the Microsoft Rocketbox library,
+boy, girl, man, woman, accordionist   Male_Child_01, Female_Child_01, Male_Adult_10, Female_Adult_14, Male_Adult_14 and the walks of the Microsoft Rocketbox library,
          https://github.com/microsoft/Microsoft-Rocketbox, under this licence:
 
 MIT License
@@ -31,6 +31,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 star     made for this map, tools/carolers/star.py
+accordion   made for this map, tools/carolers/accordion.py; it is also played by the map itself (tools/carolers/harmony.py), the recordings are not changed
 
 Singing and words of the carols: folk songs recorded in the village of Kavsko, Stryi district, in 2000 by the monks of the
          Univ Lavra (expedition led by Hieromonk Metodii Kostiuk), https://studyty.org.ua/0327-2/

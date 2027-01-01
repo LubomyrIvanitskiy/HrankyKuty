@@ -103,6 +103,7 @@ globalThis.Farm=(()=>{
   const balls=(cast.balls||[]).map(([x,z])=>({x,z,home:[x,z],h:0,v:[0,0,0],m:[1,0,0,0,1,0,0,0,1],stuck:[],rest:0}))
   return {all,homes,herds,mess,balls}
  }
+ const winterOf=world=>world.winter??={all:world.all.filter(p=>p.kind==='dog'),homes:world.homes,herds:[],mess:[],balls:[],snowed:true}
  const swap=(p,clip,t=0)=>{if(p.clip!==clip){p.was=[p.clip,p.t];p.clip=clip;p.t=t;p.mix=0}}
 
  // They live on by dt seconds. env: you [x,z] on foot. Answers who barks now.
@@ -408,7 +409,7 @@ globalThis.Farm=(()=>{
 
  function mount(api){
   const {engine,BAB,g}=api,models={},failed={}
-  let world=null,last=0,rolls='',seen=[],stamp=0,fx=null,plain=null,still=null,litter=null,loose=null,hooks=[],noise=null,noisy=false,ctx=null,bed=null
+  let world=null,all=null,last=0,rolls='',seen=[],stamp=0,fx=null,plain=null,still=null,litter=null,loose=null,hooks=[],noise=null,noisy=false,ctx=null,bed=null
     // The stick in the hand beside the cows.
   const button=document.createElement('button'),style=document.createElement('style')
   let swing=0,hit=false,held=0
@@ -444,7 +445,8 @@ globalThis.Farm=(()=>{
    const ring=i=>[0,1,2,3,4,5].map(j=>{const a=TAU*j/6,c=cos(a),s=sin(a);return {v:at(p[i][0]+c*wide(i),p[i][1]+s*wide(i)*cos(tilt),p[i][2]-s*wide(i)*sin(tilt)),n:at(c,s*cos(tilt),-s*sin(tilt)).map((q,m)=>q-[X,Y,Z][m])}})
    for(let i=0;i<n;i++){const a=ring(i),b=ring(i+1),c=i%3===2?[.3,.21,.13]:[.42,.3,.18];for(let j=0;j<6;j++){const e=(j+1)%6;for(const q of [a[j],a[e],b[e],a[j],b[e],b[j]])out.push(...q.v,...q.n,...c)}}
   }
-  const shows=(x,z)=>world.homes.some(h=>hypot(h.x-x,h.z-z)<170)||(api.cast.hay||[]).some(q=>hypot(q[0]-x,q[1]-z)<260)
+  const hay=()=>world?.snowed?[]:api.cast.hay||[]
+  const shows=(x,z)=>world.homes.some(h=>hypot(h.x-x,h.z-z)<170)||hay().some(q=>hypot(q[0]-x,q[1]-z)<260)
   const light=`(.6+.17*n.y+.42*max(0.,dot(n,sun)))*mix(vec3(.2,.26,.38),vec3(1.),day)`
   function effects(){
    fx=engine.createEffect({vertexSource:`
@@ -514,7 +516,9 @@ globalThis.Farm=(()=>{
     const dt=min(.1,max(0,(now-last)/1000));last=now;seen=[]
     if(!env.on){button.hidden=pick.hidden=true;held=0;return ''}
     const [ex,ey,ez]=env.eye
-    if(!world){const data=api.data();if(!data)return '';world=create(api.cast,data);for(let i=0;i<60;i++)step(world,.25,{you:null,wet:data.wet},models)}
+    if(!world){const data=api.data();if(!data)return '';world=create(api.cast,data);for(let i=0;i<60;i++)step(world,.25,{you:null,wet:data.wet},models);all=world}
+    // In winter the cattle and the birds stand in the barn and the hay lies in the loft. Only the dogs stay outside.
+    world=env.winter?winterOf(all):all
     look(env)
     const cow=env.you&&!env.busy&&world.all.some(p=>p.kind.startsWith('cow')&&hypot(p.x-env.you[0],p.z-env.you[1])<(button.hidden?8:10)&&!p.swims)
     if(button.hidden===!!cow)button.hidden=!cow
@@ -559,12 +563,12 @@ globalThis.Farm=(()=>{
     if(!fx.isReady()||!plain.isReady()){api.changed();return}
     const {F,R,B,lx,ly,shift}=api.lens(),[X,Y,Z]=api.eye(),set=e=>{e.setFloat3('front',...F);e.setFloat3('side',...R);e.setFloat3('up',...B);e.setFloat3('lens',lx,ly,shift);e.setFloat3('sun',...sun);e.setFloat('day',day)}
     // The kennels stand still. Their mesh counts from the first one, because the video card is short of digits far from zero.
-    const net=api.groundKey()
+    const net=api.groundKey()+(world.snowed?'|snow':'')
     if(world.homes.length&&(!still||still.net!==net)){
      if(still)api.free(still.b)
      const v=[],o=world.homes[0];hooks=[]
      for(const h of world.homes)hooks.push(kennelMesh(v,h,api.floor))
-     for(const q of api.cast.hay||[])hayMesh(v,...q,api.floor)
+     for(const q of hay())hayMesh(v,...q,api.floor)
      for(let i=0;i<v.length;i+=9){v[i]-=o.x;v[i+2]-=o.z}
      still={b:engine.createVertexBuffer(new Float32Array(v)),n:v.length/9,net,x:o.x,z:o.z}
     }
@@ -607,11 +611,11 @@ globalThis.Farm=(()=>{
     api.restore()
    },
    // The kennels stand in the way of whoever walks.
-   solid:(x,z)=>world?(api.cast.hay||[]).some(q=>hypot(q[0]-x,q[1]-z)<1.35*q[2])||world.homes.some(h=>{if(abs(h.x-x)+abs(h.z-z)>3)return false;const [u,v]=local(h,x,z);return abs(u)<kennel.w+.3&&abs(v)<kennel.d+.3}):false,
+   solid:(x,z)=>world?hay().some(q=>hypot(q[0]-x,q[1]-z)<1.35*q[2])||world.homes.some(h=>{if(abs(h.x-x)+abs(h.z-z)>3)return false;const [u,v]=local(h,x,z);return abs(u)<kennel.w+.3&&abs(v)<kennel.d+.3}):false,
    get world(){return world},get models(){return models}
   }
  }
- return {decode,messMesh,hayMesh,roll,ballMesh,route,drive,create,step,inYard,yardOf,kennelMesh,chainMesh,mount,CHAIN}
+ return {decode,winterOf,messMesh,hayMesh,roll,ballMesh,route,drive,create,step,inYard,yardOf,kennelMesh,chainMesh,mount,CHAIN}
 })()
 // Where they live. dogs: [x, z, where the kennel looks], in fenced yards beside the path to the house.
 // herds: a place, how far they go from it, how many, how near they come to each other, how fast they walk.
