@@ -250,17 +250,8 @@ const towers=[
  [[-886.86,107.8],[-876.93,101.99],[-890.84,79.9],[-895.21,82.61],[-905.55,66.33],[-910.71,69.43],[-909.52,71.37],[-943.31,92.3],[-936.15,103.15],[-903.16,82.61],[-902.76,83.77],[-900.78,82.61],[-899.19,84.94],[-900.78,85.71]],
  [[-886.86,107.8],[-909.52,121.75],[-908.33,123.69],[-930.19,136.87],[-923.83,146.56],[-901.97,133.38],[-903.16,131.44],[-882.09,118.27],[-884.88,114],[-880.5,111.29],[-884.08,106.25]],
  [[-841.94,82.22],[-863.81,95.79],[-857.45,106.25],[-834.79,91.91],[-836.38,89.59],[-822.07,80.29],[-824.85,76.41],[-823.66,76.02],[-832.8,62.46],[-842.74,68.66],[-837.17,77.19],[-842.74,80.67]]]
-function skyline(i){return t=>{
- const p=swell(towers[i],.45),w=[0xb0aea8,0xa9a8a3,0xaaa9a4][i]
- const fill=(q,emit)=>{const c=q.reduce((a,b)=>[a[0]+b[0]/q.length,a[1]+b[1]/q.length],[0,0]);triangulate(q,emit,c)}
- if(!t.detail)block({floors:10,storey:3.05,plinth:1,parapet:3,wall:w,base:0x85827b,trim:0x77756f,roofColor:0x66645f,balcony:[0x8f8f8b,0xc4c3bd,0x6c6c69,0xa79c8b],face:[-880,-100],
-  front:['wwbwwgwbwwgw'],back:['wwwbwwwbwww'],end:['bwwg']},p,t.ground,t.quad,t.tri,fill,false)
- if(t.detail)return
- // White panel fields on the elevations towards the stadium.
- const y=max(...p.map(q=>t.ground(...q)))
- for(const {a,b,L,u} of sides(p))if(L>9){const n=[u[1],-u[0]],q=(s,h)=>[a[0]+u[0]*s+n[0]*.06,y+h,a[1]+u[1]*s+n[1]*.06]
-  for(let k=1;k<10;k++)t.quad(q(0,1+k*3.05-.03),q(L,1+k*3.05-.03),q(L,1+k*3.05+.03),q(0,1+k*3.05+.03),0x8a8984,1)}
-}}
+// The three towers are drawn by s25 now. The props stay: saved object numbers depend on their order.
+function skyline(i){return t=>{if(!t.detail){const [x,z]=towers[i][0],y=t.ground(x,z)-3;t.tri([x,y,z],[x+.1,y,z],[x,y,z+.1],0x808080)}}}
 function triangulate(p,emit){ // ear clipping for the roof
  const q=p.slice(),area=q.reduce((m,[a,b],i)=>{const [c,d]=q[(i+1)%q.length];return m+a*d-b*c},0);if(area<0)q.reverse()
  const x=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])

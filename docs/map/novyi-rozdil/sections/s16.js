@@ -7,6 +7,7 @@
 // everything south of z -270 (never in frame, same series of blocks).
 import {spruce,thuja,fence,pole,wires,box,tube,tree,birch,shrub,grassTuft,sign,shade} from '../props.js?v=sv17'
 import {block} from '../block.js?v=sv17'
+import {apartments} from './s25.js?v=sv17'
 const {max,min,hypot,ceil,cos,sin,PI,abs,sqrt}=Math
 const noise=(x,z)=>.5+.5*sin(x*.83+z*2.1)*cos(x*.37-z*1.3)
 const mix=(a,b,k,l)=>[16,8,0].reduce((c,q)=>c|Math.round(((a>>q&255)*(1-k)+(b>>q&255)*k)*l)<<q,0)
@@ -387,15 +388,19 @@ const main=flats([-782,-219],{face:[-786,-240],front:['wWWwwWWw.wWWwwWWw','wWWww
  else for(let f=1;f<6;f++)for(const s of [3.6,7.2,23,30])for(const k of [0,.5])tube(t,w.pt(s+k,f*2.85+.9,.05),w.pt(s+k,f*2.85+1.05,.95),.012,0x4a4745,3)
 }})
 const tall={floors:9,storey:2.9,plinth:1.5,wall:0xb4b0a5,base:0x8d877b,balcony:[0xa8953f,0xa9a59b,0xbdbab1,0x9c883c]}
+const low5={N:5,H0:1.8,ST:2.8,attic:2.1,teeth:true,brick:0xb4b0a5,base:0x75625a,foot:0x74706a,sink:.5,skin:(r,q)=>q<.3?0xcfcdc6:0xaba79c}
 const blocks=[main,
  // West front seen across the lawn at 21-27 s and the end wall at 0-5 s.
  flats([-833,-250],{face:[-860,-245],front:['wwwwwwwwww','wgwwbgwwbw'],back:['wWwsswWw','gWwwxwWg'],end:['w.w','WnW']}),
  flats([-791,-252],{face:[-770,-250],front:['wwsww','wgwxw'],back:['wwwww','gwwxw'],end:['w.w','w.w']}),
- flats([-725,-180],{face:[-760,-190],front:['wswwwwswwww','wxwwWwwxwwW'],back:['wwwwwwwwwww','gwwwwgwwwwg'],end:['wwwswwwwswwwwswwwwsww','wwgwwWwwgwwWwwgwwWwgw']}),
+ // Long block at the ring road, sixth drive 0-26 s: five floors on a brick-red plinth, long glazed
+ // loggias flush with the wall, corbels along the attic. Yard side: the former estimate.
+ apartments([-725,-180],['.wSwbwSbw.','.','wwSwbwSww','.','wwbSwbw','.','w','wwbwbw','w','.','wLnwnW','.','.nwLwnw','.','.wLwnw','.','','','wL.','.','.','..wwSbwwSwbww','w.w','wwbwSwwbwSww','',''],low5),
  flats([-773,-175],{face:[-785,-200],front:['wwwwwwwwwwwwww','gwWwwgwwgwwWwg'],back:['wswwwswwwsww','wwxwwwxwwwxw'],end:['.','.']}),
  flats([-781,-136],{...tall,face:[-800,-130],front:['wswwwswwwsww','nwbnnbwnnbwn'],back:['wwwwwwwwwwww','wbwwbwwbwwbw'],end:'.'}),
- flats([-749,-84],{...tall,face:[-755,-110],front:['wswwwswwwsww','nwbnnbwnnbwn'],back:'wwwwwwwwwwww',end:'.'}),
- flats([-720,-104],{face:[-735,-118],front:['wwsww','wgwxw'],back:['wwwww','gwwwg'],end:'w.w'}),
+ apartments([-749,-84],['wbwSwbwbSw','wn.w','nbwnPwbwn','','nbwnPwbwn','w.nw','wbwSwbwbSw',''],{canopy:true,skin:(r,q)=>q<.35?0xd6d5cf:q<.6?0x57504c:0x9f9b91,render:[[4,.1,.4,4,8]]}),
+ // Its gable looks at the road at 24-28 s: lit windows, a double loggia, pale insulated flats.
+ apartments([-720,-104],['wLwwLw','w.Ww','wLW','.','nnnW','w','','wLw','wLw','wLw'],{...low5,render:[[2,.72,1,4,5],[2,.72,1,1,2],[2,.5,.72,1,2],[4,.22,1,3,4],[4,.72,1,1,5],[4,0,1,0,1]]}),
  flats([-814,-303],{face:[-825,-285],front:['wwswwwsw','wxwwxwwg'],back:'wwwwwwww',end:'ww'}),
  flats([-786,-336],{face:[-785,-320],front:['wwsww','wgwxw'],back:'wwwww',end:'w.w'}),
  flats([-751,-280],{face:[-775,-290],front:['wswwwswwwsww','wgwwwwwgwwww'],back:'wwwwwwwwwwww',end:'w.w'}),
