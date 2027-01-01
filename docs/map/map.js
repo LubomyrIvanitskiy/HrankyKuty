@@ -8979,7 +8979,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv13').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv14').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
