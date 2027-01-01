@@ -5,6 +5,7 @@ import {mesh,inside} from './mesh.js?v=walk5'
 import {roadIndex} from './clearance.js'
 import {placeYard} from './street-detail.js?v=walk5'
 import {archive} from './period.js'
+import {touches} from './sections.js?v=s1'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -41,7 +42,7 @@ export async function create(api){
    const features=identify(rows,cell)
    cell.road=roadIndex(rows)
    if(!archive&&cell.key==='9290-5593')features.push(placeYard(rows,roadAt,inside))
-   if(!archive&&['9289-5593','9290-5593'].includes(cell.key)){
+   if(!archive&&(['9289-5593','9290-5593'].includes(cell.key)||touches(cell.box))){
     cell.walk=landscape(features,inside,roadAt,cell.box)
     features.push(...cell.walk.extra)
    }

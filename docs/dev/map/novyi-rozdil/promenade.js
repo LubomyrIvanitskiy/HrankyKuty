@@ -1,5 +1,6 @@
 // Estimated verge planting for the school walk. All geometry uses local metres.
 import {widths,roadIndex} from './clearance.js'
+import {near} from './sections.js?v=s1'
 const {min,max,hypot,sin,cos,abs}=Math
 export const route=[[-2456,277],[-2539,344],[-2597,277],[-2782,435],[-2821,390],[-2855,418],[-2839,560],[-2788,539]]
 function nearest(x,z,[a,b],[c,d]){
@@ -7,6 +8,10 @@ function nearest(x,z,[a,b],[c,d]){
  return [a+t*u,b+t*v]
 }
 export function local(x,z,r=36){
+ return near(x,z,r)||surveyed(x,z,r)
+}
+// The first surveyed walk also gets an estimated avenue. Sections list their own trees.
+function surveyed(x,z,r){
  if(x< -2855-r||x> -2456+r||z<277-r||z>560+r)return false
  for(let i=1;i<route.length;i++){
   const [a,b]=nearest(x,z,route[i-1],route[i])
@@ -77,7 +82,7 @@ export function landscape(rows,inside,roadAt,box){
   const dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l
   for(const s of [-1,1])for(let t=4+(s+1)*2;t<l-1;t+=13){
    const u=a[0]+dx*t,v=a[1]+dz*t
-   if(!local(u,v,7))continue
+   if(!surveyed(u,v,7))continue
    const f=sin(u*3+v),d=s*(w+6.2+f*.5)
    plant(u-dz*d,v+dx*d,10+2.7*f,2.35+.4*f)
   }

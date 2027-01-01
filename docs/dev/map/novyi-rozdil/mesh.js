@@ -29,6 +29,7 @@ import {widths,roadIndex} from './clearance.js'
 import {between} from './between.js?v=yard3'
 import {street,yard} from './street-detail.js?v=walk5'
 import {archive} from './period.js'
+import {drawSection} from './sections.js?v=s1'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
 export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
@@ -47,6 +48,7 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
    continue
   }
   if(kind==='r'&&!archive&&!walking(cls)&&cls!=='rail')street(p,(widths[cls]||4)/2,ground,quad,tri,detail,roadAt,walk)
+  if(typeof id==='string'&&id.startsWith('section:')){drawSection(id,p,ground,quad,tri,fill,detail);continue}
   if(typeof id==='string'&&id.startsWith('between:')){between(id,p,ground,quad,tri,fill,detail);continue}
   if(typeof id==='string'&&id){if(!detail)drawSite(id,p,ground,quad,tri,fill,roadAt);continue}
   if(kind==='b'){

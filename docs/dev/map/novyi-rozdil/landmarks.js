@@ -24,6 +24,7 @@ const match=[
 import {gym} from './gym.js?v=yard3'
 import {musicFootprint,music} from './music.js'
 import {betweenId} from './between.js?v=yard3'
+import {claim} from './sections.js?v=s1'
 export function identify(rows,cell){
  const school=!archive&&musicFootprint(rows)
  if(school)school[5]='music'
@@ -43,6 +44,7 @@ export function identify(rows,cell){
    }
   }
  }
+ if(!archive)claim(rows,cell.box)
  if(!archive)for(const row of rows){
   const id=betweenId(row)
   if(id)row[5]=id
