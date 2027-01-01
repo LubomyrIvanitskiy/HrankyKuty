@@ -1,17 +1,18 @@
-import {landscape,local,walking} from './promenade.js?v=sv12'
-import {identify} from './landmarks.js?v=sv12'
+import {landscape,local,walking} from './promenade.js?v=sv13'
+import {identify} from './landmarks.js?v=sv13'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv12'
+import {meshSteps,inside} from './mesh.js?v=sv13'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv12'
-import {placeYard} from './street-detail.js?v=sv12'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv13'
+import {placeYard} from './street-detail.js?v=sv13'
 import {archive} from './period.js'
 import {partOf} from './parts.js'
 import {net} from './net.js'
-import {thingKey} from './props.js?v=sv12'
+import {unpack,wooded} from './woods.js'
+import {thingKey} from './props.js?v=sv13'
 export {thingKey}
 export {waysIndex} from './ways.js'
-import {touches,near} from './sections.js?v=sv12'
+import {touches,near} from './sections.js?v=sv13'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -43,12 +44,14 @@ function* build(rows,plan,thing,ground,detail,...rest){
  return {a,hard:yield* hardSteps(a,spans,ground)}
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv12',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv13',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
  // The school 5 quarter lies east of the village cut. Only its buildings come from the city; roads and land stay the village's.
  if(!api.fullCity&&!archive)cells.push(...grid(quarter).map(c=>({...c,only:'b'})))
+ // Without the file the woods are set anew from the map data, without numbers.
+ const woods=api.woods&&!archive?await api.woods().then(unpack).catch(e=>{console.warn('Ліс міста',e);return null}):null
  const villageRoad=roadIndex([],api.roads)
  const roadAt=(x,z,r)=>villageRoad(x,z,r)||cells.some(c=>c.road&&
   x>c.box[0]-12&&x<c.box[2]+12&&z>c.box[1]-12&&z<c.box[3]+12&&c.road(x,z,r))
@@ -59,8 +62,8 @@ export async function create(api){
  }
  // Does a tree, a fence or a pole make way? The world knows its years and its changes.
  // true: it is not there. {at,height,width,turn}: it was changed.
- const asks=(g,c)=>api.missing?(kind,at)=>{
-  const is=api.missing(thingKey(kind,at))
+ const asks=(g,c)=>api.missing?(kind,at,about,id)=>{
+  const is=api.missing(id||thingKey(kind,at))
   if(is?.at){const r=(is.width||4)/2+2,b=[is.at[0]-r,is.at[1]-r,is.at[0]+r,is.at[1]+r];c.reach=true;g.box=g.box.map((v,i)=>i<2?min(v,b[i]):max(v,b[i]))}
   return is
  }:null
@@ -131,7 +134,9 @@ export async function create(api){
    if(api.fullCity&&cell.key==='9290-5593'&&!features.some(r=>r[5]==='palace')){
     features.push(['site','',0,0,[[-2123,125]],'palace'])
    }
+   if(woods&&cell.only===undefined)for(const t of woods)if(t.at[0]>=cell.box[0]&&t.at[0]<cell.box[2]&&t.at[1]>=cell.box[1]&&t.at[1]<cell.box[3])features.push(['grove','',t.height,0,[t.at],t.id])
    for(const row of features){
+    if(woods&&wooded(row[0])){if(!api.fullCity)continue;row[2]=1}
     if(row[0]==='skip'||api.absent?.has(row[5])||row[5]==='section:s15:b0'&&api.editedSchool?.())continue
     // Lakes that the world knows as water are drawn there.
     if(row[0]==='lake'&&api.lake?.(...within(row[4])))continue
@@ -181,6 +186,8 @@ export async function create(api){
   blocked(x,z){
    return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!distance(w.box,x,z)&&inside(w.p,x,z))))
   },
+  // Trees of the woods around a place.
+  woods:(x,z,r)=>woods?woods.filter(t=>Math.abs(t.at[0]-x)<r&&Math.abs(t.at[1]-z)<r):[],
   // The nearest wall, fence or step within r between two heights: [distance, x, z away from it].
   wall(x,z,r,lo,hi,tall){
    let best=null

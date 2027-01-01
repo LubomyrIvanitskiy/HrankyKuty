@@ -3,9 +3,10 @@
 // node tools/novyi-rozdil/world.mjs [folder with cached 14-<x>-<y>.pbf tiles]    write missing rows
 // node tools/novyi-rozdil/world.mjs --check                                     are the filmed ones there?
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
-import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv12'
-import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv12'
-import {tree,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv12'
+import {inflateSync} from 'node:zlib'
+import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv13'
+import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv13'
+import {tree,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv13'
 import {partOf} from '../../docs/map/novyi-rozdil/parts.js'
 const file=new URL('../../docs/map/history/world.json',import.meta.url),text=readFileSync(file,'utf8')
 const old=JSON.parse(text).sets.find(s=>s.id==='houses.rozdil')
@@ -14,9 +15,9 @@ const known=new Set(set.rows.map(r=>r[3])),check=process.argv.includes('--check'
 let n=Math.max(0,...set.rows.map(r=>r[0])),added=0
 const add=(part,[x,z])=>{if(!known.has(part)){known.add(part);set.rows.push([++n,Math.round(x*10)/10,Math.round(z*10)/10,part]);added++}}
 for(const s of sections)for(const [i,b] of (s.buildings||[]).entries())add('section:'+s.id+':b'+i,b.at)
-const pieces=[]
+const pieces=[],town=[]
 if(!check){
- const [{grid,decode,download},{identify}]=await Promise.all(['data.js','landmarks.js?v=sv12'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
+ const [{grid,decode,download},{identify}]=await Promise.all(['data.js','landmarks.js?v=sv13'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
  const dir=process.argv[2]
  // The same squares as in scene.js.
  const bounds=JSON.parse(readFileSync(new URL('../../docs/map/novyi-rozdil/city.json',import.meta.url))).bounds
@@ -24,7 +25,7 @@ if(!check){
   const tile=dir&&dir+'/14-'+cell.x+'-'+cell.y+'.pbf'
   const rows=tile&&existsSync(tile)?decode(new Uint8Array(readFileSync(tile)),cell):await download(cell)
   for(const row of rows)if(row[0]==='r'&&row[1]!=='rail')pieces.push([row[1],row[4]])
-  identify(rows,cell)
+  const features=identify(rows,cell);town.push([cell,rows,features])
   for(const row of rows)if(row[0]==='b'){const [part,at]=partOf(row);add(part,at)}
  }
 }
@@ -54,11 +55,34 @@ for(const s of sections){
  for(const [i,o] of (s.props||[]).entries())for(const detail of [false,true])drawSection('section:'+s.id+':p'+i,[o.at],flat,none,none,none,detail,undefined,note('section:'+s.id+':p'+i))
  for(const [x,z,h=10,r=2.4] of s.trees||[])tree({ground:flat,tri:none,detail:false,thing:note('')},[x,z],{h,r})
 }
+// Woods: set once. Then woods.bin is what there is, and a new edge of a wood moves nobody's tree.
+const grown=new URL('../../docs/map/novyi-rozdil/woods.bin',import.meta.url)
+{
+ const id='woods.rozdil',made=JSON.parse(text).sets.find(s=>s.id===id),{grow,pack,unpack,wooded}=await import('../../docs/map/novyi-rozdil/woods.js')
+ if(!check){
+  const [{roadIndex},{inside},{local,landscape},{near},{placeYard}]=await Promise.all(['clearance.js','mesh.js?v=sv13','promenade.js?v=sv13','sections.js?v=sv13','street-detail.js?v=sv13'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
+  const map=new URL('../../docs/map/',import.meta.url),[pack_,from,size]=JSON.parse(readFileSync(new URL('map.js',map),'utf8').match(/^const resources=(\{.*?\})/m)[1])['hranky.json']
+  const raw=readFileSync(new URL(pack_,map)),village=JSON.parse((pack_.startsWith('village-')?inflateSync(raw):raw).subarray(from,from+size))
+  const roads=[roadIndex([],village.roads),...town.map(([,rows])=>roadIndex(rows))],roadAt=(x,z,r)=>roads.some(f=>f(x,z,r))
+  const trees=[]
+  for(const [cell,rows,features] of town){
+   if(!existsSync(grown))for(const r of features)if(wooded(r[0]))for(const t of grow(r[4],inside))if(t&&!roadAt(t[0],t[1],3.6)&&!local(t[0],t[1],21)&&!near(t[0],t[1],45))trees.push(t)
+   // The trees along the streets of the first walk, as scene.js plants them.
+   if(cell.key==='9290-5593')features.push(placeYard(rows,roadAt,inside))
+   for(const r of landscape(features,inside,roadAt,cell.box).extra)if(r[0]==='avenue')tree({ground:flat,tri:none,detail:false,thing:note('')},r[4][0],{h:r[2],r:r[3]})
+  }
+  if(trees.length)writeFileSync(grown,pack(trees))
+ }
+ const count=unpack(new Uint8Array(readFileSync(grown)).buffer).length,set=made||{id,type:'tree',key:'nw',parent:'rozdil',file:'novyi-rozdil/woods.bin',count,over:{}}
+ if(!made)things++
+ if(set.count!==count)throw Error('woods.bin has '+count+' trees, world.json '+set.count)
+ lists.woods={set}
+}
 // Roads and paths: pieces that no known line covers are joined to new lines.
 for(const [type,id,key,walk] of [['road','roads.rozdil','nd',false],['trail','paths.rozdil','nl',true]]){
  const columns=['n','x','z','class','width','name','line'],set=JSON.parse(text).sets.find(s=>s.id===id)||{id,type,key,parent:'rozdil',columns,rows:[],over:{}}
  lists[type]={set};if(check)continue
- const [{waysIndex,strokes,middle},{widths},{walking}]=await Promise.all(['ways.js','clearance.js','promenade.js?v=sv12'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
+ const [{waysIndex,strokes,middle},{widths},{walking}]=await Promise.all(['ways.js','clearance.js','promenade.js?v=sv13'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
  const known=waysIndex(set.rows.map(r=>({id:r[0],line:r[6],walk}))),names=JSON.parse(readFileSync(new URL('../../docs/map/novyi-rozdil/minimap.json',import.meta.url))).names
  const named=waysIndex(names.flatMap(([name,list])=>list.map(p=>({id:name,walk,line:p.flatMap((v,i)=>i%2?[]:[[v,p[i+1]]])}))))
  let n=Math.max(0,...set.rows.map(r=>r[0]))
@@ -68,7 +92,7 @@ for(const [type,id,key,walk] of [['road','roads.rozdil','nd',false],['trail','pa
   set.rows.push([++n,x,z,cls,widths[cls]||4,[...votes].sort((a,b)=>b[1]-a[1])[0]?.[0]||'',line.map(p=>p.map(r1))]);things++
  }
 }
-const size=Object.values(lists).map(l=>l.set.rows.length+' '+l.set.id).join(', ')
+const size=Object.values(lists).map(l=>(l.set.rows?.length??l.set.count)+' '+l.set.id).join(', ')
 if(check){if(added||things)throw Error(added+' buildings and '+things+' things have no object in world.json');console.log(set.rows.length+' buildings, '+size+' in world.json')}
 else if(added||things){
  let lines=text.replace(/\s*$/,'').split('\n')
