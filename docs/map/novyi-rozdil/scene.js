@@ -235,7 +235,8 @@ export async function create(api){
     if(b){top=a[0]<b[0]?a:b;break}
    }
    if(top&&top[0]>y)[y,laid]=top
-   if(y<land+BAND&&this.asphalt(x,z)){y=land+BAND;laid=true}
+   // Leaves and sand drawn over a street do not make it soft.
+   if(!laid&&this.asphalt(x,z)){y=max(y,land+BAND);laid=true}
    last={x,z,land,is:{y,laid}}
    return last.is
   },
