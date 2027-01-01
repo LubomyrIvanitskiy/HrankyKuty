@@ -145,7 +145,27 @@ window.VillageCrosses=(()=>{
  const isTrial=trial?.length===2&&trial.every(Number.isFinite)&&Math.abs(trial[0])<1890&&Math.abs(trial[1])<1590
  if(isTrial)entries[2][3]=trial
  const axes=[[0,1],[.91,-.415],[0,1],[0,1],[.831,-.556],[-.822,.57]]
+ // The renderer recreates its local ramp list when the editor, season or year changes.
+ // Add a collision surface only to the current village. Never write it into yard history.
+ const deck={species:'footbridge',at:entries[1][3],width:4,height:.17,turn:0}
+ let terrain,lastRamps
+ function registerDeck(){
+  const revision=window.VillageRamps?.revision
+  if(typeof ramps!=='undefined'&&lastRamps!==ramps){
+   lastRamps=ramps
+   if(revision?.startsWith('0,')&&!ramps.includes(deck))ramps.push(deck)
+  }
+  requestAnimationFrame(registerDeck)
+ }
+ function deckLift(x,z){
+  if(!terrain)return 0
+  const h=terrain([x,z])
+  return bridgeHeight(x,z,h,(u,v)=>terrain([u,v]))-h
+ }
  function build(v,ground){
+  const first=!terrain
+  terrain=ground
+  if(first&&typeof requestAnimationFrame==='function')registerDeck()
   entries.forEach((entry,i)=>{
    if(!entry[3]||i===4)return
    const [x,z]=entry[3],[a,b]=axes[i],y=ground([x,z])+(i===5?2.25:0)
@@ -252,5 +272,5 @@ window.VillageCrosses=(()=>{
   if((d>-.7&&d<.71&&r<1.21)||(d>=.71&&d<3.85&&r<.61))return Math.max(h,ground(cx,cz)+.17)
   return h
  }
- return {open,mark,pick,build,bridgeHeight}
+ return {open,mark,pick,build,bridgeHeight,deckLift}
 })()
