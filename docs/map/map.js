@@ -1347,6 +1347,8 @@ if(finishKind<-.9){
     float rough=color.a>.515?1.:0.;
 #ifdef DETAIL_MAPS
     vec3 pavement=texture2D(pavedPhoto,roadP*.25).rgb*microLight(texture2D(pavedNormal,roadP*.25).rgb,.42);
+    // Wet streets of the survey drive keep their own pale grey; only the grain comes from the photo.
+    pavement=mix(pavement,shade*mix(1.,clamp(dot(pavement,vec3(.333))/.29,.5,1.5),.6),1.-smoothstep(-1150.,-1040.,roadP.x));
     vec3 verge=vec3(.49,.421,.305)+gritMap.b*.16;
     shade=mix(shade,mix(pavement,verge,rough),weight*.83);
 #endif
@@ -1659,6 +1661,13 @@ if(finishKind<-.9){
    float border=texture2D(parcelMap,landUV-vec2(6.,7.)/3072.).r;
    col=mix(col,vec3(1.,.79,.22),smoothstep(.04,.74,border)*.94);
   }
+ }
+ // Winter grass of the Novyi Rozdil survey drive; the village colours start east of it.
+ vec2 townAt=ray.xz+district.xy;
+ float town=(1.-smoothstep(-1150.,-1020.,townAt.x))*smoothstep(-5400.,-4900.,townAt.x)*(1.-smoothstep(2400.,2900.,abs(townAt.y-150.)));
+ if(town>0.&&sky<.5){
+  float tone=dot(col,vec3(.3,.55,.15)),mottle=texture2D(grain,townAt/190.).g-.5;
+  col=mix(col,mix(vec3(.30,.33,.17),vec3(.39,.35,.22),smoothstep(-.2,.2,mottle))*(.55+1.5*tone),town*.85);
  }
  float closeUp=(1.-smoothstep(35.,440.,length(ray)))*(.22+.78*smoothstep(20.,135.,length(ray)));
  if(closeUp>0.){
@@ -3084,6 +3093,7 @@ function grove(x,z){
   const a=x+8*i,b=z+8*j,q=hash(a,b),u=8*i+1+6*hash(a+1,b),w=8*j+1+6*hash(a,b+2)
   if(buildings.size&&buildings.has(cell(x+u,z+w)))continue
   const ox=x+u-hx,oz=z+w-hz
+  if(rozdil?.roadAt(ox,oz,4)||rozdil?.planted(ox,oz,130))continue
   if((ox>175&&ox<225&&abs(oz-156)<5)||(ox>-118&&ox<-85&&oz>-180&&oz< -130))continue
   // Reserve the mapped village even while the canopy is loading or unavailable.
   if(abs(ox)<1536&&abs(oz-280)<1536)continue
@@ -3113,7 +3123,7 @@ function grove(x,z){
   }
  }
  for(const [u,w,h,width,thuja,row] of crowns.get(x+','+z)||[]){
-  if(absentTrees.has(row))continue
+  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||rozdil?.planted(x+u-hx,z+w-hz,130))continue
   const ground=surface(x+u,z+w),seed=hash(floor(x+u),floor(z+w)),r=min(5.8,1.2+h*.25)
   if(thuja){haiovaThuja(v,u,w,ground,false);continue}
   orchard(v,u,w,ground,h,width||min(h*.46,r)*(.91+.31*seed),seed)
@@ -3274,7 +3284,7 @@ function drawGroves(){
   const far=d>396,k=far?'far:'+key:key
   let t=groves.get(k)
   if(!t){
-   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5]))
+   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
    if(far&&!items?.length)continue
    t=far?distantGrove(x,z,items):grove(x,z);t.x=x;t.z=z;t.far=far;groves.set(k,t)
    if(!far&&t.b)casterAdded(x+48-hx,z+48-hz,48)
@@ -3694,6 +3704,7 @@ async function loadLand(){
   land=await meta.json()
   lugCover(pixels)
   land.fences=land.fences.filter(line=>line[0][0]!==69.321||line[0][1]!==-43.909)
+  land.fences=land.fences.filter(line=>!surveyedCity(...line[0]))
   for(const line of land.fences){
    if(line[0][0]===79.991&&line[0][1]===-22.919)line[1]=[72.30,-37.39]
 
@@ -3721,8 +3732,8 @@ async function loadLand(){
   if(streets){
    // Haiova from the junction: the slatted fence belongs only to the third yard.
    const early=([[x,z]])=>(x===100.427||x===102.895)&&z< -68&&z> -72
-   streets.fronts=streets.fronts.filter(f=>!early(f))
-   streets.gates=streets.gates.filter(f=>!early(f))
+   streets.fronts=streets.fronts.filter(f=>!early(f)&&!surveyedCity(...f[0]))
+   streets.gates=streets.gates.filter(f=>!early(f)&&!surveyedCity(...f[0]))
    land.fences.push(...streets.fronts)
    for(const gate of streets.gates)schedule(...gate[0],{gate})
    for(const pad of streets.aprons)schedule(...pad[0],{pad,kind:3,angle:0,apron:true})
@@ -3813,7 +3824,7 @@ function detailBlock(items,driveIn=false){
   }
   if(item.herb){
    const [x,z,kind]=item.herb,rush=kind===0,shrub=kind===2,q=hash(x,z),n=kind===3?11:shrub?6:rush?7:4
-   if(shrub&&window.KutyHomes?.inDrive?.(x,z))continue
+   if(shrub&&window.KutyHomes?.inDrive?.(x,z)||surveyedCity(x,z))continue
    const h=level([x,z]),height=kind===3?.24+.51*q:shrub?1.05+1.1*q:rush?.86+.78*q:.38+.58*q
    if(leafless){
     if(shrub)bareTree(v,x,z,h,height,.86,q,true)
@@ -5343,10 +5354,10 @@ function selectedRoof(x,z){
 // Sheptytskoho 1, 1-A, 1-B in Novyi Rozdil, from the mapped address polygons.
 const fiveStoreyBlocks=new Set([20,62,42])
 // Optional Novyi Rozdil layer, including its historical variant.
-const includeRozdil=false
+const includeRozdil=true
 const archiveNR=includeRozdil&&new URLSearchParams(location.search).get('nr')==='1980'
 const neverBuilt=World.never('houses.today')
-const omittedBuildings=archiveNR?new Set([...neverBuilt,776]):neverBuilt
+const omittedBuildings=new Set(archiveNR?[...neverBuilt,776]:neverBuilt)
 let village=null,localMesh=null,loadingVillage=false
 const buildings=new Set()
 const cell=(x,z)=>floor((x-hx)/4)+4096*floor((z-hz)/4)
@@ -5413,6 +5424,8 @@ async function loadVillage(){
   data.levels[220]=data.levels[48]=5
   data.houses[220][1]=3
   window.KutyHomes?.rectangle(data,pitchedRoof)
+  // The surveyed city sections replace the old outlines east of the market.
+  data.houses.forEach(([p],i)=>{if(p[0]&&surveyedCity(...p[0]))omittedBuildings.add(i)})
   village=data;for(const w of new Set([baseWorld,World]))w.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,omittedBuildings)
   const baseRGB=data.roofRGB
 
@@ -8496,7 +8509,8 @@ if(archiveNR){
  link.style.cssText='position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:10px;z-index:6;background:#172e35ed;color:#fff;border-radius:16px;padding:6px 11px;font:12px system-ui;text-decoration:none'
  document.body.append(link)
 }
-const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=-1200&&z>=-2100&&z<=2400
+const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=-1050&&z>=-2100&&z<=2400
+const surveyedCity=(x,z)=>includeRozdil&&x< -1050&&x> -1500&&z> -420&&z<250
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
  const x=X-hx,z=Z-hz
@@ -8505,8 +8519,8 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=nr80').then(m=>m.create({
-   onWallsReady:()=>{checkCitySpawn=true},houses:village.houses,editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=sv1').then(m=>m.create({
+   roads:village.roads,onWallsReady:()=>{checkCitySpawn=true;clearGroves()},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
@@ -9045,6 +9059,8 @@ function drawDriveMap(now,car){
   drawAtlasRoads(c)
  }
  c.restore()
+ c.save();c.translate(w/2,w/2);c.scale(s,-s);c.translate(-car.x,-car.z)
+ drawTown(c,car.x,car.z,miniSpan);c.restore()
  if(miniKind)satellite(c,car.x,car.z,miniSpan)
  surveyPaths(c,car.x,car.z,miniSpan)
  cavePaths(c,car.x,car.z,w)
@@ -9056,6 +9072,67 @@ function drawDriveMap(now,car){
  c.lineJoin='round';c.lineWidth=6;c.strokeStyle='#102837';c.stroke();c.fillStyle='#53eaff';c.fill();c.restore()
  c.font='bold 26px system-ui';c.lineWidth=5;c.strokeStyle='#102837';c.fillStyle='#fff'
  c.strokeText('Пн',w-51,34);c.fillText('Пн',w-51,34)
+}
+// Plan of Novyi Rozdil for the corner map and the full map, baked by tools/novyi-rozdil/minimap.mjs.
+let town=null,townLoading=false,townRetry=0,townSheet=null
+const townShown=()=>includeRozdil&&!houseYear()
+const mapWest=()=>townShown()?-4900:-1536,mapSouth=()=>townShown()?-2100:-1256,mapNorth=()=>townShown()?2400:1816
+function loadTown(){
+ if(town||townLoading||Date.now()<townRetry)return
+ townLoading=true
+ window.fetch('novyi-rozdil/minimap.json?v=mm1').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(o=>{
+  const shape=(p,extra={})=>{
+   const line=[];let l=1e9,b=1e9,r=-1e9,t=-1e9
+   for(let i=0;i<p.length;i+=2){line.push([p[i],p[i+1]]);l=min(l,p[i]);r=max(r,p[i]);b=min(b,p[i+1]);t=max(t,p[i+1])}
+   return {line,box:[l,b,r,t],...extra}
+  }
+  town={
+   green:o.green.map(([wood,p])=>shape(p,{wood})),water:o.water.map(p=>shape(p)),streams:o.streams.map(p=>shape(p)),
+   // Footpaths first, main streets on top.
+   roads:o.roads.map(([w,p])=>shape(p,{w})).sort((a,b)=>a.w-b.w),
+   buildings:o.buildings.map(p=>shape(p)),names:o.names.map(([name,lines])=>({name,lines:lines.map(p=>shape(p).line)}))
+  }
+  indexTown();nextMap=nextDriveMap=0;lastDriveMap=''
+  if(expanded)placeHint()
+ }).catch(e=>{console.warn('Карта Нового Роздолу',e);townRetry=Date.now()+15000;setTimeout(()=>{nextMap=0;lastDriveMap=''},15500)}).finally(()=>{townLoading=false})
+}
+function paintTown(c,[l,b,r,t]){
+ const seen=({box:[x,z,u,v]})=>x<=r&&u>=l&&z<=t&&v>=b
+ const trace=p=>{c.beginPath();c.moveTo(...p[0]);for(let i=1;i<p.length;i++)c.lineTo(...p[i])}
+ c.lineJoin=c.lineCap='round'
+ c.fillStyle='#203f39';c.fillRect(-4900,-2100,3364,4500)
+ // The surveyed blocks replace the older outlines of the village layer.
+ c.fillRect(-1540,-420,490,670)
+ for(const o of town.green)if(seen(o)){trace(o.line);c.fillStyle=o.wood?'#31573f':'#3c6247';c.fill()}
+ for(const o of town.water)if(seen(o)){trace(o.line);c.fillStyle='#398cad';c.fill()}
+ c.strokeStyle='#59bde1';c.lineWidth=2.5
+ for(const o of town.streams)if(seen(o)){trace(o.line);c.stroke()}
+ c.fillStyle='#a79c8c'
+ for(const o of town.buildings)if(seen(o)){trace(o.line);c.fill()}
+ for(const o of town.roads)if(seen(o)){
+  trace(o.line);c.lineWidth=abs(o.w)+1;c.strokeStyle=o.w<0?'#6b6f74':o.w<=3?'#a7a993':'#fff3d6';c.stroke()
+ }
+}
+// Draws in local metres, north up. Wide views use a prepared sheet.
+function drawTown(c,cx,cz,span){
+ const h=span*.5
+ if(!townShown()||cx-h>-1050)return
+ if(!town){loadTown();return}
+ if(span<=900){paintTown(c,[cx-h,cz-h,cx+h,cz+h]);return}
+ if(!townSheet){
+  townSheet=document.createElement('canvas');townSheet.width=1540;townSheet.height=1800
+  const t=townSheet.getContext('2d');t.setTransform(.4,0,0,-.4,1960,960);paintTown(t,[-4900,-2100,-1050,2400])
+ }
+ c.save();c.scale(1,-1);c.drawImage(townSheet,-4900,-2400,3850,4500);c.restore()
+}
+function indexTown(){
+ for(const {name,lines} of town.names){
+  const key=name+' · Новий Розділ'
+  if(streetGroups.has(key))continue
+  streetGroups.set(key,lines)
+  const option=document.createElement('option')
+  option.value=key;option.textContent=key.replace(/вулиця ?| вулиця/g,'').trim();streetPick.appendChild?.(option)
+ }
 }
 function drawAtlasRoads(c){
  for(const [w,p] of village.roads){
@@ -9364,6 +9441,10 @@ function streetName(x,z){
  if(streets)for(const [i,[width,path]] of village.roads.entries()){
   const label=streets.roads[i]?.[1]
   if(!label||width<=0)continue
+  measure(label,path)
+ }
+ if(town&&townShown()&&x<-900)for(const o of town.names)for(const path of o.lines)measure(o.name,path)
+ function measure(label,path){
   for(let j=1;j<path.length;j++){
    const [a,b]=path[j-1],dx=path[j][0]-a,dz=path[j][1]-b
    const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1))
@@ -9478,8 +9559,8 @@ routeMap.onkeydown=e=>{
  else if(['+','=','-'].includes(e.key)){e.preventDefault();zoomMap(e.key==='-'?2:.5)}
 }
 function recenter(a,b){
- const limit=1536-spanM/2
- mapX=clamp(a,-limit,limit);mapZ=280+clamp(b-280,-limit,limit);nextMap=0
+ const half=spanM/2
+ mapX=clamp(a,mapWest()+half,1536-half);mapZ=clamp(b,mapSouth()+half,mapNorth()-half);nextMap=0
  ui('more').disabled=spanM<=48;ui('less').disabled=spanM>=3072
 }
 function zoomMap(k){
@@ -9755,6 +9836,7 @@ function drawMap(now){
   }
   pen.restore()
  }
+ if(!miniKind){pen.save();pen.setTransform(s,0,0,-s,sx(0),sy(0));drawTown(pen,cx,cz,span);pen.restore()}
  surveyPaths(pen,cx,cz,span)
  function caption(text,a,b,sz,angle=0,color='#fff'){
   pen.save();pen.translate(a,b);pen.rotate(angle);pen.font='600 '+sz+'px system-ui'
@@ -9762,9 +9844,9 @@ function drawMap(now){
   pen.strokeStyle='#102630';pen.strokeText(text,0,0);pen.fillStyle=color;pen.fillText(text,0,0);pen.restore()
  }
  if(streets&&spanM<=1400){
-  const used=new Set(),labels=[]
-  for(const [i,[width,p]] of village.roads.entries()){
-   const [,name,bridge]=streets.roads[i]
+  const used=new Set(),labels=[],lines=village.roads.map(([,p],i)=>[p,streets.roads[i][1],streets.roads[i][2]])
+  if(town&&townShown()&&cx-span/2<-1050)for(const o of town.names)for(const p of o.lines)lines.push([p,o.name])
+  for(const [p,name,bridge] of lines){
    if(!name&&!bridge||used.has(name)&&!bridge)continue
    let best=null,dist=1e9
    for(let j=1;j<p.length;j++){
@@ -9779,7 +9861,7 @@ function drawMap(now){
    }
    if(!best||labels.some(([x,z])=>hypot(x-best[0],z-best[1])<125))continue
    labels.push(best);used.add(name)
-   caption(bridge?'Міст':name.replace(/вулиця ?/g,''),best[0],best[1],32,best[2],bridge?'#91e4ff':'#fff5d3')
+   caption(bridge?'Міст':name.replace(/вулиця ?/g,'').trim(),best[0],best[1],32,best[2],bridge?'#91e4ff':'#fff5d3')
   }
  }
  if(spanM>1400){
@@ -11011,7 +11093,7 @@ function planeAt(x,y){
 function moveAnchor(dx,dz){
  heightBias*=Math.exp(-hypot(dx,dz)/120)
  pivotX=clamp(pivotX+dx,hx-(includeRozdil?4900:1900),hx+1900)
- pivotZ=clamp(pivotZ+dz,hz-(includeRozdil&&pivotX<hx-1200?2100:1600),hz+(includeRozdil&&pivotX<hx-1200?2400:1600))
+ pivotZ=clamp(pivotZ+dz,hz-(includeRozdil&&pivotX<hx-1050?2100:1600),hz+(includeRozdil&&pivotX<hx-1050?2400:1600))
  placeEye()
 }
 function navZoom(f,x=innerWidth/2,y=innerHeight/2){
@@ -13317,6 +13399,11 @@ if(includeRozdil){
  localViews['#nr-freedom']=[-1806,-104,0,9,-0.32]
  localViews['#nr-church1']=[-1508.493,261.078,0.25,42,-0.32]
  localViews['#nr-church2']=[-2364.012,-235.829,1.88,31,-0.32]
+ if(!archiveNR){
+  localViews['#nr-music']=[-2843,545,-1.95,11,-.24]
+  localViews['#nr-yard']=[-2658,326,.86,3.3,-.15]
+  localViews['#nr-street']=[-2850,463,.105,3,-.06]
+ }
  localViews['#nr-school1']=[-2511.099,318.848,-0.86,44,-0.429]
  localViews['#nr-school2']=[-2104.536,242.05,-1,49,-0.413]
  localViews['#nr-school3']=[-1936.821,-422.74,0.39,58,-0.442]

@@ -35,7 +35,7 @@ try{
  for(const [i,v] of views.entries()){
   const [at,frame]=v.split('@'),hash='#foot/'+at
   if(i)await page.goto('about:blank')
-  await page.goto('http://127.0.0.1:'+server.address().port+'/dev/map/'+hash,{waitUntil:'load',timeout:60000})
+  await page.goto('http://127.0.0.1:'+server.address().port+'/'+(process.env.MAP||'dev/map')+'/'+hash,{waitUntil:'load',timeout:60000})
   for(let k=0,ok=0;k<45&&ok<2;k++){
    await page.waitForTimeout(700)
    const c=await page.evaluate(()=>document.querySelector('#credits')?.textContent||'')

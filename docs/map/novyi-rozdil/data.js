@@ -1,6 +1,6 @@
 // OpenMapTiles z14 -> Hranky-Kuty local metres. Shared by the browser and offline exporter.
 const utf=new TextDecoder(), PI=Math.PI
-function reader(bytes){
+export function reader(bytes){
  let i=0
  function take(n){if(n<0||i+n>bytes.length)throw Error('Invalid tile length');i+=n;return bytes.subarray(i-n,i)}
  function num(){
@@ -19,7 +19,7 @@ function reader(bytes){
  }
  return {num,fields,more:()=>i<bytes.length}
 }
-function value(b){
+export function value(b){
  let v
  reader(b).fields((k,t)=>{
   if(k===1)v=utf.decode(t)
@@ -28,8 +28,8 @@ function value(b){
  })
  return v
 }
-const delta=n=>n&1?-(n+1)/2:n/2
-const point=(x,y)=>[(360*x/16384-180-24.164)*74100,(180/PI*Math.atan(Math.sinh(PI*(1-y/8192)))-49.472)*111180]
+export const delta=n=>n&1?-(n+1)/2:n/2
+export const point=(x,y)=>[(360*x/16384-180-24.164)*74100,(180/PI*Math.atan(Math.sinh(PI*(1-y/8192)))-49.472)*111180]
 export function grid([l,b,r,t]){
  const cells=[]
  for(let x=9280;x<=9300;x++)for(let y=5570;y<=5620;y++){
@@ -101,7 +101,7 @@ export function decode(bytes,{x,y,box,inspect}){
      path.push(point(x+u/extent,y+v/extent))
     }
    }
-   const add=p=>rows.push([kind,c,+tags.render_height||0,+tags.render_min_height||0,p.map(a=>a.map(n=>Math.round(n*100)/100))])
+   const add=p=>rows.push([kind,c,+tags.render_height||0,+tags.render_min_height||0,p.map(a=>a.map(n=>Math.round(n*100)/100)),...(kind==='r'&&tags.brunnel==='bridge'?[true]:[])])
    for(let p of paths){
     if(type===2){
      for(let i=1;i<p.length;i++){const seg=line(p[i-1],p[i],box);if(seg)add(seg)}
