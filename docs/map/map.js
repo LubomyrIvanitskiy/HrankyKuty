@@ -4608,7 +4608,7 @@ function pickHouses(redraw=false){
  const world=houseOwner(branchNow)
  if(!housesReady||!worldsReady||world===houseWorld&&!redraw)return
  const next=WorldHouses.view(houseShelf,world),was=custom,before=todayEdits,past=[localVersions,actions]
- houseWorld=world;custom=next.drafts;undoState=null
+ houseWorld=world;custom=next.drafts;undoState=null;rozdil?.redraw()
  const some=(a,b)=>new Set([...Object.keys(a),...Object.keys(b)].filter(k=>a[k]!==b[k]))
  const changed=some(was.houses,custom.houses),items=was.items.length||custom.items.length
  mirrorDrafts()
@@ -4853,6 +4853,89 @@ function houseHit(px,py,anchor){
  if(anchor&&id>=0)anchor.push(x+best*dx,y+best*dy,z+best*dz)
  return id
 }
+// Every building of Novyi Rozdil is the object nrN of world.json (houses.rozdil). Its plans, like those of a village
+// house, are kept under a number: TOWN + N. The town draws a changed house from its plan, so walls and roof follow it.
+const TOWN=100000,townSeen=new Map()
+let townParts=null
+function townId(part){
+ if(!townParts){
+  townParts=new Map()
+  for(let n=1,o;o=baseWorld.get('nr'+n);n++)townParts.set(o.part,TOWN+n)
+ }
+ return townParts.get(part)??-1
+}
+const townRow=id=>World.get('nr'+(id-TOWN))
+const townNames={school1:'Гімназія',school2:'Школа №2',school3:'Школа №3',school4:'Школа №4',school5:'Школа №5',music:'Музична школа',hospital:'Лікарня',clinic:'Поліклініка',palace:'Палац культури'}
+const townName=id=>townNames[townRow(id)?.part]||'Будинок №'+(id-TOWN)
+// The building of the town that a ray from the eye meets: [number, distance], or null.
+function townHit(px,py,far){
+ if(!cityActive||!rozdil||!townStands()||!cardLens)return null
+ const {F,R,B,lx,ly}=cardLens,ray=F.map((v,k)=>v+px*R[k]/lx+(py-cardLens.shift)*B[k]/ly)
+ const l=hypot(...ray),step=.4
+ for(let d=1;d<min(far*l,900);d+=step){
+  const x=X-hx+ray[0]*d/l,y=Y+ray[1]*d/l,z=Z-hz+ray[2]*d/l
+  if(y<surface(hx+x,hz+z)-.5)return null
+  const roof=rozdil.roof(x,z)
+  if(roof===null||y>roof)continue
+  const o=rozdil.house(x,z),id=o?townId(o.part):-1
+  if(id<0)continue
+  const n=o.outline.length,at=[0,1].map(k=>o.outline.reduce((s,p)=>s+p[k],0)/n)
+  townSeen.set(id,{...o,id,center:at})
+  return [id,d/l,x,y,z]
+ }
+ return null
+}
+// The draft of a town house for its drawing. The lowest ground at its walls is the zero of the plan.
+const townBase=(outline,ground)=>min(...outline.map(p=>ground(...p)))
+function townPlan(part,outline,ground,far,near){
+ const plan=houseEdit(townId(part))?.plan
+ if(plan)PlanBridge.emit(plan,PlanBridge.frame(outline).world,townBase(outline,ground),far,near)
+ return !!plan
+}
+const townFloors=h=>clamp(Math.round((h.height||5)/3.05),1,10)
+function openTownHouse(id){
+ const h=townSeen.get(id),row=townRow(id)
+ if(!h||aiming)return
+ clearHouseSelection()
+ cardSite=cardId=id;cardResume=!paused;pause(true);notice.hidden=true
+ card.dataset.mode='model';card.dataset.place='town';ui('building').open=true
+ card.querySelector('header small').textContent='Новий Розділ'
+ cardTitle=ui('cardName').textContent=townName(id)
+ const box=ui('houseHistory'),plan=houseEdit(id)?.plan,[x,z]=h.center;box.replaceChildren()
+ const life=row?.life?.[0]??World.get('rozdil')?.life?.[0]
+ cardNode(box,'p','№'+(id-TOWN)+' у Новому Роздолі. '+(life?.src==='film'||!life?'Рік будівництва ще не записано. На карті будинок стоїть із '+(life?.from??2009)+' року, бо саме такий вигляд знято на відео.':'Роки: '+(life.from??'?')+(life.to?'–'+life.to:' і дотепер')))
+ showBuildingTime(box,id,plan)
+ ui('cardInfo').textContent=plan?'Показано вашу правку.':h.part.startsWith('map:')?'Контур і висота з OpenStreetMap. Фасад умовний.':'Відтворено за відео.'
+ ui('cardStats').textContent='Площа забудови ≈ '+Math.round(Math.abs(HouseModel.area(h.outline)))+' м²'+(plan||h.part.startsWith('map:')?' · Поверхів у моделі — '+(plan?.floors.length||townFloors(h)):'')
+ const canvas=ui('cardMap'),c=canvas.getContext('2d'),scale=min(4,92/max(1,...h.outline.map(([a,b])=>hypot(a-x,b-z))))
+ c.fillStyle='#eee9d9';c.fillRect(0,0,720,280)
+ for(const o of town?.buildings||[]){tracePlan(o.line);c.fillStyle='#a4b2a0';c.fill()}
+ tracePlan(h.outline);c.fillStyle='#ac4728';c.fill()
+ c.fillStyle='#173e36';c.font='bold 22px system-ui';c.fillText('↑ Пн',640,37);c.fillRect(24,251,20*scale,4);c.fillText('20 м',24,242)
+ function tracePlan(line){c.beginPath();for(const [a,b] of typeof line[0]==='number'?line.reduce((q,v,i)=>(i%2?q.at(-1).push(v):q.push([v]),q),[]):line)c.lineTo(360+(a-x)*scale,140-(b-z)*scale);c.closePath()}
+ const links=ui('cardPast');links.replaceChildren()
+ const link=cardNode(links,'a','На карті ↗');link.target='_blank';link.rel='noopener noreferrer'
+ link.href='https://www.openstreetmap.org/#map=19/'+(49.472+z/111180).toFixed(6)+'/'+(24.164+x/74100).toFixed(6)
+ ui('versionPanel').replaceChildren();ui('churchAlbum').hidden=true;ui('cardModel').textContent='Редагувати в 3D';cardStatus('')
+ card.showModal();card.scrollTop=0
+}
+function openTownEditor(id){
+ const h=townSeen.get(id)
+ if(!h)return houseTip('Торкніться ближче до середини даху.',true)
+ toMyWorld();clearHouseSelection()
+ const base=townBase(h.outline,(a,b)=>surface(hx+a,hz+b)),{local}=PlanBridge.frame(h.outline)
+ const original=PlanBridge.create(h.outline,townFloors(h),'#cabfab','#77756f',null),[far,near]=rozdil.model(h)
+ original.parts=[HouseGeometry.fromBuffers('Будинок',[[far,false],[near,true]],(x,y,z)=>[...local([x,z]),y-base])]
+ original.exact=true;original.version=2
+ PlanBridge.show(townName(id)+' · Новий Розділ',original,houseEdit(id)?.plan,async plan=>{
+  const next={houses:{...custom.houses},items:custom.items}
+  if(plan)next.houses[id]=PlanBridge.legacy(plan)
+  else delete next.houses[id]
+  try{await keepHouses(next)}catch{throw Error('Бракує місця. Збережіть будинок у файл JSON.')}
+  undoState=null;rozdil?.redraw(h.part);prev=''
+  houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
+ },String(id))
+}
 function clearCardURLs(){for(const url of cardURLs.splice(0))URL.revokeObjectURL(url)}
 const card=ui('houseCard')
 function endCard(){
@@ -4872,6 +4955,7 @@ ui('cardModel').onclick=()=>{
  if(!church&&(!window.PlanBridge||!window.HouseModel))return cardStatus('Планувальник не завантажився. Оновіть карту.')
  closeCard()
  if(church)window.location.href=churchPage()
+ else if(id>TOWN)openTownEditor(id)
  else openEditor(id,year)
 }
 function openSelected(mode='family'){
@@ -5368,6 +5452,7 @@ function streetOf(x,z,id){
  return name&&kind+name.replace(/проспект|вулиця/,'').trim()+(houseNumbers[id]?', '+houseNumbers[id]:'')
 }
 function openHouse(i,forceModern=false,mode='family'){
+ if(i>TOWN)return openTownHouse(i)
  const ref=!forceModern&&!selectedSite?.church&&houseYear()?epochs.get(houseYear())?.details[i]?.contextId:null
  if(ref!=null)return openHouse(ref,true,mode)
  if(aiming)return
@@ -8742,8 +8827,8 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv8').then(m=>m.create({
-   get absent(){return townAbsent},lake:townLakeAt,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=sv9').then(m=>m.create({
+   get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
@@ -11666,6 +11751,10 @@ function pickHouse(e,tap){
    if(id>=0)break
   }
  }
+ // Whichever is nearer to the eye: a house of the village or of the town.
+ const near=id<0?3500:hypot(anchor[0]-X+hx,anchor[1]-Y,anchor[2]-Z+hz),u=2*(tap.x-r.left)/r.width-1,v=1-2*(tap.y-r.top)/r.height
+ const own=townHit(u,v,near)
+ if(own){id=own[0];anchor.splice(0,9,...own.slice(2))}
  selectHouse(id,anchor)
 }
 
@@ -19763,7 +19852,7 @@ function positionHouse(){
 function selectHouse(id,anchor){
  clearHouseSelection()
  if(id<0||anchor.length!==3)return
- const year=houseYear(),church=!year?id===185:!!epochs.get(year)?.details[id]?.construction
+ const year=houseYear(),church=id>TOWN?false:!year?id===185:!!epochs.get(year)?.details[id]?.construction
  selectedSite={id,anchor,church,year,time:eraTime};choosing=true
  ui('houseInfo').hidden=ui('housePin').hidden=false
  if(church){
@@ -19772,8 +19861,8 @@ function selectHouse(id,anchor){
   door.onclick=!year?null:e=>{e.preventDefault();openHouse(185)}
  }
  else{
-  const h=year?epochs.get(year).details[id]:null,ref=h?h.contextId??h.version?.id:id
-  const base=ref!=null?'Хата №'+(ref+1):'Хата · '+dateNames[slot()]
+  const own=id>TOWN,h=year&&!own?epochs.get(year).details[id]:null,ref=h?h.contextId??h.version?.id:id
+  const base=own?townName(id):ref!=null?'Хата №'+(ref+1):'Хата · '+dateNames[slot()]
   const name=text=>{ui('houseLabel').textContent=text;ui('houseInfo').setAttribute('aria-label','Родинна сторінка · '+text);houseButton.setAttribute('aria-label','Редагувати вигляд · '+text)}
   // The map tells about a house. Changing it belongs to the design mode.
   name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode||treeMode.add;ui('houseInfo').hidden=!!treeMode
