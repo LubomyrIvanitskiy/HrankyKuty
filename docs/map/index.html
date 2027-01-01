@@ -18,7 +18,7 @@ body{position:relative;height:100dvh;touch-action:none;isolation:isolate}
 h1{display:grid;place-items:center;pointer-events:none;margin:0;background:linear-gradient(#0c243608,#06182255 49%,#061a240c);font:normal min(11.5vw,16vh,136px)/1 Georgia,"Times New Roman",serif;letter-spacing:.015em;text-shadow:0 3px 22px #061a24a1;transition:opacity .5s}
 .explore h1{opacity:0;visibility:hidden;transition:opacity .45s,visibility 0s .45s}
 small{position:fixed;right:8px;bottom:max(5px,env(safe-area-inset-bottom));font:10px system-ui;text-shadow:0 1px 3px #000;pointer-events:none}
-#legacy,body>:not(#cowStick,#mushroomPick,#villagerSays,#carolSays,#level,#bubbles,#plotMarks,#lineMarks,#lineHint,#drillHold,#drillUndo,#torchButton,#kindle,#sitDown,#leap,#squat,#ladderUI,#fishUI,#boatUI,#sledUI,#shotDialog,#cameraPick,#routeMap,#miniOpen,#journey,#treeBar,#treePanel,#modeSwitch,#digRing,#eyesNow,#eyesMenu,#treesOpen,#treesPlus,#sceneTools,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,#crossesDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
+#legacy,body>:not(#cowStick,#mushroomPick,#villagerSays,#carolSays,#level,#bubbles,#plotMarks,#lineMarks,#lineHint,#drillHold,#drillUndo,#torchButton,#kindle,#sitDown,#leap,#squat,#ladderUI,#fishUI,#boatUI,#sledUI,#shotDialog,#firstWorld,#cameraPick,#routeMap,#miniOpen,#journey,#treeBar,#treePanel,#modeSwitch,#digRing,#eyesNow,#eyesMenu,#treesOpen,#treesPlus,#sceneTools,#poster,#view,#precipitation,h1,#home,#readStone,#stoneDialog,#crossesDialog,small,#wagonStart,#motorStart,#drivePanel,#timeline,#street,#joystick,#houseTools,#builder,#houseStatus,#churchWalk){display:none!important}
 @media(prefers-reduced-motion:reduce){#view,h1,.explore h1{transition:none}}
 
 #timeline{position:absolute;bottom:calc(32px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;align-items:center;max-width:calc(100% - 24px);border-radius:26px;background:#102935ed;border:1px solid #ffffff50;box-shadow:0 4px 18px #03151947;font:15px system-ui,sans-serif;color:white}
@@ -640,6 +640,19 @@ body.fishing #torchButton{z-index:25}
 </section>
 <button id="street" type="button" aria-pressed="false" aria-label="Пішки" title="Пішки"><svg class="toStreet" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13" cy="3.7" r="1.9"/><path d="M12.5 8.5l-1 6 3.5 3 1 5M11.5 14.5L10 18l-3 4.5M12.5 8.5L8.5 10 7 13.5M12.5 8.5l2.5 3.5 3.5 1"/></svg><svg class="toSky" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11V2M8.5 5.5L12 2l3.5 3.5M7 12l-4.5 3 9.5 6 9.5-6L17 12"/></svg></button><div id="joystick" hidden><i></i></div>
 <button id="readStone" hidden>Прочитати напис</button>
+<style>#firstWorld{box-sizing:border-box;margin:auto;padding:20px;width:min(400px,92vw);border:0;border-radius:22px;color:#173734;background:#faf7ef;text-align:left;font:16px/1.45 system-ui}
+#firstWorld::backdrop{background:#051a24ae}
+#firstWorld h2{margin:0 0 8px;font:700 21px/1.25 system-ui}
+#firstWorld p{margin:0 0 12px}
+#firstWorld label{display:block;font-weight:600}
+#firstWorld input{box-sizing:border-box;display:block;width:100%;height:48px;margin:6px 0 16px;padding:0 12px;border:1px solid #9fb0a8;border-radius:12px;color:inherit;background:white;font:17px system-ui}
+#firstWorld form>div{display:flex;gap:10px}
+#firstWorld button{flex:1;min-height:48px;height:auto;border:0;border-radius:14px;box-shadow:none;color:#173734;background:#e3e6da;font:600 16px system-ui;cursor:pointer}
+#firstWorld button.main{flex:2;color:white;background:#106555}</style>
+<dialog id="firstWorld" aria-labelledby="firstWorldTitle"><form><h2 id="firstWorldTitle">Щоб вносити зміни, створіть власний світ</h2>
+<p>Спільний світ від цього не зміниться. Зміна потрапить туди, лише якщо ви про це попросите, а редактор підтвердить, що вона відповідає дійсності.</p>
+<label>Назва світу<input id="firstWorldName" maxlength="30" autocomplete="off" required placeholder="Село очима діда"></label>
+<div><button type="button" id="firstWorldNo">Не зараз</button><button class="main">Створити</button></div></form></dialog>
 <dialog id="stoneDialog" aria-label="Напис на хресті"><strong tabindex="-1" autofocus>Напис на хресті · 1848</strong>
 <canvas id="stoneText" width="112" height="312" aria-label="Обриси дванадцяти рядків напису"></canvas>
 <p>На пам’ять про скасування панщини за цісаря Фердинанда. Обриси літер відтворено з відеокадру.</p>

@@ -4732,6 +4732,7 @@ function versionPanel(id,old,h){
   e.preventDefault()
   if(!source.value.trim())return source.focus()
   const y=+year.value
+  if(firstWorld(()=>form.requestSubmit()))return
   toMyWorld()
   if(localVersions.some(r=>r.id===ref&&r.year===y)&&!confirm('Редагувати наявну локальну версію за '+y+' рік?'))return
   closeCard();openEditor(ref,0,{year:y,source:source.value.trim()})
@@ -5034,6 +5035,7 @@ function showCard(){
  card.showModal();card.scrollTop=0;window.FamilyPublication?.open(cardId);cardRefresh()
 }
 function openTownEditor(id,version=null){
+ if(firstWorld(()=>openTownEditor(id,version)))return
  const h=townSeen.get(id)
  if(!h)return houseTip('Торкніться ближче до середини даху.',true)
  toMyWorld();clearHouseSelection()
@@ -5658,6 +5660,7 @@ function beginEdit(forced){
 
  if(!pick)return
  if(!direct&&spanM>192){zoomMap(96/spanM);ui('editPlace').textContent='Змінити';return}
+ if(firstWorld(()=>beginEdit(forced)))return
  toMyWorld()
  itemIndex=direct?-1:findAdded(pick)
  editIndex=direct?forced:itemIndex<0?selectedRoof(...pick):-1
@@ -14717,7 +14720,7 @@ function ladderFrame(shown){
 const guestHere=()=>branchNow.startsWith('w:')
 ui('ladderPut').onclick=()=>{
  if(!strolling||climb)return
- if(!guestHere())toMyWorld()
+ if(!guestHere()){if(firstWorld(()=>ui('ladderPut').click()))return;toMyWorld()}
  const y=feetY,eave=eaveAhead(),[,p]=wayUp(y),k=YardForms.kinds.ladder,o=fitLadder({id:newId(),type:'thing',species:'ladder',at:p,height:k.height,width:k.width,depth:k.depth,turn:0},bearing,[...p,y])
  if(eave){setPlace(o,eave.at);o.height=Math.round(eave.height*100)/100;o.depth=Math.round(eave.depth*100)/100;o.turn=(Math.round(eave.turn*180/Math.PI)%360+360)%360}
  o.parent??='woods';o.life=treeLife(treeNow(),null)
@@ -18871,6 +18874,7 @@ ui('treeTool').onclick=()=>showPalette(treeMode.folded)
 ui('treeFold').onclick=()=>treeMode.add&&!treeMode.tool&&!treeMode.draft?closeTrees():showPalette(treeMode.folded)
 // Two ways in: the plus opens what can be added, the pencil lets change what is there.
 function openTrees(add=false){
+ if(firstWorld(()=>openTrees(add)))return
  let undos=[]
  if(treeMode){undos=treeMode.undos;closeTrees()}
  toMyWorld()
@@ -19007,7 +19011,7 @@ async function replaceHouses(b,doc){
  houseShelf.drafts.set(world,drafts);houseShelf.versions.push(...fresh.versions);houseShelf.actions.push(...fresh.actions)
 }
 const houses=b=>!WorldHouses.empty(WorldHouses.view(houseShelf,houseOwner(b.id)))
-const filled=b=>!!b.cloud||!b.main||worldRecords(b.id).length>0||houses(b)
+const filled=b=>!!b.cloud||!b.main||!!b.named||worldRecords(b.id).length>0||houses(b)
 function showBranch(){
  const b=ownWorld(branchNow)
  const name=returning?'Відкриваю світ…':b?.name||guests.get(branchNow)?.name||'Гранки-Кути',button=ui('eyesNow')
@@ -19024,6 +19028,23 @@ function setBranch(id,redraw=false,remember=true){
  branchNow=id;if(remember)localStorage.setItem(/*site*/''+'hranky.branch',id)
  showBranch();pickRecords();pickHouses(redraw)
 }
+// Who changes something for the first time names a world for it, and then goes on with what was begun.
+function firstWorld(go){
+ const me=branches.find(b=>b.main)
+ if(!me||branches.some(filled))return false
+ const dialog=ui('firstWorld'),name=ui('firstWorldName')
+ name.value='';dialog.showModal();name.focus()
+ dialog.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  const text=name.value.trim()
+  if(!text)return name.focus()
+  me.name=text;me.named=true;keepBranch(me)
+  dialog.close();setBranch(me.id);houseTip('Ви у світі «'+text+'».');go()
+ }
+ return true
+}
+ui('firstWorldNo').onclick=()=>ui('firstWorld').close()
+ui('firstWorld').onkeydown=e=>e.stopPropagation()
 function toMyWorld(){
  returning=''
  if(ownWorld(branchNow)||!branches.length)return
@@ -20011,6 +20032,7 @@ function houseOutline(id){
  return f?f[1].slice(0,f[0]):village.houses[id][0]
 }
 function openCottage(id){
+ if(firstWorld(()=>openCottage(id)))return
  const year=sceneYear(slot()),h=epochs.get(year)?.details[id]
  if(!h)return houseTip('Торкніться ближче до середини даху.',true)
  const {key}=h,original=cottageOriginal(h),away=!ownWorld(branchNow)
@@ -20085,6 +20107,7 @@ function revisionEditor(id,version){
  }
 }
 function openEditor(id,year,version=null){
+ if(firstWorld(()=>openEditor(id,year,version)))return
  if(year){
   const h=epochs.get(year)?.details[id]
   if(h?.contextId!=null)id=h.contextId
