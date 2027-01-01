@@ -7325,6 +7325,8 @@ function drawDriveMap(now,car){
   drawAtlasRoads(c)
  }
  c.restore()
+ c.save();c.translate(w/2,w/2);c.scale(s,-s);c.translate(-car.x,-car.z)
+ drawTown(c,car.x,car.z,miniSpan);c.restore()
  if(miniKind)satellite(c,car.x,car.z,miniSpan)
  surveyPaths(c,car.x,car.z,miniSpan)
  scaleBar(c,w,miniSpan,true)
@@ -7333,6 +7335,67 @@ function drawDriveMap(now,car){
  c.lineJoin='round';c.lineWidth=6;c.strokeStyle='#102837';c.stroke();c.fillStyle='#53eaff';c.fill();c.restore()
  c.font='bold 26px system-ui';c.lineWidth=5;c.strokeStyle='#102837';c.fillStyle='#fff'
  c.strokeText('Пн',w-51,34);c.fillText('Пн',w-51,34)
+}
+// Plan of Novyi Rozdil for the corner map and the full map, baked by tools/novyi-rozdil/minimap.mjs.
+let town=null,townLoading=false,townRetry=0,townSheet=null
+const townShown=()=>includeRozdil&&!houseYear()
+const mapWest=()=>townShown()?-4900:-1536,mapSouth=()=>townShown()?-2100:-1256,mapNorth=()=>townShown()?2400:1816
+function loadTown(){
+ if(town||townLoading||Date.now()<townRetry)return
+ townLoading=true
+ window.fetch('novyi-rozdil/minimap.json?v=mm1').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(o=>{
+  const shape=(p,extra={})=>{
+   const line=[];let l=1e9,b=1e9,r=-1e9,t=-1e9
+   for(let i=0;i<p.length;i+=2){line.push([p[i],p[i+1]]);l=min(l,p[i]);r=max(r,p[i]);b=min(b,p[i+1]);t=max(t,p[i+1])}
+   return {line,box:[l,b,r,t],...extra}
+  }
+  town={
+   green:o.green.map(([wood,p])=>shape(p,{wood})),water:o.water.map(p=>shape(p)),streams:o.streams.map(p=>shape(p)),
+   // Footpaths first, main streets on top.
+   roads:o.roads.map(([w,p])=>shape(p,{w})).sort((a,b)=>a.w-b.w),
+   buildings:o.buildings.map(p=>shape(p)),names:o.names.map(([name,lines])=>({name,lines:lines.map(p=>shape(p).line)}))
+  }
+  indexTown();nextMap=nextDriveMap=0;lastDriveMap=''
+  if(expanded)placeHint()
+ }).catch(e=>{console.warn('Карта Нового Роздолу',e);townRetry=Date.now()+15000;setTimeout(()=>{nextMap=0;lastDriveMap=''},15500)}).finally(()=>{townLoading=false})
+}
+function paintTown(c,[l,b,r,t]){
+ const seen=({box:[x,z,u,v]})=>x<=r&&u>=l&&z<=t&&v>=b
+ const trace=p=>{c.beginPath();c.moveTo(...p[0]);for(let i=1;i<p.length;i++)c.lineTo(...p[i])}
+ c.lineJoin=c.lineCap='round'
+ c.fillStyle='#203f39';c.fillRect(-4900,-2100,3364,4500)
+ // The surveyed blocks replace the older outlines of the village layer.
+ c.fillRect(-1540,-420,490,670)
+ for(const o of town.green)if(seen(o)){trace(o.line);c.fillStyle=o.wood?'#31573f':'#3c6247';c.fill()}
+ for(const o of town.water)if(seen(o)){trace(o.line);c.fillStyle='#398cad';c.fill()}
+ c.strokeStyle='#59bde1';c.lineWidth=2.5
+ for(const o of town.streams)if(seen(o)){trace(o.line);c.stroke()}
+ c.fillStyle='#a79c8c'
+ for(const o of town.buildings)if(seen(o)){trace(o.line);c.fill()}
+ for(const o of town.roads)if(seen(o)){
+  trace(o.line);c.lineWidth=abs(o.w)+1;c.strokeStyle=o.w<0?'#6b6f74':o.w<=3?'#a7a993':'#fff3d6';c.stroke()
+ }
+}
+// Draws in local metres, north up. Wide views use a prepared sheet.
+function drawTown(c,cx,cz,span){
+ const h=span*.5
+ if(!townShown()||cx-h>-1050)return
+ if(!town){loadTown();return}
+ if(span<=900){paintTown(c,[cx-h,cz-h,cx+h,cz+h]);return}
+ if(!townSheet){
+  townSheet=document.createElement('canvas');townSheet.width=1540;townSheet.height=1800
+  const t=townSheet.getContext('2d');t.setTransform(.4,0,0,-.4,1960,960);paintTown(t,[-4900,-2100,-1050,2400])
+ }
+ c.save();c.scale(1,-1);c.drawImage(townSheet,-4900,-2400,3850,4500);c.restore()
+}
+function indexTown(){
+ for(const {name,lines} of town.names){
+  const key=name+' · Новий Розділ'
+  if(streetGroups.has(key))continue
+  streetGroups.set(key,lines)
+  const option=document.createElement('option')
+  option.value=key;option.textContent=key.replace(/вулиця ?| вулиця/g,'').trim();streetPick.appendChild?.(option)
+ }
 }
 function drawAtlasRoads(c){
  for(const [w,p] of village.roads){
@@ -7608,6 +7671,10 @@ function streetName(x,z){
  if(streets)for(const [i,[width,path]] of village.roads.entries()){
   const label=streets.roads[i]?.[1]
   if(!label||width<=0)continue
+  measure(label,path)
+ }
+ if(town&&townShown()&&x<-900)for(const o of town.names)for(const path of o.lines)measure(o.name,path)
+ function measure(label,path){
   for(let j=1;j<path.length;j++){
    const [a,b]=path[j-1],dx=path[j][0]-a,dz=path[j][1]-b
    const t=clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1))
@@ -7716,8 +7783,8 @@ routeMap.onkeydown=e=>{
  else if(['+','=','-'].includes(e.key)){e.preventDefault();zoomMap(e.key==='-'?2:.5)}
 }
 function recenter(a,b){
- const limit=1536-spanM/2
- mapX=clamp(a,-limit,limit);mapZ=280+clamp(b-280,-limit,limit);nextMap=0
+ const half=spanM/2
+ mapX=clamp(a,mapWest()+half,1536-half);mapZ=clamp(b,mapSouth()+half,mapNorth()-half);nextMap=0
  ui('more').disabled=spanM<=48;ui('less').disabled=spanM>=3072
 }
 function zoomMap(k){
@@ -7991,6 +8058,7 @@ function drawMap(now){
   }
   pen.restore()
  }
+ if(!miniKind){pen.save();pen.setTransform(s,0,0,-s,sx(0),sy(0));drawTown(pen,cx,cz,span);pen.restore()}
  surveyPaths(pen,cx,cz,span)
  function caption(text,a,b,sz,angle=0,color='#fff'){
   pen.save();pen.translate(a,b);pen.rotate(angle);pen.font='600 '+sz+'px system-ui'
@@ -7998,9 +8066,9 @@ function drawMap(now){
   pen.strokeStyle='#102630';pen.strokeText(text,0,0);pen.fillStyle=color;pen.fillText(text,0,0);pen.restore()
  }
  if(streets&&spanM<=1400){
-  const used=new Set(),labels=[]
-  for(const [i,[width,p]] of village.roads.entries()){
-   const [,name,bridge]=streets.roads[i]
+  const used=new Set(),labels=[],lines=village.roads.map(([,p],i)=>[p,streets.roads[i][1],streets.roads[i][2]])
+  if(town&&townShown()&&cx-span/2<-1050)for(const o of town.names)for(const p of o.lines)lines.push([p,o.name])
+  for(const [p,name,bridge] of lines){
    if(!name&&!bridge||used.has(name)&&!bridge)continue
    let best=null,dist=1e9
    for(let j=1;j<p.length;j++){
@@ -8015,7 +8083,7 @@ function drawMap(now){
    }
    if(!best||labels.some(([x,z])=>hypot(x-best[0],z-best[1])<125))continue
    labels.push(best);used.add(name)
-   caption(bridge?'Міст':name.replace(/вулиця ?/g,''),best[0],best[1],32,best[2],bridge?'#91e4ff':'#fff5d3')
+   caption(bridge?'Міст':name.replace(/вулиця ?/g,'').trim(),best[0],best[1],32,best[2],bridge?'#91e4ff':'#fff5d3')
   }
  }
  if(spanM>1400){
