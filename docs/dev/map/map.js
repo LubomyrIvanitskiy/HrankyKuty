@@ -2387,6 +2387,12 @@ let raisedRoad=true
 // A gentle climb above the school, then the steeper run from its uphill corner.
 // Blend into the existing survey corrections at both ends of the street.
 const schoolLift=[0,0,0,-.12,-.23,-.28,-.24,-.12,-.13,-.16,-.11,-.11,-.03,-.09,0,-.22,-.45,-.78,-.92,-.81,-.66,-.50,-.11,.06,.19,-.12,-.88,-1.39,-1.44,-1.04,-.53,-.05,.24,.35,.3,.08,0,0]
+// The relief takes the roofs of school 5 in Novyi Rozdil for a hill up to 7 m high. Level its plot and yard.
+function schoolYard5(x,z,h){
+ const a=x+898.79,b=z+217.37,s=.4207*a+.9072*b,w=.4207*b-.9072*a
+ const q=smooth(1-hypot(max(0,-9-s,s-74),max(0,-2-w,w-61))/14)
+ return h+(295.45+.013*w-.006*max(0,s-10)-h)*q
+}
 function schoolGrade(x,z){
  const u=x+144,v=z+152,t=15+(.6*u+.8*v)*.1
  if(t<1||t>=schoolLift.length-2)return 0
@@ -2456,6 +2462,7 @@ function survey(x,z,uncut=false){
   y+=(mochyloLevel+clamp(.24*d,-1.15,.26)-y)*smooth((9-d)/7)
  }
  let h=elevation(y)-(uncut?0:cutDepth(dx,dz))
+ if(dx>-995&&dx<-840&&dz>-265&&dz<-95)h=schoolYard5(dx,dz,h)
  if(dx>89&&dx<145&&dz> -126&&dz< -68&&window.KutyHomes)h+=KutyHomes.hill(dx,dz)
  if(!uncut&&dx>81&&dx<112&&dz> -152&&dz< -101&&window.KutyHomes)h=KutyHomes.bed(dx,dz,h)
  if(!uncut&&dx>645&&dx<810&&dz>=-251&&dz<=740)h=Huts.ravineSection(dx,dz,h)
