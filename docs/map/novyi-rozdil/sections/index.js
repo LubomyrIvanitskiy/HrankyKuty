@@ -1,21 +1,21 @@
-import s01 from './s01.js?v=sv14'
-import s02 from './s02.js?v=sv14'
-import s03 from './s03.js?v=sv14'
-import s04 from './s04.js?v=sv14'
-import s05 from './s05.js?v=sv14'
-import s06 from './s06.js?v=sv14'
-import s07 from './s07.js?v=sv14'
-import s08 from './s08.js?v=sv14'
-import s09 from './s09.js?v=sv14'
-import s10 from './s10.js?v=sv14'
-import s11 from './s11.js?v=sv14'
-import s12 from './s12.js?v=sv14'
-import s13 from './s13.js?v=sv14'
-import s14 from './s14.js?v=sv14'
-import s15 from './s15.js?v=sv14'
-import s16 from './s16.js?v=sv14'
-import s17 from './s17.js?v=sv14'
-import s18 from './s18.js?v=sv14'
+import s01 from './s01.js?v=sv15'
+import s02 from './s02.js?v=sv15'
+import s03 from './s03.js?v=sv15'
+import s04 from './s04.js?v=sv15'
+import s05 from './s05.js?v=sv15'
+import s06 from './s06.js?v=sv15'
+import s07 from './s07.js?v=sv15'
+import s08 from './s08.js?v=sv15'
+import s09 from './s09.js?v=sv15'
+import s10 from './s10.js?v=sv15'
+import s11 from './s11.js?v=sv15'
+import s12 from './s12.js?v=sv15'
+import s13 from './s13.js?v=sv15'
+import s14 from './s14.js?v=sv15'
+import s15 from './s15.js?v=sv15'
+import s16 from './s16.js?v=sv15'
+import s17 from './s17.js?v=sv15'
+import s18 from './s18.js?v=sv15'
 // Street sections reconstructed from the survey drive, one module per section.
 // Add a module here once it is checked against the footage. Shape of a module:
 //   export default {
@@ -24,6 +24,7 @@ import s18 from './s18.js?v=sv14'
 //     pave:false,                    // no pavements along it (yards, village lanes)
 //     buildings:[{at:[x,z],floors:5,front:'wbsw',...}],  // see ../block.js; at = any point inside
 //     // or {at,draw(p,tools){}} for a one-off facade; outline:[...] replaces a clipped contour
+//     bridges:[[[x,z],[x,z]],...],   // bridges of the map data that the props build
 //     hide:[[x,z],...],              // mapped outlines to drop, e.g. the other half of a clipped one
 //     props:[{at:[x,z],draw({at,ground,quad,tri,detail}){}}],
 //     trees:[[x,z,height,radius],...]

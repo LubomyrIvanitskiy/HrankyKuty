@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {unpack,pack,covers} from '../../docs/map/novyi-rozdil/woods.js'
-import {mesh} from '../../docs/map/novyi-rozdil/mesh.js?v=sv14'
+import {mesh} from '../../docs/map/novyi-rozdil/mesh.js?v=sv15'
 import {area} from '../../docs/map/novyi-rozdil/data.js'
 import '../../docs/map/world.js'
 import '../../docs/map/water.js'
@@ -22,7 +22,11 @@ assert.equal(lakes.length,2)
 for(const [[x,z],[u,v]] of [[[-1553,-95],[-1575,-95]],[[-2088,499],[-2088,540]]]){
  const [ring,idx,level]=lakes.find(([p])=>within(p,u,v));assert.ok(!within(ring,x,z))
  let sum=0;for(let i=0;i<idx.length;i+=3)sum+=Math.abs(area([0,1,2].map(k=>ring[idx[i+k]])));assert.ok(Math.abs(sum-Math.abs(area(ring)))<1)
- const {bed}=VillageWater.pond(ring,()=>level+.3,{at:level}),h=(a,b)=>level+.3+bed.cells[(Math.round(b)-bed.corner[1])*bed.size[0]+Math.round(a)-bed.corner[0]]/100
- assert.ok(h(x,z)>level&&h(u,v)<level-1,h(x,z)+' '+h(u,v)+' '+level)
+ const {bed}=VillageWater.pond(ring,()=>level+.3,{at:level,isle:1.2}),h=(a,b)=>level+.3+bed.cells[(Math.round(b)-bed.corner[1])*bed.size[0]+Math.round(a)-bed.corner[0]]/100
+ assert.ok(h(x,z)>level+1&&h(x,z)<level+1.2&&h(u,v)<level-1,h(x,z)+' '+h(u,v)+' '+level)
 }
+// A change of a row belongs to a row of the same set, or the map does not open.
+for(const s of world.doc.sets)for(const id in s.over||{}){const o=world.get(id);assert.ok(o?.type===s.type,s.id+' has no '+id)}
+// The islands are raised, and what people remember says so.
+assert.ok(world.get('nt2270').life[0].src==='memory'&&world.on('no233',2020)&&!world.on('no233',2000))
 console.log('woods ok · '+trees.length+' trees, '+lakes.length+' islands')
