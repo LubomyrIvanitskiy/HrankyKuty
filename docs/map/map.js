@@ -8635,7 +8635,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv5').then(m=>m.create({
+  import('./novyi-rozdil/scene.js?v=sv6').then(m=>m.create({
    get absent(){return townAbsent},fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -10363,7 +10363,9 @@ function villageMotor(year){
    if(!cityActive||!rozdil?.wall(x,z,r,-1e9,1e9))return
    const y=surface(hx+x,hz+z),w=rozdil.wall(x,z,r,y+.4,y+1.3,.45)
    return w&&[w[1],w[2]]
-  }})
+  },
+  // The reset button looks for the nearest lane among the streets of the town too.
+  streets:(x,z)=>!scene&&cityActive&&rozdil?.streets(x,z,250)||[]})
  if(scene)motor.wet=scene.wet
  return {scene,motor}
 }
