@@ -773,7 +773,23 @@ $('backupInput').onchange=async function(){
  if(!f)return
  backup=null;$('attachBackup').hidden=true
  try{
-  if(f.size>8000000)throw Error('Завеликий JSON.')
+  if(/\.zip$/i.test(f.name)||f.type==='application/zip'){
+   const status=$('recoverStatus')
+   this.disabled=true
+   try{
+    status.textContent='Перевіряю ZIP…'
+    const {openTourZip}=await import('./tour-zip.js?v=1')
+    const {json,video:movie}=await openTourZip(f,p=>status.textContent='Перевіряю відео · '+p+'%')
+    if(!home||busy)throw Error('Відкрий імпорт ще раз.')
+    backup=backupData(json)
+    if(backup.photo)throw Error('Очікував відеотур.')
+    status.textContent='Відкриваю тур…'
+    await attachOriginal(movie)
+    if(!home)status.textContent=''
+   }finally{this.disabled=false;backup=null}
+   return
+  }
+  if(f.size>32000000)throw Error('Завеликий JSON.')
   const input=JSON.parse(await f.text())
   if(!online&&input.schema==='hranky-tours-1'&&Array.isArray(input.records)){
    const list=input.records.map(r=>{
@@ -804,8 +820,8 @@ function chooseAgain(image){
 }
 $('attachBackup').onclick=()=>{if(backup&&!busy)chooseAgain(backup.photo)}
 $('resumeUpload').onclick=()=>{if(!busy)return needsFile?chooseAgain(photo):$('save').onclick()}
-$('reselect').onchange=async function(){
- const f=this.files[0]
+$('reselect').onchange=function(){return attachOriginal(this.files[0])}
+async function attachOriginal(f){
  if(!f||busy)return
  const imported=home?backup:null,forPreview=previewOnly&&!home
  const preview=online&&!imported&&!file&&video?.startsWith('drive:')
