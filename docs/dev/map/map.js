@@ -843,6 +843,8 @@ if(finishKind<-.9){
     float rough=color.a>.515?1.:0.;
 #ifdef DETAIL_MAPS
     vec3 pavement=texture2D(pavedPhoto,roadP*.25).rgb*microLight(texture2D(pavedNormal,roadP*.25).rgb,.42);
+    // Wet streets of the survey drive keep their own pale grey; only the grain comes from the photo.
+    pavement=mix(pavement,shade*mix(1.,clamp(dot(pavement,vec3(.333))/.29,.5,1.5),.6),1.-smoothstep(-1150.,-1040.,roadP.x));
     vec3 verge=vec3(.49,.421,.305)+gritMap.b*.16;
     shade=mix(shade,mix(pavement,verge,rough),weight*.83);
 #endif
@@ -1154,6 +1156,13 @@ if(finishKind<-.9){
    float border=texture2D(parcelMap,landUV-vec2(6.,7.)/3072.).r;
    col=mix(col,vec3(1.,.79,.22),smoothstep(.04,.74,border)*.94);
   }
+ }
+ // Winter grass of the Novyi Rozdil survey drive; the village colours start east of it.
+ vec2 townAt=ray.xz+district.xy;
+ float town=(1.-smoothstep(-1150.,-1020.,townAt.x))*smoothstep(-5400.,-4900.,townAt.x)*(1.-smoothstep(2400.,2900.,abs(townAt.y-150.)));
+ if(town>0.&&sky<.5){
+  float tone=dot(col,vec3(.3,.55,.15)),mottle=texture2D(grain,townAt/190.).g-.5;
+  col=mix(col,mix(vec3(.30,.33,.17),vec3(.39,.35,.22),smoothstep(-.2,.2,mottle))*(.55+1.5*tone),town*.85);
  }
  float closeUp=(1.-smoothstep(35.,440.,length(ray)))*(.22+.78*smoothstep(20.,135.,length(ray)));
  if(closeUp>0.){
@@ -2311,7 +2320,8 @@ function haiovaThuja(v,u,w,y,far){
 }
 const rideCamera=parent!==window&&new URLSearchParams(window.location.search).get('rideCamera')==='1'
 const includeRozdil=true,cityRide=rideCamera&&new URLSearchParams(window.location.search).get('city')==='1',archiveNR=new URLSearchParams(window.location.search).get('nr')==='1980'
-const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1200)&&z>=-2100&&z<=2400
+const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-2100&&z<=2400
+const surveyedCity=(x,z)=>includeRozdil&&x< -1050&&x> -1500&&z> -420&&z<250
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
  const x=X-hx,z=Z-hz
@@ -2320,8 +2330,8 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=yard3').then(m=>m.create({
-   fullCity:cityRide,roads:village.roads,onWallsReady:()=>{checkCitySpawn=true;clearGroves()},houses:village.houses,editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=sv1').then(m=>m.create({
+   fullCity:cityRide,roads:village.roads,onWallsReady:()=>{checkCitySpawn=true;clearGroves()},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
@@ -2351,7 +2361,7 @@ function grove(x,z){
   const a=x+8*i,b=z+8*j,q=hash(a,b),u=8*i+1+6*hash(a+1,b),w=8*j+1+6*hash(a,b+2)
   if(buildings.size&&buildings.has(cell(x+u,z+w)))continue
   const ox=x+u-hx,oz=z+w-hz
-  if(rozdil?.roadAt(ox,oz,4))continue
+  if(rozdil?.roadAt(ox,oz,4)||rozdil?.planted(ox,oz,130))continue
   if((ox>175&&ox<225&&abs(oz-156)<5)||(ox>-118&&ox<-85&&oz>-180&&oz< -130))continue
   // Reserve the mapped village even while the canopy is loading or unavailable.
   if(abs(ox)<1536&&abs(oz-280)<1536)continue
@@ -2381,7 +2391,7 @@ function grove(x,z){
   }
  }
  for(const [u,w,h,width,thuja,row] of crowns.get(x+','+z)||[]){
-  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46)))continue
+  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||rozdil?.planted(x+u-hx,z+w-hz,130))continue
   const ground=surface(x+u,z+w),seed=hash(floor(x+u),floor(z+w)),r=min(5.8,1.2+h*.25)
   if(thuja){haiovaThuja(v,u,w,ground,false);continue}
   orchard(v,u,w,ground,h,width||min(h*.46,r)*(.91+.31*seed),seed)
@@ -2519,7 +2529,7 @@ function drawGrass(){
 function distantGrove(x,z,items){
  const v=[]
  for(const [u,w,h,width,thuja] of items){
-  if(rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46)))continue
+  if(rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||rozdil?.planted(x+u-hx,z+w-hz,130))continue
   if(thuja){haiovaThuja(v,u,w,surface(x+u,z+w),true);continue}
   const y=surface(x+u,z+w),k=hash(floor(x+u),floor(z+w))
   const r=width||min(h*.46,5.8,1.2+h*.25)*(.91+.31*k)
@@ -2921,6 +2931,7 @@ async function loadLand(){
   land=await meta.json()
   lugCover(pixels)
   land.fences=land.fences.filter(line=>line[0][0]!==69.321||line[0][1]!==-43.909)
+  land.fences=land.fences.filter(line=>!surveyedCity(...line[0]))
   for(const line of land.fences){
    if(line[0][0]===79.991&&line[0][1]===-22.919)line[1]=[72.30,-37.39]
 
@@ -2948,8 +2959,8 @@ async function loadLand(){
   if(streets){
    // Haiova from the junction: the slatted fence belongs only to the third yard.
    const early=([[x,z]])=>(x===100.427||x===102.895)&&z< -68&&z> -72
-   streets.fronts=streets.fronts.filter(f=>!early(f))
-   streets.gates=streets.gates.filter(f=>!early(f))
+   streets.fronts=streets.fronts.filter(f=>!early(f)&&!surveyedCity(...f[0]))
+   streets.gates=streets.gates.filter(f=>!early(f)&&!surveyedCity(...f[0]))
    land.fences.push(...streets.fronts)
    for(const gate of streets.gates)schedule(...gate[0],{gate})
    for(const pad of streets.aprons)schedule(...pad[0],{pad,kind:3,angle:0,apron:true})
@@ -3039,7 +3050,7 @@ function detailBlock(items,driveIn=false){
   }
   if(item.herb){
    const [x,z,kind]=item.herb,rush=kind===0,shrub=kind===2,q=hash(x,z),n=kind===3?11:shrub?6:rush?7:4
-   if(shrub&&window.KutyHomes?.inDrive?.(x,z))continue
+   if(shrub&&window.KutyHomes?.inDrive?.(x,z)||surveyedCity(x,z))continue
    const h=level([x,z]),height=kind===3?.24+.51*q:shrub?1.05+1.1*q:rush?.86+.78*q:.38+.58*q
    if(leafless){
     if(shrub)bareTree(v,x,z,h,height,.86,q,true)
@@ -4540,6 +4551,8 @@ async function loadVillage(){
   data.levels[220]=data.levels[48]=5
   data.houses[220][1]=3
   window.KutyHomes?.rectangle(data,pitchedRoof)
+  // The surveyed city sections replace the old outlines east of the market.
+  data.houses.forEach(([p],i)=>{if(p[0]&&surveyedCity(...p[0]))omittedBuildings.add(i)})
   village=data;for(const w of new Set([baseWorld,World]))w.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,omittedBuildings)
   const baseRGB=data.roofRGB
 

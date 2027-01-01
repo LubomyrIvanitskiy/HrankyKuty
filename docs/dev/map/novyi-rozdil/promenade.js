@@ -1,5 +1,7 @@
 // Estimated verge planting for the school walk. All geometry uses local metres.
 import {widths,roadIndex} from './clearance.js'
+import {near} from './sections.js?v=sv1'
+import {tree} from './props.js?v=sv1'
 const {min,max,hypot,sin,cos,abs}=Math
 export const route=[[-2456,277],[-2539,344],[-2597,277],[-2782,435],[-2821,390],[-2855,418],[-2839,560],[-2788,539]]
 function nearest(x,z,[a,b],[c,d]){
@@ -7,6 +9,10 @@ function nearest(x,z,[a,b],[c,d]){
  return [a+t*u,b+t*v]
 }
 export function local(x,z,r=36){
+ return near(x,z,r)||surveyed(x,z,r)
+}
+// The first surveyed walk also gets an estimated avenue. Sections list their own trees.
+function surveyed(x,z,r){
  if(x< -2855-r||x> -2456+r||z<277-r||z>560+r)return false
  for(let i=1;i<route.length;i++){
   const [a,b]=nearest(x,z,route[i-1],route[i])
@@ -77,42 +83,14 @@ export function landscape(rows,inside,roadAt,box){
   const dx=(b[0]-a[0])/l,dz=(b[1]-a[1])/l
   for(const s of [-1,1])for(let t=4+(s+1)*2;t<l-1;t+=13){
    const u=a[0]+dx*t,v=a[1]+dz*t
-   if(!local(u,v,7))continue
+   if(!surveyed(u,v,7)||near(u,v,12))continue
    const f=sin(u*3+v),d=s*(w+6.2+f*.5)
    plant(u-dz*d,v+dx*d,10+2.7*f,2.35+.4*f)
   }
  }
  return {extra,drive,path,occupied}
 }
-// Tapered limbs with separate forks and short lateral shoots, as in the winter survey.
-export function deciduous([x,z],h,r,ground,tri,detail){
- const y=ground(x,z),seed=x*7+z*11,bark=0x54493f
- const pt=(a,d,k)=>[x+r*d*cos(a)+.28*k*sin(seed),y+h*k,z+r*d*sin(a)+.34*k*cos(seed)]
- function limb(a,b,w,v,n=3){
-  const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=hypot(dx,dy,dz),m=hypot(dx,dz)||1
-  const u=dx||dz?[dz/m,0,-dx/m]:[1,0,0],t=dx||dz?[-dx*dy/(l*m),m/l,-dz*dy/(l*m)]:[0,0,1]
-  const ring=(p,i,s)=>p.map((q,j)=>q+s*(u[j]*cos(i*6.283185/n)+t[j]*sin(i*6.283185/n)))
-  for(let i=0;i<n;i++){
-   const A=ring(a,i,w),B=ring(a,i+1,w),C=ring(b,i,v),D=ring(b,i+1,v)
-   const light=.76+.19*sin(i*6.283185/n)
-   tri(A,B,C,bark,1,light);if(v)tri(C,B,D,bark,1,light)
-  }
- }
- const fork=.24+.07*sin(seed)
- if(!detail){
-  limb(pt(seed,0,-.03),pt(seed,.055,fork),h*.021,h*.014,7)
-  limb(pt(seed,.055,fork),pt(seed,.14,.74),h*.014,.045,5)
- }
- for(let j=0;j<8;j++){
-  const a=seed+j*2.4,k=j/8,d=.86-.41*k+.09*sin(a*4),top=.74+.27*k+.06*cos(a)
-  const root=pt(seed,.055+.085*k,fork+(.74-fork)*k),mid=pt(a,d*.51,top-.24),tip=pt(a+.17,d*.86,top-.09)
-  if(!detail){
-   limb(root,mid,.092-.047*k,.048,4);limb(mid,tip,.051,.026);limb(tip,pt(a,d,top),.028,0)
-  }else for(const s of [-1,1]){
-   const end=pt(a+.46*s,d*.94,top-.04+.034*s)
-   limb(mid,end,.039,.014)
-   for(let i=-1;i<=1;i++)limb(end,pt(a+.46*s+i*.23,d*(1+.08*i),top+.06+.03*sin(i+a)),.016,0)
-   limb(tip,pt(a+.17+s*.32,d*1.1,top+.02),.022,0)
-  }
- }
+// Leafless tree of the surveyed streets. Its crown shape follows from size and position.
+export function deciduous(o,h,r,ground,tri,detail,more){
+ tree({ground,tri,detail},o,{h,r,...more})
 }

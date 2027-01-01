@@ -1,4 +1,4 @@
-import {walkup,blockType} from './housing.js?v=yard3'
+import {walkup,blockType} from './housing.js?v=sv1'
 // Street survey, between the gymnasium and the music school. The road only
 // selects nearby OSM footprints. Geometry stays in surveyed world coordinates.
 // Facade studies at 7:50 (flats) and 8:35 (old block). Unseen elevations,

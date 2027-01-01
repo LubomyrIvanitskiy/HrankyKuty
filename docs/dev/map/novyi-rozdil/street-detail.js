@@ -96,15 +96,18 @@ export function yard(center,ground,quad,tri,detail,roadAt){
   }
  }
 }
-import {route as controls} from './promenade.js?v=walk5'
+import {route as controls,local} from './promenade.js?v=sv1'
+import {along as section,driven} from './sections.js?v=sv1'
 export function along(x,z,dx,dz){
+ // A section that draws its own kerbs and paths replaces the estimated ones.
+ if(driven(x,z,dx,dz)&&!section(x,z,dx,dz))return 0
  for(let i=1;i<controls.length;i++){
   const [a,b]=controls[i-1],u=controls[i][0]-a,v=controls[i][1]-b,L=hypot(u,v)
   if(abs(dx*u+dz*v)<.92*L)continue
   const t=max(0,min(1,((x-a)*u+(z-b)*v)/L**2))
   if(hypot(x-a-u*t,z-b-v*t)<7)return i
  }
- return 0
+ return section(x,z,dx,dz)?100:0
 }
 function stencil(p,t,quad){
  // ШКОЛА, seen at 08:58. Each stroke follows the road grade.
@@ -135,9 +138,9 @@ export function footpath([[x,z],[u,v]],w,ground,quad,tri,detail,walk){
  }
 }
 export function street([[x,z],[u,v]],w,ground,quad,tri,detail,roadAt,walk){
- if(w<1.75||max(x,u)<-2870||min(x,u)>-2430||min(z,v)>580||max(z,v)<255)return
+ if(w<1.75)return
  const L=hypot(u-x,v-z)
- if(L<.2)return
+ if(L<.2||!local((x+u)/2,(z+v)/2,L/2+8))return
  let dx=(u-x)/L,dz=(v-z)/L
  if(dz<0){x=u;z=v;dx=-dx;dz=-dz}
  const {at,p,box,tube,slab}=kit([x,z],dx,dz,ground,quad,tri)
@@ -186,7 +189,7 @@ export function street([[x,z],[u,v]],w,ground,quad,tri,detail,roadAt,walk){
     for(let j=-3;j<=3;j++)slab(t+j*.075,t+j*.075+.032,d-.16,d+.16,.177,0x77726a)
    }
   }
-  if(detail||a<3||b>L-2||Math.floor((a+9)/28)===Math.floor((b+9)/28))continue
+  if(k===100||detail||a<3||b>L-2||Math.floor((a+9)/28)===Math.floor((b+9)/28))continue
   const d=w+.37
   if(!clear(t,d,.28)||walk?.path(...at(t,d),.6))continue
   const top=p(t,d,7.6)
