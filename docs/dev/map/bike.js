@@ -454,7 +454,7 @@ let audio,tick=0,turnOf=0,noise,wind,hiss,squeal,wash,breathing=0
 // Load once, alongside the bicycle AudioContext, off the frame loop.
 let voiceBuffer,voiceSource,voiceRequest,voicedFall
 function loadVoice(){
- if(!voiceBuffer&&!voiceRequest)voiceRequest=fetch(new URL('./kholiera.mp3',import.meta.url))
+ if(!voiceBuffer&&!voiceRequest)voiceRequest=fetch(new URL('./kholiera.mp3?v=2',import.meta.url))
   .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
   .then(bytes=>audio.decodeAudioData(bytes))
   .then(buffer=>{voiceBuffer=buffer})
@@ -472,7 +472,7 @@ function exclaim(fall,t){
  src.buffer=voiceBuffer
  src.connect(audio.destination)
  src.onended=()=>{if(voiceSource===src)voiceSource=null}
- src.start(t+.09)
+ src.start(t+.48)
 }
 export function enableSound(){
  try{
