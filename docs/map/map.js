@@ -3136,7 +3136,7 @@ function grove(x,z){
   const a=x+8*i,b=z+8*j,q=hash(a,b),u=8*i+1+6*hash(a+1,b),w=8*j+1+6*hash(a,b+2)
   if(buildings.size&&buildings.has(cell(x+u,z+w)))continue
   const ox=x+u-hx,oz=z+w-hz
-  if(rozdil?.roadAt(ox,oz,4)||rozdil?.planted(ox,oz,130))continue
+  if(townStands()&&(rozdil?.roadAt(ox,oz,4)||rozdil?.planted(ox,oz,130)))continue
   if((ox>175&&ox<225&&abs(oz-156)<5)||(ox>-118&&ox<-85&&oz>-180&&oz< -130))continue
   // Reserve the mapped village even while the canopy is loading or unavailable.
   if(abs(ox)<1536&&abs(oz-280)<1536)continue
@@ -3166,7 +3166,7 @@ function grove(x,z){
   }
  }
  for(const [u,w,h,width,thuja,row] of crowns.get(x+','+z)||[]){
-  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||schoolQuarter(x+u-hx,z+w-hz)||rozdil?.planted(x+u-hx,z+w-hz,130))continue
+  if(absentTrees.has(row)||townStands()&&(rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||schoolQuarter(x+u-hx,z+w-hz)||rozdil?.planted(x+u-hx,z+w-hz,130)))continue
   const ground=surface(x+u,z+w),seed=hash(floor(x+u),floor(z+w)),r=min(5.8,1.2+h*.25)
   if(thuja){haiovaThuja(v,u,w,ground,false);continue}
   orchard(v,u,w,ground,h,width||min(h*.46,r)*(.91+.31*seed),seed)
@@ -3328,14 +3328,14 @@ function drawGroves(){
   const far=d>396,k=far?'far:'+key:key
   let t=groves.get(k)
   if(!t){
-   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||schoolQuarter(x+t[0]-hx,z+t[1]-hz)||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
+   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(townStands()&&(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||schoolQuarter(x+t[0]-hx,z+t[1]-hz)||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130))))
    if(far&&!items?.length)continue
    if(riding&&performance.now()-begun>portion){prev='';continue}
    t=far?distantGrove(x,z,items):grove(x,z);t.x=x;t.z=z;t.far=far;groves.set(k,t)
    if(!far&&t.b)casterAdded(x+48-hx,z+48-hz,48)
   }
   if(t.stale&&!renewed&&performance.now()-begun<portion){
-   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||schoolQuarter(x+t[0]-hx,z+t[1]-hz)||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
+   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(townStands()&&(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||schoolQuarter(x+t[0]-hx,z+t[1]-hz)||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130))))
    const next=far&&!items?.length?{b:null,n:0}:far?distantGrove(x,z,items):grove(x,z)
    renewed=true;prev=''
    if(t.b)freeBuffer(t.b)
@@ -3760,7 +3760,6 @@ async function loadLand(){
   land=await meta.json()
   lugCover(pixels)
   land.fences=land.fences.filter(line=>line[0][0]!==69.321||line[0][1]!==-43.909)
-  land.fences=land.fences.filter(line=>!surveyedCity(...line[0]))
   for(const line of land.fences){
    if(line[0][0]===79.991&&line[0][1]===-22.919)line[1]=[72.30,-37.39]
 
@@ -3788,8 +3787,8 @@ async function loadLand(){
   if(streets){
    // Haiova from the junction: the slatted fence belongs only to the third yard.
    const early=([[x,z]])=>(x===100.427||x===102.895)&&z< -68&&z> -72
-   streets.fronts=streets.fronts.filter(f=>!early(f)&&!surveyedCity(...f[0]))
-   streets.gates=streets.gates.filter(f=>!early(f)&&!surveyedCity(...f[0]))
+   streets.fronts=streets.fronts.filter(f=>!early(f))
+   streets.gates=streets.gates.filter(f=>!early(f))
    land.fences.push(...streets.fronts)
    for(const gate of streets.gates)schedule(...gate[0],{gate})
    for(const pad of streets.aprons)schedule(...pad[0],{pad,kind:3,angle:0,apron:true})
@@ -3887,7 +3886,7 @@ function* detailSteps(items,driveIn=false){
   }
   if(item.herb){
    const [x,z,kind]=item.herb,rush=kind===0,shrub=kind===2,q=hash(x,z),n=kind===3?11:shrub?6:rush?7:4
-   if(shrub&&window.KutyHomes?.inDrive?.(x,z)||surveyedCity(x,z)||shrub&&includeRozdil&&x< -900&&z< -560&&z> -800)continue
+   if(shrub&&window.KutyHomes?.inDrive?.(x,z)||townOver([x,z])||shrub&&townStands()&&x< -900&&z< -560&&z> -800)continue
    const h=level([x,z]),height=kind===3?.24+.51*q:shrub?1.05+1.1*q:rush?.86+.78*q:.38+.58*q
    if(leafless){
     if(shrub)bareTree(v,x,z,h,height,.86,q,true)
@@ -3922,7 +3921,7 @@ function* detailSteps(items,driveIn=false){
    continue
   }
   if(brickView&&(item.gate||item.fence)&&(item.gate||item.fence).every(([x,z])=>x===-1010.1&&z>=687&&z<=711))continue
-  if(item.fence&&absentFences.has(item.row))continue
+  if(item.fence&&absentFences.has(item.row)||townOver((item.fence||item.gate)?.[0]))continue
   if(item.gate||item.fence){
    let [a,b]=item.gate||item.fence
    // Continuous frontage is built with the corner wall and perforated masonry return.
@@ -4730,6 +4729,7 @@ function houseHit(px,py,anchor){
  const x=X-hx,y=Y,z=Z-hz
  let best=3500,id=-1
  for(const house of (!year?shells:epochs.get(year)?.details||[])){
+  if(!year&&house&&omittedBuildings.has(house.index))continue
   if(!house)continue
   const {cx,cz,r,index}=house
   if(abs((cx-x)*dz-(cz-z)*dx)>r*hypot(dx,dz))continue
@@ -5442,7 +5442,18 @@ const fiveStoreyBlocks=new Set([20,62,42])
 const includeRozdil=true
 const archiveNR=includeRozdil&&new URLSearchParams(location.search).get('nr')==='1980'
 const neverBuilt=World.never('houses.today')
-const omittedBuildings=new Set(archiveNR?[...neverBuilt,776]:neverBuilt)
+const neverStood=new Set(archiveNR?[...neverBuilt,776]:neverBuilt)
+// Novyi Rozdil is an object of world.json like the village: it stands in the years of its life.
+// While it does, its filmed houses take the place of these outlines. In the other years the outlines stay.
+const filmedHouses=new Set()
+let townAsked=null,townAnswer=false
+function townStands(){
+ const year=houseYear()
+ if(year!==townAsked){townAsked=year;townAnswer=includeRozdil&&!!World.on('rozdil',year)}
+ return townAnswer
+}
+const townOver=p=>!!p&&townStands()&&surveyedCity(...p)
+const omittedBuildings={has:i=>neverStood.has(i)||filmedHouses.has(i)&&townStands(),get size(){return neverStood.size+(townStands()?filmedHouses.size:0)}}
 let village=null,localMesh=null,loadingVillage=false
 const buildings=new Set()
 const cell=(x,z)=>floor((x-hx)/4)+4096*floor((z-hz)/4)
@@ -5510,8 +5521,8 @@ async function loadVillage(){
   data.houses[220][1]=3
   window.KutyHomes?.rectangle(data,pitchedRoof)
   // The surveyed city sections replace the old outlines east of the market.
-  data.houses.forEach(([p],i)=>{if(p[0]&&surveyedCity(...p[0]))omittedBuildings.add(i)})
-  village=data;for(const w of new Set([baseWorld,World]))w.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,omittedBuildings)
+  data.houses.forEach(([p],i)=>{if(p[0]&&surveyedCity(...p[0]))filmedHouses.add(i)})
+  village=data;for(const w of new Set([baseWorld,World]))w.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,neverStood)
   const baseRGB=data.roofRGB
 
 
@@ -6689,7 +6700,7 @@ function* villageSteps(only=-1,source=false){
   unit.r=max(unit.r,hypot(unit.x-cx,unit.z-cz)+shapes[index].r)
   unit.parts.push({start,end:v.length,nearStart,nearEnd:closeFaces.length})
  }
- for(const [index,[p,type]] of village.houses.entries()){if(omittedBuildings.has(index))continue;
+ for(const [index,[p,type]] of village.houses.entries()){if(neverStood.has(index))continue;
   if(only>=0&&only!==index)continue
   if(only<0)yield
   const joined=index===48||index===220
@@ -8566,7 +8577,7 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
  for(const h of homes){
   const dx=h.x-x,dz=h.z-z,d2=dx*dx+dz*dz
   const r=h.swap?.r??h.r,far=range+r,near=nearRange+r
-  h.lod=(h.id===776&&cityActive&&rozdil?.schoolVisible()&&!houseEdit(776))||exclude?.has(h.id)||d2>far*far?0:d2>near*near?1:2
+  h.lod=(h.id===776&&cityActive&&rozdil?.schoolVisible()&&!houseEdit(776))||exclude?.has(h.id)||omittedBuildings.has(h.id)||d2>far*far?0:d2>near*near?1:2
  }
  for(let layer=1;layer<=2;layer++){
   let first=-1,end=0
@@ -8602,15 +8613,30 @@ const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-210
 function schoolQuarter(x,z){return includeRozdil?max(0,min(1,(x+1050)/8,(-690-x)/8,(z+420)/8,(30-z)/8)):0}
 const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(schoolQuarter(x,z)>0||x< -1050&&z> -420&&z<250||z> -1060&&z< -590&&x<(z> -770?-1018:-1030))
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
+let townDrawn=null,townAbsent=new Set(),townYear=null
+// Filmed buildings that do not stand in the shown year.
+function askTown(){
+ if(townYear===displayYear)return
+ townYear=displayYear
+ const gone=new Set([...World.gone('houses.rozdil',displayYear)].map(i=>World.get('nr'+(i+1))?.part))
+ if(gone.size===townAbsent.size&&[...gone].every(p=>townAbsent.has(p)))return
+ townAbsent=gone;rozdil?.reset()
+}
 function updateRozdil(){
+ // The town came or went with the year: the yards, the trees and the small map at its edge are made anew.
+ if(townStands()!==townDrawn){
+  if(townDrawn!==null){freeClose();clearGroves();shadowRevision++;atlas=null;nextMap=nextDriveMap=0;lastDriveMap='';prev=''}
+  townDrawn=townStands()
+ }
+ if(townStands())askTown()
  const x=X-hx,z=Z-hz
- const active=includeRozdil&&!!village&&(cityRide||!houseYear())&&x<(cityRide?3100:-540)&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
+ const active=includeRozdil&&!!village&&(cityRide||townStands())&&x<(cityRide?3100:-540)&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
  if(!active&&!cityActive)return
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv4').then(m=>m.create({
-   fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=sv5').then(m=>m.create({
+   get absent(){return townAbsent},fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
@@ -9179,7 +9205,7 @@ function drawDriveMap(now,car){
 }
 // Plan of Novyi Rozdil for the corner map and the full map, baked by tools/novyi-rozdil/minimap.mjs.
 let town=null,townLoading=false,townRetry=0,townSheet=null
-const townShown=()=>includeRozdil&&!houseYear()
+const townShown=()=>townStands()
 const mapWest=()=>townShown()?-4900:-1536,mapSouth=()=>townShown()?-2100:-1256,mapNorth=()=>townShown()?2400:1816
 function loadTown(){
  if(town||townLoading||Date.now()<townRetry)return
@@ -9280,7 +9306,7 @@ function drawAtlas(){
  c.lineJoin='round';c.lineCap='round'
  for(const p of [...land.rivers,World.get('stream.river').line,World.get('stream.kuty').line]){path(p);c.strokeStyle='#59bde1';c.lineWidth=7;c.stroke()}
  c.strokeStyle='#a4b594';c.lineWidth=1.6
- for(const f of land.fences){path(f);c.stroke()}
+ for(const f of land.fences)if(!townOver(f[0])){path(f);c.stroke()}
  c.fillStyle='#488357'
  if(canopy)for(let i=0;i<canopy.length;i+=3)if(!absentTrees.has(i/3)){c.beginPath();c.arc(canopy[i],canopy[i+1],widths?.[i/3]/10||min(6,1.5+canopy[i+2]*.29),0,Math.PI*2);c.fill()}
  for(const o of ownTrees(todayStands(displayYear)?displayYear:0))if(!FLAT.has(o.species)){c.beginPath();c.arc(...o.at,o.width/2,0,Math.PI*2);c.fill()}
@@ -9376,7 +9402,7 @@ function drawSurvey(grid,id,cx,cz,span){
   c.beginPath();c.arc(x,z,widths?.[i/3]/10||2,0,Math.PI*2)
   c.fillStyle='#528335aa';c.fill();c.strokeStyle='#ace18e';c.lineWidth=.13;c.stroke()
  }
- for(const [lines,color,w] of [[land.fences,'#e9ebde',.17],[streets?.gates||[],'#ffcb57',.42]]){
+ for(const [lines,color,w] of [[land.fences.filter(f=>!townOver(f[0])),'#e9ebde',.17],[(streets?.gates||[]).filter(f=>!townOver(f[0])),'#ffcb57',.42]]){
   c.strokeStyle=color;c.lineWidth=w
   for(const line of lines){path(line);c.stroke()}
  }
@@ -9900,7 +9926,7 @@ function drawMap(now){
    pen.setLineDash([])
   }
   pen.restore()
-  for(const f of land.fences){path(f);pen.stroke()}
+  for(const f of land.fences)if(!townOver(f[0])){path(f);pen.stroke()}
   pen.restore()
   if(span<=192&&courts){
    pen.fillStyle='#c7b696'
@@ -9950,6 +9976,7 @@ function drawMap(now){
   }
   drawPersonal(pen)
   if(streets)for(const [a,b] of streets.gates){
+   if(townOver(a))continue
    path([a,b]);pen.strokeStyle='#f7d899';pen.lineWidth=.83;pen.stroke()
   }
   pen.restore()
@@ -10330,7 +10357,13 @@ function villageMotor(year){
   if(x> -780&&x< -707&&z>872&&z<956)return .9
   return cover
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
-  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank})
+  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank,inside:(x,z)=>!scene&&inRozdil(x,z)&&x< -1050,
+  // The houses of the town, its fences and lamp posts. Kerbs are driven over.
+  extra:scene?null:(x,z,r)=>{
+   if(!cityActive||!rozdil?.wall(x,z,r,-1e9,1e9))return
+   const y=surface(hx+x,hz+z),w=rozdil.wall(x,z,r,y+.4,y+1.3,.45)
+   return w&&[w[1],w[2]]
+  }})
  if(scene)motor.wet=scene.wet
  return {scene,motor}
 }
@@ -13791,12 +13824,21 @@ document.addEventListener('visibilitychange',stopStreet)
 window.addEventListener('keyup',e=>{
  held.delete(e.code)
 })
+// Walls, fences and doors of Novyi Rozdil at the height of a body. Steps up to the knee are climbed.
+// Whoever stands too close to a wall may always go away from it.
+function townWall(a,b){
+ if(!cityActive||!rozdil)return false
+ const near=strolling&&hypot(a-X+hx,b-Z+hz)<4,y=near?feetY:surface(hx+a,hz+b),w=rozdil.wall(a,b,.28,y+.47,y+1.65,.45)
+ if(!w)return false
+ const now=near&&rozdil.wall(X-hx,Z-hz,.28,y+.47,y+1.65,.45)
+ return !now||w[0]<=now[0]
+}
 function solid(x,z){
  const a=x-hx,b=z-hz
  if(farmShown()&&farm.solid(a,b)&&!farm.solid(X-hx,Z-hz))return true
  if(snowYard?.solid(a,b,feetY)&&!snowYard.solid(X-hx,Z-hz,feetY))return true
  if((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))return true
- if(cityActive&&rozdil?.blocked(a,b))return true
+ if(cityActive&&rozdil?.blocked(a,b)||townWall(a,b))return true
  if(streetWalls)return hypot(a-wayside.x,b-wayside.z)<.74||hypot(a+45,b+45)<1.36||footBlocked(streetWalls,x,z)
  for(const [u,w,c,s,l,r,room=0] of streetScene?.blocks||[]){
   if(abs((a-u)*c-(b-w)*s)<l+room&&abs((a-u)*s+(b-w)*c)<r+room)return true
@@ -14783,7 +14825,9 @@ function readyTree(v,k,tone,{x,y,z,height,width,seed}){
 const bareAt=(x,z)=>surface(hx+x,hz+z,true),landAt=(x,z)=>surfaceTop(hx+x,hz+z),footAt=(x,z)=>{
  // Under the ice the snow on it is no ground.
  if(!sand&&swim)return bareSurface(hx+x,hz+z)+rampLift(x,z)+(snowSeen()?snow.bed(x,z):0)
- const h=walkSurface(hx+x,hz+z);if(!icy()||swim)return h;const i=iceTop(x,z,feetY);return i===null?h:max(h,i)}
+ let h=walkSurface(hx+x,hz+z)
+ if(strolling&&cityActive&&rozdil){const f=rozdil.floor(x,z,feetY+.47);if(f!==null&&f>h)h=f}
+ if(!icy()||swim)return h;const i=iceTop(x,z,feetY);return i===null?h:max(h,i)}
 const boresId=new WeakMap();let boresCount=0
 const boresMark=b=>{if(!boresId.has(b))boresId.set(b,++boresCount);return boresId.get(b)}
 const cavesNow=()=>treeEdits.size||treeMode?.draft?ownTrees(displayYear).filter(o=>o.species==='tunnel'&&!o.gone&&VillageTunnel.valid(o.bores)):[]

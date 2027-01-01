@@ -33,7 +33,7 @@ globalThis.VillageMotor=(()=>{
   const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j)
   return (sample(i,j)*(1-u)+sample(i+1,j)*u)*(1-v)+(sample(i,j+1)*(1-u)+sample(i+1,j+1)*u)*v
  }
- function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank}){
+ function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank,inside=()=>false,extra}){
   const grid=new Map(),segments=[]
   function insert(x,z,X,Z,kind,item){
    for(let i=Math.floor(x/24);i<=Math.floor(X/24);i++)for(let j=Math.floor(z/24);j<=Math.floor(Z/24);j++){
@@ -86,7 +86,9 @@ globalThis.VillageMotor=(()=>{
   const deep=(x,z,y,e)=>{const g=ground(x,z,e);return hollow?hollow(x,z,level??y,g):g}
   // Closest point on a footprint. Five overlapping discs sweep the chassis.
   function contact(x,z,r){
-   if(abs(x)>1900-r||abs(z)>1600-r)return abs(x)>1900-r?[-Math.sign(x),0]:[0,-Math.sign(z)]
+   if((abs(x)>1900-r||abs(z)>1600-r)&&!inside(x,z))return abs(x)>1900-r?[-Math.sign(x),0]:[0,-Math.sign(z)]
+   const more=extra?.(x,z,r)
+   if(more)return more
    const walls=grid.get(key(x,z))?.walls
    if(!walls)return
    for(const p of walls){

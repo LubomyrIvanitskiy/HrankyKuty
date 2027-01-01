@@ -6,8 +6,8 @@
 // Estimated: storey heights, depth of the grey shed and the filling station (neither
 // is mapped), tree positions within about 3 m, trees at s 325-370 and the south-east
 // wing (barely in view, plain continuation). Rear sides were never seen.
-import {spruce,thuja,willow,birch,shrub,hedge,verge,fence,pole,sign,box,tube} from '../props.js?v=sv4'
-import {block} from '../block.js?v=sv4'
+import {spruce,thuja,willow,birch,shrub,hedge,verge,fence,pole,sign,box,tube} from '../props.js?v=sv5'
+import {block} from '../block.js?v=sv5'
 const {max,min,hypot,ceil,cos,sin,PI,sqrt}=Math
 const A=[.8142,-.5807],N=[-.5807,-.8142],M=[.5807,.8142]
 const P=(s,d)=>[-2370+A[0]*s+N[0]*d,-273+A[1]*s+N[1]*d]
