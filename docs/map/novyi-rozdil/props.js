@@ -7,7 +7,28 @@ const {sin,cos,hypot,min,max,abs,ceil,PI}=Math
 // changed it. Then nothing is drawn and nothing is solid. A section with a tree of its own shape starts it the same way:
 //  if(!(t=own(t,'tree',o,{species:'spruce',height:h,width:2*r})))return
 // What a thing draws inside itself is its part and does not ask again.
-export const own=(t,kind,at,about)=>t.thing?t.thing(kind,at,about)?null:{...t,thing:null}:t
+// It may also answer {at,height,width,turn}: somebody moved, turned or stretched the thing. Then the same drawing is made
+// and its points are carried over, so colours and details stay.
+export function own(t,kind,at,about){
+ if(!t.thing)return t
+ const is=t.thing(kind,at,about)
+ return is===true?null:is?{...moved(t,at,about,is),thing:null}:{...t,thing:null}
+}
+function moved(t,[x,z],{height,width,line},is){
+ const a=(is.turn||0)*PI/180,c=cos(a),s=sin(a),k=is.height/height,w=line&&is.width/width||1
+ const [p,q]=line?[line[0],line.at(-1)]:[],L=line?hypot(q[0]-p[0],q[1]-p[1]):0,along=L>1&&[(q[0]-p[0])/L,(q[1]-p[1])/L]
+ // A fence follows the land under each of its points, anything else stands on one.
+ const foot=t.ground(x,z),step=t.ground(...is.at)
+ const put=v=>{
+  let u=v[0]-x,o=v[2]-z
+  if(along){const d=(u*along[0]+o*along[1])*(w-1);u+=along[0]*d;o+=along[1]*d}else{u*=w;o*=w}
+  const X=is.at[0]+u*c+o*s,Z=is.at[1]-u*s+o*c
+  return [X,line?t.ground(X,Z)+(v[1]-t.ground(v[0],v[2]))*k:step+(v[1]-foot)*k,Z]
+ }
+ return {...t,tri:(a,b,c,...ink)=>t.tri(put(a),put(b),put(c),...ink),quad:(a,b,c,d,...ink)=>t.quad(put(a),put(b),put(c),put(d),...ink)}
+}
+// How long a fence is from end to end. One that closes into a ring counts from side to side.
+export const span=p=>{const L=hypot(p[0][0]-p.at(-1)[0],p[0][1]-p.at(-1)[1]);return L>1?L:max(...[0,1].map(k=>max(...p.map(q=>q[k]))-min(...p.map(q=>q[k]))))}
 // The name of a thing by its kind and place. world.json has one row for each.
 export const thingKey=(kind,[x,z])=>kind+Math.round(x*10)+','+Math.round(z*10)
 const middle=p=>{const a=p[0],b=p.at(-1);return [(a[0]+b[0])/2,(a[1]+b[1])/2]}
@@ -46,7 +67,7 @@ export function wires(t,pts,{h=7.6,count=2,gap=.3,sag=.5}={}){
 }
 // Fence along a polyline. type: 'bars' (metal pickets), 'solid' (sheet metal or boards), 'concrete', 'mesh'.
 export function fence(t,pts,{type='bars',h=1.6,color=0x777c7b,base=0,post=2.5,postColor=color}={}){
- if(!(t=own(t,'fence',middle(pts),{species:type,height:h,line:pts})))return
+ if(!(t=own(t,'fence',middle(pts),{species:type,height:h,width:span(pts),line:pts})))return
  for(let i=1;i<pts.length;i++){
   const [a,b]=pts[i-1],[c,d]=pts[i],L=hypot(c-a,d-b);if(L<.1)continue
   const n=max(1,ceil(L/post)),dir=[c-a,d-b],P=q=>[a+(c-a)*q,b+(d-b)*q]
@@ -278,7 +299,7 @@ export function thuja(t,o,h=5,r=.8,color=0x35503a){
 }
 // Leafless clipped hedge or shrub row along a polyline: a dim core inside a mass of twigs.
 export function hedge(t,pts,{h=1,w=.8,color=0x5d5040}={}){
- if(!(t=own(t,'fence',middle(pts),{species:'hedge',height:h,line:pts})))return
+ if(!(t=own(t,'fence',middle(pts),{species:'hedge',height:h,width:span(pts),line:pts})))return
  const {tri,quad,detail}=t
  color=muted(color,.9,.92,.94)
  for(let i=1;i<pts.length;i++){

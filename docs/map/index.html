@@ -222,7 +222,7 @@ async function download(file,size,optional=false){
  }finally{clearTimeout(timer)}
 }
 // Every object of the village with its years. Everything in the scene is asked from it.
-bundles['history/world.json']=fetch('history/world.json?v=nr7').then(r=>{if(!r.ok)throw Error('world.json '+r.status);return r.json()})
+bundles['history/world.json']=fetch('history/world.json?v=nr8').then(r=>{if(!r.ok)throw Error('world.json '+r.status);return r.json()})
 bundles['history/world.json'].catch(mapFailed)
 // Start these small records alongside the terrain instead of waiting for the renderer.
 bundles['history/walks.json']=fetch('history/walks.json?v=2').then(r=>r.ok?r.json():{objects:[]}).catch(()=>({objects:[]}))

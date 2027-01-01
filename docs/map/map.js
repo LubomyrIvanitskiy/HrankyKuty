@@ -4914,20 +4914,66 @@ function townHit(px,py,far){
 // The trees, fences, poles, signs and kiosks of the town are rows of world.json as well. The town draws each of them
 // unless it does not stand in the shown year or a person changed it: then the changed one is drawn like any own tree.
 const thingSets={tree:'trees.rozdil',fence:'fences.rozdil',thing:'things.rozdil'}
-let townKey=null,townThings=null,townGone=new Set(),townEdits=new Map()
+let townKey=null,townThings=null,townGone=new Set(),townEdits=new Map(),townRevision=-1
 function thingMissing(name){
  if(!townThings){
   townThings=new Map()
   for(const [type,set] of Object.entries(thingSets))for(const o of baseWorld.all(type,set))townThings.set(townKey(type,[o.x,o.z]),o.id)
  }
  const id=townThings.get(name)
- return !!id&&(townGone.has(id)||treeEdits.has(id))
+ if(!id)return false
+ // A changed fence, pole or kiosk is drawn by the town from the same model. A changed tree is one of our own trees.
+ if(id[1]!=='t'){const o=townThing(id);if(o)return o}
+ return townGone.has(id)||treeEdits.has(id)
+}
+// How a fence, a pole, a sign, a kiosk or a bin shelter stands now, if somebody changed it or has it in hand.
+function townThing(id){
+ const o=treeMode?.draft?.id===id?treeMode.draft:treeEdits.has(id)?World.now(id,displayYear):null
+ return o?.at&&o.height>0&&o.width>0?{at:o.at,height:o.height,width:o.width,turn:o.turn||0}:null
+}
+const townSizes={height:(a,b)=>({key:'height',label:'Висота',low:a,high:b,step:.1}),width:{key:'width',label:'Довжина',low:1,high:150,step:.5},turn:{key:'turn',label:'Поворот',low:0,high:345,step:15}}
+for(const [id,name,low,high] of [['bars','Паркан',.4,4],['mesh','Сітка',.4,8],['solid','Паркан',.4,5],['concrete','Бетонний паркан',.4,5],['hedge','Живопліт',.3,5]])
+ YardForms.kinds[id]={name,group:'street',type:'fence',height:1.6,width:10,sizes:[townSizes.height(low,high),townSizes.width,townSizes.turn]}
+for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5]])
+ YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:[townSizes.height(low,high),townSizes.turn]}
+const isStreet=o=>YardForms.kinds[o.species]?.group==='street'
+// The line of a fence, moved, turned and stretched like its drawing: see moved() in novyi-rozdil/props.js.
+function fenceWay(o){
+ const was=baseWorld.get(o.id),line=was?.line
+ if(!line)return [o.at]
+ const p=line[0],q=line.at(-1),L=hypot(q[0]-p[0],q[1]-p[1]),w=o.width/was.width,a=(o.turn||0)*Math.PI/180,c=cos(a),d=sin(a)
+ return line.map(v=>{
+  let x=v[0]-was.x,z=v[1]-was.z
+  if(L>1){const u=(q[0]-p[0])/L,n=(q[1]-p[1])/L,k=(x*u+z*n)*(w-1);x+=u*k;z+=n*k}else{x*=w;z*=w}
+  return [o.at[0]+x*c+z*d,o.at[1]-x*d+z*c]
+ })
+}
+// How near a finger is to a fence on the screen, 1 = its edge.
+function onFence(o,px,py){
+ const way=fenceWay(o);let best=null
+ for(let i=1;i<way.length;i++){
+  const [a,b]=way[i-1],[c,d]=way[i],n=Math.ceil(hypot(c-a,d-b)/1.5)||1
+  for(let j=0;j<=n;j++){
+   const x=a+(c-a)*j/n,z=b+(d-b)*j/n,p=onScreen(x,groundOf(o,x,z)+o.height*.5,z)
+   if(!p)continue
+   const q=hypot((px-p.x)/max(12,1.1*p.s),(py-p.y)/max(12,o.height*.55*p.s))
+   if(!best||q<best.d)best={d:q,k:p.k}
+  }
+ }
+ return best
+}
+// The fences and things of the town that nobody has changed.
+function townStreet(year){
+ if(!townStands())return []
+ return ['fence','thing'].flatMap(type=>World.at(year,type,thingSets[type])).filter(o=>!treeEdits.has(o.id)).map(o=>({id:o.id,type:o.type,species:o.species,at:[o.x,o.z],height:o.height,width:o.width||YardForms.kinds[o.species].width,turn:0}))
 }
 function syncTownThings(){
  const gone=new Set()
  if(townStands())for(const set of Object.values(thingSets)){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
- const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfo]\d+$/.test(id)).map(id=>[id,1])),changed=new Set()
- for(const [a,b] of [[gone,townGone],[edits,townEdits]]){for(const id of a.keys())if(!b.has(id))changed.add(id);for(const id of b.keys())if(!a.has(id))changed.add(id)}
+ const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfo]\d+$/.test(id)).map(id=>[id,id[1]==='t'?'':JSON.stringify(townThing(id))])),changed=new Set()
+ for(const id of new Set([...gone,...townGone]))if(gone.has(id)!==townGone.has(id))changed.add(id)
+ for(const id of new Set([...edits.keys(),...townEdits.keys()]))if(edits.get(id)!==townEdits.get(id))changed.add(id)
+ townRevision=treeRevision
  townGone=gone;townEdits=edits
  if(changed.size>40)rozdil?.redraw()
  else for(const id of changed){const o=baseWorld.get(id);rozdil?.redraw(o.part||'-',[o.x,o.z])}
@@ -8894,6 +8940,7 @@ function updateRozdil(){
   townDrawn=townStands()
  }
  if(townStands())askTown()
+ if(townStands()&&townRevision!==treeRevision)syncTownThings()
  const x=X-hx,z=Z-hz
  const active=includeRozdil&&!!village&&(cityRide||townStands())&&x<(cityRide?3100:-540)&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
  if(!active&&!cityActive)return
@@ -15142,8 +15189,8 @@ const freeSprings=(year,own)=>knownSprings(World,year).filter(q=>!treeEdits.has(
 // The tree under edit is drawn with its panel values, even in a year where it does not stand.
 function ownTrees(year){
  const list=[]
- for(const id of treeEdits.keys())if(id!==treeMode?.draft?.id){const o=World.now(id,year);if(o?.at)list.push(o)}
- if(treeMode?.draft)list.push(treeMode.draft)
+ for(const id of treeEdits.keys())if(id!==treeMode?.draft?.id){const o=World.now(id,year);if(o?.at&&!isStreet(o))list.push(o)}
+ if(treeMode?.draft&&!isStreet(treeMode.draft))list.push(treeMode.draft)
  return list
 }
 // Ready trees with real branches, leaves and bark: tools/trees/bake.mjs. They load with the first
@@ -17580,7 +17627,7 @@ function showPalette(open){
  treeMode.folded=!open;treePanel.hidden=!open&&!digs();treePanel.classList.toggle('slim',!open);ui('treeFold').setAttribute('aria-label',open?'Згорнути панель':'Розгорнути панель');ui('treeAway').hidden=true;ui('treeMain').hidden=false
  const d=treeMode.draft,id=onSnow()?treeMode.tool:boring()?'tunnel':d&&groupOf(d.species)==='land'?d.species==='plot'?'skin':brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
  b.setAttribute('aria-expanded',String(open))
- const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id).firstChild.cloneNode(true)
+ const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id)?.firstChild.cloneNode(true)
  if(icon){icon.setAttribute('width',24);icon.setAttribute('height',24)}
  b.replaceChildren(...icon?[icon]:[],id?snowTools[id]?.say||formOf(id).name:d?'Дерево':treeMode.add?'Оберіть, що додати':'Торкніться того, що змінити');b.classList.toggle('hint',idle);b.disabled=idle
  treeFields();redrawDraft()
@@ -17650,7 +17697,7 @@ function prepareOwnTrees(){
  // A ring on the ground shows what is being changed.
  const d=!digs()&&!plotting()&&treeMode?.draft?.species!=='tunnel'&&treeMode?.draft
  if(d){
-  const r=max(.9,d.width*.53),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
+  const r=max(.9,min(isStreet(d)?2.5:1e3,d.width*.53)),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
   for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
  }
  if(v.length/7>end)deep.push([end,v.length/7-end,1])
@@ -18358,6 +18405,7 @@ function standingTrees(){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
   if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})
  }
+ list.push(...townStreet(year).filter(o=>near(...o.at)))
  if(townStands())for(const t of World.at(year,'tree','trees.rozdil'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
   const known=TreeForms.kinds[t.species]||YardForms.kinds[t.species]
   list.push({id:t.id,type:'tree',at:[t.x,t.z],height:t.height,width:t.width,...known&&{species:t.species}})
@@ -18400,6 +18448,11 @@ function pickTree(px,py){
   if(!reachable(o))continue
   if(o.species==='ladder'){
    const q=onRungs(o,px,py)
+   if(q&&q.d<1.1&&q.k<near){near=q.k;best=o}
+   continue
+  }
+  if(o.type==='fence'&&isStreet(o)){
+   const q=onFence(o,px,py)
    if(q&&q.d<1.1&&q.k<near){near=q.k;best=o}
    continue
   }
@@ -18579,7 +18632,7 @@ function treeFields(){
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
  for(const b of ui('snowModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.snow===treeMode.tool))
  for(const b of ui('drillModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.drill===drill.mode))
- ui('treeSince').textContent=soil?'Є від':d&&(groupOf(d.species)==='build')?'Стоїть від':'Росте від'
+ ui('treeSince').textContent=soil?'Є від':d&&(['build','street'].includes(groupOf(d.species)))?'Стоїть від':'Росте від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
 }
 for(const b of ui('treeGroups').children)b.onclick=()=>{
@@ -18797,7 +18850,7 @@ ui('treeRemove').onclick=()=>{
  const year=displayYear,next=periods.map(p=>p.year).filter(y=>y>year).sort((a,b)=>a-b)[0]??null
  const choices=year?[['Лише в зрізі '+(year<0?abs(year)+' до н. е.':year),()=>{treeMode.gaps=[...treeMode.gaps,[year,next]]}],['Від '+year+' і далі',()=>{treeMode.to=year}]]:
   [['Сьогодні вже нема',()=>{treeMode.to=new Date().getFullYear()}]]
- const never=[['build','land'].includes(groupOf(treeMode.draft.species))?'Ніколи не було':'Ніколи не росло',()=>{treeMode.gaps=[[LONG_AGO,null]]}]
+ const never=[['build','land','street'].includes(groupOf(treeMode.draft.species))?'Ніколи не було':'Ніколи не росло',()=>{treeMode.gaps=[[LONG_AGO,null]]}]
  ui('treeAway').replaceChildren(...[...choices,never,['Назад',null]].map(([text,act])=>{
   const b=document.createElement('button');b.type='button';b.textContent=text
   b.onclick=()=>{

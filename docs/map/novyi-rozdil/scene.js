@@ -57,7 +57,12 @@ export async function create(api){
   return old.some(q=>overlaps(q.box,box)&&(inside(q.p,x,z)||q.p.some(([a,c])=>inside(p,a,c))||(api.fullCity&&p.some(([a,c])=>inside(q.p,a,c)))))
  }
  // Does a tree, a fence or a pole make way? The world knows its years and its changes.
- const asks=api.missing?(kind,at)=>api.missing(thingKey(kind,at)):null
+ // true: it is not there. {at,height,width,turn}: it was changed.
+ const asks=(g,c)=>api.missing?(kind,at)=>{
+  const is=api.missing(thingKey(kind,at))
+  if(is?.at){const r=(is.width||4)/2+2,b=[is.at[0]-r,is.at[1]-r,is.at[0]+r,is.at[1]+r];c.reach=true;g.box=g.box.map((v,i)=>i<2?min(v,b[i]):max(v,b[i]))}
+  return is
+ }:null
  const solids=new Map()
  let netNow=null
  function discard(cell){
@@ -75,7 +80,7 @@ export async function create(api){
   let list=solids.get(key)
   if(!list){
    list=[]
-   for(const c of cells)if(c.groups&&distance(c.box,i*8+4,j*8+4)<66)for(const g of c.groups)if(distance(g.box,i*8+4,j*8+4)<19)for(const k of ['base','near'])if(g[k]?.hard)list.push(g[k].hard)
+   for(const c of cells)if(c.groups&&(c.reach||distance(c.box,i*8+4,j*8+4)<66))for(const g of c.groups)if(distance(g.box,i*8+4,j*8+4)<19)for(const k of ['base','near'])if(g[k]?.hard)list.push(g[k].hard)
    if(solids.size>400)solids.clear()
    solids.set(key,list)
   }
@@ -198,10 +203,11 @@ export async function create(api){
   redraw(part,at){
    const of=r=>r[0]==='b'?partOf(r)[0]===part:r[5]===part||!!at&&r[0]==='avenue'&&hypot(r[4][0][0]-at[0],r[4][0][1]-at[1])<.2
    for(const c of cells)for(const g of c.groups||[])if(!part||g.rows.some(of)){
-    for(const k of ['base','near'])if(g[k]){if(g[k].b)api.free(g[k].b);g[k]=null}
+    // The old block stays in sight until the new one is ready.
+    for(const k of ['base','near'])if(g[k])g[k].old=true
     if(job?.g===g)job=null
    }
-   solids.clear();api.refresh()
+   api.refresh()
   },
   // The highest roof over a place, or null.
   roof(x,z){
@@ -232,8 +238,8 @@ export async function create(api){
       const limit=k==='base'?far:near
       if(d>limit+95&&g[k]){if(g[k].b)api.free(g[k].b);g[k]=null;solids.clear()}
       if(d>limit)continue
-      if(!g[k])todo.push({g,k,c,d:d+(k==='near'?90:0)})
-      else if(g[k].b)visible.push(g[k])
+      if(!g[k]||g[k].old)todo.push({g,k,c,d:d+(k==='near'?90:0)})
+      if(g[k]?.b)visible.push(g[k])
      }
     }
    }
@@ -243,15 +249,16 @@ export async function create(api){
     // What was begun is finished first, if it is still wanted.
     if(job&&todo.some(t=>t.g===job.g&&t.k===job.k))todo.unshift(job)
     for(const {g,k,c} of todo){
-     if(g[k])continue
-     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,asks,api.ground,k==='near',roadAt,c.walk)}
+     if(g[k]&&!g[k].old)continue
+     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,asks(g,c),api.ground,k==='near',roadAt,c.walk)}
      let r
      while(!(r=job.steps.next()).done&&!(smooth&&performance.now()-start>smooth));
      if(!r.done){api.refresh();break}
      const {a,hard}=r.value
      job=null
+     if(g[k]?.b){visible=visible.filter(t=>t!==g[k]);api.free(g[k].b)}
      g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='section:s15:b0'),b:a.length?api.buf(a):null,n:a.length/7,hard}
-     if(hard)solids.clear()
+     solids.clear()
      if(g[k].b)visible.push(g[k])
      api.refresh()
      if(performance.now()-start>(smooth||4))break

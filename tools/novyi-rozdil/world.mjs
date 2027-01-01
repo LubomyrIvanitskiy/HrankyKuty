@@ -27,7 +27,7 @@ if(!check){
  }
 }
 // The drawing itself tells which things there are: see own() in props.js.
-const kinds={tree:['trees.rozdil','nt',['n','x','z','species','height','width','part']],fence:['fences.rozdil','nf',['n','x','z','species','height','line','part']],thing:['things.rozdil','no',['n','x','z','species','height','part']]}
+const kinds={tree:['trees.rozdil','nt',['n','x','z','species','height','width','part']],fence:['fences.rozdil','nf',['n','x','z','species','height','width','line','part']],thing:['things.rozdil','no',['n','x','z','species','height','part']]}
 const r1=v=>Math.round(v*10)/10,lists={}
 let things=0
 for(const [type,[id,key,columns]] of Object.entries(kinds)){
