@@ -2266,7 +2266,7 @@ const site=document.getElementById('site'),alt=document.getElementById('alt'),lo
 let townLakes=[]
 async function readTownLakes(){
  try{
-  const res=await window.fetch('novyi-rozdil/lakes.json?v=1')
+  const res=await window.fetch('novyi-rozdil/lakes.json?v=2')
   if(!res.ok)throw Error(res.status)
   townLakes=(await res.json()).map(([shape,idx,level],i)=>({id:'rozdil.lake'+i,type:'water',shape,idx,level,box:VillageSoil.plot.bounds(shape)}))
  }catch(e){console.warn('Озера Нового Роздолу',e)}
@@ -4921,10 +4921,10 @@ function thingMissing(name){
   townThings=new Map()
   for(const [type,set] of Object.entries(thingSets))for(const o of baseWorld.all(type,set))townThings.set(townKey(type,[o.x,o.z]),o.id)
  }
- const id=townThings.get(name)
+ const id=name.startsWith('nw')?name:townThings.get(name)
  if(!id)return false
  // A changed fence, pole or kiosk is drawn by the town from the same model. A changed tree is one of our own trees.
- if(id[1]!=='t'){const o=townThing(id);if(o)return o}
+ if(id[1]!=='t'&&id[1]!=='w'){const o=townThing(id);if(o)return o}
  return townGone.has(id)||treeEdits.has(id)
 }
 // How a fence, a pole, a sign, a kiosk or a bin shelter stands now, if somebody changed it or has it in hand.
@@ -4998,14 +4998,14 @@ function townStreet(year){
 function syncTownThings(){
  syncTownWays()
  const gone=new Set()
- if(townStands())for(const set of Object.values(thingSets)){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
- const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfo]\d+$/.test(id)).map(id=>[id,id[1]==='t'?'':JSON.stringify(townThing(id))])),changed=new Set()
+ if(townStands())for(const set of [...Object.values(thingSets),'woods.rozdil']){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
+ const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfow]\d+$/.test(id)).map(id=>[id,id[1]==='t'||id[1]==='w'?'':JSON.stringify(townThing(id))])),changed=new Set()
  for(const id of new Set([...gone,...townGone]))if(gone.has(id)!==townGone.has(id))changed.add(id)
  for(const id of new Set([...edits.keys(),...townEdits.keys()]))if(edits.get(id)!==townEdits.get(id))changed.add(id)
  townRevision=treeRevision
  townGone=gone;townEdits=edits
  if(changed.size>40)rozdil?.redraw()
- else for(const id of changed){const o=baseWorld.get(id);rozdil?.redraw(o.part||'-',[o.x,o.z])}
+ else for(const id of changed){const o=baseWorld.get(id);if(id[1]==='w')rozdil?.redraw(id);else rozdil?.redraw(o.part||'-',[o.x,o.z])}
 }
 const redrawTown=id=>{const part=baseWorld.get('nr'+(id-TOWN))?.part;if(part)rozdil?.redraw(part)}
 // The plan of a town house in the shown year: its version for that year, or else what was changed for today.
@@ -6620,6 +6620,7 @@ function* villageSteps(only=-1,source=false){
    for(const j of idx)wet(poly[j],h)
    if(poly.some(([x,z])=>x< -550&&x> -900&&z>1430)){barStart=lakeStart;barEnd=v.length}
    for(let j=0;j<poly.length;j++){
+    if(VillageWater.bridge(poly,j))continue
     const a=poly[j],b=poly[(j+1)%poly.length],n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/4)
     for(let k=0;k<n;k++){
      const p=mix(a,b,k/n),q=mix(a,b,(k+1)/n)
@@ -8978,7 +8979,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv12').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),
+  import('./novyi-rozdil/scene.js?v=sv13').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -18447,6 +18448,7 @@ function standingTrees(){
   const known=TreeForms.kinds[t.species]||YardForms.kinds[t.species]
   list.push({id:t.id,type:'tree',at:[t.x,t.z],height:t.height,width:t.width,...known&&{species:t.species}})
  }
+ if(townStands()&&rozdil)for(const t of rozdil.woods(cx,cz,reach))if(!treeEdits.has(t.id)&&!townGone.has(t.id))list.push({id:t.id,type:'tree',at:t.at,height:t.height,width:7,species:'spruce'})
  if(year)for(const t of World.at(year,'tree','trees.past'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
   const {h,r}=pastTree(t)
   list.push({id:t.id,type:'tree',at:[t.x,t.z],height:h,width:2*r})

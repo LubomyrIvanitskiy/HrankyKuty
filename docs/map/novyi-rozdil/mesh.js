@@ -1,6 +1,6 @@
-import {deciduous,walking,local} from './promenade.js?v=sv12'
-import {footpath,along as onStreet} from './street-detail.js?v=sv12'
-import {drawSite} from './landmarks.js?v=sv12'
+import {deciduous,walking,local} from './promenade.js?v=sv13'
+import {footpath,along as onStreet} from './street-detail.js?v=sv13'
+import {drawSite} from './landmarks.js?v=sv13'
 import {area} from './data.js'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -26,10 +26,11 @@ function fill(poly,emit){
  }
 }
 import {widths,roadIndex} from './clearance.js'
-import {between} from './between.js?v=sv12'
-import {street,yard} from './street-detail.js?v=sv12'
+import {between} from './between.js?v=sv13'
+import {street,yard} from './street-detail.js?v=sv13'
 import {archive} from './period.js'
-import {drawSection,near,driven} from './sections.js?v=sv12'
+import {grow,covers,wooded} from './woods.js'
+import {drawSection,near,driven} from './sections.js?v=sv13'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
 export function mesh(...a){
@@ -62,7 +63,7 @@ export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=
   if(kind==='r'&&!archive&&!walking(cls)&&cls!=='rail')street(p,(widths[cls]||4)/2,ground,quad,tri,detail,roadAt,walk)
   if(typeof id==='string'&&id.startsWith('section:')){drawSection(id,p,ground,quad,tri,fill,detail,undefined,thing);continue}
   if(typeof id==='string'&&id.startsWith('between:')){between(id,p,ground,quad,tri,fill,detail);continue}
-  if(typeof id==='string'&&id){if(!detail)drawSite(id,p,ground,quad,tri,fill,roadAt);continue}
+  if(kind!=='grove'&&typeof id==='string'&&id){if(!detail)drawSite(id,p,ground,quad,tri,fill,roadAt);continue}
   if(kind==='b'){
    const S=abs(area(p)),ys=p.map(([x,z])=>ground(x,z))
    const y=max(...ys)+base,low=base?y:min(...ys)-1.4
@@ -132,12 +133,14 @@ export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=
     tri(floor(a,.085),floor(b,.085),floor(c,.085),colors[kind])
    }
    fill(p,surface)
-  }else if(!detail&&['forest','wood','park','garden'].includes(kind)){
-   const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),right=max(...xs),end=max(...zs)
-   for(let a=min(...xs)+5;a<right;a+=14,yield)for(let b=min(...zs)+5;b<end;b+=14){
-    const x=a+4*Math.sin(b*4+a),z=b+4*Math.cos(a-b)
-    if(!inside(p,x,z)||roadAt(x,z,3.6)||(!archive&&(local(x,z,21)||near(x,z,45))))continue
-    const y=ground(x,z),h=8+2*Math.sin(x)
+  }else if(!detail&&(kind==='grove'||wooded(kind))){
+   // A tree of woods.bin has a number and asks the world. Others are set here, where that file does not reach.
+   if(kind==='grove'&&thing?.('tree',p[0],null,id))continue
+   for(const spot of kind==='grove'?[[...p[0],height]]:grow(p,inside)){
+    if(!spot){yield;continue}
+    const [x,z,h]=spot
+    if(kind!=='grove'&&(height===1&&covers(x,z)||roadAt(x,z,3.6)||(!archive&&(local(x,z,21)||near(x,z,45)))))continue
+    const y=ground(x,z)
     // Parks beside the filmed streets are leafless, as in the footage.
     if(!archive&&['park','garden'].includes(kind)&&near(x,z,170)){deciduous([x,z],h+2,2.6,ground,tri,false);continue}
     // The thuja and spruce belts there are dark and dull in winter.

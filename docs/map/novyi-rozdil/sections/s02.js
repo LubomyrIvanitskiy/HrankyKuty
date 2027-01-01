@@ -4,8 +4,8 @@
 // lane with the white-green hut (102-118).
 // Estimated: tree positions along the rows, the spruce grove south of the road, pole spacing,
 // stand and hut sizes, every rear elevation, widths of verges, paths and parking strips. The camera line is good to about 5 m.
-import {box,tube,spruce,thuja as conifer,willow,shrub as bush,verge,pole,wires,sign,bins,shade} from '../props.js?v=sv12'
-import {block} from '../block.js?v=sv12'
+import {box,tube,spruce,thuja as conifer,willow,shrub as bush,verge,pole,wires,sign,bins,shade} from '../props.js?v=sv13'
+import {block} from '../block.js?v=sv13'
 const {hypot,cos,sin,PI,max,min,floor,ceil,abs}=Math
 // Mapped road axis, east to west.
 const axis=[[-1189.4,-198.2],[-1199.3,-205.4],[-1261.7,-240.6],[-1285.6,-251.9],[-1318.2,-261.9],[-1333.3,-265.4],[-1350.4,-268.1],[-1386.5,-268.9],[-1421.5,-267.4],[-1443.8,-263.1],[-1460.9,-258.1],[-1648.9,-175.1],[-1784.8,-117]]

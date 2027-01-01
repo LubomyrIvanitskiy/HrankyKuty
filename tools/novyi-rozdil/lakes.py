@@ -1,7 +1,7 @@
 # The lakes of Novyi Rozdil as real water, in the form of the village lakes: [[outline, triangles, level], ...].
 #   python tools/novyi-rozdil/lakes.py ground.npy village.json     (numpy, scipy, shapely, mapbox_earcut)
 # ground.npy: the corrected heights that ground.py leaves in /tmp. village.json: the unpacked cultivation.json,
-# whose lakes are left out. Outlines come from the plan of the town, where map tiles cut them into pieces.
+# whose lakes are left out. Then run islands.mjs: this script fills the islands with water. Outlines come from the plan of the town, where map tiles cut them into pieces.
 import json
 import sys
 from pathlib import Path
