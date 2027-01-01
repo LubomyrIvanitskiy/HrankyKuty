@@ -1,9 +1,9 @@
 // Filmed trees, fences, poles and signs are objects: each has a row, and a missing one is neither drawn nor solid.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv11'
-import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv11'
-import {fence,pole,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv11'
+import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv12'
+import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv12'
+import {fence,pole,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv12'
 import '../../docs/map/world.js'
 const doc=JSON.parse(readFileSync(new URL('../../docs/map/history/world.json',import.meta.url))),world=TimeWorld.open(doc)
 const names=new Map(),sets={tree:'trees.rozdil',fence:'fences.rozdil',thing:'things.rozdil'}

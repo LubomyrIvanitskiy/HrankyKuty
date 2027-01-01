@@ -5,7 +5,7 @@ const kept=new Map();globalThis.localStorage={getItem:k=>kept.get(k)??null,setIt
 const {fit,recordsOf,keepPreview,preview,receipt}=await import('../docs/map/suggestions.js')
 const {pack}=await import('../docs/map/worlds.js')
 const life=[{from:2009,to:null,v:true,src:'local'}],fence={id:'nf1',type:'fence',parent:'woods',species:'mesh',at:[1,2],height:1.7,width:20,turn:0,life}
-assert.ok(fit(fence)&&fit({...fence,type:'tree'})&&fit({...fence,life:[{from:-9000,to:null,v:false}]}))
+assert.ok(fit(fence)&&fit({...fence,type:'tree'})&&fit({...fence,type:'road'})&&fit({...fence,life:[{from:-9000,to:null,v:false}]}))
 for(const bad of [{...fence,type:'land'},{...fence,type:'water'},{...fence,species:'ladder'},{...fence,level:3},{...fence,at:undefined},null])assert.ok(!fit(bad))
 const image=await pack('Паркан',[fence,{...fence,id:'x',type:'land'}])
 assert.deepEqual(await recordsOf({payload:{image:{toUint8Array:()=>image}}}),[fence])

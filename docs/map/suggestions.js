@@ -1,9 +1,9 @@
-// What somebody asks to change in the common world: trees, plants, fences and things. Houses go by models.js.
+// What somebody asks to change in the common world: trees, plants, fences, things and roads. Houses go by models.js.
 // A request is a family request for the house "things" (firestore.rules already allow it): the words in text,
 // the records, packed like a world, in image. What the editor approved is read by every map.
 import {clean,connect,pack,unpack} from './worlds.js?v=8'
 export const PLACE='things',PREVIEW='ask'
-const kinds=new Set(['tree','plant','fence','thing'])
+const kinds=new Set(['tree','plant','fence','thing','road','trail'])
 // Land, water and what stands on changed ground depend on each other and cannot go one by one.
 export const fit=o=>kinds.has(o?.type)&&o.species!=='ladder'&&o.level===undefined&&Array.isArray(o.at)&&!!o.life
 const local=(key,value)=>{try{return value===undefined?localStorage.getItem(key):localStorage.setItem(key,value)}catch{return null}}
