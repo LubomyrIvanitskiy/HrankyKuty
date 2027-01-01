@@ -181,6 +181,10 @@ export async function create(api){
     for(const row of g.rows)if(row[0]==='b'&&!(row[3]>2)&&inside(row[4],x,z))return {part:partOf(row)[0],outline:row[4],height:row[2],row}
    return null
   },
+  // The outlines around a place, for a small plan.
+  outlines(x,z,r){
+   return cells.filter(c=>c.groups&&distance(c.box,x,z)<r).flatMap(c=>c.groups.filter(g=>distance(g.box,x,z)<r).flatMap(g=>g.rows.filter(q=>q[0]==='b').map(q=>q[4])))
+  },
   // Its own points as they were surveyed or filmed: [far, near].
   model({row}){
    const run=detail=>{const s=meshSteps([row],api.ground,detail,roadAt);let r;while(!(r=s.next()).done);return r.value}
