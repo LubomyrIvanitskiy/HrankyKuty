@@ -75,7 +75,7 @@ export async function create(api){
  // true: it is not there. {at,height,width,turn}: it was changed.
  const asks=(g,c)=>api.missing?(kind,at,about,id)=>{
   const is=api.missing(id||thingKey(kind,at))
-  if(is?.at){const r=(is.width||4)/2+2,b=[is.at[0]-r,is.at[1]-r,is.at[0]+r,is.at[1]+r];c.reach=true;g.box=g.box.map((v,i)=>i<2?min(v,b[i]):max(v,b[i]))}
+  if(is?.at){const r=(is.width||4)/2+2,b=[is.at[0]-r,is.at[1]-r,is.at[0]+r,is.at[1]+r];g.box=g.box.map((v,i)=>i<2?min(v,b[i]):max(v,b[i]))}
   return is
  }:null
  const solids=new Map()
@@ -97,7 +97,11 @@ export async function create(api){
   let list=solids.get(key)
   if(!list){
    list=[]
-   for(const c of cells)if(c.groups&&(c.reach||distance(c.box,i*8+4,j*8+4)<66))for(const g of c.groups)if(distance(g.box,i*8+4,j*8+4)<19)for(const k of ['base','near'])if(g[k]?.hard)list.push(g[k].hard)
+   // A street of a section is one thing and may be 500 m long: where it is drawn counts, not where it is written down.
+   for(const c of cells)for(const g of c.groups||[])for(const k of ['base','near']){
+    const q=g[k]?.hard&&g[k].room
+    if(q&&distance([q[0],q[2],q[3],q[5]],i*8+4,j*8+4)<9)list.push(g[k].hard)
+   }
    if(solids.size>400)solids.clear()
    solids.set(key,list)
   }
