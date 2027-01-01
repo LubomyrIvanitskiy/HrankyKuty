@@ -33,6 +33,7 @@ globalThis.YardForms=(()=>{
   return max(0,o.height-(w-L/2)*1.6)
  }
  function lift(o,x,z){
+  if(o.species==='footbridge')return globalThis.VillageCrosses?.deckLift(x,z)??0
   const [u,w]=frame(o).local(x,z),d=abs(u)-half
   return d>=side?0:profile(o,w)*(d<=0?1:1-d/side)
  }
