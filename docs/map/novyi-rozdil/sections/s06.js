@@ -3,9 +3,9 @@
 // and follows the avenue axis to the cross street at 388 s.
 // Estimated: storey heights, roof pitch, verge widths, tree positions within
 // about 3 m, rear elevations (plain continuation of the visible pattern).
-import {spruce,thuja,fence,pole,wires,kiosk,hedge,sign,box,tube,shade} from '../props.js?v=sv1'
-import {block} from '../block.js?v=sv1'
-import {onBank} from '../gym.js?v=sv1'
+import {spruce,thuja,fence,pole,wires,kiosk,hedge,sign,box,tube,shade} from '../props.js?v=sv2'
+import {block} from '../block.js?v=sv2'
+import {onBank} from '../gym.js?v=sv2'
 const {max,min,hypot,ceil,cos,sin,PI,abs,sqrt,round}=Math
 // Avenue frame: s metres from the gymnasium end, d metres to the north-east.
 const P=(s,d)=>[-2539.28+.7766*s+.6301*d,343.82-.6301*s+.7766*d]
