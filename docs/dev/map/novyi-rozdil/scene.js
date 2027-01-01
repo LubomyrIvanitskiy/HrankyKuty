@@ -88,7 +88,7 @@ export async function create(api){
  return {
   roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),
   // Surveyed stretches list their own trees, so the estimated ones make way.
-  planted:(x,z)=>!archive&&near(x,z,45),
+  planted:(x,z,r=45)=>!archive&&near(x,z,r),
   blocked(x,z){
    return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!distance(w.box,x,z)&&inside(w.p,x,z))))
   },

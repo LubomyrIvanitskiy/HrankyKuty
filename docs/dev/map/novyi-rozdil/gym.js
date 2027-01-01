@@ -2,9 +2,13 @@
 // Roman Zotenko's photos 2 & 419 on rozdil.lviv.ua and catalogue entry 35.
 // The mapped shell controls the plan. Heights, unseen elevations, roof and
 // terrace depths are estimates. Plaques/reliefs have no invented wording.
+// Colours, stairs, bank and railing follow the survey drive, seconds 372-392.
+// The terrain grid is level here, while the footage shows the school about 2.7 m
+// above the street, so the building stands on a grass bank of its own.
 const {min,max,round,hypot,abs,cos,sin,PI}=Math
-const plaster=0xdacaa7,ochre=0xc5ad82,cream=0xefe1bd,white=0xf6f3e9,
-      limestone=0xd9d7cb,ash=0x9c9b93,lead=0x6b6865,slate=0x777371
+const plaster=0xd7ca90,cream=0xe9e7e0,white=0xefeee8,
+      limestone=0xdcdbd4,ash=0x9c9b93,lead=0x5d5a58,slate=0x53504e
+const rise=2
 const bands=[1.16,5.16,9.16,13.29],eaves=18.44
 
 function wall(a,b,y,quad,tri){
@@ -42,38 +46,32 @@ function wall(a,b,y,quad,tri){
 
 function windowBay(w,s,h,width,height,j,f,d,front){
  const {face,ledge}=w,l=s-width*.5,r=s+width*.5,t=h+height
- const panes=[0x54626a,0x737f85,0x586164,0x404d56,0x818e95,0x475661]
+ // The street side mirrors a white sky; a few lower rooms stay dark (388 s).
+ const dark=front&&f<3&&(j*7+f*4)%5===0
+ const panes=front?dark?[0x4b5257]:[0xa4acb5,0xb0b6bd,0x9aa4ad,0xa9b2b8]:[0x54626a,0x737f85,0x586164,0x404d56,0x818e95,0x475661]
  const glass=panes[(j*5+f*3)%panes.length]
  // Tinted reveals, transoms, three framed lights and a projecting stone sill.
- face(l-.08,r+.08,h-.08,t+.09,d,0x806646)
+ face(l-.08,r+.08,h-.08,t+.09,d,front?0xc9c5b4:0x8b8468)
  face(l-.04,r+.04,h-.04,t+.015,d+.026,white)
  face(l+.04,r-.04,h+.048,t-.06,d+.047,glass)
+ const bar=t-(front?f===3?1.62:.95:f===3?.97:.68)
  for(const side of [-1,1]){
   const x=s+side*width/6
-  face(x-.024,x+.024,h+.04,t-.05,d+.068,white)
+  face(x-.03,x+.03,h+.04,front?bar:t-.05,d+.068,white)
  }
- const bar=t-(f===3?.97:.68)
- face(l+.025,r-.025,bar-.033,bar+.033,d+.073,white)
+ face(l+.025,r-.025,bar-.04,bar+.04,d+.073,white)
  if(front){
   ledge(l-.115,r+.115,h-.137,h-.048,d-.01,d+.167,limestone)
-  face(l+.045,r-.045,t-.17,t-.062,d+.055,0x333b3c)
-  if((j+2*f)%5===0)face(l+.07,l+.19,h+.08,bar-.04,d+.061,0xbeb8a8)
-  if(f===3){
-   // Taller upper windows have slender extra vertical ribs.
-   for(const off of [-1,0,1]){
-    const x=s+off*width/3
-    face(x-.016,x+.016,h+.04,bar-.04,d+.071,ash)
-   }
-  }
+  face(l+.045,r-.045,t-.16,t-.062,d+.055,0x6b7176)
  }else face(l-.07,r+.07,h-.115,h-.04,d+.083,limestone)
 }
 
 function elevation(w,low,front,blind){
  const {L,face,ledge,turned}=w,r=L/2
  face(-r,r,low,eaves,0,plaster)
- face(-r,r,low,1.18,.031,0xbab5a9)
+ face(-r,r,low,1.18,.031,0xb4b6bb)
  ledge(-r,r,1.1,1.32,0,.17,limestone)
- for(const [h,k,d,color] of [[11.98,12.11,.11,cream],[12.86,13.01,.19,ochre],
+ for(const [h,k,d,color] of [[11.98,12.11,.11,cream],[12.86,13.01,.19,white],
     [13.01,13.16,.29,cream],[13.16,13.24,.36,limestone],[16.64,16.8,.15,cream],
     [17.95,18.1,.23,cream],[18.1,18.25,.4,limestone],[18.25,eaves,.51,lead]]){
   ledge(-r-.02,r+.02,h,k,0,d,color)
@@ -102,6 +100,8 @@ function elevation(w,low,front,blind){
  const width=min(1.69,step*.62)
  for(let j=0;j<n;j++){
   const s=(j-(n-1)/2)*step
+  // White panels join the windows of the three lower floors between yellow piers.
+  if(front&&abs(j-7)>1)face(s-width/2-.1,s+width/2+.1,1.33,11.97,.018,white)
   for(let f=0;f<4;f++){
    if(front&&f<2&&abs(j-7)<=1)continue
    const h=bands[f]+[.25,.36,.36,.11][f]
@@ -115,14 +115,13 @@ function elevation(w,low,front,blind){
    const c=s+step*.5
    if(front&&abs(c)<5.25)continue
    if(front||j%3===2){
-    ledge(c-.25,c+.25,1.33,11.96,0,.125,0xdeb27b)
-    ledge(c-.28,c+.28,11.96,12.19,0,.2,cream)
+    ledge(c-.3,c+.3,1.33,11.96,0,.125,plaster)
    }
   }
  }
  if(L>8){
   for(const s of front?[-r+.36,-5.62,5.62,r-.36]:[-r+.28]){
-   turned(s,.29,[[-.13,.076],[17.75,.076],[17.94,.14]],0x765844,6)
+   turned(s,.29,[[-.13,.076],[17.75,.076],[17.94,.14]],front?0xcbbb74:0x765844,6)
    for(let f=0;f<4;f++)face(s-.125,s+.125,bands[f]+.29,bands[f]+.38,.38,lead)
   }
  }
@@ -143,7 +142,8 @@ function portico(w,low){
  const h=bands[0],ivory=0xece7db
  ledge(-5.25,5.25,h,9.15,0,.42,white)
  for(const s of [-4.51,4.51]){
-  ledge(s-.76,s+.76,h,9.03,.41,1.33,white)
+  ledge(s-.76,s+.76,h,9.03,.41,1.33,plaster)
+  ledge(s-.79,s+.79,h,h+1.15,.41,1.36,0x9b8f86)
   ledge(s-.84,s+.84,8.72,9.03,.42,1.41,ivory)
  }
  // Two freestanding fluted columns between the two rectangular antae.
@@ -154,29 +154,25 @@ function portico(w,low){
   solid(s-.6,s+.6,8.89,9,.43,1.61,white)
  }
  for(const [j,s] of [-2.71,0,2.71].entries()){
-  const wood=j===1?0x785036:0x916444
-  ledge(s-.96,s+.96,h,4.98,.42,.49,0x4b3529)
+  const wood=0x5f463b
+  ledge(s-.96,s+.96,h,4.72,.42,.49,0x4b3529)
   for(const side of [-1,1]){
    const m=s+side*.433
    face(m-.419,m+.419,h+.025,4.05,.55,wood)
    for(const t of [1.48,2.51]){
     const k=t===1.48?2.28:3.79
-    face(m-.32,m+.32,t,k,.57,0x65442c)
-    face(m-.27,m+.27,t+.065,k-.065,.59,0xa1744b)
+    face(m-.32,m+.32,t,k,.57,0x553d33)
+    face(m-.27,m+.27,t+.065,k-.065,.59,0x6b5044)
    }
    ledge(m-side*.3-.029,m-side*.3+.029,2.03,2.48,.56,.654,0x332b25)
   }
-  for(let i=-1.5;i<=1.5;i++)face(s+i*.434-.18,s+i*.434+.18,4.15,4.89,.56,0x4b4a40)
-  windowBay(w,s,5.61,1.67,2.38,j,1,.51,true)
-  // Low relief above each transom, represented as a projecting cartouche.
-  ledge(s-.14,s+.14,5.18,5.37,.49,.61,limestone)
-  for(let i=0;i<10;i++){
-   const a=i*PI/10,b=(i+1)*PI/10
-   const p=(q,r)=>pt(s+cos(q)*.66*r,5.51-sin(q)*.43*r,.62)
-   const q=p(a,1),t=p(b,1)
-   if(i===0)face(s-.44,s+.44,5.09,5.15,.6,ivory)
-   w.rim(q,t,p(b,.79),p(a,.79),i%2?limestone:ivory)
-  }
+  for(let i=-1.5;i<=1.5;i++)face(s+i*.434-.18,s+i*.434+.18,4.12,4.64,.56,0x8a8f8a)
+  windowBay(w,s,6.22,1.67,2.2,j+1,1,.51,true)
+  // Relief shield with an open book over each door, 388 s.
+  const shield=(r,d,c)=>{const q=[[-.62,5.86],[-.3,5.95],[0,5.86],[.3,5.95],[.62,5.86],[.52,5.3],[.3,5.05],[0,4.97],[-.3,5.05],[-.52,5.3]].map(([u,v])=>pt(s+u*r,5.45+(v-5.45)*r,d)),m=pt(s,5.45,d)
+   q.forEach((a,i)=>w.rim(m,a,q[(i+1)%10],m,c,1,.98))}
+  shield(1,.56,0x8d857b);shield(.82,.58,0xd6d3ca)
+  for(const k of [-1,1])face(s+k*.2-.17,s+k*.2+.17,5.3,5.65,.6,0x9b9388)
  }
  for(const [a,b,y,t,e,c] of [[-5.31,5.31,9,9.24,1.65,limestone],[-5.38,5.38,9.24,9.89,1.62,white],
     [-5.49,5.49,9.89,10.05,1.84,ivory],[-5.59,5.59,10.05,10.15,2,lead]])ledge(a,b,y,t,.1,e,c)
@@ -185,8 +181,8 @@ function portico(w,low){
   ledge(s-.26,s+.26,y,y+k,1.33,1.4,c)
   for(let i=1;i<=3;i++)face(s-.164,s+.164,y+.07*i,y+.07*i+.017,1.423,0xada68f)
  }
- solid(-5.38,5.38,low,h,0,2.15,0xbd8270)
- for(let i=0;i<5;i++)solid(-3.82,3.82,low,h-(i+1)*.159,2.15+.31*i,2.46+.31*i,i%2?0x716963:0x847c76)
+ solid(-5.38,5.38,low,h,0,2.15,0xb98b80)
+ for(let i=0;i<5;i++)solid(-3.82,3.82,low,h-(i+1)*.159,2.15+.31*i,2.46+.31*i,i%2?0x45454a:0x53524f)
  // Access ramp on the viewer's left.
  w.rim(pt(3.85,h,2.16),pt(10.7,.32,2.16),pt(10.7,.32,3.5),pt(3.85,h,3.5),ash)
  w.rim(pt(3.85,h,3.5),pt(10.7,.32,3.5),pt(10.7,low,3.5),pt(3.85,low,3.5),0x817a70)
@@ -208,49 +204,115 @@ function court(w,y,ground){
    rim(pt(a,f,t),pt(a,f,t+.018),pt(b,f,t+.018),pt(b,f,t),0x716960,1)
   }
  }
- const first=.365,last=floor(0,18)+.21
- const mid=(first+last)/2,drop=first-last
- paving(-6.2,6.2,3.7,9,first,first,0xa79e93)
- paving(-5.7,5.7,18.3,21.7,last,floor(0,21.7)+.19,0xb8b1a7)
- for(let i=0;i<2;i++){
-  const start=9+i*4.65,level=i?mid:first,width=i?4.65:4.32
-  const end=i?last:mid
-  // When the DEM has already flattened the terrace, use shallow risers.
-  const count=drop>.12?min(10,max(3,round(drop/.3))):1
+ const first=.365,last=floor(0,20)+.17,drop=first-last,mid=first-drop*.4
+ const tile=0x8f8b86
+ paving(-5.9,5.9,3.7,11,first,first,tile)
+ paving(-7.4,7.4,19.2,29,last,floor(0,29)+.19,0x8a8681)
+ // Upper flight to the landing, lower one to the pavement: dark risers, white nosings.
+ for(const [start,end,level,to,half,count] of [[11,13.4,first,mid,4.5,8],[15.6,19.2,mid,last,5.6,12]]){
   for(let j=0;j<count;j++){
-   const a=start+3.06*j/count,b=start+3.06*(j+1)/count
-   const h=level+(end-level)*(j+1)/count
-   solid(-width,width,min(h,floor(0,b))-.43,h,a,b,j%2?0x8d8782:0xa59e95)
+   const a=start+(end-start)*j/count,b=start+(end-start)*(j+1)/count
+   const h=level+(to-level)*(j+1)/count,e=level+(to-level)*j/count
+   rim(pt(-half,e,a),pt(half,e,a),pt(half,h,a),pt(-half,h,a),0x3a3b3c,1,.9)
+   rim(pt(-half,h-.035,a-.01),pt(half,h-.035,a-.01),pt(half,h,a-.01),pt(-half,h,a-.01),0x77756f,1,1)
+   rim(pt(-half,h,a),pt(half,h,a),pt(half,h,b),pt(-half,h,b),0x6e6c69,1,1)
   }
-  paving(-width,width,start+3.06,start+4.65,end,end,0xaaa59a)
+  solid(-half-.25,half+.25,level-.16,level+.02,start-.34,start+.03,white)
   for(const side of [-1,1]){
-   const s=side*(width+.39),d=start+2.8
-   const c=s-side*.29
-   rim(pt(c,level+.2,start),pt(c,end+.24,d),pt(c,floor(c,d)-.5,d),pt(c,floor(c,start)-.5,start),limestone,1)
-   rim(pt(c,level+.2,start),pt(c,end+.24,d),pt(c+side*.44,end+.24,d),pt(c+side*.44,level+.2,start),white,1)
-   solid(s-.39,s+.39,min(end,floor(s,d))-.45,end+.78,d-.39,d+.39,white)
-   solid(s-.48,s+.48,end+.78,end+.9,d-.48,d+.48,limestone)
-   if(i===1){
-    // Stone urns.
-    turned(s,d,[[end+.9,.24],[end+1,.22],[end+1.13,.11],[end+1.26,.16],[end+1.39,.32],[end+1.66,.35],[end+1.7,.4],[end+1.77,.4],[end+1.77,.03]],white,10)
-   }else{
-    // Tapered ornamental posts flanking the upper flight.
-    turned(s,d,[[end+.9,.35],[end+1.01,.36],[end+1.1,.24],[end+1.79,.26],[end+1.98,.19],[end+2.13,.12],[end+2.25,.15],[end+2.38,.035]],limestone,9)
-   }
+   const s=side*(half+.1),c=s+side*.38,foot=d=>floor(c,d)-.5
+   // Solid cheek beside the flight with a white coping.
+   rim(pt(s,level+.12,start),pt(s,to+.2,end),pt(s,foot(end),end),pt(s,foot(start),start),limestone,1,.85)
+   rim(pt(c,level+.12,start),pt(c,to+.2,end),pt(c,foot(end),end),pt(c,foot(start),start),limestone,1,.8)
+   rim(pt(s,level+.12,start),pt(s,to+.2,end),pt(c,to+.2,end),pt(c,level+.12,start),white,1)
   }
  }
- for(const s of [-6.35,6.35]){
-  for(let i=0;i<12;i++){
-   const d=6+i*.96,h=floor(s,d)
-   solid(s-.65,s+.65,h-.22,h+.87+.11*cos(3*i),d,d+.97,i%3?0x525439:0x625738)
+ paving(-5.6,5.6,13.4,15.3,mid,mid,tile)
+ for(const side of [-1,1]){
+  // Urns at the foot, robed statues at the head of the upper flight.
+  const s=side*6.55,d=17.9,y=mid+.25
+  solid(s-.95,s+.95,floor(s,d)-.5,mid-.75,d-.95,d+.95,white);solid(s-1.02,s+1.02,mid-.75,mid-.62,d-1.02,d+1.02,limestone)
+  solid(s-.6,s+.6,mid-.62,y,d-.6,d+.6,white);solid(s-.74,s+.74,y,y+.16,d-.74,d+.74,limestone)
+  turned(s,d,[[y+.16,.3],[y+.28,.28],[y+.38,.1],[y+.5,.12],[y+.62,.3],[y+.9,.37],[y+1.02,.52],[y+1.08,.52],[y+1.08,.05]],white,10)
+  solid(side<0?-7.1:5.7,side<0?-5.7:7.1,mid-.55,mid+.02,15.1,17.4,limestone)
+  const q=side*5.25,g=12.6,t=first+.25
+  solid(q-.5,q+.5,mid-1,t,g-.5,g+.5,white);solid(q-.6,q+.6,t,t+.13,g-.6,g+.6,limestone)
+  turned(q,g,[[t+.13,.36],[t+.3,.37],[t+.32,.33],[t+.9,.25],[t+1.2,.28],[t+1.42,.29],[t+1.55,.17],[t+1.6,.09],[t+1.66,.13],[t+1.8,.14],[t+1.9,.09],[t+1.93,.01]],white,10)
+  // Clipped brown bushes behind the statues, planters by the lower steps.
+  for(const [u,v,b] of [[8.2,13.2,1.1],[6.9,11.3,.9],[9.6,14,.85]]){
+   const k=bank(side*u,v,floor)
+   turned(side*u,v,[[k-.1,b*.8],[k+b*.35,b],[k+b*.8,b*.85],[k+b*1.1,b*.35],[k+b*1.15,.02]],0x574b3f,8,.12)
   }
  }
- for(const s of [-4,0,4]){
-  const h=last+(floor(0,21.7)+.19-last)*.28
-  solid(s-.63,s+.63,h-.12,h+.46,18.96,19.6,0x897c73)
-  solid(s-.55,s+.55,h+.46,h+.49,19.01,19.54,0x504335)
-  turned(s,19.28,[[h+.46,.17],[h+.76,.26],[h+1.21,.025]],0x395032,7)
+ solid(-5.6,-3.7,floor(-4.6,21)-.1,floor(-4.6,21)+.62,20.6,21.4,0x66694c)
+ for(let i=0;i<4;i++)turned(-5.2+i*.38,21,[[floor(-4.6,21)+.6,.24],[floor(-4.6,21)+.95,.3],[floor(-4.6,21)+1.1,.03]],0x5b6f41,7)
+ // Street railing with posts and pickets.
+ const iron=0x35383a
+ for(let s=-9;s<9;s+=1.5){
+  const a=floor(s,29.6),b=floor(s+1.5,29.6)
+  turned(s,29.6,[[a-.1,.035],[a+1.2,.035]],iron,4)
+  for(const h of [.22,1.02])rim(pt(s,a+h,29.6),pt(s+1.5,b+h,29.6),pt(s+1.5,b+h+.045,29.6),pt(s,a+h+.045,29.6),iron,1,.9)
+  for(let i=1;i<9;i++){const u=s+i/6;rim(pt(u-.011,a+.22,29.6),pt(u+.011,a+.22,29.6),pt(u+.011,a+1.05,29.6),pt(u-.011,a+1.05,29.6),iron,1,.9)}
  }
+ turned(9,29.6,[[floor(9,29.6)-.1,.035],[floor(9,29.6)+1.2,.035]],iron,4)
+}
+// Height of the made ground before the street front, relative to the building.
+// s runs along the wall (positive to the viewer's left), d away from it.
+const smooth=(a,b,x)=>{x=max(0,min(1,(x-a)/(b-a)));return x*x*(3-2*x)}
+function bank(s,d,floor){
+ const f=max(smooth(14,21.5,d),smooth(25,31,abs(s)))
+ return -.04+(floor(s,d)+.05+.04)*f
+}
+function terrace(w,y,ground,walls){
+ const {pt,rim,turned,solid}=w
+ const floor=(s,d)=>{const [x,,z]=pt(s,0,d);return ground(x,z)-y}
+ const P=(s,d)=>pt(s,bank(s,d,floor),d)
+ const tone=(s,d)=>{
+  const q=.5+.5*sin(s*1.9+d*2.7)*cos(d*1.3-s*.7)
+  const pick=d>13&&d<22?[0x574e43,0x5d5344,0x524b40,0x605848]:[0x555c43,0x595e47,0x5d584a,0x515943]
+  return pick[min(3,q*4|0)]
+ }
+ for(const side of [-1,1]){
+  const S=[6.05,7.5,9.5,11.5,13.5,15.5,17.5,19.5,21.5,23.5,25.5,27,28.5,30,31.2].map(s=>s*side)
+  for(let i=1;i<S.length;i++)for(let d=0;d<22;d+=2)
+   rim(P(S[i-1],d),P(S[i],d),P(S[i],d+2),P(S[i-1],d+2),tone(S[i],d),1,d>13?.9:1)
+  // Leafless hedge along the crest (390 s), then the mesh fence of the front garden.
+  for(let k=0;k<20;k++){
+   const s=side*(10.2+k),h=bank(s,14.2,floor),t=.5+.5*sin(k*5.1)
+   solid(min(s,s+side),max(s,s+side),h-.2,h+1+.25*t,13.9-.1*t,14.5,k%3?0x544a40:0x5d5145)
+  }
+  for(let s=6.5;s<27;s+=2.5){
+   const a=side*s,b=side*(s+2.5)
+   turned(a,7.5,[[-.1,.03],[1.35,.03]],0x5f7468,4)
+   for(const h of [.15,.75,1.3])rim(pt(a,h,7.5),pt(b,h,7.5),pt(b,h+.025,7.5),pt(a,h+.025,7.5),0x77847c,1)
+  }
+ }
+ for(const side of [-1,1])for(let d=11;d<20;d+=1.5)rim(pt(side*4.9,bank(side*6.1,d,floor)-.05,d),P(side*6.1,d),P(side*6.1,d+1.5),pt(side*4.9,bank(side*6.1,d+1.5,floor)-.05,d+1.5),0x5a5143,1)
+ // Narrow grass berm where the other walls meet the raised ground. Unseen, estimated.
+ walls.forEach((v,i)=>{
+  if(v===w||v.L<1)return
+  const r=v.L/2+.9,low=(s,d)=>{const [x,,z]=v.pt(s,0,d);return ground(x,z)-y+.04}
+  for(let s=-r;s<r-.01;s+=2*r/max(1,round(r)))  {
+   const e=min(r,s+2*r/max(1,round(r)))
+   quadBerm(v,s,e,low)
+  }
+  // Close the corner towards the next wall.
+  const n=walls[(i+1)%walls.length]
+  if(n!==w){const k=v.L/2;v.rim(v.pt(k+.9,-.07,.9),v.pt(k+.9,low(k+.9,3.4),3.4),v.pt(k+2.7,low(k+2.7,2.7),2.7),v.pt(k+3.4,low(k+3.4,.9),.9),0x555c43,1,.96)}
+ })
+}
+function quadBerm(v,a,b,low){
+ v.rim(v.pt(a,-.07,-.1),v.pt(b,-.07,-.1),v.pt(b,-.07,.9),v.pt(a,-.07,.9),0x595e47,1)
+ v.rim(v.pt(a,-.07,.9),v.pt(b,-.07,.9),v.pt(b,low(b,3.4),3.4),v.pt(a,low(a,3.4),3.4),0x555c43,1,.93)
+}
+// Made ground in world metres, for planting on the bank: ends of the street
+// front, then the other outline corners, which set the floor level.
+const plan=[[-2553.59,384.12],[-2583.41,350.02],[-2583.8,350.41],[-2587.78,345.76],[-2607.26,362.03],[-2600.5,369.4],[-2590.16,360.87],[-2565.92,388.77],[-2577.44,398.07],[-2569.89,406.6],[-2550.02,389.93],[-2554.39,384.9]]
+export function onBank(ground){
+ const y=max(...plan.map(q=>ground(...q)))+rise,[[a,b],[c,d]]=plan
+ const L=hypot(c-a,d-b),u=(c-a)/L,v=(d-b)/L,ox=(a+c)/2,oz=(b+d)/2
+ const floor=(s,k)=>ground(ox+u*s-v*k,oz+v*s+u*k)-y
+ // at(s,k): s metres to the viewer's left of the door, k metres from the wall.
+ return {at:(s,k)=>[ox+u*s-v*k,oz+v*s+u*k],height:(s,k)=>y+bank(s,k,floor)}
 }
 
 function roof(w,a,b,depth,peak,quad,tri){
@@ -274,7 +336,7 @@ function roof(w,a,b,depth,peak,quad,tri){
 
 export function gym(p,ground,quad,tri,fill){
  const heights=p.map(([x,z])=>ground(x,z))
- const y=max(...heights),low=min(...heights)-y-1.6
+ const y=max(...heights)+rise,low=min(...heights)-y-1.6
  const walls=p.map((a,i)=>wall(a,p[(i+1)%p.length],y,quad,tri))
  const facing=walls.filter(w=>w.L>17).sort((a,b)=>b.front*b.L-a.front*a.L)
  // School 1's mapped facade was edge 10 at survey time; re-identify
@@ -284,6 +346,7 @@ export function gym(p,ground,quad,tri,fill){
  for(const w of walls)if(w.L>.02)elevation(w,low,w===front,w!==front&&w.front>.83&&w.L<8)
  if(!front)return
  portico(front,low)
+ terrace(front,y,ground,walls)
  court(front,y,ground)
  const r=front.L/2,projected=p.map(([x,z])=>{
   const [a,,b]=front.pt(0,0,0),[u,,v]=front.pt(1,0,0)

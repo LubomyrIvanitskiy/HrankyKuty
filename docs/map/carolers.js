@@ -10,8 +10,10 @@ globalThis.Carolers=(()=>{
   {kind:'boy',back:0,side:0,at:[0,0],star:true},
   {kind:'girl',back:.95,side:-.4,at:[-.85,.12]},
   {kind:'man',back:1.75,side:.45,at:[.95,.3]},
-  {kind:'puffer',back:2.7,side:-.45,at:[-1.55,.75]},
-  {kind:'grandpa',back:3.5,side:.4,at:[1.75,.95]}
+  {kind:'accordionist',back:2.65,side:-.4,at:[-1.75,.35],plays:true},
+  {kind:'woman',back:3.45,side:.4,at:[-.2,1.2]},
+  {kind:'puffer',back:4.25,side:-.45,at:[1.05,1.35]},
+  {kind:'grandpa',back:5.05,side:.4,at:[1.95,.8]}
  ]
  // Folk carols as they were sung in Kavsko, Stryi district, in 2000: both the voices and the words, see carolers/CREDITS.txt.
  // time: how long the recording is. lines: from which second every line is sung.
@@ -26,6 +28,28 @@ globalThis.Carolers=(()=>{
   {file:'horoiu',time:51.2,lines:[[0,'Там за горою, за високою.'],[4.1,'Йордан вода студеная.'],[8.2,'Там ґречний панич камінь лупає.'],[11.9,'Йордан вода студеная.'],[15.6,'Камінь лупає, церкву мурує.'],[19.3,'Йордан вода студеная.'],[23,'Церкву мурує, листенько пише.'],[26.6,'Йордан вода студеная.'],[30.3,'Листенько пише, до милої шле.'],[34.0,'Йордан вода студеная.'],[37.6,'– Дай, мила, гроші на дім Божий.'],[41.0,'Йордан вода студеная.'],[44.5,'– Я гроші маю, на дім даю.'],[47.9,'Йордан вода студеная.']],wish:'З Рождеством! З Новим Роком! З Йорданом!'},
   {file:'yordan',time:75.4,lines:[[0,'Ой по Йордані святі ходили,'],[5.3,'Ой дай, Боже, святі ходили.'],[10.7,'Святі ходили, воду святили,'],[15.5,'Ой дай, Боже, воду святили.'],[20.4,'Воду святили, раду радили,'],[25.1,'Ой дай, Боже, раду радили.'],[29.8,'Раду радили, з Йордану йдучи,'],[34.5,'Ой дай, Боже, з Йордану йдучи.'],[39.2,'Ой кому дати небесні ключі,'],[43.7,'Ой дай, Боже, небесні ключі.'],[48.1,'Ой дати, дати, та знати кому,'],[52.8,'Ой дай, Боже, та знати кому.'],[57.4,'Ой дати, дати нашому отцю,'],[62.0,'Ой дай, Боже, нашому отцю.'],[66.5,'Небесні ключі, корону злоту,'],[71.0,'Ой дай, Боже, корону злоту.']],wish:'Дай, Боже, на многая літ!'}
  ]
+ // What the accordion plays to the singing: [second, root in half tones above 55 Hz, 0 major 1 minor], found by tools/carolers/harmony.py.
+ // Only where the chords come back with every verse, so that they are sure; the other carols are sung without it.
+ const chords={pryishly:[[0.0,-0.06,0],[3.44,-0.03,0],[6.69,-0.01,0],[9.94,0.01,0],[13.19,0.02,0],[16.44,0.02,0],[19.69,-0.0,0],[22.94,-0.0,0],[26.19,-0.01,0],[29.44,0.0,0],[32.69,0.01,0],[35.94,-0.02,0],[39.2,-0.07,0],[42.45,-0.02,0],[45.7,-0.06,0],[48.95,-0.02,0],[52.2,-0.01,0],[55.45,-0.05,0],[58.7,-0.03,0],[61.95,-0.06,0],[65.2,-0.04,0],[68.45,-0.02,0],[71.7,-0.03,0],[74.95,-0.02,0]],nichka:[[0.0,4.84,0],[2.32,6.8,1],[5.48,4.96,0],[8.73,4.9,0],[10.4,6.78,1],[12.45,4.7,0],[15.7,4.68,0],[17.74,6.98,1],[19.69,4.97,0],[22.94,4.89,0],[25.08,6.84,1],[27.49,4.85,0],[30.74,4.78,0],[33.99,4.85,0],[37.24,4.9,0],[40.5,4.84,0],[43.75,4.83,0],[45.98,6.9,1],[48.67,4.87,0],[51.92,4.87,0],[55.17,4.88,0],[58.42,4.78,0],[61.67,4.77,0]],nochi:[[0.0,6.82,1],[3.34,4.78,1],[4.27,3.1,0],[7.52,3.05,0],[8.73,7.89,0],[11.42,2.94,0],[14.68,3.01,0],[17.93,3.0,0],[21.18,2.94,0],[24.43,2.81,0],[25.54,7.81,0],[27.86,2.85,0],[31.11,2.83,0],[34.37,2.94,0],[37.62,2.91,0],[40.87,2.81,0],[42.63,7.81,0],[44.86,2.9,0],[48.11,2.98,0],[51.36,2.91,0],[54.61,2.95,0],[57.86,2.84,0],[61.11,2.91,0],[64.37,2.86,0],[67.62,2.78,0],[70.87,2.85,0],[74.12,2.82,0],[77.37,2.84,0],[80.62,2.87,0]],yordan:[[0.0,6.57,0],[3.44,6.45,0],[5.94,8.46,1],[7.89,6.77,0],[11.15,6.73,0],[14.4,6.76,0],[15.7,8.8,1],[18.02,6.78,0],[21.27,6.64,0],[24.52,6.83,0],[25.26,8.97,1],[27.68,6.94,0],[30.93,6.89,0],[34.18,6.85,0],[34.64,8.84,1],[37.06,6.91,0],[40.31,6.94,0],[43.56,6.93,0],[43.93,8.91,1],[45.98,6.9,0],[49.23,6.96,0],[52.48,6.95,0],[52.94,8.89,1],[54.98,6.85,0],[58.24,6.77,0],[61.49,6.71,0],[61.86,8.79,1],[64.74,6.79,0],[67.99,6.78,0],[70.77,8.64,1],[73.19,6.66,0]]}
+ const plays=w=>{const t=heard(w);return t>=0&&t<songOf(w).time&&!!chords[songOf(w).file]}
+ // The reeds of one chord in hertz: two basses, then three notes of the right hand between 220 and 440.
+ const reeds=([,r,minor])=>[55*2**(r/12),110*2**(r/12),...[0,minor?3:4,7].map(a=>220*2**(((r+a)%12+12)%12/12))]
+ // The accordion: every note is two reeds a little apart, all of them breathe with the bellows. It is made here and leaves the recording as it is.
+ function accordion(ctx,list,from,t,end,out){
+  const at=c=>max(ctx.currentTime,from+c[0]),i=max(0,list.findLastIndex?.(c=>c[0]<=t)??0),part=list.slice(i),air=ctx.createGain(),all=[]
+  const reed=ctx.createPeriodicWave(new Float32Array(16),Float32Array.from([0,1,.8,.62,.55,.42,.36,.27,.22,.17,.13,.1,.08,.06,.05,.04]))
+  air.gain.value=0;air.connect(out)
+  reeds(part[0]).forEach((_,n)=>{
+   for(const e of n<2?[0]:[-4,5]){
+    const o=ctx.createOscillator(),g=ctx.createGain();o.setPeriodicWave(reed);o.detune.value=e;g.gain.value=n<2?.3:.2
+    for(const c of part)o.frequency.setValueAtTime(reeds(c)[n],at(c))
+    o.connect(g).connect(air);o.start();o.stop(from+end+.5);all.push(o)
+   }
+  })
+  part.forEach((c,k)=>{const b=at(c);if(k)air.gain.setTargetAtTime(BOX*.45,b-.07,.025);air.gain.setTargetAtTime(BOX,b,.09);air.gain.setTargetAtTime(BOX*.78,b+.6,.8)})
+  air.gain.setTargetAtTime(0,from+end-.5,.15)
+  return all
+ }
  // They get ready, sing, and wish well before they go.
  const READY=2.5,WISH=4,PACE=1.2,songOf=w=>songs[w.song%songs.length],stay=w=>READY+songOf(w).time+WISH
  // The second of the recording that is heard now; below 0 or above time there is no singing.
@@ -33,6 +57,8 @@ globalThis.Carolers=(()=>{
  // Heard from afar, so that they can be found by ear: how loud, how far to a side (-1 left, 1 right) and how clear, in hertz.
  // What is behind the back, or far away, sounds duller. R is the right hand of the listener.
  const FAR=240
+ // How loud the accordion is beside the voices.
+ const BOX=.2
  function ear(x,z,d,R){
   const flat=max(3,hypot(x,z)),l=hypot(R[0],R[2])||1,side=clamp((x*R[0]+z*R[2])/l/flat,-1,1),front=(z*R[0]-x*R[2])/l/flat
   return {loud:clamp((FAR-d)/60)/(1+(d/17)**1.5),side:.9*side,clear:(900+7000/(1+d/45))*(front<0?1+.5*front:1)}
@@ -111,8 +137,8 @@ globalThis.Carolers=(()=>{
     p.a+=clamp(gap(p.a,d>.35?atan2(dx,dz):a),-dt*4,dt*4)
    }else p.a+=clamp(gap(p.a,a),-dt*2.5,dt*2.5)
    p.v=go?v:0
-   const clip=p.v>.25?'walk':'idle'
-   if(clip!==p.clip&&p.mix===undefined){p.was=[p.clip,p.t];p.clip=clip;if(clip==='idle')p.t=w.all.indexOf(p)*.7;p.mix=0}
+   const clip=p.v>.25?'walk':p.plays&&!plays(w)?'rest':'idle'
+   if(clip!==p.clip&&p.mix===undefined){p.was=[p.clip,p.t];p.clip=clip;if(clip!=='walk'&&p.was[0]==='walk')p.t=w.all.indexOf(p)*.7;p.mix=0}
    if(p.mix!==undefined&&(p.mix+=dt*4)>=1)p.mix=p.was=undefined
    p.t+=dt*(p.clip==='walk'?clamp(p.v/(models[p.kind]?.clips.walk.speed||1.3),.4,1.7):1)
   }
@@ -178,7 +204,7 @@ globalThis.Carolers=(()=>{
    return [p.x+q[0]*cos(p.a)+q[2]*sin(p.a),p.y+q[1],p.z+q[2]*cos(p.a)-q[0]*sin(p.a)]
   }
   // The recording is fetched when somebody comes near, and plays from the place where they are in the carol.
-  function hush(){if(!voice)return;const {s,v}=voice;voice=null;try{v.gain.setTargetAtTime(0,ctx.currentTime,.08);s.stop(ctx.currentTime+.4)}catch{}}
+  function hush(){if(!voice)return;const {s,v,box}=voice;voice=null;try{v.gain.setTargetAtTime(0,ctx.currentTime,.08);for(const o of [s,...box])o.stop(ctx.currentTime+.4)}catch{}}
   function tape(song){
    const t=tapes[song.file]??={};if(t.sound||t.wait>performance.now())return t.sound
    t.wait=Infinity
@@ -193,7 +219,7 @@ globalThis.Carolers=(()=>{
    if(!voice){
     const s=ctx.createBufferSource(),v=ctx.createGain(),dull=ctx.createBiquadFilter(),pan=ctx.createStereoPanner?.()
     s.buffer=sound;v.gain.value=0;dull.type='lowpass';dull.frequency.value=6000;s.connect(dull).connect(v);if(pan)v.connect(pan).connect(ctx.destination);else v.connect(ctx.destination)
-    s.start(0,t);voice={s,v,pan,dull,song,from:ctx.currentTime-t}
+    const from=ctx.currentTime-t,list=chords[song.file];s.start(0,t);voice={s,v,pan,dull,song,from,box:list?accordion(ctx,list,from,t,song.time,dull):[]}
    }
    // The words and the walk on follow the voice, also when the picture is slow.
    world.sing=max(.01,song.time+WISH-min(song.time,ctx.currentTime-voice.from))
@@ -251,5 +277,5 @@ globalThis.Carolers=(()=>{
    get world(){return world},get models(){return models},get voice(){return voice}
   }
  }
- return {cast,create,place,step,words,mount,songs,heard,ear}
+ return {cast,create,place,step,words,mount,songs,heard,ear,chords,reeds,plays,accordion}
 })()

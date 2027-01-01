@@ -4,8 +4,38 @@
 // tower was triangulated from four frames (582, 594, 598, 602): about 7.4 m across
 // and 20 m high. Eave heights, roof pitches, yard depths and every elevation that
 // faces away from the street are estimates.
-import {box,tube,pole,wires,fence,spruce,thuja,hedge,sign,shade} from '../props.js?v=sv1'
+import * as P0 from '../props.js?v=sv1'
+const {box,tube,pole,wires,fence,spruce,thuja,hedge,sign,shade}=P0
 const {hypot,min,max,cos,sin,PI,ceil,round}=Math
+// Ground helpers shared with s08. Surface tags of the map shader: 2.25 grainy soil
+// and grass, 1 plain paint.
+//
+export const rnd=(a,b=0)=>{const q=sin(a*12.9898+b*78.233)*43758.5453;return q-Math.floor(q)}
+// Smooth grey asphalt takes tag 1.
+// Strip between offsets l and r along f(s,o). rag makes the edges uneven, alt is a
+// second colour scattered over it, h may slope from left to right.
+export const lay=(t,f,a,b,l,r,h,c,{n=max(1,ceil(Math.abs(r-l)/2.5)),step=2.5,tag=2.25,rag=[0,0],alt,mix=.3,vary=.14}={})=>{
+ if(t.detail)return
+ const H=[].concat(h),h0=H[0],h1=H[1]??h0,m=max(1,ceil((b-a)/step))
+ const q=(i,j)=>{const s=a+(b-a)*i/m,e=j===0?rag[0]:j===n?rag[1]:0,o=l+(r-l)*j/n+e*(rnd(s*.37+l,j)-.5)*2,[x,z]=f(s,o);return [x,t.ground(x,z)+h0+(h1-h0)*j/n,z]}
+ for(let i=0;i<m;i++)for(let j=0;j<n;j++){const k=rnd(a+i*3.7,j+l);t.quad(q(i,j),q(i+1,j),q(i+1,j+1),q(i,j+1),alt!=null&&k<mix?alt:c,tag,1-vary/2+vary*rnd(i+a,j*5+r))}
+}
+// Irregular blot on the road: repair patch or puddle.
+export const blot=(t,[x,z],[dx,dz],a,b,h,c,tag=1)=>{
+ if(t.detail)return
+ const l=hypot(dx,dz),q=i=>{const k=(.72+.5*rnd(x+i%9,z)),u=a*k*cos(i*2*PI/9),v=b*k*sin(i*2*PI/9),X=x+(dx*u-dz*v)/l,Z=z+(dz*u+dx*v)/l;return [X,t.ground(X,Z)+h,Z]}
+ for(let i=0;i<9;i++)t.tri([x,t.ground(x,z)+h,z],q(i),q(i+1),c,tag)
+}
+export const puddle=(t,o,d,a,b,h)=>blot(t,o,d,a,b,h,0x8f9397,1)
+// Planting models come from the shared file; older copies of it lack some of them.
+export const shrub=P0.shrub||(()=>{}),verge=P0.verge||(()=>{}),birch=P0.birch||((t,o,h=12)=>{if(!t.detail)tube(t,[o[0],t.ground(...o),o[1]],[o[0],t.ground(...o)+h,o[1]],.17,0xc9c7bf,6,.05)})
+export const way=p=>(s,off=0)=>{
+ let i=1,L
+ for(;;i++){L=hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]);if(s<=L||i===p.length-1)break;s-=L}
+ const dx=(p[i][0]-p[i-1][0])/L,dz=(p[i][1]-p[i-1][1])/L
+ return [p[i-1][0]+dx*s+dz*off,p[i-1][1]+dz*s-dx*off]
+}
+export const tone={grass:0x666c47,lawn:0x616c45,straw:0x857c5e,litter:0x6c6150,soil:0x4f443a,road:0x82817e,patch:0x706f6c,sand:0x8d8676}
 // Street axes: point at s metres along, o metres to the given side.
 const axis=([x,z],[u,v],side)=>{const l=hypot(u-x,v-z),a=(u-x)/l,b=(v-z)/l
  return (s,o=0)=>[x+a*s-side*b*o,z+b*s+side*a*o]}
@@ -26,11 +56,12 @@ function house(p,t,s){
  // f: front, r: right end, b: back, l: left end. x runs left to right from the middle.
  const at=(k,x,h,d=0)=>k==='f'?P(x,V+d,h):k==='r'?P(U+d,-x,h):k==='b'?P(-x,-V-d,h):P(-U-d,x,h)
  const light={f:.9,r:.97,b:.82,l:.86}
- const rect=(k,a,b,h,H,d,c,z=1)=>t.quad(at(k,a,h,d),at(k,b,h,d),at(k,b,H,d),at(k,a,H,d),c,1,light[k]*z)
+ const wear=k=>Math.abs((k==='f'||k==='b'?r:n)[0])>.7?1.2:1.35
+ const rect=(k,a,b,h,H,d,c,z=1)=>t.quad(at(k,a,h,d),at(k,b,h,d),at(k,b,H,d),at(k,a,H,d),c,!t.detail&&H-h>1.5&&s.worn?.includes(k)?wear(k):1,light[k]*z)
  const win=(k,x,h,w=1.2,H=1.4,parts=2,frame=white)=>{
   if(!t.detail){rect(k,x-w/2,x+w/2,h,h+H,.04,0x4b575d);return}
   rect(k,x-w/2-.1,x+w/2+.1,h-.1,h+H+.1,.05,frame)
-  for(let i=0;i<parts;i++)rect(k,x-w/2+i*w/parts+.04,x-w/2+(i+1)*w/parts-.04,h+.05,h+H-.05,.07,pane[(i+round(x*3+h)+30)%3])
+  for(let i=0;i<parts;i++)rect(k,x-w/2+i*w/parts+.04,x-w/2+(i+1)*w/parts-.04,h+.05,h+H-.05,.07,pane[(i+round(x*3+h)+300)%3])
   rect(k,x-w/2-.15,x+w/2+.15,h-.16,h-.09,.12,frame,.9)
  }
  // Ridge along u by default, along v when s.turn is set.
@@ -85,9 +116,9 @@ const south=[-.29,-.95]
 
 // 552-568 s. Two storeys, lime stripes through the window bays, a raised middle
 // with an attic light, a deep porch on two dark columns, bare plaster on the ends.
-const green=0x93c287,lime=0xcbd88d,plaster=0xb9b6ad
+const green=0x93b48b,lime=0xbdc796,plaster=0xb6b3ab
 // The yard climbs towards the porch, so the floor level is taken from there too.
-const school={probe:[[-2803,517.8],[-2797.3,520],[-2805.5,523.8]],face:[.4,.91],eave:7.9,ridge:11,half:7.9,cut:7.6,plinth:.7,base:0xaaa79d,wall:green,walls:{r:plaster,l:plaster},roof:0x4d4b4d,trim:0x6a6765,over:.55,
+const school={probe:[[-2803,517.8],[-2797.3,520],[-2805.5,523.8]],face:[.4,.91],eave:7.9,ridge:11,half:7.9,cut:7.6,plinth:.7,base:0xaaa79d,worn:'lr',wall:green,walls:{r:plaster,l:plaster},roof:0x4d4b4d,trim:0x6a6765,over:.55,
  chimneys:[-15,-11,-6.5,6,9,14,17].map((u,i)=>[u,i%2?-1.8:-2.6,11.4+i%3*.3,i%3?.7:1.1,0x77594d]),
  windows:[...[-2,-1,0,1,2].flatMap(i=>[-14.1,14.1].flatMap(c=>[1.5,4.9].map(h=>['f',c+i*3.45,h,1.85,1.75,3]))),
   ...[-2.35,0,2.35].map((x,i)=>['f',x,5,i===1?1.8:1,1.75,i===1?3:2]),
@@ -143,19 +174,22 @@ function tower(p,t){
  }
 }
 // White limewash on the lower trunks of fruit trees, 598-612 s.
-const limed=[[101,9.5,7.5,2.6],[106.5,10.5,8.5,3],[97.5,6.9,4,1.3],[119,6.3,5,1.6],[124,6.3,6,1.9],[129,6.2,5.5,1.7],[135,6.3,6.5,2],[129,-5,7,2.2],[135,-5,6,2],[141,-5,6.5,2]].map(([s,o,h,r])=>[...W(s,o),h,r]).concat([[-2984.3,614.5,9,3.6]])
-const lower=(t,list)=>{if(!t.detail)for(const [x,z] of list){const y=t.ground(x,z);tube(t,[x,y-.05,z],[x,y+1.35,z],.24,0xe6e4dc,7,.2)}}
+const limed=[[101,9.5,9,3.4],[106.5,10.5,8.5,3.2],[97.5,6.9,4,1.3],[119,6.3,5,1.6],[124,6.3,6,1.9],[129,6.2,5.5,1.7],[135,6.3,6.5,2],[129,-5,7,2.2],[135,-5,6,2],[141,-5,6.5,2]].map(([s,o,h,r])=>[...W(s,o),h,r]).concat(P0.tree?[]:[[-2984.3,614.5,9,3.6]])
+const walnut=[-2984.3,614.5,9.5,3.8]
+const lower=(t,list)=>{if(!t.detail)for(const [x,z,h=7] of list){const y=t.ground(x,z),q=h*.0205+.03;tube(t,[x,y-.05,z],[x,y+1.35,z],q,0xe6e4dc,7,q*.93)}}
 // Paved or asphalt strip between two polylines' offsets, laid just over the grass.
 const strip=(t,A,s0,s1,o0,o1,c,y=.09)=>{if(t.detail)return
  const n=ceil((s1-s0)/2),q=(s,o)=>{const [x,z]=A(s,o);return [x,t.ground(x,z)+y,z]}
  for(let i=0;i<n;i++){const a=s0+(s1-s0)*i/n,b=s0+(s1-s0)*(i+1)/n;t.quad(q(a,o0),q(b,o0),q(b,o1),q(a,o1),c,1,i%2?1:.97)}}
 const line=(A,o,...s)=>s.map(k=>A(k,o))
-const kerb=(t,A,s0,s1,o,gaps=[])=>{if(!t.detail)return
+const kerb=(t,A,s0,s1,o,gaps=[],H=.2,c=0xa6a198)=>{if(!t.detail)return
  const q=(s,o,h)=>{const [x,z]=A(s,o);return [x,t.ground(x,z)+h,z]},g=Math.sign(o)
  for(let s=s0;s<s1;s+=1.5){if(gaps.some(([a,b])=>s+1.5>a&&s<b))continue
-  const e=s+(round(s/1.5)%2?1.44:1.5)
-  t.quad(q(s,o,-.05),q(e,o,-.05),q(e,o,.16),q(s,o,.16),0x8f8b82,1,.85);t.quad(q(s,o,.16),q(e,o,.16),q(e,o+g*.2,.16),q(s,o+g*.2,.16),0xa6a198)
-  t.quad(q(s,o+g*.2,.16),q(e,o+g*.2,.16),q(e,o+g*.2,0),q(s,o+g*.2,0),0x8f8b82,1,.8)}}
+  // Old blocks lean and sink, some are missing.
+  const e=s+1.38+.1*rnd(s,o),w=rnd(s,7);if(w>.93)continue
+  const K=H-.07*rnd(s,3),O=o+.1*(rnd(s,5)-.5),k=.88+.2*w
+  t.quad(q(s,O,-.05),q(e,O,-.05),q(e,O,K),q(s,O,K),c,1,.82*k);t.quad(q(s,O,K),q(e,O,K),q(e,O+g*.2,K),q(s,O+g*.2,K),c,1,k)
+  t.quad(q(s,O+g*.2,K),q(e,O+g*.2,K),q(e,O+g*.2,0),q(s,O+g*.2,0),c,1,.78*k)}}
 const prop=(at,draw)=>({at,draw})
 const F=(u,v)=>[-2803.03+.913*u+.407*v,517.82-.407*u+.913*v]  // u east along the green facade, v out from it
 
@@ -167,25 +201,25 @@ export default {
  buildings:[
   H([-2800,510],school,{outline:[[-2823.9,527.12],[-2782.16,508.52],[-2788.52,494.96],[-2830.26,513.17]]}),
   // Cream cottage with an incised plaster pattern, 548 and 572-578 s.
-  H([-2823,569],{face:south,eave:3.5,ridge:7.7,half:6.3,plinth:.7,base:0xdcd8cb,wall:0xc6c0b0,roof:0x443a35,trim:0x5d5049,
+  H([-2823,569],{face:south,eave:3.5,ridge:7.7,half:6.3,plinth:.7,base:0xb5b1a5,wall:0xbab5a8,roof:0x4a423e,trim:0x5d5049,
    chimneys:[[-2,-.8,8.3,.45,0x4b4240],[1,-1.2,8.5,.25,0x4b4240]],
    windows:[['f',-3.3,1.35],['f',-.8,1.35],['f',2.9,1.35,1.5],['r',.1,1.35],['r',3.3,1.35],['r',.3,4.5,1,1.2],['l',-2,1.35],['l',.2,4.5,1,1.2]],
    extra({rect,V,U},t){if(!t.detail){rect('f',-U,U,2.95,3.02,.03,0xe6e1d2);rect('r',-V,V,3.3,3.38,.03,0xe6e1d2);return}
     for(let i=-5;i<6;i++)if(i%3)rect('f',i*1.05-.16,i*1.05+.16,1.2,2.8,.012,0xdbd5c2)}},
    {outline:[[-2825.88,576.72],[-2814.75,573.24],[-2817.93,563.16],[-2829.46,566.65]]}),
   // Whitewashed outbuilding with green doors, 548 and 574 s.
-  H([-2801,570],{face:south,eave:2.8,ridge:5.6,plinth:.4,base:0xa9a598,wall:0xd5d5cb,roof:0x46403c,trim:0x4d4a46,
+  H([-2801,570],{face:south,eave:2.8,ridge:5.6,plinth:.4,base:0xa9a598,wall:0xc4c4ba,roof:0x46403c,trim:0x4d4a46,
    windows:[['f',-3,1.1,.8,.9,2,0x5f8068],['f',3.3,1.1,.8,.9,2,0x5f8068]],
    extra({rect},t){if(!t.detail)for(const u of [-.9,1])rect('f',u-.75,u+.75,.15,2.2,.04,0x648b71)}}),
   // White cottage with a street dormer, 548-556 s.
-  H([-2784,559],{face:south,eave:3.5,ridge:8,half:6.7,plinth:.7,base:0xb3afa5,wall:0xdedcd3,roof:0x423f3a,trim:0x6a655e,chimneys:[[-1,-.9,8.7]],
+  H([-2784,559],{face:south,eave:3.5,ridge:8,half:6.7,plinth:.7,base:0xa5a299,wall:0xcbc9c1,roof:0x423f3a,trim:0x6a655e,chimneys:[[-1,-.9,8.7]],
    windows:[['f',-2.8,1.4,1],['f',2.8,1.4,1],['l',-2,1.3,1],['l',1,1.3,1],['l',0,4.5,1.1,1.5],['r',0,1.4],['r',0,4.5,1,1.2]],
    cross:[{u:.6,w:2.5,eave:5.5,ridge:7,window:[4.3,1,1.1]}]}),
   // White house on the crossing, 570-584 s.
-  H([-2856,582],{face:south,eave:4,ridge:8.6,half:7,plinth:.9,base:0xb5aa94,wall:0xe3e3df,roof:0x403e39,trim:0xb9b6ae,chimneys:[[2,-1.5,9.1]],
+  H([-2856,582],{face:south,eave:4,ridge:8.6,half:7,plinth:.9,base:0xa8a194,wall:0xd6d6d2,roof:0x403e39,trim:0xb9b6ae,chimneys:[[2,-1.5,9.1]],
    windows:[['f',-3.2,1.6,1.1,1.5],['f',1.6,1.6,1.4,1.5],['r',-2.6,1.6],['r',1.2,1.6],['r',0,5,1.1,1.3],['l',-2,1.6],['l',0,5,1.1,1.3]]}),
   // Grey house: mint street wall, white-brick glazed balcony, 582-592 s.
-  H([-2895,592],{face:south,eave:3.7,ridge:7.5,half:6,plinth:.5,base:0x8f8c84,wall:0xaaa9a1,walls:{f:0xaac4ae},roof:0x484640,trim:0xaeb5aa,
+  H([-2895,592],{face:south,eave:3.7,ridge:7.5,half:6,plinth:.5,base:0x8f8c84,wall:0xaaa9a1,walls:{f:0xa9bba9},roof:0x484640,trim:0xaeb5aa,
    windows:[['r',-.3,4.1,1.1,1.4],['r',2.4,1.2,.7,.7,1],['f',3.6,1.4,1.1,1.3],['l',0,4.1,1.1,1.3]],
    cross:[{u:-1.9,w:3.6,eave:5.6,ridge:7.1,wall:0xa5bda9,window:[4.3,.9,1]}],
    extra({local,r,V,rect,flat,P},t){
@@ -204,29 +238,29 @@ export default {
     }
    }}),
   // Pink cottage with a red tiled roof and a gabled bay, 594-596 s.
-  H([-2914,595],{face:south,eave:3.3,ridge:6.1,plinth:.8,base:0x8d6c61,wall:0xdac6bb,roof:0x7e4239,trim:0xe3ddd4,chimneys:[[-.6,-.5,6.8,.6,0x8d5b4c]],
+  H([-2914,595],{face:south,eave:3.3,ridge:6.1,plinth:.8,base:0x86706a,wall:0xcdbfb7,roof:0x6f4e48,trim:0xe3ddd4,chimneys:[[-.6,-.5,6.8,.6,0x8d5b4c]],
    windows:[['f',1.1,1.3,1.1,1.5],['f',4.2,1.3,1.1,1.5],['r',0,1.3],['l',.4,1.3]],
    cross:[{u:-4,w:3.3,out:1.1,foot:-.6,eave:3.3,ridge:5.1,wall:0xe3dbd3,window:[1.3,1.1,1.5]}],
    extra({rect,U},t){if(!t.detail)for(const u of [-2.1,U-.25])rect('f',u-.2,u+.2,.8,3.2,.03,0xe9e6df)}}),
   // Low yellow cottage, street name plate left blank, 598-600 s.
-  H([-2933,602],{face:south,eave:3.1,ridge:5.9,plinth:.55,base:0xe0ded5,wall:0xcfc9ab,roof:0x3d3b36,trim:0xb5b3aa,chimneys:[[-3,-.5,6.3,.3,0xb9b6ae]],
+  H([-2933,602],{face:south,eave:3.1,ridge:5.9,plinth:.55,base:0xcfcdc4,wall:0xbfbaa0,roof:0x3d3b36,trim:0xb5b3aa,chimneys:[[-3,-.5,6.3,.3,0xb9b6ae]],
    windows:[['f',-4,1.15,.9,1.35],['f',-.9,1.15,1,1.35],['f',3,1.15,1,1.35],['l',-1.5,1.15,.9,1.3],['r',0,1.15]]}),
   // Yellow house with an attic storey under dark sheet tiles, 600-606 s.
-  H([-2962,612],{face:south,eave:3.9,ridge:9.2,half:7.6,plinth:.4,base:0xb0ab9c,wall:0xd2cfae,roof:0x3b3e42,trim:0x35373b,
+  H([-2962,612],{face:south,eave:3.9,ridge:9.2,half:7.6,plinth:.4,base:0xa9a598,wall:0xc4c1a6,roof:0x3b3e42,trim:0x35373b,
    windows:[['f',-3,1.3,1.3,1.5],['f',1.5,.5,1.5,2.3],['r',-1.8,4.6,1.5,1.5],['r',2.2,4.6,1.2,1.4],['r',.5,.5,1.7,2.2],['l',0,1.3],['l',0,4.6,1.4,1.5]],
    extra({at},t){if(t.detail)return;const c=at('f',-.7,3,.35);for(let i=0;i<8;i++)t.tri(c,at('f',-.7+.4*cos(i*PI/4),3+.4*sin(i*PI/4),.28),at('f',-.7+.4*cos((i+1)*PI/4),3+.4*sin((i+1)*PI/4),.28),0xd8d8d3)}}),
   // Small yellow house in front of the tower, 602 s.
-  H([-2947,626],{face:south,turn:true,eave:3.4,ridge:6,plinth:.5,base:0xb5b1a4,wall:0xd0cbae,roof:0x45413c,
+  H([-2947,626],{face:south,turn:true,eave:3.4,ridge:6,plinth:.5,base:0xaba79b,wall:0xc2bea5,roof:0x45413c,
    windows:[['f',-.2,1.3,1.2,1.3],['f',0,4.2,.6,.6,1],['r',0,1.3],['l',0,1.3]]}),
   // Unplastered brick house with a glazed gable, 602 and 612 s.
-  H([-2960,651],{face:south,turn:true,eave:4.3,ridge:10.8,plinth:.5,base:0x9d988c,wall:0x94765e,roof:0x3e3d3f,trim:0x4a4745,
+  H([-2960,651],{face:south,turn:true,eave:4.3,ridge:10.8,plinth:.5,base:0x9d988c,wall:0x8b7564,roof:0x3e3d3f,trim:0x4a4745,
    windows:[...[-2.1,0,2.1].map(x=>['f',x,4.4,x?1.1:1.8,1.5,x?1:2]),...[-1.2,0,1.2].map(x=>['f',x,7,.75,1.6,1]),['f',0,1.2,2.2,1.6,3],['l',-3,1.3],['l',3,1.3],['r',-3,1.3],['r',3,1.3]]}),
   {at:[-2944.5,637.4],draw:tower}
  ],
  hide:[[-2816.7,571.5],[-2822,518]],
  trees:[...limed,...[[5,-9,9,2.8],[8,15,6,2]].map(([s,o,h,r])=>[...E(s,o),h,r]),
-  [...E(32,15),5.5,2],[...F(-9,4.6),6,2],[...F(-16,4.4),6.5,2.2],[...F(10,4.6),5.5,1.8],
-  [...N(50,-10),13,4],[...N(36,-9),13,4],[...W(93,8.2),3.5,1.2],[...W(47,11),4.2,1.7],[...W(49,9.8),3.6,1.5],[...W(43,11.5),3.4,1.4]],
+  [...E(32,15),5.5,2],[...F(-9.8,8),5.5,2.2],[...F(-17,5),6,2.3],[...F(10.5,8.5),6,2],
+  [...N(50,-10),13,4],[...N(36,-9),13,4],[...W(93,8.2),3.5,1.2],[...E(24,9.2),7.5,3],[...W(56,-11),10,4]],
  props:[
   // Street past the white school, 526-546 s.
   prop(N(75,6),t=>{
@@ -246,37 +280,75 @@ export default {
     ;[...'ШКОЛА'].forEach((c,i)=>{for(const [a,b,A,B] of g[c]){const p=(x,y)=>N(84+y*1.7,1.9-i*.85-x*.6),[x,z]=p(a,b),[u,v]=p(A,B),l=hypot(u-x,v-z),n=[-(v-z)/l*.06,(u-x)/l*.06],q=(X,Z)=>[X,t.ground(X,Z)+.1,Z]
      t.quad(q(x+n[0],z+n[1]),q(u+n[0],v+n[1]),q(u-n[0],v-n[1]),q(x-n[0],z-n[1]),0xc9c6bc)}})}
   }),
-  // Forecourt of the green school, 552-568 s.
+  // Green school, 552-569 s: worn asphalt court open to the street, a lane behind grass
+  // islands on both sides, low copper-leaved hedges and two old spruces.
   prop(F(0,8),t=>{
-   const C=(s,o)=>F(o,s);for(let i=-7;i<7;i+=2)strip(t,C,4.4,18.8,i,i+2,0x5b5a55,.16)
-   for(const a of [[-7.6,4],[7.6,4]]){const g=Math.sign(a[0]);hedge(t,[F(g*7.8,3.4),F(g*21,3.4)],{h:1.1,w:1,color:0x5f4b3d})}
-   hedge(t,[F(-22.5,3.4),E(8,-7.3),E(36,-7.3)],{h:1.2,w:1.2,color:0x5a473b})
-   spruce(t,F(19,7),15,2.8);spruce(t,F(23.5,5),14,2.6);spruce(t,F(26,9),9,2.2,0x3d5136)
-   box(t,F(-7.3,2.2),[1,0],.4,.4,0,.9,0x3f6f63)
+   const C=(v,u)=>F(u,v),U=(u,v)=>F(u,v),hv=.26
+   lay(t,C,4.3,12.5,-8.3,8.3,[.16,.16],0x6f6e6b,{tag:1,vary:.03,step:2});lay(t,C,12.5,21.3,-8.6,8.6,.25,0x73726f,{tag:1,vary:.03,step:2})
+   for(const l of [way([F(-8,16.3),F(-16,16),F(-23,17.4),E(22.5,-1.5)]),way([F(8,16.3),F(18,16.6),F(31,17.6)])])lay(t,l,0,27,-1.7,1.7,hv,0x6f6e6b,{tag:1,vary:.03,step:2,rag:[.25,.25]})
+   // Lawn in front of the walls and the two islands.
+   for(const g of [-1,1]){const a=g<0?-29:8.3,b=g<0?-8.3:30
+    lay(t,U,a,b,.3,13.9,[.1,.16],tone.lawn,{alt:0x6a6a4b,step:4,n:4});lay(t,U,a+(g<0?8:1.5),b-(g<0?1.5:2),18.3,20.9,.29,tone.straw,{alt:tone.grass,mix:.45,rag:[.3,.3]})
+    hedge(t,[F(g*8.9,6),F(g*9.2,13.2),F(g*15,13.6),F(g*(g<0?27:29),13.9)],{h:.95,w:1,color:0x62544a})
+   }
+   fence(t,[F(-10,14.5),F(-26,14.7)],{type:'bars',h:.9,color:0x4a453f,post:2})
+   if(t.detail){const q=F(-7.6,3.1);for(let i=0;i<7;i++)box(t,[q[0]+.16*cos(i*.9),q[1]+.16*sin(i*.9)],[cos(i*.9),sin(i*.9)],.03,.15,.15,.85,0x3f6f63)}
+   spruce(t,F(14.5,12.4),17,3.3,0x38473a,3.2);spruce(t,F(20,12),15.5,3,0x38473a,3);spruce(t,F(24,8.5),10,2.2,0x3a4838);spruce(t,F(27.5,10),8.5,2,0x3a4838);spruce(t,F(30,7.5),9,2,0x3a4838)
+   for(const [u,v,h] of [[12,19.3,2.2],[14.5,20,2.8],[17,19.2,3],[19.5,20,2.4],[-12,19.6,.9],[23,19.3,2.2]])shrub(t,F(u,v),h,h*.62,0x6a5a4b)
+   birch(t,F(21.5,19.8),12,2.9);birch(t,F(26.5,19.6),13,3)
+   for(let i=0;i<7;i++)blot(t,F(-7+i*2.3,7+rnd(i)*11),[1,rnd(i,2)],1.2+rnd(i,4),.4,.285-(i%3?0:.0),0x62615d)
   }),
-  // North side of the same street, 548-578 s: post and mesh fence, bare-wood poles.
+  // The street itself, 549-580 s: no pavement, a verge between kerb and fence on the
+  // north side, tall dry grass and a clipped hedge on the south side.
   prop(E(25,7),t=>{
+   lay(t,E,-6,78,-2.8,2.8,.17,tone.road,{tag:1,vary:.03,step:3})
+   lay(t,E,-5.5,5.5,-4.6,4.6,.25,tone.road,{tag:1,vary:.03,n:4})
+   lay(t,E,4.6,62,2.8,5.3,.25,tone.grass,{alt:0x74714f,step:2});lay(t,E,4.6,62,5.3,8.6,[.25,.06],tone.lawn,{alt:0x6c6a4a})
+   lay(t,E,4.6,23,-5.3,-2.8,.25,tone.straw,{alt:tone.grass,step:2,rag:[0,.18]});lay(t,E,4.6,27,-9,-5.3,[.06,.25],tone.grass,{alt:tone.litter})
+   verge(t,line(E,-3.7,5,14,23),{w:1.5,h:.6,color:0x8d8262,green:.2});verge(t,line(E,3.4,5,30,60),{w:.7,h:.25,color:0x75724f,green:.6,step:.5})
+   lay(t,E,6,62,8.5,24,.07,0x616a48,{alt:0x6a6a4b,n:4,step:4})
+   kerb(t,E,5,62,2.7,[],.31,0xb0ada5)
+   hedge(t,line(E,-5.5,4,14,24),{h:1.05,w:1.2,color:0x4f4a43})
    fence(t,line(E,6.4,5,24,48,64),{type:'mesh',h:1.25,color:0x6c6a64,post:2.6,postColor:0x4b443e})
    const P=[2,33,62].map(s=>E(s,5.9));P.forEach((p,i)=>pole(t,p,{h:8.5,color:0x5d564e,white:true,arm:i?undefined:[-.3,-1]}))
    wires(t,[W(34,4.6),...P],{h:8.2,count:3})
    const A=[-2836.5,584],q=(d,h)=>[A[0]+d,t.ground(...A)+h,A[1]];if(!t.detail){tube(t,q(-.9,0),q(0,8.5),.13,0x6b655d);tube(t,q(.9,0),q(0,8.5),.13,0x6b655d)}
    // Lean-to of dark boards behind the cream cottage.
    box(t,E(37,20),[.94,-.34],6,5,-.3,2.3,0x4e433b,0x433a36)
+   lower(t,[E(24,9.2)]);shrub(t,E(21,8.6),1,.8,0x6a6148);shrub(t,E(31,7.6),.9,.9,0x75694e)
+   // Verge at the crossing, over the pavement stubs of the mapped side streets.
+   for(const [a,b] of [[100,124],[126.5,133]])lay(t,N,a,b,-5.4,-2.75,.25,tone.grass,{alt:tone.straw,step:2,rag:[.1,.1]})
   }),
-  // White house fence, hedge and poles, 580-590 s.
+ // White house fence, hedge and poles, 580-590 s.
   prop(W(35,6),t=>{
    fence(t,line(W,8.2,9,24,36.5),{type:'mesh',h:1.4,color:0x6e7670,post:3,postColor:0x4f6355})
-   fence(t,line(W,8.2,36.7,40),{type:'solid',h:1.6,color:0x552e2c})
-   hedge(t,line(W,8,40.3,50),{h:1.1,w:1.2,color:0x4c4a3a})
+   fence(t,line(W,8.2,36.7,40),{type:'solid',h:1.6,color:0x553c3a})
+   hedge(t,line(W,8,40.3,50),{h:1,w:1.1,color:0x4b4b41})
    const P=[34,56,88,115,141].map(s=>W(s,4.4));P.forEach((p,i)=>pole(t,p,{h:8.5,color:0x6b645b,white:i<2||i>2,arm:i===1?[-.3,-1]:undefined}))
    wires(t,P,{h:8.3,count:3})
    if(!t.detail){const a=W(49.5,7.2),b=W(50.7,7.2);tube(t,[a[0],t.ground(...a),a[1]],[b[0],t.ground(...b)+8.3,b[1]],.14,0x5c554d)}
-   kerb(t,W,6,145,3.25,[[36,42],[66,70],[84,93]]);kerb(t,W,8,142,-3.25)
+   const in3=[[36,42],[65,74],[84,93]]
+   kerb(t,W,6,142,3.25,in3,.2,0x99958b);kerb(t,W,8,142,-3.25,[[13,17]],.24,0x9d998f)
+   // Worn lane with pale, patched asphalt and mud along its edges.
+   lay(t,W,3,149,-2.8,2.8,.17,tone.road,{tag:1,vary:.03,step:3});lay(t,W,46,104,2.7,3.5,.18,tone.sand,{rag:[.35,.1]})
+   for(const [a,b] of in3)lay(t,W,a,b,2.6,7,.17,a===36?0x8d8a83:tone.sand,{tag:a===36?1:2.25,rag:[.2,0]})
+   lay(t,W,6,146,7.8,24,.07,0x616a48,{alt:0x6a6a4b,n:4,step:4});lay(t,W,52,146,-16,-7.5,.07,0x616a48,{alt:0x6a6a4b,n:2,step:4})
+   let at=5.5;for(const [a,b] of [...in3,[148,148]]){lay(t,W,at,a,3.3,7.9,.13,tone.grass,{alt:0x716f4c,n:2});at=b}
+   for(const [s,o,a,b] of [[27,1.5,1,.3],[29,-.4,1.2,.28],[33,1.9,.8,.35],[44,.6,1,.3],[52,1.7,.9,.3],[58,-1,.8,.25]])puddle(t,W(s,o),[-.96,.285],a,b,.19)
+   for(let i=0;i<26;i++)blot(t,W(8+i*5.3,(rnd(i,3)-.5)*4),[-.96,.285],.7+1.3*rnd(i,1),.3+.5*rnd(i,2),.18,i%3?tone.patch:0x8f8d88)
+   for(const [s,o,h,r] of [[42.5,10.5,3.2,1.7],[46,9.4,2.6,1.5],[49,9.2,3.4,1.5],[44.5,8.6,1.6,1.3]])shrub(t,W(s,o),h,r,0x5d4f45)
+   verge(t,line(W,3.9,6,35),{w:1,h:.22,color:0x6f6d4b,green:.7,step:.5});verge(t,line(W,4,43,64),{w:1,h:.22,color:0x77704f,green:.5,step:.5})
   }),
   // South side: railings beside the school, thujas and two old spruces, 584-588 s.
   prop(W(40,-6),t=>{
    fence(t,line(W,-7.3,14,50),{type:'bars',h:1.5,color:0x8f9695,post:3})
    for(const [s,h] of [[32,4.2],[39,4.6],[41.5,5.2],[44,5],[46.5,4.4]])thuja(t,W(s,-5.3),h,.62,0x2c4234)
+   lay(t,W,5.5,148,-7.6,-3.3,.13,tone.lawn,{alt:0x6f7049,n:2})
+   // Paved way from the school gate, warning sign and young conifers, 581 s.
+   const p=way([W(15,-3),W(17.5,-6),W(25,-9.5)]);lay(t,p,0,11,-1,1,.19,0x98948a,{step:1.5});for(const o of [-1.1,1])lay(t,p,0,11,o,o+.12,.22,0xbdb9b0,{step:3})
+   sign(t,W(12.5,-5.4),[.96,-.28],{shape:'triangle',h:2.5,size:.9})
+   spruce(t,W(20,-5.6),5.2,1.5,0x37483c,.3);spruce(t,W(26.5,-6.2),3.2,1,0x37483c,.2);spruce(t,W(29,-6),2.8,.9,0x37483c,.2);shrub(t,W(14,-7),1.6,.9,0x4d5a44)
+   verge(t,line(W,-4,20,60),{w:1,h:.2,color:0x6a6f48,green:.8,step:.5})
    spruce(t,W(53,-5.2),14,3.2);spruce(t,W(58.5,-5.8),13,2.9);spruce(t,W(47,-12),6,1.5)
   }),
   // Dark red fence on stone posts, 586-594 s.
@@ -285,7 +357,7 @@ export default {
    for(let i=0;i<S.length;i++){
     if(!t.detail){box(t,W(S[i],o),[1,0],.5,.5,-.3,2.15,0x938a70);box(t,W(S[i],o),[1,0],.62,.62,2.15,2.27,0x77705c)}
     else for(let h=.3;h<2.1;h+=.3)box(t,W(S[i],o),[1,0],.52,.52,h,h+.03,0x7d7357)
-    if(i)fence(t,[W(S[i-1]+.3,o),W(S[i]-.3,o)],{type:'solid',h:1.95,color:0x522c30,base:i<5?.4:.08,post:9})
+    if(i)fence(t,[W(S[i-1]+.3,o),W(S[i]-.3,o)],{type:'solid',h:1.95,color:0x553a3e,base:i<5?.4:.08,post:9})
    }
    spruce(t,W(65.5,10.2),6.5,2,0x35463f)
    for(const [s,d,h,r] of [[70.9,8.6,6.3,1.05],[70.6,10.4,5.6,1],[71,12.2,5.2,1],[70.5,14,4.8,1]])thuja(t,W(s,d),h,r,0x324a30)
@@ -303,8 +375,13 @@ export default {
   }),
   // Corner at the next crossing, 604-612 s.
   prop(W(135,2),t=>{
+   // Whitewashed kerb turning into the last side street, 607-611 s.
+   const r=7,c=W(141,3.2+r),[ax,az]=[-.9588,.2845],[bx,bz]=[.2845,.9588];let last
+   if(t.detail)for(let i=0;i<=8;i++){const a=i*PI/16,q=[c[0]-bx*r*cos(a)+ax*r*sin(a),c[1]-bz*r*cos(a)+az*r*sin(a)];if(last)box(t,[(q[0]+last[0])/2,(q[1]+last[1])/2],[q[0]-last[0],q[1]-last[1]],1.36,.2,-.05,.24,0xc9c7bf);last=q}
+   for(const [s,o] of [[137.5,4.7],[146,11]])box(t,W(s,o),[1,0],.16,.16,-.1,1,0xd9d7cf)
+   shrub(t,W(113,5.2),1.3,1,0x5a4b40);shrub(t,W(118,5),1.2,1,0x5a4b40);shrub(t,W(104,5.4),.9,.8,0x5a4b40)
    fence(t,[W(145,7.7),W(143.5,38)],{type:'solid',h:1.9,color:0x35302f,base:.25,post:2.6})
-   lower(t,limed.slice(7));pole(t,W(124,-4.8),{h:8.5,white:true,color:0x8f8b83})
+   lower(t,limed.slice(7));if(P0.tree){lower(t,[walnut]);P0.tree(t,walnut,{h:9.5,r:3.8,form:'broad',mistletoe:false})}pole(t,W(124,-4.8),{h:8.5,white:true,color:0x8f8b83})
   })
  ]
 }

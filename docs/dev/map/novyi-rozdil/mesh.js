@@ -108,7 +108,7 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
      if(!(walk&&onStreet(x+dx*a,z+dz*a,dx,dz))&&!(survey&&driven(x+dx*a,z+dz*a,dx,dz))){
      band(a,b,-w-1.4,-w,.18,0xa59f94,.51);band(a,b,w,w+1.4,.18,0xa59f94,.51)
      }
-     if(!survey||!driven(x+dx*a,z+dz*a,dx,dz)||['primary','secondary','tertiary'].includes(cls)&&a%4===0)band(a,min(a+1.9,b),-.069,.069,.16,0xe8e4d2,1)
+     if(!survey||!driven(x+dx*a,z+dz*a,dx,dz))band(a,min(a+1.9,b),-.069,.069,.16,0xe8e4d2,1)
     }
    }
   }else if(!detail&&colors[kind]&&p.length<240){
@@ -126,6 +126,8 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
     const x=a+4*Math.sin(b*4+a),z=b+4*Math.cos(a-b)
     if(!inside(p,x,z)||roadAt(x,z,3.6)||(!archive&&(local(x,z,21)||near(x,z,45))))continue
     const y=ground(x,z),h=8+2*Math.sin(x)
+    // Parks beside the filmed streets are leafless, as in the footage.
+    if(!archive&&['park','garden'].includes(kind)&&near(x,z,170)){deciduous([x,z],h+2,2.6,ground,tri,false);continue}
     for(let i=0;i<5;i++){
      const pt=k=>[x+3.5*Math.sin(k*1.257),y+h*.48,z+3.5*Math.cos(k*1.257)]
      tri(pt(i),pt(i+1),[x,y+h,z],0x486239,1,.8+i*.06)

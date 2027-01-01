@@ -843,6 +843,8 @@ if(finishKind<-.9){
     float rough=color.a>.515?1.:0.;
 #ifdef DETAIL_MAPS
     vec3 pavement=texture2D(pavedPhoto,roadP*.25).rgb*microLight(texture2D(pavedNormal,roadP*.25).rgb,.42);
+    // Wet streets of the survey drive keep their own pale grey; only the grain comes from the photo.
+    pavement=mix(pavement,shade*mix(1.,clamp(dot(pavement,vec3(.333))/.29,.5,1.5),.6),1.-smoothstep(-1150.,-1040.,roadP.x));
     vec3 verge=vec3(.49,.421,.305)+gritMap.b*.16;
     shade=mix(shade,mix(pavement,verge,rough),weight*.83);
 #endif
@@ -1154,6 +1156,13 @@ if(finishKind<-.9){
    float border=texture2D(parcelMap,landUV-vec2(6.,7.)/3072.).r;
    col=mix(col,vec3(1.,.79,.22),smoothstep(.04,.74,border)*.94);
   }
+ }
+ // Winter grass of the Novyi Rozdil survey drive; the village colours start east of it.
+ vec2 townAt=ray.xz+district.xy;
+ float town=(1.-smoothstep(-1150.,-1020.,townAt.x))*smoothstep(-5400.,-4900.,townAt.x)*(1.-smoothstep(2400.,2900.,abs(townAt.y-150.)));
+ if(town>0.&&sky<.5){
+  float tone=dot(col,vec3(.3,.55,.15)),mottle=texture2D(grain,townAt/190.).g-.5;
+  col=mix(col,mix(vec3(.30,.33,.17),vec3(.39,.35,.22),smoothstep(-.2,.2,mottle))*(.55+1.5*tone),town*.85);
  }
  float closeUp=(1.-smoothstep(35.,440.,length(ray)))*(.22+.78*smoothstep(20.,135.,length(ray)));
  if(closeUp>0.){
@@ -2352,7 +2361,7 @@ function grove(x,z){
   const a=x+8*i,b=z+8*j,q=hash(a,b),u=8*i+1+6*hash(a+1,b),w=8*j+1+6*hash(a,b+2)
   if(buildings.size&&buildings.has(cell(x+u,z+w)))continue
   const ox=x+u-hx,oz=z+w-hz
-  if(rozdil?.roadAt(ox,oz,4)||rozdil?.planted(ox,oz))continue
+  if(rozdil?.roadAt(ox,oz,4)||rozdil?.planted(ox,oz,130))continue
   if((ox>175&&ox<225&&abs(oz-156)<5)||(ox>-118&&ox<-85&&oz>-180&&oz< -130))continue
   // Reserve the mapped village even while the canopy is loading or unavailable.
   if(abs(ox)<1536&&abs(oz-280)<1536)continue
@@ -2382,7 +2391,7 @@ function grove(x,z){
   }
  }
  for(const [u,w,h,width,thuja,row] of crowns.get(x+','+z)||[]){
-  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||rozdil?.planted(x+u-hx,z+w-hz))continue
+  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||rozdil?.planted(x+u-hx,z+w-hz,130))continue
   const ground=surface(x+u,z+w),seed=hash(floor(x+u),floor(z+w)),r=min(5.8,1.2+h*.25)
   if(thuja){haiovaThuja(v,u,w,ground,false);continue}
   orchard(v,u,w,ground,h,width||min(h*.46,r)*(.91+.31*seed),seed)
@@ -2520,7 +2529,7 @@ function drawGrass(){
 function distantGrove(x,z,items){
  const v=[]
  for(const [u,w,h,width,thuja] of items){
-  if(rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||rozdil?.planted(x+u-hx,z+w-hz))continue
+  if(rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||rozdil?.planted(x+u-hx,z+w-hz,130))continue
   if(thuja){haiovaThuja(v,u,w,surface(x+u,z+w),true);continue}
   const y=surface(x+u,z+w),k=hash(floor(x+u),floor(z+w))
   const r=width||min(h*.46,5.8,1.2+h*.25)*(.91+.31*k)
@@ -3041,7 +3050,7 @@ function detailBlock(items,driveIn=false){
   }
   if(item.herb){
    const [x,z,kind]=item.herb,rush=kind===0,shrub=kind===2,q=hash(x,z),n=kind===3?11:shrub?6:rush?7:4
-   if(shrub&&window.KutyHomes?.inDrive?.(x,z))continue
+   if(shrub&&window.KutyHomes?.inDrive?.(x,z)||surveyedCity(x,z))continue
    const h=level([x,z]),height=kind===3?.24+.51*q:shrub?1.05+1.1*q:rush?.86+.78*q:.38+.58*q
    if(leafless){
     if(shrub)bareTree(v,x,z,h,height,.86,q,true)
@@ -4601,6 +4610,10 @@ function walkSurface(x,z){return bareSurface(x,z)+rampLift(x-hx,z-hz)}
 function bareSurface(x,z){
  const h=surface(x,z),a=x-hx+45,b=z-hz+45
  if(streetScene?.lanes&&!streetWalls)return streetScene.lanes.surface(x-hx,z-hz,h)
+ if(streetWalls&&abs(a-149.2)<5&&abs(b+61.25)<5){
+  const dx=a-149.2,dz=b+61.25,d=.91*dx-.415*dz,r=abs(.415*dx+.91*dz)
+  if((d>-.7&&d<.71&&r<1.21)||(d>=.71&&d<3.85&&r<.61))return max(h,surface(hx+104.2,hz-106.25)+.17)
+ }
  if(!streetWalls||hypot(a,b)>8.5)return h
  const u=.57*a+.822*b,t=-.822*a+.57*b
  return max(h,moundY(u,t),abs(u)<.86&&t>0&&t<8.34?stairY(t):h)
@@ -4858,8 +4871,8 @@ function buildVillage(only=-1,source=false){
   }
   solid(loc(-1.18),loc(1.18),.82,base,base+.74,stone)
   solid(loc(-1.21),loc(1.21),.85,base+.74,base+.81,[.88,.86,.80])
-  face(loc(-.32,.828),loc(.32,.828),base+.22,base+.6,darkIron,1)
-  for(let i=0;i<5;i++)face(loc(-.24,.832),loc(.24,.832),base+.29+i*.055,base+.30+i*.055,grey,1)
+  face(loc(-.47,.828),loc(.47,.828),base+.085,base+.693,darkIron,1)
+  for(let i=0;i<9;i++)face(loc(-.35,.832),loc(.35,.832),base+.16+i*.054,base+.167+i*.054,grey,1)
   // Leave a true cruciform opening through the tapered stone.
   function slab(y,h,a,b,c,d){
    const pts=[[a,y,.3],[b,y,.3],[d,h,.3],[c,h,.3],[a,y,-.3],[b,y,-.3],[d,h,-.3],[c,h,-.3]]
@@ -4871,7 +4884,7 @@ function buildVillage(only=-1,source=false){
    }
   }
   const width=y=>.99-.108*y
-  for(const [y,h,gap] of [[.81,2.04,.09],[2.04,2.32,.43],[2.32,2.78,.09],[2.78,3.51,0]]){
+  for(const [y,h,gap] of [[.81,2.04,.09],[2.04,2.32,.43],[2.32,2.78,.09],[2.78,2.95,0],[2.95,3.21,.15],[3.21,3.29,.114],[3.29,3.51,0]]){
    for(const s of [-1,1])slab(y,h,s*gap,s*width(y),s*gap,s*width(h))
   }
   function emblem(x,y,u,v){
@@ -5247,6 +5260,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  roadCount=v.length/7
+ window.VillageCrosses?.build(v,ground)
  // Haiova meadow. Cabinet proportions from the photograph, former fence from recollection.
  {
   const at=grpPoint,base=ground(at(0,0))
@@ -5282,7 +5296,7 @@ function buildVillage(only=-1,source=false){
  {
   const {x,z}=wayside,base=ground([x,z])
   const at=(u,w=0)=>[x+.556*u+.831*w,z+.831*u-.556*w]
-  const blue=[.34,.68,.81],rim=[.48,.78,.87],lime=[.97,.94,.875],bronze=[.405,.235,.142],ink=[.19,.125,.10]
+  const blue=[.80,.815,.78],rim=[.58,.75,.79],lime=[.97,.94,.875],bronze=[.405,.235,.142],ink=[.19,.125,.10]
   const box=(half,depth,y,h,c,w=0)=>solid(at(-half,w),at(half,w),depth,base+y,base+h,c)
   // The relief depth is inferred, not surveyed. Use source pixel coordinates
   // to keep the ridges registered to the figure across the three cross faces.
@@ -7825,6 +7839,7 @@ function pickMini(e){
  if(!expanded)return
  const r=mapCanvas.getBoundingClientRect()
  pick=[mapX+((e.clientX-r.left)/r.width-.5)*spanM,mapZ-((e.clientY-r.top)/r.height-.5)*spanM]
+ if(eraTime===today&&window.VillageCrosses?.pick(pick,spanM/r.width)) {pick=null;placeHint();nextMap=0;return}
  nextMap=0;placeHint()
 }
 radar.onpointercancel=radar.onlostpointercapture=e=>endMini(e,true)
@@ -8021,6 +8036,7 @@ function drawMap(now){
    pen.restore()
   }
  }
+ if(expanded&&eraTime===today)window.VillageCrosses?.mark(pen,sx,sy,w,span)
  scaleBar(pen,w,span,false)
  caption(credit,w*.73,w-37,25)
  course=walk?.car?walk.motor.car.a:bearing
@@ -8663,10 +8679,11 @@ function setMode(mode){
  }
  showMode()
 }
+ui('crossesOpen').onclick=()=>{openModes(false);window.VillageCrosses?.open()}
 modeNow.onclick=()=>{if(modeMenu.hidden)boatPlace=findBoatPlace();showMode();if(ui('walkMenu').hidden)openModes(modeMenu.hidden);ui('walkMenu').hidden=true}
 for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
 ui('modeSwitch').onkeydown=e=>{
- const at=[...modeItems,ui('walksOpen'),ui('eyesOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ const at=[...modeItems,ui('crossesOpen'),ui('walksOpen'),ui('eyesOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
  if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
  else if(e.key!=='Enter'&&e.key!==' ')return

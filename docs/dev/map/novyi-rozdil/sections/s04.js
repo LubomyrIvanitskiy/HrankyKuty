@@ -6,7 +6,9 @@
 // kindergarten wall 3.1 m with a 3.5 m roof structure, tree heights and positions (+-3 m).
 // Sides not seen from the car (courtyard sides, far ends) repeat the visible pattern.
 import {block} from '../block.js?v=sv1'
-import {box,tube,pole,wires,fence,spruce,hedge,bins,sign,shade} from '../props.js?v=sv1'
+import * as P from '../props.js?v=sv1'
+import {level,aged,courses,band,kerb,turf,blot,puddle,bush,thicket,rough,LAWN,SOIL,TAR} from './s05.js?v=sv1'
+const {box,tube,pole,wires,fence,spruce,hedge,bins,sign,thuja}=P
 const {hypot,sin,cos,max,min,PI}=Math
 const run=(spec,p,t)=>block(spec,p,t.ground,t.quad,t.tri,t.fill,t.detail,null)
 const top=(t,p)=>max(...p.map(([x,z])=>t.ground(x,z)))
@@ -31,16 +33,6 @@ function wall(t,a,b,y,map=h=>h){
  }
  return {L,at,face,solid,win}
 }
-// Low gable roof over a plain rectangular footprint, ridge along its long side.
-function gable(t,p,y,rise,color,over=.5){
- if(t.detail)return
- const long=hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])>hypot(p[2][0]-p[1][0],p[2][1]-p[1][1]),q=long?p:[p[1],p[2],p[3],p[0]]
- const cx=q.reduce((s,a)=>s+a[0],0)/4,cz=q.reduce((s,a)=>s+a[1],0)/4
- const e=q.map(([x,z])=>{const l=hypot(x-cx,z-cz);return [x+(x-cx)/l*over,y,z+(z-cz)/l*over]})
- const r=[[1,2],[3,0]].map(([i,j])=>[(e[i][0]+e[j][0])/2,y+rise,(e[i][2]+e[j][2])/2])
- t.quad(e[0],e[1],r[0],r[1],color,2,.95);t.quad(e[2],e[3],r[1],r[0],color,2,.8)
- t.tri(e[1],e[2],r[0],0x8d6a48,1,.9);t.tri(e[3],e[0],r[1],0x8d6a48,1,.9)
-}
 // Dry brush, brambles and dumped branches: a flat litter patch with stems standing out of it.
 function scrub(t,pts,{h=.9,w=2,color=0x47443c}={}){
  pts.forEach(([x,z,k=1],n)=>{
@@ -55,15 +47,6 @@ function scrub(t,pts,{h=.9,w=2,color=0x47443c}={}){
   }
  })
 }
-function pave(t,a,b,left,right,h,color){
- if(t.detail)return
- const L=hypot(b[0]-a[0],b[1]-a[1]),dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L,n=Math.ceil(L/4)
- const P=(s,d)=>{const x=a[0]+dx*s+dz*d,z=a[1]+dz*s-dx*d;return [x,t.ground(x,z)+h,z]}
- for(let i=0;i<n;i++)for(let j=0;j<2;j++){
-  const c=left+(right-left)*j/2,d=left+(right-left)*(j+1)/2
-  t.quad(P(i*L/n,c),P((i+1)*L/n,c),P((i+1)*L/n,d),P(i*L/n,d),color,.51)
- }
-}
 // Separate welded panels, each with its own pair of posts as seen at 226 s.
 function panels(pts,step){
  const out=[]
@@ -74,10 +57,9 @@ function panels(pts,step){
  return out
 }
 const birches=[[-1983.6,202.8,15],[-1988.6,199.5,16],[-1992.4,197.6,14],[-2001,191.3,15],[-2041,191,16]]
-const flatsB={floors:5,storey:2.75,plinth:.9,wall:0xaeab9d,base:0x8a877e,trim:0xa8a498,roofColor:0x6b6964,seams:false,
- balcony:[0x3d4445,0x8e979a,0x6a5a4c],frames:[0xf0eee6,0xf0eee6,0xd8d3c4],face:[-1900,200]}
 // --- Dormitory: seven floors, blank end to the lane with a stack of corridor balconies.
-function dormitory(p,t){
+function dormitory(p,o){
+ const t=level(o,p,.1)
  run({floors:7,storey:2.9,plinth:.6,parapet:1.1,wall:0x989080,base:0xb39f8b,trim:0x77736b,roofColor:0x66645f,
   front:'wwwwwwwwwwwwwwwwwwww',back:'wwwwwwwwwwwwwwwwwwww',end:'.',face:[-1990,120]},p,t)
  const w=wall(t,[-2013.78,152.37],[-2031.67,162.83],top(t,p)),m=w.L*.58
@@ -100,8 +82,9 @@ function shed(p,t){
 }
 // --- Derelict kindergarten: low wall with small openings and a butterfly roof structure.
 const K=[-2036.84,210.12],kE=[.5035,.864],kN=[-.864,.5035]
-function kindergarten(p,t){
- run({floors:1,storey:2.5,plinth:.3,parapet:.3,wall:0xa8927f,base:0x8d8071,trim:0x7e5744,roofColor:0x6c655c,
+function kindergarten(p,o){
+ const t=o
+ run({floors:1,storey:2.5,plinth:.3,parapet:.3,wall:0xb4a394,base:0x958a7d,trim:0x7a6454,roofColor:0x6c655c,
   front:'.nn.nn.nn.nn.nn.nn.',back:'.nn.nn.nn.nn.nn.nn.',end:'.',frames:[0x5b4d42],face:[-2070,200]},p,t)
  const y=top(t,p),P=(a,b,h)=>[K[0]+kE[0]*a+kN[0]*b,y+h,K[1]+kE[1]*a+kN[1]*b]
  const w=wall(t,[K[0],K[1]],[-2010.21,255.85],y)
@@ -123,7 +106,7 @@ function kindergarten(p,t){
  }
  for(const u of [9.6,13.2,16.6]){w.face(u-.95,u+.95,1.45,2.1,.04,0xe6e4de);for(const s of [-.45,.45])w.face(u+s-.38,u+s+.38,1.53,2.02,.06,0x2f3236)}
  w.face(18.9,19.8,1.5,2,.04,0xd8d4ca)
- w.face(0,21,2.45,2.95,.14,0x8a5a43)
+ w.face(0,21,2.55,2.95,.14,0x7c6455)
  // Plaster lost down to darker render.
  for(const [u,U,h,H] of [[21.5,24,1.6,2.6],[29,32,.2,1],[38,41,1.9,2.6],[43,47,.1,.7],[7.6,8.4,.3,1.3]])w.face(u,U,h,H,.02,0x8b7768)
 }
@@ -132,7 +115,7 @@ function kindergarten(p,t){
 const a0=-.54,S=sin(a0),C=cos(a0),O=[-2123,125]
 const uv=(u,v)=>[O[0]+u*C+v*S,O[1]+u*S-v*C]
 function palaceRear(t){
- const y=t.ground(...O),back=-68.4,front=-60.27,col=0xaaa18c,stain=0x87806f
+ const y=t.ground(...O),back=-68.4,front=-60.27,col=0x9d998d,stain=0x827e73
  const p3=(u,v,h)=>{const q=uv(u,v);return [q[0],y+h,q[1]]}
  const end=wall(t,uv(15,back),uv(-15,back),y),
   // The terrain at the rear is 2.2 m above the plaza on the south-east side and 1.6 m below it on the
@@ -150,7 +133,7 @@ function palaceRear(t){
    t.quad(p3(u,back-.35,h-.12),p3(U,back-.35,H-.12),p3(U,back-.35,H+.05),p3(u,back-.35,h+.05),0x4a443f)
   }
   for(const u of [15,-15])t.quad(p3(u,back,-3),p3(u,front,-3),p3(u,front,12.5),p3(u,back,12.5),col,1,.95)
-  end.solid(-.1,end.L+.1,5.62,5.77,0,.22,0x7d7668)
+  end.solid(-.1,end.L+.1,5.62,5.77,0,.22,0x6f6b62);end.face(0,end.L,5.1,5.62,.02,0x8a8579);end.face(0,end.L,.6,1.3,.045,0x8b887c)
   se.face(0,V(front),-2,12,.03,col,.95);nw.face(N(front),nw.L,-2,12,.03,0xb5ac98,.9)
   se.solid(V(-61),V(back)+.1,4.1,4.28,.04,.24,0x7d7668)
   nw.solid(0,nw.L,4,4.15,.04,.16,0x8d8676);nw.face(0,nw.L,-2,1,.05,0x8a5a4a)
@@ -185,6 +168,8 @@ function palaceRear(t){
  for(const v of [-60.2,-42.6])se.solid(V(v),V(v)+.12,.3,12,.03,.16,v<-50?0x6c6a63:0xc5c8c8)
  for(const h of [6.9,9.6]){end.face(0,end.L,h,h+.025,.015,stain);se.face(V(front),V(back),h,h+.025,.035,stain)}
  // Damp streaks under the eaves and above the plinth course.
+ for(let i=0;i<46;i++){const r=k=>{const q=sin(i*12.9+k*78.2)*4375.8;return q-Math.floor(q)},w=i%2?end:se,u=i%2?r(1)*29:V(front)+r(1)*7.5,top=r(2)<.5?12-r(3):5.5,l=.6+2.4*r(4)
+  w.face(u,u+.1+.35*r(5),top>6?top-l:top-l*.6,top,.04,i%3?0x8f8b80:0x87837a)}
  for(const [u,U,h,H] of [[1.2,1.9,4.4,8.6],[7,7.6,9,12.4],[12,13,4.4,5.4],[20,21.4,4.4,6.2],[24.5,25,8,12],[0,3.6,.6,1.3],[15,19,.6,1.1]])end.face(u,U,h,H,.02,0x968d79)
  // End wall, ground floor.
  foot.win(2.2,1.4,3.4,1.3,{grill:true});foot.face(4.9,5.9,.9,3.1,.05,0x3a3330);foot.win(7.6,1.7,3.5,1.2,{grill:true})
@@ -199,31 +184,21 @@ function palaceRear(t){
  for(const v of [-23.5,-19.6])for(const h of [5,8.4])nw.win(N(v),h,h+1.9,2.6,{parts:4})
  nw.win(N(-47.5),8,10.4,1.3);nw.face(N(-48.1),N(-46.9),5,5.8,.08,0x59646a);nw.solid(N(-49.9),N(-49.8),.3,12,.03,.14,0x8b8d8a)
 }
-// --- Brown-brick flats, four floors, low slate roof, flats patched with white render.
-const flatsC={floors:4,storey:2.8,plinth:1,wall:0x8d7659,base:0xb9b4aa,trim:0x6d655b,roofColor:0x6e6c68,parapet:.1,
- front:['.WsWWwWsWWwWsWwW','.gswggwsggwgsgwg','ggswggwsgxwgsgwg','ggswgxwsggwgsgwg'],back:'wWwwWwWwwWwWwwWw',end:['.w..','.ww.'],
- balcony:[0xe2e2de,0xd5d6d3,0xdcdcd8,0x5f4746,0x8f9698],frames:[0xf3f2ee],face:[-2155,225]}
-function brickC(p,t){
- run(flatsC,p,t)
- const y=top(t,p);gable(t,p,y+12.5,1.9,0x67655f,.7)
- const f=wall(t,[-2139.4,192.68],[-2186.3,220.97],y),e=wall(t,[-2146.55,181.44],[-2139.4,192.68],y)
- if(!t.detail){
-  f.solid(.25,4,-1,3.6,0,1.25,0xcfcac4);f.solid(.25,4,3.72,6.5,0,1.3,0xd3d5d4)
-  f.solid(.1,4.15,3.58,3.72,0,1.45,0x4b4744);f.solid(.1,4.15,6.5,6.62,0,1.5,0x4b4744)
-  e.face(5.9,e.L,-1,3.75,.06,0xcdc7c1);e.face(0,e.L,3.75,3.87,.07,0x55504b)
-  for(const u of [9,22,35,48]){const q=f.at(u,0,-5);box({...t,ground:()=>y},[q[0],q[2]],[1,.6],1,.7,12.5,14.9,0x85796c)}
-  return
- }
- const g=wall(t,f.at(.25,0,1.3).filter((_,i)=>i!==1),f.at(4,0,1.3).filter((_,i)=>i!==1),y)
- g.win(1,1.7,3.1,.9);g.win(2.8,1.7,3.1,1);g.win(1.7,4.5,5.9,1.6,{parts:3})
- e.win(8.3,1.85,3.3,1.5,{parts:3});e.solid(6,6.7,5,5.55,.02,.34,0xe3e4e0)
- f.solid(.02,.14,-.5,12.4,.02,.14,0x6c6a66);f.solid(4.4,4.52,-.5,12.4,.02,.14,0x6c6a66)
- for(const [u,U,h,H] of [[1,1.9,9,10],[3.5,4.4,6.8,7.3],[10,11.4,10.8,11.6],[.4,1,4.2,5.1]])e.face(u,U,h,H,.02,0xa08e74)
-}
 const poles=[[-1949.8,225.8],[-1975.3,208.8],[-1999.8,192.2],[-2021,183.3],[-2048,174]]
 const prop=(at,draw)=>({at,draw})
+const lane=[[-1932,232],[-1963,211.3],[-1983,198],[-2007.8,181.4],[-2013,178.7],[-2019.8,178.3],[-2037.2,182.2],[-2046.4,181],[-2051.2,178.7],[-2054,175.6]]
+// Ground colour away from the asphalt: brown thicket behind the kindergarten fence, lawn elsewhere.
+function green(x,z){
+ const s=(-1938-x)*.83+(228-z)*.556
+ // Leave out the cells that lie wholly under the lane.
+ for(const q of [lane,[[-2054,175.6],[-2108.4,207]]])for(let i=1;i<q.length;i++){const [a,b]=q[i-1],u=q[i][0]-a,v=q[i][1]-b,k=max(0,min(1,((x-a)*u+(z-b)*v)/(u*u+v*v)));if(hypot(x-a-u*k,z-b-v*k)<1.1)return 0}
+ if(x>-2066&&z>186+max(0,(x+2010)*.667)+1.8*sin(x*.9)+1.2*sin(x*.37+z)&&!(x>-1975&&z<218))return 0x5a5340
+ if(x<-2119&&z>203-(x+2119)*-.58)return 0
+ return s>-4?LAWN:0
+}
 export default {
  id:'s04',
+ pave:false,
  route:[[-1938,228],[-1963,211.3],[-1983,198],[-2007.8,181.4],[-2013,178.7],[-2019.8,178.3],[-2037.2,182.2],[-2046.4,181],[-2051.2,178.7],[-2053.9,174.9],[-2085,193.2],[-2108.4,207],[-2121.1,188.8]],
  buildings:[
   
@@ -235,13 +210,14 @@ export default {
   {at:[-1990,258],floors:1,storey:3.2,plinth:.3,wall:0xc4c6c4,base:0x8f918d,trim:0x77736b,roofColor:0x6c6a66,front:'.w.w.w.w.w.',back:'.w.w.w.w.w.',end:'.'},
   
   // Red-brown brick, end wall with two window columns at 255 s, white balconies on the street side.
-  {at:[-2180,148],floors:4,storey:2.8,plinth:1.1,wall:0x6c5549,base:0x6b5a50,trim:0x4b3a33,roofColor:0x62605c,parapet:.5,
-   front:'.ww.gswgwswgwswg',back:'wwwwwwwwwwwwwwww',end:['WwsWwWwsWwWwsWwW','gwswgwgswgwgswgg'],balcony:[0xe2e2de,0xd9dad6,0xb4b6b2],frames:[0xf3f2ee],face:[-2150,200]}
+  {at:[-2180,148],draw(p,o){const t=level(o,p);run({floors:4,storey:2.8,plinth:.9,wall:0x78635a,base:0x776a62,trim:0x54443d,roofColor:0x62605c,parapet:.5,
+   front:'.ww.gswgwswgwswg',back:'wwwwwwwwwwwwwwww',end:['WwsWwWwsWwWwsWwW','gwswgwgswgwgswgg'],balcony:[0xe2e2de,0xd9dad6,0xb4b6b2],frames:[0xf3f2ee],face:[-2150,200]},p,t);courses(t,p,.9,12,0x6b574e)}}
  ],
  props:[
   prop([-2092,172],palaceRear),
   prop([-1990,203],t=>{
    for(const [a,b] of panels([[-1971.5,212.5],[-2010.5,186.6],[-2022,186.2],[-2038,188.4],[-2050,193],[-2062,200]],2.9))fence(t,[a,b],{type:'bars',h:1.7,color:0x46443c,post:9,postColor:0x3b3a34})
+   if(P.birch){for(const [x,z,h] of birches)P.birch(t,[x,z],h,2.7);return}
    // White bark over the trunks drawn by the shared bare-tree helper (same axis, 2 cm thicker).
    for(const [x,z,h] of birches){
     const e=x*7+z*11,k=.24+.07*sin(e),r=2.4,y=t.ground(x,z),at=(d,q)=>[x+r*d*cos(e)+.28*q*sin(e),y+h*q,z+r*d*sin(e)+.34*q*cos(e)]
@@ -260,29 +236,57 @@ export default {
   }),
   prop([-1995,216],t=>{spruce(t,[-1995,216],13);spruce(t,[-1991,230],13,2)}),
   prop([-2047,196],t=>{spruce(t,[-2046.5,195],16,3.4);spruce(t,[-2052,198.5],14,3);scrub(t,[[-2043,193],[-2056,201],[-2061,203],[-2068,206],[-2075,209]],{h:1,w:1.8})}),
-  // Gravel turning at the kindergarten gate, parking strip opposite the palace rear, street to the south-west.
-  prop([-1963,217],t=>pave(t,[-1966,212.5],[-1972,222],-3.5,3.5,.1,0x7c766c)),
-  prop([-2083,199],t=>pave(t,[-2066,182],[-2103,203.9],-8.6,-3.2,.12,0x74726d)),
-  prop([-2068,172],t=>pave(t,[-2061,177],[-2071,160.2],-2,10.5,.16,0x6b6a67)),
-  prop([-2109,210],t=>pave(t,[-2105.5,207.5],[-2115,217.5],-2.2,3.2,.2,0x6b6a67)),
-  // The terrain mesh cuts through the lane at the bend. A raised skin keeps the asphalt whole.
-  prop([-2062,180],t=>pave(t,[-2054.5,175.2],[-2075,187.3],-1.75,1.75,.27,0x696968)),
-  prop([-2133,168],t=>pave(t,[-2121.5,188.5],[-2150,141],-2.8,2.8,.15,0x666665)),
+  // --- Ground: grass everywhere, brambles and leaf litter round the kindergarten, pale wet
+  // asphalt with worn kerbs. No pavements on the lane, 212-238 s.
+  ...[[-1985,230,-2035,161,-1936,287],[-2085,225,-2116,161,-2035,287],[-2070,160,-2116,125,-2035,161],[-2135,165,-2176,135,-2116,183]].map(([x,z,...b])=>prop([x,z],t=>turf(t,b,green,(x,z)=>lane.some(q=>hypot(q[0]-x,q[1]-z)<16)))),
+  prop([-1985,198],t=>{
+   band(t,lane,-2.15,2.15,.17,TAR);aged(t,lane,2.1)
+   kerb(t,lane,2.2,{gaps:[[24,38],[96,101],[131,170]]});kerb(t,lane,-2.2,{gaps:[[31,40],[84,97],[147,151]]})
+   // Side drive to the silicate-brick flats, 215 s, the dormitory drive, the gravel turning by the gate.
+   band(t,[[-1966,207],[-1972,199]],-3,3,.15,0x787672);band(t,[[-2013,178],[-2001.5,156.5],[-1999,142]],-2.1,2.1,.15,0x7b7a79)
+   band(t,[[-1966,212.5],[-1972,222]],-3.5,3.5,.14,0x736d63)
+   // Washed-out soil and leaves along the kerbs.
+   for(const [x,z,a,b,c] of [[-1950,222.6,4,.8,0x5b5242],[-1979,202.6,5,.7,0x5f5743],[-1957,210,3,.6,0x5a5140],[-1996,185.6,4,.7,0x5f5743],[-2002,188.5,5,1,0x564d3d],[-2034,185.5,5,1.3,0x5b5140],[-2044,184.8,4,1,0x544b3b]])blot(t,[x,z],[-.83,-.556],a,b,.15,c)
+   puddle(t,[-1961,211.5],[-.83,-.556],1.5,.4,.19);puddle(t,[-2030,181.6],[-.97,-.2],1.3,.35,.19);puddle(t,[-2055.5,177.3],[-.8,.5],1.2,.3,.2)
+  }),
+  prop([-2083,188],t=>{
+   // Palace rear: asphalt right up to the wall with a low kerb, parking strip opposite, 239-252 s.
+   const q=[[-2054.5,175.2],[-2108.4,207]]
+   band(t,q,-2.15,2.15,.27,TAR);aged(t,q,2.1,.29);band(t,[[-2061,179],[-2110,207.9]],-9.3,-2.3,.2,0x7c7b7b);kerb(t,[[-2061,179],[-2106,205.5]],-2.25,{h:.38})
+   band(t,[[-2074,186.6],[-2110,207.9]],2.3,8.4,.19,0x777572);band(t,[[-2074,186.6],[-2110,207.9]],2.15,2.6,.3,0x9a978f);blot(t,[-2054,179.4],[-.86,.5],6,1.9,.242,TAR);kerb(t,[[-2046.8,183.2],[-2050,182.9],[-2053.5,182.2],[-2056.5,181.5],[-2058.9,180.6]],.01,{h:.34});kerb(t,[[-2060,178.4],[-2073,186]],2.3,{h:.36})
+   band(t,[[-2061,177],[-2071,160.2],[-2091,126]],-2.3,10,.16,0x757474)
+   for(const k of [14,31,44])puddle(t,[-2054.5-k*.861,175.2+k*.508-1.2],[-.861,.508],1.4,.4,.3)
+   // Soil heap with cut grass behind the parked cars.
+   blot(t,[-2068,189],[-.86,.5],5,1.6,.15,SOIL);for(const [x,z] of [[-2066,188.5],[-2070,190.5],[-2073,193]])bush(t,[x,z],.8,1,0x5b4b40)
+  }),
+  prop([-2133,168],t=>{
+   // Corner at the bins and the street past the palace side, 251-262 s.
+   band(t,[[-2105.5,207.5],[-2115,217.5]],-2.2,3.2,.2,0x6f6e6c);band(t,[[-2108.4,207],[-2121.3,188.6]],-2.5,2.4,.19,TAR);band(t,[[-2121.1,189.4],[-2150,141]],-2.8,2.8,.18,0x828281);aged(t,[[-2123,186.2],[-2149,142.6]],2.7,.2)
+   kerb(t,[[-2112,206.5],[-2119,196.3]],2.3);kerb(t,[[-2110.3,201.5],[-2120,187]],-2.5,{h:.3})
+   kerb(t,[[-2121.5,188.6],[-2150,141]],-2.9);kerb(t,[[-2124.5,183.6],[-2150,141]],2.9)
+   // Path along the palace side and the strip of soil under the limes.
+   band(t,[[-2112,190],[-2137,148]],-1,1,.15,0x8a877f);blot(t,[-2126,173],[-.5,-.86],13,1.6,.145,0x5d5643,2.2);puddle(t,[-2127,178.5],[-.5,-.86],1.8,.4,.2)
+   rough(t,[[-2126,188],[-2142,161]],{w:1.4,h:.3,color:0x857b56,green:.6})
+  }),
+  prop([-1960,216],t=>{
+   rough(t,[[-1940,229.6],[-1958,217.6]],{w:1.8,h:.4,color:0x84795a});rough(t,[[-1944,219],[-1962,207]],{w:2,h:.4,color:0x867d58,green:.5});rough(t,[[-1975,207],[-2005,187]],{w:2,h:.4,color:0x7f7550});rough(t,[[-2016,182.5],[-2034,186]],{w:2,h:.35,color:0x6f6549,green:.15})
+   for(const [x,z,h] of [[-1948,214,1.6],[-1952,211.5,1.3],[-1945,216,1.8],[-1976,199,1],[-2017,169,1.2]])bush(t,[x,z],h,h*.8,0x62544a)
+   thicket(t,[[-1950.5,213.4],[-1956,209.7]],{h:1.2,w:1.1})
+  }),
   prop([-2116,211],t=>{bins(t,[-2114.3,208.8],[.5,.86],{n:2,roof:0x3c3a33});bins(t,[-2113.5,215.5],[.5,.86],{n:2,roof:0x3c3a33})}),
   prop([-2108,217],t=>{pole(t,[-2107.5,217.5],{h:7});pole(t,[-2119.3,199.2],{h:8.5,color:0x4c443c});wires(t,[[-2107.5,217.5],[-2119.3,199.2]],{h:6.9})}),
   // Golden weeping willow behind the parked cars, 244-250 s.
   prop([-2087,213],t=>{
+   if(P.willow){P.willow(t,[-2087,213],9,4.2,0x8f7f45);return}
    if(t.detail)return
    const x=-2087,z=213,y=t.ground(x,z);tube(t,[x,y-.1,z],[x,y+5.5,z],.24,0x5d5140,6,.12)
    for(let i=0;i<170;i++){const a=i*2.4,r=3.6*Math.sqrt((i+1)/170),h=8.6-r*.75+.5*sin(i*7),l=min(h-.5,3+2*sin(i*3)**2),X=x+r*cos(a),Z=z+r*sin(a),w=.14
     t.tri([X-w*sin(a),y+h,Z+w*cos(a)],[X+w*sin(a),y+h,Z-w*cos(a)],[X+.3*cos(a),y+h-l,Z+.3*sin(a)],0x8b7a3c,1,.75+.3*(i%5)/5)}
   }),
   prop([-2100,216],t=>scrub(t,[[-2078,208,1],[-2083,211],[-2091,214],[-2096,217,1.2],[-2101,219,1.1],[-2106,222,1],[-2113,221]],{h:1.1,w:2.2})),
-  prop([-2160,209],t=>{hedge(t,[[-2144.6,180],[-2136.6,192.6],[-2138.4,194.7]],{h:1.1});hedge(t,[[-2143,197.4],[-2184,222.2]],{h:1})}),
-  prop([-2131,200],t=>sign(t,[-2130.5,200.3],[.86,-.5],{shape:'triangle',h:2.9,size:1})),
   prop([-2147,153],t=>{const o=[-2148.5,153];pole(t,o,{h:8.5,color:0x4f5350,arm:[.86,-.5]});pole(t,[o[0]-.02,o[1]],{h:8.5,color:0x4f5350,arm:[-.86,.5]})})
  ],
- trees:[...birches.map(([x,z,h])=>[x,z,h,2.4]),
+ trees:[...(P.birch?[]:birches).map(([x,z,h])=>[x,z,h,2.4]),
   [-1960,205.5,7,2],[-2019,167.5,4.6,2],[-2031,172.5,15,3],
   [-2119,203.5,11,3],[-2120.5,209,11,3],[-2096,223,12,4],[-2104,226,13,4],[-2112,228,12,4],[-2123,223,12,3.5],[-2131,215,12,3.5],[-2070,213,11,3],
   [-2110,190,11,2.5],[-2123,176.5,12,4],[-2128,168,13,4],[-2133,159.5,12,4],[-2138.5,150.5,12,4],

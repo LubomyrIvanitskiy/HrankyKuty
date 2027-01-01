@@ -1,0 +1,207 @@
+<!doctype html><html lang="uk"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Де стоять хрести? · DEV · Гранки-Кути</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;color:#163d35;background:#f7f6ef;font:16px/1.35 system-ui;max-width:1000px;display:flex;flex-direction:column;height:100vh;height:100dvh}
+header,footer{padding:10px 14px}header{padding-top:max(10px,env(safe-area-inset-top))}footer{padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.row{display:flex;align-items:center;gap:8px}h1{font:700 21px Georgia;margin:0;flex:1}small,#tip{color:#52665e;font-size:14px}button,a,select{font:600 15px system-ui;color:inherit;border:0;border-radius:12px;background:#e2ede7;padding:10px;min-height:44px;cursor:pointer;touch-action:manipulation}
+#slots{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:10px 0}
+#slots button{position:relative;padding:2px;background:#e1e6dd;border:2px solid transparent;height:clamp(49px,9vh,78px);overflow:hidden}
+#slots button[aria-pressed=true]{border-color:#086555;background:#cbe7dc}
+img{width:100%;height:100%;object-fit:contain}b{position:absolute;top:0;left:0;background:#fffdf2;font-size:12px;padding:1px 5px;border-radius:0 0 8px 0}
+.done b{background:#086555;color:white}#name{font-size:17px;line-height:1.15}#desc{flex:1}a{display:flex;align-items:center;text-decoration:none}
+main{flex:1;position:relative;min-height:195px;overflow:hidden;background:#e5eadb}
+canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crosshair}
+nav{position:absolute;right:10px;top:10px;display:grid;gap:6px}
+nav button,#layer,#credit,#scale{background:#fffffff5;box-shadow:0 1px 6px #15342b24}
+nav button{width:45px;font-size:23px;padding:0}
+#layer{position:absolute;left:10px;top:10px}#credit,#scale{position:absolute;bottom:5px;right:6px;font-size:11px;padding:2px 5px;pointer-events:none}
+#scale{left:6px;right:auto;text-align:center;border-bottom:2px solid}
+#tip{display:block;margin:0 0 8px}#copy{flex:1;background:#096455;color:white}button:disabled{opacity:.5;cursor:default}
+dialog{border:none;border-radius:18px;width:min(94vw,420px);color:inherit}dialog::backdrop{background:#102d29a8}
+textarea{width:100%;font:15px monospace;margin:12px 0}#status{font-size:14px}
+@media(max-height:520px){#slots{margin:3px 0}header,footer{padding:4px 8px}header>.row:first-child{display:none}#slots button{height:43px}#tip{margin-bottom:3px}}
+</style></head><body>
+<header><div class="row"><h1>Де стоять хрести?</h1><strong id="count"></strong></div>
+<div id="slots"></div>
+<div class="row"><div id="desc"><strong id="name"></strong><br><small id="where"></small></div><a id="card" target="_blank" rel="noopener">Опис ↗</a></div></header>
+<main><canvas aria-label="Карта. Торкнися потрібного місця"></canvas>
+<button id="layer">Супутник</button><nav><button id="plus" aria-label="Наблизити">+</button><button id="minus" aria-label="Віддалити">−</button><button id="center" aria-label="До пам’ятки">◎</button></nav>
+<span id="scale"></span><span id="credit">© OpenStreetMap contributors</span></main>
+<footer><span id="tip" role="status"></span>
+<div class="row"><button id="undo">Скасувати</button><button id="next">Далі ›</button><button id="copy">Копіювати</button></div></footer>
+<dialog><strong id="status"></strong><textarea readonly rows="5" aria-label="Посилання з координатами"></textarea>
+<div class="row"><button id="again">Скопіювати</button><button id="close">Закрити</button></div></dialog>
+<script>
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d')
+const sites=[["Пам’ятник Петра і Павла", "Біля стадіону в Берездівцях", [-338, -578], "data:image/webp;base64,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"], ["Хрест на Кутах", "Біля джерела під Руфлею", [104.2, -106.25], "data:image/webp;base64,UklGRnITAABXRUJQVlA4WAoAAAAQAAAAhwAAhgAAQUxQSPoMAAAB8Ibt/+I0/v89E9yX4k6deqm7u9u6a229Du+6uzvrUnelXqx0cacGbdGGGA5JZh43MplJQibH+2ZETABZaPsPkt63JyvQIVoO+RZXK6BdGQBZRyugiwKAsocV0K0UwJtuVkBoIYCi1lZA+AsAL6yBsGcAnodbAaFPADwNswJCCgEUhloBwfkACkKsgKBcAHnBVkBgNoCcICsgIBNAVqAV4J8OICNAdOwjbAX5pQFI9xcb3w3F2zo7Sfj5pgJI8xMZlxMM8OrOsfnjIjzsBPiLTFARuOtfPvo7+oM+ga5EXili1FtugLNZln91z7dv5+n5iEzIiWpenEy9DsCzCYGOEjEh59Gbdp7ILq3jw83Ic2/unT+hg5edWOjb+7abtHBHbI5MC9YQd23J47/Xf9ivjRMRuYkAt5Nf35m76oVwaqqfx/6xZMGNdxxEgoikK3VAfVmTEMPV251Eo3sVED+tVxaHMvlFLcsPL0PEwm6DDrkdyTuFQzaj3Zgvdl/JkjcZehMpFt5pYKOIfFM5cNaOiOwDI2eu/DX+lRLA4zCx8MmAarCBhmYUtCeD0lZtBi6/sLy9RCzCX6GivYHnz8H8bIjTkcTTMx7yXgbSTwKrBIhpq2TovjaQvAs4YitWNt9rcN6JK+Uo2A0SsaKeKqhncT3NAxtNou28F8jr65UCoKEJNVPFi/rIgPzN+eC84ypiNl/IAVbDoZxGYi6dqwC3dputqJHNmPhmFoDyR3cS++D3XgHI8CHx90oBkOZnBfimAkj3/39fq0CpVeD/+YPMbdMGeTqJXJtFKRoAjDLjzsa5o4I9RUrSeW0+C0BR0Aj96pdJh1dO7RZoQ14pANLEwq7v7mKg+loGTgZPmLPlSqKyEQCaFVnn9377FECqtyg4j/m9Eqj/Z5zbH/hDQkQ2b0UOXXro+qsqBgBYAK++6errZOk8pp9XAfXIDiLpb/hVSoZdwrp9GXUio1gHAJqK/ItbFg7s4G6x/D69XQ8mf+U2pHqTNAYxfDjtPfoUAtDU6QCgtvTen9GT+3nZW5zwHx9rgOa14fQlcgd42R/FUUFEPikA8idO3/RbckUtADCK9Ftbvxwf7Cm1FDZdVuUyqEttqO5G9AM0pamD9uOQRJhvKoA0byLybjv6xy2386tYAKgtSj22ek6XULsW5zDowEug+sKMyPKaXu2jnwDQTdmF/UbzJ4Mu3v3fXXI2vqQJAJqVT84d+3JkZyfbFuM67VQVwGCPM4WUNZ59DgBv9gbtwh7Tcdq4dB4299DFpwoNAGhK4i8u+miAt3tLWFsHQKXAehunGSpwH5HSbuwi8+B2CO36wcrf0orqoV9VGLd1+ZgO4YHOZvUbWAZgUXTisgKAJuEqix0kMTdOW8+wSV/uvZ1ZzQBA7ZvinGiz2oP/Pt95UgaDbzYdR4vhlNj7Dpy69vdMHQDEmNVuXLUL+r5Mr04HBvrbTSftFLXxXTvjcAbMzWQAFHQxq+14tC5LC6D86CeVDSuW/V0IbDONH9n12fECyAkwWrulGVo0J1xCoqM52RyEDvqXIqUhZdVdyHYei62maT3yl3IAuhutjGPTc/NTQHv7Q6/PkORsPk7DjlQBQHUFlhKFl1X3IPqCxRaTlN1UAIB2XygZ02HI4VKggVENJvoMiWbjPuWUHIBWg8J4AZuN5ZMC7ppKNEwnI7pN+rcKKD2wtEbZl8PJPLzev1ELgEFqAQrisIQovNTAJmP1eMKhOD17PxqmCfP+4HotwJ7oKR2iVvTRSzCLkPlxjQDkJy/hRgry47CY10ajSCP+l6MDUB8zZPDdEjT9FOLOL3hefBN0hdXsPKKhKnlvc2m/PEMLoPzYMMfluJaM/IdYpKfm2mAEu747nrPQzwqkGQyAmqI7R5ZN7O5vQ0TSiJVZWjQlzIvMw1yiQYqqSL14U9l03/yMBdjnO3rbEEXhahLyHuJnju4c6wU5jogpB6DTAUjzI5/Jp6GrqNYBGmXGxf2fzjhQDAAnfcgrB18Q9ZfLepqB49DDJQA0WdEREiK9ywnIfYifeK0j2oU9hjymnlYAaHq4Il/Pn4iiUftZ5KzVvya8rgXAAKoTcdhF5JPNfkLUR1bZXS/OFK6TTlQBgHZDCHFH4XK8sDXk+CvyPusRLCXy/Ti2FvoXvbxT+NSMJiKpZ+tRX21NYhv/Hum4B7uJvLOYD4h6v6nopvfQeN7vXq0BUCND43DicSkOOUK2jf9HDWjVuRf2r0pqApjypCYcJt9UQ1GoHkWG32GeBhDt5chg3tMr62KS4PlxjQAUp6buR+NIAdkP+HzOsuXVAOrkLAyqds+rwQHySjG0HOqRPGYyhT4GvNI5ZCWd9B4Yp+3SdC2AspgRTrReWJahbhR4AACT8wRnvpcZQoOCQco3E3L1fIhoGb+pugJfQ2kGIog+NYpNj01PWAAvdvSxI6I1aBghINNA9ezF6Rog/5uwf1FaogMaU1d89Xfs0wYdALZWC+DpWE97+hnqETym6Ap8DLRK4XrNcV+Qw+DDpQB02dEdJKS/UlgGR+syXSULBtjcc0cV9Jnkr9q6OUhC+i9qRHVlPQCwVanX159BzRSJocm6fB+iPRyP+d1z5Oc24Z8qAE2Pvgsjg1GoHy4g/QF+dBhyvAmo+v1Xln1eBoO6mpf//bnqvW4z1DgaPvuVHjiZrENR0zsH2hDRJD6eycbz/uB6DfRP+BFPI6Tdx6m/qwDtbwO9N8KIzfJSLa6OGJwJ4MXcFRcTFdBvkmef2ffRsAW6PE+i3RyPjBU0P6EJgCK1CVuIX52QvDSwYEuaq8e+G1tvDE62obwBQG6Es63TRjRfu/xCoQWABjkrW/ZutyPYSeSRxFXCTxIRnaUDUP7LyMlqbBUyjM/leDRroEn/eWSF9lkTTN789Nbu735F9Qj74M4frforo7gRAHTlSjz6YWDvdN07RJGy1xz39ez67yoCgOIdfexoqBpbBNQO5VNSBQC/BnfYUA+z1UBzc/2cPoE29u4hk3fq6gqqGQCoftPInJw4YILsdTsDzqP/kgFg8td2khDRYJUJDgBARRF+21IEc9eq82IPzZvYdo42u1O/aQ+hrKgDAF3N82bFshnhCxDnQv+qAWhTF7UhzgFKbBYyxNC/YBlkPYYGLbXhZRFbPjcy4CCOthm+ogQVMgYAml+UovIbKgM0CV8HkEEj1PDYDZZFYxNauEbxtAw3RkaEPWK+ivxgW71GwQDA35ItMuSFEs8BCmwSUD3Y0EZYTqaxLFXF7BzoM1BW80wH4NUo8kpAipt5BJy3INyMMj+9CYAiA/G21CpO2EYB6kEcruMeaC2O4dIs5I4If+u+sA3G8Hz3Wg0sOlMX63HXDFznxjfB4md53MV/QtYL66kCUFdr4TLNonsJi7TZ9yzeHTwWsk6Y46d1OOx0XQSShawVRkPUOOR6w+LdFbbGCENVOCAKj0w3RIl94uBqskEK7HERgyRTrOAYIMcOl1hL534HiabrX4Wzm+RWQjMsvV6Cifo7T7qmgeXXizdN3fbzaoihydaDhUiaRhL+UzFE0xTSbvsKGIif/fADxRBVo6wmajXxtyqIrHE8Z8fWQXSzBPVXIC6+HiL80P22gCnVEOWinQP4SXuue8qKEJOzMkJCfJwH7iuFCDcnLQwhIh7OY07L0CJrE19D08C0mLpbn/gSp/ttxDmTx7uXVWiR6jNT/a8ic+Zney5lypvMT3lmugcZdL+N+Iivb9ejRVbEjHImpytI8CCyC+wxIzomvrjGjMpjRjgRT/fbqMjUokUW7e5rR0TOV5DoRdxSz7AFjSjPrNSYwYudfe2It/sdtEwmd02EhPSdr/IhoqEN+M2n9/Slf9wvrtUZj8n5X4SUBLYQNm1hCBl0uSGg4/28D4mIJG7th3y9/VxOZaMRmpO/CyHhLaRmCvF0vYVH3nwkXgFSPW5H/25zFsfEP6thedTFfuJHxnS/A3W+qtmcFCdPQTWCj9tdpPjyMaqta+tRn2y/lC5rApRnpnqQcd3vIKlj72nLj98vUunMoez34Y7fQ83vPtL9TcRt599jStSO0U5kbPc7SHQmIslb4cO+3HihkDFNya4+9kQ/CnCPQ1aAWZjc4y6SXMmw45QaJMbce1ajNQabs7qHlEiYRyJygizEIz40th7bpS5tB3229Ux6RQOv5uRFYcQtKBl5gRYi2Y1Pr8dPPiFOB/8uMxYdefBUxegVfO1HhhdDPYqP/dwT8xwsxGNeNl7BtlycNm6hwz/ZdLsZm4nvMtSM40NkTxbR4y7+42Xk3hVYzysKtRP4WUjz6FkuYCXqJlugt+4hxXSRFQLWoGGaBfKKQ6q7uW1A4ywL5PsY6Waxgdda1E+yQE4bHiyyM1nvSmzhFfHDl+4WiGwdJWTyvjJs5yXiA+TYZR0MUmCfdTBUhYPWwXA1jlg+VlA4IFIGAACwJQCdASqIAIcAPpE+mkkloyKhKfM8sLASCWkIcAGS7OcP7J25f5Tw98mm8Xar8B1QTZDrNrYu/J9ohfGLIE8fQh97STp3L70+InCE+FRyCQX6XOdGDcH4kYRmeO70VQpS3sPFu4lO9ui9g4gQzf/Z9LjezMWrF3QD/XCfqYfgOailNKeXKZhIEYfLPu4V/ir6hU1XzKlH+PkgC5LMObsB8q2inE7cIT78QChsk9cjrhrKMgdY+SrZtMpcn4w/wVgDZt1+xW94ap4BR4LCtoq+DH0ixM6Or6E/bcOkcsOBbnz9UitNMMyLqnnuzE6CIHAYdzzm3YDf75fZsSixL4PXzxz3K05DWuzh0fUuqYtXooVg9swvftK/5E6NXVaqkkmFkf/LcfL+j8QstK7+pNmjTUhIxyh4AP7IYAUPgEVunb+tfk4QNg0W4zLy+DCJNrOFjB8NODNCvn7vhzHeQ7EMNVpi/ZNHple23VN5JsAylIzRecnyl7DxEaDJoH7VBxE5lQ0rh/QLQoVW9gUTZbv9G99beF5NXVtSZQVTW7OPSnbKD7DvELQMiNKun/bCdy1fBM6E1+QVd5sSCG3cAVYoHxRY8PusRD/2vxZpHDNPAqZzBfgMY6BRyy7ot1imMlyrMTz4jNKmEwC7gPiTDGgy2HfO2Q79AdM0mUGb9+UkdbL/jw7/5AvfhGRw/VMZUbpuDkQcpQ3GLhh7ibIWjyzrrJ3OcQE05rxsbeezMtaT0Bchju/Yg8mgcmSid/A0ZkjRCJ1OttTaNSAW8zU9wda6r/ZtvATQQQgJGY/gBimO2PCd8+az2aWn/iTXUJiOoJRveBjrSgU65r17AGoB2AlicNfKcixocmnowby/AuFA+CFkVOPhfy1YQDHXVQtbm6JwTYx+26aAdpinemocuHgy1ECrib7pWwHS4Ye7TcGjtXoY0SorbESwkHYevbPFrdXs0GzGP+WSZQXG+MvF+UjwA4pV90VSBBXjSfr0gIw4TLcXX+1eLCvdMOkxPlhAuGEJTqWyy2W+vezGUwWExPey1lwMhw0Qv37POFm7f+mWAhQD3qlY+0SZ0P6wybgoXWmJJ0EjegjTvqEJ5iZ+FEWhN3vm47OKOkCr/2hV1Zy6Vnv/eeMbDRGcWt+2DmobS00n44/UX8N4qzF49Sgvh9u/mQMPk3bcffsQUuXA8Rof8tsl8hbUXh9DyKAve/LknYAhBqEw8c5yWzIhSPFP/+sPD9hNoaL8joqFZzMrK7nZ9a8CdsHbVsiAaxQmSUfY++kks6GUg7yhCIcIEZkbvO9qOZcEFs0Y9iFzq+o9AN3OMrRbSvFrWVWv9+77tFzqT9IXRD7EiA3ostTWS0F8MMMEfbFTo/WCkLnN/Blw1ywEUvBd6DhlBxoooNWGKdVOFvKUk3HLk8XvM6ZWWIK/k1i6Vwvrah0j2bgh59amHEMgWFWSAnCty8WSiLGc6wR3Wxv+FsorIIbdpxW0fZVFC+TQMZB63tLe2dDgRHM0yYKqaE39OXRDIqeyDt+s8hpc6Tz9TRsmGzScnn7H8ReB4eyGUqY3ZIEbMw/bHXRMC/PiK65l4kdiGvqQa0KVwh0n51cdhjpBcNX6MiNv2mL2w+U2H425MsnaEOK8Yvz5eVTT7vzrdGisJgheNM7jTsQso1ODlj3DZkK61XYvtJf3LME0qYg6IWM6DTbT6rqMBfvRh2vwavqDo4G/ojnauuObAVjARaXBxXyecEb2M7XCv2PFGQzCDM4nNlUGe9wMMjEigfW8VwAybMDxt4+/GQBFx9HDxpex9O2hmj4cR2Cn4B7oX4MX/Jfp6J7+6kXNI0emzEu7KO0U3XpAjuAfFxsIJJdudGVqOzvNy27/oeCIKHPOWrE6BH6GLy7OgD95iGI0ZobSBJMREBaABR/yY2wvxG1TLn3b6AMymCsQ7OGYuYFW9chmJJP1tDEBCAJ4kJE6HkoOAMg+WK8uUq7R42FNomj45YsTqmMFLnyjuZtJXbTkhCsS06rKAr0FqYF4T4UcGEAXv2F3FbZFd+7dNT51KOrSj8fCIL0sOUEKlR9/7Sw//2s+3QNswJHsu0YxmrX5hQ3NUdvAoBHXEsQCZXAoNBDfxkDEGvBf/9Q50wlOv1bsXRxbOmL+BTXl2DczHYAAAAAA"], ["Фігура Божої Матері Демчишина", "Подвір’я родини Демчишина", null, "data:image/webp;base64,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"], ["Богородиця в Гайках", "Біля ставів за вулицею Гайовою", [926, -920], "data:image/webp;base64,UklGRkQPAABXRUJQVlA4WAoAAAAQAAAAdAAAjwAAQUxQSOoKAAAN8IX//9q2/f/dHy/JEGyclUalMfP7g2Ps9mZmZmbmow8zM42ZmZmZmdetkCZO7NjS63Fgx24a9fBzXRExASzkkVOOv+v0Sbati479YJ39av9+e7YNWXzSexrAwEmfeOFfnthWLH/nKbN0X/zhE244dd02QDu/9/iMOU3Y9Qt7nH5JveDCmvcfntOjHENy6BdL/35bu8DSvT9ykGHyxpfWrumCbDF44sdf/LcnYkGVD/nQ7sDGq85N9MLaD23XQYgItvvISTf/z+tFVDriY0vAb1x8aRV4/F9e/tjaAYCQS8Dqz+5/7gWThZO894PgF8+/NqVr+7Z/L3/usBRIYgfJwV8Y+febWoUS9vxcCpv/4aaEHqcvPHuPL6wRBCOAyrGfXv83TxRHutdHDqT9zIqXL6HPdaded9KHF9Nr7b2TZxfG3l/cg+zuUyf+okbffvJfX/z4iQOKqMNPP5lSmB+tzd7yf6+wckd6Hiqp0YT2bf9W/fwhZTrfOuPaSiiO6zZetoFOa67xTx1d8+tXnjED9QvP2v+zq6F5zWllivSG/6C7mXvtkcCaY866DWDdf9+89iO1S86iWOPsXJpj8J10jpx8bgYQH/+n1d99haI2c/5B0oW1Lz7WAXHd9hSXupU+TPcdD7ugW7G72+8umoN33PFWN8uFZXVJP8bc+y+5thsU3m6reyi/98LGHMVtur6HXo+YvncOF5c6dt67p9oh18xR4AaGf5P3xJqXsm4uLAvYbTm97//SRNF1Pcp97DzwVIdFYQszeDh9Do++1gEurM59qv2kpUa34pZhLf2GtNXNhQWUl/fF4vVFJ9P6q0OO7We43q3AZZ76j28v72MjnVZhWQCv1Ib6GJ3sKHIZKEX6HK53k4uq66JmP7XNsUvBL57pZ8nGvItcVMIwPtvP0Iy7FPyo+wmRgpeBhH6Fu8hF1XWgP1PwMrBDXyVnXeSi6kyW9VVhtkuBy4RaX6NMFpwMtMr9LNJEwXW2//VD2/UxwlQXuch4uryyN28apuBloDlM79mflYoOGQ6b6aM0QXe5qGTgd+h3zXPdin3sYGx1ky0dde/UNiD+72v7nVjuBrywfs2qDYCQC0oYJs+sf2URc0pP/TZLKHoZ+DI9H1/7T7rLhdU5fEBvHPboTLfiloGhZX3stm6y6IDhsGiij9rgqx0qMFcO/1ztlbyP8b2eyO1ZIxeUt/vhKvpPfnyi83b+EMfucGosotH6yt9nSy5dnKblQdh3xVVZ8Qwde0KOtkih69uHMd/5C6F4Srsz7xc+TQFrvu65epQCzu6eKu21fF7Oo4jj313JN06aj6J23k7K2x7A2ib9v7GDhz/5arTdm1Vw6YEf3mmYrLHh5XVtyKcnpjZN2w0KPez02Z1g+Yry4OIVy0qQVCvlSglPzIsX3JLjPtKAxi+fKkswsmb5yNBQdag6tjzMy2G//+YkuN2c3DiZATFm+dYUjjt5CLfT/I6NLRumnltXb0bbees775iPQz++dBSkkCaJ7KxVX/963bjd3Pzauhwc27P1dkdp0Yb+Vnx5MW630zIy3W0A1ydGa/Nx0/8pHV+yZPHY6Njw4OjworHx7XcaTlCpOjK2KNgxa89MzEBsD+xwfh8a/dDaDLKoksUWFPP5yO3ONq7fONnIbCQJSMYX12rD5aGBwfGxRYvHttu5lqYDZRjsrbrf9+rEKAux1YcIOI8GZifr9UZm8vXrN22qZ3a7MduazWPUEV9alfLmJT3tsfa4SFOhBFhb3TxnzWZrNg9jn94e3Mhnehj/2KHALEkCIKwi6Tpy+DemMTgw58DvfWaGKCzRaVG04dBTdjGNNAlGXZJ9378Cz7osQIBFwWrlZ3YxeSOpyMIdO3/gd2eJWXsgAFhYIBfJ+LtOyrAdUwALVd+9NoLtBAsswIgCHTjk49PEVkiEQZare35rktjOqwZhEGDJVmHs88G927RyVelqwWffm5O3qEhggTswiGLUyBcPApyFxDIgjI4BZ4kEWAAWGFGQAwd/b5rcCjKiu+GVZSHBAgsLI7AoyLDrp3aLbrXLqQALIzrXj5SEjDACLCOsQtjh5LdHHGfLAcAyAjACCwvAHVhgWQVwwjtTYh5A7kBgBGAjwGJOC8Bi4Q9/mZjNDiRggQVzGNFpWRhZdLesBZektLNKALDAolcLLAuwAIOwrDA6JTv2Zm1Vm587yDKdArDAIDAGYdFpYdFphcof7dGe3fz6q3Xs5uapic2ZZ9i6sxQLsAAjMIjeLQvACCupwMrV5erYjjsOI1Wq5UrJmpgXb4FOI8sCjOhuZAFGgBFYEKoD0Pj5U+UApCt2Hh8cqlT3OihhXn//qHUbMpy3pjduagJu5RgEBmFAYAHYCHAXWWBCGTfL8b71zQhkL728qdkaftd7y8zvAR9cOp4gKZTSVM5brWdIE2VRqWN0ABsDwgIsy7IswKWAm9ODVcnMaf3uF3LmXxKE0sDIyIY3R0dr46aUBtBAMAyk2Ek1yaIHxg6yACwwHbUct3IG6XnV5/Zm6z7znwLKv/qB2bYHEreUBBlJKslQHljdYWQBDgySZwmIXkff+67IVt6a3Dw9na9YkecxDW7EchoabQ8l+XRWS+RXLzUCLMDlCBNJqQoO4C6lP/hckwVuhI2DzKjxZjfBwgLCiPFMrJTpMN0/ewoL2CAACyyrNEyOCbIALEqlNBME+t2DBW0QWABOLW8aSpMoG4GVgCfDQIIlyw6eI4aFsKzWmHWrCVjMUa5ANpUMB4coy3I1NVmrUQtgAYg5akMsxPd9JU3y+AbVpC4wSIMJkRjLINO1WsbRTgEZWWA6K0d/prUgBmulNK1CElqycCCErJGWRKdMTCRlrXxIOBjFYJCMYd8vLGGhW+DBaBotjwEORnhRbtrTjCbGolNYirD0o0eZhW9pJLHzdigLywDB++GYhUSIGCzLQCBS/eM2BegglVsOKZ0ygNAzO5RSWTI4GIERAZd2pgBVkj3TGKqoC8Ky8Kvj5dRYAMIktlEoU4zJOM5nBpKAsTqw6FFGGCQbJArSMU+FAGE6DAhkFBFCEUiiEYWRr1+cADIgLAsjsGQQhmAsYZM9uHJxMThPQVEgDCjksmQLhGUUciAYnjzvxS8eVAydwnRghGwEDgZhWSG6o37OTUpXhYJwMMiAZCwMMpYsFJGTaKn+5N+OgShSWVhgkCK688ZRYQjYSFHcded1gaIVRpYiKMTNf/UWhIgciCBp6rRHKFxZshGKKEze+xcjQBIxAVu07/u3EYpWGAQm2Grfe80DAgg2kq2Zl857jKKNsWSEbIR4+cJHRNckGiS9dvO5FYrWrXw4gjqCZ6+4NGXOJJdFft3FbVGs8SEfHBVsCBFNvvAfTXoMtuov/896inbdqTd98xihCAHrkVtuTOg1sV+86M6Egm1ceWqJlaAubp5xS0Lvmrnq/BJbMIYYFk584J8bdApFaeLxfxmh38uv28iWzP/qkTRNy8MjQ4tGBytpqVqpVCulREHaCl77z3uYU3L7iQufEX3f+xBb1Ne9HFtZqz7VmJputnJJSgJKh4aHRsaGKmllaLA6PFhJkyRJkyT0NH3xWQlzSnrrsgsStv4Y82i3Gs3mdKOdtaem6lMT07NZ3m7HVp7HUB2oVIcGKunAyNDQ8Gi1suF/6NXx+kumKdCs1W61ZrPYnq5PT09Oz2aNerPZmGm1R9RL/uLfZRS88zzPYqTX7KpTS2xpVlA4IDQEAACQGwCdASp1AJAAPpFCm0olo7+kpdYry/ASCWUA1AiPVFZy6+v6Z+7LbZeYDzqvOq32DegMB86ilqGadQdpG62YxWU+rfMV6eWS3IeJVJrUZPw7/ks83dXolmO8bIIK4jA739AeZFmTKTzKfnhUKxl5Qct55J/m6fPtNWV7YRqfRhcE9qRiR8b3ULvDik588NjDEI67YkF1Qu4rA8cV/JrnTV+K1UdX9xo+6PWA+eBBq3TAcPFQwcAg5RHvapaawufyIWYRUXRw/uu5mAWh/mrmm2ZYSPq2UCjQItS590RUfs+Uf/RAAP77nODeG74oe0XqGIg+yI5+JzKg36mwBZQg92ywV137kayQzIezBLxuTd8Ey6JLll99hucno0M/bv9CnuAAHSoHi+9W/PAV7/cmf7O/df//k4Ife7JX13T5//uLA7dQco8lyK8md4MjLokackPgLa+sh0dHyq+LtdvYNoWI7wVFA0QAvv8TLl11C6tACr+22/ygQC4BgYBYtWxjVSkGzj4+mDt6N1kEQaONDVYvXQ/XzGqwo7S1CswmbVHgTk2EfAENTHvYkf9xBUqj7tYN7jocpzgdW+4BCehqYRC7UCZILbfN7Ob/CfsfKJxs48yKl+5qC9FkRj/KwkOgRs15geQLHqadRQ/43Y0+nQI+MRd5J25/+q/QSKTxjv2Br1bBcR3w+3QNiiSgtrFwB5jsimljsLCwHP5JPv5/16ZpzuL0tzY2rtUa+WuVwZ/YioUUXs/5bgWxsQnmkAPQCspbb9f1YTbyvG9SiQhRONz0/cmwmMlk2N9lNxg//0YMFfDD8nA5Qyvu2C3BGtnpfhOOr2D44VEr2gOP3nAEnAPbiMlbhhypDuVFn6wBtC3GggvmQAgiTBkupxxWm/5e94528XluoMjz0/L5aLPo0Lu8b618QtWSSWSRHLU73TNhgOx42+utYBX282Ueq8fbh12kKC+Of0VaxSG2QfVXZ7zwDybeBiBpH3SjGRFa6Buuc0QINLDt8KB1ZD2HG2VkK2cBYWOURxqXv5i3ZfZAtCG+UssqgW+UDtIig2Tg1FppVybePg4sWawqSy+lFKpNCnNNHPR+SppvrEf9+DFe+1WSyfZNYx3zt6ziGFX0xyCon0yDYbf1re7KX1iutLdAjKxcU1Ay1ZncX6dOjRjHeL9IFHT0QqJkCZ09z3+IcNBgE58AEbeZEmdSBqeMGYd5+ff2GQk4Mm9pupCmeAHDBrVAACQeMJU+G524QLaTlG0Q1lZDmvgQGUhuXRygpUhnHLTqeNEM2wLPk/bZf1JH0q5NxwjPWVH+Ez34z0B/XKCNu/RiLntsXmmTwJ6Z2DDxNNakKDixzAwuyBk/KMN1ROlBJMQfq5q8OOQszLdCKevHZs/1RE5pnkbX1dN9NOZt3Lz3HoNcUGg39mhmfDgtvAAAAA=="], ["Хрест на честь скасування панщини", "Біля магазину, колишньої гміни", [-93.1, -65.2], "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTUwIj48cGF0aCBmaWxsPSIjNzE4MjdmIiBkPSJNMTUgNDJMNTAgNUw4NSA0Mkw1MCAxNVoiLz48cGF0aCBmaWxsPSJpdm9yeSIgc3Ryb2tlPSIjOWQ5Yzk0IiBkPSJNMjMgMTQ4VjEzNkgzMFYxMjhIMzVWNjhIMjlWNjJINDVWMzhIMzBWMjlINDVWMTZINTVWMjlINzBWMzhINTVWNjJINzFWNjhINjVWMTI4SDcwVjEzNkg3N1YxNDhaIi8+PHBhdGggc3Ryb2tlPSIjOTI3NzU1IiBzdHJva2Utd2lkdGg9IjMiIGQ9Ik00MCAzMkw1MCAzOEw2MCAzMk01MCAzN1Y1NCIvPjxwYXRoIHN0cm9rZT0iIzlhOTk4NSIgc3Ryb2tlLXdpZHRoPSIyIiBkPSJNNDAgODBINjBNNDAgODdINjBNNDAgOTRINjBNNDAgMTAxSDYwTTQwIDEwOEg2MCIvPjwvc3ZnPg=="], ["Символічна могила", "Навпроти Народного дому", [-45, -45], "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTUwIj48cGF0aCBmaWxsPSIjOGU4Yzg3IiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik02IDE0NVYxMTJIMTRMMjkgNEg3MUw4NiAxMTJIOTRWMTQ1Wk00NCAyMkg1NlYxMkg0NFpNNDUgMTExSDU1VjYwSDY5VjQ5SDU1VjMySDQ1VjQ5SDMxVjYwSDQ1WiIvPjxwYXRoIGZpbGw9IiNjNzkzMzIiIGQ9Ik00NSAyMUw0OCAxM0g1Mkw1NSAyMVoiLz48cGF0aCBmaWxsPSIjMzkzODM5IiBkPSJNMjkgMTE2SDcxVjE0MUgyOVoiLz48cGF0aCBmaWxsPSJub25lIiBzdHJva2U9IiNjZTllMzkiIHN0cm9rZS13aWR0aD0iMyIgZD0iTTYwIDg0TDYyIDk5TDY5IDEwNEw3NiA5OUw3OCA4NE02OSA4MFYxMDYiLz48L3N2Zz4="]]
+const key='hk-dev-cross-points-1'
+const valid=p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&Math.abs(n)<10000)
+let pts=Array(6).fill(null),draft=true
+try{const a=JSON.parse(localStorage.getItem(key));if(Array.isArray(a)&&a.length===6)pts=a.map(p=>valid(p)?p:null)}catch{draft=false}
+const incoming=location.hash.slice(1).split(';').map(t=>/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(t)?t.split(',').map(Number):null)
+if(incoming.length===6&&incoming.some(valid))pts=incoming.map(p=>valid(p)?p:null)
+let index=0,x=0,z=0,s=1,W,H,roads=[],homes=[],land={},street=[],sat=false,ready=false,raf=0
+const historyStack=[],tiles=new Map(),pointers=new Map()
+const url=()=>location.href.split('#')[0]+'#'+pts.map(p=>p?p.join(','):'_').join(';')
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(pts));draft=true}catch{draft=false}
+ history.replaceState(null,'',url())
+}
+function refresh(){
+ const n=pts.filter(Boolean).length
+ $('count').textContent=n+' із 6'
+ $('card').href='./?crosses='+(index+1)
+ $('name').textContent=sites[index][0];$('where').textContent=sites[index][1]
+ Array.from($('slots').children).forEach((b,j)=>{
+  b.className=pts[j]?'done':''
+  b.setAttribute('aria-pressed',String(j===index));b.querySelector('b').textContent=(j+1)+(pts[j]?' ✓':'')
+ })
+ $('copy').disabled=!n;$('undo').disabled=!historyStack.length
+ $('tip').textContent=!ready?'Завантажую карту…':pts[index]?(draft?'Збережено на пристрої. ':'')+'Інший дотик перемістить точку.':sites[index][2]?'Торкнися точного місця. Пунктир — орієнтир.':'Знайди подвір’я і торкнися потрібного місця.'
+ draw()
+}
+function select(j){
+ index=j
+ const p=pts[j]||sites[j][2]
+ if(p){[x,z]=p;s=pts[j]?4:j>3?2.5:.84}
+ else{x=0;z=0;s=.36}
+ refresh()
+}
+sites.forEach(([name,,,src],i)=>{
+ const b=document.createElement('button');b.setAttribute('aria-label',name)
+ b.innerHTML='<img alt="" src="'+src+'"><b></b>';b.onclick=()=>select(i);$('slots').append(b)
+})
+$('next').onclick=()=>select((index+1)%6)
+$('center').onclick=()=>select(index)
+$('undo').onclick=()=>{const [j,p]=historyStack.pop();pts[j]=p;save();select(j)}
+const dialog=document.querySelector('dialog'),field=document.querySelector('textarea')
+async function copy(){
+ field.value=url()
+ if(!dialog.open)dialog.showModal()
+ try{await navigator.clipboard.writeText(field.value);$('status').textContent='Скопійовано. Встав посилання в чат.'}
+ catch{$('status').textContent='Скопіюй посилання нижче й встав у чат.';field.focus();field.select()}
+}
+$('copy').onclick=$('again').onclick=copy;$('close').onclick=()=>dialog.close()
+const X=a=>W/2+(a-x)*s,Y=b=>H/2-(b-z)*s
+function draw(){if(!raf)raf=requestAnimationFrame(paint)}
+function path(p){
+ ctx.beginPath();for(const [a,b] of p)ctx.lineTo(X(a),Y(b))
+}
+function satellite(){
+ const size=33554432,u=(180+24.164+x/74100)*size/360,lat=(49.472+z/111180)*Math.PI/180
+ const v=(1-Math.asinh(Math.tan(lat))/Math.PI)*size/2,k=size/360/74100,l=size/360/111180/Math.cos(lat)
+ let ok=0
+ if(s<.65)return 'Наблизь карту для супутника'
+ for(let a=Math.floor((u-W*k/s/2)/256);a<=(u+W*k/s/2)/256;a++)
+ for(let b=Math.floor((v-H*l/s/2)/256);b<=(v+H*l/s/2)/256;b++){
+  const id=b+'/'+a
+  let im=tiles.get(id)
+  if(!im){
+   im=new Image();im.onload=im.onerror=draw
+   im.src='https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/4756/17/'+id
+   tiles.set(id,im);if(tiles.size>150)tiles.delete(tiles.keys().next().value)
+  }
+  if(im.naturalWidth){ctx.drawImage(im,W/2+(256*a-u)*s/k,H/2+(256*b-v)*s/l,256*s/k+1,256*s/l+1);ok++}
+ }
+ return ok?'Esri · 2016–18':'Поки показано схему'
+}
+function paint(){
+ raf=0
+ const d=Math.min(devicePixelRatio||1,2)
+ W=canvas.clientWidth;H=canvas.clientHeight
+ if(canvas.width!==Math.round(W*d)||canvas.height!==Math.round(H*d)){canvas.width=Math.round(W*d);canvas.height=Math.round(H*d)}
+ ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H)
+ ctx.lineJoin=ctx.lineCap='round'
+ for(const [list,color] of [[land.fields,'#eae7cf'],[land.pitches,'#c0daba'],[land.water,'#99ccdb']]){
+  ctx.fillStyle=color;for(const p of list||[]){path(p);ctx.fill()}
+ }
+ for(const p of land.rivers||[]){path(p);ctx.strokeStyle='#8bc5d9';ctx.lineWidth=5*s;ctx.stroke()}
+ for(const edge of [1,0])for(const [w,p] of roads){
+  ctx.lineWidth=Math.max(1,Math.abs(w)*s)+edge*1.7
+  ctx.strokeStyle=w<0?'#89c1d8':edge?'#cbc6ac':w>=6?'#ffe4a3':'#fffef6';path(p);ctx.stroke()
+ }
+ for(const p of homes){
+  if(!p.length||Math.abs(X(p[0][0])-W/2)>W/2+60*s||Math.abs(Y(p[0][1])-H/2)>H/2+60*s)continue
+  path(p);ctx.closePath();ctx.fillStyle='#c6b5a4';ctx.fill();ctx.lineWidth=.8;ctx.strokeStyle='#ad9f90';ctx.stroke()
+ }
+ $('credit').textContent=sat?satellite():'© OpenStreetMap contributors'
+ ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+ const labels=[],names=new Set()
+ if(!sat||s<.65)roads.forEach(([,p],i)=>{
+  const name=street[i]?.[1];if(!name||names.has(name))return
+  for(let j=1;j<p.length;j++){
+   const a=X(p[j-1][0]),b=Y(p[j-1][1]),dx=X(p[j][0])-a,dy=Y(p[j][1])-b
+   const t=Math.max(.1,Math.min(.9,((W/2-a)*dx+(H/2-b)*dy)/(dx*dx+dy*dy||1)))
+   const u=a+t*dx,v=b+t*dy
+   if(u<49||u>W-49||v<32||v>H-32||labels.some(([l,m])=>Math.hypot(u-l,v-m)<105))continue
+   labels.push([u,v]);names.add(name);ctx.save();ctx.translate(u,v);ctx.rotate(Math.atan2(dy,dx)+(dx<0?Math.PI:0))
+   ctx.lineWidth=3;ctx.strokeStyle='#fffff5';ctx.fillStyle='#414d40';const label=name.replace(/вулиця ?/g,'')
+   ctx.strokeText(label,0,0);ctx.fillText(label,0,0);ctx.restore();break
+  }
+ })
+ for(const j of [...sites.keys()].filter(j=>j!==index).concat(index)){
+  const p=pts[j]||(j===index&&sites[j][2]);if(!p)continue
+  const u=X(p[0]),v=Y(p[1])
+  ctx.save();ctx.translate(u,v);ctx.lineWidth=2
+  if(!pts[j]){
+   ctx.setLineDash([5,4]);ctx.beginPath();ctx.arc(0,0,18,0,2*Math.PI);ctx.strokeStyle='#9c4917';ctx.stroke()
+  }else{
+   ctx.fillStyle=j===index?'#b84516':'#086555';ctx.strokeStyle='#fff'
+   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-12,-17);ctx.arc(0,-25,14,Math.PI*.81,Math.PI*2.19);ctx.closePath();ctx.fill();ctx.stroke()
+   ctx.fillStyle='white';ctx.font='bold 15px system-ui';ctx.fillText(j+1,0,-25)
+   ctx.beginPath();ctx.arc(0,0,3,0,Math.PI*2);ctx.fillStyle='#7c290e';ctx.fill()
+  }
+  ctx.restore()
+ }
+ const m=[2,5,10,20,50,100,200,500].filter(a=>a*s<96).pop()||2
+ $('scale').style.width=m*s+'px';$('scale').textContent=m+' м'
+}
+function zoom(f,u=W/2,v=H/2){
+ const k=Math.max(.14,Math.min(26,s*f));x+=(u-W/2)*(1/s-1/k);z-=(v-H/2)*(1/s-1/k);s=k;draw()
+}
+$('plus').onclick=()=>zoom(1.8);$('minus').onclick=()=>zoom(1/1.8)
+$('layer').onclick=()=>{sat=!sat;$('layer').textContent=sat?'Схема':'Супутник';if(sat&&s<.65)s=.85;draw()}
+function pos(e){const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.002),...pos(e))}
+let start,tap
+function gesture(){
+ const [a,b=a]=pointers.values()
+ return [(a[0]+b[0])/2,(a[1]+b[1])/2,Math.hypot(a[0]-b[0],a[1]-b[1])]
+}
+canvas.onpointerdown=e=>{
+ if(e.button!==0)return
+ canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,pos(e));start=pos(e);tap=pointers.size===1
+}
+canvas.onpointermove=e=>{
+ if(!pointers.has(e.pointerId))return
+ const [a,b,r]=gesture(),p=pos(e)
+ if(tap&&Math.hypot(start[0]-p[0],start[1]-p[1])<6)return
+ tap=false;pointers.set(e.pointerId,p)
+ const [u,v,l]=gesture()
+ x-=(u-a)/s;z+=(v-b)/s;if(r&&l)zoom(l/r,u,v);draw()
+}
+canvas.onpointercancel=canvas.onlostpointercapture=e=>{pointers.delete(e.pointerId);tap=false}
+canvas.onpointerup=e=>{
+ if(!pointers.delete(e.pointerId)||!tap||!ready)return
+ const [a,b]=pos(e),p=[x+(a-W/2)/s,z-(b-H/2)/s].map(n=>Math.round(n*10)/10)
+ if(!valid(p))return
+ historyStack.push([index,pts[index]]);pts[index]=p;save();refresh()
+}
+new ResizeObserver(draw).observe(canvas)
+select(0)
+const packed=fetch('village-core.bin?v=2').then(r=>{
+ if(!r.ok)throw Error(r.status)
+ return new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()
+})
+async function data(name){
+ const [start,len]={hranky:[2278411,510710],frontages:[481588,314074],'garden-land':[398263,83325]}[name]
+ return JSON.parse(new TextDecoder().decode(new Uint8Array(await packed,start,len)))
+}
+data('hranky').then(v=>{
+ roads=v.roads;homes=v.houses.map(([p],i)=>{const f=v.forms?.[i];return f?f[1].slice(0,f[0]):p})
+ ready=true;refresh()
+}).catch(()=>{$('tip').textContent='Карту не завантажено. Онови сторінку.'})
+data('frontages').then(v=>{street=v.roads;draw()}).catch(()=>{})
+data('garden-land').then(v=>{land=v;draw()}).catch(()=>{})
+</script></body></html>

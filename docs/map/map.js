@@ -10140,7 +10140,7 @@ async function startBike(x,z,heading){
  cabinLoad=true
  try{
   houseTip('Викочуємо ровер…',true)
-  bikeModule??=await import('./bike.js?v=6')
+  bikeModule??=await import('./bike.js?v=8')
   bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
@@ -10149,11 +10149,38 @@ async function startBike(x,z,heading){
   // In the years of childhood the street already has its asphalt, but old and full of holes.
   const young=!!scene&&childhood(year),under=(a,b)=>land.track(a,b,!!scene&&!young)
   const wintry=()=>climate.enabled&&(climate.weather===4||climate.season===3),wet=()=>climate.enabled&&climate.weather===3
-  const motor=bikeModule.createBike({terrain,contact:pit,wet:(a,b)=>!land.bridge(a,b)&&(scene?scene.wet(a,b):blockedSite(a,b)),
+  // Water as it is drawn: streams and ponds of the village mesh, lakes, floods. Ice that holds is ground, only slippery.
+  // The water of past years freezes in the picture as well, so that ice holds too.
+  const frozen=(a,b)=>{
+   if(!icy()||land.bridge(a,b))return null
+   if(iceAt(a,b)>=ICE_HOLDS)return iceTop(a,b)
+   if(!scene)return null
+   const drawn=ices.still>=ICE_HOLDS?localMesh?.sledSurface(a,b,true):null
+   return Number.isFinite(drawn)?drawn:ices.run>=ICE_HOLDS&&scene.wet(a,b)?terrain(a,b):null
+  }
+  // The old river is a picture on the ground: how deep it is there grows from the bank to the middle.
+  const painted=(a,b)=>{
+   if(!scene?.wet(a,b)||land.bridge(a,b)||frozen(a,b)!==null)return 0
+   for(const [i,j] of [[0,0],[3,0],[-3,0],[0,3],[0,-3]])if(Number.isFinite(localMesh?.sledSurface(a+i,b+j,true)))return 0
+   let n=0
+   for(const [i,j] of [[1,0],[-1,0],[0,1],[0,-1]])for(const q of [1.2,2.6])if(scene.wet(a+i*q,b+j*q))n++
+   return .06+.04*n
+  }
+  const water=(a,b)=>{
+   if(land.bridge(a,b)||frozen(a,b)!==null)return null
+   const drawn=localMesh?.sledSurface(a,b,true),bed=terrain(a,b)
+   const top=Math.max(Number.isFinite(drawn)?drawn:-1e9,waterOver(a,bed+.05,b)??-1e9)
+   if(top>bed+.004)return [top,top-bed]
+   const deep=painted(a,b)
+   if(deep)return [bed,deep]
+   return !localMesh&&!scene&&blockedSite(a,b)?[bed+.02,1]:null
+  }
+  const footing=(a,b)=>{const i=frozen(a,b),g=terrain(a,b);return i!==null&&i>g?i:g-painted(a,b)}
+  const motor=bikeModule.createBike({terrain:footing,contact:pit,water,
    roads:scene?scene.roads:village.roads,
    soft:(a,b)=>{const t=under(a,b);return (t==='paved'?0:t==='dirt'?.12:.5)+(wintry()?.22:wet()&&t!=='paved'?.18:0)},
    rough:(a,b)=>{const t=under(a,b);return t==='paved'?young?.3:.04:t==='dirt'?.45:.9},
-   grip:(a,b)=>{const t=under(a,b),k=t==='paved'?1:t==='dirt'?.8:.72;return wintry()?.42*k:wet()?.76*k:k}})
+   grip:(a,b)=>{const t=under(a,b),k=t==='paved'?1:t==='dirt'?.8:.72;if(frozen(a,b)!==null)return .2;return wintry()?.42*k:wet()?.76*k:k}})
   const free=motor.place(x,z,heading)
   if(!free&&!motor.spawn(x,z,heading)){houseTip('Тут роверу немає місця. Виберіть вільне місце.');return}
   if(strolling)leaveStreet()
@@ -10169,6 +10196,8 @@ function bikeStep(w,dt,input){
  const c=w.motor.car
  w.motor.advance(dt,input);w.speed=c.speed
  bikeModule.sound(c,dt)
+ if(c.news.includes('plunge')||c.news.includes('splash'))prepareSplash()?.(c.news.includes('plunge')?min(1,.45+c.fall?.v*.07||.6):min(.7,c.speed*.07))
+ if(c.fall||c.drops.length||abs(c.shake)>.002)prev=''
  if(w.chase){followCar(w,dt);Y+=c.shake*.7}
  else{
   if(!fingers.size){
@@ -10178,9 +10207,9 @@ function bikeStep(w,dt,input){
   const e=bikeModule.eye(c);X=hx+e[0];Y=e[1];Z=hz+e[2]
   bearing=c.a+w.turn;tilt=w.pitch;levelCamera()
  }
- const why={slow:'Надто повільно, впав',slide:'Занадто нахилився',over:'Через кермо!',hit:'Влетів!',land:'Приземлився…'}
- const label=c.fall?why[c.fall.why]:!c.chain?c.mode==='stand'?'Накинь ланцюг: тапай '+(5-c.fixing):'Ланцюг злетів! Спинись переднім':performance.now()<w.until?w.message:c.blocked?'Перешкода':
-  c.dive>.12?'Відпусти переднє!':c.wobble&&c.hands?'Тримай рівновагу!':c.near?'Не лягай так!':!c.hands?'Без рук!':c.mode==='walk'?'Ведеш ровер':c.air>.12?'Летиш!':c.breath<.25?'Захекався':w.scene?w.scene.year+' р.':'Ровер «Україна»'
+ const why={slow:'Надто повільно, впав',slide:'Занадто нахилився',over:'Через кермо!',hit:'Влетів!',land:'Приземлився…',water:'Шубовснув у воду!'}
+ const label=c.fall?why[c.fall.why]:!c.chain?c.mode==='stand'?'Накинь ланцюг: тапай '+(5-c.fixing):'Ланцюг злетів! Спинись переднім':performance.now()<w.until?w.message:c.blocked?c.lake?'Глибоко, не проїдеш':'Перешкода':
+  c.wade>.3&&c.speed>1.5?'Хлюп-хлюп!':c.dab?c.dab.good?'Вперся ногою!':'Нога не втримала!':c.dive>.12?'Відпусти переднє!':c.wobble&&c.hands?'Тримай рівновагу!':c.near?'Не лягай так!':!c.hands?'Без рук!':c.mode==='walk'?'Ведеш ровер':c.air>.12?'Летиш!':c.breath<.25?'Захекався':w.scene?w.scene.year+' р.':'Ровер «Україна»'
  const push=c.fall?'Вставай':!c.chain?'Ланцюг':'Крути'
  if(w.push!==push){ui('gasCar').textContent=push;w.push=push}
  const breath=Math.round(c.breath*20)*5
@@ -18678,17 +18707,18 @@ const farm=sand?null:globalThis.Farm?.mount({
  lens:()=>cardLens,eye:()=>[X-hx,Y,Z-hz],right:()=>cardLens.R,
  free:freeBuffer,restore:restoreSceneProgram,changed:()=>{prev=''},shade:shadeSpots,unlock:()=>logFire.unlock()
 })
+const winterNow=()=>climate.enabled&&(climate.season===3||climate.weather===4)
 const farmShown=()=>!!farm&&eraTime%100===0&&childhood(dates[slot()])&&+overlay.value>0&&!scan3.enabled
 function farmFrame(now,locked,ground){
  if(!farm)return ''
  const riding=sled?.riding||boats?.riding||fishing?.riding
- return farm.frame(now,{on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
+ return farm.frame(now,{winter:winterNow(),on:farmShown()&&!waiting&&Y-ground<400,paused:locked,still:calmMotion.matches,
   you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,eye:[X-hx,Y,Z-hz],head:Y-ground,
   busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
 }
 // Winter evenings of the same years: carolers with a star, see carolers.js.
 const carolers=sand?null:globalThis.Carolers?.mount({
- engine,BAB,g,compact:compactGPU,version:'4.7.2',stops:[[-58,-30],[162,123],[-58,-30]],
+ engine,BAB,g,compact:compactGPU,version:'4.9.0',stops:[[-58,-30],[162,123],[-58,-30]],
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true)||nearFence(x,z))({walls:footWalls()})}:null,
  ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
  project:(x,y,z)=>{
@@ -18714,7 +18744,7 @@ function nearFence(x,z,room=.4){
  }
  return (fenceSquares.at.get(floor(x/8)+','+floor(z/8))||[]).some(([a,b,u,v])=>{const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1));return hypot(x-a-u*t,z-b-v*t)<room})
 }
-const carolersShown=()=>!!carolers&&farmShown()&&climate.enabled&&(climate.season===3||climate.weather===4)
+const carolersShown=()=>!!carolers&&farmShown()&&winterNow()
 function carolersFrame(now,locked,ground){
  if(!carolers)return ''
  const riding=sled?.riding||boats?.riding||fishing?.riding

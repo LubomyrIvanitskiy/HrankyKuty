@@ -97,8 +97,10 @@ export function yard(center,ground,quad,tri,detail,roadAt){
  }
 }
 import {route as controls,local} from './promenade.js?v=sv1'
-import {along as section} from './sections.js?v=sv1'
+import {along as section,driven} from './sections.js?v=sv1'
 export function along(x,z,dx,dz){
+ // A section that draws its own kerbs and paths replaces the estimated ones.
+ if(driven(x,z,dx,dz)&&!section(x,z,dx,dz))return 0
  for(let i=1;i<controls.length;i++){
   const [a,b]=controls[i-1],u=controls[i][0]-a,v=controls[i][1]-b,L=hypot(u,v)
   if(abs(dx*u+dz*v)<.92*L)continue
