@@ -78,7 +78,7 @@ export async function unpack(data,box){
  return {name:tidy(doc.name).slice(0,30),records:clean(doc.objects),...doc.houses&&{houses:doc.houses}}
 }
 let connection
-const connect=()=>connection??=(async()=>{
+export const connect=()=>connection??=(async()=>{
  const [F,A,D]=await Promise.all(['app','auth','firestore'].map(k=>import('https://www.gstatic.com/firebasejs/12.6.0/firebase-'+k+'.js')))
  const app=F.getApps().find(a=>a.name==='[DEFAULT]')||F.initializeApp(firebaseConfig)
  const db=D.getFirestore(app),auth=A.getAuth(app)

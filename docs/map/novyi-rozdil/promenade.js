@@ -1,7 +1,7 @@
 // Estimated verge planting for the school walk. All geometry uses local metres.
 import {widths,roadIndex} from './clearance.js'
-import {near} from './sections.js?v=sv6'
-import {tree} from './props.js?v=sv6'
+import {near} from './sections.js?v=sv11'
+import {tree} from './props.js?v=sv11'
 const {min,max,hypot,sin,cos,abs}=Math
 export const route=[[-2456,277],[-2539,344],[-2597,277],[-2782,435],[-2821,390],[-2855,418],[-2839,560],[-2788,539]]
 function nearest(x,z,[a,b],[c,d]){
@@ -91,6 +91,6 @@ export function landscape(rows,inside,roadAt,box){
  return {extra,drive,path,occupied}
 }
 // Leafless tree of the surveyed streets. Its crown shape follows from size and position.
-export function deciduous(o,h,r,ground,tri,detail,more){
- tree({ground,tri,detail},o,{h,r,...more})
+export function deciduous(o,h,r,ground,tri,detail,more,thing){
+ tree({ground,tri,detail,thing},o,{h,r,...more})
 }

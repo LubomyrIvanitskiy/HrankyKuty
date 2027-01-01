@@ -5,9 +5,10 @@
 // yellow corner house 69-76, kiosk and railings 69-73.
 // Estimated: storey heights, places of trees and posts (about 3 m), heights of the palace
 // front, kiosk size, depth of beds. Courtyard sides were not seen and repeat plain windows.
-import * as P from '../props.js?v=sv6'
-import {block} from '../block.js?v=sv6'
-import {level,blot,puddle,LAWN} from './s05.js?v=sv6'
+import {own} from '../props.js?v=sv11'
+import * as P from '../props.js?v=sv11'
+import {block} from '../block.js?v=sv11'
+import {level,blot,puddle,LAWN} from './s05.js?v=sv11'
 const {box,tube,pole,wires,fence,sign,shade,spruce,shrub,tree}=P
 const {hypot,sin,cos,max,min,PI,abs,ceil,round,floor,sqrt}=Math
 // Square frame shared with the palace model: u to the right along the avenue (south-east),
@@ -452,6 +453,7 @@ function bed(t,u0,u1,v0,v1){
 }
 // Old arborvitae on a bare trunk with a flaky brown-green crown.
 function arbor(t,o,h,r,bare=2.4,c=0x46513a){
+ if(!(t=own(t,'tree',X(...o),{species:'thuja',height:h,width:2*r})))return
  const p=X(...o),y=t.ground(...p)
  if(!t.detail)for(const k of r>1.6?[-.25,.25]:[0])tube(t,[p[0]+k,y-.1,p[1]-k*.5],[p[0]+k*1.8,y+bare+h*.3,p[1]-k],.17,0x54463a,5,.1)
  if(!t.detail||o[0]<60||o[0]>100&&o[1]>58&&o[1]<62)P.thuja({...t,ground:()=>y+bare},p,h-bare,r,c)

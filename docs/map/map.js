@@ -4732,6 +4732,7 @@ function versionPanel(id,old,h){
   e.preventDefault()
   if(!source.value.trim())return source.focus()
   const y=+year.value
+  if(firstWorld(()=>form.requestSubmit()))return
   toMyWorld()
   if(localVersions.some(r=>r.id===ref&&r.year===y)&&!confirm('Редагувати наявну локальну версію за '+y+' рік?'))return
   closeCard();openEditor(ref,0,{year:y,source:source.value.trim()})
@@ -4911,6 +4912,73 @@ function townHit(px,py,far){
  return null
 }
 // The draft of a town house for its drawing. The lowest ground at its walls is the zero of the plan.
+// The trees, fences, poles, signs and kiosks of the town are rows of world.json as well. The town draws each of them
+// unless it does not stand in the shown year or a person changed it: then the changed one is drawn like any own tree.
+const thingSets={tree:'trees.rozdil',fence:'fences.rozdil',thing:'things.rozdil'}
+let townKey=null,townThings=null,townGone=new Set(),townEdits=new Map(),townRevision=-1
+function thingMissing(name){
+ if(!townThings){
+  townThings=new Map()
+  for(const [type,set] of Object.entries(thingSets))for(const o of baseWorld.all(type,set))townThings.set(townKey(type,[o.x,o.z]),o.id)
+ }
+ const id=townThings.get(name)
+ if(!id)return false
+ // A changed fence, pole or kiosk is drawn by the town from the same model. A changed tree is one of our own trees.
+ if(id[1]!=='t'){const o=townThing(id);if(o)return o}
+ return townGone.has(id)||treeEdits.has(id)
+}
+// How a fence, a pole, a sign, a kiosk or a bin shelter stands now, if somebody changed it or has it in hand.
+function townThing(id){
+ const o=treeMode?.draft?.id===id?treeMode.draft:treeEdits.has(id)?World.now(id,displayYear):null
+ return o?.at&&o.height>0&&o.width>0?{at:o.at,height:o.height,width:o.width,turn:o.turn||0}:null
+}
+const townSizes={height:(a,b)=>({key:'height',label:'Висота',low:a,high:b,step:.1}),width:{key:'width',label:'Довжина',low:1,high:150,step:.5},turn:{key:'turn',label:'Поворот',low:0,high:345,step:15}}
+for(const [id,name,low,high] of [['bars','Паркан',.4,4],['mesh','Сітка',.4,8],['solid','Паркан',.4,5],['concrete','Бетонний паркан',.4,5],['hedge','Живопліт',.3,5]])
+ YardForms.kinds[id]={name,group:'street',type:'fence',height:1.6,width:10,sizes:[townSizes.height(low,high),townSizes.width,townSizes.turn]}
+for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5]])
+ YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:[townSizes.height(low,high),townSizes.turn]}
+const isStreet=o=>YardForms.kinds[o.species]?.group==='street'
+// The line of a fence, moved, turned and stretched like its drawing: see moved() in novyi-rozdil/props.js.
+function fenceWay(o){
+ const was=baseWorld.get(o.id),line=was?.line
+ if(!line)return [o.at]
+ const p=line[0],q=line.at(-1),L=hypot(q[0]-p[0],q[1]-p[1]),w=o.width/was.width,a=(o.turn||0)*Math.PI/180,c=cos(a),d=sin(a)
+ return line.map(v=>{
+  let x=v[0]-was.x,z=v[1]-was.z
+  if(L>1){const u=(q[0]-p[0])/L,n=(q[1]-p[1])/L,k=(x*u+z*n)*(w-1);x+=u*k;z+=n*k}else{x*=w;z*=w}
+  return [o.at[0]+x*c+z*d,o.at[1]-x*d+z*c]
+ })
+}
+// How near a finger is to a fence on the screen, 1 = its edge.
+function onFence(o,px,py){
+ const way=fenceWay(o);let best=null
+ for(let i=1;i<way.length;i++){
+  const [a,b]=way[i-1],[c,d]=way[i],n=Math.ceil(hypot(c-a,d-b)/1.5)||1
+  for(let j=0;j<=n;j++){
+   const x=a+(c-a)*j/n,z=b+(d-b)*j/n,p=onScreen(x,groundOf(o,x,z)+o.height*.5,z)
+   if(!p)continue
+   const q=hypot((px-p.x)/max(12,1.1*p.s),(py-p.y)/max(12,o.height*.55*p.s))
+   if(!best||q<best.d)best={d:q,k:p.k}
+  }
+ }
+ return best
+}
+// The fences and things of the town that nobody has changed.
+function townStreet(year){
+ if(!townStands())return []
+ return ['fence','thing'].flatMap(type=>World.at(year,type,thingSets[type])).filter(o=>!treeEdits.has(o.id)).map(o=>({id:o.id,type:o.type,species:o.species,at:[o.x,o.z],height:o.height,width:o.width||YardForms.kinds[o.species].width,turn:0}))
+}
+function syncTownThings(){
+ const gone=new Set()
+ if(townStands())for(const set of Object.values(thingSets)){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
+ const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfo]\d+$/.test(id)).map(id=>[id,id[1]==='t'?'':JSON.stringify(townThing(id))])),changed=new Set()
+ for(const id of new Set([...gone,...townGone]))if(gone.has(id)!==townGone.has(id))changed.add(id)
+ for(const id of new Set([...edits.keys(),...townEdits.keys()]))if(edits.get(id)!==townEdits.get(id))changed.add(id)
+ townRevision=treeRevision
+ townGone=gone;townEdits=edits
+ if(changed.size>40)rozdil?.redraw()
+ else for(const id of changed){const o=baseWorld.get(id);rozdil?.redraw(o.part||'-',[o.x,o.z])}
+}
 const redrawTown=id=>{const part=baseWorld.get('nr'+(id-TOWN))?.part;if(part)rozdil?.redraw(part)}
 // The plan of a town house in the shown year: its version for that year, or else what was changed for today.
 const townShape=id=>datedTown.get(id)?.plan||currentHouse(id)?.plan
@@ -4967,6 +5035,7 @@ function showCard(){
  card.showModal();card.scrollTop=0;window.FamilyPublication?.open(cardId);cardRefresh()
 }
 function openTownEditor(id,version=null){
+ if(firstWorld(()=>openTownEditor(id,version)))return
  const h=townSeen.get(id)
  if(!h)return houseTip('Торкніться ближче до середини даху.',true)
  toMyWorld();clearHouseSelection()
@@ -5591,6 +5660,7 @@ function beginEdit(forced){
 
  if(!pick)return
  if(!direct&&spanM>192){zoomMap(96/spanM);ui('editPlace').textContent='Змінити';return}
+ if(firstWorld(()=>beginEdit(forced)))return
  toMyWorld()
  itemIndex=direct?-1:findAdded(pick)
  editIndex=direct?forced:itemIndex<0?selectedRoof(...pick):-1
@@ -8861,6 +8931,7 @@ let townDrawn=null,townAbsent=new Set(),townYear=null
 function askTown(){
  if(townYear===displayYear)return
  townYear=displayYear
+ syncTownThings()
  const gone=new Set([...World.gone('houses.rozdil',displayYear)].map(i=>World.get('nr'+(i+1))?.part))
  if(gone.size===townAbsent.size&&[...gone].every(p=>townAbsent.has(p)))return
  townAbsent=gone;rozdil?.reset()
@@ -8872,16 +8943,17 @@ function updateRozdil(){
   townDrawn=townStands()
  }
  if(townStands())askTown()
+ if(townStands()&&townRevision!==treeRevision)syncTownThings()
  const x=X-hx,z=Z-hz
  const active=includeRozdil&&!!village&&(cityRide||townStands())&&x<(cityRide?3100:-540)&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
  if(!active&&!cityActive)return
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv10').then(m=>m.create({
+  import('./novyi-rozdil/scene.js?v=sv11').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
-  })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
+  })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
  }
  try{
@@ -11130,11 +11202,10 @@ function setMode(mode){
  }
  showMode()
 }
-ui('crossesOpen').onclick=()=>{openModes(false);window.VillageCrosses?.open()}
 modeNow.onclick=()=>{if(modeMenu.hidden)boatPlace=findBoatPlace();showMode();if(ui('walkMenu').hidden)openModes(modeMenu.hidden);ui('walkMenu').hidden=true}
 for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
 ui('modeSwitch').onkeydown=e=>{
- const at=[...modeItems,...modeMenu.querySelectorAll('.worldLink'),ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ const at=[...modeItems,ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
  if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
  else if(e.key!=='Enter'&&e.key!==' ')return
@@ -14649,7 +14720,7 @@ function ladderFrame(shown){
 const guestHere=()=>branchNow.startsWith('w:')
 ui('ladderPut').onclick=()=>{
  if(!strolling||climb)return
- if(!guestHere())toMyWorld()
+ if(!guestHere()){if(firstWorld(()=>ui('ladderPut').click()))return;toMyWorld()}
  const y=feetY,eave=eaveAhead(),[,p]=wayUp(y),k=YardForms.kinds.ladder,o=fitLadder({id:newId(),type:'thing',species:'ladder',at:p,height:k.height,width:k.width,depth:k.depth,turn:0},bearing,[...p,y])
  if(eave){setPlace(o,eave.at);o.height=Math.round(eave.height*100)/100;o.depth=Math.round(eave.depth*100)/100;o.turn=(Math.round(eave.turn*180/Math.PI)%360+360)%360}
  o.parent??='woods';o.life=treeLife(treeNow(),null)
@@ -15064,12 +15135,14 @@ ui('journeyEnd').onclick=endJourney
 for(const event of ['pointerdown','wheel'])view.addEventListener(event,()=>{if(journey?.on)runJourney(false)},{capture:true,passive:true})
 ui('walksOpen').onclick=()=>{
  openModes(false)
- ui('walkMenu').replaceChildren(...Walks.list(World).map(w=>{
+ const item=(name,go)=>{
   const b=document.createElement('button')
-  b.type='button';b.setAttribute('role','menuitem');b.textContent=w.name
-  b.onclick=()=>{ui('walkMenu').hidden=true;startJourney(w.id)}
+  b.type='button';b.setAttribute('role','menuitem');b.textContent=name
+  b.onclick=()=>{ui('walkMenu').hidden=true;go()}
   return b
- }))
+ }
+ ui('walkMenu').replaceChildren(...Walks.list(World).map(w=>item(w.name,()=>startJourney(w.id))),
+  ...window.VillageCrosses?[item('Хрести й фігури',()=>window.VillageCrosses.open())]:[])
  ui('walkMenu').hidden=false;ui('walkMenu').firstChild?.focus()
 }
 // People who move within a day. They are seen only while the clock runs inside that day.
@@ -15109,6 +15182,7 @@ const treeYear=()=>epoch?epoch.year:todayStands(displayYear)?displayYear:0
 function treesChanged(){
  World=baseWorld.amend([...treeEdits.values()])
  treeRevision++;epochs.size&&invalidateHistory();syncToday();clearGroves();atlas=null;prev=''
+ syncTownThings()
 }
 // The springs that people of the village have shown: spring.1 and on in history/world.json. One that somebody has put
 // on the same place, or has changed, stands instead of it.
@@ -15118,8 +15192,8 @@ const freeSprings=(year,own)=>knownSprings(World,year).filter(q=>!treeEdits.has(
 // The tree under edit is drawn with its panel values, even in a year where it does not stand.
 function ownTrees(year){
  const list=[]
- for(const id of treeEdits.keys())if(id!==treeMode?.draft?.id){const o=World.now(id,year);if(o?.at)list.push(o)}
- if(treeMode?.draft)list.push(treeMode.draft)
+ for(const id of treeEdits.keys())if(id!==treeMode?.draft?.id){const o=World.now(id,year);if(o?.at&&!isStreet(o))list.push(o)}
+ if(treeMode?.draft&&!isStreet(treeMode.draft))list.push(treeMode.draft)
  return list
 }
 // Ready trees with real branches, leaves and bark: tools/trees/bake.mjs. They load with the first
@@ -17556,7 +17630,7 @@ function showPalette(open){
  treeMode.folded=!open;treePanel.hidden=!open&&!digs();treePanel.classList.toggle('slim',!open);ui('treeFold').setAttribute('aria-label',open?'Згорнути панель':'Розгорнути панель');ui('treeAway').hidden=true;ui('treeMain').hidden=false
  const d=treeMode.draft,id=onSnow()?treeMode.tool:boring()?'tunnel':d&&groupOf(d.species)==='land'?d.species==='plot'?'skin':brushTool:d?d.species:treeMode.tool,b=ui('treeTool')
  b.setAttribute('aria-expanded',String(open))
- const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id).firstChild.cloneNode(true)
+ const icon=id&&[...ui('treeKinds').children].find(q=>q.dataset.species===id)?.firstChild.cloneNode(true)
  if(icon){icon.setAttribute('width',24);icon.setAttribute('height',24)}
  b.replaceChildren(...icon?[icon]:[],id?snowTools[id]?.say||formOf(id).name:d?'Дерево':treeMode.add?'Оберіть, що додати':'Торкніться того, що змінити');b.classList.toggle('hint',idle);b.disabled=idle
  treeFields();redrawDraft()
@@ -17626,7 +17700,7 @@ function prepareOwnTrees(){
  // A ring on the ground shows what is being changed.
  const d=!digs()&&!plotting()&&treeMode?.draft?.species!=='tunnel'&&treeMode?.draft
  if(d){
-  const r=max(.9,d.width*.53),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
+  const r=max(.9,min(isStreet(d)?2.5:1e3,d.width*.53)),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
   for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
  }
  if(v.length/7>end)deep.push([end,v.length/7-end,1])
@@ -18334,6 +18408,11 @@ function standingTrees(){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
   if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})
  }
+ list.push(...townStreet(year).filter(o=>near(...o.at)))
+ if(townStands())for(const t of World.at(year,'tree','trees.rozdil'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
+  const known=TreeForms.kinds[t.species]||YardForms.kinds[t.species]
+  list.push({id:t.id,type:'tree',at:[t.x,t.z],height:t.height,width:t.width,...known&&{species:t.species}})
+ }
  if(year)for(const t of World.at(year,'tree','trees.past'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
   const {h,r}=pastTree(t)
   list.push({id:t.id,type:'tree',at:[t.x,t.z],height:h,width:2*r})
@@ -18372,6 +18451,11 @@ function pickTree(px,py){
   if(!reachable(o))continue
   if(o.species==='ladder'){
    const q=onRungs(o,px,py)
+   if(q&&q.d<1.1&&q.k<near){near=q.k;best=o}
+   continue
+  }
+  if(o.type==='fence'&&isStreet(o)){
+   const q=onFence(o,px,py)
    if(q&&q.d<1.1&&q.k<near){near=q.k;best=o}
    continue
   }
@@ -18551,7 +18635,7 @@ function treeFields(){
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
  for(const b of ui('snowModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.snow===treeMode.tool))
  for(const b of ui('drillModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.drill===drill.mode))
- ui('treeSince').textContent=soil?'Є від':d&&(groupOf(d.species)==='build')?'Стоїть від':'Росте від'
+ ui('treeSince').textContent=soil?'Є від':d&&(['build','street'].includes(groupOf(d.species)))?'Стоїть від':'Росте від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
 }
 for(const b of ui('treeGroups').children)b.onclick=()=>{
@@ -18587,7 +18671,7 @@ function treeLife(from,to,gaps=[]){
 }
 function selectTree(o,fresh=false){
  // The full object with all its years, not only its look in this one.
- const whole=World.get(o.id),life=whole?.life||treeLife(displayYear||(YardForms.kinds[o.species]||groupOf(o.species)==='land'?new Date().getFullYear():1976),null),stands=life.filter(s=>s.v!==false)
+ const whole=World.get(o.id),life=whole?.life||(whole?.parent==='rozdil'?World.get('rozdil').life:null)||treeLife(displayYear||(YardForms.kinds[o.species]||groupOf(o.species)==='land'?new Date().getFullYear():1976),null),stands=life.filter(s=>s.v!==false)
  treeMode.draft={...o,at:[...o.at],width:Number(o.width.toFixed(1)),height:Number(o.height.toFixed(1))}
  delete treeMode.draft.life
  treeMode.strokes=[];treeMode.shaped=treeMode.always=false
@@ -18769,7 +18853,7 @@ ui('treeRemove').onclick=()=>{
  const year=displayYear,next=periods.map(p=>p.year).filter(y=>y>year).sort((a,b)=>a-b)[0]??null
  const choices=year?[['Лише в зрізі '+(year<0?abs(year)+' до н. е.':year),()=>{treeMode.gaps=[...treeMode.gaps,[year,next]]}],['Від '+year+' і далі',()=>{treeMode.to=year}]]:
   [['Сьогодні вже нема',()=>{treeMode.to=new Date().getFullYear()}]]
- const never=[['build','land'].includes(groupOf(treeMode.draft.species))?'Ніколи не було':'Ніколи не росло',()=>{treeMode.gaps=[[LONG_AGO,null]]}]
+ const never=[['build','land','street'].includes(groupOf(treeMode.draft.species))?'Ніколи не було':'Ніколи не росло',()=>{treeMode.gaps=[[LONG_AGO,null]]}]
  ui('treeAway').replaceChildren(...[...choices,never,['Назад',null]].map(([text,act])=>{
   const b=document.createElement('button');b.type='button';b.textContent=text
   b.onclick=()=>{
@@ -18790,6 +18874,7 @@ ui('treeTool').onclick=()=>showPalette(treeMode.folded)
 ui('treeFold').onclick=()=>treeMode.add&&!treeMode.tool&&!treeMode.draft?closeTrees():showPalette(treeMode.folded)
 // Two ways in: the plus opens what can be added, the pencil lets change what is there.
 function openTrees(add=false){
+ if(firstWorld(()=>openTrees(add)))return
  let undos=[]
  if(treeMode){undos=treeMode.undos;closeTrees()}
  toMyWorld()
@@ -18875,7 +18960,8 @@ async function bringTrees(){
 }
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
-const worldCloud=()=>import('./worlds.js?v=7')
+const worldCloud=()=>import('./worlds.js?v=8')
+const suggestions=()=>import('./suggestions.js?v=1')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
@@ -18926,7 +19012,7 @@ async function replaceHouses(b,doc){
  houseShelf.drafts.set(world,drafts);houseShelf.versions.push(...fresh.versions);houseShelf.actions.push(...fresh.actions)
 }
 const houses=b=>!WorldHouses.empty(WorldHouses.view(houseShelf,houseOwner(b.id)))
-const filled=b=>!!b.cloud||!b.main||worldRecords(b.id).length>0||houses(b)
+const filled=b=>!!b.cloud||!b.main||!!b.named||worldRecords(b.id).length>0||houses(b)
 function showBranch(){
  const b=ownWorld(branchNow)
  const name=returning?'Відкриваю світ…':b?.name||guests.get(branchNow)?.name||'Гранки-Кути',button=ui('eyesNow')
@@ -18943,6 +19029,23 @@ function setBranch(id,redraw=false,remember=true){
  branchNow=id;if(remember)localStorage.setItem(/*site*/''+'hranky.branch',id)
  showBranch();pickRecords();pickHouses(redraw)
 }
+// Who changes something for the first time names a world for it, and then goes on with what was begun.
+function firstWorld(go){
+ const me=branches.find(b=>b.main)
+ if(!me||branches.some(filled))return false
+ const dialog=ui('firstWorld'),name=ui('firstWorldName')
+ name.value='';dialog.showModal();name.focus()
+ dialog.querySelector('form').onsubmit=e=>{
+  e.preventDefault()
+  const text=name.value.trim()
+  if(!text)return name.focus()
+  me.name=text;me.named=true;keepBranch(me)
+  dialog.close();setBranch(me.id);houseTip('Ви у світі «'+text+'».');go()
+ }
+ return true
+}
+ui('firstWorldNo').onclick=()=>ui('firstWorld').close()
+ui('firstWorld').onkeydown=e=>e.stopPropagation()
 function toMyWorld(){
  returning=''
  if(ownWorld(branchNow)||!branches.length)return
@@ -18950,6 +19053,13 @@ function toMyWorld(){
  setBranch(me.id);houseTip('Зміни йдуть у «'+me.name+'».')
 }
 async function visitWorld(id){
+ // A request that the editor looks at: see suggestions.js.
+ if(id==='ask'){
+  const q=(await suggestions()).preview()
+  if(!q)throw Error('Цієї заявки тут немає. Відкрийте її з кабінету редактора.')
+  guests.set('w:ask',{name:q.name});layRecords('w:ask',q.records)
+  return 'w:ask'
+ }
  const w=await (await worldCloud()).open({id})
  if(!w)throw Error('Цього світу вже немає.')
  if(w.closed)return ''
@@ -18997,6 +19107,7 @@ function openEyes(open){
  if(now)act(!now.cloud?'Вивантажити в хмару':now.cloud.dirty?'Оновити в хмарі':'Ключ і доступ',()=>worldSheet(now))
  const shared=now?now.cloud?.public&&now.cloud.id:branchNow.startsWith('w:')&&branchNow.slice(2)
  if(shared)act('Поділитися світом',e=>shareWorld(shared,ui('eyesNow').textContent,e,v.note))
+ if(now&&worldRecords(now.id).length)act('Попросити редактора',()=>askSheet(now))
  act('Новий світ',newWorldSheet);act('Відкрити за ключем',keySheet)
  menu.append(v.note)
  worldCloud().then(w=>w.list()).then(all=>{
@@ -19022,6 +19133,61 @@ function newWorldSheet(){
   const b={id:'b'+Date.now().toString(36)+branches.length,name:text}
   branches.push(b);keepBranch(b);setBranch(b.id)
  }
+}
+// What to ask for the common world. Each change shows what it does there.
+function askChange(o){
+ const was=common(o.id)||baseWorld.get(o.id),own=o.id.startsWith('tree.own.')&&!was,now=!!World.now(o.id,0)?.at
+ const name=(YardForms.kinds[o.species]||TreeForms.kinds[o.species])?.name||'Дерево'
+ return (o.type==='fence'&&isStreet(o)?'Паркан: '+name.toLowerCase():name)+' · '+(own?'додати':now?'змінити':'прибрати')
+}
+async function askSheet(b){
+ const v=eyesView('Попросити редактора',()=>openEyes(true)),S=await suggestions().catch(()=>null)
+ if(!v.live())return
+ if(!S){v.menu.append(v.note);v.note.textContent='Немає зв’язку.';return}
+ const all=worldRecords(b.id),list=all.filter(S.fit)
+ cardNode(v.menu,'p','Позначте зміни, які відповідають дійсності. У спільному світі вони з’являться, коли редактор їх підтвердить.')
+ const form=cardNode(v.menu,'form'),box=cardNode(form,'fieldset'),rows=[]
+ for(const o of list){
+  const l=cardNode(box,'label'),tick=cardNode(l,'input');tick.type='checkbox'
+  const word=cardNode(l,'span',askChange(o)),entry=S.receipt(b.id,o)
+  tick.checked=!entry;tick.disabled=!!entry;rows.push({o,tick,word,entry})
+ }
+ // What was asked before is not asked twice, unless it was turned down.
+ for(const entry of new Set(rows.map(r=>r.entry).filter(Boolean))){
+  const mine=rows.filter(r=>r.entry===entry),say=text=>{for(const r of mine)r.word.textContent=askChange(r.o)+' · '+text}
+  say('надіслано')
+  S.state(entry).then(q=>{
+   if(q?.status==='approved')return say('підтверджено')
+   if(q?.status==='pending')return say('на розгляді')
+   say(q?'відхилено: '+q.reason:'можна надіслати ще раз');for(const r of mine)r.tick.disabled=false
+  }).catch(()=>{})
+ }
+ if(all.length>list.length)cardNode(v.menu,'p','Землю, воду, тунелі й драбини поки не можна запропонувати: '+(all.length-list.length)+'.')
+ if(!list.length){form.remove();return}
+ const why=eyesField(form,'Звідки це відомо?','Живу поруч, бачу щодня'),go=cardNode(form,'button','Надіслати редактору')
+ go.className='main';why.maxLength=500;v.menu.append(v.note)
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const picked=rows.filter(r=>r.tick.checked&&!r.tick.disabled).map(r=>r.o)
+  if(!picked.length){v.note.textContent='Позначте хоча б одну зміну.';return}
+  if(!why.value.trim())return why.focus()
+  v.run(go,async()=>{
+   const title=askChange(picked[0])+(picked.length>1?' і ще '+(picked.length-1):''),[x,z]=picked[0].at
+   await S.ask({world:b.id,title,why:why.value.trim(),link:'https://hranky-kuty.com.ua/map/#foot/'+x.toFixed(1)+'/'+(z-14).toFixed(1)+'/0/0',records:picked})
+   if(v.live()){openEyes(false);houseTip('Надіслано. Редактор перегляне.')}
+  })
+ }
+}
+// Approved changes are the common world: every other world stands on them.
+let approved=new Map()
+function layApproved(list){
+ // Not under the hands of somebody who changes a thing right now.
+ if(treeMode?.draft)return void setTimeout(layApproved,1500,list)
+ const next=new Map(list.filter(sound).map(o=>[o.id,o]))
+ if(!next.size&&!approved.size)return
+ for(const id of approved.keys())if(!next.has(id))records.delete(id)
+ for(const [id,o] of next)records.set(id,o)
+ approved=next;pickRecords()
 }
 function keySheet(closed){
  const v=eyesView(closed===true?'Цей світ відкриває ключ':'Відкрити за ключем',()=>openEyes(true)),form=cardNode(v.menu,'form')
@@ -19153,7 +19319,7 @@ async function loadTrees(){
   })
  }catch{worldsReady=true;pickHouses()}
 }
-loadTrees().then(bringSprings)
+loadTrees().then(bringSprings).finally(()=>suggestions().then(S=>S.watch(layApproved)).catch(()=>{}))
 
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 const rideAPI={
@@ -19930,6 +20096,7 @@ function houseOutline(id){
  return f?f[1].slice(0,f[0]):village.houses[id][0]
 }
 function openCottage(id){
+ if(firstWorld(()=>openCottage(id)))return
  const year=sceneYear(slot()),h=epochs.get(year)?.details[id]
  if(!h)return houseTip('Торкніться ближче до середини даху.',true)
  const {key}=h,original=cottageOriginal(h),away=!ownWorld(branchNow)
@@ -20004,6 +20171,7 @@ function revisionEditor(id,version){
  }
 }
 function openEditor(id,year,version=null){
+ if(firstWorld(()=>openEditor(id,year,version)))return
  if(year){
   const h=epochs.get(year)?.details[id]
   if(h?.contextId!=null)id=h.contextId

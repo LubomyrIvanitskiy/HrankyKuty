@@ -4,8 +4,8 @@
 // Estimated: storey heights, widths of verges and bays, tree positions within about
 // 3 m, rear elevations (plain continuation of the visible pattern), church heights
 // (from door and fence proportions, 117-122 s) and the depth of its rear parts.
-import {spruce,thuja,fence,pole,wires,hedge,sign,box,tube,tree,birch,shrub,shade} from '../props.js?v=sv6'
-import {block} from '../block.js?v=sv6'
+import {own,spruce,thuja,fence,pole,wires,hedge,sign,box,tube,tree,birch,shrub,shade} from '../props.js?v=sv11'
+import {block} from '../block.js?v=sv11'
 const {max,min,hypot,ceil,cos,sin,PI,abs,sqrt,round}=Math
 // Street frame: s metres from the turn, d metres to the right (north-west).
 const A=[-.52705,-.84983],R=[-.84983,.52705]
@@ -148,6 +148,7 @@ function bench(t,o,dir,c=0xd9d8d2){
 }
 // Old arborvitae: a dense rounded crown above two bare trunks.
 function arbor(t,o,h,r,color=0x3d4a37,bare=2){
+ if(!(t=own(t,'tree',o,{species:'thuja',height:h,width:2*r})))return
  if(!t.detail)for(const k of [-.28,.25])tube(t,[o[0]+k,t.ground(...o)-.1,o[1]+k*.6],[o[0]+k*2.4,t.ground(...o)+bare+1.2,o[1]+k*.8],.17,0x4d4238,6,.12)
  // Several uneven clumps give the ragged outline.
  const a=o[0]*3+o[1],c=(q,w,y,H,W,k)=>t.detail&&q>1&&q<4||t.detail&&q>4.5?0:thuja({...t,ground:(x,z)=>t.ground(...o)+bare+y},[o[0]+w*cos(a+q),o[1]+w*sin(a+q)],H,W,shade(color,k))

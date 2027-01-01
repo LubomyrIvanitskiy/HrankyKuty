@@ -1,14 +1,16 @@
-import {landscape,local,walking} from './promenade.js?v=sv6'
-import {identify} from './landmarks.js?v=sv6'
+import {landscape,local,walking} from './promenade.js?v=sv11'
+import {identify} from './landmarks.js?v=sv11'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv6'
+import {meshSteps,inside} from './mesh.js?v=sv11'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv6'
-import {placeYard} from './street-detail.js?v=sv6'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv11'
+import {placeYard} from './street-detail.js?v=sv11'
 import {archive} from './period.js'
 import {partOf} from './parts.js'
 import {net} from './net.js'
-import {touches,near} from './sections.js?v=sv6'
+import {thingKey} from './props.js?v=sv11'
+export {thingKey}
+import {touches,near} from './sections.js?v=sv11'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -26,13 +28,13 @@ const within=p=>{
 export const quarter=[-1050,-420,-690,30]
 // A house that somebody rebuilt is drawn from its plan, in the same buffer: so it is as solid as all others.
 // plan(part, outline, lowest ground, far, near) adds its points and says whether there was a plan.
-function* build(rows,plan,ground,detail,...rest){
+function* build(rows,plan,thing,ground,detail,...rest){
  const spans=[],own=[],kept=[]
  for(const row of rows){
   const far=[],near=[]
   if(row[0]==='b'&&plan?.(partOf(row)[0],row[4],ground,far,near))own.push([row,detail?near:far]);else kept.push(row)
  }
- let a=yield* meshSteps(kept,ground,detail,...rest,spans),from=a.length
+ let a=yield* meshSteps(kept,ground,detail,...rest,spans,thing),from=a.length
  if(own.length){
   const all=new Float32Array(from+own.reduce((n,[,v])=>n+v.length,0));all.set(a);a=all
   for(const [row,v] of own)if(v.length){a.set(v,from);spans.push([from,from+=v.length,row])}
@@ -40,7 +42,7 @@ function* build(rows,plan,ground,detail,...rest){
  return {a,hard:yield* hardSteps(a,spans,ground)}
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv6',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv11',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
@@ -54,6 +56,13 @@ export async function create(api){
  function duplicate(box,p,x,z){
   return old.some(q=>overlaps(q.box,box)&&(inside(q.p,x,z)||q.p.some(([a,c])=>inside(p,a,c))||(api.fullCity&&p.some(([a,c])=>inside(q.p,a,c)))))
  }
+ // Does a tree, a fence or a pole make way? The world knows its years and its changes.
+ // true: it is not there. {at,height,width,turn}: it was changed.
+ const asks=(g,c)=>api.missing?(kind,at)=>{
+  const is=api.missing(thingKey(kind,at))
+  if(is?.at){const r=(is.width||4)/2+2,b=[is.at[0]-r,is.at[1]-r,is.at[0]+r,is.at[1]+r];c.reach=true;g.box=g.box.map((v,i)=>i<2?min(v,b[i]):max(v,b[i]))}
+  return is
+ }:null
  const solids=new Map()
  let netNow=null
  function discard(cell){
@@ -71,7 +80,7 @@ export async function create(api){
   let list=solids.get(key)
   if(!list){
    list=[]
-   for(const c of cells)if(c.groups&&distance(c.box,i*8+4,j*8+4)<66)for(const g of c.groups)if(distance(g.box,i*8+4,j*8+4)<19)for(const k of ['base','near'])if(g[k]?.hard)list.push(g[k].hard)
+   for(const c of cells)if(c.groups&&(c.reach||distance(c.box,i*8+4,j*8+4)<66))for(const g of c.groups)if(distance(g.box,i*8+4,j*8+4)<19)for(const k of ['base','near'])if(g[k]?.hard)list.push(g[k].hard)
    if(solids.size>400)solids.clear()
    solids.set(key,list)
   }
@@ -190,13 +199,15 @@ export async function create(api){
    const run=detail=>{const s=meshSteps([row],api.ground,detail,roadAt);let r;while(!(r=s.next()).done);return r.value}
    return [run(false),run(true)]
   },
-  // Somebody changed a house: its block is drawn again.
-  redraw(part){
-   for(const c of cells)for(const g of c.groups||[])if(!part||g.rows.some(r=>r[0]==='b'&&partOf(r)[0]===part)){
-    for(const k of ['base','near'])if(g[k]){if(g[k].b)api.free(g[k].b);g[k]=null}
+  // Somebody changed a house or a thing: its block is drawn again. at: the place of a tree that has no part.
+  redraw(part,at){
+   const of=r=>r[0]==='b'?partOf(r)[0]===part:r[5]===part||!!at&&r[0]==='avenue'&&hypot(r[4][0][0]-at[0],r[4][0][1]-at[1])<.2
+   for(const c of cells)for(const g of c.groups||[])if(!part||g.rows.some(of)){
+    // The old block stays in sight until the new one is ready.
+    for(const k of ['base','near'])if(g[k])g[k].old=true
     if(job?.g===g)job=null
    }
-   solids.clear();api.refresh()
+   api.refresh()
   },
   // The highest roof over a place, or null.
   roof(x,z){
@@ -227,8 +238,8 @@ export async function create(api){
       const limit=k==='base'?far:near
       if(d>limit+95&&g[k]){if(g[k].b)api.free(g[k].b);g[k]=null;solids.clear()}
       if(d>limit)continue
-      if(!g[k])todo.push({g,k,c,d:d+(k==='near'?90:0)})
-      else if(g[k].b)visible.push(g[k])
+      if(!g[k]||g[k].old)todo.push({g,k,c,d:d+(k==='near'?90:0)})
+      if(g[k]?.b)visible.push(g[k])
      }
     }
    }
@@ -238,15 +249,16 @@ export async function create(api){
     // What was begun is finished first, if it is still wanted.
     if(job&&todo.some(t=>t.g===job.g&&t.k===job.k))todo.unshift(job)
     for(const {g,k,c} of todo){
-     if(g[k])continue
-     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,api.ground,k==='near',roadAt,c.walk)}
+     if(g[k]&&!g[k].old)continue
+     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,asks(g,c),api.ground,k==='near',roadAt,c.walk)}
      let r
      while(!(r=job.steps.next()).done&&!(smooth&&performance.now()-start>smooth));
      if(!r.done){api.refresh();break}
      const {a,hard}=r.value
      job=null
+     if(g[k]?.b){visible=visible.filter(t=>t!==g[k]);api.free(g[k].b)}
      g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='section:s15:b0'),b:a.length?api.buf(a):null,n:a.length/7,hard}
-     if(hard)solids.clear()
+     solids.clear()
      if(g[k].b)visible.push(g[k])
      api.refresh()
      if(performance.now()-start>(smooth||4))break

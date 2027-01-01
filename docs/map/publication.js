@@ -172,6 +172,7 @@ function preview(row,key,status,trigger){
 window.FamilyPublication={open,close,offer}
 
 import {reviewModels} from './models.js?v=main1'
+import {PLACE,keepPreview,recordsOf} from './suggestions.js?v=1'
 async function review(){
  const {inboxId,link,unpack}=await import('../suggest/letter.js')
  const {D,A,db,auth}=await connect(),root=$('requests'),note=$('reviewNote'),login=$('reviewLogin')
@@ -197,7 +198,7 @@ async function review(){
    $('filters').hidden=false
    const list=()=>{
     unsubscribe?.();root.replaceChildren();note.textContent='Завантажуємо…'
-    const state=$('reviewFilter').value,inbox=$('queue').value==='inbox'
+    const state=$('reviewFilter').value,inbox=$('queue').value==='inbox',things=$('queue').value==='things'
     if($('queue').value==='models'){
      unsubscribe=reviewModels({D,db,root,note,state,add,button,label:houseLabel})
      return
@@ -205,7 +206,8 @@ async function review(){
     unsubscribe=D.onSnapshot(D.query(D.collection(db,'familyRequests'),D.where('status','==',state)),{includeMetadataChanges:true},snap=>{
      if(version!==v||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return
      root.replaceChildren()
-     const rows=snap.docs.filter(doc=>(doc.data().house===inboxId)===inbox)
+     const place=things?PLACE:inbox?inboxId:''
+     const rows=snap.docs.filter(doc=>place?doc.data().house===place:![PLACE,inboxId].includes(doc.data().house))
      note.textContent=rows.length?'Записів · '+rows.length:'Тут ще немає записів.'
      for(const doc of rows.sort((a,b)=>b.data().created.seconds-a.data().created.seconds)){
       const row=doc.data(),item=add(root,'section')
@@ -239,16 +241,23 @@ async function review(){
        })
        continue
       }
-      add(item,'h2',houseLabel(row.house))
+      add(item,'h2',things?row.payload.title:houseLabel(row.house))
       add(item,'small',row.created.toDate().toLocaleString('uk-UA'))
-      record(item,row.payload)
+      if(things){
+       add(item,'p',row.payload.text)
+       const see=button(item,'Подивитися на карті',async()=>{
+        try{location.href=keepPreview('Заявка: '+row.payload.title,await recordsOf(row))}
+        catch{alert('Не вдалося прочитати зміни.')}
+       })
+       recordsOf(row).then(list=>{see.textContent='Подивитися на карті · змін '+list.length}).catch(()=>{see.disabled=true;see.textContent='Зміни не читаються'})
+      }else record(item,row.payload)
       if(row.reason)add(item,'p',row.reason)
       const tools=add(item,'div',null,'actions')
       async function decide(yes){
        const reason=yes?'':prompt('Причина для автора (до 400 символів)')?.trim()
        if(!yes&&!reason)return
        if(reason.length>400){alert('Скоротіть пояснення до 400 символів.');return}
-       if(yes&&!confirm('Опублікувати цей запис для всіх відвідувачів?'))return
+       if(yes&&!confirm(things?'Внести ці зміни до спільного світу?':'Опублікувати цей запис для всіх відвідувачів?'))return
        for(const b of tools.children)b.disabled=true
        try{
         const pub=D.doc(db,'familyPublished',doc.id)
@@ -270,7 +279,7 @@ async function review(){
      }
     },()=>{note.textContent='Черга недоступна. Перевірте правила Firestore.'})
    }
-   const queues=['models','family','inbox']
+   const queues=['models','things','family','inbox']
    $('queue').value=queues.find(id=>'#'+id===location.hash)||'models'
    for(const id of queues)$(id).onclick=()=>{
     $('queue').value=id
