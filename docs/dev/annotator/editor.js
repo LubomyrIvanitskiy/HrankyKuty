@@ -26,7 +26,7 @@ export function mountEditor(api,restore){
   ready??=initialize()
   Promise.all([ready,api('drive/status')]).then(([,s])=>{
    status(s.connected);$('connectDrive').disabled=false
-  }).catch(()=>{ready=null;message('Не вдалося завантажити Google. Відкрий DEV у Chrome або Safari й повтори.')})
+  }).catch(()=>{ready=null;message('Не вдалося завантажити Google. Відкрий анотатор у Chrome або Safari й повтори.')})
  }
  $('cabinet').onclick=$('editorHelp').onclick=open
  $('closeEditor').onclick=()=>dialog.close()
@@ -43,7 +43,7 @@ export function mountEditor(api,restore){
    if(!data.connected||!(await api('drive/status')).connected)throw Error('Перевір дозвіл на cookies і відкрий сторінку у звичайному браузері.')
    account=result.user;status(true);restore()
   }catch(e){
-   const messages={'auth/unauthorized-domain':'Додай '+location.hostname+' у Firebase Authentication → Settings → Authorized domains.','auth/popup-blocked':'Дозволь спливні вікна або відкрий DEV у Chrome чи Safari.','auth/popup-closed-by-user':'Вікно входу закрито. Спробуй ще раз.'}
+   const messages={'auth/unauthorized-domain':'Додай '+location.hostname+' у Firebase Authentication → Settings → Authorized domains.','auth/popup-blocked':'Дозволь спливні вікна або відкрий анотатор у Chrome чи Safari.','auth/popup-closed-by-user':'Вікно входу закрито. Спробуй ще раз.'}
    message(messages[e.code]||e.message)
   }finally{$('connectDrive').disabled=false}
  }

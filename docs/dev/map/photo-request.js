@@ -93,7 +93,7 @@ function open(){close()}
 function offer(root,row){
  if(!row.reconstruction)return
  const epoch=generation
- const house=String(row.house),key='dev.reconstruction:'+JSON.stringify([house,row.key])
+ const house=String(row.house),key=((globalThis.sand||'')+'dev.')+'reconstruction:'+JSON.stringify([house,row.key])
  const status=add(root,'div',null,'requestStatus')
  const send=button(root,'Перевірити й надіслати',()=>{if(!send.disabled)preview(row,key,status,send)},'familyEdit')
  let receipt
@@ -223,4 +223,10 @@ function preview(row,key,status,trigger){
 }
 // A browser that cannot show HEIC gets a JPEG preview, made on the device.
 window.photoPreview=async file=>new Blob([await prepare(file,()=>{})],{type:'image/jpeg'})
-window.FamilyPublication={open,close,offer}
+// Family records are published by publication.js, photos for the reconstruction from here.
+const family=window.FamilyPublication
+window.FamilyPublication={
+ open(id){open();family?.open(id)},
+ close(){close();family?.close()},
+ offer(root,row){if(row.reconstruction)offer(root,row);else family?.offer(root,row)}
+}

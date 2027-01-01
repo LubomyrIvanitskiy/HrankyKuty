@@ -36,7 +36,7 @@ export function viewer(frame,status,ready,isCity=()=>true){
   previous=frame.contentDocument
   started=Date.now();ready(false)
   status.hidden=false;status.onclick=null;status.textContent='Завантажую 3D-карту…'
-  frame.src='../map/?rideCamera=1&scene=ride4&city='+(city?1:0)+(cpu?'&cpu=1':'')+'#foot/'+x.toFixed(2)+'/'+z.toFixed(2)+'/0/0'
+  frame.src='../map/?rideCamera=1&city='+(city?1:0)+(cpu?'&cpu=1':'')+'#foot/'+x.toFixed(2)+'/'+z.toFixed(2)+'/0/0'
   frame.onload=()=>{if(active&&!status.onclick)poll()}
   poll()
  }

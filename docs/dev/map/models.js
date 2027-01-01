@@ -56,6 +56,29 @@ async function decode(bytes){
  check(data.format==='hranky.hata'&&data.units==='m'&&data.version===2)
  return validate(data.model)
 }
+const receipt=h=>((globalThis.sand||'')+'dev.')+'hranky.review.'+h
+export async function sendModel(house,original,plan){
+ HouseTime.read(house,plan)
+ if(!globalThis.CompressionStream)throw Error('Оновіть браузер для стиснення 3D-моделі.')
+ const [base,payload]=await Promise.all([encode(original),encode(plan)])
+ if(base.length+payload.length>921600)throw Error('Після стиснення дві версії перевищують 900 КіБ. Спростіть модель.')
+ const {D,A,db,auth}=await connect()
+ const user=auth.currentUser||(await A.signInAnonymously(auth)).user
+ const ref=D.doc(D.collection(db,'modelRequests')),batch=D.writeBatch(db)
+ batch.set(D.doc(db,'modelLimits',user.uid),{entry:ref.id,at:D.serverTimestamp()})
+ batch.set(ref,{uid:user.uid,house,created:D.serverTimestamp(),status:'pending',reason:'',
+  base:D.Bytes.fromUint8Array(base),payload:D.Bytes.fromUint8Array(payload)})
+ await batch.commit()
+ try{localStorage.setItem(receipt(house),ref.id)}catch{}
+}
+export async function lastDecision(house){
+ const id=localStorage.getItem(receipt(house))
+ if(!id)return
+ const {D,db}=await connect()
+ const r=(await D.getDocFromServer(D.doc(db,'modelRequests',id))).data()
+ if(!r||r.house!==house)return
+ return r.status==='rejected'?'Відхилено · '+r.reason:r.status==='approved'?'Редактор схвалив заявку':'Заявка на розгляді'
+}
 export async function watchModels(update){
  const edits=import('./approved-edits.js?v=108').catch(()=>null)
  const {D,db}=await connect()
@@ -81,28 +104,154 @@ export async function watchModels(update){
   }
  },()=>console.warn('Публічні моделі недоступні. Карта використовує базу та локальні зміни.'))
 }
-
-const receipt=h=>'dev.hranky.review.'+h
-export async function sendModel(house,original,plan){
- check(/^past-\d{4}-dev[1-9]\d{0,6}$/.test(house))
- HouseTime.read(house,plan)
- if(!globalThis.CompressionStream)throw Error('Оновіть браузер для стиснення 3D-моделі.')
- const [base,payload]=await Promise.all([encode(original),encode(plan)])
- if(base.length+payload.length>921600)throw Error('Після стиснення дві версії перевищують 900 КіБ. Спростіть модель.')
- const {D,A,db,auth}=await connect()
- const user=auth.currentUser||(await A.signInAnonymously(auth)).user
- const ref=D.doc(D.collection(db,'modelRequests')),batch=D.writeBatch(db)
- batch.set(D.doc(db,'modelLimits',user.uid),{entry:ref.id,at:D.serverTimestamp()})
- batch.set(ref,{uid:user.uid,house,created:D.serverTimestamp(),status:'pending',reason:'',
-  base:D.Bytes.fromUint8Array(base),payload:D.Bytes.fromUint8Array(payload)})
- await batch.commit()
- try{localStorage.setItem(receipt(house),ref.id)}catch{}
+function compare(root,base,proposal){
+ const pair=document.createElement('div');pair.className='pair'
+ const views=[]
+ root.append(pair)
+ const observer=new MutationObserver(()=>{
+  if(!pair.isConnected){
+   observer.disconnect()
+   for(const view of views)view.draw.dispose()
+  }
+ })
+ observer.observe(document.body,{childList:true,subtree:true})
+ for(const [i,plan] of [base,proposal].entries()){
+  const fig=document.createElement('div'),canvas=document.createElement('canvas')
+  fig.textContent=i?'Запропонована':'Базова з заявки'
+  fig.append(canvas);pair.append(fig)
+  views.push({canvas,faces:HouseGeometry.mesh(plan),draw:previewer(canvas)})
+ }
+ let az=.6,tilt=.48,zoom=1
+ function draw(){for(const v of views)v.draw(v.faces,az,tilt,zoom,0,0)}
+ for(const {canvas} of views){
+  canvas.onpointerdown=e=>{
+   canvas.setPointerCapture(e.pointerId)
+   const a=az,t=tilt,x=e.clientX,y=e.clientY
+   canvas.onpointermove=p=>{
+    az=a+(p.clientX-x)*.012;tilt=Math.max(.06,Math.min(1.55,t+(p.clientY-y)*.01));draw()
+   }
+  }
+  canvas.onlostpointercapture=()=>canvas.onpointermove=null
+ }
+ for(const [label,k] of [['−',.8],['＋',1.25],['Весь будинок',0]]){
+  const b=document.createElement('button');b.textContent=label
+  b.onclick=()=>{zoom=k?Math.max(.4,Math.min(12,zoom*k)):1;draw()};root.append(b)
+ }
+ draw()
 }
-export async function lastDecision(house){
- const id=localStorage.getItem(receipt(house))
- if(!id)return
- const {D,db}=await connect()
- const r=(await D.getDocFromServer(D.doc(db,'modelRequests',id))).data()
- if(!r||r.house!==house)return
- return r.status==='rejected'?'Відхилено · '+r.reason:r.status==='approved'?'Редактор схвалив заявку':'Заявка на розгляді'
+export async function moderate(D,db,doc,state,action,expected,reason=''){
+ const row=doc.data(),pub=D.doc(db,'modelPublished',row.house)
+ await D.runTransaction(db,async tx=>{
+  const current=(await tx.get(doc.ref)).data(),active=(await tx.get(pub)).data()
+  if(current?.status!==state||(active?.entry||'')!==expected)throw Error('changed')
+  if(action==='reject')tx.update(doc.ref,{status:'rejected',reason})
+  else if(action==='remove'){
+   if(active?.entry!==doc.id)throw Error('changed')
+   tx.delete(pub)
+  }else{
+   if(state==='pending')tx.update(doc.ref,{status:'approved',reason:''})
+   tx.set(pub,{entry:doc.id,payload:current.payload,published:D.serverTimestamp()})
+  }
+ })
+}
+export function reviewModels({D,db,root,note,state,add,button,label}){
+ let live=true,serial=0,opened=null,busy=false
+ const result=document.getElementById('decisionResult')
+ result.hidden=true
+ function report(message,kind=''){
+  if(!live)return
+  result.hidden=false;result.className=kind;result.textContent=message
+ }
+ const q=D.query(D.collection(db,'modelRequests'),D.where('status','==',state))
+ const stop=D.onSnapshot(q,{includeMetadataChanges:true},snap=>{
+  if(!live||snap.metadata.hasPendingWrites||snap.metadata.fromCache)return
+  const v=++serial
+  root.replaceChildren()
+  note.textContent=snap.empty?'Тут ще немає моделей.':'Моделей · '+snap.size
+  for(const doc of snap.docs.sort((a,b)=>b.data().created.seconds-a.data().created.seconds)){
+   const row=doc.data(),item=add(root,'section')
+   add(item,'h2',label(row.house))
+   add(item,'small','Версія '+HouseTime.identity(row.house).versionId+' · ')
+   add(item,'small',row.created.toDate().toLocaleString('uk-UA'))
+   if(row.reason)add(item,'p',row.reason)
+   const panel=add(item,'div')
+   const form=add(item,'div',null,'decision')
+   form.hidden=true
+   function decide(action,expected){
+    if(!live||busy||v!==serial)return
+    const reject=action==='reject',remove=action==='remove'
+    form.replaceChildren();form.hidden=false
+    const name=label(row.house)
+    add(form,'strong',reject?'Чому відхиляєте заявку?':remove?'Зняти модель з публікації?':'Опублікувати модель для всіх відвідувачів?')
+    add(form,'small',name+(remove?' · На карті залишиться базова версія.':reject?' · Автор побачить пояснення.':' · Оригінал збережеться.'))
+    const field=reject?add(form,'textarea'):null
+    if(field){field.maxLength=400;field.rows=3;field.placeholder='Причина до 400 символів'}
+    const bar=add(form,'div',null,'actions')
+    const status=add(form,'div',null,'status')
+    status.setAttribute('role','status')
+    button(bar,reject?'Підтвердити відхилення':remove?'Підтвердити зняття':'Підтвердити публікацію',async()=>{
+     if(!live||busy||v!==serial)return
+     const reason=field?.value.trim()||''
+     if(reject&&!reason){status.textContent='Вкажіть причину відхилення.';field.focus();return}
+     busy=true
+     const controls=item.querySelectorAll('button,textarea')
+     for(const b of controls)b.disabled=true
+     status.textContent='Зберігаємо рішення…'
+     report(name+' · Зберігаємо рішення…')
+     const timer=setTimeout(()=>{status.textContent='Очікуємо відповіді Firebase. Перевірте з’єднання.'},6500)
+     try{
+      if(reject)expected=(await D.getDocFromServer(D.doc(db,'modelPublished',row.house))).data()?.entry||''
+      if(!live||v!==serial){report('Черга змінилась. Відкрийте заявку ще раз.','error');return}
+      await moderate(D,db,doc,state,action,expected,reason)
+      if(!live)return
+      const msg=reject?'Заявку відхилено.':remove?'Публікацію знято.':state==='approved'?'Версію відновлено.':'Модель схвалено й опубліковано.'
+      report(name+' · '+msg,'success')
+      form.hidden=true
+      if(state==='approved'){panel.replaceChildren();add(panel,'p',msg)}
+      else item.remove()
+      result.scrollIntoView({block:'nearest'})
+     }catch(e){
+      const code=e.code||e.message
+      const msg=code==='changed'?'Версія вже змінилася. Відкрийте порівняння ще раз.':
+       code==='permission-denied'?'Firestore відмовив у записі. Перевірте правила й права редактора.':
+       code==='unauthenticated'?'Увійдіть знову через Google.':
+       code==='unavailable'?'Firebase недоступний. Перевірте з’єднання.':'Не вдалося підтвердити рішення. Оновіть чергу.'
+      status.textContent=msg+' ('+String(code).slice(0,120)+')'
+      report(name+' · '+status.textContent,'error')
+     }finally{
+      clearTimeout(timer);busy=false
+      for(const b of controls)b.disabled=false
+     }
+    },'mint')
+    button(bar,'Скасувати',()=>{form.hidden=true;form.replaceChildren()})
+    form.scrollIntoView({block:'nearest'})
+   }
+   const inspect=button(item,'Порівняти 3D-моделі',async()=>{
+    if(busy)return
+    for(const prompt of root.querySelectorAll('.decision'))prompt.hidden=true
+    opened?.replaceChildren();opened=panel
+    panel.textContent='Завантажуємо моделі…';inspect.disabled=true
+    try{
+     const [base,plan,current]=await Promise.all([decode(row.base),decode(row.payload),D.getDocFromServer(D.doc(db,'modelPublished',row.house))])
+     if(!live||v!==serial||opened!==panel)return
+     const expected=current.data()?.entry||''
+     panel.replaceChildren()
+     add(panel,'p',HouseTime.describe(HouseTime.read(row.house,plan)))
+     add(panel,'small','Тягніть будь-яку модель, щоб обертати обидві.')
+     compare(panel,base,plan)
+     const actions=add(panel,'div',null,'actions')
+     if(state==='pending')button(actions,'Схвалити й опублікувати',()=>decide('publish',expected),'mint')
+     if(state==='approved'){
+      const active=expected===doc.id
+      add(panel,'small',active?'Цю версію зараз видно на карті':'Версія в архіві')
+      button(actions,active?'Зняти з публікації':'Відновити версію',()=>decide(active?'remove':'publish',expected),'mint')
+     }
+    }catch{panel.textContent='Модель не вдалося відкрити. Перевірте дані, WebGL і права доступу.'}
+    finally{inspect.disabled=false}
+   })
+   if(state==='pending')button(item,'Відхилити',()=>decide('reject'))
+   item.append(panel,form)
+  }
+ },()=>{note.textContent='Черга моделей недоступна. Перевірте правила Firestore.'})
+ return ()=>{live=false;result.hidden=true;stop()}
 }

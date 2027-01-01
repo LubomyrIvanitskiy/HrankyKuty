@@ -78,7 +78,7 @@ function streetCPU(canvas){
   bindBuffersDirectly(v,i,l,s,f){vertices=v;indices=i;active=f},
   drawArraysType:draw,drawElementsType:draw,clear,setZOffset:v=>bias=v?1.001:1,
   setSize(W,H){canvas.width=W;canvas.height=H},
-  present(){ctx.putImageData(frame,0,0)},stopRenderLoop(){running=false},
+  stopRenderLoop(){running=false},
   runRenderLoop(cb){
    function step(){
     if(!running)return

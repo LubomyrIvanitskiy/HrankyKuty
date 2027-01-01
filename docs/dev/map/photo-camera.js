@@ -19,8 +19,8 @@ globalThis.PhotoCamera=(()=>{
  function encode(pose){
   return pose?'cam1|'+pose.join('|'):''
  }
- function footHash(year,x,z,heading,tilt){
-  return 'foot/'+(year?year+'/':'')+[x,z,heading].map(v=>v.toFixed(3)).join('/')+'/'+tilt.toFixed(6)
+ function footHash(year,x,z,heading,tilt,level){
+  return 'foot/'+(year?year+'/':'')+[x,z,heading].map(v=>v.toFixed(3)).join('/')+'/'+tilt.toFixed(6)+(level===undefined?'':'/'+level.toFixed(2))
  }
  function aerialHash(year,[x,y,z,,az,pitch],range){
   return 'camera/'+[year,x,y,z,az,pitch,+range.toFixed(3)].join('/')

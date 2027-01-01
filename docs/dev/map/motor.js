@@ -33,7 +33,7 @@ globalThis.VillageMotor=(()=>{
   const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j)
   return (sample(i,j)*(1-u)+sample(i+1,j)*u)*(1-v)+(sample(i,j+1)*(1-u)+sample(i+1,j+1)*u)*v
  }
- function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0}){
+ function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank}){
   const grid=new Map(),segments=[]
   function insert(x,z,X,Z,kind,item){
    for(let i=Math.floor(x/24);i<=Math.floor(X/24);i++)for(let j=Math.floor(z/24);j<=Math.floor(Z/24);j++){
@@ -80,6 +80,10 @@ globalThis.VillageMotor=(()=>{
    const inside=e.r-Math.sqrt(distance2(x,z,e,project(x,z,e)))
    return base+rise*smooth(min(1,inside/.38))
   }
+  // Under the ground a place has more than one floor: the height of the car chooses. hollow(x,z,y,land)
+  // gives the floor, bank(x,z,y,r) the way out of a wall of earth.
+  let level=null
+  const deep=(x,z,y,e)=>{const g=ground(x,z,e);return hollow?hollow(x,z,level??y,g):g}
   // Closest point on a footprint. Five overlapping discs sweep the chassis.
   function contact(x,z,r){
    if(abs(x)>1900-r||abs(z)>1600-r)return abs(x)>1900-r?[-Math.sign(x),0]:[0,-Math.sign(z)]
@@ -104,7 +108,10 @@ globalThis.VillageMotor=(()=>{
    const spacing=(2.28-halfWidth)/2
    const dx=spacing*sin(a),dz=spacing*cos(a)
    for(let i=-2;i<=2;i++){
-    const h=contact(x+i*dx,z+i*dz,halfWidth)
+    const u=x+i*dx,v=z+i*dz,y=level??car.y+i*spacing*(car.F?.[1]||0),under=bank?.(u,v,y,halfWidth)
+    if(under)return under
+    // Houses stand on the land, not in the earth below them.
+    const h=!(hollow&&terrain(u,v)-y>2.4)&&contact(u,v,halfWidth)
     if(h)return h
    }
   }
@@ -132,9 +139,9 @@ globalThis.VillageMotor=(()=>{
    const {R,U,F}=c
    const x=c.x+w.x*R[0]+w.z*F[0]-cg*U[0],z=c.z+w.x*R[2]+w.z*F[2]-cg*U[2]
    const e=road(x,z)
-   w.base=ground(x,z,e)
+   w.base=deep(x,z,c.y+w.x*R[1]+w.z*F[1],e)
    w.drag=0
-   if(e&&(!e.dirt||e.bridge)){w.relief=0;return w.base}
+   if(e?!e.dirt||e.bridge:paved(x,z)){w.relief=0;return w.base}
    const cover=e?0:clamp(soil(x,z),-1,1),ploughed=max(0,cover)
    const strength=e ? .28 : 1+.55*ploughed+.7*min(0,cover)
    // Long undulations rock the body, shorter clods work the suspension.
@@ -143,7 +150,7 @@ globalThis.VillageMotor=(()=>{
    const ridges=ploughed?sin(8.2*(x+.024*z)+1.2*hollows+.4*sin(z*.71)):0
    w.drag=e ? .5 : 1+.95*ploughed+.7*min(0,cover)
    // Tyre flex filters fast bumps without smoothing the actual slope.
-   const relief=strength*(.062*hollows+.029*clods)+ploughed*.026*ridges
+   const relief=strength*(.08*hollows+.029*clods)+ploughed*.026*ridges
    w.relief=dt?w.relief+(relief-w.relief)*(1-exp(-dt/.037)):relief
    return w.base+w.relief
   }
@@ -153,10 +160,10 @@ globalThis.VillageMotor=(()=>{
    if(!blocked)return !hit(u,v,a)
    const s=sin(a),b=cos(a)
    if(hit(u,v,a)||blocked(u,v))return false
-   const h=ground(u,v)
+   const h=deep(u,v)
    for(const w of wheels){
     const px=u+w.x*b+w.z*s,pz=v-w.x*s+w.z*b
-    if(blocked(px,pz)||abs(ground(px,pz)-h)>steep)return false
+    if(blocked(px,pz)||abs(deep(px,pz)-h)>steep)return false
    }
    return true
   }
@@ -165,11 +172,13 @@ globalThis.VillageMotor=(()=>{
     const n=i?max(12,4*i):1
     for(let j=0;j<n;j++){
      const t=a+j*2*Math.PI/n,u=x+.25*i*sin(t),v=z+.25*i*cos(t)
-     if(fits(u,v,a,blocked,steep))return park({x:u,z:v,y:ground(u,v),a})
+     if(fits(u,v,a,blocked,steep))return park({x:u,z:v,y:deep(u,v),a})
     }
    }
    return false
   }
+  // The same, but from a floor under the ground.
+  function descend(y,...at){level=y;try{return place(...at)}finally{level=null}}
   function spawn(x,z,facing,blocked){
    let best=Infinity,spot
    for(const e of segments){
@@ -207,7 +216,7 @@ globalThis.VillageMotor=(()=>{
   function park(spot){
    const s=sin(spot.a),b=cos(spot.a)
    Object.assign(car,spot,{R:[b,0,-s],U:[0,1,0],F:[s,0,b],vx:0,vz:0,vy:0,yaw:0,steer:0,
-    speed:0,rollRate:0,pitchRate:0,spin:0,wheelRate:0,travel:[0,0,0,0],brake:false,clock:0,crash:0,airTime:0,contacts:4,overturned:false})
+    speed:0,rollRate:0,pitchRate:0,spin:0,wheelRate:0,slip:0,travel:[0,0,0,0],brake:false,clock:0,crash:0,airTime:0,contacts:4,overturned:false})
    const {R,U,F}=car
    const heights=wheels.map(w=>wheelHeight(car,w))
    rotate(F,U,Math.atan((heights[1]+heights[3]-heights[0]-heights[2])/(4*half)))
@@ -251,7 +260,7 @@ globalThis.VillageMotor=(()=>{
     if(U[1]>.84&&y>0)continue
     const dx=x*R[0]+y*U[0]+z*F[0],dz=x*R[2]+y*U[2]+z*F[2]
     const dy=x*R[1]+y*U[1]+z*F[1]
-    const gap=c.y+cg+dy-ground(c.x+dx,c.z+dz)
+    const gap=c.y+cg+dy-deep(c.x+dx,c.z+dz,c.y+cg+dy)
     if(gap>.002)continue
     touch=true
     depth=max(depth,-gap)
@@ -275,39 +284,49 @@ globalThis.VillageMotor=(()=>{
    }
    return touch
   }
+  // weather: the share of dry grip, one number or [asphalt, dirt road, field].
   function step(dt,input,weather){
    const c=car,{R,U,F}=c,s=sin(c.a),b=cos(c.a),e=road(c.x,c.z)
    const f=c.vx*s+c.vz*b,side=c.vx*b-c.vz*s,v=abs(f)
    const load=suspension(c,dt),soft=c.resistance
-   const grip=weather*max(.39,(e?e.dirt?.77:1:.56)-.14*max(0,soft-1))
+   const firm=e?!e.dirt:paved(c.x,c.z)
+   const grip=(weather[firm?0:e?1:2]??weather)*max(.39,(firm?1:e?.77:.56)-.14*max(0,soft-1))
    const gas=+!!input.gas,stop=+!!input.stop,hand=input.hand
    // Read-only cues for engine load and tyre noise, including autopilot.
-   c.track=e?(e.dirt?'dirt':'paved'):'field'
+   c.track=firm?'paved':e?'dirt':'field'
    c.demand=input.hold?0:input.accel==null?gas-stop:clamp(input.accel/4,-1,1)
    c.brake=!!(hand||stop&&f>0||gas&&f<0)
    c.steer=approach(c.steer,input.steer??(+!!input.right- +!!input.left),dt*4.8)
    c.crash=max(0,c.crash-dt)
+   let spin=0
    if(load>0){
     const traction=min(1.45,load/gravity)
     const steer=c.steer*(.075+.55/(1+.021*v*v))
     const rate=clamp(f*Math.tan(steer)/(2*half),-1.5,1.5)*(hand?1.68:1)
-    c.yaw+=(rate-c.yaw)*(1-exp(-dt*(hand?5:9)*min(1,traction)))
     const power=gas-stop
-    let speed=f
-    if(input.accel!=null)speed+=dt*input.accel*traction
-    else if(power*f<0)speed=approach(f,0,dt*13*grip*traction)
-    else if(power)speed+=power*dt*(power>0?8.1:4.8)*Math.sqrt(grip)*max(0,1-v/(power>0?42:11))*traction
     const grade=clamp((wheels[1].base+wheels[3].base-wheels[0].base-wheels[2].base)/(4*half),-.8,.8)
     const cross=clamp((wheels[2].base+wheels[3].base-wheels[0].base-wheels[1].base)/(4*track),-.8,.8)
+    // The engine asks, the ground gives. Uphill the driven front wheels are lighter, and what
+    // they cannot pass on spins them: the car digs, holds the side worse and its nose wanders.
+    const push=power*(power>0?8.1:4.8)*max(0,1-v/(power>0?42:11))
+    const hold=load*grip*(1.05-(power>0?1.3*max(0,grade):0))
+    if(input.accel==null&&power*f> -2&&abs(push)>hold)spin=1-max(0,hold)/abs(push)
+    c.slip+=(spin-c.slip)*(1-exp(-dt*7))
+    const loose=clamp((c.slip-.3)/.4,0,1),wander=loose*bumps(c.spin*.045,7.3)*(.15+.85*clamp(grade*power/.15,0,1))
+    c.yaw+=(rate*(1-.35*loose)+.55*wander-c.yaw)*(1-exp(-dt*(hand?5:9)*min(1,traction)))
+    let speed=f
+    if(input.accel!=null)speed+=dt*input.accel*traction
+    else if(power*f<=-2||power*f<0&&!c.slip)speed=approach(f,0,dt*13*grip*traction)
+    else if(power)speed+=dt*clamp(push,-max(0,hold),max(0,hold))
     const tireAccel=(speed-f)/dt
     speed-=dt*load*grade
     // Rolling resistance rises progressively as each wheel leaves the road.
-    const drag=.32+.83*soft+(.002+.032*soft*soft)*v*v
+    const drag=.32+.42*soft+(.002+.006*soft)*v*v
     speed=approach(speed,0,dt*((hand?6:0)+drag)*traction)
     if(input.hold||(!power&&input.accel==null&&v<.14&&abs(grade)<.2))speed=0
     const slip=side-cross*load*dt
-    const limit=load*grip*(hand?.48:1.06)
-    const lateral=clamp(-slip*(hand?1.25:12)*grip,-limit,limit)
+    const limit=load*grip*(hand?.48:1.06-.62*loose)
+    const lateral=clamp(-slip*(hand?1.25:12-8*loose)*grip+2.4*loose*wander,-limit,limit)
     const slide=abs(slip)<.1&&v<.14&&abs(cross)<.2?0:slip+dt*lateral
     c.vx=s*speed+b*slide;c.vz=b*speed-s*slide
     c.pitchRate+=tireAccel*cg*dt/Ip
@@ -329,6 +348,11 @@ globalThis.VillageMotor=(()=>{
     const x=axis[0],z=axis[2]
     axis[0]=ct*x+st*z;axis[2]=ct*z-st*x
    }
+   // A bank or a ditch may throw the car up, but it lands on its wheels unless it was already on its side.
+   if(U[1]>.45&&c.contacts<3&&!c.track.startsWith('p')){
+    const tipped=U[1]<.85,calm=1-exp(-dt*(tipped?9:3)),back=tipped?3.6:0
+    c.pitchRate-=calm*(c.pitchRate+back*F[1]);if(abs(R[1])<.45)c.rollRate-=calm*(c.rollRate+back*R[1])
+   }
    c.pitchRate=clamp(c.pitchRate,-10,10);c.rollRate=clamp(c.rollRate,-14,14)
    rotate(F,U,c.pitchRate*dt);rotate(R,U,c.rollRate*dt)
    if(hypot(F[0],F[2])>.01)c.a=atan2(F[0],F[2])
@@ -336,10 +360,11 @@ globalThis.VillageMotor=(()=>{
    c.overturned=U[1]<.28
    c.airTime=load||scraping?0:c.airTime+dt
    c.speed=c.vx*sin(c.a)+c.vz*cos(c.a)
-   if(load)c.wheelRate=c.speed/.295
+   if(!load)c.slip=0
+   if(load)c.wheelRate=(c.speed+Math.sign(gas-stop)*9*c.slip)/.295
    else c.wheelRate*=exp(-dt*(c.brake?12:.16))
    c.spin+=dt*c.wheelRate
-   c.label=e?.name||(e?e.dirt?'Ґрунтова дорога':'Дорога':'Бездоріжжя')
+   c.label=e?.name||(e?e.dirt?'Ґрунтова дорога':'Дорога':firm?'Асфальт':'Бездоріжжя')
   }
   function advance(delta,input,weather=1){
    // Preserve brief impacts across all physics substeps of this audio frame.
@@ -347,7 +372,10 @@ globalThis.VillageMotor=(()=>{
    car.clock+=clamp(delta,0,.18)
    while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
   }
-  return {car,spawn,place,advance,ground,contact,hit,cg,laneOffset}
+  // What lies under a wheel. Roads of old maps have no known surface: they were earth.
+  const under=(x,z,old)=>{const e=road(x,z);return e?e.bridge||!(e.dirt||old)?'paved':'dirt':paved(x,z)?'paved':'field'}
+  const bridge=(x,z)=>!!road(x,z)?.bridge
+  return {car,spawn,place,descend,advance,ground,contact,track:under,bridge,hit,cg,laneOffset}
  }
  return {create,soilMap}
 })()
