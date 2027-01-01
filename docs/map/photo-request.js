@@ -21,7 +21,7 @@ function connect(){
   return {D,A,db,auth}
  })().catch(e=>{connection=null;throw e})
 }
-const houseLabel=id=>/^\d+$/.test(id)?'Будівля №'+(+id+1):'Історична хата · '+id
+const houseLabel=id=>/^\d+$/.test(id)?+id>1e5?'Новий Розділ · будинок №'+(id-1e5):'Будівля №'+(+id+1):'Історична хата · '+id
 const label=p=>p.kind==='person'?(p.now?'Живуть тут':'Жили раніше'):kinds[p.kind]||p.kind
 function record(root,p){
  const article=add(root,'article',null,'pubRecord')

@@ -184,4 +184,3 @@ body.editing #builder{height:49dvh}
 #houseCard .album[data-count="3"]>:first-child{grid-column:1/-1}
 #houseCard .album[data-count="3"]>:first-child button{aspect-ratio:3/2}
 #houseCard .album span{background:linear-gradient(#0000,#0009);padding:22px 10px 7px;text-align:left;font:600 14px/1.2 system-ui}
-#houseCard[data-place=town] :is(#modelTop h4,#modelTop p,#addPhoto,#memories,#photoPlace){display:none!important}
