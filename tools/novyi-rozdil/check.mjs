@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 const dir=new URL('../../docs/dev/map/novyi-rozdil/',import.meta.url).href
 const [sections,{claim,drawSection},{mesh,inside},{roadIndex},{grid,download}]=await Promise.all(
- ['sections/index.js?v=sv1','sections.js?v=sv1','mesh.js','clearance.js','data.js'].map(f=>import(dir+f).then(m=>f.includes('index')?m.default:m)))
+ ['sections/index.js?v=sv2','sections.js?v=sv2','mesh.js','clearance.js','data.js'].map(f=>import(dir+f).then(m=>f.includes('index')?m.default:m)))
 let city={}
 if(process.argv[2])city=JSON.parse(await readFile(process.argv[2]))
 else for(const c of grid([-4900,-2100,1850,2400]))city[c.key]={box:c.box,rows:await download(c)}

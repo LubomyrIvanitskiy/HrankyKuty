@@ -6,8 +6,8 @@
 // Estimated: all heights, the crane, mast, tank and town sign positions (within
 // about 5 m, from bearings on several frames), the church (not on the map, fixed
 // from five frames), sheds behind the thicket on the right, every rear wall.
-import {spruce as spruceFull,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv1'
-import {block} from '../block.js?v=sv1'
+import {spruce as spruceFull,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv2'
+import {block} from '../block.js?v=sv2'
 const {max,min,hypot,ceil,cos,sin,PI,abs,round}=Math
 const P=(s,d)=>[-2046.7+.8111*s+.5849*d,-503.6-.5849*s+.8111*d]
 const S=[.8111,-.5849],N=[.5849,.8111],SW=[-N[0],-N[1]],NW=[-S[0],-S[1]]
@@ -474,7 +474,7 @@ props:[
  ...[[21,135],[135,250],[250,365],[365,480],[480,595],[595,707]].map(([a,b])=>stretch(a,b,t=>{
   const gapL=[[52,70],[139,154],[346,364],[694,722]],gapR=[[56,77],[165,179],[508,520],[664,692]]
   const cut=(g,f)=>{let s=a;for(const [l,r] of g){if(r<=a||l>=b)continue;if(l>s)f(s,l);s=max(s,r)}if(s<b)f(s,b)}
-  cover(t,a,b,3.7,4.9,.16,mud,3,2);cover(t,a,b,-3.7,-5.3,.16,mud,3,2)
+  const e=min(b,697);cut([[346,364]],(l,r)=>cover(t,l,min(r,e),3.7,4.9,.16,mud,3,2));cover(t,a,e,-3.7,-5.3,.16,mud,3,2)
   cut(gapL,(l,r)=>{const yardSide=l>=70&&r<=139;cover(t,l,r,yardSide?4.8:4.5,8.3,.185,yardSide&&l<109?wet:turf,4,2,1)
    if(r<140)return
    cover(t,l,r,8.2,9.6,.2,asphalt,4,2);cover(t,l,r,9.5,13,.17,[...turf,...dry],4,2)})
@@ -486,7 +486,7 @@ props:[
   cover(t,50,72,4,7,.19,wet,3,2);cover(t,77,121,-19.9,-21.8,.2,[0x8b877e,0x827e75],3,2)}),
  at(171,-12,t=>{cover(t,163,181,-4,-8,.19,mud,3,2);cover(t,167,177,-8,-26,.19,mud,3,3);for(const q of [[168,-6.2,2,.7],[174,-7.4,2.6,.8],[171,-11,1.4,.9],[103,-5.3,2.2,.5],[108,-5.5,3,.45],[135,-5.6,3.2,.6]])puddle(t,...q)
   cover(t,137,156,4,10,.19,wet,3,2)}),
- at(354,9,t=>{cover(t,345,366,3.8,7.5,.18,asphalt,3,2);cover(t,349,363,7,11,.18,asphalt,3,2)
+ at(354,9,t=>{cover(t,345,366,2.6,7.5,.2,asphalt,3,2);cover(t,349,363,7,11,.18,asphalt,3,2)
   // Sand and a round town board at the corner, overturned brick plinth of a former sign.
   if(!t.detail){const o=P(362,10.5),y=t.ground(...o);tube(t,[o[0],y,o[1]],[o[0],y+2.2,o[1]],.05,0x5c3b2e,5);tube(t,[o[0],y+2.15,o[1]],[o[0],y+.2,o[1]],.01,0xffffff,3)
    const f=facade(t,[361.9,10.5],[361.9,9.5],y);for(let i=0;i<14;i++){const a=i*PI/7,b=a+PI/7;t.tri(f.pt(0,2.5,0),f.pt(.48*cos(a),2.5+.48*sin(a),0),f.pt(.48*cos(b),2.5+.48*sin(b),0),0xc9cbc8)}f.face(-.3,.3,2.4,2.62,.03,0x4f83a0)
