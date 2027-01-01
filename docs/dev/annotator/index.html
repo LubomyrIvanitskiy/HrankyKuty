@@ -148,7 +148,14 @@ body.recovery #hint{display:block!important;overflow-wrap:anywhere}
 #loading{bottom:68px}
 @media(max-width:355px){#pointActions button{padding:5px;font-size:12px}}
 #cloudBar{padding:12px 0 16px;display:grid;gap:8px}#cloudBar nav{display:flex;gap:12px;flex-wrap:wrap}#cloudBar a,#linkDialog a{color:#126453;text-underline-offset:3px}#linkNote{font-size:14px;color:#495e56;margin:0}#linkDialog{max-width:min(92vw,380px);line-height:1.5}#linkDialog button{width:100%;margin:6px 0}#linkDialog a{display:block;text-align:center;padding:8px}body.home #linkDialog[open]{display:block!important}#linkTours[hidden],#importLabel[hidden]{display:none!important}#linkNote{overflow-wrap:anywhere}#cloudBar{padding:6px 0 14px}#importLabel{font-size:14px}</style>
-<body><script>const query=new URLSearchParams(location.search);if(query.get("editor")!=="full"){document.body.classList.add("simple");if(!query.has("route")&&!query.has("photo"))document.body.classList.add("home")}</script>
+<body><script>
+try{
+ const modeKey='hk-store:'+location.pathname
+ const u=new URL(location.href)
+ if(u.searchParams.has('device'))localStorage.removeItem(modeKey)
+ if(!u.search&&!u.hash&&localStorage.getItem(modeKey)==='drive')location.replace('?cloud=1')
+}catch{}
+</script><script>const query=new URLSearchParams(location.search);if(query.get("editor")!=="full"){document.body.classList.add("simple");if(!query.has("route")&&!query.has("photo"))document.body.classList.add("home")}</script>
 <section id="tourHome"><div class="row"><div><div class="eyebrow">Гранки-Кути · Новий Розділ</div><h1>Мої тури</h1></div>
 <a id="newLink" href="#newTour" aria-label="Додати новий тур" aria-controls="newTour">＋</a></div>
 <section id="newTour" tabindex="-1" aria-labelledby="newTitle">
@@ -169,7 +176,7 @@ body.recovery #hint{display:block!important;overflow-wrap:anywhere}
 <details id="extras"><summary>Рік зйомки й маршрут</summary>
 <input inputmode="numeric" id="uploadYear" placeholder="Рік зйомки" maxlength="4" aria-label="Рік зйомки">
 <label><input type="checkbox" id="timed"> Точки за часом відео</label></details>
-<section id="cloudBar"><label hidden id="importLabel">Перенести архів з JSON<input id="importCloud" type="file" accept=".json" style="width:100%"></label><button hidden id="linkTours" class="main">Увійти через Google</button><p id="linkNote">Розмітка зберігається в цьому браузері. Оригінали залишаються на пристрої.</p><nav><a href="../map/#nr-yard">3D-карта</a><a id="switchStore" href="?cloud=1">Хмара Google</a><a href="previous.html">Старі тури</a><a href="./legacy.html">Попередній архів фото й відео</a></nav></section><div class="collections"><button id="allFiles">Файли</button><button id="byHouse">За хатами</button><button id="cabinet" hidden>Кабінет редактора</button></div><p id="tourStatus" role="status">Завантажую тури…</p><button id="retryList" hidden>Повторити</button><div id="tourList"></div><button id="trashOpen">Кошик</button></section><div id="simpleTop"><a id="tourBack" href="./">‹ Тури</a><strong id="routeName">Маршрут</strong><button id="details">Архів</button><button id="fullEditor">Повний ↗</button></div>
+<section id="cloudBar"><span id="mirrorHome" role="status" hidden></span><label hidden id="importLabel">Перенести архів з JSON<input id="importCloud" type="file" accept=".json" style="width:100%"></label><button hidden id="linkTours" class="main">Увійти через Google</button><p id="linkNote">На пристрої · лише в цьому браузері. Для спільної папки вибери Google Диск.</p><nav><a href="../map/#nr-yard">3D-карта</a><a id="switchStore" href="?cloud=1">Google Диск · для агентів</a><a href="previous.html">Старі тури</a><a href="./legacy.html">Попередній архів фото й відео</a></nav></section><div class="collections"><button id="allFiles">Файли</button><button id="byHouse">За хатами</button><button id="cabinet" hidden>Кабінет редактора</button></div><p id="tourStatus" role="status">Завантажую тури…</p><button id="retryList" hidden>Повторити</button><div id="tourList"></div><button id="trashOpen">Кошик</button></section><div id="simpleTop"><a id="tourBack" href="./">‹ Тури</a><strong id="routeName">Маршрут</strong><button id="details">Архів</button><button id="fullEditor">Повний ↗</button></div>
 <header><div id="top"><strong id="worldTitle">Новий Розділ</strong></div><a style="color:#126453;font-weight:bold" href="../map/#novyi-rozdil" target="_blank" rel="noopener">3D-місто ↗</a><button id="open">Маршрути</button></header>
 <div id="videoBox" hidden><video id="film" controls playsinline preload="metadata"></video><img hidden id="still" alt="Фото для розмітки"></div>
 <div id="rideTabs" hidden><button id="editTab">Маршрут</button><button id="carTab">З салону</button></div>
@@ -194,7 +201,7 @@ body.recovery #hint{display:block!important;overflow-wrap:anywhere}
 <div id="syncBar" hidden><button id="pinTime">Прив’язати</button><button id="depart">Від’їзд</button><select id="anchors" aria-label="Мітки часу"></select><button id="dropTime" aria-label="Прибрати вибрану мітку">−</button></div>
 <div id="camBar" hidden><button id="rec" class="main">● Запис</button><select id="shots" aria-label="Збережені ракурси"></select><button id="forward">Прямо</button><button id="review">↺ Перегляд</button><button id="rate">1×</button></div>
 <input type="file" hidden id="reselect" accept="video/*,image/*">
-<button hidden id="resumeFilm" style="width:100%;padding:11px">▶ Відновити відео</button><div id="roadNote" hidden></div><div id="uploadStatus" hidden role="status" style="text-align:center;font-size:13px"></div><button hidden id="backupNow">Зберегти розмітку JSON ↓</button><button hidden id="editorHelp">Підключити Google Диск</button><button class="main" id="resumeUpload" hidden style="width:100%">Продовжити</button><div id="hint" role="status">Вибери фото або відео, щоб позначити місце зйомки.</div>
+<button hidden id="resumeFilm" style="width:100%;padding:11px">▶ Відновити відео</button><div id="roadNote" hidden></div><div id="uploadStatus" hidden role="status" style="text-align:center;font-size:13px"></div><button hidden id="backupNow">Зберегти розмітку JSON ↓</button><button hidden id="editorHelp">Підключити Google Диск</button><button class="main" id="resumeUpload" hidden style="width:100%">Продовжити</button><div hidden id="mirrorState" role="status" style="text-align:center;font-size:12px"></div><div id="hint" role="status">Вибери фото або відео, щоб позначити місце зйомки.</div>
 <div class="row"><input id="title" placeholder="Назва поїздки" maxlength="150"><div class="file"><span id="pick">＋ Фото або відео</span><input id="file" type="file" aria-label="Вибрати фото або відео" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,.jpg,.jpeg,.png,.webp,.avif,video/*,.mp4,.mov,.m4v,.webm,.3gp"></div><button id="save" class="main">Зберегти</button></div>
 <div class="row strip"><span id="info">0 м</span><button id="reverse">Розвернути</button><button id="export">JSON ↓</button><button id="detach" hidden>Від’єднати відео</button><button id="new">Новий</button></div>
 <button hidden id="editSaved">Редагувати точки маршруту</button><button id="library">‹ До турів</button></footer>
@@ -212,4 +219,4 @@ body.recovery #hint{display:block!important;overflow-wrap:anywhere}
 <div class="row"><input type="text" id="houseSearch" inputmode="numeric" placeholder="№ хати" aria-label="Номер хати"><button id="findHouse">Знайти матеріали</button></div>
 <div id="houseResults"></div></dialog>
 <dialog id="archive"><div class="row"><strong style="flex:1">Фото й маршрути</strong><button onclick="this.closest('dialog').close()">Закрити</button></div><p id="gps">Матеріали зберігаються окремо від основного сайту.</p><div id="records"></div></dialog>
-<script type="module" src="device-tours.js?v=device2"></script></html>
+<script type="module" src="device-tours.js?v=mirror1"></script></html>

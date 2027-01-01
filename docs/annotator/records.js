@@ -129,7 +129,7 @@ export function repository(D,db,uid){
    tx.set(r,encode(f));return result
   })
  }
- return {send,migrate,photo:p=>D.setDoc(ref('photo-'+p.source),encode(p)),check:()=>D.getDocsFromServer(D.query(root,D.limit(1)))}
+ return {send,migrate,snapshot:async()=>(await D.getDocsFromServer(root)).docs.map(parse),photo:p=>D.setDoc(ref('photo-'+p.source),encode(p)),check:()=>D.getDocsFromServer(D.query(root,D.limit(1)))}
 }
 
 // Device drafts contain the route and original's name/size, never the video.

@@ -1,4 +1,4 @@
-import {connected,remote,online,owner} from './cloud.js?v=2'
+import {connected,remote,online,owner} from './cloud.js?v=mirror1'
 import {autoRoute,geometry,roadSegments,trimBranches} from './roads.js?v=sync2'
 import {backupData,matchFile} from './recovery.js?v=nav1'
 import {mountArchive} from './device-archive.js?v=device1'
@@ -1092,10 +1092,11 @@ window.addEventListener('nr-connected',()=>{
 })
 if(online){
  $("cabinet").hidden=false
- $('switchStore').textContent='На пристрої';$('switchStore').href='./'
+ $('switchStore').textContent='На пристрої';$('switchStore').href='./?device=1'
  $('linkTours').hidden=false
- $('linkNote').textContent='Для хмарних турів потрібен Google. Без входу можна працювати на пристрої.'
+ $('linkNote').textContent='Оригінал і tour.json зберігаються разом на Google Диску.'
  $('linkTours').onclick=connect
+ $('newLink').addEventListener('click',e=>{if(!connected()){e.preventDefault();e.stopImmediatePropagation();connect()}},true)
  if(linked)connect()
 }else if(linked)openLinked(linked)
 else if(home)listTours()

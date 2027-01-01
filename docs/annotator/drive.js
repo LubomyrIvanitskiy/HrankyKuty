@@ -1,3 +1,4 @@
+import {mirrorTour} from './mirror.js?v=1'
 const root='https://www.googleapis.com/drive/v3/files'
 const uploads='https://www.googleapis.com/upload/drive/v3/files'
 const size=8*1024*1024
@@ -100,5 +101,5 @@ export function drive(token){
   headers['Content-Range']='bytes '+start+'-'+end+'/'+total
   return {body,status:206,headers}
  }
- return {begin,part,media,copy}
+ return {begin,part,media,copy,mirror:(f,states)=>mirrorTour(f,states,{json,folder,list,root,uploads})}
 }
