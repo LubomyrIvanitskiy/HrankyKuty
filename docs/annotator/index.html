@@ -167,9 +167,9 @@ try{
 </div>
 <p id="pickerStatus" role="status">Вибери фото або відео з галереї.</p>
 </section>
-<details id="recover"><summary>Відновити з JSON</summary>
-<p>Вибери розмітку, а потім оригінал. Відкриється окрема копія маршруту.</p>
-<label class="file">Вибрати JSON<input hidden id="backupInput" type="file" accept=".json,application/json"></label>
+<details id="recover"><summary>Імпорт ZIP або JSON</summary>
+<p>Вибери ZIP із «Гранки · Камера» або JSON і оригінал окремо. Тур можна редагувати перед збереженням.</p>
+<label class="file">Вибрати ZIP або JSON<input hidden id="backupInput" type="file" accept=".zip,application/zip,application/x-zip-compressed,.json,application/json"></label>
 <p id="recoverStatus" role="status"></p>
 <button hidden id="attachBackup" class="main">Вибрати оригінал</button></details>
 <select id="worldChoice" aria-label="Карта для нового матеріалу"><option value="city">Новий Розділ</option><option value="village">Гранки-Кути</option></select>
@@ -219,4 +219,4 @@ try{
 <div class="row"><input type="text" id="houseSearch" inputmode="numeric" placeholder="№ хати" aria-label="Номер хати"><button id="findHouse">Знайти матеріали</button></div>
 <div id="houseResults"></div></dialog>
 <dialog id="archive"><div class="row"><strong style="flex:1">Фото й маршрути</strong><button onclick="this.closest('dialog').close()">Закрити</button></div><p id="gps">Матеріали зберігаються окремо від основного сайту.</p><div id="records"></div></dialog>
-<script type="module" src="device-tours.js?v=mirror1"></script></html>
+<script type="module" src="device-tours.js?v=zip1"></script></html>
