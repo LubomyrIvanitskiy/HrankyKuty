@@ -1,0 +1,11 @@
+/app/build/
+/app/test.jsonl
+*.p12
+*.jks
+*.keystore
+*.apk
+*.idsig
+*.mp4
+*.zip
+.pass
+local.properties
