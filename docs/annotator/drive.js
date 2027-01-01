@@ -76,13 +76,29 @@ export function drive(token){
   await repo.photo({source,title,checksum,house:+house,kind:'photo',storage:'drive',fileId:f.id,time:0,pose:null})
   return {existed,id:f.id}
  }
+ const sizes=new Map()
  async function media(id,range){
   if(!/^[-\w]+$/.test(id))throw Error()
-  const r=await call(root+'/'+id+'?alt=media',{headers:range?{Range:range}:{}})
-  if(!r.ok)throw Error('Немає доступу до файла.')
-  const headers={}
-  for(const k of ['Content-Type','Content-Length','Content-Range','Accept-Ranges'])if(r.headers.has(k))headers[k]=r.headers.get(k)
-  return {body:r.body,status:r.status,headers}
+  const url=root+'/'+id
+  let info=sizes.get(id)
+  if(!info){
+   info=await json(url+'?fields=size,mimeType')
+   if(!Number.isSafeInteger(+info.size)||+info.size<1||! /^(video|image)\//.test(info.mimeType))throw Error('Невідомий формат оригіналу.')
+   sizes.set(id,info)
+  }
+  const total=+info.size,m=/^bytes=(\d+)-(\d*)$/.exec(range||'')
+  const start=m?+m[1]:0,end=m?Math.min(total-1,m[2]?+m[2]:Infinity,start+4194303):total-1
+  if(start>end)return {status:416,headers:{'Content-Range':'bytes */'+total},body:null}
+  const r=await call(url+'?alt=media',{headers:m?{Range:'bytes='+start+'-'+end}:{}})
+  if(!r.ok)throw Error('Читання з Диска · '+r.status)
+  const headers={'Accept-Ranges':'bytes','Content-Type':info.mimeType}
+  if(!m)return {body:r.body,status:r.status,headers}
+  if(r.status!==206){await r.body.cancel();throw Error('Диск не повернув фрагмент відео.')}
+  const body=await r.arrayBuffer()
+  if(body.byteLength!==end-start+1)throw Error('Отримано неповний фрагмент відео.')
+  headers['Content-Length']=String(body.byteLength)
+  headers['Content-Range']='bytes '+start+'-'+end+'/'+total
+  return {body,status:206,headers}
  }
  return {begin,part,media,copy}
 }

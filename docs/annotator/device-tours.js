@@ -1,4 +1,4 @@
-import {connected,remote,online,owner} from './cloud.js?v=1'
+import {connected,remote,online,owner} from './cloud.js?v=2'
 import {autoRoute,geometry,roadSegments,trimBranches} from './roads.js?v=sync2'
 import {backupData,matchFile} from './recovery.js?v=nav1'
 import {mountArchive} from './device-archive.js?v=device1'
@@ -706,7 +706,13 @@ film.onerror=()=>{
   previewOnly=true;retryUI(true,true)
   return say('Не вдалося прочитати відео. Можна вибрати той самий файл з пам’яті телефону.',true)
  }
- if(video?.startsWith('drive:')){$('editorHelp').hidden=false;return say('Для перегляду оригіналу перевір доступ до Диска.',true)}if(!busy&&film.hasAttribute('src'))say(file?'Перегляд недоступний. Натисни «Зберегти», щоб додати оригінал відео до маршруту.':'Відео не відтворюється в цьому браузері.',true)}
+ if(video?.startsWith('drive:')){
+  $('editorHelp').hidden=false
+  retryUI(true,true)
+  $('resumeUpload').textContent='Відкрити оригінал з пристрою'
+  console.warn('Playback',film.error?.code,film.error?.message?.slice(0,90),!!navigator.serviceWorker?.controller)
+  return say('Відео не відкрилось. Вибери цей файл на пристрої або онови доступ до Диска.',true)
+ }if(!busy&&film.hasAttribute('src'))say(file?'Перегляд недоступний. Натисни «Зберегти», щоб додати оригінал відео до маршруту.':'Відео не відтворюється в цьому браузері.',true)}
 $('file').onclick=()=>say('Якщо вибір файлу не відкрився, відкрий цей маршрут у Chrome через меню ⋮.')
 $('file').oncancel=()=>say('Відео не вибрано. Маршрут без змін.')
 function pickerMessage(text){
@@ -802,7 +808,8 @@ $('reselect').onchange=async function(){
  const f=this.files[0]
  if(!f||busy)return
  const imported=home?backup:null,forPreview=previewOnly&&!home
- if(!imported&&!file&&!original)return
+ const preview=online&&!imported&&!file&&video?.startsWith('drive:')
+ if(!imported&&!file&&!original&&!preview)return
  const expected=imported||{photo,original:file||original,duration}
  const type=videoType(f)
  busy=true
@@ -823,6 +830,7 @@ $('reselect').onchange=async function(){
   }
   const at=imported?0:!file&&original?+(params.get('at')||0):(stoppedAt??time()),hash=imported?'':firstHash
   if(imported){home=false;simple=true;reset(imported);backup=null}
+  if(preview){source(URL.createObjectURL(f));restoreTime=at;guide();return}
   file=f;source(URL.createObjectURL(f));restoreTime=at;firstHash=hash
   if(!online){if(imported)change();layout();guide();return}
   change()

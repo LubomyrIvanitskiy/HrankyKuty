@@ -1,6 +1,6 @@
 import {firebaseConfig} from './community-config.js'
 import {repository,local} from './records.js?v=1'
-import {drive} from './drive.js?v=1'
+import {drive} from './drive.js?v=2'
 const $=id=>document.getElementById(id)
 const sdk='https://www.gstatic.com/firebasejs/12.6.0/firebase-'
 export const online=new URLSearchParams(location.search).has('cloud')
@@ -58,10 +58,13 @@ if(online&&navigator.serviceWorker){
    const m=/^drive\/media\?id=([-\w]+)$/.exec(e.data.action)
    if(!m||!connected())throw Error()
    const res=await disk.media(m[1],e.data.range)
-   reply.postMessage(res,[res.body])
-  }catch{reply.postMessage({error:true})}
+   reply.postMessage(res,res.body?[res.body]:[])
+   }catch(err){
+   console.warn('Drive media',err.name,err.message)
+   reply.postMessage({error:true})
+  }
  })
- navigator.serviceWorker.register('./originals.js',{scope:'./'}).catch(()=>{})
+ navigator.serviceWorker.register('./originals.js',{scope:'./'}).catch(e=>console.warn('Originals',e.message))
 }
 $('importCloud').onchange=async function(){
  const f=this.files[0];this.value=''
