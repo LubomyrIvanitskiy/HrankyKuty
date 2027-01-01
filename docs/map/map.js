@@ -4911,6 +4911,27 @@ function townHit(px,py,far){
  return null
 }
 // The draft of a town house for its drawing. The lowest ground at its walls is the zero of the plan.
+// The trees, fences, poles, signs and kiosks of the town are rows of world.json as well. The town draws each of them
+// unless it does not stand in the shown year or a person changed it: then the changed one is drawn like any own tree.
+const thingSets={tree:'trees.rozdil',fence:'fences.rozdil',thing:'things.rozdil'}
+let townKey=null,townThings=null,townGone=new Set(),townEdits=new Map()
+function thingMissing(name){
+ if(!townThings){
+  townThings=new Map()
+  for(const [type,set] of Object.entries(thingSets))for(const o of baseWorld.all(type,set))townThings.set(townKey(type,[o.x,o.z]),o.id)
+ }
+ const id=townThings.get(name)
+ return !!id&&(townGone.has(id)||treeEdits.has(id))
+}
+function syncTownThings(){
+ const gone=new Set()
+ if(townStands())for(const set of Object.values(thingSets)){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
+ const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfo]\d+$/.test(id)).map(id=>[id,1])),changed=new Set()
+ for(const [a,b] of [[gone,townGone],[edits,townEdits]]){for(const id of a.keys())if(!b.has(id))changed.add(id);for(const id of b.keys())if(!a.has(id))changed.add(id)}
+ townGone=gone;townEdits=edits
+ if(changed.size>40)rozdil?.redraw()
+ else for(const id of changed){const o=baseWorld.get(id);rozdil?.redraw(o.part||'-',[o.x,o.z])}
+}
 const redrawTown=id=>{const part=baseWorld.get('nr'+(id-TOWN))?.part;if(part)rozdil?.redraw(part)}
 // The plan of a town house in the shown year: its version for that year, or else what was changed for today.
 const townShape=id=>datedTown.get(id)?.plan||currentHouse(id)?.plan
@@ -8861,6 +8882,7 @@ let townDrawn=null,townAbsent=new Set(),townYear=null
 function askTown(){
  if(townYear===displayYear)return
  townYear=displayYear
+ syncTownThings()
  const gone=new Set([...World.gone('houses.rozdil',displayYear)].map(i=>World.get('nr'+(i+1))?.part))
  if(gone.size===townAbsent.size&&[...gone].every(p=>townAbsent.has(p)))return
  townAbsent=gone;rozdil?.reset()
@@ -8878,10 +8900,10 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv10').then(m=>m.create({
+  import('./novyi-rozdil/scene.js?v=sv11').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
-  })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
+  })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
  }
  try{
@@ -15109,6 +15131,7 @@ const treeYear=()=>epoch?epoch.year:todayStands(displayYear)?displayYear:0
 function treesChanged(){
  World=baseWorld.amend([...treeEdits.values()])
  treeRevision++;epochs.size&&invalidateHistory();syncToday();clearGroves();atlas=null;prev=''
+ syncTownThings()
 }
 // The springs that people of the village have shown: spring.1 and on in history/world.json. One that somebody has put
 // on the same place, or has changed, stands instead of it.
@@ -18334,6 +18357,10 @@ function standingTrees(){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
   if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})
  }
+ if(townStands())for(const t of World.at(year,'tree','trees.rozdil'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
+  const known=TreeForms.kinds[t.species]||YardForms.kinds[t.species]
+  list.push({id:t.id,type:'tree',at:[t.x,t.z],height:t.height,width:t.width,...known&&{species:t.species}})
+ }
  if(year)for(const t of World.at(year,'tree','trees.past'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
   const {h,r}=pastTree(t)
   list.push({id:t.id,type:'tree',at:[t.x,t.z],height:h,width:2*r})
@@ -18587,7 +18614,7 @@ function treeLife(from,to,gaps=[]){
 }
 function selectTree(o,fresh=false){
  // The full object with all its years, not only its look in this one.
- const whole=World.get(o.id),life=whole?.life||treeLife(displayYear||(YardForms.kinds[o.species]||groupOf(o.species)==='land'?new Date().getFullYear():1976),null),stands=life.filter(s=>s.v!==false)
+ const whole=World.get(o.id),life=whole?.life||(whole?.parent==='rozdil'?World.get('rozdil').life:null)||treeLife(displayYear||(YardForms.kinds[o.species]||groupOf(o.species)==='land'?new Date().getFullYear():1976),null),stands=life.filter(s=>s.v!==false)
  treeMode.draft={...o,at:[...o.at],width:Number(o.width.toFixed(1)),height:Number(o.height.toFixed(1))}
  delete treeMode.draft.life
  treeMode.strokes=[];treeMode.shaped=treeMode.always=false

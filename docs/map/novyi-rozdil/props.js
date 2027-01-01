@@ -2,6 +2,15 @@
 // Every helper takes t={ground,quad,tri,detail} first and world metres after it.
 // Base pieces are drawn in the far pass (detail=false), small ones in the near pass.
 const {sin,cos,hypot,min,max,abs,ceil,PI}=Math
+// Each tree, bush, hedge, fence, pole, sign, kiosk and bin shelter is an object of world.json. Its drawing asks first:
+// t.thing(kind,[x,z],{species,height,width,line}) is true when the thing does not stand in the shown year or somebody
+// changed it. Then nothing is drawn and nothing is solid. A section with a tree of its own shape starts it the same way:
+//  if(!(t=own(t,'tree',o,{species:'spruce',height:h,width:2*r})))return
+// What a thing draws inside itself is its part and does not ask again.
+export const own=(t,kind,at,about)=>t.thing?t.thing(kind,at,about)?null:{...t,thing:null}:t
+// The name of a thing by its kind and place. world.json has one row for each.
+export const thingKey=(kind,[x,z])=>kind+Math.round(x*10)+','+Math.round(z*10)
+const middle=p=>{const a=p[0],b=p.at(-1);return [(a[0]+b[0])/2,(a[1]+b[1])/2]}
 export const shade=(c,k)=>((c>>16)*k&255)<<16|((c>>8&255)*k&255)<<8|(c&255)*k&255
 // Oriented box. o=[x,z] centre, dir=[dx,dz] its long axis, y0/y1 above the ground at o.
 export function box(t,[x,z],[dx,dz],len,wid,y0,y1,color,top=color){
@@ -20,6 +29,7 @@ export function tube(t,a,b,r,color,n=6,r2=r){
 const up=(t,[x,z],h)=>[x,t.ground(x,z)+h,z]
 // Concrete pole. arm=[dx,dz] adds a street light reaching that way.
 export function pole(t,o,{h=8,color=0x9a978f,arm,white=false}={}){
+ if(!(t=own(t,'thing',o,{species:'pole',height:h})))return
  if(t.detail)return
  tube(t,up(t,o,-.2),up(t,o,h),.13,color,7,.09)
  if(white)tube(t,up(t,o,0),up(t,o,1.5),.15,0xe4e2da,7)
@@ -36,6 +46,7 @@ export function wires(t,pts,{h=7.6,count=2,gap=.3,sag=.5}={}){
 }
 // Fence along a polyline. type: 'bars' (metal pickets), 'solid' (sheet metal or boards), 'concrete', 'mesh'.
 export function fence(t,pts,{type='bars',h=1.6,color=0x777c7b,base=0,post=2.5,postColor=color}={}){
+ if(!(t=own(t,'fence',middle(pts),{species:type,height:h,line:pts})))return
  for(let i=1;i<pts.length;i++){
   const [a,b]=pts[i-1],[c,d]=pts[i],L=hypot(c-a,d-b);if(L<.1)continue
   const n=max(1,ceil(L/post)),dir=[c-a,d-b],P=q=>[a+(c-a)*q,b+(d-b)*q]
@@ -103,6 +114,7 @@ const shapes=(h,r,u)=>h<7.5?(r/h<.27?'upright':'orchard'):r/h<.29?(u<.62?'uprigh
 // silhouette, the near pass only adds fine twigs. The trunk axis is fixed by position:
 // sections paint limewash and birch bark over it.
 export function tree(t,[x,z],{h=10,r=2.6,form,bark=0x4b4640,twigs=0x564f49,mistletoe}={}){
+ if(!(t=own(t,'tree',[x,z],{species:form==='willow'?'willow':'',height:h,width:2*r})))return
  const {tri,detail}=t,y=t.ground(x,z),seed=x*7+z*11,rnd=dice(x,z),fine=dice(x,z,1)
  form=crowns[form]?form:shapes(h,r,rnd())
  const c=crowns[form],hang=form==='willow'
@@ -169,6 +181,7 @@ export function tree(t,[x,z],{h=10,r=2.6,form,bark=0x4b4640,twigs=0x564f49,mistl
 }
 // Silver birch: pale bark with dark scars, thin drooping twigs.
 export function birch(t,o,h=13,r=h*.19,bark=0xc3c1b8){
+ if(!(t=own(t,'tree',o,{species:'birch',height:h,width:2*r})))return
  const [x,z]=o,y=t.ground(x,z),seed=x*7+z*11,fork=.24+.07*sin(seed)
  const at=k=>{const d=r*(k<fork?.055*k/fork:.055+.085*(k-fork)/(.74-fork));return [x+d*cos(seed)+.28*k*sin(seed),y+h*k,z+d*sin(seed)+.34*k*cos(seed)]}
  tree(t,o,{h,r,form:'birch',bark:0x6a615a,twigs:0x6f5f58,mistletoe:false})
@@ -182,6 +195,7 @@ export function birch(t,o,h=13,r=h*.19,bark=0xc3c1b8){
 export const willow=(t,o,h=10,r=h*.42,color=0x7f7350)=>tree(t,o,{h,r,form:'willow',twigs:color,mistletoe:false})
 // Leafless bush: many stems from one root.
 export function shrub(t,[x,z],h=1.5,r=h*.7,color=0x564d45){
+ if(!(t=own(t,'tree',[x,z],{species:'bush',height:h,width:2*r})))return
  const y=t.ground(x,z),R=dice(x,z,t.detail?2:3),n=t.detail?80:min(80,26+Math.round(20*h))
  for(let i=0;i<n;i++){
   const a=i*2.4+R(),d=r*Math.sqrt(R()),k=t.detail?.25+.4*R():0,H=h*(.6+.4*R())*(1-.3*(d/r)**2)
@@ -216,6 +230,7 @@ function muted(c,R=.95,G=.9,B=.84){
 // Norway spruce, seen in rows along most of the route: whorls of drooping boughs on a
 // trunk that stays visible at the bottom. lift sets the height of the lowest boughs.
 export function spruce(t,o,h=14,r=h*.2,color=0x2f4634,lift){
+ if(!(t=own(t,'tree',o,{species:'spruce',height:h,width:2*r})))return
  const [x,z]=o,y=t.ground(x,z),{tri,detail}=t,R=dice(x,z,7),f=dice(x,z,8)
  lift??=h*(.07+.07*wob(x,z,1))
  const H=h-lift,N=Math.round(min(17,max(7,5+h*.8)))
@@ -245,6 +260,7 @@ export function spruce(t,o,h=14,r=h*.2,color=0x2f4634,lift){
 }
 // Columnar thuja and other dense evergreens: a dark body under upright ragged plumes.
 export function thuja(t,o,h=5,r=.8,color=0x35503a){
+ if(!(t=own(t,'tree',o,{species:'thuja',height:h,width:2*r})))return
  const [x,z]=o,y=t.ground(x,z),{tri,detail}=t,R=dice(x,z,9),f=dice(x,z,10)
  const wide=k=>k<.25?.68+1.28*k:max(0,1-((k-.25)/.75)**1.55)
  color=muted(color)
@@ -262,6 +278,7 @@ export function thuja(t,o,h=5,r=.8,color=0x35503a){
 }
 // Leafless clipped hedge or shrub row along a polyline: a dim core inside a mass of twigs.
 export function hedge(t,pts,{h=1,w=.8,color=0x5d5040}={}){
+ if(!(t=own(t,'fence',middle(pts),{species:'hedge',height:h,line:pts})))return
  const {tri,quad,detail}=t
  color=muted(color,.9,.92,.94)
  for(let i=1;i<pts.length;i++){
@@ -286,6 +303,7 @@ export function hedge(t,pts,{h=1,w=.8,color=0x5d5040}={}){
 }
 // Waste container shelter: n green bins under a flat roof.
 export function bins(t,o,dir,{n=3,color=0x2f5b43,roof=0x3f5347}={}){
+ if(!(t=own(t,'thing',o,{species:'bins',height:2.4})))return
  const l=hypot(...dir)||1,d=[dir[0]/l,dir[1]/l],L=n*1.35+.4
  if(!t.detail){
   for(let i=0;i<n;i++)box(t,[o[0]+d[0]*(i-(n-1)/2)*1.35,o[1]+d[1]*(i-(n-1)/2)*1.35],d,1.2,.95,.12,1.25,color,shade(color,.8))
@@ -295,6 +313,7 @@ export function bins(t,o,dir,{n=3,color=0x2f5b43,roof=0x3f5347}={}){
 }
 // Small pavilion or kiosk. front=[dx,dz] points to its glazed side.
 export function kiosk(t,o,front,{w=4,d=3,h=2.8,wall=0xd8d6cf,roof=0x54595b,sign,glass=0x4a5860,door=true}={}){
+ if(!(t=own(t,'thing',o,{species:'kiosk',height:h})))return
  const l=hypot(...front)||1,f=[front[0]/l,front[1]/l],r=[f[1],-f[0]],mid=k=>[o[0]+f[0]*k,o[1]+f[1]*k]
  if(!t.detail){box(t,o,r,w,d,-.3,h,wall);box(t,o,r,w+.5,d+.5,h,h+.18,roof);if(sign!=null)box(t,mid(d/2+.06),r,w*.9,.1,h-.55,h-.08,sign);return}
  box(t,mid(d/2+.02),r,w*.86,.05,.9,h-.65,0xe8e6df);box(t,mid(d/2+.05),r,w*.8,.05,.97,h-.72,glass)
@@ -302,6 +321,7 @@ export function kiosk(t,o,front,{w=4,d=3,h=2.8,wall=0xd8d6cf,roof=0x54595b,sign,
 }
 // Road sign on a post. face = direction it is seen from. shape: 'square','triangle','diamond'.
 export function sign(t,o,face,{shape='square',color=0x2a5fa8,h=2.4,size=.65}={}){
+ if(!(t=own(t,'thing',o,{species:'sign',height:h})))return
  if(t.detail)return
  const l=hypot(...face)||1,f=[face[0]/l,face[1]/l],r=[f[1],-f[0]],y=t.ground(...o),s=size/2
  tube(t,up(t,o,-.1),up(t,o,h+s),.03,0xb9bab5,5)

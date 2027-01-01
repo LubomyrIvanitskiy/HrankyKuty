@@ -1,6 +1,6 @@
 // Connects the street sections to the streamed city. Sections never edit shared files.
-import sections from './sections/index.js?v=sv6'
-import {block} from './block.js?v=sv6'
+import sections from './sections/index.js?v=sv11'
+import {block} from './block.js?v=sv11'
 const {hypot,max,min}=Math
 const byId=new Map(sections.map(s=>[s.id,s]))
 export const routes=sections.flatMap(s=>s.route?.length>1?[s.route]:[])
@@ -66,9 +66,9 @@ export function claim(rows,box,list=sections){
   for(const [x,z,h=10,r=2.4] of s.trees||[])if(inBox([x,z]))rows.push(['avenue','',h,r,[[x,z]]])
  }
 }
-export function drawSection(id,p,ground,quad,tri,fill,detail,lookup=byId){
+export function drawSection(id,p,ground,quad,tri,fill,detail,lookup=byId,thing=null){
  const [,sid,key]=id.split(':'),s=lookup.get(sid),i=+key.slice(1)
- if(key[0]==='p'){s.props[i].draw({at:p[0],ground,quad,tri,detail});return}
+ if(key[0]==='p'){s.props[i].draw({at:p[0],ground,quad,tri,detail,thing});return}
  const spec=s.buildings[i]
  if(spec.draw)spec.draw(p,{ground,quad,tri,fill,detail})
  else block(spec,p,ground,quad,tri,fill,detail,s.route?.length>1?(x,z)=>nearest(s.route,x,z):null)

@@ -6,8 +6,8 @@
 // Estimated: all heights, the crane, mast, tank and town sign positions (within
 // about 5 m, from bearings on several frames), the church (not on the map, fixed
 // from five frames), sheds behind the thicket on the right, every rear wall.
-import {spruce as spruceFull,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv6'
-import {block} from '../block.js?v=sv6'
+import {own,spruce as spruceFull,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv11'
+import {block} from '../block.js?v=sv11'
 const {max,min,hypot,ceil,cos,sin,PI,abs,round}=Math
 const P=(s,d)=>[-2046.7+.8111*s+.5849*d,-503.6-.5849*s+.8111*d]
 const S=[.8111,-.5849],N=[.5849,.8111],SW=[-N[0],-N[1]],NW=[-S[0],-S[1]]
@@ -117,6 +117,7 @@ function fir(t,o,h,r,color,lift=h*.1){
 }
 // Leafless tree with real boughs, about 130 triangles. droop: birch twigs hanging from pale boughs.
 function big(t,s,d,h,r,{bark=0x4b4640,twigs=0x554c45,droop=false}={}){
+ if(!(t=own(t,'tree',P(s,d),{species:'',height:h,width:2*r})))return
  if(t.detail)return
  const [x,z]=P(s,d),y=t.ground(x,z),R=dice(x,z,3),a0=R()*6.3,lean=.03*h*(R()-.5),w=h*.014+.03,low=r/h>.3?.2:.3
  tube(t,[x,y-.2,z],[x+lean,y+h*.42,z],w*1.15,bark,6,w*.75);tube(t,[x+lean,y+h*.42,z],[x+lean*1.6,y+h*.86,z+lean],w*.75,bark,4,.03)
@@ -139,6 +140,7 @@ function shrub(t,o,h=1.5,r=h*.7,color=0x564d45){
 // Old arborvitae: bare stems below, a dense irregular crown above. fine: first row,
 // seen from a few metres, with loose sprays in both passes.
 function cedar(t,s,d,h,r=h*.17,fine=false){
+ if(!(t=own(t,'tree',P(s,d),{species:'thuja',height:h,width:2*r})))return
  if(t.detail&&!fine)return
  const o=P(s,d),y=t.ground(...o),list=[0x444d38,0x3d4735,0x4c5038,0x404937],c=list[(s*7+d*3|0)%4],lift=h*(.1+.09*noise(s*3,d)),R=dice(...o,t.detail?1:0)
  const H=h-lift,wide=k=>k<.25?.6+1.6*k:max(.05,1-((k-.25)/.79)**1.35),K=[0,.11,.26,.43,.6,.76,.89,.98],M=8

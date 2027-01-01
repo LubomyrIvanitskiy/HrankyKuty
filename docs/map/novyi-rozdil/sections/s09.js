@@ -4,9 +4,9 @@
 // police sign (33-36), police station block (37-41), slogan wall behind a clipped thuja hedge (41-43), old limes (43-47).
 // The white monument itself is drawn by landmarks.js. Estimated: tree positions within the rows, pole spacing, widths of paths
 // and car park. Rear elevations and the south verge east of the side street were not filmed: plain continuation.
-import {box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv6'
-import {block} from '../block.js?v=sv6'
-import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv6'
+import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv11'
+import {block} from '../block.js?v=sv11'
+import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv11'
 const {hypot,cos,sin,PI,max,min,floor,round,abs}=Math
 const axis=[[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7],[-2061.5,7.4]],A=track(axis)
 // Distance along the axis at a given x, and the point d metres to the right (north) of it.
@@ -219,6 +219,7 @@ for(const [x,d,h,r] of [[-1822.5,18,14,2.6],[-1826.5,17,15.5,2.9],[-1830,19,13,2
 for(const [x,d,h,r] of [[-1837,7.5,11,2.3],[-1844.5,11,8.5,2.7],[-1852,8.5,12,2],[-1859,12,10.5,2.4],[-1863,8,12.5,2.3],[-1867,13,9.5,2.3],[-1872,9,10.5,2.4],[-1877,13,11,2.3],[-1880.5,8.5,11.5,2.2],[-1895,9,11.5,2.3],[-1899.5,13,10.5,2.4],[-1904,8.5,12,2.3],[-1909,12.5,10.5,2.3],[-1914,9.5,11.5,2.4],[-1919,13,10.5,2.3],[-1924,10,11,2.4],[-1928.5,13.5,10,2.3],[-1937.5,13.5,10,2.2],[-1975,8.5,12,2.3],[-1978.5,11.5,11.5,2],[-1981.5,10,12,2.4],[-1986,7.5,11,2.2],[-1987,13,11,2.4]])thujas.push([x,d,h,r])
 // Old street lime, cut back more than once: short trunk, a few steep heavy limbs, sheaves of long shoots. One pass.
 function lime(t,[x,z],h,r){
+ if(!(t=own(t,'tree',[x,z],{species:'linden',height:h,width:2*r})))return
  if(t.detail)return
  const y=t.ground(x,z),s=x+z*7,R=(i,j)=>rnd(i+s,j),bark=[0x4f4840,0x554e44,0x4a453f][floor(R(1,1)*3)],twig=0x4e4842
  const thin=(a,b,w,c,k)=>{const d=[b[0]-a[0],b[2]-a[2]],q=R(a[0],b[1])*6.28,u=w*cos(q),v=w*sin(q);t.tri([a[0]-u,a[1],a[2]-v],[a[0]+u,a[1],a[2]+v],b,c,1,k)}
@@ -238,6 +239,7 @@ function lime(t,[x,z],h,r){
 }
 // Old thuja: bare stems under a ragged crown of several leaning tops. One pass, so it looks the same from any distance.
 function cedar(t,o,h,r,lift,color,dry=0){
+ if(!(t=own(t,'tree',o,{species:'thuja',height:h,width:2*r})))return
  if(t.detail)return
  const [x,z]=o,y=t.ground(x,z),s=(x*3+z)%97,tops=r>1.8?[[0,0,1,1],[.42,1.9+s,.84,.74]]:[[0,0,1,1]]
  for(const [d,a,k] of tops)tube(t,[x+d*.8*cos(a),y-.1,z+d*.8*sin(a)],[x+r*d*cos(a),y+lift+h*.2*k,z+r*d*sin(a)],.17,0x574a3e,5,.1)

@@ -1,6 +1,6 @@
-import {deciduous,walking,local} from './promenade.js?v=sv6'
-import {footpath,along as onStreet} from './street-detail.js?v=sv6'
-import {drawSite} from './landmarks.js?v=sv6'
+import {deciduous,walking,local} from './promenade.js?v=sv11'
+import {footpath,along as onStreet} from './street-detail.js?v=sv11'
+import {drawSite} from './landmarks.js?v=sv11'
 import {area} from './data.js'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -26,10 +26,10 @@ function fill(poly,emit){
  }
 }
 import {widths,roadIndex} from './clearance.js'
-import {between} from './between.js?v=sv6'
-import {street,yard} from './street-detail.js?v=sv6'
+import {between} from './between.js?v=sv11'
+import {street,yard} from './street-detail.js?v=sv11'
 import {archive} from './period.js'
-import {drawSection,near,driven} from './sections.js?v=sv6'
+import {drawSection,near,driven} from './sections.js?v=sv11'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
 export function mesh(...a){
@@ -39,7 +39,7 @@ export function mesh(...a){
  return r.value
 }
 // The same in small steps, so that a moving picture does not wait for a whole quarter.
-export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=[]){
+export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=[],thing=null){
  const out=[]
  let from=0
  function tri(a,b,c,col,tag=1,s=1){
@@ -53,14 +53,14 @@ export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=
  for(const [i,[kind,cls,height,base,p,id]] of rows.entries()){
   close(i)
   yield
-  if(kind==='avenue'){deciduous(p[0],height,base,ground,tri,detail);continue}
+  if(kind==='avenue'){deciduous(p[0],height,base,ground,tri,detail,null,thing);continue}
   if(kind==='yard'){yard(p[0],ground,quad,tri,detail,roadAt);continue}
   if(kind==='r'&&!archive&&walk&&walking(cls)&&p.some(([x,z])=>local(x,z,42))){
    footpath(p,(widths[cls]||4)/2,ground,quad,tri,detail,walk)
    continue
   }
   if(kind==='r'&&!archive&&!walking(cls)&&cls!=='rail')street(p,(widths[cls]||4)/2,ground,quad,tri,detail,roadAt,walk)
-  if(typeof id==='string'&&id.startsWith('section:')){drawSection(id,p,ground,quad,tri,fill,detail);continue}
+  if(typeof id==='string'&&id.startsWith('section:')){drawSection(id,p,ground,quad,tri,fill,detail,undefined,thing);continue}
   if(typeof id==='string'&&id.startsWith('between:')){between(id,p,ground,quad,tri,fill,detail);continue}
   if(typeof id==='string'&&id){if(!detail)drawSite(id,p,ground,quad,tri,fill,roadAt);continue}
   if(kind==='b'){

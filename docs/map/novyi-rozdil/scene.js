@@ -1,14 +1,16 @@
-import {landscape,local,walking} from './promenade.js?v=sv6'
-import {identify} from './landmarks.js?v=sv6'
+import {landscape,local,walking} from './promenade.js?v=sv11'
+import {identify} from './landmarks.js?v=sv11'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv6'
+import {meshSteps,inside} from './mesh.js?v=sv11'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv6'
-import {placeYard} from './street-detail.js?v=sv6'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv11'
+import {placeYard} from './street-detail.js?v=sv11'
 import {archive} from './period.js'
 import {partOf} from './parts.js'
 import {net} from './net.js'
-import {touches,near} from './sections.js?v=sv6'
+import {thingKey} from './props.js?v=sv11'
+export {thingKey}
+import {touches,near} from './sections.js?v=sv11'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -26,13 +28,13 @@ const within=p=>{
 export const quarter=[-1050,-420,-690,30]
 // A house that somebody rebuilt is drawn from its plan, in the same buffer: so it is as solid as all others.
 // plan(part, outline, lowest ground, far, near) adds its points and says whether there was a plan.
-function* build(rows,plan,ground,detail,...rest){
+function* build(rows,plan,thing,ground,detail,...rest){
  const spans=[],own=[],kept=[]
  for(const row of rows){
   const far=[],near=[]
   if(row[0]==='b'&&plan?.(partOf(row)[0],row[4],ground,far,near))own.push([row,detail?near:far]);else kept.push(row)
  }
- let a=yield* meshSteps(kept,ground,detail,...rest,spans),from=a.length
+ let a=yield* meshSteps(kept,ground,detail,...rest,spans,thing),from=a.length
  if(own.length){
   const all=new Float32Array(from+own.reduce((n,[,v])=>n+v.length,0));all.set(a);a=all
   for(const [row,v] of own)if(v.length){a.set(v,from);spans.push([from,from+=v.length,row])}
@@ -40,7 +42,7 @@ function* build(rows,plan,ground,detail,...rest){
  return {a,hard:yield* hardSteps(a,spans,ground)}
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv6',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv11',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
@@ -54,6 +56,8 @@ export async function create(api){
  function duplicate(box,p,x,z){
   return old.some(q=>overlaps(q.box,box)&&(inside(q.p,x,z)||q.p.some(([a,c])=>inside(p,a,c))||(api.fullCity&&p.some(([a,c])=>inside(q.p,a,c)))))
  }
+ // Does a tree, a fence or a pole make way? The world knows its years and its changes.
+ const asks=api.missing?(kind,at)=>api.missing(thingKey(kind,at)):null
  const solids=new Map()
  let netNow=null
  function discard(cell){
@@ -190,9 +194,10 @@ export async function create(api){
    const run=detail=>{const s=meshSteps([row],api.ground,detail,roadAt);let r;while(!(r=s.next()).done);return r.value}
    return [run(false),run(true)]
   },
-  // Somebody changed a house: its block is drawn again.
-  redraw(part){
-   for(const c of cells)for(const g of c.groups||[])if(!part||g.rows.some(r=>r[0]==='b'&&partOf(r)[0]===part)){
+  // Somebody changed a house or a thing: its block is drawn again. at: the place of a tree that has no part.
+  redraw(part,at){
+   const of=r=>r[0]==='b'?partOf(r)[0]===part:r[5]===part||!!at&&r[0]==='avenue'&&hypot(r[4][0][0]-at[0],r[4][0][1]-at[1])<.2
+   for(const c of cells)for(const g of c.groups||[])if(!part||g.rows.some(of)){
     for(const k of ['base','near'])if(g[k]){if(g[k].b)api.free(g[k].b);g[k]=null}
     if(job?.g===g)job=null
    }
@@ -239,7 +244,7 @@ export async function create(api){
     if(job&&todo.some(t=>t.g===job.g&&t.k===job.k))todo.unshift(job)
     for(const {g,k,c} of todo){
      if(g[k])continue
-     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,api.ground,k==='near',roadAt,c.walk)}
+     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,asks,api.ground,k==='near',roadAt,c.walk)}
      let r
      while(!(r=job.steps.next()).done&&!(smooth&&performance.now()-start>smooth));
      if(!r.done){api.refresh();break}
