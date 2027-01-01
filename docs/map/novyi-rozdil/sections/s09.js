@@ -4,9 +4,9 @@
 // police sign (33-36), police station block (37-41), slogan wall behind a clipped thuja hedge (41-43), old limes (43-47).
 // The white monument itself is drawn by landmarks.js. Estimated: tree positions within the rows, pole spacing, widths of paths
 // and car park. Rear elevations and the south verge east of the side street were not filmed: plain continuation.
-import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv16'
-import {block} from '../block.js?v=sv16'
-import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv16'
+import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv18'
+import {block} from '../block.js?v=sv18'
+import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv18'
 const {hypot,cos,sin,PI,max,min,floor,round,abs}=Math
 const axis=[[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7],[-2061.5,7.4]],A=track(axis)
 // Distance along the axis at a given x, and the point d metres to the right (north) of it.
@@ -54,7 +54,7 @@ function steps(p,t,n,count,draw){
 const pane=(f,u,v,h,H,d=.06,n=2,frame=0xe9e8e2,glass=0x515c60)=>{f.face(u,v,h,H,d,frame);const w=(v-u-.06)/n;for(let i=0;i<n;i++)f.face(u+.06+i*w,u+i*w+w,h+.07,H-.07,d+.015,i%2?shade(glass,1.15):glass)}
 // Five-storey brick block of the avenue: dark strip of glass brick over every entrance, dark eave.
 const strips=(spec,plans)=>(p0,t)=>steps(p0,t,N,plans.length,(p,part)=>{const plan=plans[part]
- const s={floors:5,storey:2.8,plinth:1.1,wall:0xa4a590,base:0x8b8a80,trim:0x4b4540,roofColor:0x58544f,parapet:.3,frames:[0xefeee9,0xefeee9,0xefeee9,0x6b4a38],door:0x3d3a38,awning:0x77797a,balcony:[0xd9d9d3,0xb9c48e,0xcfd0ca,0x7d4a3c],face:off(p[0][0],0),back:t.detail?'.':'wwgww',end:'.',...spec,front:[plan,plan.replace(/s/g,'.')]}
+ const s={floors:5,storey:2.8,plinth:1.1,wall:0xa4a590,base:0x8b8a80,trim:0x4b4540,roofColor:0x58544f,parapet:.3,frames:[0xefeee9,0xefeee9,0xefeee9,0x6b4a38],door:0x3d3a38,awning:0x77797a,balcony:[0xd9d9d3,0xb9c48e,0xcfd0ca,0xa9aaa4],face:off(p[0][0],0),back:t.detail?'.':'wwgww',end:'.',...spec,front:[plan,plan.replace(/s/g,'.')]}
  const h=block(s,p,t.ground,t.quad,t.tri,t.fill,t.detail)
  for(const f of fronts(p,t,N)){
   const b=f.l/plan.length
@@ -119,9 +119,14 @@ const dish=(t,f,u,h,d=.3)=>{const c=f.P(u,h,d+.35),r=.42;tube(t,f.P(u,h-.3,d-.3)
 const attic=(f,t,h,n,dishes)=>{if(!t.detail){for(const [u,k] of dishes)dish(t,f,u,k<0?h+.3:k);return}for(let i=0;i<n;i++)f.face((i+.5)*f.l/n-.14,(i+.5)*f.l/n+.14,h-1.05,h-.5,.02,0x2f302e)}
 const north={floors:5,storey:2.8,parapet:1.4,plinth:1,wall:0xb0a88f,base:0x99958a,trim:0x6c6a62,roofColor:0x5f5c56,frames:[0xefeee9,0xefeee9,0xefeee9,0x7c5640],back:'w.ww.ww.ww.ww.w',end:'.'}
 function square(p,t){ // behind the monument, 8-12 s: green panels between the windows
- const plan='wwwbgbwwwww',h=block({...north,back:t.detail?'.':'wwgwwgww',wall:0xaba58e,plinth:.9,face:off(-1794,0),front:plan,balcony:[0xa9aca9,0xdcdcd8,0xdcdcd8,0xc3c3bd,0xb5bb9c,0xdcdcd8,0x3f4784]},p,t.ground,t.quad,t.tri,t.fill,t.detail)
+ const plan='wwwwwwwwwww',h=block({...north,back:t.detail?'.':'wwgwwgww',wall:0xaba58e,plinth:.9,face:off(-1794,0),front:plan,balcony:[0xa9aca9,0xdcdcd8,0xdcdcd8,0xc3c3bd,0xb5bb9c,0xdcdcd8,0x3f4784]},p,t.ground,t.quad,t.tri,t.fill,t.detail)
  for(const f of fronts(p,t,Z,30)){const b=f.l/11
   if(!t.detail)for(let k=0;k<5;k++)for(const [i,j] of [[0,1],[1,2],[6,7],[7,8],[8,9],[9,10]])f.face((i+.5)*b+.7,(j+.5)*b-.7,.9+k*2.8+.8,.9+k*2.8+2.25,.03,0x87957f)
+  // Four bays of balconies side by side: open grey, open, white glazed, open with one glazed top (56-58 s of 39523).
+  for(let k=1;k<5;k++)for(let i=0;i<4;i++){const u=(3+i)*b,v=u+b,y=.9+k*2.8,c=[[0xb9bcc0,0xc6c9cc,0xe2e3e4,0xaeb39a],[0xb4b7bb,0x34407e,0xe2e3e4,0xb0b2b2],[0x9fae90,0xe0e1e2,0xe2e3e4,0xa5a69c],[0xdcdddd,0xa9aaa6,0xe2e3e4,0xdcdddd]][4-k][i],g=i===2||k===4&&i!==1||k===2&&i===1||k===1&&(i===0||i===3),D=i===3?1:1.35
+   if(!t.detail){f.box(u+.04,v-.04,y-.15,y+1,0,D,c);if(g)f.box(u+.06,v-.06,y+1,y+2.5,0,D-.05,0xd9dadb)}
+   else if(g)pane(f,u+.15,v-.15,y+1.05,y+2.4,D,4,0xe6e6e4,0x59666b)
+   if(!t.detail&&k===4)f.box(u,v,y+2.5,y+2.62,0,D+.1,0x4a4640)}
   attic(f,t,h,14,[[6,-1],[7.5,-1],[9.5,-1],[14,-1],[16,12.5],[19,-1],[25,9.8],[30,-1],[31.5,10]])
  }
 }
@@ -167,7 +172,7 @@ const annex=(p,t)=>{const h=block({...north,back:t.detail?'.':'wwgwwgww',plinth:
  for(const f of fronts(p,t,Z,30))attic(f,t,h,10,[[24,7],[26,9.5],[28,7.2],[30,-1],[32,-1],[33.5,-1]])}
 // Lamp with two white globes.
 function globes(t,o){if(t.detail)return;tube(t,up(t,o,-.1),up(t,o,3.5),.06,0x5f6567,5);for(const s of [-.35,.35]){const c=up(t,o,3.6);c[0]+=s;tube(t,[c[0],c[1]-.2,c[2]],[c[0],c[1],c[2]],.08,0xe9e9e6,7,.24);tube(t,c,[c[0],c[1]+.22,c[2]],.24,0xf0f0ee,7,.06)}}
-function grit(t,o,d=W){ // tapered tub with a sloping lid
+export function grit(t,o,d=W){ // tapered tub with a sloping lid
  if(t.detail)return
  const y=t.ground(...o)+.02,P=(a,b,h)=>[o[0]+d[0]*a-d[1]*b,y+h,o[1]+d[1]*a+d[0]*b],R=(a,b,h,g=h)=>[P(-a,-b,h),P(a,-b,h),P(a,b,g),P(-a,b,g)]
  const wrap=(A,B,c)=>{for(let i=0;i<4;i++)t.quad(A[i],A[(i+1)%4],B[(i+1)%4],B[i],c,1,[.85,.95,.88,.78][i])}
@@ -183,7 +188,7 @@ const pave={h:.19,tag:.5}
 const END=-1990
 function northGround(t){
  str(t,-1704,-1789,3.5,21,leafy,{h:.09});str(t,-1812,-1830,15.5,25,soil,{h:.09});str(t,-1829.5,-1883.5,3.5,22,lawn,{h:.09});str(t,-1891.5,-1944.5,3.5,21,leafy,{h:.09});str(t,-1953,END,3.5,22,green,{h:.09})
- str(t,-1740,-1790,18.5,30,lawn,{h:.095});ston(t,-1704,-1789,3.62,{paint:true});ston(t,-1829,-1883,3.62,{worn:.06});ston(t,-1892,-1944,3.62,{worn:.1,color:0xa29d92});ston(t,-1954,END,3.62,{worn:.08,color:0xa29d92})
+ str(t,-1740,-1790,18.5,30,lawn,{h:.095});ston(t,-1704,-1715.5,3.62,{paint:true});ston(t,-1725.5,-1789,3.62,{paint:true});ston(t,-1829,-1883,3.62,{worn:.06});ston(t,-1892,-1944,3.62,{worn:.1,color:0xa29d92});ston(t,-1954,END,3.62,{worn:.08,color:0xa29d92})
  // Square and car park: pale worn slabs beyond a strip of asphalt.
  str(t,-1789.5,-1829,3.4,9.5,0x6f6e6a,{h:.15,tag:.51});str(t,-1789.5,-1829,9.5,15.5,(s,d)=>shade(0x7f7d76,.94+.1*rnd(floor(s/3),floor(d/2))),{h:.16,tag:.5});str(t,-1786,-1812,15.5,42,(s,d)=>shade(0x8d8a82,.94+.1*rnd(floor(s/3),floor(d/2))),{h:.13,tag:.5})
  for(const [x,a,b] of [[-1789.4,3.7,17],[-1829,3.7,15]])for(let d=a;d<b;d+=2)box(t,off(x,d),N,1.95,.16,0,.27,0xaaa79e)
@@ -218,7 +223,7 @@ for(let i=0;i<8;i++)thujas.push([-1768+i*5.2,11.2+2.6*rnd(i,1),11.5+3*rnd(i),2.6
 for(const [x,d,h,r] of [[-1822.5,18,14,2.6],[-1826.5,17,15.5,2.9],[-1830,19,13,2.5],[-1835,17.5,15,2.8],[-1838.5,19.5,11,2.5],[-1843,13,12.5,2.6],[-1847,18.5,12,2.6]])thujas.push([x,d,h,r])
 for(const [x,d,h,r] of [[-1837,7.5,11,2.3],[-1844.5,11,8.5,2.7],[-1852,8.5,12,2],[-1859,12,10.5,2.4],[-1863,8,12.5,2.3],[-1867,13,9.5,2.3],[-1872,9,10.5,2.4],[-1877,13,11,2.3],[-1880.5,8.5,11.5,2.2],[-1895,9,11.5,2.3],[-1899.5,13,10.5,2.4],[-1904,8.5,12,2.3],[-1909,12.5,10.5,2.3],[-1914,9.5,11.5,2.4],[-1919,13,10.5,2.3],[-1924,10,11,2.4],[-1928.5,13.5,10,2.3],[-1937.5,13.5,10,2.2],[-1975,8.5,12,2.3],[-1978.5,11.5,11.5,2],[-1981.5,10,12,2.4],[-1986,7.5,11,2.2],[-1987,13,11,2.4]])thujas.push([x,d,h,r])
 // Old street lime, cut back more than once: short trunk, a few steep heavy limbs, sheaves of long shoots. One pass.
-function lime(t,[x,z],h,r){
+export function lime(t,[x,z],h,r){
  if(!(t=own(t,'tree',[x,z],{species:'linden',height:h,width:2*r})))return
  if(t.detail)return
  const y=t.ground(x,z),s=x+z*7,R=(i,j)=>rnd(i+s,j),bark=[0x4f4840,0x554e44,0x4a453f][floor(R(1,1)*3)],twig=0x4e4842
@@ -238,7 +243,7 @@ function lime(t,[x,z],h,r){
  }}
 }
 // Old thuja: bare stems under a ragged crown of several leaning tops. One pass, so it looks the same from any distance.
-function cedar(t,o,h,r,lift,color,dry=0){
+export function cedar(t,o,h,r,lift,color,dry=0){
  if(!(t=own(t,'tree',o,{species:'thuja',height:h,width:2*r})))return
  if(t.detail)return
  const [x,z]=o,y=t.ground(x,z),s=(x*3+z)%97,tops=r>1.8?[[0,0,1,1],[.42,1.9+s,.84,.74]]:[[0,0,1,1]]
@@ -304,7 +309,7 @@ function policeSign(t){
  const o=off(-1933,5.3),f=E;if(!t.detail){tube(t,up(t,o,-.1),up(t,o,2.4),.045,0x9a9d9b,6);box(t,o,N,1.05,.05,2.05,3.55,0xe3e4e2);box(t,[o[0]+f[0]*.03,o[1]+f[1]*.03],N,.97,.05,2.1,3.5,0x2b4c9b);box(t,[o[0]+f[0]*.05,o[1]+f[1]*.05],N,.8,.05,2.65,3.4,0xe6e7e4);return}
  const p=[o[0]+f[0]*.085,o[1]+f[1]*.085];text(t,p,f,'ПОЛІЦІЯ',3.08,.085,0x25282c,{w:.12});text(t,p,f,'POLICE',2.8,.095,0x25282c,{w:.12})
 }
-const walker=(t,o,f)=>{o=[...o];const r=[-f[1],f[0]],y=t.ground(...o),p=(a,b)=>[o[0]+f[0]*.24+r[0]*a,y+b,o[1]+f[1]*.24+r[1]*a],q=(a,b)=>[o[0]+f[0]*.26+r[0]*a,y+b,o[1]+f[1]*.26+r[1]*a]
+export const walker=(t,o,f)=>{o=[...o];const r=[-f[1],f[0]],y=t.ground(...o),p=(a,b)=>[o[0]+f[0]*.24+r[0]*a,y+b,o[1]+f[1]*.24+r[1]*a],q=(a,b)=>[o[0]+f[0]*.26+r[0]*a,y+b,o[1]+f[1]*.26+r[1]*a]
  const s=(c,a,b,u,v,w=.035)=>{const L=hypot(u-a,v-b),e=(v-b)/L*w,h=(u-a)/L*w;t.quad(q(a-e,b+h),q(u-e,v+h),q(u+e,v-h),q(a+e,b-h),c)}
  t.quad(p(-.38,2.52),p(.38,2.52),p(.38,3.28),p(-.38,3.28),0xe2e3e0);t.quad(q(-.35,2.55),q(.35,2.55),q(.35,3.25),q(-.35,3.25),0x2b4fa4);for(const k of [0,1])o[k]+=f[k]*.02;t.tri(q(-.3,2.62),q(.3,2.62),q(0,3.18),0xe6e7e4)
  const o2=[o[0]+f[0]*.02,o[1]+f[1]*.02];for(const l of [[0,2.95,-.02,2.8],[-.02,2.8,-.12,2.66],[-.02,2.8,.09,2.66],[.01,2.9,.1,2.82],[0,2.9,-.09,2.83]]){const [a,b,u,v]=l;const L=hypot(u-a,v-b),e=(v-b)/L*.022,h=(u-a)/L*.022,z=(a,b)=>[o2[0]+f[0]*.26+r[0]*a,y+b,o2[1]+f[1]*.26+r[1]*a];t.quad(z(a-e,b+h),z(u-e,v+h),z(u+e,v-h),z(a+e,b-h),0x23262b)}}
@@ -334,7 +339,8 @@ export default {
    const o=off(-1788,7.5);box(t,o,W,.16,.16,-.2,4.6,0x2f4d8d);t.quad(up(t,o,1.9),up(t,[o[0]-.62,o[1]+.2],2.3),up(t,[o[0]-.5,o[1]+.15],4.5),up(t,o,4.9),0xc9cccd)
    const u=off(-1789.3,12);tube(t,up(t,u,0),up(t,u,.85),.3,0x8d7468,8,.36)}),
   at([-1770,-110],t=>{if(!t.detail){birch(t,off(-1782.4,7),11.5,2);birch(t,off(-1781,7.6),12,2.1)}
-   for(const [x,d] of [[-1779,4.9]]){const o=off(x,d);sign(t,o,E,{h:2.7,size:.65,color:0xa9abaa});if(!t.detail)box(t,o,N,.66,.06,1.95,2.35,0xa4a6a5)}}),
+   for(const [x,d] of [[-1779,4.9]]){const o=off(x,d);if(t.detail){walker(t,o,E);continue} // crossing over a hump warning, 51-54 s of 39523
+    sign(t,o,E,{shape:'triangle',h:2.05,size:.9});const c=[o[0]+E[0]*.2,o[1]+E[1]*.2];box(t,c,N,.76,.04,2.52,3.28,0xa9aba9);box(t,[o[0]+E[0]*.1,o[1]+E[1]*.1],N,.34,.02,1.8,1.9,0x2a2c2d)}}),
   at([-1784,-113],t=>{for(const [x,d] of [[-1775,5.4],[-1838,5.3],[-1958,5.2]])grit(t,off(x,d));grit(t,off(-1986,5.1))}),
   at([-1852,-82],t=>{if(t.detail)walker(t,off(-1852.5,4.7),E);else{const o=off(-1852.5,4.7);box(t,[o[0]+E[0]*.2,o[1]+E[1]*.2],N,.76,.04,2.52,3.28,0xa9aba9)}}),
   // Poles on both sides, lamps on the south wires and on some northern ones.

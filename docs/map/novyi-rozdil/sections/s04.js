@@ -5,9 +5,9 @@
 // Estimated: storey heights (2.8-2.9 m), palace rear eaves 12.6 m and ridge 16.4 m,
 // kindergarten wall 3.1 m with a 3.5 m roof structure, tree heights and positions (+-3 m).
 // Sides not seen from the car (courtyard sides, far ends) repeat the visible pattern.
-import {block} from '../block.js?v=sv16'
-import * as P from '../props.js?v=sv16'
-import {level,aged,courses,band,kerb,turf,blot,puddle,bush,thicket,rough,LAWN,SOIL,TAR} from './s05.js?v=sv16'
+import {block} from '../block.js?v=sv18'
+import * as P from '../props.js?v=sv18'
+import {level,aged,courses,band,kerb,turf,blot,puddle,bush,thicket,rough,LAWN,SOIL,TAR} from './s05.js?v=sv18'
 const {box,tube,pole,wires,fence,spruce,hedge,bins,sign,thuja}=P
 const {hypot,sin,cos,max,min,PI}=Math
 const run=(spec,p,t)=>block(spec,p,t.ground,t.quad,t.tri,t.fill,t.detail,null)

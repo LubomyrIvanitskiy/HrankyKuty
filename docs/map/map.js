@@ -1669,9 +1669,11 @@ if(finishKind<-.9){
  // Winter grass of the Novyi Rozdil survey drive; the village colours start east of it.
  vec2 townAt=ray.xz+district.xy;
  float town=(1.-smoothstep(-1150.,-1020.,townAt.x))*smoothstep(-5400.,-4900.,townAt.x)*(1.-smoothstep(2400.,2900.,abs(townAt.y-150.)));
- town=max(town,smoothstep(-1160.,-1100.,townAt.x)*(1.-smoothstep(-715.,-685.,townAt.x))*smoothstep(-450.,-415.,townAt.y)*(1.-smoothstep(25.,60.,townAt.y)));
- float ring=min(min(min(.8851*townAt.y-.4655*townAt.x+143.3,.8222*townAt.y-.5692*townAt.x+5.3),min(.6343*townAt.y-.7731*townAt.x-285.8,.4571*townAt.y-.8894*townAt.x-483.4)),.4069*townAt.y-.9135*townAt.x-527.3);
- town=max(town,smoothstep(-1160.,-1100.,townAt.x)*(1.-smoothstep(-450.,-400.,townAt.y))*smoothstep(-10.,20.,ring));
+ vec3 edge=vec3(townAt,1.);
+ float ring=min(min(min(dot(edge,vec3(-.4655,.8851,143.3)),dot(edge,vec3(-.5692,.8222,5.3))),min(dot(edge,vec3(-.7731,.6343,-285.8)),dot(edge,vec3(-.8894,.4571,-483.4)))),
+  min(min(dot(edge,vec3(-.9135,.4069,-527.3)),-674.-townAt.x),min(min(dot(edge,vec3(-.9867,-.1624,-684.9)),dot(edge,vec3(-.8671,-.4981,-605.4))),min(dot(edge,vec3(-.749,-.6626,-513.7)),dot(edge,vec3(-.5401,-.8416,-336.1))))));
+ ring=max(ring,min(-922.-townAt.x,338.-townAt.y));
+ town=max(town,smoothstep(-1160.,-1100.,townAt.x)*smoothstep(-10.,20.,ring));
  if(town>0.&&sky<.5){
   float tone=dot(col,vec3(.3,.55,.15)),mottle=texture2D(grain,townAt/190.).g-.5;
   col=mix(col,mix(vec3(.30,.33,.17),vec3(.39,.35,.22),smoothstep(-.2,.2,mottle))*(.55+1.5*tone),town*.85);
@@ -4938,7 +4940,9 @@ const townSizes={height:(a,b)=>({key:'height',label:'Висота',low:a,high:b,
 for(const [id,name,low,high] of [['bars','Паркан',.4,4],['mesh','Сітка',.4,8],['solid','Паркан',.4,5],['concrete','Бетонний паркан',.4,5],['hedge','Живопліт',.3,5]])
  YardForms.kinds[id]={name,group:'street',type:'fence',height:1.6,width:10,sizes:[townSizes.height(low,high),townSizes.width,townSizes.turn]}
 for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5],['footbridge','Місток',5,5,3],
- ['playground','Майданчик',1,6,4],['slide','Гірка',1,5,3],['climber','Драбинка',.5,4,2],['swing','Гойдалка',1,4,4],['box','Ящик',.4,3,1.2],['shelter','Зупинка',1.5,5,4]])
+ ['playground','Майданчик',1,6,4],['slide','Гірка',1,5,3],['climber','Драбинка',.5,4,2],['swing','Гойдалка',1,4,4],['box','Ящик',.4,3,1.2],['shelter','Зупинка',1.5,5,4],
+ ['garage','Гараж',1.5,8,4],['goal','Футбольні ворота',1,4,7],['notice board','Дошка оголошень',.8,5,1],['shed','Повітка',1.5,8,4],['gate','Ворота',.8,5,4],['board','Дошка оголошень',.8,5,2],['billboard','Рекламний щит',2,12,5],['solar','Сонячні панелі',.8,6,10],
+ ['belfry','Дзвіниця',2,15,4],['heap','Купа піску',.5,5,5],['frame','Металева рама',1,10,4],['tyre','Клумба із шини',.2,1.5,1]])
  YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:low<high?[townSizes.height(low,high),townSizes.turn]:[townSizes.turn]}
 // A section may draw a thing of a new kind. Without this one unknown kind would leave the pencil with nothing to take.
 for(const [type,set] of Object.entries({fence:'fences.rozdil',thing:'things.rozdil'}))for(const {species:id} of baseWorld.all(type,set))
@@ -8957,13 +8961,15 @@ if(archiveNR){
  document.body.append(link)
 }
 const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-2100&&z<=2400
-// School 5, its stadium and the blocks around them: filmed from the car, drawn by the city sections.
-// 1 inside, falling to 0 over the last 8 m.
-function schoolQuarter(x,z){return includeRozdil?max(0,min(1,(x+1050)/8,(-690-x)/8,(z+420)/8,(30-z)/8),min(1,(x+1050)/8,(-400-z)/8,ringRoad(x,z)/8),min(1,(x+1035)/8,(-930-x)/8,(z+718)/8,(-650-z)/8)):0}
-// The blocks south of them, filmed too, reach as far as the road around the town: metres inside its outer verge.
-// Behind it stands the village. Of its side only the church by the road is filmed: the last box of schoolQuarter.
-function ringRoad(x,z){return min(.8851*z-.4655*x+143.3,.8222*z-.5692*x+5.3,.6343*z-.7731*x-285.8,.4571*z-.8894*x-483.4,.4069*z-.9135*x-527.3)}
-const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(schoolQuarter(x,z)>0||x< -1050&&z> -590&&z<250||z> -1060&&z<= -590&&x<(z> -770?-1018:-1030))
+// The blocks inside the road around the town, filmed from the car: drawn by the city sections, not by the village.
+// 1 inside, falling to 0 over the last 8 m. Of the other side of the road only the church and the garages are filmed.
+function schoolQuarter(x,z){return includeRozdil?max(0,min(1,(x+1050)/8,ringRoad(x,z)/8),min(1,(x+1035)/8,(-930-x)/8,(z+718)/8,(-650-z)/8),min(1,(x+1058)/8,(-922-x)/8,(z-150)/8,(338-z)/8)):0}
+// Metres inside the outer verge of that road. Behind it stands the village.
+function ringRoad(x,z){
+ return min(.8851*z-.4655*x+143.3,.8222*z-.5692*x+5.3,.6343*z-.7731*x-285.8,.4571*z-.8894*x-483.4,.4069*z-.9135*x-527.3,
+  -674-x,-.9867*x-.1624*z-684.9,-.8671*x-.4981*z-605.4,-.749*x-.6626*z-513.7,-.5401*x-.8416*z-336.1)
+}
+const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(schoolQuarter(x,z)>0||x< -1050&&z> -590&&z<338||z> -1060&&z<= -590&&x<(z> -770?-1018:-1030))
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 let townDrawn=null,townAbsent=new Set(),townYear=null
 // Filmed buildings that do not stand in the shown year.
@@ -8989,7 +8995,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv17').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv18').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})

@@ -4,8 +4,8 @@
 // lane with the white-green hut (102-118).
 // Estimated: tree positions along the rows, the spruce grove south of the road, pole spacing,
 // stand and hut sizes, every rear elevation, widths of verges, paths and parking strips. The camera line is good to about 5 m.
-import {box,tube,spruce,thuja as conifer,willow,shrub as bush,verge,pole,wires,sign,bins,shade} from '../props.js?v=sv16'
-import {block} from '../block.js?v=sv16'
+import {box,tube,spruce,thuja as conifer,willow,shrub as bush,verge,pole,wires,sign,bins,shade} from '../props.js?v=sv18'
+import {block} from '../block.js?v=sv18'
 const {hypot,cos,sin,PI,max,min,floor,ceil,abs}=Math
 // Mapped road axis, east to west.
 const axis=[[-1189.4,-198.2],[-1199.3,-205.4],[-1261.7,-240.6],[-1285.6,-251.9],[-1318.2,-261.9],[-1333.3,-265.4],[-1350.4,-268.1],[-1386.5,-268.9],[-1421.5,-267.4],[-1443.8,-263.1],[-1460.9,-258.1],[-1648.9,-175.1],[-1784.8,-117]]
@@ -102,6 +102,8 @@ function crossing(t,o,face){
  sign(t,o,face,{h:2.6,size:.8,color:0x2f6fb4});if(t.detail)return
  const l=hypot(...face),f=face.map(q=>q/l),r=[f[1],-f[0]],y=t.ground(...o)+2.6,p=(a,b)=>[o[0]+r[0]*a+f[0]*.07,y+b,o[1]+r[1]*a+f[1]*.07]
  t.tri(p(-.3,-.28),p(.3,-.28),p(0,.3),0xf1f1ea)
+ const q=(a,b)=>{const v=p(a,b);return [v[0]+f[0]*.02,v[1],v[2]+f[1]*.02]} // walking figure
+ for(const [a,b,c,d] of [[0,.1,0,.06],[0,.05,-.02,-.08],[-.02,-.08,-.1,-.23],[-.02,-.08,.08,-.23],[0,.02,.09,-.05],[0,.02,-.08,-.06]]){const L=hypot(c-a,d-b),e=-(d-b)/L*.022,h=(c-a)/L*.022;t.quad(q(a-e,b-h),q(c-e,d-h),q(c+e,d+h),q(a+e,b+h),0x23262b)}
 }
 const surf=(t,q,h)=>[q[0],t.ground(...q)+h,q[1]]
 function zebra(t,x,red){
@@ -124,7 +126,12 @@ function bench(t,o,dir,c=0x7d6b50){
  const l=hypot(...dir),d=dir.map(q=>q/l);box(t,o,d,1.9,.45,.42,.5,c)
  for(const a of [-.7,.7])box(t,[o[0]+d[0]*a,o[1]+d[1]*a],d,.12,.4,0,.42,0x8e8b84)
 }
-const yellowBin=(t,o,d)=>{if(t.detail)return;const [u,v]=d;box(t,o,d,.9,.6,.1,.4,0xcfc11e);box(t,o,d,1.02,.72,.4,.68,0xddd024);box(t,o,d,1.15,.84,.68,.92,0xe8db2c,0xf0e63c);box(t,[o[0]-v*.12,o[1]+u*.12],d,1.1,.5,.92,1.04,0xe8db2c,0xf0e63c)}
+const yellowBin=(t,o,d)=>{ // tapered tub with a sloping lid
+ if(t.detail)return
+ const y=t.ground(...o)+.05,P=(a,b,h)=>[o[0]+d[0]*a-d[1]*b,y+h,o[1]+d[1]*a+d[0]*b],R=(a,b,h,g=h)=>[P(-a,-b,h),P(a,-b,h),P(a,b,g),P(-a,b,g)]
+ const wrap=(A,B,c)=>{for(let i=0;i<4;i++)t.quad(A[i],A[(i+1)%4],B[(i+1)%4],B[i],c,1,[.85,.95,.88,.78][i])}
+ wrap(R(.42,.28,0),R(.58,.4,.6),0xcdc021);wrap(R(.64,.46,.58),R(.64,.46,.68),0xe0d32c);wrap(R(.64,.46,.68),R(.54,.34,.78,.94),0xe0d32c);t.quad(...R(.54,.34,.78,.94),0xe9de3c)
+}
 // Low stand with a green ribbed roof at the end of the market row, 62-63 s.
 function stand(t){
  if(t.detail)return
@@ -186,6 +193,13 @@ function stepped(p,t,spec,parts){
  for(let k=0;k<n;k++){
   const u=k/n,v=(k+1)/n,r=[q(A,B,u),q(A,B,v),q(D,C,v),q(D,C,u)],m=q(r[0],r[1],.5)
   block({...spec,back:t.detail?'.':spec.back,front:parts[west?n-1-k:k][0],face:[m[0]-E.dz*40,m[1]+E.dx*40]},r,t.ground,t.quad,t.tri,t.fill,t.detail)
+  if(!t.detail){ // dark strip of glass brick over the entrance, a grey canopy below it (39523, 25-31 s)
+   const plan=parts[west?n-1-k:k][0],y=max(...r.map(o=>t.ground(...o))),f=[-E.dz,E.dx],L=hypot(r[1][0]-r[0][0],r[1][1]-r[0][1]),H=spec.floors*spec.storey+1.1
+   const P=(u,d)=>[r[0][0]+E.dx*u+f[0]*d,r[0][1]+E.dz*u+f[1]*d],V=(u,h,d)=>{const o=P(u,d);return [o[0],y+h,o[1]]},g={...t,ground:()=>y}
+   if(typeof plan==='string')[...plan].forEach((c,i)=>{if(c!=='s')return
+    const u=(plan.length-i-.5)*L/plan.length;t.quad(V(u-.6,3,.07),V(u+.6,3,.07),V(u+.6,H,.07),V(u-.6,H,.07),0x55574f);for(let h=3.5;h<H;h+=.75)t.quad(V(u-.6,h,.09),V(u+.6,h,.09),V(u+.6,h+.07,.09),V(u-.6,h+.07,.09),0x74756a)
+    box(g,P(u,.8),[E.dx,E.dz],2.9,1.6,2.45,2.68,0x6e7274,0x858889)})
+  }
   if(!t.detail){const o=q(r[0],r[1],.02);tube(t,surf(t,[o[0]-E.dz*.12,o[1]+E.dx*.12],0),surf(t,[o[0]-E.dz*.12,o[1]+E.dx*.12],14),.07,0x8f918e,4)} // downpipe
  }
 }
@@ -214,7 +228,7 @@ function billboard(t){
  if(t.detail)return
  const o=off(-1484,-10.5),f=back(-1484),n=north(-1484),b=(a,w,y,Y,c,k)=>box(t,[o[0]+n[0]*a+f[0]*k,o[1]+n[1]*a+f[1]*k],n,w,.12,y,Y,c)
  for(const a of [-1.8,1.8])b(a,.18,-.2,2.7,0x6e7274,0)
- b(0,6.3,2.6,5.8,0x8a8d8c,0);b(0,6.1,2.7,5.7,0xd2c53e,.06);b(-1.1,2.1,3.3,4.3,0x57683f,.1);b(-1,1.6,4.3,5.1,0x8da04a,.1)
+ b(0,6.3,2.6,5.8,0x8a8d8c,0);b(0,6.1,2.7,5.7,0xd2c53e,.06);b(-1.2,2.3,3.5,4.4,0x66706a,.1);b(-1.2,2.9,4.3,4.75,0x6b8a3a,.13);b(-1.9,1,4.7,5.1,0x4f7436,.14);b(-.9,1.1,4.7,5.25,0xa8b65a,.14);b(-1.4,.5,4.7,5.4,0xc98a3a,.15);b(-.4,.5,4.5,4.9,0x8a4b3a,.15);for(const q of [-2,-.5])b(q,.3,3.2,3.5,0x3d4245,.13);b(1.6,2.3,4.9,5.15,0xe6e3c4,.1);b(1.7,1.9,3.5,3.7,0xe6e3c4,.1);b(1.5,2.3,3.15,3.35,0xe6e3c4,.1)
 }
 function transformer(t){ // white-green hut by the tower, 100-105 s
  const o=[-1652.5,-149],w=[.93,-.36],y=t.ground(...o)
@@ -226,7 +240,7 @@ function transformer(t){ // white-green hut by the tower, 100-105 s
 // --- road edges along the avenue ----------------------------------------------
 const M=track(axis),S=x=>{let i=1;while(i<axis.length-1&&axis[i][0]>x)i++;return M.L[i-1]+(M.L[i]-M.L[i-1])*(x-axis[i-1][0])/(axis[i][0]-axis[i-1][0])}
 const street=(t,x0,x1,a,b,c,o)=>ribbon(t,M,S(x0),S(x1),a,b,c,o),stones=(t,x0,x1,d,o)=>kerb(t,M,S(x0),S(x1),d,o)
-const pave={h:.19,tag:.5},walk=track([[-1409,-262.4],[-1428,-256.5],[-1447.7,-247.2],[-1643.3,-162.7],[-1714.9,-130.6]]),farWalk=track([[-1466.8,-270.9],[-1714,-163.4]])
+const pave={h:.19,tag:.5},walk=track([[-1409,-262.4],[-1428,-256.5],[-1447.7,-247.2],[-1643.3,-162.7],[-1714.9,-130.6]]),farWalk=track([[-1466.8,-270.9],[-1484,-263.4],off(-1496,-10.3),off(-1574,-10.3),off(-1586,-13.4),[-1714,-163.4]])
 const L=track([[-1648.9,-175.1],[-1617.9,-100.7]]) // the pond lane from its junction
 const green=grass(),shade1=grass(0x6b6b45,litter,.9),dry=grass(0x72704a,litter,.6)
 // Shared soil under everything, so that no map ground shows between the surfaces, and plain
@@ -257,11 +271,11 @@ function avenueWest(t){ // 82-100 s: whitewashed kerb, wide verge, then the foot
  for(const [x,d,q] of [[-1513,8,3],[-1525,8.6,2.6],[-1594,8,3.4],[-1605,8.2,3],[-1615,8,3],[-1626,8,3.4],[-1664,8,3.5],[-1680,8,3.5]])patch(t,off(x,d),q,litter,{h:.12,long:1.3,dir:way(x)})
 }
 function avenueSouth(t){ // 82-100 s, left side
- stones(t,-1470,-1632.5,-3.62,{paint:true});stones(t,-1642.5,-1652,-3.62,{paint:true})
- street(t,-1470,-1592,s=>s<S(-1488)?-3.8-min(8,(s-S(-1470))*.8):-3.8-max(2.2,8-(s-S(-1488))*.7),-3.8,green)
- street(t,-1492,-1592,-12.5,-6.1,0x5f5e5b,{h:.15,tag:.51}) // parking in front of the shops
+ stones(t,-1470,-1488,-3.62,{paint:true});stones(t,-1592,-1632.5,-3.62,{paint:true});stones(t,-1642.5,-1652,-3.62,{paint:true})
+ street(t,-1470,-1488,s=>-3.8-min(8,(s-S(-1470))*.8),-3.8,green)
+ street(t,-1488,-1592,-8.9,-3.3,0x5f5e5b,{h:.15,tag:.51}) // parking in front of the shops opens straight to the road (39523, 13-16 s)
  street(t,-1592,-1700,-12.6,s=>s>S(-1653)?-6.3:-3.8,green);street(t,-1652,-1700,-6.1,-3.3,0x64625e,{h:.15,tag:.51});stones(t,-1652,-1700,-6.2)
- ribbon(t,farWalk,0,farWalk.len,-1.25,1.25,0x646260,{h:.2,tag:.5,wide:1.3});ribbon(t,farWalk,55,farWalk.len,-9,-1.3,dry,{h:.08})
+ ribbon(t,farWalk,0,farWalk.len,-1.25,1.25,0x646260,{h:.2,tag:.5,wide:1.3});ribbon(t,farWalk,118,farWalk.len,-9,-1.3,dry,{h:.08})
  const k=track([off(-1637.5,-3.8),off(-1637.5,-13)]);ribbon(t,k,0,k.len,-1.5,1.5,0x8a8781,{h:.18,tag:.5,wide:3})
 }
 function corner(t){ // 101-106 s: the mouth of the lane
@@ -300,10 +314,10 @@ export default {
   {at:[-1612,-164],draw:tent},
   // Five-storey panel block along the road; only the street side was filmed.
   // The roof steps up the hill, one step for each pair of stairs (99 s).
-  {at:[-1698,-191],draw:(p,t)=>stepped(p,t,{floors:5,storey:2.85,wall:0xa9a697,base:0x77736a,trim:0x8d8a80,back:'w.w.w.w',end:'.',balcony:[0xa5a294,0xd6d4cb,0x8b7c68]},
-   [['wgwswgw'],['ggwswwg'],[['wdwswgw','wgwswgw']],['gwwswwg'],['wgwswgw'],['gwwswgw']])},
+  {at:[-1698,-191],draw:(p,t)=>stepped(p,t,{floors:5,storey:2.85,wall:0xaaa68d,base:0x8b8877,trim:0x5f5b52,back:'w.w.w.w',end:'wg.',balcony:[0xd6d4cb,0xcfcdc2,0xa5a294]},
+   [['wWwswwW'],['gwwwsww'],['wwWswwg'],['wwnswWw'],['gwwswww'],['wWwswwn']])},
   // Its neighbour shows above the shopping centre at 76-83 s.
-  {at:[-1647,-268],floors:5,storey:2.85,wall:0xa7a496,base:0x77736a,trim:0x8d8a80,face:[-1600,-250],front:'wwgwwgwwbwwwgwwgwwwbgww',back:'w.w.w.w.w.w',end:'.w.',balcony:[0xdcdbd4,0xa5a294,0xc6c2b4]},
+  {at:[-1647,-268],floors:5,storey:2.85,wall:0xa8a288,base:0x77736a,trim:0x5f5b52,face:[-1600,-250],front:'wwggwwwgbwwwggwwwwbgwwwg',back:'w.w.w.w.w.w',end:'wg',balcony:[0xdcdbd4,0xa5a294,0xc6c2b4]},
   {at:[-1678,-128],draw:tower}
  ],
  props:[
