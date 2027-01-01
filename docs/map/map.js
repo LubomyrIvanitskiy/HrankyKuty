@@ -8996,7 +8996,7 @@ function updateRozdil(){
    .finally(()=>{openingRozdil=false;prev=''})
  }
  try{
-  const msg=rozdil?rozdil.update(x,z,shortRange(),active,riding?3:0):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
+  const msg=rozdil?rozdil.update(x,z,shortRange(),active,riding?3:8):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
   // A shared foot view may have arrived before its building outlines.
   if(active&&checkCitySpawn&&rozdil&&!rideCamera){
    checkCitySpawn=false
@@ -12638,16 +12638,19 @@ function drawHistoricPins(layer,y,w,h,F,R,B,lens){
  }
 }
 
+// The size of the picture. Asking the page for it in each frame makes the browser lay the whole page out again.
+const viewSize=[view.clientWidth,view.clientHeight]
+new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(w!==viewSize[0]||h!==viewSize[1]){viewSize[0]=w;viewSize[1]=h;prev=''}}).observe(view)
 function memoryLabels(F,R,B,lens){
  const layer=ui('eraMarks'),y=dates[slot()]
- const signature=[guideOn,browse,eraTime,where.value,overlay.value,waiting,expanded,panel.hidden,X,Y,Z,...F,...R,lens,view.clientWidth,view.clientHeight].join(',')
+ const signature=[guideOn,browse,eraTime,where.value,overlay.value,waiting,expanded,panel.hidden,X,Y,Z,...F,...R,lens,viewSize[0],viewSize[1]].join(',')
  if(layer._sig===signature)return;layer._sig=signature
  layer.replaceChildren();roofTargets=[]
  if(waiting||expanded||walk?.tour||eraTime<300&&+overlay.value>0)return
  const modern=!y||y>=2009||!+overlay.value
  const yardOnly=!y||panel.hidden||(y<2009&&!+overlay.value)
  if(yardOnly&&(!modern||!browse||(!guideOn&&(panel.hidden||where.value!=='krupahome'))))return
- const used=[],w=view.clientWidth,h=view.clientHeight
+ const used=[],w=viewSize[0],h=viewSize[1]
  if(!yardOnly)drawHistoricPins(layer,y,w,h,F,R,B,lens)
  let chosen=chosenMemory()
  const millGuide=chosen?.[0]==='stinka'&&y===1861?['distillery','farmstead','pond'].map(k=>memorySites.find(t=>t[0]===k)):y>=1779&&y<1857&&!scan3.enabled?[["laterMill","Пізніший млин",286,-268,1779,1842,"",""]]:[]
@@ -13607,7 +13610,7 @@ function loop(now){
  if(now-lastMotion<240){
   if(compactGPU)scale=min(scale,Math.sqrt(560000/area))
  }else scale=max(scale,sharpness*min(devicePixelRatio,2.5,Math.sqrt((compactGPU?1300000:1650000)/area)))
- let W=floor(view.clientWidth*scale),H=floor(view.clientHeight*scale)
+ let W=floor(viewSize[0]*scale),H=floor(viewSize[1]*scale)
  if(view.width!=W||view.height!=H){engine.setSize(W,H);engine.setViewport(screenPort,W,H)}
  if(!locked&&!waiting&&!hit&&!paused&&!browse)flyStep(dt)
  if(!locked&&walk&&!waiting&&!paused&&!expanded)walkStep(dt)
@@ -13843,7 +13846,12 @@ function loop(now){
  drawVillage(cleanToday||eraTime===today,cleanToday?null:absentHouses)
  if(cityActive&&rozdil){
   fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
-  rozdil.draw();fx.setFloat(objects,0)
+  // The box in the camera's own axes, a metre larger on each side.
+  rozdil.draw(([l,o,b,r,h,t])=>{
+   const x=(l+r)/2+hx-X,y=(o+h)/2-Y,z=(b+t)/2+hz-Z,u=(r-l)/2+1,v=(h-o)/2+1,w=(t-b)/2+1
+   const at=a=>x*a[0]+y*a[1]+z*a[2],half=a=>u*abs(a[0])+v*abs(a[1])+w*abs(a[2]),far=at(F)+half(F)
+   return far>0&&abs(at(R))<=half(R)+far*W/H/lens&&abs(at(B))<=half(B)+far*(1+abs(shift))/lens
+  });fx.setFloat(objects,0)
  }
  if(treesNear(clearance)&&!sand)drawGroves()
  fx.setFloat(objects,2);drawOwnTrees();drawSnowCap();drawShovel();fx.setFloat(objects,0)

@@ -43,7 +43,16 @@ function* build(rows,plan,thing,ground,detail,...rest){
   const all=new Float32Array(from+own.reduce((n,[,v])=>n+v.length,0));all.set(a);a=all
   for(const [row,v] of own)if(v.length){a.set(v,from);spans.push([from,from+=v.length,row])}
  }
- return {a,hard:yield* hardSteps(a,spans,ground)}
+ return {a,room:yield* roomOf(a),hard:yield* hardSteps(a,spans,ground)}
+}
+// The box around all that was drawn: [left, low, back, right, high, front]. A long street leaves the square of its block.
+function* roomOf(a){
+ const q=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]
+ for(let i=0;i<a.length;i+=7){
+  if(i%280000===0)yield
+  for(let k=0;k<3;k++){const v=a[i+k];if(v<q[k])q[k]=v;if(v>q[k+3])q[k+3]=v}
+ }
+ return q
 }
 export async function create(api){
  const cfg=await (await fetch(new URL('city.json?v=sv16',import.meta.url))).json()
@@ -76,9 +85,11 @@ export async function create(api){
   for(const g of cell.groups||[])for(const k of ['base','near'])if(g[k]?.b)api.free(g[k].b)
   cell.groups=null;cell.road=null;cell.walk=null;cell.asphalt=null;cell.streets=null;cell.stale=false
   if(job?.c===cell)job=null
-  solids.clear()
+  forget()
  }
- let visible=[],job=null
+ let visible=[],job=null,last={}
+ // What is solid somewhere has changed.
+ function forget(){solids.clear();last={}}
  // Solid pieces near a place. A moving car asks hundreds of times in a frame, so the answer
  // for a square of 8 m is kept until some piece appears or goes.
  function hardNear(x,z){
@@ -128,7 +139,7 @@ export async function create(api){
     const [l,b,r,t]=g.box
     if(overlaps([l-12,b-12,r+12,t+12],cell.box)){
      if(g.base.b)api.free(g.base.b)
-     g.base=null;solids.clear()
+     g.base=null;forget()
     }
    }
    // The original landmarks have fixed world coordinates. Keep the palace
@@ -160,7 +171,7 @@ export async function create(api){
     if(job?.g===g)job=null
     for(const k of ['base','near'])if(g[k]){if(next){next[k]=g[k];next[k].old=true}else if(g[k].b)api.free(g[k].b)}
    }
-   cell.groups=[...groups.values()];solids.clear()
+   cell.groups=[...groups.values()];forget()
    api.onWallsReady?.(cell.box)
    cell.failed=0
   }catch(e){
@@ -205,6 +216,8 @@ export async function create(api){
   // What a wheel stands on at a place where the land is at `land`: {y, laid}. The sections draw their streets, lawns and
   // kerbs over the land, the other streets lie as a band on it.
   under(x,z,land){
+   // The height and the kind of ground are asked one after the other.
+   if(x===last.x&&z===last.z&&land===last.land)return last.is
    let y=land,laid=false
    const list=hardNear(x,z),at=(u,v)=>{
     let best=null
@@ -219,7 +232,8 @@ export async function create(api){
    }
    if(top&&top[0]>y)[y,laid]=top
    if(y<land+BAND&&this.asphalt(x,z)){y=land+BAND;laid=true}
-   return {y,laid}
+   last={x,z,land,is:{y,laid}}
+   return last.is
   },
   // The building at a place: {part, outline, height}, or null.
   house(x,z){
@@ -257,7 +271,7 @@ export async function create(api){
    for(const o of hardNear(x,z)){const y=floorIn(o.tops,x,z,Infinity);if(y!==null&&(best===null||y>best))best=y}
    return best
   },
-  // smooth: the milliseconds that a moving car can spare in this frame, or 0 to build without waiting.
+  // smooth: the milliseconds that a moving car can spare in this frame, or 0 to build without waiting. On foot a whole block at once was a jerk too.
   update(x,z,light,active,smooth=0){
    visible=[]
    if(!active){for(const c of cells)discard(c);return ''}
@@ -279,7 +293,7 @@ export async function create(api){
      const d=distance(g.box,x,z)
      for(const k of ['base','near']){
       const limit=k==='base'?far:near
-      if(d>limit+95&&g[k]){if(g[k].b)api.free(g[k].b);g[k]=null;solids.clear()}
+      if(d>limit+95&&g[k]){if(g[k].b)api.free(g[k].b);g[k]=null;forget()}
       if(d>limit)continue
       if(!g[k]||g[k].old)todo.push({g,k,c,d:d+(k==='near'?90:0)})
       if(g[k]?.b)visible.push(g[k])
@@ -297,11 +311,11 @@ export async function create(api){
      let r
      while(!(r=job.steps.next()).done&&!(smooth&&performance.now()-start>smooth));
      if(!r.done){api.refresh();break}
-     const {a,hard}=r.value
+     const {a,hard,room}=r.value
      job=null
      if(g[k]?.b){visible=visible.filter(t=>t!==g[k]);api.free(g[k].b)}
-     g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='section:s15:b0'),b:a.length?api.buf(a):null,n:a.length/7,hard}
-     solids.clear()
+     g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='section:s15:b0'),b:a.length?api.buf(a):null,n:a.length/7,hard,room}
+     forget()
      if(g[k].b)visible.push(g[k])
      api.refresh()
      if(performance.now()-start>(smooth||4))break
@@ -314,6 +328,7 @@ export async function create(api){
     c.groups.every(g=>distance(g.box,x,z)>150||g.base))
   },
   schoolVisible(){return visible.some(t=>t.replaces)},
-  draw(){for(const t of visible)api.draw(t.b,t.n)}
+  // seen(box): is any of it in the picture? What is behind the back or beside it costs as much as what is in sight.
+  draw(seen=()=>true){for(const t of visible)if(seen(t.room))api.draw(t.b,t.n)}
  }
 }
