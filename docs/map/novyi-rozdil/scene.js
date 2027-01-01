@@ -1,18 +1,18 @@
-import {landscape,local,walking} from './promenade.js?v=sv15'
-import {identify} from './landmarks.js?v=sv15'
+import {landscape,local,walking} from './promenade.js?v=sv16'
+import {identify} from './landmarks.js?v=sv16'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv15'
+import {meshSteps,inside} from './mesh.js?v=sv16'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv15'
-import {placeYard} from './street-detail.js?v=sv15'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv16'
+import {placeYard} from './street-detail.js?v=sv16'
 import {archive} from './period.js'
 import {partOf} from './parts.js'
 import {net} from './net.js'
 import {unpack,wooded} from './woods.js'
-import {thingKey} from './props.js?v=sv15'
+import {thingKey} from './props.js?v=sv16'
 export {thingKey}
 export {waysIndex} from './ways.js'
-import {touches,near} from './sections.js?v=sv15'
+import {touches,near} from './sections.js?v=sv16'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -27,7 +27,7 @@ const within=p=>{
  let best=0;for(let i=2;i+1<cut.length;i+=2)if(cut[i+1]-cut[i]>cut[best+1]-cut[best])best=i
  return [(cut[best]+cut[best+1])/2,z]
 }
-export const quarter=[-1050,-420,-690,30]
+export const quarter=[-1050,-720,-690,30]
 // A house that somebody rebuilt is drawn from its plan, in the same buffer: so it is as solid as all others.
 // plan(part, outline, lowest ground, far, near) adds its points and says whether there was a plan.
 function* build(rows,plan,thing,ground,detail,...rest){
@@ -44,11 +44,11 @@ function* build(rows,plan,thing,ground,detail,...rest){
  return {a,hard:yield* hardSteps(a,spans,ground)}
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv15',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv16',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
- // The school 5 quarter lies east of the village cut. Only its buildings come from the city; roads and land stay the village's.
+ // The school 5 quarter and the blocks south of it lie east of the village cut. Only its buildings come from the city; roads and land stay the village's.
  if(!api.fullCity&&!archive)cells.push(...grid(quarter).map(c=>({...c,only:'b'})))
  // Without the file the woods are set anew from the map data, without numbers.
  const woods=api.woods&&!archive?await api.woods().then(unpack).catch(e=>{console.warn('Ліс міста',e);return null}):null
@@ -99,7 +99,7 @@ export async function create(api){
     await download(cell,ctrl.signal)
    if(cell.ctrl!==ctrl||ctrl.signal.aborted)return
    const groups=new Map()
-   if(cell.only)for(let i=rows.length;i--;)if(rows[i][0]!==cell.only)rows.splice(i,1)
+   if(cell.only)for(let i=rows.length;i--;)if(rows[i][0]!==cell.only||!rows[i][4].some(([x,z])=>x<=-1049||z>-420||api.quarter?.(x,z)))rows.splice(i,1)
    // A road that is not there in this year is no road for anybody: not for the eye, the trees, the walls or a driver.
    if(api.lost)for(let i=rows.length;i--;)if(rows[i][0]==='r'&&api.lost(rows[i][1],rows[i][4]))rows.splice(i,1)
    // Give the picture a turn between the long parts of the work.

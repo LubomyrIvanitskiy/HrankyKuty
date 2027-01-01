@@ -5,9 +5,9 @@
 // front. Rear elevations facing away from the lane were never seen; they repeat a plain
 // window rhythm. Verge and path widths, parking pockets and kerb gaps are read off the frames
 // to about half a metre; parked cars, rubbish and people are left out.
-import {block} from '../block.js?v=sv15'
-import {shade,box,tube,pole,wires,fence,hedge,bins,tree,birch,willow,shrub as bush,verge as weeds} from '../props.js?v=sv15'
-import {track,ribbon,kerb,patch,grass,thuja,turf,litter,mud,tar} from './s02.js?v=sv15'
+import {block} from '../block.js?v=sv16'
+import {shade,box,tube,pole,wires,fence,hedge,bins,tree,birch,willow,shrub as bush,verge as weeds} from '../props.js?v=sv16'
+import {track,ribbon,kerb,patch,grass,thuja,turf,litter,mud,tar} from './s02.js?v=sv16'
 const {hypot,abs,min,max,sin,cos,round}=Math
 const route=[[-1649,-175],[-1618,-101],[-1615,-89],[-1614,-76],[-1617,-58],[-1623,-44],[-1632,-29],[-1656,0],[-1689,31],[-1712,49],[-1765,86],[-1820,120],[-1857,151],[-1876,169],[-1931,233],[-1958,215]]
 // Seconds of the video matched to the lane.
