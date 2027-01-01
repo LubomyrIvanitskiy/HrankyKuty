@@ -1,18 +1,26 @@
-import {landscape,local,walking} from './promenade.js?v=sv5'
-import {identify} from './landmarks.js?v=sv5'
+import {landscape,local,walking} from './promenade.js?v=sv6'
+import {identify} from './landmarks.js?v=sv6'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv5'
+import {meshSteps,inside} from './mesh.js?v=sv6'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv5'
-import {placeYard} from './street-detail.js?v=sv5'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv6'
+import {placeYard} from './street-detail.js?v=sv6'
 import {archive} from './period.js'
 import {net} from './net.js'
-import {touches,near} from './sections.js?v=sv5'
+import {touches,near} from './sections.js?v=sv6'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
  const xs=p.map(a=>a[0]),zs=p.map(a=>a[1])
  return [min(...xs),min(...zs),max(...xs),max(...zs)]
+}
+// A point inside an outline: the middle of its widest stretch half way up.
+const within=p=>{
+ const zs=p.map(a=>a[1]),z=(min(...zs)+max(...zs))/2+.001,cut=[]
+ p.forEach(([a,b],i)=>{const [c,d]=p[(i+1)%p.length];if((b>z)!==(d>z))cut.push(a+(z-b)*(c-a)/(d-b))})
+ cut.sort((a,b)=>a-b)
+ let best=0;for(let i=2;i+1<cut.length;i+=2)if(cut[i+1]-cut[i]>cut[best+1]-cut[best])best=i
+ return [(cut[best]+cut[best+1])/2,z]
 }
 export const quarter=[-1050,-420,-690,30]
 function* build(rows,...rest){
@@ -20,7 +28,7 @@ function* build(rows,...rest){
  return {a,hard:yield* hardSteps(a,spans,rest[0])}
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv5',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv6',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
@@ -101,6 +109,8 @@ export async function create(api){
    }
    for(const row of features){
     if(row[0]==='skip'||api.absent?.has(row[5])||row[5]==='section:s15:b0'&&api.editedSchool?.())continue
+    // Lakes that the world knows as water are drawn there.
+    if(row[0]==='lake'&&api.lake?.(...within(row[4])))continue
     const p=row[4],box=bounds(p),[l,b,r,t]=box,x=(l+r)/2,z=(b+t)/2
     if(row[0]==='b'&&!row[5]){
      if(r>-1360&&duplicate(box,p,x,z))continue
@@ -151,6 +161,12 @@ export async function create(api){
   floor(x,z,top){
    let best=null
    for(const o of hardNear(x,z)){const y=floorIn(o,x,z,top);if(y!==null&&(best===null||y>best))best=y}
+   return best
+  },
+  // The highest roof over a place, or null.
+  roof(x,z){
+   let best=null
+   for(const o of hardNear(x,z)){const y=floorIn(o.tops,x,z,Infinity);if(y!==null&&(best===null||y>best))best=y}
    return best
   },
   // smooth: the milliseconds that a moving car can spare in this frame, or 0 to build without waiting.

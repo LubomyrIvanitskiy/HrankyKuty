@@ -4,7 +4,7 @@ globalThis.window=globalThis
 import '../docs/map/physics.js'
 await import('../docs/map/motor.js')
 import {createBike} from '../docs/map/bike.js'
-import {near} from '../docs/map/novyi-rozdil/sections.js?v=sv5'
+import {near} from '../docs/map/novyi-rozdil/sections.js?v=sv6'
 import {mesh,meshSteps} from '../docs/map/novyi-rozdil/mesh.js'
 const flat={roads:[],footprints:[],terrain:()=>0,roadHeight:()=>0,paved:()=>true}
 let seed=5

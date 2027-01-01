@@ -3,12 +3,14 @@
 // The mapped shell controls the plan. Heights, unseen elevations, roof and
 // terrace depths are estimates. Plaques/reliefs have no invented wording.
 // Colours, stairs, bank and railing follow the survey drive, seconds 372-392.
-// The terrain grid is level here, while the footage shows the school about 2.7 m
-// above the street, so the building stands on a grass bank of its own.
+// The footage shows the school about 2.7 m above the street, so the building
+// stands on a grass bank of its own.
 const {min,max,round,hypot,abs,cos,sin,PI}=Math
 const plaster=0xd7ca90,cream=0xe9e7e0,white=0xefeee8,
       limestone=0xdcdbd4,ash=0x9c9b93,lead=0x5d5a58,slate=0x53504e
-const rise=2
+const over=2.7
+// Floor level: over the pavement before the door (29 m from the wall), and never below the land behind.
+const stand=(door,corners)=>max(door+over-.365,...corners.map(h=>h+.15))
 const bands=[1.16,5.16,9.16,13.29],eaves=18.44
 
 function wall(a,b,y,quad,tri){
@@ -308,8 +310,9 @@ function quadBerm(v,a,b,low){
 // front, then the other outline corners, which set the floor level.
 const plan=[[-2553.59,384.12],[-2583.41,350.02],[-2583.8,350.41],[-2587.78,345.76],[-2607.26,362.03],[-2600.5,369.4],[-2590.16,360.87],[-2565.92,388.77],[-2577.44,398.07],[-2569.89,406.6],[-2550.02,389.93],[-2554.39,384.9]]
 export function onBank(ground){
- const y=max(...plan.map(q=>ground(...q)))+rise,[[a,b],[c,d]]=plan
+ const [[a,b],[c,d]]=plan
  const L=hypot(c-a,d-b),u=(c-a)/L,v=(d-b)/L,ox=(a+c)/2,oz=(b+d)/2
+ const y=stand(ground(ox-v*29,oz+u*29),plan.map(q=>ground(...q)))
  const floor=(s,k)=>ground(ox+u*s-v*k,oz+v*s+u*k)-y
  // at(s,k): s metres to the viewer's left of the door, k metres from the wall.
  return {at:(s,k)=>[ox+u*s-v*k,oz+v*s+u*k],height:(s,k)=>y+bank(s,k,floor)}
@@ -336,12 +339,13 @@ function roof(w,a,b,depth,peak,quad,tri){
 
 export function gym(p,ground,quad,tri,fill){
  const heights=p.map(([x,z])=>ground(x,z))
- const y=max(...heights)+rise,low=min(...heights)-y-1.6
- const walls=p.map((a,i)=>wall(a,p[(i+1)%p.length],y,quad,tri))
- const facing=walls.filter(w=>w.L>17).sort((a,b)=>b.front*b.L-a.front*a.L)
+ const wallsAt=y=>p.map((a,i)=>wall(a,p[(i+1)%p.length],y,quad,tri))
+ const plain=wallsAt(0),facing=plain.filter(w=>w.L>17).sort((a,b)=>b.front*b.L-a.front*a.L)
  // School 1's mapped facade was edge 10 at survey time; re-identify
  // after any vector tile reordering by matching the street normal.
- const front=walls[10]?.L>32&&walls[10].front>.67?walls[10]:facing[0]
+ const main=plain.indexOf(plain[10]?.L>32&&plain[10].front>.67?plain[10]:facing[0])
+ const door=plain[main]?.pt(0,0,29),y=stand(door?ground(door[0],door[2]):max(...heights),heights),low=min(...heights)-y-1.6
+ const walls=wallsAt(y),front=walls[main]
  fill(p,(a,b,c)=>tri(...[a,b,c].map(([x,z])=>[x,y+eaves,z]),slate,2))
  for(const w of walls)if(w.L>.02)elevation(w,low,w===front,w!==front&&w.front>.83&&w.L<8)
  if(!front)return

@@ -5,9 +5,9 @@
 // front. Rear elevations facing away from the lane were never seen; they repeat a plain
 // window rhythm. Verge and path widths, parking pockets and kerb gaps are read off the frames
 // to about half a metre; parked cars, rubbish and people are left out.
-import {block} from '../block.js?v=sv5'
-import {shade,box,tube,pole,wires,fence,hedge,bins,tree,birch,willow,shrub as bush,verge as weeds} from '../props.js?v=sv5'
-import {track,ribbon,kerb,patch,grass,thuja,turf,litter,mud,tar} from './s02.js?v=sv5'
+import {block} from '../block.js?v=sv6'
+import {shade,box,tube,pole,wires,fence,hedge,bins,tree,birch,willow,shrub as bush,verge as weeds} from '../props.js?v=sv6'
+import {track,ribbon,kerb,patch,grass,thuja,turf,litter,mud,tar} from './s02.js?v=sv6'
 const {hypot,abs,min,max,sin,cos,round}=Math
 const route=[[-1649,-175],[-1618,-101],[-1615,-89],[-1614,-76],[-1617,-58],[-1623,-44],[-1632,-29],[-1656,0],[-1689,31],[-1712,49],[-1765,86],[-1820,120],[-1857,151],[-1876,169],[-1931,233],[-1958,215]]
 // Seconds of the video matched to the lane.
@@ -193,10 +193,10 @@ const facade={aS:track([[-1655.6,-107.3],[-1640.1,-70.9]]),aN:track([[-1640.5,-5
  c:track([[-1838.9,117.9],[-1896.5,155.5]]),cF:track([[-1896.5,155.5],[-1940.3,217.9]]),d:track([[-1934.3,130.7],[-1978,193.1]])}
 const along=(t,F,a,b,c,o,u=0,v=F.len)=>ribbon(t,F,u,v,a,b,c,o)
 const trail=(t,pts,w,c=mud,o={h:.125})=>{const q=track(pts);ribbon(t,q,0,q.len,-w/2,w/2,c,{wide:w>3?2.4:4,...o})}
-// Reeds and brush as a ragged upright band, offset d from a line.
+// Reeds and brush as a ragged band, offset d from a line. It leans a little, as stalks do: only upright edges stop a body.
 function belt(t,K,d,h,color,a=0,b=K.len){
  if(t.detail)return
- const n=round((b-a)/2.8),p=(i,k)=>{const s=a+(b-a)*i/n,o=K.at(s,d+.8*wave(s*9));return [o[0],t.ground(...o)+k,o[1]]}
+ const n=round((b-a)/2.8),p=(i,k)=>{const s=a+(b-a)*i/n,o=K.at(s,d+.8*wave(s*9));return [o[0]+.07*k,t.ground(...o)+k,o[1]+.07*k]}
  for(let i=0;i<n;i++){const c=k=>shade(color,.8+.34*wave(i*3+d+k));t.quad(p(i,-.5),p(i+1,-.5),p(i+1,h*.55),p(i,h*.55),c(0),1,.9)
   for(const k of [0,.33,.66])t.tri(p(i+k-.12,h*.35),p(i+k+.48,h*.35),p(i+k+.18,h*(.75+.5*wave(i*5+k*9+d))),c(k*5),1,1)}
 }

@@ -6,9 +6,9 @@
 // Estimated: storey heights, roof pitches, depth of yards, tree positions, the villa's
 // inner courtyard, and every elevation facing away from the street (plain continuation).
 // The white house at s=402 and the arched hall behind the shop are absent from the map.
-import {box,tube,tree,birch,shrub,spruce,thuja,hedge,fence,pole,wires,sign,verge as weeds,grassTuft,shade} from '../props.js?v=sv5'
-import {block} from '../block.js?v=sv5'
-import {rnd,lay,blot,puddle} from './s07.js?v=sv5'
+import {box,tube,tree,birch,shrub,spruce,thuja,hedge,fence,pole,wires,sign,verge as weeds,grassTuft,shade} from '../props.js?v=sv6'
+import {block} from '../block.js?v=sv6'
+import {rnd,lay,blot,puddle} from './s07.js?v=sv6'
 const {max,min,hypot,ceil,cos,sin,PI,abs,sqrt,round}=Math
 // Street frame: s metres from the junction, d metres to the left (north-west).
 const A=[.8908,.4544],N=[-.4544,.8908]

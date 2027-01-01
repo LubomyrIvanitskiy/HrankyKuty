@@ -3,7 +3,7 @@
 // node tools/novyi-rozdil/world.mjs          write missing rows
 // node tools/novyi-rozdil/world.mjs --check  only say whether something is missing
 import {readFileSync,writeFileSync} from 'node:fs'
-import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv5'
+import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv6'
 const file=new URL('../../docs/map/history/world.json',import.meta.url),text=readFileSync(file,'utf8')
 const old=JSON.parse(text).sets.find(s=>s.id==='houses.rozdil')
 const set=old||{id:'houses.rozdil',type:'house',key:'nr',parent:'rozdil',columns:['n','x','z','part'],rows:[],over:{}}

@@ -5,8 +5,8 @@
 // Estimated: heights (from doors and brick courses), depth of garden beds, rear and far
 // elevations of the blocks (plain continuation of the visible rhythm), tree positions (3 m),
 // everything south of z -270 (never in frame, same series of blocks).
-import {spruce,thuja,fence,pole,wires,box,tube,tree,birch,shrub,grassTuft,sign,shade} from '../props.js?v=sv5'
-import {block} from '../block.js?v=sv5'
+import {spruce,thuja,fence,pole,wires,box,tube,tree,birch,shrub,grassTuft,sign,shade} from '../props.js?v=sv6'
+import {block} from '../block.js?v=sv6'
 const {max,min,hypot,ceil,cos,sin,PI,abs,sqrt}=Math
 const noise=(x,z)=>.5+.5*sin(x*.83+z*2.1)*cos(x*.37-z*1.3)
 const mix=(a,b,k,l)=>[16,8,0].reduce((c,q)=>c|Math.round(((a>>q&255)*(1-k)+(b>>q&255)*k)*l)<<q,0)
