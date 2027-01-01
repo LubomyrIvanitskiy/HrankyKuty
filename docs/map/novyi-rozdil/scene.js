@@ -1,22 +1,25 @@
-import {landscape,local,walking} from './promenade.js?v=sv3'
-import {identify} from './landmarks.js?v=sv3'
+import {landscape,local,walking} from './promenade.js?v=sv4'
+import {identify} from './landmarks.js?v=sv4'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv3'
+import {meshSteps,inside} from './mesh.js?v=sv4'
 import {roadIndex} from './clearance.js'
-import {placeYard} from './street-detail.js?v=sv3'
+import {placeYard} from './street-detail.js?v=sv4'
 import {archive} from './period.js'
-import {touches,near} from './sections.js?v=sv3'
+import {touches,near} from './sections.js?v=sv4'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
  const xs=p.map(a=>a[0]),zs=p.map(a=>a[1])
  return [min(...xs),min(...zs),max(...xs),max(...zs)]
 }
+export const quarter=[-1050,-420,-690,30]
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv3',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv4',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
+ // The school 5 quarter lies east of the village cut. Only its buildings come from the city; roads and land stay the village's.
+ if(!api.fullCity&&!archive)cells.push(...grid(quarter).map(c=>({...c,only:'b'})))
  const villageRoad=roadIndex([],api.roads)
  const roadAt=(x,z,r)=>villageRoad(x,z,r)||cells.some(c=>c.road&&
   x>c.box[0]-12&&x<c.box[2]+12&&z>c.box[1]-12&&z<c.box[3]+12&&c.road(x,z,r))
@@ -41,6 +44,7 @@ export async function create(api){
     await download(cell,ctrl.signal)
    if(cell.ctrl!==ctrl||ctrl.signal.aborted)return
    const groups=new Map()
+   if(cell.only)for(let i=rows.length;i--;)if(rows[i][0]!==cell.only)rows.splice(i,1)
    // Give the picture a turn between the long parts of the work.
    const gone=async()=>{await new Promise(r=>setTimeout(r));return cell.ctrl!==ctrl||ctrl.signal.aborted}
    if(await gone())return
@@ -72,7 +76,7 @@ export async function create(api){
     features.push(['site','',0,0,[[-2123,125]],'palace'])
    }
    for(const row of features){
-    if(row[0]==='skip'||row[5]==='school5'&&api.editedSchool?.())continue
+    if(row[0]==='skip'||row[5]==='section:s15:b0'&&api.editedSchool?.())continue
     const p=row[4],box=bounds(p),[l,b,r,t]=box,x=(l+r)/2,z=(b+t)/2
     if(row[0]==='b'&&!row[5]){
      if(r>-1360&&duplicate(box,p,x,z))continue
@@ -144,7 +148,7 @@ export async function create(api){
      if(!r.done){api.refresh();break}
      const a=r.value
      job=null
-     g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='school5'),b:a.length?api.buf(a):null,n:a.length/7}
+     g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='section:s15:b0'),b:a.length?api.buf(a):null,n:a.length/7}
      if(g[k].b)visible.push(g[k])
      api.refresh()
      if(performance.now()-start>(smooth||4))break

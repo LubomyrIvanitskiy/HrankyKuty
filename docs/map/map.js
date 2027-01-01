@@ -1669,6 +1669,7 @@ if(finishKind<-.9){
  // Winter grass of the Novyi Rozdil survey drive; the village colours start east of it.
  vec2 townAt=ray.xz+district.xy;
  float town=(1.-smoothstep(-1150.,-1020.,townAt.x))*smoothstep(-5400.,-4900.,townAt.x)*(1.-smoothstep(2400.,2900.,abs(townAt.y-150.)));
+ town=max(town,smoothstep(-1160.,-1100.,townAt.x)*(1.-smoothstep(-715.,-685.,townAt.x))*smoothstep(-450.,-415.,townAt.y)*(1.-smoothstep(25.,60.,townAt.y)));
  if(town>0.&&sky<.5){
   float tone=dot(col,vec3(.3,.55,.15)),mottle=texture2D(grain,townAt/190.).g-.5;
   col=mix(col,mix(vec3(.30,.33,.17),vec3(.39,.35,.22),smoothstep(-.2,.2,mottle))*(.55+1.5*tone),town*.85);
@@ -2315,7 +2316,7 @@ async function greenLayer(){
 function cutDepth(u,v){
  if(sand||!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
  const x=floor(u),y=floor(v)
- const depth=interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218
+ const depth=interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218*(1-schoolQuarter(u,v))
  // The hen run follows road 12 past the gates. Keep both banks and
  // the driveway intact and blend back into the surveyed roadside drain.
  if(u>461.2&&u<472&&v> -208&&v< -199){
@@ -2386,6 +2387,12 @@ let raisedRoad=true
 // A gentle climb above the school, then the steeper run from its uphill corner.
 // Blend into the existing survey corrections at both ends of the street.
 const schoolLift=[0,0,0,-.12,-.23,-.28,-.24,-.12,-.13,-.16,-.11,-.11,-.03,-.09,0,-.22,-.45,-.78,-.92,-.81,-.66,-.50,-.11,.06,.19,-.12,-.88,-1.39,-1.44,-1.04,-.53,-.05,.24,.35,.3,.08,0,0]
+// The relief takes the roofs of school 5 in Novyi Rozdil for a hill up to 7 m high. Level its plot and yard.
+function schoolYard5(x,z,h){
+ const a=x+898.79,b=z+217.37,s=.4207*a+.9072*b,w=.4207*b-.9072*a
+ const q=smooth(1-hypot(max(0,-9-s,s-74),max(0,-2-w,w-61))/14)
+ return h+(295.45+.013*w-.006*max(0,s-10)-h)*q
+}
 function schoolGrade(x,z){
  const u=x+144,v=z+152,t=15+(.6*u+.8*v)*.1
  if(t<1||t>=schoolLift.length-2)return 0
@@ -2455,6 +2462,7 @@ function survey(x,z,uncut=false){
   y+=(mochyloLevel+clamp(.24*d,-1.15,.26)-y)*smooth((9-d)/7)
  }
  let h=elevation(y)-(uncut?0:cutDepth(dx,dz))
+ if(dx>-995&&dx<-840&&dz>-265&&dz<-95)h=schoolYard5(dx,dz,h)
  if(dx>89&&dx<145&&dz> -126&&dz< -68&&window.KutyHomes)h+=KutyHomes.hill(dx,dz)
  if(!uncut&&dx>81&&dx<112&&dz> -152&&dz< -101&&window.KutyHomes)h=KutyHomes.bed(dx,dz,h)
  if(!uncut&&dx>645&&dx<810&&dz>=-251&&dz<=740)h=Huts.ravineSection(dx,dz,h)
@@ -3158,7 +3166,7 @@ function grove(x,z){
   }
  }
  for(const [u,w,h,width,thuja,row] of crowns.get(x+','+z)||[]){
-  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||rozdil?.planted(x+u-hx,z+w-hz,130))continue
+  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46))||schoolQuarter(x+u-hx,z+w-hz)||rozdil?.planted(x+u-hx,z+w-hz,130))continue
   const ground=surface(x+u,z+w),seed=hash(floor(x+u),floor(z+w)),r=min(5.8,1.2+h*.25)
   if(thuja){haiovaThuja(v,u,w,ground,false);continue}
   orchard(v,u,w,ground,h,width||min(h*.46,r)*(.91+.31*seed),seed)
@@ -3320,14 +3328,14 @@ function drawGroves(){
   const far=d>396,k=far?'far:'+key:key
   let t=groves.get(k)
   if(!t){
-   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
+   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||schoolQuarter(x+t[0]-hx,z+t[1]-hz)||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
    if(far&&!items?.length)continue
    if(riding&&performance.now()-begun>portion){prev='';continue}
    t=far?distantGrove(x,z,items):grove(x,z);t.x=x;t.z=z;t.far=far;groves.set(k,t)
    if(!far&&t.b)casterAdded(x+48-hx,z+48-hz,48)
   }
   if(t.stale&&!renewed&&performance.now()-begun<portion){
-   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
+   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||schoolQuarter(x+t[0]-hx,z+t[1]-hz)||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
    const next=far&&!items?.length?{b:null,n:0}:far?distantGrove(x,z,items):grove(x,z)
    renewed=true;prev=''
    if(t.b)freeBuffer(t.b)
@@ -6119,7 +6127,7 @@ function* villageSteps(only=-1,source=false){
   yield
   if(width<0&&countryside?.[3])continue
   const [surf,,bridge]=streets?.roads[ri]||[]
-  const dirt=['dirt','unpaved','compacted'].includes(surf)||(!surf&&width<=3)
+  const mid=path[path.length>>1],dirt=!schoolQuarter(...mid)&&(['dirt','unpaved','compacted'].includes(surf)||(!surf&&width<=3))
   let lastEnds=null
   const c=width<0?[.19,.35,.39]:dirt?[.57,.476,.35]:surf==='concrete:plates'?[.59,.575,.535]:[.34,.352,.347]
   for(let i=1;i<path.length;i++){
@@ -8589,7 +8597,10 @@ if(archiveNR){
  document.body.append(link)
 }
 const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-2100&&z<=2400
-const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(x< -1050&&z> -420&&z<250||z> -1060&&z< -590&&x<(z> -770?-1018:-1030))
+// School 5, its stadium and the blocks around them: filmed from the car, drawn by the city sections.
+// 1 inside, falling to 0 over the last 8 m.
+function schoolQuarter(x,z){return includeRozdil?max(0,min(1,(x+1050)/8,(-690-x)/8,(z+420)/8,(30-z)/8)):0}
+const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(schoolQuarter(x,z)>0||x< -1050&&z> -420&&z<250||z> -1060&&z< -590&&x<(z> -770?-1018:-1030))
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
  const x=X-hx,z=Z-hz
@@ -8598,7 +8609,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv3').then(m=>m.create({
+  import('./novyi-rozdil/scene.js?v=sv4').then(m=>m.create({
    fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})

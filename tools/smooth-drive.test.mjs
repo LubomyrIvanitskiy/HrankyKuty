@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 globalThis.window=globalThis
 await import('../docs/map/motor.js')
 import {createBike} from '../docs/map/bike.js'
-import {near} from '../docs/map/novyi-rozdil/sections.js?v=sv3'
+import {near} from '../docs/map/novyi-rozdil/sections.js?v=sv4'
 import {mesh,meshSteps} from '../docs/map/novyi-rozdil/mesh.js'
 const flat={roads:[],footprints:[],terrain:()=>0,roadHeight:()=>0,paved:()=>true}
 let seed=5

@@ -3,7 +3,7 @@
 import {readFile,writeFile} from 'node:fs/promises'
 const dir=new URL('../../docs/dev/map/novyi-rozdil/',import.meta.url)
 const [{grid,decode,reader,value,delta,point},{claim},{widths}]=await Promise.all(
- ['data.js','sections.js?v=sv3','clearance.js'].map(f=>import(dir.href+f)))
+ ['data.js','sections.js?v=sv4','clearance.js'].map(f=>import(dir.href+f)))
 const cfg=JSON.parse(await readFile(new URL('city.json',dir)))
 const text=new TextDecoder(),near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])<.02
 const flat=p=>p.flatMap(a=>a.map(n=>Math.round(n*10)/10))
