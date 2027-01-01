@@ -2,7 +2,7 @@ import {landscape,local,walking} from './promenade.js?v=sv5'
 import {identify} from './landmarks.js?v=sv5'
 import {grid,download} from './data.js'
 import {meshSteps,inside} from './mesh.js?v=sv5'
-import {roadIndex} from './clearance.js'
+import {roadIndex,widths} from './clearance.js'
 import {hardSteps,wallIn,floorIn} from './hard.js?v=sv5'
 import {placeYard} from './street-detail.js?v=sv5'
 import {archive} from './period.js'
@@ -37,7 +37,7 @@ export async function create(api){
  function discard(cell){
   cell.ctrl?.abort();cell.ctrl=null
   for(const g of cell.groups||[])for(const k of ['base','near'])if(g[k]?.b)api.free(g[k].b)
-  cell.groups=null;cell.road=null;cell.walk=null;cell.asphalt=null
+  cell.groups=null;cell.road=null;cell.walk=null;cell.asphalt=null;cell.streets=null
   if(job?.c===cell)job=null
   solids.clear()
  }
@@ -72,7 +72,9 @@ export async function create(api){
    if(await gone())return
    cell.road=roadIndex(rows)
    // Streets for a car. Paths and field tracks stay soft ground.
-   cell.asphalt=roadIndex(rows.filter(r=>r[0]==='r'&&!walking(r[1])&&!['track','rail'].includes(r[1])))
+   const streets=rows.filter(r=>r[0]==='r'&&!walking(r[1])&&!['track','rail'].includes(r[1]))
+   cell.asphalt=roadIndex(streets)
+   cell.streets=streets.map(r=>{const [[x,z],[u,v]]=r[4],dx=u-x,dz=v-z;return {x,z,dx,dz,l2:dx*dx+dz*dz,r:(widths[r[1]]||4)/2}}).filter(e=>e.l2>.05)
    if(!archive&&cell.key==='9290-5593')features.push(placeYard(rows,roadAt,inside))
    if(!archive&&(['9289-5593','9290-5593'].includes(cell.key)||touches(cell.box))){
     cell.walk=landscape(features,inside,roadAt,cell.box)
@@ -123,6 +125,8 @@ export async function create(api){
   // Other buildings stand in another year: everything is asked again.
   reset(){for(const c of cells)discard(c)},
   asphalt:(x,z)=>cells.some(c=>c.asphalt&&distance(c.box,x,z)<12&&c.asphalt(x,z,.3)),
+  // Pieces of the streets around a place, for a car that looks for the road.
+  streets:(x,z,r)=>cells.flatMap(c=>c.streets&&distance(c.box,x,z)<r?c.streets.filter(e=>hypot(e.x+e.dx/2-x,e.z+e.dz/2-z)<r+Math.sqrt(e.l2)/2):[]),
   roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),
   // Surveyed stretches list their own trees, so the estimated ones make way.
   planted:(x,z,r=45)=>!archive&&near(x,z,r),

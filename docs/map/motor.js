@@ -33,7 +33,7 @@ globalThis.VillageMotor=(()=>{
   const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j)
   return (sample(i,j)*(1-u)+sample(i+1,j)*u)*(1-v)+(sample(i,j+1)*(1-u)+sample(i+1,j+1)*u)*v
  }
- function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank,inside=()=>false,extra}){
+ function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank,inside=()=>false,extra,streets=()=>[]}){
   const grid=new Map(),segments=[]
   function insert(x,z,X,Z,kind,item){
    for(let i=Math.floor(x/24);i<=Math.floor(X/24);i++)for(let j=Math.floor(z/24);j<=Math.floor(Z/24);j++){
@@ -183,7 +183,7 @@ globalThis.VillageMotor=(()=>{
   function descend(y,...at){level=y;try{return place(...at)}finally{level=null}}
   function spawn(x,z,facing,blocked){
    let best=Infinity,spot
-   for(const e of segments){
+   for(const e of [...segments,...streets(x,z)]){
     const t=project(x,z,e)
     if(distance2(x,z,e,t)>=best)continue
     let a=atan2(e.dx,e.dz)
