@@ -18960,7 +18960,8 @@ async function bringTrees(){
 }
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
-const worldCloud=()=>import('./worlds.js?v=7')
+const worldCloud=()=>import('./worlds.js?v=8')
+const suggestions=()=>import('./suggestions.js?v=1')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
@@ -19052,6 +19053,13 @@ function toMyWorld(){
  setBranch(me.id);houseTip('Зміни йдуть у «'+me.name+'».')
 }
 async function visitWorld(id){
+ // A request that the editor looks at: see suggestions.js.
+ if(id==='ask'){
+  const q=(await suggestions()).preview()
+  if(!q)throw Error('Цієї заявки тут немає. Відкрийте її з кабінету редактора.')
+  guests.set('w:ask',{name:q.name});layRecords('w:ask',q.records)
+  return 'w:ask'
+ }
  const w=await (await worldCloud()).open({id})
  if(!w)throw Error('Цього світу вже немає.')
  if(w.closed)return ''
@@ -19099,6 +19107,7 @@ function openEyes(open){
  if(now)act(!now.cloud?'Вивантажити в хмару':now.cloud.dirty?'Оновити в хмарі':'Ключ і доступ',()=>worldSheet(now))
  const shared=now?now.cloud?.public&&now.cloud.id:branchNow.startsWith('w:')&&branchNow.slice(2)
  if(shared)act('Поділитися світом',e=>shareWorld(shared,ui('eyesNow').textContent,e,v.note))
+ if(now&&worldRecords(now.id).length)act('Попросити редактора',()=>askSheet(now))
  act('Новий світ',newWorldSheet);act('Відкрити за ключем',keySheet)
  menu.append(v.note)
  worldCloud().then(w=>w.list()).then(all=>{
@@ -19124,6 +19133,61 @@ function newWorldSheet(){
   const b={id:'b'+Date.now().toString(36)+branches.length,name:text}
   branches.push(b);keepBranch(b);setBranch(b.id)
  }
+}
+// What to ask for the common world. Each change shows what it does there.
+function askChange(o){
+ const was=common(o.id)||baseWorld.get(o.id),own=o.id.startsWith('tree.own.')&&!was,now=!!World.now(o.id,0)?.at
+ const name=(YardForms.kinds[o.species]||TreeForms.kinds[o.species])?.name||'Дерево'
+ return (o.type==='fence'&&isStreet(o)?'Паркан: '+name.toLowerCase():name)+' · '+(own?'додати':now?'змінити':'прибрати')
+}
+async function askSheet(b){
+ const v=eyesView('Попросити редактора',()=>openEyes(true)),S=await suggestions().catch(()=>null)
+ if(!v.live())return
+ if(!S){v.menu.append(v.note);v.note.textContent='Немає зв’язку.';return}
+ const all=worldRecords(b.id),list=all.filter(S.fit)
+ cardNode(v.menu,'p','Позначте зміни, які відповідають дійсності. У спільному світі вони з’являться, коли редактор їх підтвердить.')
+ const form=cardNode(v.menu,'form'),box=cardNode(form,'fieldset'),rows=[]
+ for(const o of list){
+  const l=cardNode(box,'label'),tick=cardNode(l,'input');tick.type='checkbox'
+  const word=cardNode(l,'span',askChange(o)),entry=S.receipt(b.id,o)
+  tick.checked=!entry;tick.disabled=!!entry;rows.push({o,tick,word,entry})
+ }
+ // What was asked before is not asked twice, unless it was turned down.
+ for(const entry of new Set(rows.map(r=>r.entry).filter(Boolean))){
+  const mine=rows.filter(r=>r.entry===entry),say=text=>{for(const r of mine)r.word.textContent=askChange(r.o)+' · '+text}
+  say('надіслано')
+  S.state(entry).then(q=>{
+   if(q?.status==='approved')return say('підтверджено')
+   if(q?.status==='pending')return say('на розгляді')
+   say(q?'відхилено: '+q.reason:'можна надіслати ще раз');for(const r of mine)r.tick.disabled=false
+  }).catch(()=>{})
+ }
+ if(all.length>list.length)cardNode(v.menu,'p','Землю, воду, тунелі й драбини поки не можна запропонувати: '+(all.length-list.length)+'.')
+ if(!list.length){form.remove();return}
+ const why=eyesField(form,'Звідки це відомо?','Живу поруч, бачу щодня'),go=cardNode(form,'button','Надіслати редактору')
+ go.className='main';why.maxLength=500;v.menu.append(v.note)
+ form.onsubmit=e=>{
+  e.preventDefault()
+  const picked=rows.filter(r=>r.tick.checked&&!r.tick.disabled).map(r=>r.o)
+  if(!picked.length){v.note.textContent='Позначте хоча б одну зміну.';return}
+  if(!why.value.trim())return why.focus()
+  v.run(go,async()=>{
+   const title=askChange(picked[0])+(picked.length>1?' і ще '+(picked.length-1):''),[x,z]=picked[0].at
+   await S.ask({world:b.id,title,why:why.value.trim(),link:'https://hranky-kuty.com.ua/map/#foot/'+x.toFixed(1)+'/'+(z-14).toFixed(1)+'/0/0',records:picked})
+   if(v.live()){openEyes(false);houseTip('Надіслано. Редактор перегляне.')}
+  })
+ }
+}
+// Approved changes are the common world: every other world stands on them.
+let approved=new Map()
+function layApproved(list){
+ // Not under the hands of somebody who changes a thing right now.
+ if(treeMode?.draft)return void setTimeout(layApproved,1500,list)
+ const next=new Map(list.filter(sound).map(o=>[o.id,o]))
+ if(!next.size&&!approved.size)return
+ for(const id of approved.keys())if(!next.has(id))records.delete(id)
+ for(const [id,o] of next)records.set(id,o)
+ approved=next;pickRecords()
 }
 function keySheet(closed){
  const v=eyesView(closed===true?'Цей світ відкриває ключ':'Відкрити за ключем',()=>openEyes(true)),form=cardNode(v.menu,'form')
@@ -19255,7 +19319,7 @@ async function loadTrees(){
   })
  }catch{worldsReady=true;pickHouses()}
 }
-loadTrees().then(bringSprings)
+loadTrees().then(bringSprings).finally(()=>suggestions().then(S=>S.watch(layApproved)).catch(()=>{}))
 
 let flightTime=0,flightClock=performance.now(),sceneShown=false
 const rideAPI={
