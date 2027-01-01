@@ -302,7 +302,7 @@ function leftSouth(t){ // beds under the long block, 0-24 s
  slim(t,R(128,-12.5),5,2.6,{bark:0x3b342e});slim(t,R(134.5,-13.5),5.4,3,{bark:0x3b342e})
  for(const [s,o] of [[120,-10],[125,-15],[131,-10.5]])shrub(t,R(s,o),.9)
  if(t.detail)for(let i=0;i<70;i++)grassTuft(t,R(124+14*rnd(i,1),-10.5+5*rnd(i,2)),.4,.3,i%2?0xbdb8a4:0x7a8055,7)
- else for(let i=0;i<60;i++){const [x,z]=R(126+12*rnd(i,1),-9.5+4*rnd(i,2)),y=t.ground(x,z);t.tri([x-.25,y+.05,z],[x+.25,y+.05,z+.1],[x+.1,y+.4,z+.15],i%2?0xa9a48f:0x6f7550,1,.9)}
+ else for(let i=0;i<60;i++){const [x,z]=R(126+12*rnd(i,1),-9.5+4*rnd(i,2)),y=t.ground(x,z);t.tri([x-.03,y,z],[x+.03,y,z+.02],[x+.12*(rnd(i,3)-.5),y+.35+.3*rnd(i,4),z+.1*(rnd(i,5)-.5)],i%2?0x8f896f:0x6f7550,1,.9)}
 }
 const noise=(x,z)=>.5+.5*sin(x*.83+z*2.1)*cos(x*.37-z*1.3)
 function leftNorth(t){ // 26-40 s
