@@ -19076,7 +19076,37 @@ function setBranch(id,redraw=false,remember=true){
  if(treeMode?.draft)doneTree()
  if(treeMode){treeMode.undos=[];ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
  branchNow=id;if(remember)localStorage.setItem(/*site*/''+'hranky.branch',id)
- showBranch();pickRecords();pickHouses(redraw)
+ showBranch();pickRecords();pickHouses(redraw);enterSky(id)
+}
+// Each world has a sky of its own: the date, the weather, and the snow and ice that it left. Who goes to another world sees
+// at once how it is there, and nothing of the old weather melts or runs there. This is kept in this browser.
+// In the common village and in somebody's world it is the usual summer day until the visitor changes it.
+const skyShelf=/*site*/''+'hranky.sky.'
+let skyWorld=null,skyLent=!!sharedSky
+try{skyWorld=localStorage.getItem(skyShelf+'now')??localStorage.getItem(/*site*/''+'hranky.branch')??''}catch{skyWorld=''}
+function enterSky(id){
+ if(skyWorld===id)return
+ let kept=null
+ try{
+  // A sky that came with a link belongs to nobody.
+  if(!skyLent)localStorage.setItem(skyShelf+skyWorld,JSON.stringify({sky:climate,snow:snow?snow.pack():localStorage.getItem(snowKey),ice:[ices.still,ices.run]}))
+  kept=JSON.parse(localStorage.getItem(skyShelf+id))
+ }catch{}
+ // The ponds of the other world did not lose their banks: nothing flows out of them.
+ surge.clear();stoodAt={year:NaN,list:[]};if(storm)endStorm();endDrops()
+ skyWorld=id
+ try{localStorage.setItem(skyShelf+'now',id)}catch{}
+ if(skyLent){skyLent=false;return}
+ // A new own world goes on with the weather in which it was begun.
+ if(!kept&&ownWorld(id))return
+ Object.assign(climate,skyDefaults,kept?.sky)
+ const cold=climate.season===3&&climate.heat<0
+ ;[ices.still,ices.run]=kept?.ice||(cold?[.24,.13]:[0,0])
+ ices.met=true;ices.holes=[];ices.kept=kept?.snow||'';landWet=''
+ snowSaved=kept?.snow||''
+ try{if(snowSaved)localStorage.setItem(snowKey,snowSaved);else localStorage.removeItem(snowKey)}catch{}
+ if(snow){snow.unpack(snowSaved||'{"v":1,"base":0,"roof":0,"pieces":{}}');snowSoil='';if(snow.cx!==null)snow.water(snow.x,snow.z)}
+ applyClimate()
 }
 // Who changes something for the first time names a world for it, and then goes on with what was begun.
 function firstWorld(go){
@@ -19354,6 +19384,7 @@ async function loadTrees(){
   showBranch()
   if(records.size)pickRecords()
   worldsReady=true;pickHouses()
+  if(!far)enterSky(branchNow)
   if(far)visitWorld(far).then(id=>{
    if(returning!==far)return
    if(id)return setBranch(id,true,!linked)
