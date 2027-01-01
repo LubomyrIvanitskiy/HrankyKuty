@@ -18,7 +18,7 @@ globalThis.SchoolSled=(()=>{
    +.46*pile(64,1.48,.61,1.1)+.38*pile(77,-1.46,.66,1.24)
    +.08*max(0,abs(l)-1.25)**2
  }
- function course(ground,origin,blocked,wet){
+ function course(ground,origin,blocked,wet,physics){
   // Fixed horizontal axes, independent of both the runners and the school road.
   const start=origin||path(0),a=start.a,sa=sin(a),ca=cos(a)
   function route(s,l=0){return {x:start.x+s*sa+l*ca,z:start.z+s*ca-l*sa,a}}
@@ -53,10 +53,20 @@ globalThis.SchoolSled=(()=>{
    const i=Math.floor(4*s),j=Math.floor(4*l),u=4*s-i,v=4*l-j
    return (at(i,j)*(1-u)+at(i+1,j)*u)*(1-v)+(at(i,j+1)*(1-u)+at(i+1,j+1)*u)*v
   }
-  function pose(s,l,yaw=0){
+  // The cache contains only the undisturbed track. Two sleds at the same
+  // coordinates may be on different floors.
+  const rider={height:1.1,radius:.29,step:.38}
+  function contact(s,l,y){
+   const top=h(s,l)
+   if(!physics||y===undefined)return top
+   const p=route(s,l)
+   if(!physics.near(p.x,p.z))return top
+   return physics.floor(p.x,y,p.z,.38,()=>top)??y
+  }
+  function pose(s,l,yaw=0,y){
    // Sample all four corners in the runner frame, including sideways landings.
    const x=.48*sin(yaw),z=.48*cos(yaw),u=.26*cos(yaw),w=.26*sin(yaw)
-   const fl=h(s+z+w,l+x-u),fr=h(s+z-w,l+x+u),rl=h(s-z+w,l-x-u),rr=h(s-z-w,l-x+u)
+   const fl=contact(s+z+w,l+x-u,y),fr=contact(s+z-w,l+x+u,y),rl=contact(s-z+w,l-x-u,y),rr=contact(s-z-w,l-x+u,y)
    return {y:(fl+fr+rl+rr)/4,pitch:atan2(fl+fr-rl-rr,1.92),roll:atan2(fr+rr-fl-rl,1.04)}
   }
   function spawn(){
@@ -120,10 +130,10 @@ globalThis.SchoolSled=(()=>{
     kickTorque+=(i?-1:1)*force*1.28
    }
    c.kick=max(...c.kicks)
-   const old=pose(c.s,c.l,c.yaw)
+   const old=pose(c.s,c.l,c.yaw,c.y)
    if(!c.air&&!c.fall){
     // Project gravity onto the local tangent plane, in both horizontal axes.
-    const gs=(h(c.s+1,c.l)-h(c.s-1,c.l))*.5,gl=(h(c.s,c.l+1)-h(c.s,c.l-1))*.5
+    const gs=clip(contact(c.s+1,c.l,c.y)-contact(c.s-1,c.l,c.y),-2,2)*.5,gl=clip(contact(c.s,c.l+1,c.y)-contact(c.s,c.l-1,c.y),-2,2)*.5
     const gravity=9.81/(1+gs*gs+gl*gl)
     let forward=along+dt*(thrust-gravity*(gs*cs+gl*sn))
     let lateral=c.side*cs-c.v*sn-dt*gravity*(gl*cs-gs*sn)
@@ -143,12 +153,24 @@ globalThis.SchoolSled=(()=>{
    c.slip=c.side*cos(c.yaw)-c.v*sin(c.yaw)
    c.peak=max(c.peak,speed)
    const nextS=c.s+dt*c.v,nextL=c.l+dt*c.side
+   const here=route(c.s,c.l),next=route(nextS,nextL)
+   const underground=physics?.near(here.x,here.z)&&c.y<ground(here.x,here.z)-.45
+   if(physics?.near(next.x,next.z)&&physics.passage(here.x,c.y,here.z,next.x,next.z,rider)===null){
+    c.v=c.side=c.rate=0
+    // Stop horizontally at a wall, but never freeze halfway down a shaft.
+    const floor=physics.floor(here.x,c.y,here.z,.38)
+    if(floor!=null&&floor<c.y-.015){
+     c.vy=physics.gravity(c.vy,dt);c.y=max(floor,c.y+c.vy*dt)
+     if(c.y>floor)return
+    }
+    c.done='Перешкода';return
+   }
    // Check both runners, including when sliding sideways or backwards.
    if(blocked||wet){
     const sn=sin(c.yaw),cs=cos(c.yaw)
     for(const f of [.74,0,-.74])for(const r of [-.27,.27]){
      const p=route(nextS+f*cs-r*sn,nextL+f*sn+r*cs)
-     const water=wet?.(p.x,p.z)
+     const water=underground?null:wet?.(p.x,p.z)
      if(water){
       const level=Number.isFinite(water)?water:ground(p.x,p.z)
       if(c.y+f*sin(c.pitch)+r*sin(c.bank)>level+.13)continue
@@ -158,7 +180,7 @@ globalThis.SchoolSled=(()=>{
       c.air=0;c.vy=min(c.vy,-1);c.fall=c.slide=0
       return
      }
-     if(blocked?.(p.x,p.z)){
+     if(!underground&&blocked?.(p.x,p.z)){
       c.v=c.side=c.rate=c.vy=c.air=0
       c.y=old.y;c.pitch=old.pitch;c.bank=old.roll
       c.done='Перешкода';return
@@ -170,9 +192,9 @@ globalThis.SchoolSled=(()=>{
     if(!wet(here.x,here.z))c.dry=here
    }
    c.s=nextS;c.l=nextL
-   const p=pose(c.s,c.l,c.yaw),up=(p.y-old.y)/dt
+   const p=pose(c.s,c.l,c.yaw,c.y),up=(p.y-old.y)/dt
    c.shake*=exp(-dt*11)
-   c.vy-=9.81*dt;c.y+=dt*c.vy
+   c.vy=physics?physics.gravity(c.vy,dt):c.vy-9.81*dt;c.y+=dt*c.vy
    if(c.y<=p.y){
     const impulse=max(0,up-c.vy)
     if(!c.fall&&c.air>.08&&impulse>1.6&&abs(c.slip)>5.5)c.fall=tip(c,p.roll)
@@ -475,7 +497,7 @@ globalThis.SchoolSled=(()=>{
    const now=api.revision?.()??0
    if(m&&shape===now)return
    if(track){api.drop(track);api.drop(body);track=body=null}
-   shape=now;m=course(api.ground,origin,api.blocked,api.wet)
+   shape=now;m=course(api.ground,origin,api.blocked,api.wet,api.physics)
    if(origin)return
    track=api.buffer(trail(m));body=api.buffer(model(m.spawn(),false))
   }
@@ -530,7 +552,7 @@ globalThis.SchoolSled=(()=>{
     const d=dot(lens.F),u=.5+.5*dot(lens.R)*lens.lx/d,v=.5-.5*(dot(lens.B)*lens.ly/d+lens.shift)
     const visible=d>0&&u>0&&u<1&&v>0&&v<1
     root.hidden=!visible&&distance>4.5
-    ready=distance<=4.5
+    ready=distance<=4.5&&api.physics?.connected(top)!==false
     start.hidden=!ready;hint.hidden=ready;hit.hidden=!ready||!visible
     if(!ready)hint.value='Санчата · '+Math.round(distance)+' м'
     if(!hit.hidden){hit.style.left=u*100+'%';hit.style.top=v*100+'%'}
@@ -556,7 +578,7 @@ globalThis.SchoolSled=(()=>{
     const lean=c.fall?-sin(c.bank)*(.98+separation(c)):.124*c.steer*cos(c.bank)-.49*sin(c.bank)
     const up=c.fall?.27+.84*cos(c.bank):.62+.49*cos(c.bank)-.045*sin(PI*c.kick/.54)
     const ex=p.x+cos(angle)*lean-.075*sin(angle),ez=p.z-sin(angle)*lean-.075*cos(angle)
-    api.camera(ex,max(api.ground(ex,ez)+.25,c.y+up+shake*.06*sin(57*c.time)),ez,
+    api.camera(ex,max((api.physics?.floor(ex,c.y,ez)??c.y)+.25,c.y+up+shake*.06*sin(57*c.time)),ez,
      angle+yaw,pitch-.62*c.pitch+shake*.017*sin(41*c.time))
    }else api.camera(cx,cy+shake*.08*sin(57*c.time),cz,a,atan2(cy-target,r)+shake*.014*sin(41*c.time))
    const reverse=c.v*cos(c.yaw)+c.side*sin(c.yaw)<-.5

@@ -13685,7 +13685,7 @@ window.addEventListener('keyup',e=>{
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
- if(farmShown()&&farm.solid(a,b)&&!farm.solid(X-hx,Z-hz))return true
+ if(farmShown()&&(!caves?.field.near(a,b)||feetY>actorGround(a,b)-.5)&&farm.solid(a,b)&&!farm.solid(X-hx,Z-hz))return true
  if(snowYard?.solid(a,b,feetY)&&!snowYard.solid(X-hx,Z-hz,feetY))return true
  if((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))return true
  if(cityActive&&rozdil?.blocked(a,b))return true
@@ -14204,7 +14204,7 @@ function floorAt(x,z,y=feetY){
  const roof=roofOver(x,z)
  if(roof!==null&&roof<=y+STEP_UP)return roof
  if(!caves||!caves.field.near(x,z))return footAt(x,z)
- const g=VillageTunnel.footing(caves.field,footAt,x,y,z,.45,60),i=icy()&&!swim?iceTop(x,z,y):null
+ const g=physics.floor(x,y,z,.45,footAt),i=icy()&&!swim?iceTop(x,z,y):null
  return i===null?g:max(g??-1e9,i)
 }
 // The houses a person may be on: their tops, made when somebody comes near.
@@ -14306,7 +14306,7 @@ function fallFrame(dt){
   }
  }else{
   const was=air.v
-  air.v=max(-40,air.v-9.8*dt)
+  air.v=physics.gravity(air.v,dt)
   let y=feetY+(was+air.v)/2*dt
   if(air.sky){
    air.time+=dt
@@ -14677,6 +14677,36 @@ const bareAt=(x,z)=>surface(hx+x,hz+z,true),landAt=(x,z)=>surfaceTop(hx+x,hz+z),
  // Under the ice the snow on it is no ground.
  if(!sand&&swim)return bareSurface(hx+x,hz+z)+rampLift(x,z)+(snowSeen()?snow.bed(x,z):0)
  const h=walkSurface(hx+x,hz+z);if(!icy()||swim)return h;const i=iceTop(x,z,feetY);return i===null?h:max(h,i)}
+// One local coordinate system for every moving body. No player-specific
+// swimming state in terrain samples for other inhabitants.
+function actorGround(x,z){
+ const road=localMesh?.sledSurface(x,z,false)
+ const y=max(walkSurface(hx+x,hz+z),road==null?-Infinity:road+snowRise(x,z))
+ return icy()?max(y,iceTop(x,z)??-Infinity):y
+}
+let actorWalls
+function actorWall(x,z,r){
+ if(!village||!landReady)return false
+ if(!actorWalls||actorWalls.of!==localMesh){
+  const cells=new Map()
+  for(const box of footWalls()){
+   for(let i=floor(box.x0/8);i<=floor(box.x1/8);i++)for(let j=floor(box.z0/8);j<=floor(box.z1/8);j++){
+    const key=i*8192+j
+    if(!cells.has(key))cells.set(key,{walls:[]})
+    cells.get(key).walls.push(box)
+   }
+  }
+  actorWalls={cells,of:localMesh}
+ }
+ const cell=actorWalls.cells.get(floor(x/8)*8192+floor(z/8))
+ return nearFence(x,z,r)||!!cell&&footBlocked(cell,x+hx,z+hz,true)
+}
+const physics=VillagePhysics.create({
+ field:()=>caves?.field,ground:actorGround,wall:actorWall,
+ observer:()=>[X-hx,strolling?feetY:Y-1.68,Z-hz],
+ water:(x,y,z)=>caves?.field.near(x,z)&&y<bareAt(x,z)-.02?waterOver(x,y,z):
+  icy()&&iceTop(x,z,y)!=null?null:farmWater(x,z)
+})
 const boresId=new WeakMap();let boresCount=0
 const boresMark=b=>{if(!boresId.has(b))boresId.set(b,++boresCount);return boresId.get(b)}
 const cavesNow=()=>treeEdits.size||treeMode?.draft?ownTrees(displayYear).filter(o=>o.species==='tunnel'&&!o.gone&&VillageTunnel.valid(o.bores)):[]
@@ -14900,29 +14930,13 @@ function settleDown(){
  if(caves&&y!==null&&y<landAt(X-hx,Z-hz)-.6){feetY=y;falling=0;air=null;Y=y+1.68;below=true;wantLevel=null;prev=''}
 }
 function stepInside(dx,dz,aslant=false){
- const T=VillageTunnel,f=caves.field
- const tight=(x,y,z)=>{let n=0;for(let i=0;i<8;i++)if(!T.open(f,footAt,x+.27*sin(i*Math.PI/4),y,z+.27*cos(i*Math.PI/4)))n++;return n}
  const free=(x,z)=>{
-  const land=footAt(x,z),here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
+  const here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
   // The tunnel controller also handles ordinary steps on the city surface.
   if((abs(x)>1890||abs(z)>1590)&&!inRozdil(x,z))return null
   // A tunnel in the ground goes under a house, a tunnel in the snow ends at its wall.
   if((!inside||snow&&feetY>bareAt(x,z)-.4)&&solid(hx+x,hz+z))return null
-  // On the grass, away from every hole, it is an ordinary walk.
-  if(!f.near(x,z)||!inside&&feetY>here-.4&&f.at(x,land-.05,z)>.12)return land
-  const y=T.footing(f,footAt,x,feetY,z,air?.35:.65,60)
-  if(y===null||T.headroom(f,footAt,x,y,z,1.5)<1.25)return null
-  // Shoulders do not go into the wall, but whoever stands too close may step away from it.
-  // Over an edge a person steps at their own height, and falls after that.
-  const at=max(y,feetY-.7)
-  // Where one passage opens into another below it, the rim is narrow at the shoulders. The way down is still free.
-  if(y<feetY-.42&&T.gap(f,footAt,x,at+.8,z)>.04&&T.gap(f,footAt,x,at+1.3,z)>.04)return y
-  for(const h of [.8,1.3]){
-   const n=tight(x,at+h,z)
-   const more=n&&T.gap(f,footAt,x,at+h,z)-T.gap(f,footAt,X-hx,feetY+h,Z-hz)
-   if(n&&(more<-.004||more<.001&&n>tight(X-hx,feetY+h,Z-hz)))return null
-  }
-  return y
+  return physics.passage(X-hx,feetY,Z-hz,x,z,physics.player,footAt,air?.35:.65)
  }
  const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(air){if(y>feetY){feetY=y;air.v=min(0,air.v)}}else if(y>feetY-.42)feetY=y}
  const x=X,z=Z
@@ -14967,17 +14981,13 @@ function carFloor(x,z,y,land){
  if(!caves?.field.near(x,z))return land
  const f=caves.field,up=.75
  if((y===undefined||y>land-.3)&&f.at(x,land-.05,z)>.1)return land
- const g=VillageTunnel.footing(f,()=>land,x,y??land,z,up,60)
+ const g=physics.floor(x,y??land,z,up,()=>land)
  // Inside of a wall there is no floor. The wall itself pushes the car away.
  return g??(land-(y??land)<up?land:y-.01)
 }
 function carBank(x,z,y,r){
  if(!caves?.field.near(x,z)||y>landAt(x,z)-.5)return
- let nx=0,nz=0
- for(let i=0;i<8;i++){
-  const u=sin(i*Math.PI/4),w=cos(i*Math.PI/4),a=x+u*r,b=z+w*r
-  if(!VillageTunnel.open(caves.field,landAt,a,y+.95,b)){nx-=u;nz-=w}
- }
+ const {nx,nz}=physics.rim(x,y+.95,z,r,landAt)
  const n=hypot(nx,nz)
  if(n>.01)return [nx/n,nz/n]
 }
@@ -18657,7 +18667,7 @@ const rideAPI={
  reset:()=>{stopStreet();stepClock=performance.now()},
  ground:(x,z)=>max(surface(hx+x,hz+z),height(hx+x,hz+z,true)+.15)+rampLift(x,z),
  // Changes when a jump or the dug ground of the village does.
- revision:()=>JSON.stringify([soilRevision,ramps.map(o=>[o.at,o.height,o.width,o.turn])]),
+ revision:()=>JSON.stringify([soilRevision,caveCut,ramps.map(o=>[o.at,o.height,o.width,o.turn])]),
  camera:(x,y,z,a,t)=>{X=hx+x;Y=y;Z=hz+z;bearing=a;tilt=t;levelCamera();prev=''},
  buffer:v=>({b:buf(v),n:v.length/7}),drop:o=>freeBuffer(o.b),
  update:(o,v)=>{
@@ -18721,8 +18731,8 @@ function prepareSplash(){
   sound.connect(gain).connect(ctx.destination);sound.start()
  })
 }
-const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
- ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return h===undefined||h===null?walkSurface(hx+x,hz+z):h+snowRise(x,z)},
+const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,physics,
+ ground:physics.ground,
  wet:(x,z)=>localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
  blocked:(x,z)=>solid(hx+x,hz+z)
 })
@@ -18756,7 +18766,7 @@ const villagers=sand?null:globalThis.Villagers?.mount({
  compact:compactGPU,
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
  // The feet are on the drawn road, not on the bare survey under it.
- ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return h===undefined||h===null?walkSurface(hx+x,hz+z):h+snowRise(x,z)},
+ physics,ground:physics.ground,
  drowned:(x,y,z)=>(waterOver(x,y,z)??-Infinity)>y+.5,
  project:(x,y,z)=>{
   if(!cardLens)return null
@@ -18774,12 +18784,26 @@ const villagers=sand?null:globalThis.Villagers?.mount({
 })
 // Yard dogs, cows, hens and geese of 2000-2005, as a villager remembers them: see farm.js.
 // Still water, the pool on the Luh, or the shallow stream.
-const farmStream=[]
+// Query just the local strip even when all herds are active.
+const farmStream=new Map()
+function pushWalker(x,z,n){
+ for(let i=0;i<n;i++){
+  if(caves)stepInside(x*.2,z*.2)
+  else if(!solid(X+x*.2,Z+z*.2)){X+=x*.2;Z+=z*.2}
+  else break
+ }
+}
 const farmWater=(x,z)=>{
  const still=waterOver(x,1e4,z);if(still!==null)return still
  if(withinRing(lugLines[1],x,z))return lugWater
- if(!farmStream.length)for(const line of land.rivers)line.slice(1).forEach((b,i)=>farmStream.push([line[i],b,Math.min(line[i][0],b[0])-1,Math.max(line[i][0],b[0])+1]))
- for(const [a,b,low,high] of farmStream)if(x>low&&x<high){
+ if(!farmStream.size)for(const line of land.rivers)for(let i=1;i<line.length;i++){
+  const a=line[i-1],b=line[i]
+  for(let k=floor((min(a[0],b[0])-1)/8);k<=floor((max(a[0],b[0])+1)/8);k++){
+   if(!farmStream.has(k))farmStream.set(k,[])
+   farmStream.get(k).push([a,b])
+  }
+ }
+ for(const [a,b] of farmStream.get(floor(x/8))||[]){
   const u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1))
   if(hypot(x-a[0]-u*t,z-a[1]-v*t)<.95)return walkSurface(hx+x,hz+z)+.13
  }
@@ -18791,19 +18815,19 @@ const farm=sand?null:globalThis.Farm?.mount({
  // A hoof: thrown back a little, never through a wall.
  kicked:(x,z)=>{
   if(!strolling)return
-  for(let i=0;i<12&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  pushWalker(x,z,12)
   stopStreet();prev='';navigator.vibrate?.(140)
   if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(-14px,18px) rotate(-2.2deg) scale(1.05)'},{transform:'translate(10px,-9px) rotate(1.4deg) scale(1.03)'},{transform:'translate(-4px,4px) scale(1.01)'},{transform:'none'}],{duration:520,easing:'ease-out'})
  },
  // A goose at full speed: the guest is thrown along and lands on the ground, then gets up.
  struck:(x,z)=>{
   if(!strolling||climb||swim||seat)return
-  for(let i=0;i<7&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  pushWalker(x,z,7)
   stopStreet();squat.fell=1.3;stun=max(stun,1.3);prev='';navigator.vibrate?.([90,40,160])
   if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(16px,-14px) rotate(4deg) scale(1.1)'},{transform:'translate(-12px,16px) rotate(-3deg) scale(1.07)'},{transform:'translate(5px,-5px) rotate(1deg) scale(1.02)'},{transform:'none'}],{duration:760,easing:'ease-out'})
  },
  water:farmWater,wall:(x,z)=>solid(hx+x,hz+z),
- ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
+ physics,ground:physics.ground,
  floor:(x,z)=>max(bareSurface(hx+x,hz+z),localMesh?.sledSurface(x,z,false)??-Infinity),
  groundKey:()=>[soilRevision,caveCut].join(),
  project:(x,y,z)=>{
@@ -18827,7 +18851,7 @@ function farmFrame(now,locked,ground){
 const carolers=sand?null:globalThis.Carolers?.mount({
  engine,BAB,g,compact:compactGPU,version:'4.9.0',stops:[[-58,-30],[162,123],[-58,-30]],
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true)||nearFence(x,z))({walls:footWalls()})}:null,
- ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
+ physics,ground:physics.ground,
  project:(x,y,z)=>{
   if(!cardLens)return null
   const q=onScreen(x,y,z,.6)
@@ -18867,7 +18891,7 @@ function villagersFrame(now,locked,ground){
   on:villagersShown()&&!waiting&&Y-ground<500,paused:locked,still:calmMotion.matches,
   wet:climate.enabled&&climate.weather===3,storm:climate.enabled&&climate.weather>2&&climate.power>=75,snow:climate.enabled&&(climate.weather===4||climate.season===3),
   night:climate.enabled&&sunPosition()[5]<-.1,
-  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,car:walk?.car?[walk.motor.car.x,walk.motor.car.z]:null,
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,car:walk?.car?[walk.motor.car.x,walk.motor.car.z,walk.motor.car.y]:null,
   busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open,
   eye:[X-hx,Y,Z-hz]
  })
