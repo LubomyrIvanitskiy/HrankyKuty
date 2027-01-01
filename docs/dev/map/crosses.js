@@ -3,7 +3,7 @@ window.VillageCrosses=(()=>{
  const {sin,cos,PI,hypot}=Math,tau=PI*2
  const entries=[
  ['Пам’ятник Петра і Павла','Біля стадіону в Берездівцях','На місці колишнього палацу графа Скарбка був сад і стояла фігура апостолів Петра та Павла. Її знищили 1948 року. У 2014 році з ініціативи Івана Сущака громада та підприємці встановили тут хрест і фігуру Богородиці, оточені балюстрадою.',[-338,-578],7],
- ['Хрест на Кутах','Біля джерела під Руфлею','За переказом Анастасії Гарапцьо (Шиманської), у XIX столітті чоловік із родини Шпак прозрів, умиваючись джерельною водою. Тут поставили дубовий хрест. На Зелені свята біля нього правили службу, а в травні молодь співала на маївках.\nУ 1974 році Юрій Горін виготовив хрест із нержавіючої сталі. Колишні політв’язні Микола Васильович Шпак і Володимир Корецький установили його вночі. На початку 1990-х Іван Корецький та Зеновій Горін зробили перехід через потік і огорожу.',[345.4,-266.2],5],
+ ['Хрест на Кутах','Біля джерела під Руфлею','За переказом Анастасії Гарапцьо (Шиманської), у XIX столітті чоловік із родини Шпак прозрів, умиваючись джерельною водою. Тут поставили дубовий хрест. На Зелені свята біля нього правили службу, а в травні молодь співала на маївках.\nУ 1974 році Юрій Горін виготовив хрест із нержавіючої сталі. Колишні політв’язні Микола Васильович Шпак і Володимир Корецький установили його вночі. На початку 1990-х Іван Корецький та Зеновій Горін зробили перехід через потік і огорожу.\nХрест стоїть між чотирма тополями. Із західного боку через річку перекинута залізна кладка. Джерело виходить у самому руслі.',[345.4,-266.2],8.2],
  ['Фігура Божої Матері Демчишина','Подвір’я родини Демчишина','За спогадами Магдалини Білоус, онуки Демчишина, під час епідемії холери 1848 року її дід за порадою священника поставив на подвір’ї дерев’яну фігуру. На знак подяки за те, що родина вціліла, замовили кам’яну. На Зелені свята сюди приходила процесія.\nУ 1949 році було знищено верхній хрест із розп’яттям. Його відновили на початку 1970-х років.',[502.6,-187.9],5],
  ['Богородиця в Гайках','Біля ставів за вулицею Гайовою','За місцевим переказом, навесні 1896 року дванадцятирічний хлопець побачив біля криниці силует Богородиці. Влітку до криниці почали приходити прочани. У 1897 році церква отримала право на відпусти у свята Петра й Павла та Чесного Хреста.\nФігуру встановили 1937 року, а 1949-го її знищили. У 1992 році громада відновила пам’ятник. Згодом родина Михайла Магарського встановила фігуру Божої Матері.',[905,-890.6],5],
  ['Хрест на честь скасування панщини','Біля магазину, колишньої гміни','Панщину скасували 1848 року за правління імператора Фердинанда. Кам’яний пам’ятник із розп’яттям біля гостинця відкрили 19 серпня 1850 року. Поряд у 1928 році збудували польську «Світліцу», де нині Народний дім.\nУ 1949 році радянська влада знищила пам’ятник. На початку 1990-х його відновив Павло Ясевич. У 3D біля хреста можна прочитати напис.',[-93.1,-65.2],5.6],
@@ -12,7 +12,16 @@ window.VillageCrosses=(()=>{
  const sources=["https://www.facebook.com/groups/hranky/permalink/3526102464316984/", "https://www.facebook.com/100092487501572/posts/235499626209619/", "https://www.facebook.com/100092487501572/posts/235507712875477/", "https://www.facebook.com/100092487501572/posts/236228726136709/", "https://www.facebook.com/100092487501572/posts/234004019692513/", "https://www.facebook.com/100092487501572/posts/233433119749603/"]
  const stone=[.78,.76,.71],white=[.94,.92,.86],shadow=[.39,.4,.4],iron=[.19,.21,.2],steel=[.64,.67,.69],gold=[.8,.51,.17],blue=[.06,.38,.56],leaf=[.11,.29,.095],black=[.1,.1,.12]
  const shade=(c,t)=>c.map(n=>n*t)
- function model(id){
+ // North is +z. Looking south, west (the right side of the photo) is -x.
+ const span={x:-2.85,half:.58,start:-.25,end:7.55}
+ const poplars=[[1.8,.48,.46],[1.63,-1.25,.38],[0,-1.48,.39],[-1.68,-.39,.42]]
+ function deckProfile(ground){
+  const [x,z]=entries[1][3],{x:u,half,start,end}=span
+  const bank=d=>Math.max(...[-half,0,half].map(t=>ground(x+u+t,z+d)))+.09
+  const a=bank(start),b=bank(end)
+  return d=>a+(b-a)*(d-start)/(end-start)
+ }
+ function model(id,site){
   const faces=[]
   function quad(a,b,c,d,col,t=1){faces.push([a,b,c,shade(col,t)],[a,c,d,shade(col,t)])}
   function box(x,y,z,w,h,d,c){
@@ -90,18 +99,59 @@ window.VillageCrosses=(()=>{
    mary(-.65,.12,.37,1,white,white,true)
   }
   if(id===1){
-   box(0,-.45,0,2.42,.62,1.4,shadow)
-   for(const a of [-1,1]){box(.877*a,.22,.64,.55,.036,.036,iron);box(.877*a,1,.64,.55,.036,.036,iron)}
-   box(0,.17,0,.094,2.44,.092,steel);box(0,2.03,0,1.31,.093,.092,steel)
-   for(const [x,h] of [[-.7,2.077],[.7,2.077],[0,2.66]])turn(x,h,0,[[-.065,.012],[-.033,.074],[.037,.068],[.086,.001]],steel,8)
-   wreath(0,1.86,.095,.22,false)
-   for(const a of [-1,1]){
-    for(let j=0;j<=4;j++)box(a*.626,-.29,.53+j*.82,.046,1.42,.046,iron)
-    for(let j=0;j<5;j++)box(a*1.16,.15,-.62+j*.32,.036,.84,.036,iron)
-    for(const h of [.27,1]){box(a*1.16,h,0,.044,.04,1.36,iron);box(0,h,-.63,2.32,.04,.04,iron)}
-    box(a*.626,1.11,2.15,.065,.05,3.45,steel)
+   // Stainless cross with three open rings at each free end.
+   box(0,-.24,0,.082,3.25,.082,steel)
+   box(0,2.325,0,1.16,.078,.076,shadow)
+   for(const [x,y,dx,dy] of [[.58,2.364,1,0],[-.58,2.364,-1,0],[0,3.01,0,1]]){
+    for(const [p,q] of [[.04,.04],[.04,-.04],[.108,0]]){
+     const pt=a=>[x+p*dx-q*dy+.04*cos(a),y+p*dy+q*dx+.04*sin(a),0]
+     for(let j=0;j<12;j++)rod(pt(j*tau/12),pt((j+1)*tau/12),.005,shadow)
+    }
    }
-   for(let i=0;i<20;i++)box(0,.085,.77+i*.158,1.23,.084,.153,shade(stone,.83+.08*cos(i*7)))
+   wreath(.065,2.15,.085,.222,false)
+   box(0,-.38,0,2.3,.53,1.38,[.19,.15,.11])
+   for(const side of [-1,1]){
+    box(0,-.38,.71*side,2.36,.56,.07,white)
+    box(1.145*side,-.38,0,.07,.56,1.36,white)
+    for(const x of [-1.15,0,1.15]){
+     box(x,0,.71*side,.046,1.13,.046,steel)
+     turn(x,1.13,.71*side,[[0,.045],[.073,0]],shadow,4)
+    }
+    for(const h of [.3,.94]){
+     box(0,h,.71*side,2.3,.028,.03,steel)
+     box(1.15*side,h,0,.03,.028,1.42,steel)
+    }
+    for(const x of [-.77,-.38,.38,.77])box(x,.32,.71*side,.014,.62,.014,steel)
+    for(const z of [-.36,0,.36])box(1.15*side,.32,z,.014,.62,.014,steel)
+   }
+   poplars.forEach(([x,z,r],i)=>{
+    const y=site?site.base(x,z):0
+    // Flared roots, fluted bark and an uneven limewash line.
+    const point=(j,k)=>{
+     const a=tau*j/28,h=[-.52,.08,1.43+.045*sin(a*9+i),3.95][k]
+     const w=r*([1.46,1.22,1,.88][k]+.063*cos(13*a)+.048*sin(5*a+i))
+     return [x+w*cos(a),y+h,z+w*sin(a)]
+    }
+    for(let j=0;j<28;j++)for(let k=0;k<3;k++)
+     quad(point(j,k),point(j+1,k),point(j+1,k+1),point(j,k+1),k===2?[.18,.16,.15]:white,.78+.15*sin(tau*j/28)+.14*cos(3*j+i))
+   })
+   const first=faces.length,{x,half,start,end}=span,len=end-start,mid=(end+start)/2
+   const metal=[.33,.32,.29],pipe=[.45,.46,.42]
+   box(x,-.035,mid,2*half,.035,len,metal)
+   for(const sign of [-1,1]){
+    const u=x+sign*(half-.035)
+    box(u,-.17,mid,.07,.135,len,iron)
+    rod([u,.94,start],[u,.94,end],.031,pipe)
+    for(let j=0;j<=6;j++){
+     const d=start+j*len/6
+     box(u,-.12,d,.043,1.06,.043,iron)
+     if(j===0||j===6)box(u,-.72,d,.09,.62,.09,iron)
+    }
+   }
+   for(let j=1;j<6;j++)box(x,0,start+j*len/6,2*half,.003,.014,iron)
+   const points=new Set()
+   for(let j=first;j<faces.length;j++)for(const p of faces[j].slice(0,3))points.add(p)
+   for(const p of points)p[1]+=site?site.deck(p[2]):.08
   }
   if(id===2){
    for(let j=0;j<62;j++){
@@ -144,12 +194,20 @@ window.VillageCrosses=(()=>{
  const trial=params.get('demchyshyn')?.split(',').map(Number)
  const isTrial=trial?.length===2&&trial.every(Number.isFinite)&&Math.abs(trial[0])<1890&&Math.abs(trial[1])<1590
  if(isTrial)entries[2][3]=trial
- const axes=[[0,1],[.91,-.415],[0,1],[0,1],[.831,-.556],[-.822,.57]]
+ const axes=[[0,1],[0,1],[0,1],[0,1],[.831,-.556],[-.822,.57]]
  function build(v,ground){
   entries.forEach((entry,i)=>{
    if(!entry[3]||i===4)return
    const [x,z]=entry[3],[a,b]=axes[i],y=ground([x,z])+(i===5?2.25:0)
-   for(const [A,B,C,col] of model(i))for(const [u,h,d] of [A,B,C])v.push(x+b*u+a*d,y+h,z-a*u+b*d,...col,1)
+   let site
+   if(i===1){
+    const deck=deckProfile((u,d)=>ground([u,d]))
+    site={deck:d=>deck(d)-y,base:(u,d)=>ground([x+u,z+d])-y}
+    poplars.forEach(([u,d],j)=>TreeForms.build(v,{species:'poplar',x:x+u,z:z+d,
+     y:ground([x+u,z+d])+2.95,height:[21,19,22,20][j],width:4.8,seed:.17+.21*j,
+     leafless:typeof leafless!=='undefined'&&leafless}))
+   }
+   for(const [A,B,C,col] of model(i,site))for(const [u,h,d] of [A,B,C])v.push(x+b*u+a*d,y+h,z-a*u+b*d,...col,1)
   })
  }
  function visit(i,pt){
@@ -188,10 +246,10 @@ window.VillageCrosses=(()=>{
  }
  function preview(canvas,i){
   const mesh=model(i),c=canvas.getContext('2d')
-  let angle=i===1?.56:.28,last,raf
+  let angle=i===1?-.18:.28,last,raf
   function paint(){
-   const a=cos(angle),b=sin(angle),s=[76,78,91,84][i]
-   const proj=([x,y,z])=>[240+s*(a*x-b*z),[305,283,329,331][i]-s*(y*.985-(i===1?.29:.17)*(b*x+a*z)),(b*x+a*z)*.985+y*.17]
+   const a=cos(angle),b=sin(angle),s=[76,58,91,84][i]
+   const proj=([x,y,z])=>[(i===1?190:240)+(i===1?-s:s)*(a*x-b*z),[305,236,329,331][i]-s*(y*.985-(i===1?.29:.17)*(b*x+a*z)),(b*x+a*z)*.985+y*.17]
    c.clearRect(0,0,480,384)
    const faces=mesh.map(([A,B,C,col])=>{
     const p=[proj(A),proj(B),proj(C)]
@@ -204,7 +262,7 @@ window.VillageCrosses=(()=>{
    }
   }
   canvas.onpointerdown=e=>{last=e.clientX;canvas.setPointerCapture(e.pointerId)}
-  canvas.onpointermove=e=>{if(last==null)return;angle+=(last-e.clientX)*.017;last=e.clientX;cancelAnimationFrame(raf);raf=requestAnimationFrame(paint)}
+  canvas.onpointermove=e=>{if(last==null)return;angle+=(last-e.clientX)*(i===1?-.017:.017);last=e.clientX;cancelAnimationFrame(raf);raf=requestAnimationFrame(paint)}
   canvas.onlostpointercapture=()=>{last=null}
   canvas.onkeydown=e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){angle+=e.key==='ArrowLeft'?.3:-.3;paint()}}
   paint()
@@ -247,10 +305,9 @@ window.VillageCrosses=(()=>{
  if(params.has('crosses'))open(Number(params.get('crosses'))-1)
  function bridgeHeight(x,z,h,ground){
   const [cx,cz]=entries[1][3],dx=x-cx,dz=z-cz
-  if(Math.abs(dx)>5||Math.abs(dz)>5)return h
-  const [a,b]=axes[1],d=a*dx+b*dz,r=Math.abs(b*dx-a*dz)
-  if((d>-.7&&d<.71&&r<1.21)||(d>=.71&&d<3.85&&r<.61))return Math.max(h,ground(cx,cz)+.17)
-  return h
+  if(Math.abs(dx)<=1.18&&Math.abs(dz)<=.745)return Math.max(h,ground(cx,cz)+.18)
+  if(Math.abs(dx-span.x)>span.half+.001||dz<span.start-.001||dz>span.end+.001)return h
+  return Math.max(h,deckProfile(ground)(dz))
  }
  return {open,mark,pick,build,bridgeHeight}
 })()
