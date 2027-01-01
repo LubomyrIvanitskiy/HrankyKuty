@@ -1,4 +1,4 @@
-import {viewer} from './street.js?v=archive1'
+import {viewer} from './street.js?v=main2'
 const $=id=>document.getElementById(id)
 const phases={marked:'Розмічено',working:'У роботі',fixed:'Виправлено',verified:'Перевірено'}
 const clock=t=>Math.floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0')

@@ -676,8 +676,12 @@ const survey30={
 const surveyRGB=s=>s.slice(1).match(/../g).map(h=>parseInt(h,16)/255)
 const BAB=window.BABYLON
 if(!BAB)throw Error('Babylon.js')
-const engine=new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
-const g=view.getContext('webgl')
+// The tour is an embedded view of the same running map. Standalone navigation stays unchanged.
+const rideCamera=parent!==window&&new URLSearchParams(window.location.search).get('rideCamera')==='1'
+const cityRide=rideCamera&&new URLSearchParams(window.location.search).get('city')==='1'
+const fallbackCamera=rideCamera&&(new URLSearchParams(window.location.search).has('cpu')||!view.getContext('webgl',{alpha:false,antialias:true,stencil:false}))?streetCPU(view):null
+const engine=fallbackCamera?.engine||new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
+const g=fallbackCamera?.gl||view.getContext('webgl')
 engine.setState(false);engine.setDepthFunctionToLessOrEqual()
 // Leaves and crops are pictures with holes: their alpha becomes edge coverage while nothing is blended.
 {
@@ -5485,7 +5489,8 @@ const surfaceTop=(x,z)=>surface(x,z)+snowRise(x-hx,z-hz)
 function bareSurface(x,z){
  const h=surface(x,z),a=x-hx+45,b=z-hz+45
  if(streetScene?.lanes&&!streetWalls)return streetScene.lanes.surface(x-hx,z-hz,h)
- if(!streetWalls||hypot(a,b)>8.5)return h
+ if(!streetWalls)return h
+ if(hypot(a,b)>8.5)return window.VillageCrosses?.bridgeHeight(x-hx,z-hz,h,(u,v)=>surface(hx+u,hz+v))??h
  const u=.57*a+.822*b,t=-.822*a+.57*b
  return max(h,moundY(u,t),abs(u)<.86&&t>0&&t<8.34?stairY(t):h)
 }
@@ -5838,7 +5843,7 @@ function* villageSteps(only=-1,source=false){
    }
   }
   const width=y=>.99-.108*y
-  for(const [y,h,gap] of [[.81,2.04,.09],[2.04,2.32,.43],[2.32,2.78,.09],[2.78,3.51,0]]){
+  for(const [y,h,gap] of [[.81,2.04,.09],[2.04,2.32,.43],[2.32,2.78,.09],[2.78,2.95,0],[2.95,3.21,.15],[3.21,3.29,.114],[3.29,3.51,0]]){
    for(const s of [-1,1])slab(y,h,s*gap,s*width(y),s*gap,s*width(h))
   }
   function emblem(x,y,u,v){
@@ -6230,6 +6235,7 @@ function* villageSteps(only=-1,source=false){
  }
  roadCount=v.length/7
  sledSurface=makeSledSurface(v,sledStart,deckStart)
+ window.VillageCrosses?.build(v,ground)
  // Haiova meadow. Cabinet proportions from the photograph, former fence from recollection.
  yield;
  {
@@ -8509,18 +8515,18 @@ if(archiveNR){
  link.style.cssText='position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:10px;z-index:6;background:#172e35ed;color:#fff;border-radius:16px;padding:6px 11px;font:12px system-ui;text-decoration:none'
  document.body.append(link)
 }
-const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=-1050&&z>=-2100&&z<=2400
+const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-2100&&z<=2400
 const surveyedCity=(x,z)=>includeRozdil&&x< -1050&&x> -1500&&z> -420&&z<250
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
  const x=X-hx,z=Z-hz
- const active=includeRozdil&&!!village&&!houseYear()&&x< -540&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
+ const active=includeRozdil&&!!village&&(cityRide||!houseYear())&&x<(cityRide?3100:-540)&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
  if(!active&&!cityActive)return
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
   import('./novyi-rozdil/scene.js?v=sv1').then(m=>m.create({
-   roads:village.roads,onWallsReady:()=>{checkCitySpawn=true;clearGroves()},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+   fullCity:cityRide,roads:village.roads,onWallsReady:()=>{checkCitySpawn=true;clearGroves()},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
@@ -8528,7 +8534,7 @@ function updateRozdil(){
  try{
   const msg=rozdil?rozdil.update(x,z,shortRange(),active):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
   // A shared foot view may have arrived before its building outlines.
-  if(active&&checkCitySpawn&&rozdil){
+  if(active&&checkCitySpawn&&rozdil&&!rideCamera){
    checkCitySpawn=false
    if(strolling&&!air&&!seat&&!climb&&!swim&&abs(feetY-footAt(x,z))<.5&&rozdil.blocked(x,z)){
     escape:for(let r=.5;r<=64;r+=.5)for(let i=0;i<32;i++){
@@ -9682,6 +9688,7 @@ function pickMini(e){
  if(!expanded)return
  const r=mapCanvas.getBoundingClientRect()
  pick=[mapX+((e.clientX-r.left)/r.width-.5)*spanM,mapZ-((e.clientY-r.top)/r.height-.5)*spanM]
+ if(eraTime===today&&window.VillageCrosses?.pick(pick,spanM/r.width)){pick=null;placeHint();nextMap=0;return}
  // A touch on a flag takes the flag itself. Its cloth hangs over the place.
  const m=spanM/r.width,near=flags.map(p=>[hypot(p[0]-pick[0],p[1]+12*m-pick[1])/m,p]).filter(q=>q[0]<24).sort((a,b)=>a[0]-b[0])[0]
  if(near)pick=near[1]
@@ -9882,6 +9889,7 @@ function drawMap(now){
    pen.restore()
   }
  }
+ if(expanded&&eraTime===today)window.VillageCrosses?.mark(pen,sx,sy,w,span)
  scaleBar(pen,w,span,false)
  caption(credit,w*.73,w-37,25)
  course=walk?.car?walk.motor.car.a:bearing
@@ -10659,10 +10667,11 @@ function setMode(mode){
  }
  showMode()
 }
+ui('crossesOpen').onclick=()=>{openModes(false);window.VillageCrosses?.open()}
 modeNow.onclick=()=>{if(modeMenu.hidden)boatPlace=findBoatPlace();showMode();if(ui('walkMenu').hidden)openModes(modeMenu.hidden);ui('walkMenu').hidden=true}
 for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
 ui('modeSwitch').onkeydown=e=>{
- const at=[...modeItems,ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ const at=[...modeItems,...modeMenu.querySelectorAll('.worldLink'),ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
  if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
  else if(e.key!=='Enter'&&e.key!==' ')return
@@ -19777,11 +19786,31 @@ window.addEventListener('popstate',()=>{
 {const o=new MutationObserver(backSync);for(const b of covers)o.observe(b,{attributes:true,attributeFilter:['hidden']});o.observe(treeBar,{attributes:true,attributeFilter:['hidden']});o.observe(document.body,{attributes:true,attributeFilter:['class']});backSync()}
 let frameFailures=0
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){prev='';atlas=null;nextMap=0}})
+if(rideCamera){
+ if(!strolling&&village)visitFoot({x:-2147,z:-220,heading:0,tilt:0})
+ if(!strolling)window.streetFailed=true
+ window.streetAPI={
+  pick(u,v){return houseHit(2*u-1,1-2*v)+1},
+  move(r,f){stickRight=r;stickForward=f;pull=0;stepClock=performance.now()},
+  snap(){return [X-hx,Z-hz,bearing,-tilt]},
+  follow(x,z,angle,pitch,zoom,bob=0){
+   if(!strolling||![x,z,angle,pitch,zoom,bob].every(Number.isFinite))return false
+   if(cityRide&&inRozdil(x,z)&&!rozdil?.nearReady(x,z))window.streetRendered=false
+   X=hx+x;Z=hz+z;feetY=walkSurface(X,Z);falling=0;Y=feetY+1.68+bob
+   bearing=angle*Math.PI/180;tilt=clamp(pitch,-1.2,1.28);levelCamera()
+   return true
+  }
+ }
+}
 engine.runRenderLoop(()=>{
  try{
   if(expanded){drawMap(performance.now());return}
   if(encodingShot||shotDialog.open){last=performance.now();return}
-  advanceFlight();loop(performance.now());revealFlight();frameFailures=0
+  if(rideCamera&&(!view.clientWidth||!view.clientHeight))return
+  if(!rideCamera)advanceFlight()
+  else if(stickRight||stickForward)stepOnFoot()
+  loop(performance.now());revealFlight();frameFailures=0
+  if(rideCamera)window.streetRendered=!!(cardLens&&strolling&&(!cityActive||!inRozdil(X-hx,Z-hz)||rozdil?.nearReady(X-hx,Z-hz)))
   if(pendingVersionEditor){
    const {id,year}=pendingVersionEditor
    pendingVersionEditor=null

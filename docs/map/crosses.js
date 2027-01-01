@@ -145,27 +145,7 @@ window.VillageCrosses=(()=>{
  const isTrial=trial?.length===2&&trial.every(Number.isFinite)&&Math.abs(trial[0])<1890&&Math.abs(trial[1])<1590
  if(isTrial)entries[2][3]=trial
  const axes=[[0,1],[.91,-.415],[0,1],[0,1],[.831,-.556],[-.822,.57]]
- // The renderer recreates its local ramp list when the editor, season or year changes.
- // Add a collision surface only to the current village. Never write it into yard history.
- const deck={species:'footbridge',at:entries[1][3],width:4,height:.17,turn:0}
- let terrain,lastRamps
- function registerDeck(){
-  const revision=window.VillageRamps?.revision
-  if(typeof ramps!=='undefined'&&lastRamps!==ramps){
-   lastRamps=ramps
-   if(revision?.startsWith('0,')&&!ramps.includes(deck))ramps.push(deck)
-  }
-  requestAnimationFrame(registerDeck)
- }
- function deckLift(x,z){
-  if(!terrain)return 0
-  const h=terrain([x,z])
-  return bridgeHeight(x,z,h,(u,v)=>terrain([u,v]))-h
- }
  function build(v,ground){
-  const first=!terrain
-  terrain=ground
-  if(first&&typeof requestAnimationFrame==='function')registerDeck()
   entries.forEach((entry,i)=>{
    if(!entry[3]||i===4)return
    const [x,z]=entry[3],[a,b]=axes[i],y=ground([x,z])+(i===5?2.25:0)
@@ -174,7 +154,7 @@ window.VillageCrosses=(()=>{
  }
  function visit(i,pt){
   const [a,b]=axes[i],d=entries[i][4],x=pt[0]+a*d,z=pt[1]+b*d
-  const u=new URL('./city.html',location.href)
+  const u=new URL('./',location.href)
   if(i===2&&(isTrial||pt!==entries[2][3]))u.searchParams.set('demchyshyn',pt.map(n=>n.toFixed(2)).join(','))
   u.hash='foot/'+[x,z,Math.atan2(-a,-b)*180/PI,i===5?-.23:i===1?.08:0].map(n=>n.toFixed(3)).join('/')
   return u.href
@@ -272,5 +252,5 @@ window.VillageCrosses=(()=>{
   if((d>-.7&&d<.71&&r<1.21)||(d>=.71&&d<3.85&&r<.61))return Math.max(h,ground(cx,cz)+.17)
   return h
  }
- return {open,mark,pick,build,bridgeHeight,deckLift}
+ return {open,mark,pick,build,bridgeHeight}
 })()
