@@ -9,8 +9,8 @@
 // of the workshop and the long house by their bearings in the frames.
 // Estimated: heights (car wash 3.3 m, garages 2.2-3.4 m), depth of the garages, garages of the second row, yard sides,
 // the shed at (-1002,299) and the cross wing at (-954,255), which the film does not show.
-import {box,tube,tree,birch,shrub,fence,hedge,pole,wires,verge,grassTuft,shade,own} from '../props.js?v=sv17'
-import {rnd,lay,blot,puddle,way} from './s07.js?v=sv17'
+import {box,tube,tree,birch,shrub,fence,hedge,pole,wires,verge,grassTuft,shade,own} from '../props.js?v=sv18'
+import {rnd,lay,blot,puddle,way} from './s07.js?v=sv18'
 const {max,min,hypot,cos,sin,PI,round,abs,floor}=Math
 // Street frame: s metres from the side street at (-918,176) to the north-west, d metres to the right.
 const line=way([[-870.2,146.6],[-918.3,175.6],[-1049,258.6],[-1072.9,269.4],[-1103.9,280.3]])
@@ -69,7 +69,7 @@ function garage(t,a,b,dep,h,{c=metal,side=c,roof='gable',rc=0x77756e,rise=.55,ov
 }
 // Left side: gate faces the road from d, width w from s.
 const left=(t,s,w,dep,h,o={},d=-7.4)=>garage(t,F(s,d),F(s+w,d),dep,h,o)
-const single=(s,w,dep,h,o={},d=-7.4)=>prop(s+w/2,d-dep/2,t=>{if(t=own(t,'thing',F(s+w/2,d-dep/2),{species:'kiosk',height:h}))left(t,s,w,dep,h,o,d)})
+const single=(s,w,dep,h,o={},d=-7.4)=>prop(s+w/2,d-dep/2,t=>{if(t=own(t,'thing',F(s+w/2,d-dep/2),{species:'garage',height:h}))left(t,s,w,dep,h,o,d)})
 const slate=0x4b4a46,rusty=0x7c5f52,redRoof=0x6b4544,white=0xc9c9c6,pale=0xa9abab,blue=0x96aeae,brown=0x704a3f
 const greenish=0x7c9385,beige=0xa39a86,steel=0x6b797c
 // ---------- five-storey block ----------
@@ -312,7 +312,7 @@ export default {id:'s26',route:[[-874,149],[-918.3,175.6],[-1049,258.6],[-1072.9
   single(52.3,2.6,5,2.2,{c:0x624238,roof:'flat',rise:.35,rc:0x7c7258,over:.35}),
   single(55.8,3.7,7,2.5,{c:white,side:0xb5b5ae,rc:slate,rise:.75,over:.3}),
   // Second row behind them, 83-85 s.
-  prop(8,-19,t=>{for(const [i,[s,d,w,o]] of [[13,-20,3.2,{c:0xb4b4af,rc:0x8d8c85}],[16.6,-20,3.2,{c:0xa7a9a8,rc:0x9a9993}],[20.2,-20,3.2,{c:0xb9bab6,rc:0x8b8a84}],[23.8,-20.5,3,{c:0x634a42,rc:0x6b5a52}],[27.2,-20,3.2,{c:0x9ea19f,rc:0x84837d}],[9.2,-20,3.2,{c:0xacacaa,rc:0x83827c}]].entries()){const k=own(t,'thing',F(s+w/2,d-2.8),{species:'kiosk',height:2.4});if(k)left(k,s,w,5.6,2.25,{...o,rise:.35},d)}}),
+  prop(8,-19,t=>{for(const [i,[s,d,w,o]] of [[13,-20,3.2,{c:0xb4b4af,rc:0x8d8c85}],[16.6,-20,3.2,{c:0xa7a9a8,rc:0x9a9993}],[20.2,-20,3.2,{c:0xb9bab6,rc:0x8b8a84}],[23.8,-20.5,3,{c:0x634a42,rc:0x6b5a52}],[27.2,-20,3.2,{c:0x9ea19f,rc:0x84837d}],[9.2,-20,3.2,{c:0xacacaa,rc:0x83827c}]].entries()){const k=own(t,'thing',F(s+w/2,d-2.8),{species:'garage',height:2.4});if(k)left(k,s,w,5.6,2.25,{...o,rise:.35},d)}}),
   // Right: solar panels, old rusty posts, steel gate, dark railings of the workshop, 85-90 s.
   prop(25,20,panels),
   prop(18,6.3,t=>{for(const s of [7,10.5,14,17.5,21,29.5,33]){const o=F(s,6.3),k=own(t,'thing',o,{species:'pole',height:2.3});if(k&&!k.detail){tube(k,[o[0],k.ground(...o)-.2,o[1]],[o[0],k.ground(...o)+2.3,o[1]],.055,0x6d3d2e,5);box(k,o,ahead(s),.16,.16,2.28,2.36,0x6d3d2e)}}
@@ -320,7 +320,7 @@ export default {id:'s26',route:[[-874,149],[-918.3,175.6],[-1049,258.6],[-1072.9
   prop(25,6.3,t=>gate(t,F(22.6,6.3),F(28,6.3),{h:2.1,color:0xa4a8ab,r:.06})),
   prop(39,10,t=>{const c=0x35302c;fence(t,run(33,46,7.2),{type:'bars',h:1.9,color:c,post:3,postColor:0x4b2f27});fence(t,[F(39,7.2),F(39,24)],{type:'bars',h:1.45,color:c,post:2.8})}),
   // Long low shed of dark boards and the walnut in front of it, right of the road, 78-80 s.
-  prop(-16,10,t=>{lay(t,F,-23,-9.5,3.35,13,[LIFT-.06,.14],field,{n:3,rag:[.3,.5],alt:0x6a5c45,mix:.5});const k=own(t,'thing',F(-15.5,10.2),{species:'kiosk',height:2.6});if(k)garage(k,F(-11,7.6),F(-20.5,7.6),4.6,2.2,{c:0x5d4f45,roof:'flat',rise:.35,rc:0x6b625a,share:.3,gate:0x4b4039,rust:0})}),
+  prop(-16,10,t=>{lay(t,F,-23,-9.5,3.35,13,[LIFT-.06,.14],field,{n:3,rag:[.3,.5],alt:0x6a5c45,mix:.5});const k=own(t,'thing',F(-15.5,10.2),{species:'shed',height:2.6});if(k)garage(k,F(-11,7.6),F(-20.5,7.6),4.6,2.2,{c:0x5d4f45,roof:'flat',rise:.35,rc:0x6b625a,share:.3,gate:0x4b4039,rust:0})}),
   prop(-23.5,7.6,t=>tree(t,F(-23.5,7.6),{h:6.4,r:3.3,form:'orchard',bark:0x5b534a})),
   prop(-9.6,8.5,t=>shrub(t,F(-9.8,8.5),2,1.5,0x4f443a)),
   // Broken concrete slabs in the grass, 85-86 s.
@@ -357,7 +357,7 @@ export default {id:'s26',route:[[-874,149],[-918.3,175.6],[-1049,258.6],[-1072.9
   prop(147,10.5,t=>pole(t,F(147,10.5),{h:8,color:0x4b4742})),
   // Brick garage with the steep dark roof and the small coloured ones, 104-109 s.
   prop(155,11.5,t=>{
-   const o=F(155.5,11.5);if(!(t=own(t,'thing',o,{species:'kiosk',height:3.8})))return
+   const o=F(155.5,11.5);if(!(t=own(t,'thing',o,{species:'garage',height:3.8})))return
    const y=t.ground(...F(155,8.4)),a=F(158.6,8.4),b=F(152.6,8.4),w=wall(t,a,b,y),W=w.W,P=w.pt,D=6.5,rc=0x3f3e3c
    if(t.detail){for(let h=.2;h<2.7;h+=.24)w.face(3.3,W,h,h+.02,.02,0x4f3c32);for(let h=2.75;h<3.3;h+=.12)t.quad(P(W+.02,h,0),P(W+.02,h,-D),P(W+.02,h+.02,-D),P(W+.02,h+.02,0),0x8b8982,1);w.face(1.5,1.53,.1,2.4,.06,0x5a7076);w.face(2.1,2.5,1.75,2.15,.06,0x4b5860);return}
    w.face(0,3.2,-.5,2.9,0,0xaaa79e);w.face(.35,2.65,.05,2.45,.04,0xa6b8bc);w.face(3.2,W,-.5,2.7,0,0x745145);w.face(3.2,W,2.7,3.25,.02,0xbab8b0);w.face(3.8,5.3,.05,1.7,.03,0x282524);w.face(5.55,W,-.3,2.2,.08,0xb4b5b3)
@@ -366,7 +366,7 @@ export default {id:'s26',route:[[-874,149],[-918.3,175.6],[-1049,258.6],[-1072.9
    t.tri(P(-.4,2.8,.9),P(3.3,2.8,.9),P(2.4,4,.9),0x5a3530,1,.9);t.tri(P(2.4,4,.02),P(W,3.25,.02),P(2.4,3.2,.02),0xb5b3ab,1,.9);t.quad(P(0,2.7,.02),P(W,2.7,.02),P(W,3.5,.02),P(0,3.3,.02),0xb5b3ab,1,.9)
   }),
   ...[[159.4,2.1,{c:0x988385,rc:0x6b6460}],[161.7,2.2,{c:0x8c9a8a,rc:0x6b6b62}],[164.1,2.4,{c:0xbfc2c1,rc:0x7b7a75}],[166.7,2.3,{c:0x7f5443,rc:0x664a40}],[169.2,2.3,{c:0x6f463b,rc:0x664a40}],[171.7,2.6,{c:0xa9abaa,side:0x8f9290,rc:0x4a4946,rise:.8}],[174.5,2.2,{c:0xc6c8c7,rc:0x85847f}],[176.9,2.2,{c:0x3b3a38,side:0xb9bab8,gate:0xc0c1bf,rc:0x77756f}]].map(([s,w,o],i)=>prop(s+w/2,10.5,t=>{
-   const d=8.6;if(t=own(t,'thing',F(s+w/2,d+2.5),{species:'kiosk',height:2.4}))garage(t,F(s+w,d),F(s,d),5.4,2.1+.12*(i%3),{rise:.45,...o})})),
+   const d=8.6;if(t=own(t,'thing',F(s+w/2,d+2.5),{species:'garage',height:2.4}))garage(t,F(s+w,d),F(s,d),5.4,2.1+.12*(i%3),{rise:.45,...o})})),
   // Left verge: bushes and fruit trees before the side street, 80-84 s (the lamp post stands in s25).
   ...[[-21.5,-8.6,5.4,2.7],[-17,-9.5,5.5,2.5],[-5.5,-8.2,5,2.1]].map(([s,d,h,r])=>prop(s,d,t=>tree(t,F(s,d),{h,r,form:'orchard'}))),
   prop(-14,-7,t=>{for(const [s,d,h,r] of [[-20,-6,1.3,1.2],[-22.5,-7,1.6,1.4],[-13,-6.8,1.7,1.4],[-11,-8,2.4,1.6],[-7,-7,2,1.5]])shrub(t,F(s,d),h,r,0x554439);verge(t,run(-24,-9.5,-5.6),{w:3.4,h:.5,color:0x7b6c4b,green:.35,step:.4})}),

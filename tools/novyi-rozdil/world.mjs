@@ -4,9 +4,9 @@
 // node tools/novyi-rozdil/world.mjs --check                                     are the filmed ones there?
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {inflateSync} from 'node:zlib'
-import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv17'
-import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv17'
-import {tree,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv17'
+import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv18'
+import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv18'
+import {tree,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv18'
 import {partOf} from '../../docs/map/novyi-rozdil/parts.js'
 const file=new URL('../../docs/map/history/world.json',import.meta.url),text=readFileSync(file,'utf8')
 const old=JSON.parse(text).sets.find(s=>s.id==='houses.rozdil')
@@ -17,7 +17,7 @@ const add=(part,[x,z])=>{if(!known.has(part)){known.add(part);set.rows.push([++n
 for(const s of sections)for(const [i,b] of (s.buildings||[]).entries())add('section:'+s.id+':b'+i,b.at)
 const pieces=[],town=[]
 if(!check){
- const [{grid,decode,download},{identify}]=await Promise.all(['data.js','landmarks.js?v=sv17'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
+ const [{grid,decode,download},{identify}]=await Promise.all(['data.js','landmarks.js?v=sv18'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
  const dir=process.argv[2]
  // The same squares as in scene.js.
  const bounds=JSON.parse(readFileSync(new URL('../../docs/map/novyi-rozdil/city.json',import.meta.url))).bounds
@@ -60,7 +60,7 @@ const grown=new URL('../../docs/map/novyi-rozdil/woods.bin',import.meta.url)
 {
  const id='woods.rozdil',made=JSON.parse(text).sets.find(s=>s.id===id),{grow,pack,unpack,wooded}=await import('../../docs/map/novyi-rozdil/woods.js')
  if(!check){
-  const [{roadIndex},{inside},{local,landscape},{near},{placeYard}]=await Promise.all(['clearance.js','mesh.js?v=sv17','promenade.js?v=sv17','sections.js?v=sv17','street-detail.js?v=sv17'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
+  const [{roadIndex},{inside},{local,landscape},{near},{placeYard}]=await Promise.all(['clearance.js','mesh.js?v=sv18','promenade.js?v=sv18','sections.js?v=sv18','street-detail.js?v=sv18'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
   const map=new URL('../../docs/map/',import.meta.url),[pack_,from,size]=JSON.parse(readFileSync(new URL('map.js',map),'utf8').match(/^const resources=(\{.*?\})/m)[1])['hranky.json']
   const raw=readFileSync(new URL(pack_,map)),village=JSON.parse((pack_.startsWith('village-')?inflateSync(raw):raw).subarray(from,from+size))
   const roads=[roadIndex([],village.roads),...town.map(([,rows])=>roadIndex(rows))],roadAt=(x,z,r)=>roads.some(f=>f(x,z,r))
@@ -82,7 +82,7 @@ const grown=new URL('../../docs/map/novyi-rozdil/woods.bin',import.meta.url)
 for(const [type,id,key,walk] of [['road','roads.rozdil','nd',false],['trail','paths.rozdil','nl',true]]){
  const columns=['n','x','z','class','width','name','line'],set=JSON.parse(text).sets.find(s=>s.id===id)||{id,type,key,parent:'rozdil',columns,rows:[],over:{}}
  lists[type]={set};if(check)continue
- const [{waysIndex,strokes,middle},{widths},{walking}]=await Promise.all(['ways.js','clearance.js','promenade.js?v=sv17'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
+ const [{waysIndex,strokes,middle},{widths},{walking}]=await Promise.all(['ways.js','clearance.js','promenade.js?v=sv18'].map(f=>import('../../docs/map/novyi-rozdil/'+f)))
  const known=waysIndex(set.rows.map(r=>({id:r[0],line:r[6],walk}))),names=JSON.parse(readFileSync(new URL('../../docs/map/novyi-rozdil/minimap.json',import.meta.url))).names
  const named=waysIndex(names.flatMap(([name,list])=>list.map(p=>({id:name,walk,line:p.flatMap((v,i)=>i%2?[]:[[v,p[i+1]]])}))))
  let n=Math.max(0,...set.rows.map(r=>r[0]))

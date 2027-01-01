@@ -5,9 +5,9 @@
 // red-tiled porch and rusty notice pillar at the yard (60-66 s).
 // The film is zoomed by turns, so depths are estimates: length of the north front (70 m), place of the dark shop (moved
 // some metres west, clear of the mapped paths), tree places to about 3 m. Adverts are panels in their colours, no lettering.
-import {own,box,tube,spruce,shrub,tree,sign,shade} from '../props.js?v=sv17'
-import {track,ribbon,kerb,patch,grass,litter} from './s02.js?v=sv17'
-import {lime,cedar} from './s09.js?v=sv17'
+import {own,box,tube,spruce,shrub,tree,sign,shade} from '../props.js?v=sv18'
+import {track,ribbon,kerb,patch,grass,litter} from './s02.js?v=sv18'
+import {lime,cedar} from './s09.js?v=sv18'
 const {hypot,max,min,cos,sin,PI,floor}=Math
 const A=track([[-1443.8,-263.1],[-1460.9,-258.1],[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7]])
 const ax=[[-1443.8,-263.1],[-1460.9,-258.1],[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7]]
@@ -87,12 +87,12 @@ function stool(t,o){
  for(const k of [-.5,.5])box(t,[o[0]+W[0]*k,o[1]+W[1]*k],W,.16,.42,0,.42,0xa3a098);box(t,o,W,1.5,.45,.42,.5,0x6a5a48)
 }
 function lampPost(t,o,h=6.5){ // thin grey car-park light
- if(!(t=own(t,'pole',o,{height:h})))return
+ if(!(t=own(t,'thing',o,{species:'pole',height:h})))return
  if(t.detail)return
  const y=t.ground(...o);tube(t,[o[0],y-.1,o[1]],[o[0],y+h,o[1]],.07,0x8f9596,6,.05);box(t,o,W,1,.16,h,h+.1,0x6f7576)
 }
 function bin(t,o,d=W){ // yellow grit tub with a sloping lid
- if(!(t=own(t,'thing',o,{species:'grit bin',height:.95})))return
+ if(!(t=own(t,'thing',o,{species:'box',height:.95})))return
  if(t.detail)return
  const y=t.ground(...o)+.05,P=(a,b,h)=>[o[0]+d[0]*a-d[1]*b,y+h,o[1]+d[1]*a+d[0]*b],R=(a,b,h,g=h)=>[P(-a,-b,h),P(a,-b,h),P(a,b,g),P(-a,b,g)]
  const wrap=(A,B,c)=>{for(let i=0;i<4;i++)t.quad(A[i],A[(i+1)%4],B[(i+1)%4],B[i],c,1,[.85,.95,.88,.78][i])}
@@ -125,7 +125,7 @@ function shop(t){
 }
 // Green board on one post, its face to the east (10-20 s), moved west like the shop.
 function board(t,o){
- if(!(t=own(t,'sign',o,{species:'billboard',height:6.4})))return
+ if(!(t=own(t,'thing',o,{species:'billboard',height:6.4})))return
  if(t.detail)return
  const b=(a,w,y,Y,c,k)=>box(t,[o[0]+N[0]*a+E[0]*k,o[1]+N[1]*a+E[1]*k],N,w,.12,y,Y,c)
  tube(t,[o[0],t.ground(...o)-.2,o[1]],[o[0],t.ground(...o)+3.2,o[1]],.17,0x6f7577,7)
@@ -145,7 +145,7 @@ function zebra(t){ // 58 and 67 s
  for(let k=0;k<8;k++){const d=-3.3+k*.88,R=[[0,d],[-2,d],[-2,d+.45],[0,d+.45]];for(const e of [0,-2])t.quad(...R.map(([u,v])=>{const o=off(-1799+u+e,v);return [o[0],t.ground(...o)+.225,o[1]]}),0xd3d1c8)}
 }
 function backBoard(t){ // large board seen from behind on two blue posts, a small one beside it, 52 s
- const o=off(-1785.5,13);if(!(t=own(t,'sign',o,{species:'board',height:4.6})))return
+ const o=off(-1785.5,13);if(!(t=own(t,'thing',o,{species:'board',height:4.6})))return
  if(t.detail)return
  for(const k of [-.62,.62])box(t,[o[0]+N[0]*k,o[1]+N[1]*k],N,.09,.09,-.2,4.5,0x3a4f88)
  box(t,[o[0]+W[0]*.08,o[1]+W[1]*.08],N,1.9,.06,1.9,4.6,0x4a4f4e);for(const y of [2.6,3.4])box(t,o,N,1.8,.05,y,y+.06,0x343836)
@@ -159,7 +159,7 @@ function yardLane(t){ // worn asphalt of the yard entrance, 60-67 s
 }
 // Rusty notice pillar: a steel box full of torn paper on one post, under a small lid (61-66 s).
 function pillar(t,o){
- if(!(t=own(t,'sign',o,{species:'notice board',height:2.85})))return
+ if(!(t=own(t,'thing',o,{species:'notice board',height:2.85})))return
  const a=.58,y=t.ground(...o),D=[[E,N],[N,W],[W,Z],[Z,E]]
  if(!t.detail){
   tube(t,[o[0],y-.2,o[1]],[o[0],y+1.3,o[1]],.11,0x746a58,7);box(t,o,W,2*a,2*a,1.2,2.72,0xa5a39d);box(t,o,W,2*a+.3,2*a+.3,2.72,2.79,0x4d3a34)

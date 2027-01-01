@@ -8,8 +8,8 @@
 // are about 20 at 9 s, 58 at 15 s, 122 at 24 s, 139 at 26 s, 265 at 39 s, 337 at 51 s, 366 at 54 s, 406 at 60 s.
 // Estimated: storey heights, sides of the blocks turned away from the road (same rhythm), depth of
 // the sheds and garages, tree positions (3 m), the far half of the pitch.
-import {box,tube,tree,birch,willow,shrub,fence,pole,wires,bins,grassTuft,shade,own} from '../props.js?v=sv17'
-import {rnd,lay,blot,way} from './s07.js?v=sv17'
+import {box,tube,tree,birch,willow,shrub,fence,pole,wires,bins,grassTuft,shade,own} from '../props.js?v=sv18'
+import {rnd,lay,blot,way} from './s07.js?v=sv18'
 const {max,min,hypot,ceil,cos,sin,PI,round,abs}=Math
 const line=[[-714.9,-284.6],[-706.4,-265.43],[-698.45,-242.17],[-690.1,-211.17],[-686.92,-185.2],[-686.12,-142.95],[-686.92,-120.09],[-704.01,-13.89],[-731.44,33.39],[-776.75,84.55],[-793.85,97.73],[-809.35,106.25],[-870.17,146.56],[-918.27,175.62]]
 // s metres along the road, o metres to its right.
@@ -187,7 +187,7 @@ function reeds(t,a,b,l,r,n,seed){
 // ---------- sheds and garages ----------
 // Garage with its gate towards face. roof: gable along its depth, arch, or flat; c side colour.
 function garage(t,o,face,{w=3.4,l=6,h=2.2,roof='gable',rise=.9,c=0xb9bbb9,gate=0xcfd0cc,top=0x85857f,ribs=false}={}){
- if(!(t=own(t,'thing',o,{species:'kiosk',height:h+rise})))return
+ if(!(t=own(t,'thing',o,{species:'garage',height:h+rise})))return
  const L=hypot(...face)||1,f=[face[0]/L,face[1]/L],r=[-f[1],f[0]],ys=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>t.ground(o[0]+r[0]*a*w/2+f[0]*b*l/2,o[1]+r[1]*a*w/2+f[1]*b*l/2)),y=max(...ys)+.02,low=min(...ys)-y-.3
  const P=(a,h,b)=>[o[0]+r[0]*a+f[0]*b,y+h,o[1]+r[1]*a+f[1]*b],q=(a,h,b,A,H,B,c,k=1)=>t.quad(P(a,h,b),P(A,h,B),P(A,H,B),P(a,H,b),c,1,k),W=w/2,D=l/2
  const prof=roof==='gable'?[[-W,0],[0,rise],[W,0]]:roof==='arch'?[0,1,2,3,4,5,6].map(i=>[-W*cos(i*PI/6),rise*sin(i*PI/6)]):[[-W,rise*.6],[W,rise]]
@@ -235,7 +235,7 @@ function garages(t){
  }
 }
 function plank(t,o,d,len,wid,h,c,top,tilt=.3){ // small hut with a lean-to roof
- if(!(t=own(t,'thing',o,{species:'kiosk',height:h+tilt}))||t.detail)return
+ if(!(t=own(t,'thing',o,{species:'garage',height:h+tilt}))||t.detail)return
  const l=hypot(...d),u=[d[0]/l,d[1]/l],v=[-u[1],u[0]],y=t.ground(...o),P=(a,b,k)=>[o[0]+u[0]*a+v[0]*b,y+k,o[1]+u[1]*a+v[1]*b],A=len/2,B=wid/2,Q=(a,b,e,f,k)=>{const H=b>0?h+tilt:h,G=f>0?h+tilt:h;t.quad(P(a,b,-.4),P(e,f,-.4),P(e,f,G),P(a,b,H),c,1,k)}
  Q(-A,-B,A,-B,.95);Q(A,-B,A,B,.85);Q(A,B,-A,B,.8);Q(-A,B,-A,-B,.9)
  t.quad(P(-A-.3,-B-.35,h-.02),P(A+.3,-B-.35,h-.02),P(A+.3,B+.3,h+tilt+.08),P(-A-.3,B+.3,h+tilt+.08),top,1,1);t.quad(P(-A-.3,-B-.35,h-.14),P(A+.3,-B-.35,h-.14),P(A+.3,-B-.35,h-.02),P(-A-.3,-B-.35,h-.02),shade(top,.7),1)
@@ -323,7 +323,7 @@ function leftNorth(t){ // 26-40 s
 function pitch(t){
  const a=[-710,-67],b=[-723.5,-56],L=hypot(b[0]-a[0],b[1]-a[1]),u=[(b[0]-a[0])/L,(b[1]-a[1])/L],v=[u[1],-u[0]],P=(s,o)=>[a[0]+u[0]*s+v[0]*o,a[1]+u[1]*s+v[1]*o]
  if(!t.detail)lay(t,P,-1,L+1.5,-6.5,6.5,.1,0x5f743c,{n:5,step:3,alt:0x6b7443,mix:.3})
- for(const s of [0,L]){const G=P(s,0);let g=own(t,'thing',G,{species:'kiosk',height:2.3});if(g&&!g.detail){const y=g.ground(...G),q=(o,h)=>{const p=P(s,o);return [p[0],y+h,p[1]]}
+ for(const s of [0,L]){const G=P(s,0);let g=own(t,'thing',G,{species:'goal',height:2.3});if(g&&!g.detail){const y=g.ground(...G),q=(o,h)=>{const p=P(s,o);return [p[0],y+h,p[1]]}
   for(const o of [-2.4,2.4])tube(g,q(o,-.1),q(o,2.25),.06,0xe9e8e2,6);tube(g,q(-2.4,2.25),q(2.4,2.25),.06,0xe9e8e2,6)}}
  // Half-buried tyres, blue and black, closing the pitch.
  const ring=[];for(let o=-7;o<=7;o+=.95)ring.push([-3,o,v],[L+3,o,v]);for(let s=-2;s<L+2.6;s+=.95)ring.push([s,-7.3,u],[s,7.3,u])
@@ -331,7 +331,7 @@ function pitch(t){
   for(let j=0;j<5;j++){const k=PI*j/5,l=PI*(j+1)/5;t.quad(q(.5,k,-.11),q(.5,l,-.11),q(.5,l,.11),q(.5,k,.11),c,1,.95);for(const m of [-.11,.11])t.quad(q(.28,k,m),q(.5,k,m),q(.5,l,m),q(.28,l,m),shade(c,1.25),1,.85)}})
  // Flagpoles and the painted summer-house at the yard end.
  for(const [s,o,f] of [[5.5,-9,1],[L+5,7.5,0]]){const q=P(s,o),y=t.ground(...q);if(!t.detail){tube(t,[q[0],y,q[1]],[q[0],y+4.4,q[1]],.045,0xe3e2dc,5);if(f)for(const [h,c] of [[3.5,0xb6ab45],[3.95,0x4f7397]])t.quad([q[0],y+h,q[1]],[q[0]+.16,y+h-.3,q[1]+.1],[q[0]+.16,y+h+.1,q[1]+.1],[q[0],y+h+.45,q[1]],c,1)}}
- const o=[-719,-75];let g=own(t,'thing',o,{species:'kiosk',height:2.9})
+ const o=[-719,-75];let g=own(t,'thing',o,{species:'shed',height:2.9})
  if(g&&!g.detail){const c=(x,z)=>[o[0]+u[0]*x+v[0]*z,o[1]+u[1]*x+v[1]*z]
   for(const x of [-1.5,1.5])for(const z of [-1.5,1.5])box(g,c(x,z),u,.1,.1,-.1,2.3,0x6b6155)
   box(g,c(0,1.5),u,3,.06,.05,.95,0xa8788a);box(g,c(-1.5,0),v,3,.06,.05,.95,0xb0808f);box(g,c(1.5,.7),v,1.4,.06,.05,.95,0x4a6aa0)

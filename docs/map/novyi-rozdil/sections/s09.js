@@ -4,9 +4,9 @@
 // police sign (33-36), police station block (37-41), slogan wall behind a clipped thuja hedge (41-43), old limes (43-47).
 // The white monument itself is drawn by landmarks.js. Estimated: tree positions within the rows, pole spacing, widths of paths
 // and car park. Rear elevations and the south verge east of the side street were not filmed: plain continuation.
-import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv17'
-import {block} from '../block.js?v=sv17'
-import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv17'
+import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv18'
+import {block} from '../block.js?v=sv18'
+import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv18'
 const {hypot,cos,sin,PI,max,min,floor,round,abs}=Math
 const axis=[[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7],[-2061.5,7.4]],A=track(axis)
 // Distance along the axis at a given x, and the point d metres to the right (north) of it.

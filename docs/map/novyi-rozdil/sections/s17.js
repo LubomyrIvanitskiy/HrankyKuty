@@ -6,9 +6,9 @@
 // Camera azimuth was fitted to mapped block corners; props are good to about 2-3 m.
 // Estimated: the cinder oval (its line is from the map, the film shows only grass), the second
 // big goal, all yards west of the pitch, and every elevation that faces away from the car.
-import {box,tube,tree,birch,shrub,spruce,hedge,pole,wires,grassTuft,shade} from '../props.js?v=sv17'
-import {block} from '../block.js?v=sv17'
-import {rnd,lay,blot,way} from './s07.js?v=sv17'
+import {box,tube,tree,birch,shrub,spruce,hedge,pole,wires,grassTuft,shade} from '../props.js?v=sv18'
+import {block} from '../block.js?v=sv18'
+import {rnd,lay,blot,way} from './s07.js?v=sv18'
 const {max,min,hypot,ceil,cos,sin,PI,round,abs}=Math
 const clamp=(v,a=0,b=1)=>max(a,min(b,v)),ramp=(v,a,b)=>{const q=clamp((v-a)/(b-a));return q*q*(3-2*q)}
 const frame=([x,z],[a,b],[c,d])=>(s,o=0)=>[x+a*s+c*o,z+b*s+d*o]

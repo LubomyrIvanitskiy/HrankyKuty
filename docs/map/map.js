@@ -4939,8 +4939,14 @@ function townThing(id){
 const townSizes={height:(a,b)=>({key:'height',label:'Висота',low:a,high:b,step:.1}),width:{key:'width',label:'Довжина',low:1,high:150,step:.5},turn:{key:'turn',label:'Поворот',low:0,high:345,step:15}}
 for(const [id,name,low,high] of [['bars','Паркан',.4,4],['mesh','Сітка',.4,8],['solid','Паркан',.4,5],['concrete','Бетонний паркан',.4,5],['hedge','Живопліт',.3,5]])
  YardForms.kinds[id]={name,group:'street',type:'fence',height:1.6,width:10,sizes:[townSizes.height(low,high),townSizes.width,townSizes.turn]}
-for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5],['footbridge','Місток',5,5,3]])
+for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5],['footbridge','Місток',5,5,3],
+ ['playground','Майданчик',1,6,4],['slide','Гірка',1,5,3],['climber','Драбинка',.5,4,2],['swing','Гойдалка',1,4,4],['box','Ящик',.4,3,1.2],['shelter','Зупинка',1.5,5,4],
+ ['garage','Гараж',1.5,8,4],['goal','Футбольні ворота',1,4,7],['notice board','Дошка оголошень',.8,5,1],['shed','Повітка',1.5,8,4],['gate','Ворота',.8,5,4],['board','Дошка оголошень',.8,5,2],['billboard','Рекламний щит',2,12,5],['solar','Сонячні панелі',.8,6,10],
+ ['belfry','Дзвіниця',2,15,4],['heap','Купа піску',.5,5,5],['frame','Металева рама',1,10,4],['tyre','Клумба із шини',.2,1.5,1]])
  YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:low<high?[townSizes.height(low,high),townSizes.turn]:[townSizes.turn]}
+// A section may draw a thing of a new kind. Without this one unknown kind would leave the pencil with nothing to take.
+for(const [type,set] of Object.entries({fence:'fences.rozdil',thing:'things.rozdil'}))for(const {species:id} of baseWorld.all(type,set))
+ YardForms.kinds[id]??={name:type==='fence'?'Паркан':'Річ',group:'street',type,height:3,width:2,sizes:[townSizes.height(.4,10),townSizes.turn]}
 // Roads and paths. The town is made of pieces of the map data, and each piece asks for its road.
 YardForms.kinds.road={name:'Дорога',group:'street',type:'road',height:.2,width:5,sizes:[]}
 YardForms.kinds.trail={name:'Стежка',group:'street',type:'trail',height:.2,width:2,sizes:[]}
@@ -4968,7 +4974,8 @@ function wayUnder([x,z]){
  }
  return best
 }
-const isStreet=o=>YardForms.kinds[o.species]?.group==='street'
+// A bench of the town has the kind of a bench from the yard, but the town draws it: its id tells.
+const isStreet=o=>/^n[fo]\d/.test(o.id)||YardForms.kinds[o.species]?.group==='street'
 // The line of a fence, moved, turned and stretched like its drawing: see moved() in novyi-rozdil/props.js.
 function fenceWay(o){
  const was=baseWorld.get(o.id),line=was?.line
@@ -8988,14 +8995,14 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv17').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv18').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
  }
  try{
-  const msg=rozdil?rozdil.update(x,z,shortRange(),active,riding?3:0):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
+  const msg=rozdil?rozdil.update(x,z,shortRange(),active,riding?3:8):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
   // A shared foot view may have arrived before its building outlines.
   if(active&&checkCitySpawn&&rozdil&&!rideCamera){
    checkCitySpawn=false
@@ -10756,12 +10763,13 @@ let renderCabin,cabinLoad
 const pedals=new Map(),carKeys=new Map(Object.entries({
  KeyW:'gas',ArrowUp:'gas',KeyS:'stop',ArrowDown:'stop',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',Space:'hand'
 }))
+const townUnder=(x,z)=>cityActive&&rozdil?rozdil.under(x,z,surface(hx+x,hz+z)):null
 // The village as a vehicle feels it: roads, walls, soil and snow.
 function villageMotor(year){
  const scene=year?oldRoads(year):null
  // The car feels the ground laid by hand: asphalt is a road, grass and stones are firmer than a garden.
  const laid=(x,z)=>scene?0:plotAt(x,z)?.skin||soils.reduce((k,o)=>VillageSoil.top(o,x,z)||k,0)
- const motor=VillageMotor.create({paved:(x,z)=>laid(x,z)===6||!scene&&cityActive&&!!rozdil?.asphalt(x,z),soil:(x,z)=>{
+ const motor=VillageMotor.create({paved:(x,z)=>laid(x,z)===6||!scene&&!!townUnder(x,z)?.laid,soil:(x,z)=>{
   const own=laid(x,z)
   if(own)return [0,-.4,.3,.2,.6,-.2,-1][own]
   if(scene&&!todayStands(displayYear))return 0
@@ -10771,9 +10779,9 @@ function villageMotor(year){
   if(x> -780&&x< -707&&z>872&&z<956)return .9
   return cover
  },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?[...scene.footprints,grpYard]:[],
-  terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank,inside:(x,z)=>!scene&&inRozdil(x,z)&&x< -1050,
+  terrain:(u,v)=>(!scene&&townUnder(u,v)?.y||surface(hx+u,hz+v))+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank,inside:(x,z)=>!scene&&inRozdil(x,z)&&x< -1050,
   // Houses, and the fences and lamp posts of the town. Kerbs are driven over.
-  wall:scene?undefined:(x,z,r)=>{const y=surface(hx+x,hz+z);return solids.wall(x,z,r,y+.4,y+1.3,MEETS.car)},
+  wall:scene?undefined:(x,z,r)=>{const y=townUnder(x,z)?.y??surface(hx+x,hz+z);return solids.wall(x,z,r,y+.4,y+1.3,MEETS.car)},
   // The reset button looks for the nearest lane among the streets of the town too.
   streets:(x,z)=>!scene&&cityActive&&rozdil?.streets(x,z,250)||[]})
  if(scene)motor.wet=scene.wet
@@ -12636,16 +12644,19 @@ function drawHistoricPins(layer,y,w,h,F,R,B,lens){
  }
 }
 
+// The size of the picture. Asking the page for it in each frame makes the browser lay the whole page out again.
+const viewSize=[view.clientWidth,view.clientHeight]
+new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(w!==viewSize[0]||h!==viewSize[1]){viewSize[0]=w;viewSize[1]=h;prev=''}}).observe(view)
 function memoryLabels(F,R,B,lens){
  const layer=ui('eraMarks'),y=dates[slot()]
- const signature=[guideOn,browse,eraTime,where.value,overlay.value,waiting,expanded,panel.hidden,X,Y,Z,...F,...R,lens,view.clientWidth,view.clientHeight].join(',')
+ const signature=[guideOn,browse,eraTime,where.value,overlay.value,waiting,expanded,panel.hidden,X,Y,Z,...F,...R,lens,viewSize[0],viewSize[1]].join(',')
  if(layer._sig===signature)return;layer._sig=signature
  layer.replaceChildren();roofTargets=[]
  if(waiting||expanded||walk?.tour||eraTime<300&&+overlay.value>0)return
  const modern=!y||y>=2009||!+overlay.value
  const yardOnly=!y||panel.hidden||(y<2009&&!+overlay.value)
  if(yardOnly&&(!modern||!browse||(!guideOn&&(panel.hidden||where.value!=='krupahome'))))return
- const used=[],w=view.clientWidth,h=view.clientHeight
+ const used=[],w=viewSize[0],h=viewSize[1]
  if(!yardOnly)drawHistoricPins(layer,y,w,h,F,R,B,lens)
  let chosen=chosenMemory()
  const millGuide=chosen?.[0]==='stinka'&&y===1861?['distillery','farmstead','pond'].map(k=>memorySites.find(t=>t[0]===k)):y>=1779&&y<1857&&!scan3.enabled?[["laterMill","Пізніший млин",286,-268,1779,1842,"",""]]:[]
@@ -13605,7 +13616,7 @@ function loop(now){
  if(now-lastMotion<240){
   if(compactGPU)scale=min(scale,Math.sqrt(560000/area))
  }else scale=max(scale,sharpness*min(devicePixelRatio,2.5,Math.sqrt((compactGPU?1300000:1650000)/area)))
- let W=floor(view.clientWidth*scale),H=floor(view.clientHeight*scale)
+ let W=floor(viewSize[0]*scale),H=floor(viewSize[1]*scale)
  if(view.width!=W||view.height!=H){engine.setSize(W,H);engine.setViewport(screenPort,W,H)}
  if(!locked&&!waiting&&!hit&&!paused&&!browse)flyStep(dt)
  if(!locked&&walk&&!waiting&&!paused&&!expanded)walkStep(dt)
@@ -13841,7 +13852,12 @@ function loop(now){
  drawVillage(cleanToday||eraTime===today,cleanToday?null:absentHouses)
  if(cityActive&&rozdil){
   fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
-  rozdil.draw();fx.setFloat(objects,0)
+  // The box in the camera's own axes, a metre larger on each side.
+  rozdil.draw(([l,o,b,r,h,t])=>{
+   const x=(l+r)/2+hx-X,y=(o+h)/2-Y,z=(b+t)/2+hz-Z,u=(r-l)/2+1,v=(h-o)/2+1,w=(t-b)/2+1
+   const at=a=>x*a[0]+y*a[1]+z*a[2],half=a=>u*abs(a[0])+v*abs(a[1])+w*abs(a[2]),far=at(F)+half(F)
+   return far>0&&abs(at(R))<=half(R)+far*W/H/lens&&abs(at(B))<=half(B)+far*(1+abs(shift))/lens
+  });fx.setFloat(objects,0)
  }
  if(treesNear(clearance)&&!sand)drawGroves()
  fx.setFloat(objects,2);drawOwnTrees();drawSnowCap();drawShovel();fx.setFloat(objects,0)
@@ -18612,7 +18628,7 @@ ui('plotSoft').onclick=()=>{const d=plotDraft();if(!d)return;plotKeep();d.soft=!
 function redrawDraft(){treeRevision++;prev=''}
 function treeFields(){
  const d=treeMode.draft,icy=onSnow(),group=icy?'tools':d?d.species==='tunnel'?'tools':menuOf(d.species):treeMode.group,soil=!icy&&(d?groupOf(d.species)==='land':!!soilTools[treeMode.tool]),pond=d?.species==='pond',tunnel=boring(),rungs=(d?d.species:treeMode.tool)==='ladder',store=icy?shovel:tunnel?drill:rungs?d?ladderSize(d):ladderForm:soil&&!pond?brushSize:d,picked=icy?'snowdig':treeMode.tool==='can'?'can':soil&&digs()?brushTool:d?d.species:treeMode.tool
- const sizes=plotting()?[]:icy?shovelSizes:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?canHeld()?sandSizes:pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species]?.sizes||treeSizes
+ const sizes=plotting()?[]:icy?shovelSizes:tunnel?lining()?d&&!lineOf()?[]:drillSizes.line:d?[]:drillSizes[drill.mode]:soil?brushTool==='water'?canHeld()?sandSizes:pond?pondSizes:[]:!brushMore?soilSize:brushTool==='skin'?soilSizes.slice(0,3):soilSizes:!d?rungs?ladderTool:[]:YardForms.kinds[d.species==='bench'&&isStreet(d)?'box':d.species]?.sizes||treeSizes
  // With empty hands the things are one list with headings. A thing in hand can only change within its own part.
  const list=!d&&group==='items',kinds=ui('treeKinds')
  kinds.classList.toggle('list',list)
@@ -19074,7 +19090,37 @@ function setBranch(id,redraw=false,remember=true){
  if(treeMode?.draft)doneTree()
  if(treeMode){treeMode.undos=[];ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
  branchNow=id;if(remember)localStorage.setItem(/*site*/''+'hranky.branch',id)
- showBranch();pickRecords();pickHouses(redraw)
+ showBranch();pickRecords();pickHouses(redraw);enterSky(id)
+}
+// Each world has a sky of its own: the date, the weather, and the snow and ice that it left. Who goes to another world sees
+// at once how it is there, and nothing of the old weather melts or runs there. This is kept in this browser.
+// In the common village and in somebody's world it is the usual summer day until the visitor changes it.
+const skyShelf=/*site*/''+'hranky.sky.'
+let skyWorld=null,skyLent=!!sharedSky
+try{skyWorld=localStorage.getItem(skyShelf+'now')??localStorage.getItem(/*site*/''+'hranky.branch')??''}catch{skyWorld=''}
+function enterSky(id){
+ if(skyWorld===id)return
+ let kept=null
+ try{
+  // A sky that came with a link belongs to nobody.
+  if(!skyLent)localStorage.setItem(skyShelf+skyWorld,JSON.stringify({sky:climate,snow:snow?snow.pack():localStorage.getItem(snowKey),ice:[ices.still,ices.run]}))
+  kept=JSON.parse(localStorage.getItem(skyShelf+id))
+ }catch{}
+ // The ponds of the other world did not lose their banks: nothing flows out of them.
+ surge.clear();stoodAt={year:NaN,list:[]};if(storm)endStorm();endDrops()
+ skyWorld=id
+ try{localStorage.setItem(skyShelf+'now',id)}catch{}
+ if(skyLent){skyLent=false;return}
+ // A new own world goes on with the weather in which it was begun.
+ if(!kept&&ownWorld(id))return
+ Object.assign(climate,skyDefaults,kept?.sky)
+ const cold=climate.season===3&&climate.heat<0
+ ;[ices.still,ices.run]=kept?.ice||(cold?[.24,.13]:[0,0])
+ ices.met=true;ices.holes=[];ices.kept=kept?.snow||'';landWet=''
+ snowSaved=kept?.snow||''
+ try{if(snowSaved)localStorage.setItem(snowKey,snowSaved);else localStorage.removeItem(snowKey)}catch{}
+ if(snow){snow.unpack(snowSaved||'{"v":1,"base":0,"roof":0,"pieces":{}}');snowSoil='';if(snow.cx!==null)snow.water(snow.x,snow.z)}
+ applyClimate()
 }
 // Who changes something for the first time names a world for it, and then goes on with what was begun.
 function firstWorld(go){
@@ -19352,6 +19398,7 @@ async function loadTrees(){
   showBranch()
   if(records.size)pickRecords()
   worldsReady=true;pickHouses()
+  if(!far)enterSky(branchNow)
   if(far)visitWorld(far).then(id=>{
    if(returning!==far)return
    if(id)return setBranch(id,true,!linked)

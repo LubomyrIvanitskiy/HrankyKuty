@@ -26,6 +26,11 @@ assert.ok(Math.abs(floorIn(o,2,5.5,100.47)-100.2)<1e-9)
 assert.ok(Math.abs(floorIn(o,2,7,100.67)-100.4)<1e-9)
 assert.equal(floorIn(o,2,7,100.3),null,'a porch overhead does not lift')
 assert.equal(floorIn(o,2,3,101),null)
+// Wheels ask what a floor is made of: asphalt and slabs are hard, grass and bare earth are not.
+const b=[],paint=(x,c,tag)=>{for(const q of [[x,100,0],[x+3,100,0],[x+3,100,3],[x,100,0],[x+3,100,3],[x,100,3]])b.push(...q,...c,tag)}
+paint(0,[.42,.42,.41],.51);paint(4,[.5,.5,.48],1);paint(8,[.4,.42,.28],2.25);paint(12,[.3,.42,.2],1)
+const run=hardSteps(b,[[0,b.length,['prop','',0,0,[[0,0]]]]],()=>100);let t;while(!(t=run.next()).done);
+assert.deepEqual([1,5,9,13].map(x=>{const f={};floorIn(t.value,x,1,101,f);return f.laid}),[true,true,false,false])
 globalThis.window??=globalThis
 const code=readFileSync(new URL('../../docs/map/world.js',import.meta.url),'utf8')
 const data=JSON.parse(readFileSync(new URL('../../docs/map/history/world.json',import.meta.url)))

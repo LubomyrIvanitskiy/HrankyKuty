@@ -3,6 +3,8 @@
 const {floor,min,max,abs,hypot}=Math,CELL=4,REACH=1
 // Trees, lawns, roads and water are passed through as before.
 const firm=row=>['b','prop','site'].includes(row[0])||typeof row[5]==='string'&&row[5]!==''
+// Asphalt, slabs and concrete are grey. Grass, leaves and bare earth have a colour, or the mark 2.25 of soft ground.
+const laid=(a,i)=>{const t=a[i+6],r=a[i+3],g=a[i+4],b=a[i+5],m=max(r,g,b);return t>=.5&&t<.52||t!==2.25&&m-min(r,g,b)<.2*m}
 // a: seven numbers per point. spans: [first number, end, row]. Yields from time to time.
 export function* hardSteps(a,spans,ground){
  const data=[],grid=new Map(),tops=[],high=new Map()
@@ -28,7 +30,7 @@ export function* hardSteps(a,spans,ground){
    if(lo>roof)continue
    if(abs(ny)>.75*n){
     if(n<.12)continue
-    data.push([1,ax,ay,az,bx,by,bz,cx,cy,cz]);put(...flat(),data.length-1,grid)
+    data.push([1,ax,ay,az,bx,by,bz,cx,cy,cz,laid(a,i)]);put(...flat(),data.length-1,grid)
     continue
    }
    if(abs(ny)>.06*n||hi-lo<.05)continue
@@ -62,8 +64,8 @@ export function wallIn(o,x,z,r,lo,hi,tall=-1e9){
  }
  return out
 }
-// The highest floor over a place that is not above top, or null.
-export function floorIn(o,x,z,top){
+// The highest floor over a place that is not above top, or null. found.laid: it is a hard one, good for wheels.
+export function floorIn(o,x,z,top,found){
  const list=o.grid.get(floor(x/CELL)*65536+floor(z/CELL))
  let best=null
  if(list)for(const n of list){
@@ -73,7 +75,7 @@ export function floorIn(o,x,z,top){
   const u=((x-ax)*(cz-az)-(z-az)*(cx-ax))/D,v=((bx-ax)*(z-az)-(bz-az)*(x-ax))/D
   if(u<-1e-3||v<-1e-3||u+v>1.002)continue
   const y=ay+u*(by-ay)+v*(cy-ay)
-  if(y<=top&&(best===null||y>best))best=y
+  if(y<=top&&(best===null||y>best)){best=y;if(found)found.laid=q[10]}
  }
  return best
 }
