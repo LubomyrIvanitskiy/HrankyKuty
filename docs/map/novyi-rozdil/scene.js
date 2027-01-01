@@ -6,6 +6,7 @@ import {roadIndex,widths} from './clearance.js'
 import {hardSteps,wallIn,floorIn} from './hard.js?v=sv6'
 import {placeYard} from './street-detail.js?v=sv6'
 import {archive} from './period.js'
+import {partOf} from './parts.js'
 import {net} from './net.js'
 import {touches,near} from './sections.js?v=sv6'
 const {min,max,hypot}=Math
@@ -23,9 +24,20 @@ const within=p=>{
  return [(cut[best]+cut[best+1])/2,z]
 }
 export const quarter=[-1050,-420,-690,30]
-function* build(rows,...rest){
- const spans=[],a=yield* meshSteps(rows,...rest,spans)
- return {a,hard:yield* hardSteps(a,spans,rest[0])}
+// A house that somebody rebuilt is drawn from its plan, in the same buffer: so it is as solid as all others.
+// plan(part, outline, lowest ground, far, near) adds its points and says whether there was a plan.
+function* build(rows,plan,ground,detail,...rest){
+ const spans=[],own=[],kept=[]
+ for(const row of rows){
+  const far=[],near=[]
+  if(row[0]==='b'&&plan?.(partOf(row)[0],row[4],ground,far,near))own.push([row,detail?near:far]);else kept.push(row)
+ }
+ let a=yield* meshSteps(kept,ground,detail,...rest,spans),from=a.length
+ if(own.length){
+  const all=new Float32Array(from+own.reduce((n,[,v])=>n+v.length,0));all.set(a);a=all
+  for(const [row,v] of own)if(v.length){a.set(v,from);spans.push([from,from+=v.length,row])}
+ }
+ return {a,hard:yield* hardSteps(a,spans,ground)}
 }
 export async function create(api){
  const cfg=await (await fetch(new URL('city.json?v=sv6',import.meta.url))).json()
@@ -163,6 +175,25 @@ export async function create(api){
    for(const o of hardNear(x,z)){const y=floorIn(o,x,z,top);if(y!==null&&(best===null||y>best))best=y}
    return best
   },
+  // The building at a place: {part, outline, height}, or null.
+  house(x,z){
+   for(const c of cells)if(c.groups&&distance(c.box,x,z)<80)for(const g of c.groups)if(!distance(g.box,x,z))
+    for(const row of g.rows)if(row[0]==='b'&&!(row[3]>2)&&inside(row[4],x,z))return {part:partOf(row)[0],outline:row[4],height:row[2],row}
+   return null
+  },
+  // Its own points as they were surveyed or filmed: [far, near].
+  model({row}){
+   const run=detail=>{const s=meshSteps([row],api.ground,detail,roadAt);let r;while(!(r=s.next()).done);return r.value}
+   return [run(false),run(true)]
+  },
+  // Somebody changed a house: its block is drawn again.
+  redraw(part){
+   for(const c of cells)for(const g of c.groups||[])if(!part||g.rows.some(r=>r[0]==='b'&&partOf(r)[0]===part)){
+    for(const k of ['base','near'])if(g[k]){if(g[k].b)api.free(g[k].b);g[k]=null}
+    if(job?.g===g)job=null
+   }
+   solids.clear();api.refresh()
+  },
   // The highest roof over a place, or null.
   roof(x,z){
    let best=null
@@ -204,7 +235,7 @@ export async function create(api){
     if(job&&todo.some(t=>t.g===job.g&&t.k===job.k))todo.unshift(job)
     for(const {g,k,c} of todo){
      if(g[k])continue
-     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.ground,k==='near',roadAt,c.walk)}
+     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,api.ground,k==='near',roadAt,c.walk)}
      let r
      while(!(r=job.steps.next()).done&&!(smooth&&performance.now()-start>smooth));
      if(!r.done){api.refresh();break}
