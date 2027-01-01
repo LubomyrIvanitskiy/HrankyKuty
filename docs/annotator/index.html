@@ -1,61 +1,215 @@
-<!doctype html>
-<html lang="uk">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex,nofollow,noarchive">
-<meta name="referrer" content="no-referrer">
-<title>Гранки-Кути · Анотатор</title>
-<link rel="stylesheet" href="style.css?v=4">
-</head>
-<body>
-<header><strong>Гранки-Кути <span> / Анотатор</span></strong><button id="archive">Матеріали</button></header>
-<main id="home">
-<div class="welcome">
-<a href="../map/review.html#models" style="color:inherit">‹ Кабінет редактора</a>
-<h1>Фото й відео</h1>
-<p>Додай фото й знайди його ракурс на вулиці. Для відео познач на карті, де перебував оператор у вибрані моменти.</p>
-<label class="meta">Рік зйомки<input id="uploadYear" type="text" inputmode="numeric" maxlength="4" placeholder="Невідомий"></label>
-<input type="file" id="file" hidden accept="image/jpeg,image/png,image/webp,image/avif,image/gif,video/mp4,video/webm,video/quicktime,video/ogg,video/3gpp,.mov,.m4v">
-<button class="primary" id="add" disabled>＋ Додати фото або відео</button>
-<progress hidden id="progress" max="1"></progress>
-<p id="status" role="status">З’єднуюся зі сховищем…</p>
+<!doctype html><html lang="uk"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Анотатор · Гранки-Кути й Новий Розділ</title><script>if(/^#[A-Za-z0-9_-]{43}$/.test(location.hash))location.replace('./legacy.html'+location.search+location.hash)</script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f1;color:#18372f;font:15px system-ui;height:100dvh;display:flex;flex-direction:column}header,footer,.row,.strip{display:flex;align-items:center;gap:7px}header,footer{padding:10px 14px;background:white}header{justify-content:space-between}strong{font-size:18px;letter-spacing:-.5px}small{font-size:10px;font-weight:800;letter-spacing:1px;background:#f7dfaa;padding:4px;border-radius:5px}
+button,input,select,.file{font:600 14px system-ui;color:inherit;background:#e6efea;border:0;border-radius:11px;padding:11px;min-width:0;cursor:pointer}button.on,.main,.file{color:white;background:#126453}button:disabled{opacity:.47;cursor:default}
+main{flex:1;min-height:0;position:relative;background:#ecece1;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-touch-callout:none}#tools,.zoom,#credit,#mode,#loading{position:absolute;z-index:2}#tools{left:10px;top:10px;background:white;border-radius:14px;padding:4px;box-shadow:0 2px 9px #17382b20}#tools button:not(.on){background:white}#mode{top:10px;right:10px;background:#153932;color:white}#credit{bottom:1px;right:1px;background:#ffffffbd;font-size:10px;padding:2px}#zoom{right:10px;bottom:26px;display:grid;gap:5px}#zoom button{background:white;box-shadow:0 1px 6px #183a351c;font-size:20px;width:43px;padding:7px}#loading{left:9px;bottom:10px;background:#fff;padding:6px;border-radius:6px;font-size:12px;max-width:76%}
+footer{display:block;padding-bottom:max(11px,env(safe-area-inset-bottom));border-top:1px solid #d0dfd7}footer>*{max-width:900px;margin:auto}#hint{font-size:13px;line-height:1.35;min-height:36px;padding:2px 0 6px}#hint.bad{color:#9b3318}.strip{overflow-x:auto;white-space:nowrap;scrollbar-width:none}.strip>*{flex-shrink:0}#title{flex:1;background:#f6f7f1;border:1px solid #dae3da}.row+.row{margin-top:7px}video{height:min(25dvh,270px);width:100%;background:#12251f}#seek{width:100%;accent-color:#146454;padding:0;min-height:24px}dialog{width:min(440px,94vw);padding:18px;border:none;border-radius:20px;color:inherit}dialog::backdrop{background:#0b211bb0}dialog button{margin:4px 0}#records button{width:100%;text-align:left}#records{max-height:53vh;overflow:auto}#records span{display:block;font-weight:400;font-size:12px}#clock{font-variant-numeric:tabular-nums;font-size:13px}#info{margin-right:auto;font-size:13px;white-space:nowrap}#top{display:flex;align-items:center;gap:6px}#seekbar{gap:8px}#mode{font-size:15px}#tools button{padding:9px 10px}#back{font-size:18px}.file{position:relative;overflow:hidden;white-space:nowrap;flex-shrink:0}.file:focus-within{outline:3px solid #e0ae41}#file{display:block;position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;cursor:pointer;z-index:1;font-size:16px}[hidden]{display:none!important}#gps{font-size:12px;color:#466359}#videoBox{text-align:center;background:#102721;line-height:0}@media(max-width:440px){header,footer{padding:8px 9px}header a{font-size:12px}header{gap:3px}button,.file,input{font-size:13px;padding:10px 9px}strong{font-size:16px}#tools{gap:0}#tools button{padding:10px 8px}#hint{min-height:35px}#info{font-size:12px}}@media(max-height:530px) and (orientation:landscape){#videoBox:not([hidden]){position:absolute;right:0;top:0;z-index:5;width:32%}video{height:34vh}#mode{right:33%}header{padding-right:34%}#hint{min-height:0}}
+
+#rideTabs,#syncBar,#camBar{display:flex;gap:5px;padding:5px;align-items:center;background:white}
+#rideTabs button{flex:1;padding:9px 4px}#syncBar,#camBar{padding:0 0 6px;overflow:auto;white-space:nowrap}
+#syncBar button,#camBar button{flex:1;padding:10px 7px}
+#rec.live{background:#ae302d;color:white}#cab{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#dash{position:absolute;bottom:0;width:100%;height:100%;transform-origin:center bottom}
+#speed{position:absolute;left:9px;top:9px;color:white;background:#132d2bda;border-radius:18px;padding:6px 11px;font-size:13px}
+#rideTabs{justify-content:center}#rideTabs button{max-width:300px}#pinTime{background:#126453;color:white}#anchors{max-width:100px;padding:9px 4px}
+body.riding #videoBox{position:static;width:100%}body.riding video{height:min(29dvh,320px)}
+body.riding header{display:none}body.riding #title,body.riding .file,body.riding .strip{display:none}
+body.riding #save{width:100%}body.riding #hint{min-height:0;font-size:12px}body.riding footer{padding-top:4px}
+@media(max-height:500px){body.riding video{height:23dvh}body.riding #hint{display:none}body.riding footer{padding-bottom:3px}body.riding #save{padding:6px}body.riding #syncBar button,body.riding #camBar button{padding:5px}}
+#city,#world{position:absolute;inset:0;border:0;width:100%;height:100%;touch-action:none}#world{pointer-events:none}
+#worldStatus{position:absolute;top:42%;left:50%;transform:translateX(-50%);z-index:4;max-width:90%;width:max-content}
+#pinTime:disabled{background:#dce7e3;color:#425852;opacity:1}
+#syncBar{flex-wrap:wrap}#syncBar button{flex:auto}
+body.riding #videoBox:not([hidden]){position:static;width:100%}
+#move,#snap{pointer-events:auto;position:absolute;bottom:21px;background:#12362ddd;color:white;touch-action:none}
+#move{width:78px;height:78px;left:12px;border-radius:50%;display:grid;place-items:center;border:1px solid #ffffff80}
+#move i{border-radius:50%;background:#abf2dc;width:32px;height:32px}
+#snap{right:10px}#shots{max-width:105px;padding:8px 3px}
+#simpleTop{display:none}
+.simple #simpleTop{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:white;gap:12px}
+#routeName{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fullEditor{flex:none;background:none;color:#316d60;font-size:13px}
+.simple header,.simple #mode,.simple #tools,.simple #zoom,.simple #seekbar,.simple .strip,.simple #title,.simple #camBar,.simple #speed,.simple #dash,.simple #depart,.simple #anchors,.simple #dropTime,.simple.hasClip .file,.simple:not(.unsaved) #save,.simple:not(.selected) #syncBar{display:none!important}
+.simple #videoBox:not([hidden]){width:100%;position:static}
+.simple video{height:min(33dvh,350px)}
+.simple .file,.simple #save{width:100%;justify-content:center;align-items:center;text-align:center;display:flex;padding:14px;background:#11644f;color:white;font-size:16px}
+.simple #hint{font-size:14px;min-height:0;padding:5px 2px 8px;text-align:center}
+.simple #snap{font-size:15px;background:#11644f;border:1px solid #ffffff92;padding:13px}
+.simple #pinTime{font-size:15px}
+.simple #move,.simple #snap{bottom:28px}
+.simple #rideTabs{padding:6px 9px}
+.simple #rideTabs button{font-size:15px;padding:11px}
+@media(max-height:500px){.simple #simpleTop{display:none}.simple video{height:28dvh}.simple #hint{display:block;font-size:12px;padding:2px}}
+#still{width:100%;height:min(33dvh,350px);object-fit:contain}
+.photo #camBar,.photo #dash,.photo #speed,.photo #syncBar,.photo #mode,.photo #tools,.photo #reverse,.photo #detach,.photo.simple #save{display:none!important}
+.photo.simple.hasClip:not(.unsaved) .file,.photo.simple.hasClip.broken .file{display:flex!important}
+.photo.simple.hasClip:not(.unsaved) footer .file{padding:9px;background:#e6efea;color:#126453}
+@media(max-height:500px){#still{height:27dvh}}
+.simple:not(.hasClip) main,.simple:not(.hasClip) #simpleTop,.simple:not(.hasClip) #rideTabs{display:none!important}
+.simple:not(.hasClip){background:#f2f6f3;overflow:auto}
+.simple:not(.hasClip) footer{width:min(92%,410px);margin:auto;padding:28px 22px 18px;border:1px solid #dce7df;border-radius:22px;box-shadow:0 10px 30px #18372f08}
+#start,#library{display:none}
+.simple:not(.hasClip) #start,.simple:not(.hasClip) #library{display:block}
+#start{font-size:24px;text-align:center;letter-spacing:-.6px;margin:0}
+#start small{display:block;background:none;color:#12705d;font-size:13px;letter-spacing:0;margin-bottom:12px}
+.simple:not(.hasClip) #hint{display:block;color:#4d665f;padding:12px 0 20px;line-height:1.45}
+#library{margin:9px auto 0;color:#126453;background:none;font-size:14px}
+.simple.drawing #tools:not([hidden]){display:flex!important}
+.simple.drawing #count{display:none}
+#tourHome{display:none}
+body.home footer{display:none!important}
+body.home #tourHome{display:block;width:min(100%,660px);margin:0 auto;padding:clamp(26px,7vh,72px) 18px 36px}
+#tourHome h1{font:700 28px/1.2 system-ui;margin:5px 0 0;letter-spacing:-.9px}
+#tourHome .eyebrow{color:#41665d;font-weight:600;font-size:14px}
+#tourHome .row{justify-content:space-between;margin-bottom:24px}
+#newLink{display:grid;place-items:center;flex:none;width:50px;height:50px;border-radius:50%;font:400 32px/1 system-ui;background:#11644f;color:white;text-decoration:none;touch-action:manipulation}
+#newTour{display:none;background:white;border-radius:18px;padding:18px;border:1px solid #dbe6e0;margin-bottom:18px;scroll-margin-top:110px}
+#newTour:target{display:block}
+#newTour h2{margin:0;font-size:19px}
+#newTour .row{margin:0 0 12px}
+#newTour a{color:#126453;font-weight:600;text-decoration:none;padding:8px}
+#newTour.open{display:block}
+#newTour .mediaKinds{display:flex;gap:10px}
+.mediaKinds label{cursor:pointer;flex:1;background:#11644f;color:#fff;font-weight:600;padding:16px;text-align:center;border-radius:14px;position:relative;overflow:hidden}
+.mediaKinds label:focus-within{outline:3px solid #deac44}
+.mediaKinds input{position:absolute;inset:0;opacity:0;width:100%;height:100%;padding:0;margin:0}
+#pickerStatus{color:#48645c;line-height:1.45;font-size:14px;margin:12px 0 0}
+#pickerStatus.bad{color:#9b3318}
+#tourList{display:grid;gap:10px}
+#tourList a{display:flex;align-items:center;text-decoration:none;background:#fff;color:#17392f;border:1px solid #dbe6e0;border-radius:16px;padding:18px 16px;gap:14px}
+#tourList a:hover{border-color:#449486}
+#tourList a:after{content:'›';margin-left:auto;font-size:26px;color:#477565}
+#tourList strong{display:block;overflow-wrap:anywhere}
+#tourList span{display:block;color:#56716a;font-size:13px;margin-top:5px}
+#tourStatus{color:#48645c;line-height:1.5}
+#tourStatus:empty{display:none}
+#tourBack{padding:10px 3px;white-space:nowrap;color:#126453;font-weight:600;text-decoration:none}
+#simpleTop #routeName{margin-right:auto}
+#cabinet{background:transparent;color:#126453;padding:8px 0;margin-bottom:10px}
+#editorDialog{max-height:88dvh;overflow:auto;padding:20px}
+#editorDialog h2{font-size:19px;flex:1}
+#driveStatus{line-height:1.45;overflow-wrap:anywhere}
+#editorDialog input{flex:1;width:100%}
+#houseResults>*{display:block;padding:12px 0;color:#125a4a;overflow-wrap:anywhere}
+#houseResults img{width:100%;display:block;margin-top:8px}
+#editorDialog hr{border:0;border-top:1px solid #deebe6;margin:20px 0}
+#houseNumber{position:absolute;top:10px;right:10px;width:106px;pointer-events:auto;background:#fffffff0;touch-action:auto}
+#editorHelp{margin:4px 0}
+
+#materials{width:min(96vw,540px);max-height:92dvh;padding:12px;overflow:auto;overscroll-behavior:contain;color:#18372f}
+#materials nav{position:sticky;top:-12px;background:white;padding:8px 0;z-index:2;display:flex;gap:4px}
+#materials nav button{flex:1;padding:9px 4px}
+#archiveError{color:#943d22;position:sticky;top:48px;background:white;z-index:1}
+#comparison iframe{width:100%;height:26dvh;border:0;border-radius:8px;display:block}
+#materials video{min-height:110px}
+#materials article{margin:14px 0;padding:12px;background:#f1f6f2;border-radius:14px}
+#materials img,#materials video{width:100%;height:auto;max-height:31dvh;object-fit:contain;display:block;margin:8px 0}
+#materials [hidden]{display:none!important}
+#materials blockquote{margin:8px 0;padding:5px 12px;border-left:3px solid #80ae9d;white-space:pre-wrap}
+#materials textarea{width:100%;min-height:100px;font:16px system-ui;padding:10px}
+#materials button,#materials a,#materials input,#materials select{margin:3px 2px;min-height:42px;overflow-wrap:anywhere}
+#materials a{color:#126453;font-weight:600;padding:6px}
+#materials input{width:38%;font-size:16px}
+#materials h2,#archiveContent{overflow-wrap:anywhere}
+#materials .entry{display:block;width:100%;text-align:left;margin:8px 0;font-size:16px}
+#materials small{display:block;background:none;color:#496058;margin-top:4px;font-size:13px}
+#tourHome .collections{display:flex;gap:6px;margin:0 0 12px}
+.collections>*{flex:1;padding:10px 5px}
+#details,#fullDetails,#fullEditor{font-size:13px;white-space:nowrap;padding:9px 5px}
+#simpleTop{gap:5px!important}
+#routeName{min-width:0}
+#fullDetails{display:none;position:absolute;top:50px;left:8px;z-index:3}
+body:not(.simple).hasClip #fullDetails{display:block}
+#extras{margin:4px 0 16px}#extras summary{padding:6px 0;cursor:pointer}#extras input{margin:6px 0}#extras label{display:block}#worldChoice{width:100%;margin-bottom:10px}
+#housePin{position:absolute;pointer-events:none;border:3px solid white;border-radius:50%;width:19px;height:19px;box-shadow:0 0 0 3px #126453;transform:translate(-50%,-50%)}
+@media(max-height:500px){.simple.hasClip #simpleTop{display:flex;padding:0 8px}}
+#recover{margin:0 0 14px;overflow-wrap:anywhere}#recover summary{padding:8px 0;font-weight:600;cursor:pointer}
+#recover .file,#backupNow{width:100%;padding:11px;text-align:center;margin:4px 0}
+#recoverStatus:empty{display:none}
+body.simple.hasClip.recovery #save{display:none!important}
+body.recovery #hint{display:block!important;overflow-wrap:anywhere}
+#pointActions{position:absolute;bottom:18px;left:8px;z-index:3;display:flex;gap:4px;flex-wrap:wrap;max-width:calc(100% - 70px)}
+#pointActions button,#editSaved{min-height:44px;padding:9px;font-size:14px;box-shadow:0 1px 5px #17392f20}
+#deletePoint,.removeItem{color:#992a21;background:#fff0eb}
+#editSaved{width:100%;margin-top:8px}
+#tourList{grid-template-columns:minmax(0,1fr) auto;gap:8px}
+#tourList a{min-width:0}#tourList a div{min-width:0}
+#tourList .removeItem{align-self:center;min-height:44px;padding:8px;font-size:13px}
+#trashOpen{margin-top:18px}
+#archiveContent .removeItem{font-size:13px}
+#trashList{max-height:75dvh;overflow:auto}
+#trashList article{border-top:1px solid #deebe6;padding:12px 0;overflow-wrap:anywhere}
+#trashList button{display:block;min-height:44px}
+#pointActions{max-width:calc(100% - 16px);bottom:14px;gap:3px}
+#pointActions button{font-size:13px;padding:7px;box-shadow:0 1px 6px #16392933}
+#pointActions button:not(#deletePoint){background:white;color:#126453}
+#pointActions #undoPoint{margin-right:46px}
+#roadNote{font-size:13px;color:#983905;text-align:center}
+#loading{bottom:68px}
+@media(max-width:355px){#pointActions button{padding:5px;font-size:12px}}
+#cloudBar{padding:12px 0 16px;display:grid;gap:8px}#cloudBar nav{display:flex;gap:12px;flex-wrap:wrap}#cloudBar a,#linkDialog a{color:#126453;text-underline-offset:3px}#linkNote{font-size:14px;color:#495e56;margin:0}#linkDialog{max-width:min(92vw,380px);line-height:1.5}#linkDialog button{width:100%;margin:6px 0}#linkDialog a{display:block;text-align:center;padding:8px}body.home #linkDialog[open]{display:block!important}</style>
+<body><script>const query=new URLSearchParams(location.search);if(query.get("editor")!=="full"){document.body.classList.add("simple");if(!query.has("route")&&!query.has("photo"))document.body.classList.add("home")}</script>
+<section id="tourHome"><div class="row"><div><div class="eyebrow">Гранки-Кути · Новий Розділ</div><h1>Збережені тури</h1></div>
+<a id="newLink" href="#newTour" aria-label="Додати новий тур" aria-controls="newTour">＋</a></div>
+<section id="newTour" tabindex="-1" aria-labelledby="newTitle">
+<div class="row"><h2 id="newTitle">Новий тур</h2><a id="cancelTour" href="#tourHome">Скасувати</a></div>
+<input type="file" id="addTour" accept="image/*,video/*" hidden>
+<div class="mediaKinds">
+<label>Фото<input type="file" id="recentPhoto" accept="image/*" aria-label="Вибрати фото"></label>
+<label>Відео<input type="file" id="recentVideo" accept="video/*" aria-label="Вибрати відео"></label>
 </div>
-<div class="section"><div class="switch"><button id="filesTab" aria-pressed="true">Файли</button><button id="housesTab" aria-pressed="false">За хатами</button></div><button id="refresh">Оновити</button></div>
-<section id="files"><div id="items"></div></section>
-<section id="groups" hidden>
-<div id="groupIndex">
-<div class="filters"><input type="search" inputmode="numeric" id="houseSearch" placeholder="№ хати" aria-label="Номер хати"><select id="filterState" aria-label="Статус реставрації"><option value="">Усі статуси</option></select></div>
-<p id="total" role="status"></p><div id="groupList"></div>
-</div>
-<div id="detail" hidden></div>
+<p id="pickerStatus" role="status">Вибери фото або відео з галереї.</p>
 </section>
-</main>
-<main id="editor" hidden>
-<section class="source"><img id="photo" crossorigin="anonymous" hidden alt="Фото для розмітки"><video controls playsinline preload="metadata" id="movie" crossorigin="anonymous" hidden></video><div id="unreadable" hidden>Браузер не відтворює цей формат. Оригінал збережено.</div></section>
-<section class="work">
-<nav><button id="planTab">Карта</button><button id="streetTab">У 3D</button><button id="note">Коментар</button><button id="shotsTab">Архів</button></nav>
-<div id="plan" class="page">
-<div class="surface"><canvas id="map" aria-label="Карта села"></canvas>
-<aside><button id="plus" aria-label="Наблизити">＋</button><button id="minus" aria-label="Віддалити">−</button><button id="fit" aria-label="Весь маршрут">⌖</button></aside></div>
-<div class="tools"><button id="undo">↶ Назад</button><button id="save">Зберегти маршрут</button><button id="enter" class="primary" disabled>У 3D →</button></div>
-</div>
-<div id="street" class="page" hidden>
-<div class="surface"><iframe id="scene" title="3D-вулиця" tabindex="-1"></iframe><div id="glass"><i id="pin" hidden></i></div><div id="pad"><b></b></div></div>
-<div class="tools"><button id="again">До точки</button><button class="primary" id="snap" disabled>📷 Зберегти ракурс</button></div>
-</div>
-<div id="shots" class="page" hidden><h2 id="title"></h2><div class="tools"><a id="original">↓ Оригінал</a><button id="json">↓ Розмітка JSON</button></div><div class="meta"><label for="shotYear">Рік зйомки</label><input id="shotYear" type="text" inputmode="numeric" maxlength="4" placeholder="Невідомий"><button id="saveYear">Зберегти</button></div>
-<div id="pairs"></div></div>
-<div id="hint" role="status"></div>
-</section>
-</main>
-<dialog id="notes" aria-labelledby="noteTitle">
-<h2 id="noteTitle">Коментар</h2>
-<label for="body">Що варто врахувати?</label>
-<textarea id="body" rows="4" maxlength="2000" placeholder="Наприклад, вхід з боку саду"></textarea>
-<p id="noteError" role="status"></p>
-<div class="tools"><button id="cancelNote">Скасувати</button><button class="primary" id="post">Зберегти</button></div>
-</dialog>
-<script src="geo.js"></script>
-<script src="app.js?v=6"></script>
-</body></html>
+<details id="recover"><summary>Відновити з JSON</summary>
+<p>Вибери розмітку, а потім оригінал. Відкриється окрема копія маршруту.</p>
+<label class="file">Вибрати JSON<input hidden id="backupInput" type="file" accept=".json,application/json"></label>
+<p id="recoverStatus" role="status"></p>
+<button hidden id="attachBackup" class="main">Вибрати оригінал</button></details>
+<select id="worldChoice" aria-label="Карта для нового матеріалу"><option value="city">Новий Розділ</option><option value="village">Гранки-Кути</option></select>
+<details id="extras"><summary>Рік зйомки й маршрут</summary>
+<input inputmode="numeric" id="uploadYear" placeholder="Рік зйомки" maxlength="4" aria-label="Рік зйомки">
+<label><input type="checkbox" id="timed"> Точки за часом відео</label></details>
+<section id="cloudBar"><button id="linkTours" class="main">Підключити тури</button><p id="linkNote">Підключись для роботи з архівом. Для нового маршруту натисни «＋».</p><nav><a href="../map/#nr-yard">3D-карта</a><a class="privateLink" id="privateLink" href="https://novyi-rozdil-dev.greatcroissant33.chatgpt.site/" target="_blank" rel="noopener">Приватний анотатор ↗</a><a href="./legacy.html">Попередній архів фото й відео</a></nav></section><div class="collections"><button id="allFiles">Файли</button><button id="byHouse">За хатами</button><button id="cabinet">Кабінет редактора</button></div><p id="tourStatus" role="status">Завантажую тури…</p><button id="retryList" hidden>Повторити</button><div id="tourList"></div><button id="trashOpen">Кошик</button></section><div id="simpleTop"><a id="tourBack" href="./">‹ Тури</a><strong id="routeName">Маршрут</strong><button id="details">Архів</button><button id="fullEditor">Повний ↗</button></div>
+<header><div id="top"><strong id="worldTitle">Новий Розділ</strong></div><a style="color:#126453;font-weight:bold" href="../map/#novyi-rozdil" target="_blank" rel="noopener">3D-місто ↗</a><button id="open">Маршрути</button></header>
+<div id="videoBox" hidden><video id="film" controls playsinline preload="metadata"></video><img hidden id="still" alt="Фото для розмітки"></div>
+<div id="rideTabs" hidden><button id="editTab">Маршрут</button><button id="carTab">З салону</button></div>
+<main><button id="fullDetails">Архів</button><canvas id="map"></canvas><iframe hidden id="world" title="3D-карта" tabindex="-1"></iframe><div hidden id="city"><i hidden id="housePin"></i></div><button hidden id="worldStatus"></button>
+<div id="cab" hidden><svg id="dash" viewBox="0 0 500 260" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="trim" x2="0" y2="1"><stop stop-color="#384449"/><stop offset="1" stop-color="#111b21"/></linearGradient></defs>
+<path fill="#14212a" d="M0 0H14L50 232H32ZM500 0H486L450 232H468Z"/>
+<path fill="url(#trim)" d="M0 229Q245 206 500 229V260H0Z"/>
+<path d="M12 232Q240 215 488 232" fill="none" stroke="#5a6667" stroke-width="2"/>
+<path d="M82 260C85 193 222 193 225 260" fill="#10191e"/>
+<g stroke="#879ca2" fill="#202e36"><circle cx="128" cy="245" r="17"/><circle cx="178" cy="245" r="17"/></g>
+<path d="M128 245l-9 -8M178 245l4 -12" stroke="#f09d6e" stroke-width="2"/>
+<path d="M63 272a91 91 0 0 1 182 0" fill="none" stroke="#182327" stroke-width="17"/>
+<path d="M63 272a91 91 0 0 1 182 0" fill="none" stroke="#526064" stroke-width="2"/>
+</svg><span id="speed"></span><input id="houseNumber" type="text" inputmode="numeric" placeholder="№ хати" maxlength="8" aria-label="Номер хати для ракурсу, необов’язково"><button id="move" aria-label="Рухатися на паузі"><i></i></button><button id="snap">📷 Ракурс</button></div><div class="row" id="tools"><span id="count" style="font-size:13px;font-weight:600;padding:0 7px">Точок · 0</span><button id="back" title="Скасувати дію">↶</button></div>
+<div id="pointActions" hidden><button id="movePoint">Посунути</button><button id="beforePoint">＋ Перед</button><button id="afterPoint">＋ Після</button><button id="deletePoint" hidden>Видалити</button><button hidden id="cancelPoint">Скасувати</button><button id="undoPoint" hidden>↶ Повернути</button></div>
+<button id="mode">У 3D ↗</button>
+<div class="zoom" id="zoom"><button id="plus">+</button><button id="minus">−</button><button id="fit" title="Увесь маршрут">⌖</button></div>
+<span id="loading">Завантажую вулиці…</span><span id="credit">© OpenStreetMap · OpenFreeMap · OpenMapTiles</span></main>
+<footer><h1 id="start"><small>Гранки-Кути · Новий Розділ</small><span id="startTitle">Додай матеріал</span></h1>
+<div class="row" id="seekbar" hidden><span id="clock"></span><input type="range" id="seek" min="0" max="1000" step="any" value="0"><button id="play">▶</button></div>
+<div id="syncBar" hidden><button id="pinTime">Прив’язати</button><button id="depart">Від’їзд</button><select id="anchors" aria-label="Мітки часу"></select><button id="dropTime" aria-label="Прибрати вибрану мітку">−</button></div>
+<div id="camBar" hidden><button id="rec" class="main">● Запис</button><select id="shots" aria-label="Збережені ракурси"></select><button id="forward">Прямо</button><button id="review">↺ Перегляд</button><button id="rate">1×</button></div>
+<input type="file" hidden id="reselect" accept="video/*,image/*">
+<button hidden id="resumeFilm" style="width:100%;padding:11px">▶ Відновити відео</button><div id="roadNote" hidden></div><div id="uploadStatus" hidden role="status" style="text-align:center;font-size:13px"></div><button hidden id="backupNow">Зберегти розмітку JSON ↓</button><button hidden id="editorHelp">Підключити Google Диск</button><button class="main" id="resumeUpload" hidden style="width:100%">Продовжити</button><div id="hint" role="status">Вибери фото або відео, щоб позначити місце зйомки.</div>
+<div class="row"><input id="title" placeholder="Назва поїздки" maxlength="150"><div class="file"><span id="pick">＋ Фото або відео</span><input id="file" type="file" aria-label="Вибрати фото або відео" accept="image/jpeg,image/png,image/webp,image/avif,image/gif,.jpg,.jpeg,.png,.webp,.avif,video/*,.mp4,.mov,.m4v,.webm,.3gp"></div><button id="save" class="main">Зберегти</button></div>
+<div class="row strip"><span id="info">0 м</span><button id="reverse">Розвернути</button><button id="export">JSON ↓</button><button id="detach" hidden>Від’єднати відео</button><button id="new">Новий</button></div>
+<button hidden id="editSaved">Редагувати точки маршруту</button><button id="library">‹ До турів</button></footer>
+<dialog id="trashDialog" aria-label="Кошик"><div class="row"><strong style="flex:1">Кошик</strong><button id="closeTrash">Закрити</button></div><p id="trashStatus" role="status"></p><div id="trashList"></div></dialog>
+<dialog id="materials" aria-label="Архів матеріалів">
+<nav><button id="showFiles">Файли</button><button id="showGroups">За хатами</button><button id="refreshFiles" aria-label="Оновити">↻</button><button id="closeMaterials">Закрити</button></nav>
+<div id="archiveError" role="status"></div><div id="archiveContent"></div><button id="archiveLogin">Кабінет редактора</button></dialog>
+<dialog id="editorDialog">
+<div class="row"><h2>Кабінет редактора</h2><button id="closeEditor">Закрити</button></div>
+<p id="driveStatus" role="status"></p>
+<button class="main" id="connectDrive">Підключити Google Диск</button>
+<button hidden id="disconnectDrive">Вийти</button>
+<hr><button id="syncPublished" hidden>Скопіювати схвалені фото на Диск</button>
+<p id="syncNote" hidden>Копіюються лише опубліковані знімки. Родинні альбоми залишаються без змін.</p>
+<div class="row"><input type="text" id="houseSearch" inputmode="numeric" placeholder="№ хати" aria-label="Номер хати"><button id="findHouse">Знайти матеріали</button></div>
+<div id="houseResults"></div></dialog>
+<dialog id="archive"><div class="row"><strong style="flex:1">Фото й маршрути</strong><button onclick="this.closest('dialog').close()">Закрити</button></div><p id="gps">Матеріали зберігаються окремо від основного сайту.</p><div id="records"></div></dialog>
+<dialog id="linkDialog"><h2>Приватні тури</h2><p>Підключись у новій вкладці й повернись сюди. Якщо браузер розділяє вкладки, відкрий приватний анотатор.</p><button class="main" id="linkAgain">Підключити тури</button><a class="privateLink" href="https://novyi-rozdil-dev.greatcroissant33.chatgpt.site/" target="_blank" rel="noopener">Приватний анотатор ↗</a><form method="dialog"><button>Закрити</button></form></dialog><script type="module" src="tours.js?v=main1"></script></html>
