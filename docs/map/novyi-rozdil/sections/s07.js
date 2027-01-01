@@ -4,7 +4,7 @@
 // tower was triangulated from four frames (582, 594, 598, 602): about 7.4 m across
 // and 20 m high. Eave heights, roof pitches, yard depths and every elevation that
 // faces away from the street are estimates.
-import * as P0 from '../props.js?v=sv16'
+import * as P0 from '../props.js?v=sv17'
 const {box,tube,pole,wires,fence,spruce,thuja,hedge,sign,shade}=P0
 const {hypot,min,max,cos,sin,PI,ceil,round}=Math
 // Ground helpers shared with s08. Surface tags of the map shader: 2.25 grainy soil

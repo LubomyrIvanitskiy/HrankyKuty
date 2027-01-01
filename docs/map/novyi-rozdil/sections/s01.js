@@ -6,7 +6,7 @@
 // kiosks. The long wall: bay positions measured from the frame at 50 s, good to
 // about 3 m; roof level from 50 and 62 s. Never seen and continued plainly: courtyard sides of the blocks, rear
 // sides of ATB, the market buildings and the long wall.
-import {spruce,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv16'
+import {spruce,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv17'
 const {hypot,min,max,sin,cos,PI,round,abs,ceil}=Math
 const GLASS=[0x4a5860,0x5b6a72,0x3e4a52,0x69706f]
 const PANEL=0xa5a5a1,FRIEZE=0x96938b,BRICK=0x745245,OCHRE=0x685c4c,OLIVE=0x6c6b4b

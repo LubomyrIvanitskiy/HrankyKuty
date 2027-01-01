@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {waysIndex,strokes,middle} from '../../docs/map/novyi-rozdil/ways.js'
-import {walking} from '../../docs/map/novyi-rozdil/promenade.js?v=sv16'
+import {walking} from '../../docs/map/novyi-rozdil/promenade.js?v=sv17'
 import '../../docs/map/world.js'
 // A street runs straight through a crossing, a side street and a path are their own.
 const made=strokes([['minor',[[0,0],[10,0]]],['minor',[[10,.3],[20,0]]],['minor',[[10,0],[10,9]]],['path',[[20,0],[30,0]]],['minor',[[0,0],[10,0]]]])

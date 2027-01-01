@@ -5,10 +5,10 @@
 // yellow corner house 69-76, kiosk and railings 69-73.
 // Estimated: storey heights, places of trees and posts (about 3 m), heights of the palace
 // front, kiosk size, depth of beds. Courtyard sides were not seen and repeat plain windows.
-import {own} from '../props.js?v=sv16'
-import * as P from '../props.js?v=sv16'
-import {block} from '../block.js?v=sv16'
-import {level,blot,puddle,LAWN} from './s05.js?v=sv16'
+import {own} from '../props.js?v=sv17'
+import * as P from '../props.js?v=sv17'
+import {block} from '../block.js?v=sv17'
+import {level,blot,puddle,LAWN} from './s05.js?v=sv17'
 const {box,tube,pole,wires,fence,sign,shade,spruce,shrub,tree}=P
 const {hypot,sin,cos,max,min,PI,abs,ceil,round,floor,sqrt}=Math
 // Square frame shared with the palace model: u to the right along the avenue (south-east),
