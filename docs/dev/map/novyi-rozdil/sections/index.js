@@ -1,17 +1,20 @@
-import s01 from './s01.js?v=sv2'
-import s02 from './s02.js?v=sv2'
-import s03 from './s03.js?v=sv2'
-import s04 from './s04.js?v=sv2'
-import s05 from './s05.js?v=sv2'
-import s06 from './s06.js?v=sv2'
-import s07 from './s07.js?v=sv2'
-import s08 from './s08.js?v=sv2'
-import s09 from './s09.js?v=sv2'
-import s10 from './s10.js?v=sv2'
-import s11 from './s11.js?v=sv2'
-import s12 from './s12.js?v=sv2'
-import s13 from './s13.js?v=sv2'
-import s14 from './s14.js?v=sv2'
+import s01 from './s01.js?v=sv3'
+import s02 from './s02.js?v=sv3'
+import s03 from './s03.js?v=sv3'
+import s04 from './s04.js?v=sv3'
+import s05 from './s05.js?v=sv3'
+import s06 from './s06.js?v=sv3'
+import s07 from './s07.js?v=sv3'
+import s08 from './s08.js?v=sv3'
+import s09 from './s09.js?v=sv3'
+import s10 from './s10.js?v=sv3'
+import s11 from './s11.js?v=sv3'
+import s12 from './s12.js?v=sv3'
+import s13 from './s13.js?v=sv3'
+import s14 from './s14.js?v=sv3'
+import s15 from './s15.js?v=sv3'
+import s16 from './s16.js?v=sv3'
+import s17 from './s17.js?v=sv3'
 // Street sections reconstructed from the survey drive, one module per section.
 // Add a module here once it is checked against the footage. Shape of a module:
 //   export default {
@@ -25,4 +28,4 @@ import s14 from './s14.js?v=sv2'
 //     trees:[[x,z,height,radius],...]
 //   }
 // Coordinates are local metres: x=(lon-24.164)*74100, z=(lat-49.472)*111180.
-export default [s01,s02,s03,s04,s05,s06,s07,s08,s09,s10,s11,s12,s13,s14]
+export default [s01,s02,s03,s04,s05,s06,s07,s08,s09,s10,s11,s12,s13,s14,s15,s16,s17]

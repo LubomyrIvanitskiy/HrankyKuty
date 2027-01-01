@@ -1,6 +1,6 @@
 // Connects the street sections to the streamed city. Sections never edit shared files.
-import sections from './sections/index.js?v=sv2'
-import {block} from './block.js?v=sv2'
+import sections from './sections/index.js?v=sv3'
+import {block} from './block.js?v=sv3'
 const {hypot,max,min}=Math
 const byId=new Map(sections.map(s=>[s.id,s]))
 export const routes=sections.flatMap(s=>s.route?.length>1?[s.route]:[])
