@@ -1,0 +1,107 @@
+name: Android Camera APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'projects/android-camera/**'
+      - '.github/workflows/android-camera.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-camera-release
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: projects/android-camera/app
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Android SDK 35 and Java 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+      - name: Test tour export against the annotator
+        run: |
+          jar="$RUNNER_TEMP/json.jar"
+          curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$jar"
+          echo "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  $jar" | sha256sum -c -
+          mkdir -p build/tests
+          java -m jdk.compiler/com.sun.tools.javac.Main -cp "$jar" -d build/tests Tour.java Test.java
+          java -cp "build/tests:$jar" ua.hranky.tourcam.Test > test.jsonl
+          node check.mjs
+      - name: Build and verify APK
+        env:
+          KEY_B64: ${{ secrets.CAMERA_KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.CAMERA_KEYSTORE_PASSWORD }}
+        run: |
+          set -eu
+          umask 077
+          export A="$ANDROID_HOME/platforms/android-35/android.jar"
+          export B="$ANDROID_HOME/build-tools/35.0.0"
+          trap 'rm -f ../local.p12' EXIT
+          if [[ -n "$KEY_B64" && -n "$PASS" ]]; then
+            printf '%s' "$KEY_B64" | base64 --decode > ../local.p12
+            label=HrankyCamera
+          elif [[ -z "$KEY_B64" && -z "$PASS" ]]; then
+            sed -i 's/package="ua.hranky.tourcam"/package="ua.hranky.tourcam.preview"/;s/android:name=".Main"/android:name="ua.hranky.tourcam.Main"/;s/Гранки · Камера/Гранки · Тест/' AndroidManifest.xml
+            grep -q 'package="ua.hranky.tourcam.preview"' AndroidManifest.xml
+            PASS=$(openssl rand -hex 24)
+            export PASS
+            label=HrankyCamera-test
+          else
+            echo "::error::Configure both camera signing secrets or remove both."
+            exit 1
+          fi
+          unset KEY_B64
+          bash build.sh
+          mkdir -p ../dist
+          cp ../HrankyCamera-*.apk "../dist/$label.apk"
+      - name: Download APK
+        id: apk
+        uses: actions/upload-artifact@v7
+        with:
+          path: projects/android-camera/dist/*.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish verified APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_SHA...$head" --jq '.files[].filename' > "$RUNNER_TEMP/changes"
+            if grep -Eq '^(projects/android-camera/|\.github/workflows/android-camera\.yml$)' "$RUNNER_TEMP/changes"; then
+              echo "Newer camera changes on main. Skipping stale release."
+              exit 0
+            fi
+          fi
+          apk="$RUNNER_TEMP/HrankyCamera.apk"
+          cp ../dist/*.apk "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+          tag="android-camera-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          notes="$RUNNER_TEMP/camera-notes.md"
+          if [[ -f ../dist/HrankyCamera-test.apk ]]; then
+            echo 'Тестова збірка «Гранки · Тест» для Android 10+. Збережіть записи та видаліть попередню тестову версію перед встановленням. Основну камеру залиште.' > "$notes"
+          else
+            echo 'Гранки · Камера для Android 10+.' > "$notes"
+          fi
+          echo >> "$notes"
+          echo "SHA-256  $(sha256sum "$apk" | cut -d' ' -f1)" >> "$notes"
+          gh release create "$tag" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --latest --title "Гранки · Камера Android #$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" --notes-file "$notes"
+          echo "[Завантажити APK без входу в GitHub]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest/download/HrankyCamera.apk)" >> "$GITHUB_STEP_SUMMARY"

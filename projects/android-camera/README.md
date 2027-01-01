@@ -30,3 +30,15 @@ Linux, OpenJDK 21, Android SDK Platform 35, Build Tools 35.0.0, zip. З ката
     java -m jdk.compiler/com.sun.tools.javac.Main -cp "$JSON_JAR" -d build/tests Tour.java Test.java
     java -cp "build/tests:$JSON_JAR" ua.hranky.tourcam.Test > test.jsonl
     node check.mjs
+
+## GitHub Actions
+
+[Завантажити останній APK без авторизації](https://github.com/LubomyrIvanitskiy/HrankyKuty/releases/latest/download/HrankyCamera.apk)
+
+Щоб це посилання працювало, під час публікації інших проєктів репозиторію залишайте позначку Latest за релізом камери.
+
+[Android Camera APK](https://github.com/LubomyrIvanitskiy/HrankyKuty/actions/workflows/android-camera.yml) запускається після змін камери або файлу процесу в main. Для ручної збірки виберіть Run workflow на main. Відкрийте успішний запуск і натисніть «Завантажити APK». Кожна актуальна збірка після перевірки публікується в GitHub Releases як HrankyCamera.apk. Додаткова копія в Actions зберігається 14 днів.
+
+Без секретів створюється HrankyCamera-test.apk з назвою «Гранки · Тест» та окремим пакетом ua.hranky.tourcam.preview. Кожен запуск генерує тимчасовий ключ. Перед встановленням наступної тестової збірки збережіть записи та видаліть попередню тестову версію. Встановлену основну камеру залиште.
+
+Для оновлень основної камери потрібні два секрети GitHub Actions у Settings → Secrets and variables → Actions. CAMERA_KEYSTORE_BASE64 містить закодований у Base64 файл PKCS12 з єдиним початковим ключем підпису, CAMERA_KEYSTORE_PASSWORD містить пароль сховища і ключа. Тоді результатом буде HrankyCamera.apk. Інший ключ не дозволить оновити вже встановлену версію. Не додавайте ключ або пароль до репозиторію.
