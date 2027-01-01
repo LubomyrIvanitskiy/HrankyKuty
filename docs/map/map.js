@@ -11152,11 +11152,10 @@ function setMode(mode){
  }
  showMode()
 }
-ui('crossesOpen').onclick=()=>{openModes(false);window.VillageCrosses?.open()}
 modeNow.onclick=()=>{if(modeMenu.hidden)boatPlace=findBoatPlace();showMode();if(ui('walkMenu').hidden)openModes(modeMenu.hidden);ui('walkMenu').hidden=true}
 for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
 ui('modeSwitch').onkeydown=e=>{
- const at=[...modeItems,...modeMenu.querySelectorAll('.worldLink'),ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ const at=[...modeItems,ui('walksOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
  if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
  else if(e.key!=='Enter'&&e.key!==' ')return
@@ -15086,12 +15085,14 @@ ui('journeyEnd').onclick=endJourney
 for(const event of ['pointerdown','wheel'])view.addEventListener(event,()=>{if(journey?.on)runJourney(false)},{capture:true,passive:true})
 ui('walksOpen').onclick=()=>{
  openModes(false)
- ui('walkMenu').replaceChildren(...Walks.list(World).map(w=>{
+ const item=(name,go)=>{
   const b=document.createElement('button')
-  b.type='button';b.setAttribute('role','menuitem');b.textContent=w.name
-  b.onclick=()=>{ui('walkMenu').hidden=true;startJourney(w.id)}
+  b.type='button';b.setAttribute('role','menuitem');b.textContent=name
+  b.onclick=()=>{ui('walkMenu').hidden=true;go()}
   return b
- }))
+ }
+ ui('walkMenu').replaceChildren(...Walks.list(World).map(w=>item(w.name,()=>startJourney(w.id))),
+  ...window.VillageCrosses?[item('Хрести й фігури',()=>window.VillageCrosses.open())]:[])
  ui('walkMenu').hidden=false;ui('walkMenu').firstChild?.focus()
 }
 // People who move within a day. They are seen only while the clock runs inside that day.
