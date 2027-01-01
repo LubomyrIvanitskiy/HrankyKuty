@@ -6,6 +6,7 @@ import {roadIndex,widths} from './clearance.js'
 import {hardSteps,wallIn,floorIn} from './hard.js?v=sv5'
 import {placeYard} from './street-detail.js?v=sv5'
 import {archive} from './period.js'
+import {net} from './net.js'
 import {touches,near} from './sections.js?v=sv5'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
@@ -34,6 +35,7 @@ export async function create(api){
   return old.some(q=>overlaps(q.box,box)&&(inside(q.p,x,z)||q.p.some(([a,c])=>inside(p,a,c))||(api.fullCity&&p.some(([a,c])=>inside(q.p,a,c)))))
  }
  const solids=new Map()
+ let netNow=null
  function discard(cell){
   cell.ctrl?.abort();cell.ctrl=null
   for(const g of cell.groups||[])for(const k of ['base','near'])if(g[k]?.b)api.free(g[k].b)
@@ -125,6 +127,12 @@ export async function create(api){
   // Other buildings stand in another year: everything is asked again.
   reset(){for(const c of cells)discard(c)},
   asphalt:(x,z)=>cells.some(c=>c.asphalt&&distance(c.box,x,z)<12&&c.asphalt(x,z,.3)),
+  // All roads that the autopilot can take now. The same answer until another part of the town is loaded.
+  net(roads){
+   const key=cells.filter(c=>c.streets).map(c=>c.key).join()
+   if(netNow?.key!==key)netNow={key,lines:net(roads,cells.flatMap(c=>c.streets||[]))}
+   return netNow.lines
+  },
   // Pieces of the streets around a place, for a car that looks for the road.
   streets:(x,z,r)=>cells.flatMap(c=>c.streets&&distance(c.box,x,z)<r?c.streets.filter(e=>hypot(e.x+e.dx/2-x,e.z+e.dz/2-z)<r+Math.sqrt(e.l2)/2):[]),
   roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),

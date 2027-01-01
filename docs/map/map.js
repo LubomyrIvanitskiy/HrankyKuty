@@ -8703,7 +8703,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv6').then(m=>m.create({
+  import('./novyi-rozdil/scene.js?v=sv7').then(m=>m.create({
    get absent(){return townAbsent},fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -10551,6 +10551,12 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  if(here&&result!=='Готово'){walk.message=result;walk.until=performance.now()+3000}
  browse=true;recovering=false;resetBody(0);release();clearCarInput();cameraUI(walk);navUI();driveStep(0)
 }
+// The village alone, or together with the streets of Novyi Rozdil that are loaded.
+function roadLines(w){
+ if(w.scene)return w.scene.roads
+ const lines=village.roadLines??=village.roads.map(([width,line],i)=>[width,village.driveLines?.[i]||line])
+ return cityActive&&rozdil?rozdil.net(lines):lines
+}
 function takeRoad(w){
  if(w.motor.car.overturned||w.motor.car.airTime>.08)return
  const {x,z,a:heading}=w.motor.car
@@ -10561,10 +10567,9 @@ function takeRoad(w){
   return nodes.get(k)
  }
  let best=Infinity,edge,at,nearest
- const roadNetwork=w.scene?w.scene.roads:village.roads
+ const roadNetwork=roadLines(w)
  roadNetwork.forEach(([width,line],i)=>{
   if(width<2.8)return
-  if(!w.scene)line=village.driveLines?.[i]||line
   for(let j=1;j<line.length;j++){
    const a=node(line[j-1]),b=node(line[j]),dx=b.x-a.x,dz=b.z-a.z,len=hypot(dx,dz)
    if(len<.1||a.out.some(e=>e.b===b))continue
@@ -10581,7 +10586,7 @@ function takeRoad(w){
  if(!edge)return
  if(nearest>12){w.message='Під’їдьте ближче до дороги';w.until=performance.now()+2500;return}
  if(cos(edge.angle-heading)<0){edge=edge.rev;at=edge.len-at}
- Object.assign(w,{edge,at,choice:0,auto:true,speed:max(0,w.motor.car.speed),until:0})
+ Object.assign(w,{edge,at,net:roadNetwork,choice:0,auto:true,speed:max(0,w.motor.car.speed),until:0})
 }
 function angleDiff(t){return Math.atan2(sin(t),cos(t))}
 function turnExit(e,choice){
@@ -10594,19 +10599,31 @@ function turnExit(e,choice){
  }
  return best
 }
+function yardEnd(e){
+ for(let d=0;d<150;d+=e.len){
+  if(e.b.out.length!==2)return e.b.out.length<2
+  const r=e.b.out.find(r=>r!==e.rev);if(!r)return true
+  e=r
+ }
+ return false
+}
 function nextRoad(e,choice){
+ const town=!!walk?.net&&walk.net!==village.roadLines&&!walk.scene
  const selected=turnExit(e,choice)
  if(selected)return selected
  let result,score=Infinity
  for(const r of e.b.out){
   if(r===e.rev)continue
-  const cost=abs(angleDiff(r.angle-e.angle))
+  // In the town half of the turnings are yards. A street that goes on is better.
+  const cost=abs(angleDiff(r.angle-e.angle))+(town&&e.b.out.length>2&&yardEnd(r)?.9:0)
   if(cost<score){score=cost;result=r}
  }
  return result
 }
 // Follow the route with steering and pedal inputs. The motor owns the pose.
 function pilot(w,dt,grip){
+ // More of the town is loaded ahead: the same way goes on in the new net.
+ if(w.net!==roadLines(w)){const {choice,until,message}=w;takeRoad(w);Object.assign(w,{choice,until,message,net:roadLines(w)})}
  let e=w.edge
  const car=w.motor.car
  const along=edge=>(car.x-edge.a.x)*sin(edge.angle)+(car.z-edge.a.z)*cos(edge.angle)
