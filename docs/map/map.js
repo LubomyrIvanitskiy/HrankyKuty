@@ -4428,7 +4428,27 @@ try{
  const raw=localStorage.getItem(/*site*/''+localKey)
  if(raw){const saved=JSON.parse(raw);if(saved.houses&&Array.isArray(saved.items))custom=saved}
 }catch{storageOK=false}
-const versionKey=(id,year)=>'building:'+id+':'+year
+// Changes of houses belong to a world like everything else: see world-houses.js. All of them are kept here,
+// custom, localVersions and actions hold those of the world that is seen.
+const houseShelf=WorldHouses.shelf()
+houseShelf.drafts.set(WorldHouses.MAIN,custom)
+// The worlds are read a little later. Until then the last choice tells whose houses to begin with.
+let houseWorld=WorldHouses.MAIN,housesReady=false,worldsReady=false
+try{const saved=localStorage.getItem(/*site*/''+'hranky.branch');if(worldLink||saved!==null&&!/^m/.test(saved))houseWorld=null}catch{}
+custom=WorldHouses.view(houseShelf,houseWorld).drafts
+function houseOwner(id){
+ if(!branches.length)return WorldHouses.MAIN
+ const b=ownWorld(id)
+ return b?b.main?WorldHouses.MAIN:b.id:id.startsWith('w:')?id:null
+}
+async function keepHouses(next){
+ const world=houseWorld
+ if(world===WorldHouses.MAIN)localStorage.setItem(/*site*/''+localKey,JSON.stringify(next))
+ else await journalOp('readwrite',s=>s.put({key:'houses:'+world,house:'world-houses',branch:world,drafts:next}))
+ houseShelf.drafts.set(world,next)
+ if(world===houseWorld)custom=next
+ touchBranch()
+}
 const reviewedVersions=new Map()
 const previewOldDrafts=new Set()
 let oldDrafts=[]
@@ -4523,24 +4543,62 @@ function rebuildVersionStops(){
 }
 async function loadVersions(){
  try{
-  const records=await journalOp('readonly',s=>s.index('house').getAll('building-versions'))
-  for(const r of records){
-   HouseGeometry.validate(r.plan)
-   HouseTime.read(String(r.id),r.plan)
-  }
-  const log=await journalOp('readonly',s=>s.index('house').getAll('building-actions'))
-  for(const action of log)for(const row of action.rows)HouseGeometry.validate(row.plan)
-  actions=log
-  localVersions=records
-  rebuildVersionStops()
-  if(records.length||BuildingHistory.published.length)choosePeriod(selectedPeriod,true)
+  await housesRead
  }catch{houseTip('Не вдалося прочитати локальні версії будинків.',true)}
+ housesReady=true
+ const seen=WorldHouses.view(houseShelf,houseWorld)
+ actions=seen.actions;localVersions=seen.versions
+ rebuildVersionStops()
+ if(localVersions.length||BuildingHistory.published.length)choosePeriod(selectedPeriod,true)
+ pickHouses()
+}
+async function readHouses(){
+ const all=kind=>journalOp('readonly',s=>s.index('house').getAll(kind))
+ const [records,log,mine,past,drafts]=await Promise.all(['building-versions','building-actions','world-versions','world-actions','world-houses'].map(all))
+ const versions=[...records,...mine],actions=[...log,...past]
+ for(const r of versions){
+  HouseGeometry.validate(r.plan)
+  HouseTime.read(String(r.id),r.plan)
+ }
+ for(const action of actions)for(const row of action.rows)HouseGeometry.validate(row.plan)
+ houseShelf.versions.push(...versions);houseShelf.actions.push(...actions)
+ for(const r of drafts)if(r.drafts?.houses&&Array.isArray(r.drafts.items))houseShelf.drafts.set(r.branch,r.drafts)
+}
+// Another world is seen: its houses take the place of those that were shown. redraw: the same world has new contents.
+function pickHouses(redraw=false){
+ const world=houseOwner(branchNow)
+ if(!housesReady||!worldsReady||world===houseWorld&&!redraw)return
+ const next=WorldHouses.view(houseShelf,world),was=custom,before=todayEdits,past=[localVersions,actions]
+ houseWorld=world;custom=next.drafts;undoState=null
+ const some=(a,b)=>new Set([...Object.keys(a),...Object.keys(b)].filter(k=>a[k]!==b[k]))
+ const changed=some(was.houses,custom.houses),items=was.items.length||custom.items.length
+ mirrorDrafts()
+ if(past.flat().length||next.versions.length||next.actions.length){
+  localVersions=next.versions;actions=next.actions
+  const year=displayYear
+  rebuildVersionStops()
+  for(const k of some(Object.fromEntries(before),Object.fromEntries(todayEdits)))changed.add(k)
+  const i=allSteps.find(j=>(periods[j].year||0)===year&&j===selectedPeriod)??allSteps.find(j=>(periods[j].year||0)===year)
+  choosePeriod(i??major.at(-1),true)
+ }
+ if([...changed].some(k=>k.startsWith('past-')))invalidateHistory()
+ const ids=[...changed].filter(k=>/^\d+$/.test(k)&&village?.houses[k]).map(Number)
+ if(village&&(ids.length||items)){
+  if(meshJob&&!items)for(const i of ids)lateHouses.add(i)
+  else if(meshJob||localMesh&&(items||!swapHouses(ids)))renewMesh()
+  relight()
+ }
+ atlas=null;nextMap=0;prev=''
 }
 async function writeVersion(id,year,source,plan){
- const key=versionKey(id,year)
- const row={key,house:'building-versions',id,year,source,plan}
+ const world=houseWorld,key=WorldHouses.address(world,id,year)
+ const row={key,house:WorldHouses.kind('versions',world),id,year,source,plan,...world!==WorldHouses.MAIN&&{branch:world}}
  if(plan)BuildingHistory.index([row])
  await journalOp('readwrite',s=>plan?s.put(row):s.delete(key))
+ houseShelf.versions=houseShelf.versions.filter(r=>r.key!==key)
+ if(plan)houseShelf.versions.push(row)
+ touchBranch()
+ if(world!==houseWorld)return
  localVersions=localVersions.filter(r=>r.key!==key)
  if(plan){
   localVersions.push(row)
@@ -4568,14 +4626,14 @@ function versionPanel(id,old,h){
  if(ref==null||ref===185)return
  const section=cardNode(root,'details')
  cardNode(section,'summary','Версії 3D-моделі за роками')
- const last=actions.findLast(a=>a.id===ref)
+ const last=!guestHere()&&actions.findLast(a=>a.id===ref)
  if(last){
   cardNode(section,'p','Остання локальна зміна · '+(last.scope==='correct'?'виправлення':'перебудова')+' · '+last.summary)
   cardNode(section,'button','Скасувати останню зміну').onclick=async()=>{
    if(!confirm('Скасувати цю зміну для всіх зазначених зрізів? '+last.summary))return
    try{
     await journalOp('readwrite',s=>s.delete(last.key))
-    actions=actions.filter(a=>a!==last)
+    actions=actions.filter(a=>a!==last);houseShelf.actions=houseShelf.actions.filter(a=>a!==last);touchBranch()
     closeCard()
     refreshRevisions(displayYear)
    }catch{houseTip('Не вдалося скасувати правку.',true)}
@@ -4591,7 +4649,7 @@ function versionPanel(id,old,h){
    periodBox.hidden=false;clockBtn.setAttribute('aria-expanded','true')
   }
   cardNode(line,'span',' '+r.source+(r.key||r.revision?' · локальна':''))
-  if(r.key)cardNode(line,'button','Видалити').onclick=async()=>{
+  if(r.key&&!guestHere())cardNode(line,'button','Видалити').onclick=async()=>{
    if(!confirm('Видалити локальну версію за '+r.year+' рік?'))return
    try{await writeVersion(ref,r.year,'',null);closeCard()}catch{cardStatus('Не вдалося видалити версію.')}
   }
@@ -4615,6 +4673,7 @@ function versionPanel(id,old,h){
   e.preventDefault()
   if(!source.value.trim())return source.focus()
   const y=+year.value
+  toMyWorld()
   if(localVersions.some(r=>r.id===ref&&r.year===y)&&!confirm('Редагувати наявну локальну версію за '+y+' рік?'))return
   closeCard();openEditor(ref,0,{year:y,source:source.value.trim()})
  }
@@ -4623,7 +4682,11 @@ function versionPanel(id,old,h){
 let approvedModels={}
 // A saved copy of the exact submitted plan can mask its public corrections.
 // Compare once on receipt, without changing the local draft or its storage.
-const mirroredDrafts=new Map()
+const mirroredDrafts=new Map(),submitted=new Map()
+function mirrorDrafts(){
+ mirroredDrafts.clear()
+ for(const [id,text] of submitted){const local=custom.houses[id];if(local?.plan&&JSON.stringify(local.plan)===text)mirroredDrafts.set(id,local)}
+}
 const publicId=Number(new URLSearchParams(location.search).get('approved'))-1
 const initialDraft=custom.houses[publicId]
 let preview=null
@@ -4792,6 +4855,8 @@ function journalOp(mode,operation){
   tx.oncomplete=()=>ok(req?.result);tx.onabort=()=>no(tx.error)
  }))
 }
+const housesRead=readHouses()
+housesRead.catch(()=>{})
 function cardNode(root,tag,label){
  const el=document.createElement(tag);if(label!=null)el.textContent=label;root.appendChild(el);return el
 }
@@ -5351,6 +5416,7 @@ function beginEdit(forced){
 
  if(!pick)return
  if(!direct&&spanM>192){zoomMap(96/spanM);ui('editPlace').textContent='Змінити';return}
+ toMyWorld()
  itemIndex=direct?-1:findAdded(pick)
  editIndex=direct?forced:itemIndex<0?selectedRoof(...pick):-1
  const h=editIndex>=0,local=houseEdit(editIndex),o=custom.items[itemIndex]
@@ -5377,10 +5443,12 @@ function beginEdit(forced){
 }
 ui('editPlace').onclick=beginEdit
 let undoHouse=-1
-function applyEdit(next,undo=false){
+async function applyEdit(next,undo=false){
  undoHouse=editIndex;preview=null
- undoState=undo?null:custom;custom=next
- try{localStorage.setItem(/*site*/''+localKey,JSON.stringify(custom));storageOK=true}catch{storageOK=false}
+ const old=custom
+ custom=next
+ try{await keepHouses(next);storageOK=true}catch{storageOK=false}
+ undoState=undo?null:old
  clearMesh();relight();atlas=null;nextMap=0;prev='';finishBuilder();archiveLinks()
  houseTip(!storageOK?'Не вдалося зберегти. Зміни діють до перезавантаження.':undo?'Зміну скасовано.':custom.houses[editIndex]?'Збережено в цьому браузері.':'Початковий вигляд відновлено.')
  ui('editPlace').textContent=storageOK?'Змінити':'На сеанс'
@@ -18549,7 +18617,7 @@ async function bringTrees(){
 }
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
-const worldCloud=()=>import('./worlds.js?v=6')
+const worldCloud=()=>import('./worlds.js?v=7')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
@@ -18560,7 +18628,9 @@ async function keepBranch(b){
  catch{houseTip('Браузер не дав зберегти світ.',true)}
 }
 // The cloud does not have this change yet.
+let houseTurn=0
 function touchBranch(){
+ houseTurn++
  const b=ownWorld(branchNow)
  if(b?.cloud&&!b.cloud.dirty){b.cloud.dirty=true;keepBranch(b)}
 }
@@ -18571,15 +18641,34 @@ function layRecords(id,list){
  for(const o of good)records.set(recordKey(id,o.id),o)
  return good
 }
-async function replaceWorld(b,list){
+async function replaceWorld(b,list,houses){
  const old=worldRecords(b.id),good=layRecords(b.id,list)
+ await replaceHouses(b,houses)
  await journalOp('readwrite',s=>{
   for(const o of old)s.delete('tree:'+recordKey(b.id,o.id))
   for(const o of good)s.put({key:'tree:'+recordKey(b.id,o.id),house:'trees',tree:o})
   return s.put(branchRow(b))
  })
 }
-const filled=b=>!!b.cloud||!b.main||worldRecords(b.id).length>0
+// A world uploaded by an older page says nothing about houses. Then those of this browser stay.
+async function replaceHouses(b,doc){
+ if(!doc)return
+ const world=houseOwner(b.id),old=WorldHouses.view(houseShelf,world)
+ // The browser keeps the new ones first. If it refuses, the old ones are still there.
+ const fresh=WorldHouses.shelf();WorldHouses.lay(fresh,world,WorldHouses.unpack(doc))
+ const drafts=fresh.drafts.get(world)
+ if(world===WorldHouses.MAIN)localStorage.setItem(/*site*/''+localKey,JSON.stringify(drafts))
+ await journalOp('readwrite',s=>{
+  for(const r of [...old.versions,...old.actions])s.delete(r.key)
+  for(const r of fresh.versions)s.put(r)
+  for(const r of fresh.actions)s.add(r).onsuccess=e=>{r.key=e.target.result}
+  return world===WorldHouses.MAIN?undefined:s.put({key:'houses:'+world,house:'world-houses',branch:world,drafts})
+ })
+ WorldHouses.lay(houseShelf,world,null)
+ houseShelf.drafts.set(world,drafts);houseShelf.versions.push(...fresh.versions);houseShelf.actions.push(...fresh.actions)
+}
+const houses=b=>!WorldHouses.empty(WorldHouses.view(houseShelf,houseOwner(b.id)))
+const filled=b=>!!b.cloud||!b.main||worldRecords(b.id).length>0||houses(b)
 function showBranch(){
  const b=ownWorld(branchNow)
  const name=returning?'Відкриваю світ…':b?.name||guests.get(branchNow)?.name||'Гранки-Кути',button=ui('eyesNow')
@@ -18594,7 +18683,7 @@ function setBranch(id,redraw=false,remember=true){
  if(treeMode?.draft)doneTree()
  if(treeMode){treeMode.undos=[];ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
  branchNow=id;if(remember)localStorage.setItem(/*site*/''+'hranky.branch',id)
- showBranch();pickRecords()
+ showBranch();pickRecords();pickHouses(redraw)
 }
 function toMyWorld(){
  returning=''
@@ -18608,6 +18697,7 @@ async function visitWorld(id){
  if(w.closed)return ''
  const key='w:'+id
  guests.set(key,{name:w.name});layRecords(key,w.records)
+ WorldHouses.lay(houseShelf,key,WorldHouses.unpack(w.houses))
  return key
 }
 const worldFault=e=>e?.code==='permission-denied'?'Хмара поки не приймає світи.':e?.code||e instanceof TypeError?'Немає зв’язку з хмарою.':e?.message||'Не вийшло.'
@@ -18692,7 +18782,7 @@ function keySheet(closed){
    if(!b){b={id:'b'+Date.now().toString(36)+branches.length,name:w.name};branches.push(b)}
    else if(b.cloud.dirty)return setBranch(b.id)
    b.cloud={id:w.id,name:w.name,key:k,rev:w.rev,public:w.public}
-   await replaceWorld(b,w.records)
+   await replaceWorld(b,w.records,w.houses)
    if(v.live())setBranch(b.id,true)
   })
  }
@@ -18707,7 +18797,7 @@ function newerSheet(b,w){
   w=w||await (await worldCloud()).open(b.cloud)
   if(!w)throw Error('Цього світу в хмарі вже немає.')
   Object.assign(b.cloud,{rev:w.rev,public:w.public,dirty:false})
-  await replaceWorld(b,w.records);setBranch(b.id,true)
+  await replaceWorld(b,w.records,w.houses);setBranch(b.id,true)
  })
  mine.onclick=()=>v.run(mine,async()=>{
   w=w||await (await worldCloud()).open(b.cloud)
@@ -18717,13 +18807,13 @@ function newerSheet(b,w){
 }
 // true = uploaded. A newer copy in the cloud opens the choice instead.
 async function sendWorld(b,open,name=b.cloud?.name){
- const W=await worldCloud(),key=b.cloud?.key||W.newKey(),sent=worldRecords(b.id)
- const r=await W.save({name,key,rev:b.cloud?.rev||0,records:sent,open})
+ const W=await worldCloud(),key=b.cloud?.key||W.newKey(),sent=worldRecords(b.id),turn=houseTurn
+ const r=await W.save({name,key,rev:b.cloud?.rev||0,records:sent,houses:WorldHouses.pack(houseShelf,houseOwner(b.id)),open})
  if(r.newer){newerSheet(b);return false}
- b.name=W.tidy(name);b.cloud={id:r.id,name:b.name,key,rev:r.rev,public:open,whole:true}
+ b.name=W.tidy(name);b.cloud={id:r.id,name:b.name,key,rev:r.rev,public:open,whole:true,houses:true}
  // Something may have changed while it was on its way.
  const now=worldRecords(b.id)
- if(now.length!==sent.length||now.some((o,i)=>o!==sent[i]))b.cloud.dirty=true
+ if(turn!==houseTurn||now.length!==sent.length||now.some((o,i)=>o!==sent[i]))b.cloud.dirty=true
  await keepBranch(b);if(b.id===branchNow)showBranch();return true
 }
 function worldSheet(b){
@@ -18734,6 +18824,7 @@ function worldSheet(b){
  const pick=[['Лише я, за ключем',false],['Усі',true]].map(([text,open])=>{
   const l=cardNode(who,'label'),r=cardNode(l,'input');r.type='radio';r.name='worldOpen';r.checked=open===!!c?.public;cardNode(l,'span',text);return r
  })
+ if(houses(b))cardNode(form,'p','Разом зі світом вивантажаться і ваші зміни хат.')
  const go=cardNode(form,'button',c?'Оновити в хмарі':'Вивантажити')
  go.className='main'
  const fresh=()=>{go.hidden=!!c&&!c.dirty&&pick[1].checked===c.public}
@@ -18774,6 +18865,9 @@ async function loadTrees(){
   for(const {tree:o} of rows)if(sound(o))records.set(recordKey(o.branch,o.id),o)
   // Worlds uploaded before 2.23.5 lost the outlines of their plots. This browser still has them: offer to upload again.
   for(const b of branches)if(b.cloud&&!b.cloud.whole&&!b.cloud.dirty&&worldRecords(b.id).some(o=>o.outline)){b.cloud.dirty=true;keepBranch(b)}
+  // Houses joined the worlds in 4.14.0. What was uploaded before does not have them: offer to upload again.
+  await housesRead.catch(()=>{})
+  for(const b of branches)if(b.cloud&&!b.cloud.houses&&!b.cloud.dirty&&houses(b)){b.cloud.dirty=true;keepBranch(b)}
   const saved=localStorage.getItem(/*site*/''+'hranky.branch')
   // The link decides first, then the last choice. Somebody's world comes from the cloud a little later,
   // unless something else was chosen meanwhile.
@@ -18785,6 +18879,7 @@ async function loadTrees(){
   if(far)returning=far
   showBranch()
   if(records.size)pickRecords()
+  worldsReady=true;pickHouses()
   if(far)visitWorld(far).then(id=>{
    if(returning!==far)return
    if(id)return setBranch(id,true,!linked)
@@ -18798,7 +18893,7 @@ async function loadTrees(){
    // Without connection the address stays, so that a reload tries again.
    if(linked&&(e?.code||e instanceof TypeError))linkWorld(far)
   })
- }catch{}
+ }catch{worldsReady=true;pickHouses()}
 }
 loadTrees().then(bringSprings)
 
@@ -19572,9 +19667,12 @@ function houseOutline(id){
 function openCottage(id){
  const year=sceneYear(slot()),h=epochs.get(year)?.details[id]
  if(!h)return houseTip('Торкніться ближче до середини даху.',true)
- const {key}=h,original=cottageOriginal(h)
+ const {key}=h,original=cottageOriginal(h),away=!ownWorld(branchNow)
+ toMyWorld()
+ // The plan seen in somebody's world stays there.
+ const plan=away?houseEdit(key)?.plan:h.plan
  clearHouseSelection()
- PlanBridge.show('Хата · '+(year<0?-year+' до н. е.':year),original,h.plan,plan=>{
+ PlanBridge.show('Хата · '+(year<0?-year+' до н. е.':year),original,plan,async plan=>{
   const next={houses:{...custom.houses},items:custom.items}
   if(plan?.timeline?.validFrom!=null){
    const t=plan.timeline,anchor=HouseTime.identity(key).buildingId
@@ -19587,8 +19685,8 @@ function openCottage(id){
   }
   if(plan)next.houses[key]={plan}
   else delete next.houses[key]
-  try{localStorage.setItem(/*site*/''+localKey,JSON.stringify(next))}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
-  custom=next;undoState=null
+  try{await keepHouses(next)}catch{throw Error('Бракує місця. Збережіть хату у файл JSON.')}
+  undoState=null
   invalidateHistory()
   const t=plan?.timeline
   houseTip(!plan?'Локальні зміни прибрано.':t?.validFrom?'Вигляд збережено для '+t.validFrom+'–'+t.validTo+' рр.':'Збережено для '+year+' року в цьому браузері.')
@@ -19630,9 +19728,11 @@ function revisionEditor(id,version){
   async commit(scope){
    const action=pending?.[scope]
    if(!action||preparedIndex!==versions||present()!==initialToday)throw Error('Оновіть перелік зрізів перед збереженням.')
+   const world=houseWorld
+   action.house=WorldHouses.kind('actions',world);if(world!==WorldHouses.MAIN)action.branch=world
    action.key=await journalOp('readwrite',s=>s.add(action))
    pending=null
-   actions.push(action)
+   actions.push(action);houseShelf.actions.push(action);touchBranch()
    refreshRevisions(year)
    houseTip('Збережено в браузері · '+action.summary)
   }
@@ -19645,6 +19745,7 @@ function openEditor(id,year,version=null){
   else if(h?.version)id=h.version.id
   else return openCottage(id)
  }
+ toMyWorld()
  if(!version&&displayYear&&(!sceneYear(slot())||year)){
   const current=datedHouses.get(id)
   version={year:displayYear,source:current?.source||'Локальна реконструкція'}
@@ -19706,7 +19807,7 @@ function openEditor(id,year,version=null){
  const linked=!!version||versions.tracks.has(id)||actions.some(a=>a.id===id)
  if(id===892&&!version&&draft)draft=HouseRevisions.survey(draft)
  const reviewId=version?'past-'+version.year+'-dev'+(id+1):String(id)
- PlanBridge.show('Хата №'+(id+1)+(version?' · '+version.year+' р.':''),baseView,PlanBridge.withRoof(id,draft),plan=>{
+ PlanBridge.show('Хата №'+(id+1)+(version?' · '+version.year+' р.':''),baseView,PlanBridge.withRoof(id,draft),async plan=>{
   if(version){
    if(!plan)throw Error('Видалення версії доступне з картки будинку.')
    const copy=structuredClone(plan)
@@ -19716,8 +19817,8 @@ function openEditor(id,year,version=null){
   const next={houses:{...custom.houses},items:custom.items}
   if(plan)next.houses[id]=PlanBridge.legacy(plan)
   else delete next.houses[id]
-  try{localStorage.setItem(/*site*/''+localKey,JSON.stringify(next))}catch{throw Error('Не вдалося зберегти план у браузері')}
-  custom=next;undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
+  try{await keepHouses(next)}catch{throw Error('Не вдалося зберегти план у браузері')}
+  undoState=null;clearMesh();relight();atlas=null;nextMap=0;prev=''
   houseTip(plan?'План збережено в цьому браузері.':'Локальні зміни прибрано.')
  },reviewId,baseline?[]:details,!!version,linked?revisionEditor(id,version):null)
 }
@@ -19811,9 +19912,9 @@ import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
   choosePeriod(allSteps.includes(next)?next:major.at(-1),true)
   return
  }
- freshModels.add(+id);mirroredDrafts.delete(id)
- const local=custom.houses[id]
- if(original&&local?.plan&&JSON.stringify(local.plan)===JSON.stringify(original))mirroredDrafts.set(id,local)
+ freshModels.add(+id)
+ if(original)submitted.set(id,JSON.stringify(original));else submitted.delete(id)
+ mirrorDrafts()
  if(plan)approvedModels[id]=PlanBridge.legacy(plan)
  else delete approvedModels[id]
  if(String(id)==='892'){
