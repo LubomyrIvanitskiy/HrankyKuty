@@ -172,7 +172,7 @@ function preview(row,key,status,trigger){
 window.FamilyPublication={open,close,offer}
 
 import {reviewModels} from './models.js?v=main1'
-import {PLACE,keepPreview,recordsOf} from './suggestions.js?v=1'
+import {PLACE,keepPreview,recordsOf} from './suggestions.js?v=2'
 async function review(){
  const {inboxId,link,unpack}=await import('../suggest/letter.js')
  const {D,A,db,auth}=await connect(),root=$('requests'),note=$('reviewNote'),login=$('reviewLogin')

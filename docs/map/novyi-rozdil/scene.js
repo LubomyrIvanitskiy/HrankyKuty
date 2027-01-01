@@ -1,16 +1,17 @@
-import {landscape,local,walking} from './promenade.js?v=sv11'
-import {identify} from './landmarks.js?v=sv11'
+import {landscape,local,walking} from './promenade.js?v=sv12'
+import {identify} from './landmarks.js?v=sv12'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv11'
+import {meshSteps,inside} from './mesh.js?v=sv12'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv11'
-import {placeYard} from './street-detail.js?v=sv11'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv12'
+import {placeYard} from './street-detail.js?v=sv12'
 import {archive} from './period.js'
 import {partOf} from './parts.js'
 import {net} from './net.js'
-import {thingKey} from './props.js?v=sv11'
+import {thingKey} from './props.js?v=sv12'
 export {thingKey}
-import {touches,near} from './sections.js?v=sv11'
+export {waysIndex} from './ways.js'
+import {touches,near} from './sections.js?v=sv12'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -42,7 +43,7 @@ function* build(rows,plan,thing,ground,detail,...rest){
  return {a,hard:yield* hardSteps(a,spans,ground)}
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv11',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv12',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
@@ -68,7 +69,7 @@ export async function create(api){
  function discard(cell){
   cell.ctrl?.abort();cell.ctrl=null
   for(const g of cell.groups||[])for(const k of ['base','near'])if(g[k]?.b)api.free(g[k].b)
-  cell.groups=null;cell.road=null;cell.walk=null;cell.asphalt=null;cell.streets=null
+  cell.groups=null;cell.road=null;cell.walk=null;cell.asphalt=null;cell.streets=null;cell.stale=false
   if(job?.c===cell)job=null
   solids.clear()
  }
@@ -96,12 +97,14 @@ export async function create(api){
    if(cell.ctrl!==ctrl||ctrl.signal.aborted)return
    const groups=new Map()
    if(cell.only)for(let i=rows.length;i--;)if(rows[i][0]!==cell.only)rows.splice(i,1)
+   // A road that is not there in this year is no road for anybody: not for the eye, the trees, the walls or a driver.
+   if(api.lost)for(let i=rows.length;i--;)if(rows[i][0]==='r'&&api.lost(rows[i][1],rows[i][4]))rows.splice(i,1)
    // Give the picture a turn between the long parts of the work.
    const gone=async()=>{await new Promise(r=>setTimeout(r));return cell.ctrl!==ctrl||ctrl.signal.aborted}
    if(await gone())return
    const features=identify(rows,cell)
    if(await gone())return
-   cell.road=roadIndex(rows)
+   cell.road=roadIndex(rows);cell.round=(cell.round||0)+1
    // Streets for a car. Paths and field tracks stay soft ground.
    const streets=rows.filter(r=>r[0]==='r'&&!walking(r[1])&&!['track','rail'].includes(r[1]))
    cell.asphalt=roadIndex(streets)
@@ -138,17 +141,23 @@ export async function create(api){
      if(api.fullCity&&(inside(p,-2123,125)||inside(p,-912,-185)))continue
     }
     const key=Math.floor(x/130)+','+Math.floor(z/130)
-    if(!groups.has(key))groups.set(key,{box:box.slice(),rows:[],walls:[]})
+    if(!groups.has(key))groups.set(key,{key,box:box.slice(),rows:[],walls:[]})
     const g=groups.get(key)
     g.rows.push(row)
     if(row[0]==='b'&&row[3]<1.8)g.walls.push({p,box})
     g.box=g.box.map((v,i)=>i<2?min(v,box[i]):max(v,box[i]))
    }
-   cell.groups=[...groups.values()]
+   // Loaded again: the old picture stays until the new one is drawn.
+   for(const g of cell.groups||[]){
+    const next=groups.get(g.key)
+    if(job?.g===g)job=null
+    for(const k of ['base','near'])if(g[k]){if(next){next[k]=g[k];next[k].old=true}else if(g[k].b)api.free(g[k].b)}
+   }
+   cell.groups=[...groups.values()];solids.clear()
    api.onWallsReady?.(cell.box)
    cell.failed=0
   }catch(e){
-   if(cell.ctrl===ctrl){console.warn('Новий Розділ',cell.key,e);cell.failed=Date.now()+30000}
+   if(cell.ctrl===ctrl){console.warn('Новий Розділ',cell.key,e);cell.failed=Date.now()+30000;cell.stale=!!cell.groups}
   }finally{
    clearTimeout(timeout)
    if(cell.ctrl===ctrl){cell.ctrl=null;api.refresh()}
@@ -160,7 +169,7 @@ export async function create(api){
   asphalt:(x,z)=>cells.some(c=>c.asphalt&&distance(c.box,x,z)<12&&c.asphalt(x,z,.3)),
   // All roads that the autopilot can take now. The same answer until another part of the town is loaded.
   net(roads){
-   const key=cells.filter(c=>c.streets).map(c=>c.key).join()
+   const key=cells.filter(c=>c.streets).map(c=>c.key+':'+c.round).join()
    if(netNow?.key!==key)netNow={key,lines:net(roads,cells.flatMap(c=>c.streets||[]))}
    return netNow.lines
   },
@@ -199,6 +208,11 @@ export async function create(api){
    const run=detail=>{const s=meshSteps([row],api.ground,detail,roadAt);let r;while(!(r=s.next()).done);return r.value}
    return [run(false),run(true)]
   },
+  // Roads inside these boxes came or went: their squares are read again.
+  repave(boxes){
+   for(const c of cells)if(boxes.some(b=>overlaps(b,c.box))){if(c.ctrl)discard(c);else c.stale=!!c.groups}
+   api.refresh()
+  },
   // Somebody changed a house or a thing: its block is drawn again. at: the place of a tree that has no part.
   redraw(part,at){
    const of=r=>r[0]==='b'?partOf(r)[0]===part:r[5]===part||!!at&&r[0]==='avenue'&&hypot(r[4][0][0]-at[0],r[4][0][1]-at[1])<.2
@@ -232,6 +246,7 @@ export async function create(api){
      if(!c.ctrl&&slots>0){load(c);slots--}
      pending=true;continue
     }
+    if(c.stale&&!c.ctrl&&slots>0&&!(c.failed>Date.now())){c.stale=false;load(c);slots--}
     for(const g of c.groups){
      const d=distance(g.box,x,z)
      for(const k of ['base','near']){

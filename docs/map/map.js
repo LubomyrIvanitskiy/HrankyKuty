@@ -4937,6 +4937,33 @@ for(const [id,name,low,high] of [['bars','Паркан',.4,4],['mesh','Сітк�
  YardForms.kinds[id]={name,group:'street',type:'fence',height:1.6,width:10,sizes:[townSizes.height(low,high),townSizes.width,townSizes.turn]}
 for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5]])
  YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:[townSizes.height(low,high),townSizes.turn]}
+// Roads and paths. The town is made of pieces of the map data, and each piece asks for its road.
+YardForms.kinds.road={name:'Дорога',group:'street',type:'road',height:.2,width:5,sizes:[]}
+YardForms.kinds.trail={name:'Стежка',group:'street',type:'trail',height:.2,width:2,sizes:[]}
+const waySets={road:'roads.rozdil',trail:'paths.rozdil'},isWay=o=>o?.species==='road'||o?.species==='trail'
+let lostWays=new Set()
+function roadLost(index){
+ const find=index(Object.entries(waySets).flatMap(([type,set])=>[...baseWorld.all(type,set)].map(o=>({id:o.id,line:o.line,walk:type==='trail'}))))
+ return (cls,piece)=>lostWays.size>0&&lostWays.has(find(cls,piece))
+}
+function syncTownWays(){
+ const lost=new Set()
+ if(townStands())for(const set of Object.values(waySets)){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))lost.add(key+(i+1))}
+ const changed=[...new Set([...lost,...lostWays])].filter(id=>lost.has(id)!==lostWays.has(id))
+ if(!changed.length)return
+ lostWays=lost
+ rozdil?.repave(changed.map(id=>{const p=baseWorld.get(id).line;return [0,1].map(k=>min(...p.map(q=>q[k]))-6).concat([0,1].map(k=>max(...p.map(q=>q[k]))+6))}))
+}
+// The road under a finger, held where it was touched.
+function wayUnder([x,z]){
+ if(!townStands())return
+ let best=null,near=strolling?.4:max(.4,navRange*.012)
+ for(const [type,set] of Object.entries(waySets))for(const o of World.at(treeYear(),type,set))for(let i=1;i<o.line.length;i++){
+  const [a,b]=o.line[i-1],u=o.line[i][0]-a,v=o.line[i][1]-b,t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1),0,1),d=hypot(x-a-u*t,z-b-v*t)-o.width/2
+  if(d<near){near=d;best={id:o.id,type,species:type,at:[a+u*t,b+v*t].map(n=>Math.round(n*10)/10),height:.2,width:o.width}}
+ }
+ return best
+}
 const isStreet=o=>YardForms.kinds[o.species]?.group==='street'
 // The line of a fence, moved, turned and stretched like its drawing: see moved() in novyi-rozdil/props.js.
 function fenceWay(o){
@@ -4969,6 +4996,7 @@ function townStreet(year){
  return ['fence','thing'].flatMap(type=>World.at(year,type,thingSets[type])).filter(o=>!treeEdits.has(o.id)).map(o=>({id:o.id,type:o.type,species:o.species,at:[o.x,o.z],height:o.height,width:o.width||YardForms.kinds[o.species].width,turn:0}))
 }
 function syncTownThings(){
+ syncTownWays()
  const gone=new Set()
  if(townStands())for(const set of Object.values(thingSets)){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
  const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfo]\d+$/.test(id)).map(id=>[id,id[1]==='t'?'':JSON.stringify(townThing(id))])),changed=new Set()
@@ -8950,7 +8978,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv11').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,
+  import('./novyi-rozdil/scene.js?v=sv12').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -11853,7 +11881,7 @@ function pickTerrain(e,tap){
   pickHouse(e,tap)
   if(selectedSite?.church)clearHouseSelection()
   // The ground itself comes last: whatever stands on it is nearer.
-  if(!selectedSite&&!busy&&!treeMode.tool){const at=groundUnder(tap.x,tap.y),q=at&&plotAt(...at);if(q){plotPoint=-1;treeMode.folded=false;selectTree(q.o);return}}
+  if(!selectedSite&&!busy&&!treeMode.tool){const at=groundUnder(tap.x,tap.y),q=at&&plotAt(...at);if(q){plotPoint=-1;treeMode.folded=false;selectTree(q.o);return}const way=at&&wayUnder(at);if(way){treeMode.folded=false;selectTree(way);return}}
   // A touch beside the finished thing only finishes it. The next one puts another.
   if(!selectedSite&&!busy&&treeMode.tool)putTool(groundUnder(tap.x,tap.y))
   return
@@ -12724,7 +12752,7 @@ function buildPast(period){
  }
  // A road of one map and a pond of another may lie on the same place: the road goes along the shore.
  const flat=waterOf(year),ashore=o=>flat.reduce((o,w)=>{const line=VillageWater.detour(o.line,w.shape);return line===o.line?o:{...o,line}},o)
- const data=new Uint8Array(2048*2048*4),v=[],roads=at('road').filter(o=>o.line).map(ashore),places=at('place'),shown=[]
+ const data=new Uint8Array(2048*2048*4),v=[],roads=at('road').filter(o=>o.line&&o.parent!=='rozdil').map(ashore),places=at('place'),shown=[]
  epoch={year,inherited:0,ambiguous:0,huts:[],blocks:[],entries:[],details:[],dated:0,datedEnd:0,paths:roads.map(o=>o.line)}
  // Share the modern GPU buffers once the present village stands. Dated
  // replacements and houses with their own years are drawn separately.
@@ -12848,7 +12876,7 @@ function buildPast(period){
  at('stream').forEach(o=>o.width&&flow(o.line,o.width))
  for(const {line} of at('dam').map(ashore))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],5,2)
  for(const {line} of roads)for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],3.6,2)
- for(const {line,width} of at('trail').filter(o=>o.line).map(ashore))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],width,2)
+ for(const {line,width} of at('trail').filter(o=>o.line&&o.parent!=='rozdil').map(ashore))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],width,2)
  for(const o of at('dwelling'))dwelling(...o.at,o.angle,o.length,o.depth,o.style)
  for(const o of at('rampart'))rampart(o)
  for(const o of at('house')){
@@ -14361,7 +14389,7 @@ function touchOnFoot(px,py){
  if(o&&o.id===treeMode.draft?.id)return
  if(busy)doneTree()
  if(treeMode.add&&o){if(!busy&&standsAt(o,at)){houseTip(taken);return}o=null}
- if(!o&&!busy&&!treeMode.tool&&!treeMode.add&&!below&&at?.length===2)o=plotAt(...at)?.o
+ if(!o&&!busy&&!treeMode.tool&&!treeMode.add&&!below&&at?.length===2)o=plotAt(...at)?.o||wayUnder(at)
  if(o?.species==='plot'){plotPoint=-1;showWhole(o);return}
  if(o?.species==='tunnel'){showTunnel(o,at?.length>2&&at);return}
  if(o){selectTree(o);showPalette(true);faceDraft();return}
@@ -17701,7 +17729,13 @@ function prepareOwnTrees(){
  const d=!digs()&&!plotting()&&treeMode?.draft?.species!=='tunnel'&&treeMode?.draft
  if(d){
   const r=max(.9,min(isStreet(d)?2.5:1e3,d.width*.53)),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
-  for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
+  // A road shows both its edges, as far as the eye needs them.
+  const way=isWay(d)&&baseWorld.get(d.id)?.line||[]
+  for(let i=1;i<way.length;i++){
+   const [a,b]=way[i-1],l=hypot(way[i][0]-a,way[i][1]-b),u=(way[i][0]-a)/l,q=(way[i][1]-b)/l,at=(t,s)=>{const x=a+u*t-q*s,z=b+q*t+u*s;return [x,surface(hx+x,hz+z)+.24,z,.62,1.15,1,0]}
+   for(let t=0;t<l;t+=3)if(hypot(a+u*t-d.at[0],b+q*t-d.at[1])<400)for(const s of [-d.width/2,d.width/2]){const e=min(l,t+3),A=at(t,s-w),B=at(e,s-w),C=at(e,s+w),D=at(t,s+w);v.push(...A,...B,...C,...A,...C,...D)}
+  }
+  if(!way.length)for(let i=0;i<48;i++){const a=i*Math.PI/24,b=a+Math.PI/24,A=p(a,r-w),B=p(b,r-w),C=p(b,r+w),D=p(a,r+w);v.push(...A,...B,...C,...A,...C,...D)}
  }
  if(v.length/7>end)deep.push([end,v.length/7-end,1])
  ownMesh=v.length?{b:buf(v),n:v.length/7,top:top<0?end:top,deep}:null
@@ -18402,7 +18436,7 @@ function groundUnder(px,py){
 function standingTrees(){
  const year=treeYear(),list=[],cx=(strolling?X:pivotX)-hx,cz=(strolling?Z:pivotZ)-hz,reach=strolling?70:min(420,60+navRange*1.6)
  const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
- for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&o.species!=='soil'&&o.species!=='tunnel'&&o.species!=='plot'&&near(...o.at))list.push(o)}
+ for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&!isWay(o)&&o.species!=='soil'&&o.species!=='tunnel'&&o.species!=='plot'&&near(...o.at))list.push(o)}
  list.push(...freeSprings(year,ownTrees(year)).filter(o=>near(...o.at)))
  if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
@@ -18635,7 +18669,7 @@ function treeFields(){
  ui('brushSharp')?.setAttribute('aria-pressed',String(brushSharp))
  for(const b of ui('snowModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.snow===treeMode.tool))
  for(const b of ui('drillModes')?.children||[])b.setAttribute('aria-checked',String(b.dataset.drill===drill.mode))
- ui('treeSince').textContent=soil?'Є від':d&&(['build','street'].includes(groupOf(d.species)))?'Стоїть від':'Росте від'
+ ui('treeSince').textContent=soil||isWay(d)?'Є від':d&&(['build','street'].includes(groupOf(d.species)))?'Стоїть від':'Росте від'
  ui('treeFrom').value=treeMode.from??'';ui('treeTo').value=treeMode.to??''
 }
 for(const b of ui('treeGroups').children)b.onclick=()=>{
@@ -18691,6 +18725,7 @@ function selectTree(o,fresh=false){
  else{treeMode.borrowed=null;redrawDraft()}
  if(o.species==='tunnel'&&!fresh&&!strolling&&!drilling)lineChoose()
  if(fresh&&groupOf(o.species)!=='land')revealDraft()
+ if(isWay(o))houseTip(baseWorld.get(o.id)?.name||YardForms.kinds[o.species].name)
 }
 // The panel must not cover what is being changed: slide the land under the camera.
 let revealing=0
@@ -18910,7 +18945,7 @@ ui('treesClose').onclick=closeTrees
 let carried=null
 function draftUnder(e){
  const d=treeMode?.draft
- if(!d||digs()||boring()||plotting()||fingers.size||!e.isPrimary)return
+ if(!d||isWay(d)||digs()||boring()||plotting()||fingers.size||!e.isPrimary)return
  if(d.species==='ladder')return onRungs(d,e.clientX,e.clientY)?.d<1.2?onScreen(d.at[0],groundOf(d),d.at[1])||{x:e.clientX,y:e.clientY}:undefined
  const y=groundOf(d),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
  if(!foot||!crown||((e.clientX-crown.x)/max(24,d.width*.55*crown.s))**2+((e.clientY-crown.y)/max(30,d.height*.6*crown.s))**2>1)return
@@ -18961,7 +18996,7 @@ async function bringTrees(){
 // Worlds. Everything changed in this browser belongs to a world of its owner ("branch"), the first one is made by
 // itself. The common village stays as it is. A world goes to the cloud only when its owner uploads it: worlds.js.
 const worldCloud=()=>import('./worlds.js?v=8')
-const suggestions=()=>import('./suggestions.js?v=1')
+const suggestions=()=>import('./suggestions.js?v=2')
 const ownWorld=id=>branches.find(b=>b.id===id)
 const guests=new Map()
 let returning=''
@@ -19138,7 +19173,8 @@ function newWorldSheet(){
 function askChange(o){
  const was=common(o.id)||baseWorld.get(o.id),own=o.id.startsWith('tree.own.')&&!was,now=!!World.now(o.id,0)?.at
  const name=(YardForms.kinds[o.species]||TreeForms.kinds[o.species])?.name||'Дерево'
- return (o.type==='fence'&&isStreet(o)?'Паркан: '+name.toLowerCase():name)+' · '+(own?'додати':now?'змінити':'прибрати')
+ const street=isWay(o)&&baseWorld.get(o.id)?.name
+ return (street?name+': '+street:o.type==='fence'&&isStreet(o)?'Паркан: '+name.toLowerCase():name)+' · '+(own?'додати':now?'змінити':'прибрати')
 }
 async function askSheet(b){
  const v=eyesView('Попросити редактора',()=>openEyes(true)),S=await suggestions().catch(()=>null)
