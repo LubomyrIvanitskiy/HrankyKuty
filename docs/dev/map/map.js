@@ -3828,7 +3828,7 @@ function detailBlock(items,driveIn=false){
   }
   if(item.herb){
    const [x,z,kind]=item.herb,rush=kind===0,shrub=kind===2,q=hash(x,z),n=kind===3?11:shrub?6:rush?7:4
-   if(shrub&&window.KutyHomes?.inDrive?.(x,z)||surveyedCity(x,z))continue
+   if(shrub&&window.KutyHomes?.inDrive?.(x,z)||surveyedCity(x,z)||shrub&&includeRozdil&&x< -900&&z< -560&&z> -800)continue
    const h=level([x,z]),height=kind===3?.24+.51*q:shrub?1.05+1.1*q:rush?.86+.78*q:.38+.58*q
    if(leafless){
     if(shrub)bareTree(v,x,z,h,height,.86,q,true)
@@ -8516,7 +8516,7 @@ if(archiveNR){
  document.body.append(link)
 }
 const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-2100&&z<=2400
-const surveyedCity=(x,z)=>includeRozdil&&x< -1050&&x> -1500&&z> -420&&z<250
+const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(x< -1050&&z> -420&&z<250||z> -1060&&z< -590&&x<(z> -770?-1018:-1030))
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
  const x=X-hx,z=Z-hz
@@ -8525,7 +8525,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv1').then(m=>m.create({
+  import('./novyi-rozdil/scene.js?v=sv2').then(m=>m.create({
    fullCity:cityRide,roads:village.roads,onWallsReady:()=>{checkCitySpawn=true;clearGroves()},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -9086,7 +9086,7 @@ const mapWest=()=>townShown()?-4900:-1536,mapSouth=()=>townShown()?-2100:-1256,m
 function loadTown(){
  if(town||townLoading||Date.now()<townRetry)return
  townLoading=true
- window.fetch('novyi-rozdil/minimap.json?v=mm1').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(o=>{
+ window.fetch('novyi-rozdil/minimap.json?v=mm2').then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).then(o=>{
   const shape=(p,extra={})=>{
    const line=[];let l=1e9,b=1e9,r=-1e9,t=-1e9
    for(let i=0;i<p.length;i+=2){line.push([p[i],p[i+1]]);l=min(l,p[i]);r=max(r,p[i]);b=min(b,p[i+1]);t=max(t,p[i+1])}
