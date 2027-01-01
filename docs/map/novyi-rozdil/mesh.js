@@ -1,6 +1,6 @@
-import {deciduous,walking,local} from './promenade.js?v=sv1'
-import {footpath,along as onStreet} from './street-detail.js?v=sv1'
-import {drawSite} from './landmarks.js?v=sv1'
+import {deciduous,walking,local} from './promenade.js?v=sv2'
+import {footpath,along as onStreet} from './street-detail.js?v=sv2'
+import {drawSite} from './landmarks.js?v=sv2'
 import {area} from './data.js'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -26,10 +26,10 @@ function fill(poly,emit){
  }
 }
 import {widths,roadIndex} from './clearance.js'
-import {between} from './between.js?v=sv1'
-import {street,yard} from './street-detail.js?v=sv1'
+import {between} from './between.js?v=sv2'
+import {street,yard} from './street-detail.js?v=sv2'
 import {archive} from './period.js'
-import {drawSection,near,driven} from './sections.js?v=sv1'
+import {drawSection,near,driven} from './sections.js?v=sv2'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
 export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
@@ -128,10 +128,12 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
     const y=ground(x,z),h=8+2*Math.sin(x)
     // Parks beside the filmed streets are leafless, as in the footage.
     if(!archive&&['park','garden'].includes(kind)&&near(x,z,170)){deciduous([x,z],h+2,2.6,ground,tri,false);continue}
+    // The thuja and spruce belts there are dark and dull in winter.
+    const winter=!archive&&near(x,z,220)
     for(let i=0;i<5;i++){
      const pt=k=>[x+3.5*Math.sin(k*1.257),y+h*.48,z+3.5*Math.cos(k*1.257)]
-     tri(pt(i),pt(i+1),[x,y+h,z],0x486239,1,.8+i*.06)
-     tri(pt(i),pt(i+1),[x,y+1.6,z],0x344932)
+     tri(pt(i),pt(i+1),[x,y+h,z],winter?0x37402c:0x486239,1,.8+i*.06)
+     tri(pt(i),pt(i+1),[x,y+1.6,z],winter?0x272e22:0x344932)
     }
     quad([x-.21,y,z],[x+.21,y,z],[x+.21,y+3,z],[x-.21,y+3,z],0x514431)
    }

@@ -9,7 +9,7 @@ import {editVertex,withoutPoint,shotPose,pathInfo,place,progress,camera,writeKey
 import {dist,timeline,pose} from './route.js'
 import {viewer} from './street.js?v=main2'
 import {decode,grid,download} from '../map/novyi-rozdil/data.js?v=roads1'
-import {identify} from '../map/novyi-rozdil/landmarks.js?v=sv1'
+import {identify} from '../map/novyi-rozdil/landmarks.js?v=sv2'
 import {views} from './places.js?v=sv1'
 const $=id=>document.getElementById(id),map=$('map'),film=$('film'),ctx=map.getContext('2d'),city=$('city')
 const say=(t,bad=false)=>{if(home&&bad){$('pickerStatus').textContent=t;$('pickerStatus').classList.toggle('bad',true)}$('hint').textContent=t;$('hint').classList.toggle('bad',bad)}
