@@ -6,8 +6,8 @@
 // Estimated: storey 3.33 m (from the window rhythm), depth of the south wing 12 m and of the
 // north wing 22 m (apparent size of the windows at 48 s), roof pitch, chimneys behind the
 // ridge, the yard sides of the east and west wings (same bays as outside), rear lawns.
-import {box,tube,tree,birch,shrub,spruce,thuja,hedge,grassTuft} from '../props.js?v=sv5'
-import {rnd} from './s07.js?v=sv5'
+import {box,tube,tree,birch,shrub,spruce,thuja,hedge,grassTuft} from '../props.js?v=sv6'
+import {rnd} from './s07.js?v=sv6'
 const {max,min,hypot,ceil,round,floor,abs,PI,cos,sin}=Math
 // Plan frame: s metres north along the east front from its south corner, w metres west of it.
 const S=[.4207,.9072],W=[-.9072,.4207]

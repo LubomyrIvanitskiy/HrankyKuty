@@ -5,8 +5,8 @@ const {floor,min,max,abs,hypot}=Math,CELL=4,REACH=1
 const firm=row=>['b','prop','site'].includes(row[0])||typeof row[5]==='string'&&row[5]!==''
 // a: seven numbers per point. spans: [first number, end, row]. Yields from time to time.
 export function* hardSteps(a,spans,ground){
- const data=[],grid=new Map()
- const put=(l,b,r,t,n)=>{
+ const data=[],grid=new Map(),tops=[],high=new Map()
+ const put=(l,b,r,t,n,grid)=>{
   for(let i=floor((l-REACH)/CELL);i<=floor((r+REACH)/CELL);i++)for(let j=floor((b-REACH)/CELL);j<=floor((t+REACH)/CELL);j++){
    const k=i*65536+j,list=grid.get(k)
    if(list)list.push(n);else grid.set(k,[n])
@@ -19,14 +19,16 @@ export function* hardSteps(a,spans,ground){
   for(let i=from;i<end;i+=21){
    if(++count%3000===0)yield
    const ay=a[i+1],by=a[i+8],cy=a[i+15],lo=min(ay,by,cy)
-   if(lo>roof)continue
    const ax=a[i],az=a[i+2],bx=a[i+7],bz=a[i+9],cx=a[i+14],cz=a[i+16],hi=max(ay,by,cy)
    const nx=(by-ay)*(cz-az)-(bz-az)*(cy-ay),ny=(bz-az)*(cx-ax)-(bx-ax)*(cz-az),nz=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax),n=hypot(nx,ny,nz)
    if(n<1e-4)continue
+   const flat=()=>[min(ax,bx,cx),min(az,bz,cz),max(ax,bx,cx),max(az,bz,cz)]
+   // Whatever lies open to the sky high over the earth may carry a person: roofs, canopies, the tops of chimneys.
+   if(abs(ny)>.15*n&&n>.3&&hi>roof-4){tops.push([1,ax,ay,az,bx,by,bz,cx,cy,cz]);put(...flat(),tops.length-1,high)}
+   if(lo>roof)continue
    if(abs(ny)>.75*n){
     if(n<.12)continue
-    const l=min(ax,bx,cx),r=max(ax,bx,cx),b=min(az,bz,cz),t=max(az,bz,cz)
-    data.push([1,ax,ay,az,bx,by,bz,cx,cy,cz]);put(l,b,r,t,data.length-1)
+    data.push([1,ax,ay,az,bx,by,bz,cx,cy,cz]);put(...flat(),data.length-1,grid)
     continue
    }
    if(abs(ny)>.06*n||hi-lo<.05)continue
@@ -40,10 +42,10 @@ export function* hardSteps(a,spans,ground){
    if(key===last)continue
    last=key
    // The last number: how high the top is over the ground at its foot. A kerb on a slope stays a kerb.
-   data.push([0,...p,lo,hi,hi-ground((p[0]+p[2])/2,(p[1]+p[3])/2)]);put(min(p[0],p[2]),min(p[1],p[3]),max(p[0],p[2]),max(p[1],p[3]),data.length-1)
+   data.push([0,...p,lo,hi,hi-ground((p[0]+p[2])/2,(p[1]+p[3])/2)]);put(min(p[0],p[2]),min(p[1],p[3]),max(p[0],p[2]),max(p[1],p[3]),data.length-1,grid)
   }
  }
- return grid.size?{data,grid}:null
+ return grid.size||high.size?{data,grid,tops:{data:tops,grid:high}}:null
 }
 // The nearest wall within r that reaches into the heights lo to hi and is taller than tall: [distance, x, z away from it].
 export function wallIn(o,x,z,r,lo,hi,tall=-1e9){

@@ -2239,7 +2239,7 @@ if(snowy)channels.push('snowMap')
 const uniforms=[...snowy?['snowBox','snowBase']:[],'liveBox','iced','iceBox','iceHoles','gale','dryBed','dryBeds','goneOne','goneTwo','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
 const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS\n':'')+(snowy?'#define SNOW\n':''))
 const heightsReady=Promise.all([
- decode('base',600,450),decode('district',401,267),decode('valley',1025,1345)
+ decode('base',600,450),decode('district',401,267),decode('valley',1025,1345),bareRelief()
 ])
 heightsReady.catch(mapFailed)
 if(!fx.isReady())await new Promise((yes,no)=>{
@@ -2260,6 +2260,26 @@ function noise(x,z){let i=floor(x),j=floor(z),u=x-i,v=z-j;u*=u*(3-2*u);v*=v*(3-2
 function smooth(v){v=clamp(v);return v*v*(3-2*v)}
 const grid=new Map(),pending=new Set(),mx=74100,mz=111180
 const site=document.getElementById('site'),alt=document.getElementById('alt'),loading=document.getElementById('loading')
+// Novyi Rozdil without the hills that the satellite takes for ground under its roofs (tools/novyi-rozdil/ground.py):
+// what to add to the relief, in eighths of a metre, every 10 m from x -4920, z -2120. Without it the town only stands on its hills again.
+// Its lakes are water of the years in which the town stands (tools/novyi-rozdil/lakes.py).
+let townLakes=[]
+async function readTownLakes(){
+ try{
+  const res=await window.fetch('novyi-rozdil/lakes.json?v=1')
+  if(!res.ok)throw Error(res.status)
+  townLakes=(await res.json()).map(([shape,idx,level],i)=>({id:'rozdil.lake'+i,type:'water',shape,idx,level,box:VillageSoil.plot.bounds(shape)}))
+ }catch(e){console.warn('Озера Нового Роздолу',e)}
+}
+const townLakeAt=(x,z)=>townLakes.some(({box:b,shape})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&withinRing(shape,x,z))
+async function bareRelief(){
+ try{
+  const res=await window.fetch('novyi-rozdil/ground.bin?v=1')
+  if(!res.ok)throw Error(res.status)
+  const data=new Int8Array(await new Response(res.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
+  return data.length===433*455?data:null
+ }catch(e){console.warn('Рельєф Нового Роздолу',e);return null}
+}
 async function decode(name,w,h){
  const res=await fetch(name+'.bin',name==='valley'?{cache:'no-cache'}:undefined)
  if(!res.ok)throw Error(name)
@@ -2269,7 +2289,7 @@ async function decode(name,w,h){
  for(let i=0;i<n;i++)data[i]=(i%w?data[i-1]:0)+bytes[i]+(bytes[i+n]<<8)
  return data
 }
-const [base,districtHeights,valley]=await heightsReady
+const [base,districtHeights,valley,bareTown]=await heightsReady
 function interp(a,w,i,u,v){return (1-v)*(a[i]*(1-u)+a[i+1]*u)+v*(a[i+w]*(1-u)+a[i+1+w]*u)}
 let drains=sand?new Uint8Array(3072**2):null,ecology=null,riverBed=null,grassBits=null
 const ecologyTexture=g.createTexture()
@@ -2405,6 +2425,16 @@ function schoolGrade(x,z){
  return (lift+shoulder)*smooth((66-abs(side))/49)
 }
 let snow=null
+// The beds that reach into the square of 128 m around a place: this is asked for every point of the land.
+let bedsOf=null
+const bedSquares=new Map()
+function bedsNear(a,b){
+ if(bedsOf!==beds){bedsOf=beds;bedSquares.clear()}
+ const i=floor(a/128),j=floor(b/128),key=i*65536+j
+ let list=bedSquares.get(key)
+ if(!list)bedSquares.set(key,list=beds.filter(({corner:[x,z],size:[w,h]})=>x<=i*128+128&&x+w>=i*128&&z<=j*128+128&&z+h>=j*128))
+ return list
+}
 // The relief with what people dug and heaped in the shown year.
 function height(x,z,uncut=false,bare=false){
  let h=survey(x,z,uncut)
@@ -2417,7 +2447,7 @@ function height(x,z,uncut=false,bare=false){
  }
  if(beds.length){
   const a=x-.164*mx,b=z-.972*mz
-  for(const s of beds)h+=VillageSoil.lift(s,a,b)
+  for(const s of bedsNear(a,b))h+=VillageSoil.lift(s,a,b)
  }
  return h
 }
@@ -2430,6 +2460,12 @@ const bump=(x,z)=>{
 const slope=(x,z)=>{const t=z-hz,a=x-hx+7*bump(t/31,9);return 275-.06*300*Math.tanh(t/300)+.62*bump(a/11,t/47)+.24*bump(a/4.3+40,t/9)+.07*bump(a/1.9,t/2.3+80)}
 function survey(x,z,uncut=false){
  if(sand)return slope(x,z)
+ const u=(x-hx+4920)/10,v=(z-hz+2120)/10
+ if(!bareTown||u<0||v<0||u>=432||v>=454)return measured(x,z,uncut)
+ const i=floor(u),j=floor(v)
+ return measured(x,z,uncut)+interp(bareTown,433,i+j*433,u-i,v-j)/8
+}
+function measured(x,z,uncut){
  const dx=x-.164*mx,dz=z-.972*mz
  if(!valley||abs(dx)>=2048||dz<=-1776||dz>=3600)return regional(x,z)
  const u=(dx+2048)/4,v=(dz+1776)/4,i=floor(u),j=floor(v)
@@ -3793,7 +3829,10 @@ async function loadLand(){
    for(const gate of streets.gates)schedule(...gate[0],{gate})
    for(const pad of streets.aprons)schedule(...pad[0],{pad,kind:3,angle:0,apron:true})
   }
-  countryside=await fetch('cultivation.json').then(r=>r.json()).catch(()=>null)
+  const [fields]=await Promise.all([fetch('cultivation.json').then(r=>r.json()).catch(()=>null),readTownLakes()])
+  // The lakes of the town join those of the village, so all that knows water knows them: swimmers, cars, boats, ice, rods.
+  fields?.[1].push(...townLakes.map(o=>[o.shape,o.idx,o.level,true]))
+  countryside=fields
   if(countryside)for(const [x,z,u,w,t] of countryside[0]){
    const n=Math.ceil(hypot(u-x,w-z)/20)
    for(let j=0;j<n;j++){
@@ -6345,7 +6384,7 @@ function* villageSteps(only=-1,source=false){
    yield
    const lakeStart=v.length
    for(const j of idx)wet(poly[j],h)
-   if(poly.some(([x,z])=>x< -550&&z>1430)){barStart=lakeStart;barEnd=v.length}
+   if(poly.some(([x,z])=>x< -550&&x> -900&&z>1430)){barStart=lakeStart;barEnd=v.length}
    for(let j=0;j<poly.length;j++){
     const a=poly[j],b=poly[(j+1)%poly.length],n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/4)
     for(let k=0;k<n;k++){
@@ -8703,8 +8742,8 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv7').then(m=>m.create({
-   get absent(){return townAbsent},fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=sv8').then(m=>m.create({
+   get absent(){return townAbsent},lake:townLakeAt,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
@@ -9977,7 +10016,7 @@ function satellite(c,cx,cz,span){
  return used?'Esri · 2016–18':paper?'EOX · Sentinel-2':'Завантаження…'
 }
 function blockedSite(x,z){
- return lakeEdge(x,z)<.1||pondAt(x,z)!==null||land?.water?.some(p=>withinRing(p,x,z))
+ return lakeEdge(x,z)<.1||stillOver(x,z)!==null||land?.water?.some(p=>withinRing(p,x,z))
 }
 function relocate(motor,x,z,heading,level){
  if(level!==undefined?!motor.descend(level,x,z,heading,()=>false,1.35):!motor.place(x,z,heading,motor.wet||blockedSite,1.35))return false
@@ -11060,11 +11099,11 @@ function pastHouses(){
  return o
 }
 const within=on=>on?[-1,0,0]:null
-solids.add('house',{wall:(x,z,r)=>modern()?houseOutlines().wall(x,z,r):null})
+solids.add('house',{wall:(x,z,r)=>modern()?houseOutlines().wall(x,z,r):null,roof:houseRoof})
  .add('yard',{wall:(x,z)=>within(modern()&&window.KutyHomes?.blockedYard?.(x,z))})
  .add('fence',{wall:(x,z,r)=>modern()&&land.fences?fenceLines().wall(x,z,r):null})
  // Novyi Rozdil: the drawn walls, fences and steps, and what is inside of its houses.
- .add('town',{wall:(x,z,r,lo,hi,tall)=>cityActive&&rozdil?rozdil.wall(x,z,r,lo,hi,tall):null,floor:(x,z,top)=>cityActive&&rozdil?rozdil.floor(x,z,top):null})
+ .add('town',{wall:(x,z,r,lo,hi,tall)=>cityActive&&rozdil?rozdil.wall(x,z,r,lo,hi,tall):null,floor:(x,z,top)=>cityActive&&rozdil?rozdil.floor(x,z,top):null,roof:(x,z)=>cityActive&&rozdil?rozdil.roof(x,z):null})
  .add('rooms',{wall:(x,z)=>within(cityActive&&rozdil?.blocked(x,z))})
  // Hay, kennels and the heaps of snow pushed aside.
  .add('farm',{wall:(x,z,r,lo)=>within(farmShown()&&(!caves?.field.near(x,z)||lo>actorGround(x,z)-.1)&&farm.solid(x,z))})
@@ -14195,7 +14234,7 @@ function onLadder(up,dt){
  const x=X-hx,z=Z-hz
  if(climb){
   const o=ladders.find(o=>o.id===climb.id),p=o&&rungAt(o,climb.h)
-  if(!o||hypot(p[0]-x,p[2]-z)>2.5)climb=null
+  if(!o||hypot(p[0]-x,p[2]-z)>max(2.5,(o.depth||0)+.7))climb=null
  }
  if(!climb)return false
  const o=ladders.find(o=>o.id===climb.id),d=ladderWay(o),into=abs(up)<.05?0:up,top=ladderTop(o)
@@ -14477,6 +14516,8 @@ ui('ladderPut').onclick=()=>{
  if(guestHere()){records.set(recordKey(branchNow,o.id),{...o,branch:branchNow});pickRecords()}else keepTree(o,null,false)
  // A step back, and the eyes go up along it: is it long enough?
  const d=ladderWay(o)
+ // The foot of a long ladder is a few metres from the wall.
+ if(eave){X=hx+eave.at[0];Z=hz+eave.at[1];feetY=walkSurface(X,Z)}
  for(let i=0;i<14&&hypot(X-hx-o.at[0],Z-hz-o.at[1])<1.3;i++){if(caves&&!eave)stepInside(-d[0]*.1,-d[1]*.1);else{X-=d[0]*.1;Z-=d[1]*.1;feetY=walkSurface(X,Z)}}
  bearing=o.turn*Math.PI/180;tilt=-.5;levelCamera()
  ladderAsk=0;prev=''
@@ -14505,8 +14546,7 @@ function floorAt(x,z,y=feetY){
 // The houses a person may be on: their tops, made when somebody comes near.
 const STEP_UP=.45,roofShapes=new WeakMap()
 let roofNear={x:NaN,z:NaN,time:0,year:-1,list:[]},offRoof=false
-function roofOver(x,z){
- if(snowYard){const h=snowYard.roof(x,z);return h!==null&&h+snow.roof>footAt(x,z)+.6?h+snow.roof*.8:null}
+function houseRoof(x,z){
  const now=performance.now(),year=houseYear()
  if(!(hypot(x-roofNear.x,z-roofNear.z)<5)||year!==roofNear.year||now-roofNear.time>600||now<roofNear.time){
   const list=[]
@@ -14520,16 +14560,24 @@ function roofOver(x,z){
  }
  let best=null
  for(const o of roofNear.list){const h=VillageRoofs.top(o,x,z);if(h!==null&&(best===null||h>best))best=h}
- return best!==null&&best>footAt(x,z)+.6?best:null
+ return best
 }
-const onRoof=()=>feetY>footAt(X-hx,Z-hz)+.6&&abs((roofOver(X-hx,Z-hz)??-99)-feetY)<.3
+// Any roof over a place, of the village or of the town.
+function roofOver(x,z){
+ if(snowYard){const h=snowYard.roof(x,z);return h!==null&&h+snow.roof>footAt(x,z)+.6?h+snow.roof*.8:null}
+ const best=solids.roof(x,z)
+ return best!==null&&best>landAt(x,z)+.6?best:null
+}
+const onRoof=()=>feetY>landAt(X-hx,Z-hz)+.6&&abs((roofOver(X-hx,Z-hz)??-99)-feetY)<.3
 // Up to this slope the feet hold on a roof. A wet one is slippery, snow is worse.
 const roofGrip=()=>climate.weather===4||climate.season===3&&climate.weather!==3?.75:climate.weather===3?.85:1.2
 // One step where there is a house. false = there is nothing special here, an ordinary step.
 function stepOnRoof(a,b){
- const x=X-hx+a,z=Z-hz+b,h=roofOver(x,z),high=feetY>footAt(X-hx,Z-hz)+.6
+ const x=X-hx+a,z=Z-hz+b,h=roofOver(x,z),high=feetY>landAt(X-hx,Z-hz)+.6
  if(h!==null){
   if(h<=feetY+STEP_UP){
+   // A porch of the town is a roof too, and its railing holds.
+   if(solids.blocks(x-a,z-b,x,z,{...onFoot,meets:['town']},feetY))return false
    X+=a;Z+=b;offRoof=true
    if(h>feetY){feetY=h;if(air)air.v=min(0,air.v)}
    return true
@@ -15925,13 +15973,13 @@ const bedsMade=[]
 // The ponds of the old maps have a level and a bed of their own.
 const oldPonds=new Map()
 let pondsThen=[],groundNow=null
-const waterOf=year=>year>=1739&&valley&&drains&&!scan3.enabled?World.at(year,'water').filter(o=>o.shape&&!o.trace):[]
+const waterOf=year=>year>=1739&&valley&&drains&&!scan3.enabled?World.at(year,'water').filter(o=>o.shape&&!o.trace).concat(World.on('rozdil',year)?townLakes:[]):[]
 function oldPond(o,year){
  let p=oldPonds.get(o.id)
  if(!p){
   // From 1989 the lakes of today are drawn as well: the same water, the same level.
   const same=todayStands(year)&&countryside?.[1].find(([ring])=>ring.some(([x,z])=>withinRing(o.shape,x,z)))
-  p={...VillageWater.pond(o.shape,(x,z)=>survey(hx+x,hz+z),{at:same?same[2]:null}),id:o.id,old:true,at:o.shape[0]}
+  p={...VillageWater.pond(o.shape,(x,z)=>survey(hx+x,hz+z),{at:same?same[2]:o.level??null}),id:o.id,old:true,at:o.shape[0]}
   p.box=VillageSoil.box(p.bed)
   oldPonds.set(o.id,p)
  }
@@ -15959,8 +16007,9 @@ function landKeyAt(x,z,size,d){
 function syncBeds(){
  if(!lakeBeds&&countryside&&valley){
   // One lake in a frame.
-  const n=bedsMade.length,ring=countryside[1][n]?.[0]
-  bedsMade.push(ring?VillageWater.bed(ring,.45,2.7):VillageWater.bed(mochylo,3.2,27))
+  // The land of the town was not measured to its shores, so there the banks come to the water too.
+  const n=bedsMade.length,[ring,,level,town]=countryside[1][n]||[]
+  bedsMade.push(town?VillageWater.pond(ring,(x,z)=>survey(hx+x,hz+z),{at:level}).bed:ring?VillageWater.bed(ring,.45,2.7):VillageWater.bed(mochylo,3.2,27))
   if(!ring){lakeBeds=bedsMade;prev=''}
  }
  // The ground that one walks on is that of the shown year, and of today when the old map is faded out completely.

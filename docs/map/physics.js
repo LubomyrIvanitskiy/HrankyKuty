@@ -5,6 +5,7 @@
 // solids.add(name,source), and every body meets it. A source has any of
 //  wall(x,z,r,lo,hi,tall): [distance, x, z away from the wall] or null. Inside of a thing the distance is negative.
 //  floor(x,z,top): the height of a step or a slab under the feet, not above top, or null.
+//  roof(x,z): the highest surface over a place, or null: a ladder leans on its edge and a person walks on it.
 // A body says what stops it in "meets"; how it moves is its own matter.
 globalThis.VillagePhysics=(()=>{
  const {min,max,abs,hypot,sin,cos,PI,ceil,floor:whole,sqrt}=Math
@@ -99,7 +100,15 @@ globalThis.VillagePhysics=(()=>{
    }
    return best
   }
-  return {add(name,source){list.set(name,source);return this},wall,blocks,floor}
+  function roof(x,z){
+   let best=null
+   for(const source of list.values()){
+    const y=source.roof?.(x,z)??null
+    if(y!==null&&(best===null||y>best))best=y
+   }
+   return best
+  }
+  return {add(name,source){list.set(name,source);return this},wall,blocks,floor,roof}
  }
  const profiles={
   dog:{height:.67,radius:.22,step:.32},cow:{height:1.58,radius:.51,step:.38},

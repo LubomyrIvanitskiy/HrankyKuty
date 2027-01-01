@@ -38,4 +38,8 @@ assert(walk({kind:'cow2',herd:{},x:0,z:0},-.2,0).x>-9.5);assert(walk({x:0,z:0},-
  for(let i=0;i<300;i++)w.tick([p],.05,()=>{const d=Math.hypot(12-p.x,-p.z)||1;if(d>.1){p.x+=(12-p.x)/d*.08;p.z+=-p.z/d*.08}})
  assert(p.x>10,'stuck at '+p.x+' '+p.z)
 }
+{ // The highest roof of all sources.
+ const o=P.solids().add('a',{roof:x=>x<5?3:null}).add('b',{roof:x=>x<2?6:null}).add('c',{})
+ assert.deepEqual([o.roof(1,0),o.roof(4,0),o.roof(9,0)],[6,3,null])
+}
 console.log('Physics: one world for people, cattle and cars')
