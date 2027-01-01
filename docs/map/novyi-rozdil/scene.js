@@ -1,11 +1,11 @@
-import {landscape,local} from './promenade.js?v=sv2'
-import {identify} from './landmarks.js?v=sv2'
+import {landscape,local,walking} from './promenade.js?v=sv3'
+import {identify} from './landmarks.js?v=sv3'
 import {grid,download} from './data.js'
-import {mesh,inside} from './mesh.js?v=sv2'
+import {meshSteps,inside} from './mesh.js?v=sv3'
 import {roadIndex} from './clearance.js'
-import {placeYard} from './street-detail.js?v=sv2'
+import {placeYard} from './street-detail.js?v=sv3'
 import {archive} from './period.js'
-import {touches,near} from './sections.js?v=sv2'
+import {touches,near} from './sections.js?v=sv3'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -13,7 +13,7 @@ const bounds=p=>{
  return [min(...xs),min(...zs),max(...xs),max(...zs)]
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv2',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv3',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
@@ -28,8 +28,10 @@ export async function create(api){
  function discard(cell){
   cell.ctrl?.abort();cell.ctrl=null
   for(const g of cell.groups||[])for(const k of ['base','near'])if(g[k]?.b)api.free(g[k].b)
-  cell.groups=null;cell.road=null;cell.walk=null
+  cell.groups=null;cell.road=null;cell.walk=null;cell.asphalt=null
+  if(job?.c===cell)job=null
  }
+ let visible=[],job=null
  async function load(cell){
   const ctrl=cell.ctrl=new AbortController()
   const timeout=setTimeout(()=>ctrl.abort(),18000)
@@ -39,13 +41,22 @@ export async function create(api){
     await download(cell,ctrl.signal)
    if(cell.ctrl!==ctrl||ctrl.signal.aborted)return
    const groups=new Map()
+   // Give the picture a turn between the long parts of the work.
+   const gone=async()=>{await new Promise(r=>setTimeout(r));return cell.ctrl!==ctrl||ctrl.signal.aborted}
+   if(await gone())return
    const features=identify(rows,cell)
+   if(await gone())return
    cell.road=roadIndex(rows)
+   // Streets for a car. Paths and field tracks stay soft ground.
+   cell.asphalt=roadIndex(rows.filter(r=>r[0]==='r'&&!walking(r[1])&&!['track','rail'].includes(r[1])))
    if(!archive&&cell.key==='9290-5593')features.push(placeYard(rows,roadAt,inside))
    if(!archive&&(['9289-5593','9290-5593'].includes(cell.key)||touches(cell.box))){
     cell.walk=landscape(features,inside,roadAt,cell.box)
     features.push(...cell.walk.extra)
    }
+   if(await gone())return
+   // Trees being planted right now do not know the new roads yet.
+   if(job?.k==='base')job=null
    // Rebuild previously rendered vegetation along a newly loaded tile edge.
    for(const c of cells)for(const g of c.groups||[]){
     if(!g.base||!g.rows.some(r=>['forest','wood','park','garden'].includes(r[0])))continue
@@ -75,7 +86,7 @@ export async function create(api){
     g.box=g.box.map((v,i)=>i<2?min(v,box[i]):max(v,box[i]))
    }
    cell.groups=[...groups.values()]
-   api.onWallsReady?.()
+   api.onWallsReady?.(cell.box)
    cell.failed=0
   }catch(e){
    if(cell.ctrl===ctrl){console.warn('Новий Розділ',cell.key,e);cell.failed=Date.now()+30000}
@@ -84,15 +95,16 @@ export async function create(api){
    if(cell.ctrl===ctrl){cell.ctrl=null;api.refresh()}
   }
  }
- let visible=[]
  return {
+  asphalt:(x,z)=>cells.some(c=>c.asphalt&&distance(c.box,x,z)<12&&c.asphalt(x,z,.3)),
   roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),
   // Surveyed stretches list their own trees, so the estimated ones make way.
   planted:(x,z,r=45)=>!archive&&near(x,z,r),
   blocked(x,z){
    return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!distance(w.box,x,z)&&inside(w.p,x,z))))
   },
-  update(x,z,light,active){
+  // smooth: the milliseconds that a moving car can spare in this frame, or 0 to build without waiting.
+  update(x,z,light,active,smooth=0){
    visible=[]
    if(!active){for(const c of cells)discard(c);return ''}
    const far=light?840:1450,near=light?145:240
@@ -122,12 +134,20 @@ export async function create(api){
    if(todo.length){
     todo.sort((a,b)=>a.d-b.d)
     const start=performance.now()
+    // What was begun is finished first, if it is still wanted.
+    if(job&&todo.some(t=>t.g===job.g&&t.k===job.k))todo.unshift(job)
     for(const {g,k,c} of todo){
-     const a=mesh(g.rows,api.ground,k==='near',roadAt,c.walk)
+     if(g[k])continue
+     if(job?.g!==g||job.k!==k)job={g,k,c,steps:meshSteps(g.rows,api.ground,k==='near',roadAt,c.walk)}
+     let r
+     while(!(r=job.steps.next()).done&&!(smooth&&performance.now()-start>smooth));
+     if(!r.done){api.refresh();break}
+     const a=r.value
+     job=null
      g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='school5'),b:a.length?api.buf(a):null,n:a.length/7}
      if(g[k].b)visible.push(g[k])
      api.refresh()
-     if(performance.now()-start>4)break
+     if(performance.now()-start>(smooth||4))break
     }
    }
    return error?'Дані міста завантажено не повністю':pending?'Завантажую Новий Розділ…':''

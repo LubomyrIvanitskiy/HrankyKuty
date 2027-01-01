@@ -2627,9 +2627,10 @@ function rings(X,Z,step,visit){
  }
 }
 let generation=0
+const eyeX=()=>X,eyeZ=()=>Z
 // The net of the ground: metres between its points, the finer the lower the eye.
 let groundNet=0,descending=false,groundIdle=''
-function groundStep(clearance){
+function groundStep(clearance,X=eyeX(),Z=eyeZ()){
  let step=quality<.8&&clearance>60?16:8
  while(step<32&&clearance>step*150)step*=2
  if(quality>=.8&&clearance<115&&abs(X-hx)<1650&&abs(Z-hz-850)<2250)step=4
@@ -2657,6 +2658,27 @@ function groundAhead(ms,inView,now=groundNet){
  if(inView)for(const k of steps)make(k,inView)
  for(const k of steps)make(k,(x,z,size)=>hypot(x+size/2-X,z+size/2-Z)-size*.708<9000)
  return done
+}
+// The ground that the car will need in a second and a half, a few milliseconds in each frame.
+let aheadSeen=''
+function groundForCar(car,clearance){
+ const x=X+1.5*car.vx,z=Z+1.5*car.vz,step=groundStep(clearance,x,z)
+ let now='',then=step===groundNet?'':'x'
+ for(let d=step;d<=512;d*=2){const s=2*N*d;now+=Math.round(X/s)+','+Math.round(Z/s)+' ';then+=Math.round(x/s)+','+Math.round(z/s)+' '}
+ if(then===now)return
+ const start=performance.now(),key=then+tiles.size
+ if(key===aheadSeen){for(const t of tiles.values())if(t.ahead===then)t.used=generation;return}
+ let done=true
+ rings(x,z,step,(a,b,d,size)=>{
+  const k=landKeyAt(a,b,size,d)+d+','+a+','+b
+  let t=tiles.get(k)
+  if(!t){
+   if(performance.now()-start>portion){done=false;return}
+   t=tile(a,b,d);tiles.set(k,t)
+  }
+  t.used=generation;t.ahead=then
+ })
+ if(done)aheadSeen=then+tiles.size
 }
 let X=0,Z=0,Y=2200
 const villageStart=[49.46865,24.1603,.745]
@@ -3003,7 +3025,16 @@ const groundUV=loc('groundUV'),objects=loc('objects')
  }).catch(()=>{})
 }
 const cover=new Map(),groves=new Map()
-function clearGroves(){shadowRevision++;resetGrass();for(const t of groves.values())if(t.b)freeBuffer(t.b);groves.clear()}
+// Behind the wheel new things are made in small portions, a few milliseconds in each frame.
+let riding=false
+const portion=3
+function clearGroves(box){
+ // The trees stay in the picture until each grove is made anew. box: only the groves beside it.
+ if(riding){
+  for(const t of groves.values())if(!box||t.x-hx<box[2]+12&&t.x-hx+96>box[0]-12&&t.z-hz<box[3]+12&&t.z-hz+96>box[1]-12)t.stale=true
+  prev='';return
+ }
+ shadowRevision++;resetGrass();for(const t of groves.values())if(t.b)freeBuffer(t.b);groves.clear()}
 function getCover(x,z){
  const a=4+2*x/mx,b=3-2*z/mz
  for(let i=floor(a-.045);i<=floor(a+.045);i++)for(let j=floor(b-.04);j<=floor(b+.04);j++){
@@ -3282,6 +3313,7 @@ function drawGroves(){
  fx.setFloat(objects,1)
  const reach=drawDistance.value==='long'?900:320,ring=Math.ceil((reach+72)/96)
  fx.setFloat('treeReach',reach)
+ let begun=performance.now(),renewed=false
  for(let i=floor(X/96)-ring;i<=floor(X/96)+ring;i++)for(let j=floor(Z/96)-ring;j<=floor(Z/96)+ring;j++){
   const x=i*96,z=j*96,key=i+','+j,d=hypot(x+48-X,z+48-Z)
   if(d>reach+72)continue
@@ -3290,8 +3322,18 @@ function drawGroves(){
   if(!t){
    const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
    if(far&&!items?.length)continue
+   if(riding&&performance.now()-begun>portion){prev='';continue}
    t=far?distantGrove(x,z,items):grove(x,z);t.x=x;t.z=z;t.far=far;groves.set(k,t)
    if(!far&&t.b)casterAdded(x+48-hx,z+48-hz,48)
+  }
+  if(t.stale&&!renewed&&performance.now()-begun<portion){
+   const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130)))
+   const next=far&&!items?.length?{b:null,n:0}:far?distantGrove(x,z,items):grove(x,z)
+   renewed=true;prev=''
+   if(t.b)freeBuffer(t.b)
+   const changed=next.n!==t.n
+   t=Object.assign(next,{x,z,far});groves.set(k,t)
+   if(changed&&!far)casterAdded(x+48-hx,z+48-hz,48)
   }
   t.used=generation
   if(t.b){bind(t.b);fx.setFloat3(U.offset,x-X,-Y,z-Z);triangles(0,t.n)}
@@ -3668,7 +3710,9 @@ function relight(){
 relight()
 
 const blocks=new Map(),nearbyDetail=new Map()
+let closeJob=null
 function freeClose(){
+ closeJob=null
  for(const t of nearbyDetail.values())freeBuffer(t.b)
  nearbyDetail.clear()
 }
@@ -3799,6 +3843,12 @@ async function loadLand(){
 }
 function shed(p,t){return !t&&hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])*hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])<52}
 function detailBlock(items,driveIn=false){
+ const steps=detailSteps(items,driveIn)
+ let r
+ while(!(r=steps.next()).done);
+ return r.value
+}
+function* detailSteps(items,driveIn=false){
  const v=[]
  const vert=(p,h,c,l)=>v.push(p[0],h,p[1],c[0]*l,c[1]*l,c[2]*l,1)
  const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
@@ -3817,6 +3867,7 @@ function detailBlock(items,driveIn=false){
   for(const t of [a,b,d,b,e,d])vert(t,k,c,1.12)
  }
  for(const item of items){
+  yield
   if(item.pad){
    if(brickView&&item.pad.some(([x,z])=>x> -1013&&x< -1006&&z>694&&z<706))continue
    const [x,z]=item.pad[0],a=cos(item.angle),b=sin(item.angle)
@@ -4294,13 +4345,19 @@ function drawClose(){
  if(!landReady||!ui('fine').checked)return
  const x=X-hx,z=Z-hz,range=shortRange()?165:295
  let builds=0
+ const wanted=[]
  for(let a=floor((x-range)/120);a<=floor((x+range)/120);a++)for(let b=floor((z-range)/120);b<=floor((z+range)/120);b++){
   if(hypot((a+.5)*120-x,(b+.5)*120-z)>range+75)continue
   const id=a+b*100,items=blocks.get(id)
   if(!items)continue
   let t=nearbyDetail.get(id)
   const driveIn=a===3&&b===-2&&!!walk?.car&&!walk.scene
-  if(t&&(t.driveIn!==driveIn||t.cut!==caveCut&&(t.holed||mouthNear(a*120-20,b*120-20,a*120+140,b*120+140)))){freeBuffer(t.b);nearbyDetail.delete(id);t=null}
+  if(t&&(t.driveIn!==driveIn||t.cut!==caveCut&&(t.holed||mouthNear(a*120-20,b*120-20,a*120+140,b*120+140)))){
+   // Behind the wheel the old yards stay until the new ones are ready.
+   if(riding)wanted.push({id,a,b,items,driveIn,d:0})
+   else{freeBuffer(t.b);nearbyDetail.delete(id);t=null}
+  }
+  if(!t&&riding){wanted.push({id,a,b,items,driveIn,d:hypot((a+.5)*120-x,(b+.5)*120-z)});continue}
   if(!t){
    if(builds>=2){prev='';continue}
    t=detailBlock(items,driveIn);t.driveIn=driveIn;t.cut=caveCut;t.holed=mouthNear(a*120-20,b*120-20,a*120+140,b*120+140);t.cx=(a+.5)*120;t.cz=(b+.5)*120
@@ -4310,6 +4367,22 @@ function drawClose(){
   t.used=generation
   if(t.n){bind(t.b);triangles(0,t.n)}
  }
+ if(wanted.length){
+  const start=performance.now(),same=o=>closeJob?.id===o.id&&closeJob.driveIn===o.driveIn&&closeJob.cut===caveCut
+  wanted.sort((p,q)=>same(q)-same(p)||p.d-q.d)
+  const o=wanted[0],{id,a,b}=o
+  if(!same(o))closeJob={id,driveIn:o.driveIn,cut:caveCut,steps:detailSteps(o.items,o.driveIn)}
+  let r
+  while(!(r=closeJob.steps.next()).done&&performance.now()-start<portion);
+  if(r.done){
+   const t=r.value,old=nearbyDetail.get(id)
+   if(old)freeBuffer(old.b)
+   Object.assign(t,{driveIn:o.driveIn,cut:caveCut,holed:mouthNear(a*120-20,b*120-20,a*120+140,b*120+140),cx:(a+.5)*120,cz:(b+.5)*120,used:generation})
+   nearbyDetail.set(id,t);closeJob=null
+   if(t.n)casterAdded(t.cx,t.cz,60)
+  }
+  prev=''
+ }else closeJob=null
  for(const [id,t] of nearbyDetail)if(generation-t.used>15){freeBuffer(t.b);nearbyDetail.delete(id)}
 }
 
@@ -5375,7 +5448,7 @@ function outskirts([x,z]){
  return !!localMesh&&(localMesh.homes.some(out)||localMesh.groups.some(out))
 }
 function freeMesh(){
- shadowRevision++
+ shadowRevision++;closeJob=null
  for(const t of nearbyDetail.values())freeBuffer(t.b)
  nearbyDetail.clear()
  if(localMesh){for(const h of localMesh.homes)if(h.swap)freeBuffer(h.swap.b);freeBuffer(localMesh.b);if(localMesh.patch)freeBuffer(localMesh.patch.b);freeBuffer(localMesh.relief);freeBuffer(localMesh.wires)}
@@ -8525,14 +8598,14 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv2').then(m=>m.create({
-   fullCity:cityRide,roads:village.roads,onWallsReady:()=>{checkCitySpawn=true;clearGroves()},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=sv3').then(m=>m.create({
+   fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
  }
  try{
-  const msg=rozdil?rozdil.update(x,z,shortRange(),active):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
+  const msg=rozdil?rozdil.update(x,z,shortRange(),active,riding?3:0):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
   // A shared foot view may have arrived before its building outlines.
   if(active&&checkCitySpawn&&rozdil&&!rideCamera){
    checkCitySpawn=false
@@ -8603,18 +8676,32 @@ function landSquare(x0,z0,size,dug=true){
  return out
 }
 // The tops of the houses of the shown year in a square, NaN where there is none.
+function roofKnots(h){
+ const mesh=h.mesh??=cottageHitMesh(h)
+ if(!roofShapes.has(mesh))roofShapes.set(mesh,VillageRoofs.build(mesh))
+ // The knots under one roof are always the same: found once.
+ const o=roofShapes.get(mesh)
+ if(!o.knots){
+  o.knots=[]
+  for(let z=Math.ceil(h.cz-h.r-knotZ);z<=h.cz+h.r-knotZ;z++)for(let x=Math.ceil(h.cx-h.r-knotX);x<=h.cx+h.r-knotX;x++){const y=VillageRoofs.top(o,x+knotX,z+knotZ);if(y!==null)o.knots.push(x,z,y)}
+ }
+ return o
+}
+// Live water asks for all roofs around at once when the car comes to it. They are found beforehand, one by one.
+function roofsAhead(){
+ if(houseYear()||!shells?.length)return
+ const start=performance.now(),x=X-hx,z=Z-hz
+ for(const h of shells){
+  if(!h||abs(h.cx-x)>420||abs(h.cz-z)>420||omittedBuildings.has(h.index)||h.mesh&&roofShapes.get(h.mesh)?.knots)continue
+  roofKnots(h)
+  if(performance.now()-start>portion)return
+ }
+}
 function roofSquare(X0,Z0,size){
  const out=new Float32Array(size*size).fill(NaN),year=houseYear()
  for(const h of (year?epochs.get(year)?.details:shells)||[]){
   if(!h||h.cx+h.r<X0||h.cz+h.r<Z0||h.cx-h.r>X0+size||h.cz-h.r>Z0+size||!year&&omittedBuildings.has(h.index))continue
-  const mesh=h.mesh??=cottageHitMesh(h)
-  if(!roofShapes.has(mesh))roofShapes.set(mesh,VillageRoofs.build(mesh))
-  // The knots under one roof are always the same: found once.
-  const o=roofShapes.get(mesh)
-  if(!o.knots){
-   o.knots=[]
-   for(let z=Math.ceil(h.cz-h.r-knotZ);z<=h.cz+h.r-knotZ;z++)for(let x=Math.ceil(h.cx-h.r-knotX);x<=h.cx+h.r-knotX;x++){const y=VillageRoofs.top(o,x+knotX,z+knotZ);if(y!==null)o.knots.push(x,z,y)}
-  }
+  const o=roofKnots(h)
   for(let k=0;k<o.knots.length;k+=3){const i=Math.round(o.knots[k]+knotX-X0),j=Math.round(o.knots[k+1]+knotZ-Z0);if(i>=0&&j>=0&&i<size&&j<size)out[j*size+i]=o.knots[k+2]}
  }
  return out
@@ -9752,7 +9839,20 @@ ui('go').onclick=()=>{
  }
  mapMode(false)
 }
+// The corner map is drawn eleven times a second, and outlined letters are the slowest part of it.
+const barSheets=new Map()
 function scaleBar(c,w,span,compact){
+ if(!compact)return drawScaleBar(c,w,span)
+ const key=w+'/'+span
+ let sheet=barSheets.get(key)
+ if(!sheet){
+  sheet=document.createElement('canvas');sheet.width=w;sheet.height=60
+  const t=sheet.getContext('2d');t.translate(0,60-w);drawScaleBar(t,w,span,true)
+  barSheets.set(key,sheet)
+ }
+ c.drawImage(sheet,0,w-60)
+}
+function drawScaleBar(c,w,span,compact){
  const metres=[1,2,5,10,20,50,100,200,500,1000].filter(n=>n<=span*.26).pop()||1
  const x=compact?12:32,y=w-(compact?12:30),length=metres*w/span
  c.save();c.font='bold '+(compact?25:30)+'px system-ui'
@@ -10209,7 +10309,7 @@ function villageMotor(year){
  footprints.push(grpYard)
  // The car feels the ground laid by hand: asphalt is a road, grass and stones are firmer than a garden.
  const laid=(x,z)=>scene?0:plotAt(x,z)?.skin||soils.reduce((k,o)=>VillageSoil.top(o,x,z)||k,0)
- const motor=VillageMotor.create({paved:(x,z)=>laid(x,z)===6,soil:(x,z)=>{
+ const motor=VillageMotor.create({paved:(x,z)=>laid(x,z)===6||!scene&&cityActive&&!!rozdil?.asphalt(x,z),soil:(x,z)=>{
   const own=laid(x,z)
   if(own)return [0,-.4,.3,.2,.6,-.2,-1][own]
   if(scene&&!todayStands(displayYear))return 0
@@ -10230,7 +10330,7 @@ async function startBike(x,z,heading){
  cabinLoad=true
  try{
   houseTip('Викочуємо ровер…',true)
-  bikeModule??=await import('./bike.js?v=8')
+  bikeModule??=await import('./bike.js?v=9')
   bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
@@ -10333,7 +10433,7 @@ async function startCar(x=X-hx,z=Z-hz,heading=bearing,here=false){
  const result=here&&(below&&strolling&&relocate(motor,x,z,heading,feetY)||relocate(motor,x,z,heading))||motor.spawn(x,z,heading,motor.wet||blockedSite)&&(here?'Тут не стати · авто на дорозі':'Готово')
  if(!result){houseTip('Тут авто не поміститься. Виберіть вільне місце.');return}
  if(strolling)leaveStreet()
- walk={car:true,motor,scene,turn:0,pitch:.135,speed:0,target:30,choice:0,auto:false}
+ walk={car:true,motor,scene,turn:0,pitch:.135,speed:0,target:50,choice:0,auto:false}
  if(here&&result!=='Готово'){walk.message=result;walk.until=performance.now()+3000}
  browse=true;recovering=false;resetBody(0);release();clearCarInput();cameraUI(walk);navUI();driveStep(0)
 }
@@ -10699,7 +10799,7 @@ ui('cruise').onclick=()=>{
  driveStep(0)
 }
 for(const [id,k] of [['slowCar',-1],['fastCar',1]])ui(id).onclick=()=>{
- if(walk?.auto)walk.target=clamp(walk.target+5*k,10,60)
+ if(walk?.auto)walk.target=clamp(walk.target+5*k,10,90)
 }
 
 // Free walking uses the camera's world coordinates, in metres.
@@ -12995,7 +13095,14 @@ function blendPast(w,h,alpha){
 
 let lastCamera='',lastMotion=0
 const sceneYear=i=>dates[i]<-8000?-8000:dates[i]>=2009?0:(dates[i]||0)
+// The moment this frame stands for. The clock itself is read a little later each time, now more,
+// now less, and that shows as a tremble of everything that moves.
+function frameTime(){
+ const now=performance.now(),t=document.timeline?.currentTime
+ return t>now-50&&t<=now?t:now
+}
 function loop(now){
+ riding=!!walk?.car
  if(document.hidden||window.PlanBridge?.active){last=now;return}
  const locked=comparing||!panel.hidden||Huts.dialog.open
  const delta=(now-last)/1000;if(!locked)measure(delta);let dt=clamp(delta,0,.18);last=now
@@ -13186,6 +13293,7 @@ function loop(now){
  }
  if(sand){fx.setFloat('pastPass',1);g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,sandMap())}
  let step=groundStep(clearance)
+ if(riding&&!year&&!relief){groundForCar(walk.motor.car,clearance);roofsAhead()}
  // On the way down the finer ground is made ahead, a little in each frame, and shown when all of it is there.
  if(air?.sky)descending=true
  if(!relief&&groundNet&&step<groundNet&&(descending||browse&&!strolling&&!walk)){
@@ -14414,7 +14522,7 @@ function swimFrame(dt,f,r){
  clearEye()
 }
 function stepOnFoot(){
- const now=performance.now(),took=clamp((now-stepClock)/1000,0,.11),dt=air?.sky?(air.even=air.even?air.even+(took-air.even)*.15:min(took,.034)):took
+ const now=frameTime(),took=clamp((now-stepClock)/1000,0,.11),dt=air?.sky?(air.even=air.even?air.even+(took-air.even)*.15:min(took,.034)):took
  stepClock=now
  const f=(stickForward||shovelStep())+Number(held.has('KeyW')||held.has('ArrowUp'))-Number(held.has('KeyS')||held.has('ArrowDown'))
  const r=stickRight+Number(held.has('KeyD'))-Number(held.has('KeyA'))
@@ -14462,28 +14570,27 @@ function stepOnFoot(){
  if(air){
   // A wall takes the speed that goes into it.
   if(dt){const go=[(X-x)/dt,(Z-z)/dt];if(air.slide)air.stuck=hypot(...go)<.25*hypot(...air.u)?air.stuck+dt:0;air.u=air.u.map((v,i)=>abs(go[i])<abs(v)*.5?go[i]:v)}
-  fallFrame(dt);standEye(dt,0);return
+  fallFrame(dt);standEye(dt);return
  }
  walkWay=dt?[(X-x)/dt,(Z-z)/dt]:walkWay
  if(moving)stride+=distance*(10+9*boost)/speed
  // Over an edge the ground goes away quicker than the feet can follow.
  const ground=floorAt(X-hx,Z-hz)
- if(ground!==null&&feetY-ground>max(.42,distance*STEEP_WALL+.08)){air={v:0,u:walkWay.slice(),edge:performance.now()};fallFrame(dt);standEye(dt,0);return}
+ if(ground!==null&&feetY-ground>max(.42,distance*STEEP_WALL+.08)){air={v:0,u:walkWay.slice(),edge:performance.now()};fallFrame(dt);standEye(dt);return}
  // On a wall the feet have no hold: down it goes.
  if(moving&&ground!==null&&ground<feetY-.01){
   const [a,b]=leanAt(X-hx,Z-hz,ground),t=hypot(a,b)
   if(t>(onRoof()?roofGrip():STEEP_WALL)&&ground-(floorAt(X-hx-a/t*.8,Z-hz-b/t*.8,ground)??ground)>.5){
-   air={v:max(-6,(ground-feetY)/max(dt,.004)*.5),u:walkWay.slice()};fallFrame(dt);standEye(dt,0);return
+   air={v:max(-6,(ground-feetY)/max(dt,.004)*.5),u:walkWay.slice()};fallFrame(dt);standEye(dt);return
   }
  }
- const bob=moving&&!calmMotion.matches?(.032+.052*boost)*sin(stride)*min(1,distance/(dt*speed)):0
  if(offRoof&&feetY<footAt(X-hx,Z-hz)+.6)fromWall(dt)
  if(ground===null)liftOut()
  else feetY=ground
- standEye(dt,bob)
+ standEye(dt)
 }
 // The eyes over the feet. The legs are a spring: they bend after a fall and straighten again.
-function standEye(dt,bob){
+function standEye(dt){
  // On the way down the eyes hold the place of landing, then they rise to the horizon.
  if(lookDown&&!air){tilt+=(-.05-tilt)*(1-Math.exp(-dt*3.5));prev='';if(abs(tilt+.05)<.01)lookDown=false}
  for(let i=0,n=max(1,Math.ceil(dt/.012));i<n&&(knees.y||knees.v);i++){
@@ -14495,7 +14602,7 @@ function standEye(dt,bob){
  const low=squat.fell?1.12:squat.on?.75:0,bent=squat.y
  squat.y+=(low-squat.y)*(1-Math.exp(-dt*(squat.fell?13:squat.on?11:6)));if(abs(low-squat.y)<.004)squat.y=low
  const x=X-hx,z=Z-hz,f=caves?.field,room=f?.near(x,z)?VillageTunnel.headroom(f,footAt,x,feetY,z,2):2
- const high=feetY+max(.5,min(1.68-squat.y,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)+bob
+ const high=feetY+max(.5,min(1.68-squat.y,room-EYE_ROOM)+(calmMotion.matches?.4:1)*knees.y)
  if(calmMotion.matches)knees.nod=0
  else{
   // In a fall the look goes a little down and trembles with the wind, on the bottom the head nods.
@@ -19809,7 +19916,7 @@ engine.runRenderLoop(()=>{
   if(rideCamera&&(!view.clientWidth||!view.clientHeight))return
   if(!rideCamera)advanceFlight()
   else if(stickRight||stickForward)stepOnFoot()
-  loop(performance.now());revealFlight();frameFailures=0
+  loop(frameTime());revealFlight();frameFailures=0
   if(rideCamera)window.streetRendered=!!(cardLens&&strolling&&(!cityActive||!inRozdil(X-hx,Z-hz)||rozdil?.nearReady(X-hx,Z-hz)))
   if(pendingVersionEditor){
    const {id,year}=pendingVersionEditor

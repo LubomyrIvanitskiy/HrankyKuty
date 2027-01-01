@@ -1,6 +1,6 @@
 // Connects the street sections to the streamed city. Sections never edit shared files.
-import sections from './sections/index.js?v=sv2'
-import {block} from './block.js?v=sv2'
+import sections from './sections/index.js?v=sv3'
+import {block} from './block.js?v=sv3'
 const {hypot,max,min}=Math
 const byId=new Map(sections.map(s=>[s.id,s]))
 export const routes=sections.flatMap(s=>s.route?.length>1?[s.route]:[])
@@ -22,7 +22,17 @@ function nearest(route,x,z){
  return at
 }
 const paved=sections.flatMap(s=>s.route?.length>1&&s.pave!==false?[s.route]:[])
-export const near=(x,z,r)=>routes.some(q=>{const p=nearest(q,x,z);return hypot(p[0]-x,p[1]-z)<r})
+// Asked for every tree of a forest, so first a box around the route, then squares only.
+const spans=routes.map(q=>[min(...q.map(p=>p[0])),min(...q.map(p=>p[1])),max(...q.map(p=>p[0])),max(...q.map(p=>p[1]))])
+export const near=(x,z,r)=>routes.some((q,n)=>{
+ const [l,b,e,t]=spans[n]
+ if(x<=l-r||x>=e+r||z<=b-r||z>=t+r)return false
+ for(let i=1;i<q.length;i++){
+  const a=q[i-1][0],c=q[i-1][1],u=q[i][0]-a,v=q[i][1]-c,k=max(0,min(1,((x-a)*u+(z-c)*v)/(u*u+v*v||1)))
+  if((x-a-k*u)**2+(z-c-k*v)**2<r*r)return true
+ }
+ return false
+})
 export const touches=([l,b,r,t])=>routes.some(q=>q.some(([x,z])=>x>l-60&&x<r+60&&z>b-60&&z<t+60))
 // True when a road segment runs along a section's route.
 export const along=(x,z,dx,dz)=>follows(paved,x,z,dx,dz)
@@ -43,8 +53,11 @@ export function claim(rows,box,list=sections){
  for(const s of list){
   for(const row of rows){
    if(row[0]!=='b'||row[5])continue
-   if(s.hide?.some(q=>within(row[4],q))){row[0]='skip';continue}
-   const i=s.buildings?.findIndex(b=>within(row[4],b.at))??-1
+   let l=Infinity,b=Infinity,r=-Infinity,t=-Infinity
+   for(const [x,z] of row[4]){if(x<l)l=x;if(x>r)r=x;if(z<b)b=z;if(z>t)t=z}
+   const holds=q=>q[0]>=l&&q[0]<=r&&q[1]>=b&&q[1]<=t&&within(row[4],q)
+   if(s.hide?.some(holds)){row[0]='skip';continue}
+   const i=s.buildings?.findIndex(o=>holds(o.at))??-1
    if(i<0)continue
    row[5]='section:'+s.id+':b'+i
    if(s.buildings[i].outline)row[4]=s.buildings[i].outline
