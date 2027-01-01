@@ -8954,9 +8954,9 @@ if(archiveNR){
 const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-2100&&z<=2400
 // School 5, its stadium and the blocks around them: filmed from the car, drawn by the city sections.
 // 1 inside, falling to 0 over the last 8 m.
-function schoolQuarter(x,z){return includeRozdil?max(0,min(1,(x+1050)/8,(-690-x)/8,(z+420)/8,(30-z)/8),min(1,(x+1050)/8,(-400-z)/8,ringRoad(x,z)/8)):0}
+function schoolQuarter(x,z){return includeRozdil?max(0,min(1,(x+1050)/8,(-690-x)/8,(z+420)/8,(30-z)/8),min(1,(x+1050)/8,(-400-z)/8,ringRoad(x,z)/8),min(1,(x+1035)/8,(-930-x)/8,(z+718)/8,(-650-z)/8)):0}
 // The blocks south of them, filmed too, reach as far as the road around the town: metres inside its outer verge.
-// Behind it stands the village.
+// Behind it stands the village. Of its side only the church by the road is filmed: the last box of schoolQuarter.
 function ringRoad(x,z){return min(.8851*z-.4655*x+143.3,.8222*z-.5692*x+5.3,.6343*z-.7731*x-285.8,.4571*z-.8894*x-483.4,.4069*z-.9135*x-527.3)}
 const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(schoolQuarter(x,z)>0||x< -1050&&z> -590&&z<250||z> -1060&&z<= -590&&x<(z> -770?-1018:-1030))
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false

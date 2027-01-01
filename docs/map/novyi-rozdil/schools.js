@@ -8,7 +8,8 @@ const styles={
  school1:[4,3.78,3.2,0xe6c695,0x756e66,0xf6e3be],
  school2:[3,3.55,3.1,0xd6c99d,0x77736a,0xc1b88e],
  school3:[3,3.55,3.1,0xb8b09e,0x817a73,0xddd3bd],
- school4:[3,3.48,3.15,0xb2a997,0x848589,0xd2ccbb],
+ // Five storeys on the street side, 178-181 s of the fourth drive.
+ school4:[5,3.3,3.15,0xa9a590,0x66676a,0xbdb9a8],
  school5:[3,3.55,5.65,0xedc0bc,0x706967,0xd59890],
  hospital:[4,3.48,3.4,0xeee6cd,0xb53d36,0xded4be]
 }
@@ -276,7 +277,7 @@ export function school(id,p,ground,quad,tri,fill){
  if(id==='school2'){school2(p,ground,quad,tri,fill);return}
  const [floors,step,,,roof]=styles[id]
  const heights=p.map(([x,z])=>ground(x,z))
- const y=max(...heights),low=min(...heights)-y-1.4
+ const y=id==='school4'?min(...heights)+.5:max(...heights),low=min(...heights)-y-1.4
  const base=id==='school1'?1.14:.68,top=base+floors*step+.42
  // The village survey uses the opposite winding to the city tiles.
  const village=id==='school5'&&p.length===27

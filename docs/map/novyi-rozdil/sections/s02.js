@@ -125,16 +125,6 @@ function bench(t,o,dir,c=0x7d6b50){
  for(const a of [-.7,.7])box(t,[o[0]+d[0]*a,o[1]+d[1]*a],d,.12,.4,0,.42,0x8e8b84)
 }
 const yellowBin=(t,o,d)=>{if(t.detail)return;const [u,v]=d;box(t,o,d,.9,.6,.1,.4,0xcfc11e);box(t,o,d,1.02,.72,.4,.68,0xddd024);box(t,o,d,1.15,.84,.68,.92,0xe8db2c,0xf0e63c);box(t,[o[0]-v*.12,o[1]+u*.12],d,1.1,.5,.92,1.04,0xe8db2c,0xf0e63c)}
-// Green net on posts round the closed-off square, 78-81 s.
-function net(t,pts){
- if(t.detail)return
- for(let i=1;i<pts.length;i++){const [a,b]=pts[i-1],[c,d]=pts[i],L=hypot(c-a,d-b),n=max(1,floor(L/1.3)),P=q=>[a+(c-a)*q,b+(d-b)*q]
-  const H=j=>1.75+.3*sin(j*1.9+i)-.25*(j%3===1),B=j=>.06*(j%2)
-  for(let j=0;j<n;j++){const s=P(j/n),e=P((j+1)/n),k=.85+.22*sin(j*2.3+i)
-   t.quad(surf(t,s,B(j)),surf(t,e,B(j+1)),surf(t,e,H(j+1)),surf(t,s,H(j)),0x2c4640,1,k)
-   if(j%2===0)tube(t,surf(t,s,0),surf(t,s,2.1),.035,0x6d5b43,4)}
- }
-}
 // Low stand with a green ribbed roof at the end of the market row, 62-63 s.
 function stand(t){
  if(t.detail)return
@@ -175,7 +165,7 @@ function cottage(p,t){ // cream kiosk with a maroon pitched roof, 76 and 83 s
  for(const q of e)pane(t,q,y,q.l/2-.5,q.l/2+.5,.95,2,0xefe9da,2)
  if(t.detail)return
  const r=p.map(([x,z])=>[c[0]+(x-c[0])*1.14,y+2.55,c[1]+(z-c[1])*1.14]),g=e.map((_,i)=>[(r[i][0]+r[(i+1)%4][0])/2,y+4.1,(r[i][2]+r[(i+1)%4][2])/2])
- const s=e[0].l<e[1].l?0:1,a=i=>r[(i+s)%4],G=[g[s],g[(s+2)%4]]
+ const s=e[0].l<e[1].l?1:0,a=i=>r[(i+s)%4],G=[g[s],g[(s+2)%4]]
  t.tri(a(0),a(1),G[0],0xd8c79d);t.tri(a(2),a(3),G[1],0xd8c79d)
  t.quad(a(1),a(2),G[1],G[0],0x7a423b,1,.95);t.quad(a(3),a(0),G[0],G[1],0x7a423b,1,.85)
 }
@@ -246,7 +236,7 @@ function bed(t){
 }
 function avenueEast(t){ // 62-82 s: dark asphalt pavement right at a low kerb
  stones(t,-1252,-1311,3.62,{worn:.12});street(t,-1252,-1312,3.8,7.2,tar,pave);street(t,-1252,-1312,7.2,13,dry,{h:.1})
- stones(t,-1327,-1422,3.62,{});street(t,-1326,-1424,3.8,7.3,0x565554,pave)
+ stones(t,-1327,-1446,3.62,{});street(t,-1326,-1449,3.8,7.3,0x565554,pave)
  // Corners of the side street at the park, 70-72 s.
  for(const q of [[off(-1311,3.7),[-1315,-257.5],[-1317,-254],[-1318,-245]],[[-1323.3,-246],[-1324,-253],[-1326,-257.5],off(-1330,3.7)]]){const T=track(q);kerb(t,T,0,T.len,0);ribbon(t,T,0,T.len,0,q[0][1]<-256?2.6:2.6,tar,{h:.18,tag:.5})}
  // South side: parked cars stand in a strip between the road and the kerb.
@@ -255,8 +245,8 @@ function avenueEast(t){ // 62-82 s: dark asphalt pavement right at a low kerb
  street(t,-1378,-1452,-16,-7.2,dry,{h:.1})
 }
 function avenueWest(t){ // 82-100 s: whitewashed kerb, wide verge, then the footpath
- for(const [a,b] of [[-1426,-1552.5],[-1577.5,-1632],[-1640.3,-1641],[-1656,-1700]])stones(t,a,b,3.62,{paint:true})
- street(t,-1426,-1552,3.8,12.6,green);street(t,-1578,-1641,3.8,12.4,(s,d)=>(d>8?shade1:green)(s,d));street(t,-1552,-1578,10,13,shade1)
+ for(const [a,b] of [[-1451,-1552.5],[-1577.5,-1632],[-1640.3,-1641],[-1656,-1700]])stones(t,a,b,3.62,{paint:true})
+ street(t,-1451,-1552,3.8,12.6,green);street(t,-1426,-1449,7.3,10.5,green);street(t,-1578,-1641,3.8,12.4,(s,d)=>(d>8?shade1:green)(s,d));street(t,-1552,-1578,10,13,shade1)
  street(t,-1657,-1704,3.8,13,shade1)
  // Behind the path: grass to the pond, then trodden soil under the evergreens.
  street(t,-1448,-1505,15.5,26,green,{h:.08});street(t,-1505,-1642,14.5,22,shade1,{h:.08})
@@ -321,9 +311,9 @@ export default {
   at([-1266.5,-228.5],stand),at([-1292,-238],frame),
   at([-1290,-236],t=>{for(const [x,z,h] of spruces)spruce(t,[x,z],h,2.7,0x34452f);for(const [x,z,h] of dark)spruce(t,[x,z],h,2.6,0x2b3d31);for(const x of [-1287,-1296])bench(t,off(x,6.7),way(x))}),
   at([-1425,-290],t=>{if(!t.detail)for(const [i,[x,z]] of grove.entries())spruce(t,[x,z],12+i%3,3,0x2c3b2d)}),
-  // Crossings: 70 s, the red and white one at 81 s, 100 s. Speed hump at 99 s.
+  // Crossings: 70 s, the red and white one at 81 s (placed by the fourth drive, 96-102 s), 100 s. Speed hump at 99 s.
   at([-1308,-259],t=>{zebra(t,-1310);crossing(t,off(-1306.5,5.6),back(-1306))}),
-  at([-1424,-267],t=>{zebra(t,-1424,true);crossing(t,off(-1421,5.6),back(-1421))}),
+  at([-1424,-267],t=>{zebra(t,-1449,true);crossing(t,off(-1445,5.6),back(-1445))}),
   at([-1638,-180],t=>{zebra(t,-1637.5);crossing(t,off(-1633.5,5.6),back(-1634))
    if(!t.detail)for(let d=-3.2;d<3.3;d+=.92)box(t,off(-1621,d),north(-1621),.86,.45,.13,.19,0x3f3f3d,(d*10&1)?0x8c8a55:0x4a4a47)}),
   // Corner park.
@@ -335,7 +325,6 @@ export default {
     for(const g of [[[-1392.5,-259.6],[-1366,-259.6]],[[-1352,-256.6],[-1349.5,-256.6],[-1343,-249.3],[-1327,-243.7]]])for(let i=1;i<g.length;i++){const [a,b]=g[i-1],[c,d]=g[i];box(t,[(a+c)/2,(b+d)/2],[c-a,d-b],hypot(c-a,d-b),.16,-.1,.2,0xbab5a6)}
     for(let i=0;i<5;i++)box(t,[-1391.5+i*.3,-250.5-i*.5],[1,.35],5,.45,0,.55-.08*i,0xb9a468,0xcdb878)
    }
-   net(t,[[-1398,-256.5],[-1404,-255],[-1413,-251.5],[-1421,-250],[-1430.5,-245.5]])
   }),
   // Pond verge.
   at([-1455,-251],atb),

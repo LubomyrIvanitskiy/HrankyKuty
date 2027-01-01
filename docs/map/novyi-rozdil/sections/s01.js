@@ -12,7 +12,7 @@ const GLASS=[0x4a5860,0x5b6a72,0x3e4a52,0x69706f]
 const PANEL=0xa5a5a1,FRIEZE=0x96938b,BRICK=0x745245,OCHRE=0x685c4c,OLIVE=0x6c6b4b
 const PALE=0xb0b0ab,RED=0x62483f
 const PARAPET=[0x8f8d68,0xcfcec9,0xc4c3be,0xd4d3ce,0x8c8a70,0x74695c]
-const WEIGHT={'.':1.4,w:2.6,n:1.5,R:3.6,O:3.6,S:2.2,G:2.7,L:4.2,H:4.8,T:3.1,C:3.6,c:3.6,B:4.2,V:4.6,p:4.4,r:2.6}
+const WEIGHT={'.':1.4,w:2.6,n:1.5,R:3.6,O:3.6,S:2.2,G:2.7,L:4.2,H:4.8,T:3.1,C:3.6,c:3.6,B:4.2,V:4.6,p:4.4,r:2.6,K:7.4}
 // 9-storey panel block. plans=[[x,z,'cells'],...]: cells left to right from outside
 // for the outline edge whose middle is nearest to [x,z].
 //   w window  n small window  R/O brick-red or ochre column  S stair strip
@@ -20,7 +20,10 @@ const WEIGHT={'.':1.4,w:2.6,n:1.5,R:3.6,O:3.6,S:2.2,G:2.7,L:4.2,H:4.8,T:3.1,C:3.
 //   B brick stair bay above the roof  V brick bay with white louvres
 //   p pair of windows in a grey band, r recessed brick strip with a small window
 //   C corner balcony on every floor, c only on the five upper floors
-function slab(p,{ground,quad,tri,fill,detail},{floors:n=9,plans,storey:S=2.75,wall=PANEL,frieze=FRIEZE}){
+//   K bay of orange brick with dark joints at every floor and a window at its right edge
+// gaps=[[x,z,a,b,h,B],...]: on the edge whose middle is [x,z] the wall is open from a to b (metres from its left end)
+// up to h; its flats start above the ground floor from a to B, where shops stand.
+function slab(p,{ground,quad,tri,fill,detail},{floors:n=9,plans,storey:S=2.75,wall=PANEL,frieze=FRIEZE,gaps=[]}){
  const ys=p.map(q=>ground(...q)),y=max(...ys),low=min(...ys)-y-1,base=1.2,top=base+n*S,eave=top+2.2
  if(!detail)fill(p,(a,b,c)=>tri([a[0],y+eave-.5,a[1]],[b[0],y+eave-.5,b[1]],[c[0],y+eave-.5,c[1]],0x74726c,2))
  p.forEach(([x,z],i)=>{
@@ -30,7 +33,9 @@ function slab(p,{ground,quad,tri,fill,detail},{floors:n=9,plans,storey:S=2.75,wa
   const face=(a,b,h,H,d,c,k=1)=>quad(at(a,h,d),at(b,h,d),at(b,H,d),at(a,H,d),c,1,k*lit)
   const bx=(a,b,h,H,d,c,cap=3)=>{face(a,b,h,H,d,c);for(const u of [a,b])quad(at(u,h,0),at(u,H,0),at(u,H,d),at(u,h,d),c,1,.72*lit)
    if(cap&1)quad(at(a,H,0),at(b,H,0),at(b,H,d),at(a,H,d),c,1,lit);if(cap&2)quad(at(a,h,0),at(b,h,0),at(b,h,d),at(a,h,d),c,1,.55*lit)}
-  if(!detail){face(0,l,low,top,0,wall);face(0,l,low,base,.05,wall===PALE?0x96948d:0x76645a);face(-.1,l+.1,top,eave,.12,frieze);face(-.14,l+.14,eave-.18,eave,.2,0x77756f)}
+  const gap=gaps.find(q=>hypot(q[0]-(x+X)/2,q[1]-(z+Z)/2)<1.5),foot=wall===PALE?0x96948d:0x76645a
+  if(!detail){if(gap){const [,,a,b,h]=gap;for(const [e,f] of [[0,a],[b,l]]){face(e,f,low,top,0,wall);face(e,f,low,base,.05,foot)}face(a,b,h,top,0,wall)}else{face(0,l,low,top,0,wall);face(0,l,low,base,.05,foot)}
+   face(-.1,l+.1,top,eave,.12,frieze);face(-.14,l+.14,eave-.18,eave,.2,0x77756f)}
   let plan='',best=9
   for(const [a,b,s] of plans){const d=hypot(a-(x+X)/2,b-(z+Z)/2);if(d<best){best=d;plan=s}}
   if(!plan)plan=l>6?'w.Gw'.repeat(max(1,round(l/14))):l>3?'w':''
@@ -48,7 +53,9 @@ function slab(p,{ground,quad,tri,fill,detail},{floors:n=9,plans,storey:S=2.75,wa
      else if(k){face(m-.5,m-.1,h-.45,h+.95,D+.02,k%3?0xd5d3cc:0x6e6a66);face(m-.43,m-.17,h-.38,h+.88,D+.04,GLASS[k%4])}}
     return
    }
-   if(c==='r'&&!detail)face(a,b,base+.7,top+1.2,.03,0x56413a)
+   const shop=gap&&m>gap[2]&&m<gap[5]
+   if(c==='r'&&!detail)face(a,b,shop?gap[4]:base+.7,top+1.2,.03,0x56413a)
+   if(c==='K'&&!detail)face(a+.05,b-.05,base,eave-.2,.05,0x8c6855)
    if(c==='T'){
     if(detail)return
     const r=min(1.9,w*.5),q=i=>[m-r*cos(i*PI/7),r*sin(i*PI/7)]
@@ -59,6 +66,7 @@ function slab(p,{ground,quad,tri,fill,detail},{floors:n=9,plans,storey:S=2.75,wa
    if(!detail&&'ROS'.includes(c))face(a+.1,b-.1,base,top,.04,c==='R'?BRICK:c==='O'?OCHRE:OLIVE)
    for(let k=0;k<n;k++){
     const h=base+k*S,r=(j*7+k*5+round(abs(x)))%13,g=GLASS[(r+k)%4]
+    if(shop&&!k)continue
     const win=(A,B,lo=.85,hi=2.2,d=.06)=>{
      if(!detail){face(A,B,h+lo,h+hi,d,0x555d61);return}
      face(A,B,h+lo,h+hi,d+.01,r%6?0xe6e5e0:0x85705a);const q=B-A>1?2:1,s=(B-A)/q
@@ -66,6 +74,7 @@ function slab(p,{ground,quad,tri,fill,detail},{floors:n=9,plans,storey:S=2.75,wa
     }
     if(c==='p'){if(!detail)face(m-1.55,m+1.55,h+.72,h+2.33,.035,0x9c9b96);for(const q of [-.95,.95])win(m+q-.5,m+q+.5);continue}
     if(c==='r'){win(m-.4,m+.4,.8,2.1);continue}
+    if(c==='K'){if(detail)face(a+.05,b-.05,h-.09,h+.09,.07,0x54463d);win(b-1.9,b-.8,.9,2.2,.08);win(a+.9,a+1.7,.9,2.2,.08);continue}
     if(c==='w'||c==='n'){
      // Flats insulated from outside by their owners show as pale patches.
      if(!detail&&(wall===PALE?k===n-1&&l>20&&j>4:(j*5+(k/2|0)*3+round(abs(z)))%7===0))face(a,b,h,h+S,.03,0xc9c8c3)
@@ -170,6 +179,21 @@ const FRONT=[[-1183,-226.7],[-1199.3,-241.8],[-1220,-258.8],[-1242.2,-270.5],[-1
 const BACK=[[-1180.2,-240.2],[-1191.8,-250.3],[-1213.2,-267.4],[-1236.3,-279.8],[-1277.6,-298.8],[-1322.5,-309.6],[-1353.1,-314.3]]
 const HEAD=[[-1353.1,-314.3],[-1354.3,-304.2],[-1354.7,-300.3],[-1360.3,-301.1],[-1358.7,-316.6],[-1352.7,-316.2]]
 const WALL=[[-1188.9,-247.5],[-1196.4,-239.1],...FRONT.slice(1),[-1354.7,-300.3],[-1360.3,-301.1],[-1358.7,-316.6],[-1352.7,-316.2],...BACK.slice(1).reverse()]
+// Passage for cars through the corner block, filmed on the fourth drive at 372-375 s. u runs along the street front from
+// its east end, d towards the street.
+const PASS=[14.5,23.2],ahead=(u,d=0)=>[-1146-.9285*u+.3713*d,-241.4+.3713*u+.9285*d]
+function passage(p,t){
+ if(t.detail)return
+ const y=max(...p.map(q=>t.ground(...q))),[A,B]=PASS,D=-11.7,P=(u,d,h)=>{const q=ahead(u,d);return [q[0],y+h,q[1]]}
+ const wall=(u,d,v,e,h,H,c,k=1)=>t.quad(P(u,d,h),P(v,e,h),P(v,e,H),P(u,d,H),c,1,k)
+ wall(A,0,A,D,-2,3.3,0x6a635b,.75);wall(B,0,B,D,-2,3.3,0x6a635b,.7)
+ t.quad(P(A,0,3.3),P(B,0,3.3),P(B,D,3.3),P(A,D,3.3),0x5a5650,1,.6)
+ for(const d of [-.3,-4,-8,-11.3])box({...t,ground:()=>y},ahead(17,d),[.93,-.37],.6,.6,-2,3.3,0x98948b)
+ // Brown lintel, a flat insulated in white above it.
+ box({...t,ground:()=>y},ahead((A+B)/2,.15),[.93,-.37],B-A+.4,.5,3.2,4.1,0x8b6f58)
+ wall(17.4,.12,22.9,.12,4.15,6.85,0xc9c8c3)
+ for(const [u,w] of [[18.7,.8],[21.6,.55]]){wall(u-w,.14,u+w,.14,4.85,6.2,0xe6e5e0);for(const s of [-.5,.5])wall(u+s*w-w*.42,.16,u+s*w+w*.42,.16,4.93,6.12,0x4a5860)}
+}
 const RUN=FRONT.reduce((a,q,i)=>[...a,i?a[i-1]+hypot(q[0]-FRONT[i-1][0],q[1]-FRONT[i-1][1]):0],[])
 // Point on the front at s, d metres out, and the matching point on the rear line.
 function onFront(s,d=0){let i=1;while(i<RUN.length-1&&s>RUN[i])i++
@@ -365,14 +389,14 @@ function rightSide(t){ // right edge from the workshop to the market kiosk, 20-4
  area(t,[[-1197,-16],[-1191,-21],[-1188,-27],[-1196,-34],[-1206,-44],[-1212,-62],[-1228,-52],[-1246,-36],[-1228,-20],[-1216,-12]],.15,(x,z)=>(x*3+z)%7<2?0x6d6a62:0x7b766b,2.2)
  for(const q of [[-1195,-24],[-1203,-33],[-1215,-42]])area(t,[0,1,2,3,4,5].map(i=>[q[0]+2.1*cos(i*1.05),q[1]+1.1*sin(i*1.05)]),.17,0x4f5353)
  band(t,216,290,4.5,9.5,.17,(i,j)=>j?LAWN:0x70704a,2.2);band(t,216,290,9.5,26,.16,0x777150,2.2)
- curb(t,216,289,4.4);band(t,230,289,4.9,6.3,.2,0x827c70,1)
+ curb(t,216,276,4.4);band(t,230,289,4.9,6.3,.2,0x827c70,1)
  // Planted island and the asphalt pavement in front of it.
  band(t,302,336,4.5,7.1,.33,PAVE,1);curb(t,302,336,4.4,0x8b8981);curb(t,302,336,7.2,0xa3a099,.42)
  band(t,303,335,7.3,12.6,.3,SOIL,2.2);for(const [s,e] of [[301.4,302],[336,336.6]])band(t,s,e,4.5,12.6,.36,0x98958c)
  band(t,349,384,4.5,7.4,.33,PAVE,1);curb(t,349,384,4.4,0x8b8981);band(t,350,378,7.4,11.5,.2,0x7d745c,2.2)
  // Car park and the market yard.
- area(t,[side(289,4.4),[-1166,-89],[-1177,-106],[-1187,-100],[-1192,-118],[-1194,-136],side(349,11),side(349,4.4),side(336.6,4.4),side(336.6,12.5),side(301.4,12.5),side(301.4,4.4)],.18,0x716f6a,1)
- area(t,[[-1194,-136],side(349,11),[-1176,-163],[-1180,-176],[-1188,-184],[-1204,-189],[-1213,-168],[-1204,-145]],.17,(x,z)=>(x+z*2)%5<1?0x77705f:0x807b70,2.2)
+ area(t,[side(289,4.4),[-1166,-88],[-1182,-114],[-1190,-113],[-1186,-119],[-1180,-124],[-1174,-133],side(349,11),side(349,4.4),side(336.6,4.4),side(336.6,12.5),side(301.4,12.5),side(301.4,4.4)],.18,0x716f6a,1)
+ area(t,[[-1194,-136],[-1190,-131],[-1183,-122],[-1174,-133],side(349,11),[-1176,-163],[-1180,-176],[-1188,-184],[-1204,-189],[-1213,-168],[-1204,-145]],.17,(x,z)=>(x+z*2)%5<1?0x77705f:0x807b70,2.2)
  for(let i=0;i<7;i++){const a=side(304+i*4.6,13),b=side(304+i*4.6,17.6);strip(t,[a,b],.12,.2,0xc9c8c1)}
 }
 function junction(t){ // wide asphalt at the meeting of the lanes, 46-60 s
@@ -380,14 +404,14 @@ function junction(t){ // wide asphalt at the meeting of the lanes, 46-60 s
  area(t,J,.19,(x,z)=>shade(0x7b7a76,(x<-1205?max(.62,1-(-1205-x)*.01):1)*(.97+.05*abs(sin(x+z*3)))),1)
  // Kerbs, painted on the south side.
  if(!t.detail)for(let i=1,k=0;i<SOUTH.length;i++){const [a,b]=SOUTH[i-1],[e,f]=SOUTH[i],l=hypot(e-a,f-b),n=round(l/1.3)
-  for(let j=0;j<n;j++){const q=(j+.5)/n;box(t,[a+(e-a)*q,b+(f-b)*q],[e-a,f-b],l/n+.02,.2,-.1,.4,k++%2?0x4d4c49:0xcfcdc5)}}
+  for(let j=0;j<n;j++){const q=(j+.5)/n;if(abs(a+(e-a)*q+1155.4)<3.4)continue;box(t,[a+(e-a)*q,b+(f-b)*q],[e-a,f-b],l/n+.02,.2,-.1,.4,k++%2?0x4d4c49:0xcfcdc5)}}
  const P=[[-1178.5,-180],[-1189,-187.5],[-1199,-196],[-1207,-202.5],[-1222,-211],[-1243,-222]]
  strip(t,P.slice(2).map(([x,z])=>[x-.9,z+1.6]),3,.33,PAVE,0x8b8981)
  area(t,[side(345,4.3),side(384,4.3),[-1189,-187],[-1207,-202],[-1243,-221.5],[-1262,-228],[-1262,-199],[-1205,-180],[-1184,-150]].map(([x,z])=>[x+.6,z-1]),.175,0x77726a)
  // Market forecourt: trodden soil between the pavement and the stalls.
  area(t,[[-1180,-178],[-1189,-186],[-1199,-193.5],[-1207,-200],[-1222,-208.5],[-1243,-219.5],[-1262,-226],[-1262,-206],[-1246,-201],[-1226,-192],[-1207,-187],[-1190,-179]],.2,(x,z)=>(x*5+z*3)%11<4?0x6c675a:0x76705f,2.2)
  // Raised beds with stone edges before the sweets shop, 55-58 s.
- for(const [a,b] of [[[-1189,-183],[-1198,-188.5]],[[-1196,-191.5],[-1206,-197.5]]]){const d=[b[0]-a[0],b[1]-a[1]],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];box(t,m,d,hypot(...d),2.4,-.3,.5,0x8c897e,0x716a50)}
+ for(const [a,b] of [[[-1196,-191.5],[-1206,-197.5]]]){const d=[b[0]-a[0],b[1]-a[1]],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];box(t,m,d,hypot(...d),2.4,-.3,.5,0x8c897e,0x716a50)}
  if(!t.detail)for(const [x,z] of [[-1212,-197],[-1228,-206]])tube(t,[x,t.ground(x,z),z],[x,t.ground(x,z)+.45,z],.8,0x77756c,9,.75)
  // Tyre stack at the kerb, 58 s.
  if(!t.detail)for(const [u,h] of [[-.8,0],[0,0],[.8,0],[-.5,.42],[.5,.42],[.6,.84]])box(t,[-1216.5+u*.85,-206.5-u*.5],[.5,-.85],.75,.7,.2+h,.6+h,0x3b3b39,0x4a4a47)
@@ -406,6 +430,8 @@ function wallGround(t){ // lawn and paths between the street and the wall, 46-72
  for(const [q,a] of [[[-1160,-213],[.3,1]],[[-1191,-210],[-.3,1]],[[-1217,-224.5],[-.5,.87]]])pole(t,q,{h:9,arm:a,color:0x77756f})
  for(const [q,f] of [[[-1178,-206],[.4,1]],[[-1226,-229],[.87,.5]]])crossing(t,q,f)
 }
+// Front of the supermarket: u metres from the road corner along the glass, d metres into the building.
+const AT=(u,d)=>[-1167.5-.538*u-.843*d,-89.5-.843*u+.538*d]
 const prop=(x,z,draw)=>({at:[x,z],draw})
 const left=[[-1318,90],[-1286,65.5],[-1254,41.5],[-1226,20.5]]
 const north=unit([.7,.9])
@@ -421,20 +447,21 @@ export default {
   // Second block, 22-43 s.
   {at:[-1111,-105],draw:(p,t)=>slab(p,t,{plans:[
    [-1111.6,-92.2,'w.wC'],[-1117.6,-103.6,'CwRGLw'],[-1115.8,-118.3,'TL'],[-1119,-133,'LwOGLw'],[-1121.6,-148,'TL'],
-   [-1128.3,-162.7,'LwRwGL'],[-1136.3,-184.4,'LGwRC'],[-1133,-198.2,'Cw.']]})},
+   [-1128.3,-162.7,'LwRwGL'],[-1136.3,-184.4,'LGwRC'],[-1133,-198.2,'CwGK'],[-1122,-197.2,'w.Gn']]})},
   // Lower end block beside it, 23-31 s. Six storeys by comparison.
   {at:[-1093,-84],draw:(p,t)=>slab(p,t,{floors:6,plans:[[-1107.7,-85,'wLLw'],[-1094,-76.6,'GwLwGwLwG']]})},
   // Corner block that continues the long wall to the east, 33-52 s. The wall
   // itself is a separate landmark and starts at (-1199,-242).
   {at:[-1186,-236],outline:CORNER,
-   draw:(p,t)=>slab(p,t,{wall:PALE,frieze:0xa9a9a5,storey:2.8,plans:[[-1164.5,-234,'CwrBrwn.nw.wV'],[-1189.7,-232.9,'Vwpp'],[-1148.2,-246.8,'wwC'],[-1165.3,-246.2,'w.GSw.Gw']]})},
+   draw:(p,t)=>{slab(p,t,{wall:PALE,frieze:0xa9a9a5,storey:2.8,gaps:[[-1164.5,-234,PASS[0],PASS[1],3.3,31],[-1165.3,-246.2,32.2-PASS[1],32.2-PASS[0],3.3,32.2-PASS[0]]],
+    plans:[[-1164.5,-234,'CwrBrww.ww.wV'],[-1189.7,-232.9,'Vwpp'],[-1148.2,-246.8,'wwC'],[-1165.3,-246.2,'w.GSw.Gw']]});passage(p,t)}},
   // The long wall itself, 39-72 s.
   {at:[-1300,-299],outline:WALL,draw:longWall},
   // ATB supermarket: graphite box with a sign over a canopy on posts, 31-37 s.
-  {at:[-1181,-85],outline:[[-1167.5,-89.5],[-1177.4,-105],[-1186.2,-99.2],[-1179,-87.9],[-1204.5,-72],[-1203.7,-70.5],[-1220,-60],[-1218,-56.9],[-1211.2,-61.6],[-1209.2,-58.5]],draw:atb},
+  {at:[-1181,-85],outline:[[-1167.5,-89.5],AT(24,0),AT(24,5),AT(31,5),AT(31,14),AT(21,14),AT(21,10.7),[-1179,-87.9],[-1204.5,-72],[-1203.7,-70.5],[-1220,-60],[-1218,-56.9],[-1211.2,-61.6],[-1209.2,-58.5]],draw:atb},
   // Two-storey market house with a green gable roof and its white annexe, 43-46 s.
   {at:[-1189,-156],outline:[[-1188.8,-147.6],[-1189.4,-164.7],[-1211.6,-163.5],[-1211.2,-155.3],[-1204.1,-155.7],[-1203.7,-146.8]],draw:green},
-  {at:[-1187,-144],outline:[[-1183.4,-141.8],[-1183.8,-147.6],[-1195.3,-147.2],[-1194.5,-137.1],[-1188.6,-137.5],[-1189,-141.4]],draw(p,t){shell(p,t,{h:3.2,wall:0xd9d9d6,roof:0x3c5147})}},
+  {at:[-1187,-144],outline:[[-1183.4,-141.8],[-1183.8,-147.6],[-1195.3,-147.2],[-1194.5,-137.1],[-1188.6,-137.5],[-1189,-141.4]],draw:barrel},
   // Blue sweets shop and white grocery behind one front, 56-58 s.
   {at:[-1219,-182],draw:grocery},
   // Fruit stalls under lean-to roofs, 58-60 s.
@@ -463,7 +490,7 @@ export default {
   prop(-1290,50,t=>{
    // Dry reeds on both sides, 0-18 s, thinning towards the workshop.
    const rnd=(i,k)=>{const v=sin(i*12.9898+k*78.233)*43758.5453;return v-Math.floor(v)}
-   for(let i=0;i<4600;i++){if(t.detail===(i%3===0))continue
+   for(let i=0;i<2600;i++){if(t.detail===(i%3===0))continue
     const right=rnd(i,1)<.58,s=2+(right?142:120)*rnd(i,2);if(sin(s*.19+(right?0:2))+.5*sin(s*.47)<-.75)continue
     const d=(right?5.2:-6)+(right?1:-1)*rnd(i,3)**1.5*9,[x,z]=side(s,d),y=t.ground(x,z),h=.8+1.1*rnd(i,4),a=i*2.4,w=t.detail?.05:.09
     t.tri([x-w*cos(a),y,z-w*sin(a)],[x+w*cos(a),y,z+w*sin(a)],[x+.35*sin(a),y+h+.2,z+.25*cos(i)],[0x807459,0x73694f,0x8b7e62,0x665d45][i%4],1,.95)}}),
@@ -478,7 +505,7 @@ export default {
   prop(-1203,-20,yard),
   // Path, kerb and the wire fence on concrete posts up to the ATB entrance, 28-37 s.
   prop(-1170,-55,t=>{
-   fence(t,[[-1194,-27],[-1182,-45],[-1167,-68],[-1162,-80]],{type:'mesh',h:1.7,color:0x868a87,post:3,postColor:0xa19d92})
+   fence(t,[[-1194,-27],[-1182,-45],[-1167,-68],[-1163.5,-76]],{type:'mesh',h:1.7,color:0x868a87,post:3,postColor:0xa19d92})
    shrub(t,[-1189.5,-33],7.5,16,0x4a4034);shrub(t,[-1171,-58],4.5,8);shrub(t,[-1164,-71],3.5,10);shrub(t,[-1163,-75],3,9)
    pole(t,[-1186,-35.5],{h:7.5,arm:[.8,.6],color:0x77797a});pole(t,[-1162.2,-69],{h:7.5,arm:[.9,.4],color:0x8d8c87})
    pole(t,[-1163.5,-79.5],{h:9,color:0x8e8f8c})
@@ -494,12 +521,13 @@ export default {
   }),
   prop(-1162,-79,t=>sign(t,[-1172.5,-52],[.3,1],{color:0x24508f,h:2.9,size:.75})),
   prop(-1175,-147,tile),
-  prop(-1180,-160,t=>{ // dark open pavilion beside it, 46-47 s
-   if(t.detail)return
-   const o=[-1180,-160],d=[-.35,-.94];box(t,o,d,6.5,4.2,2.75,2.95,0x35332f);box(t,[-1182,-159.2],d,6,.15,0,2.75,0x4d4a44)
-   for(const s of [-2.8,2.8])for(const q of [-1.8,1.8])box(t,[o[0]+d[0]*s-d[1]*q,o[1]+d[1]*s+d[0]*q],d,.12,.12,0,2.75,0x3b3a37)
-   for(const s of [-3,0,3])box(t,[-1174.6+d[0]*s,-162+d[1]*s],d,1.5,.8,0,.5,0x55483a)
-   pole(t,[-1172.5,-153],{h:7,arm:[.9,-.3],color:0x6f7070})
+  // Grey shop behind a porch on posts beside the black one, 22 and 384 s of the fourth drive (stood as an open pavilion before).
+  prop(-1180,-160,t=>{
+   pole(t,[-1170.5,-149.5],{h:7,arm:[.9,-.3],color:0x6f7070})
+   const o=[-1185,-168.6],d=unit([.5,.87]),f=[.87,-.5],y=t.ground(...o)
+   if(t.detail){for(const u of [-2.6,2.7])pane(t,o,f,u,1.7,.9,2.3,0xe4e4de,0x56646b,2,1.68,y);return}
+   box(t,o,d,9,3.3,-.5,3,0x8f918e);box(t,[o[0]+f[0]*1,o[1]+f[1]*1],d,9.6,5.6,3,3.5,0xa5a7a2,0x55575a);plate(t,o,f,0,1.1,0,2.2,1.7,0xd8d8d2)
+   for(const u of [-4.4,-1.5,1.5,4.4])box(t,[o[0]+d[0]*u+f[0]*3.3,o[1]+d[1]*u+f[1]*3.3],d,.3,.3,-.5,3,0xb9bab5)
   }),
   prop(-1196,-172,pink),
   prop(-1231,-195,gate),
@@ -514,7 +542,8 @@ export default {
   prop(-1150,-40,t=>{for(const [x,z,h] of [[-1196,8,3.5],[-1190,3,4],[-1184,-2,3.6],[-1178,-8,4.4],[-1172,-14,4],[-1167,-20,4.2],[-1162,-27,4.6],[-1157,-34,4],[-1153,-41,4.5],[-1149,-49,4.3],[-1146,-57,4]])shrub(t,[x,z],h,9)}),
   prop(-1138,-130,t=>{for(const [x,z,h] of [[-1139,-84,4.5],[-1138,-91,4.8],[-1138.5,-98,4.5],[-1139,-106,5],[-1139.5,-115,4.6],[-1141,-124,5.2],[-1143,-133,4.8],[-1145.5,-142,5],[-1148,-151,4.6],[-1151,-160,4.6]])shrub(t,[x,z],h,10)
    sandbin(t,[-1142,-82],[0,1])}),
-  prop(-1190,-230,wallShops)
+  prop(-1190,-230,wallShops),
+  prop(-1184,-72,market)
  ],
  trees:[[-1166.5,-62.5,10,2.6],[-1168,-214.5,7,3.2],
   // Before the long wall and along the two blocks.
@@ -572,32 +601,83 @@ function yard(t){
  if(!t.detail){box(t,q,d,.3,.3,0,1.1,0x5c3733);tube(t,[q[0],y+1,q[1]],[q[0]-1.4,y+6.2,q[1]+.7],.06,0xb9b5ab,5);tube(t,[-1210.5,t.ground(-1210.5,-12.5),-12.5],[-1210.5,t.ground(-1210.5,-12.5)+8,-12.5],.08,0xa8a294,6)}
  const b=[-1192.5,-31.5];plate(t,b,[.8,.6],0,1.8,.5,1.8,.1,0xdedcd6);text(t,b,[.8,.6],0,1.35,.24,'ПАМЯТНИКИ',0xb04038,.12)
 }
+// The supermarket as it stands on the fourth drive, 399-452 s: a graphite box with a panelled fascia, one glazed front
+// to the car park, a loading bay set back at its south end and a canopy on posts over the entrance at the road corner.
 function atb(p,t){
- const y=shell(p,t,{h:5,wall:0x3a3c3f,roof:0x2b2d30,base:0x55575a,rim:.5,out:.15}),f=unit([.55,.84]),o=[-1178,-82.6]
- // The front with the sign faces the lane, 31-37 s.
+ const y=max(...p.map(q=>t.ground(...q))),low=min(...p.map(q=>t.ground(...q)))-y-.8,H=5.9,G={...t,ground:()=>y},mid=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2]
  if(!t.detail){
-  for(const u of [-7,-2.5,2,6.5])plate(t,o,f,u,.35,0,3.4,.9,0x2b2d30,1,y)
-  plate(t,o,f,0,19,3.3,5.7,1.2,0x2e3033,1,y);plate(t,o,f,-6.3,3.6,3.7,5.3,1.28,0xeceae5,1,y)
+  t.fill(p,(a,b,c)=>t.tri([a[0],y+H-.3,a[1]],[b[0],y+H-.3,b[1]],[c[0],y+H-.3,c[1]],0x45474a,2))
+  p.forEach((a,i)=>{const b=p[(i+1)%p.length],l=hypot(b[0]-a[0],b[1]-a[1]),f=[-(b[1]-a[1])/l,(b[0]-a[0])/l],o=mid(a,b),k=.9+.1*f[1]
+   plate(t,o,f,0,l,low,H,0,0x3a3c40,k,y);plate(t,o,f,0,l,low,.35,.05,0x77756f,k,y)
+   if(l>3){plate(t,o,f,0,l+.5,i===0||i>7?4.15:5.2,H+.1,.28,i===0||i>7?0x62666c:0x3f4145,k,y);if(i===0||i>7)plate(t,o,f,0,l+.5,4.1,4.16,.14,0x2a2b2d,1,y)}})
  }
- for(const u of [-4.8,-.2,4.4])pane(t,o,f,u,3.6,.4,2.9,0x5d6063,0x66757c,4,.1,y)
- text(t,o,f,-6.3,4.0,1,'АТБ',0xb02a35,1.34,y);text(t,o,f,1.5,4.05,.9,'МАРКЕТ',0xe7e5e0,1.28,y)
- // South end towards the car park: plain glazing, mostly hidden in the footage.
- const e=[-1172.4,-97.2],g=unit([.84,-.54]);pane(t,e,g,0,9,.4,2.9,0x5d6063,0x66757c,6,.08,y)
+ const f=[.843,-.538],n=[.535,.845],at=(u,d=0)=>AT(u,-d),o=at(8.2),front=(u,w,h,K,d,c)=>plate(t,at(u),f,0,w,h,K,d,c,1,y)
+ if(!t.detail){
+  front(8.4,16.4,.3,3.25,.06,0x3a4147)
+  for(let i=0;i<=11;i++)front(.3+i*1.48,.09,.3,3.3,.12,0x25272a)
+  front(8.4,16.4,2.4,2.48,.11,0x25272a);front(8.4,16.5,3.3,4.1,.1,0x2d2f33);for(const u of [.2,5.6,11,16.5])front(u,.25,3.3,4.15,.16,0x6b6f74)
+  // Canopy and its two posts, the sign on a white plate.
+  const c=AT(-1.3,1.4);box(G,AT(-.9,3.2),[.843,-.538],9.6,5.2,3.5,5.1,0x5d6167,0x4b4e52)
+  for(const q of [[-3.1,-1.1],[-3.1,2.9]])box(G,AT(...q),[1,0],.26,.26,-1,3.5,0x34363a)
+  plate(t,AT(-.9,-1.6),f,0,3.3,3.65,4.95,.05,0xe6e4de,1,y)
+  // Second glazed side on the lane, then the side door under its own canopy.
+  const s=AT(0,5.4);plate(t,s,n,0,8.6,.3,3.3,.06,0x3a4147,1,y);for(let i=0;i<=5;i++)plate(t,s,n,-4.3+i*1.72,.09,.3,3.3,.12,0x25272a,1,y)
+  const q=AT(0,12.2);plate(t,q,n,0,1.1,.05,2.4,.08,0x74787c,1,y);box(G,AT(-.8,12.2),[n[1],-n[0]],3.2,1.6,2.9,3.2,0x45484c)
+  // Loading bay with its door, tin canopy and the iron stairs beside it.
+  const b=AT(27.6,5);plate(t,b,f,.1,3.1,-.4,3.1,.06,0xc9c8c3,1,y);plate(t,b,f,.1,2.8,-.4,2.95,.1,0x2b2d30,1,y);plate(t,b,f,2.4,.8,2.2,2.9,.1,0xb9b36e,1,y)
+  box(G,AT(27.6,4.2),[.535,.845],5.4,1.9,3.35,3.5,0x9a9c9c,0xb0b2b2)
+  for(let i=0;i<8;i++)box(G,AT(32,6+i*.55),[.535,.845],1.1,.5,.35+i*.4,.42+i*.4,0x35373a)
+  for(const d of [6,10])for(const u of [31.5,32.5])box(G,AT(u,d),[1,0],.06,.06,-1,d>7?5:1.6,0x35373a)
+  // Flag at the corner and bright lamps of the hall behind the glass.
+  tube(t,[AT(-3.2,-1.7)[0],y+3.4,AT(-3.2,-1.7)[1]],[AT(-3.9,-2.2)[0],y+5.2,AT(-3.9,-2.2)[1]],.03,0xc9c9c4,4)
+  const F=(a,h)=>{const q=AT(-3.3-a*.15,-1.8-a*.1);return [q[0]+a*.8,y+h-a*.55,q[1]-a*.2]};t.quad(F(0,4),F(1,4.1),F(1,4.7),F(0,4.6),0x4d84b4);t.quad(F(0,3.4),F(1,3.5),F(1,4.1),F(0,4),0xd2bd45)
+  return
+ }
+ for(let i=0;i<11;i++){front(1.04+i*1.48,1.34,.4,2.38,.09,[0x56646b,0x4b585f,0x63706f][i%3]);front(1.04+i*1.48,1.34,2.5,3.22,.09,0x6b7a80)
+  for(const h of [1.5,2,2.75])front(1.04+i*1.48+.2*sin(i*3+h),.5+.5*abs(sin(i*5+h)),h,h+.05,.115,0xc8c26a)}
+ for(let i=0;i<4;i++)front(3+i*1.25,1,1,2.2,.14,i%2?0x6f8f8d:0x8a9a6a)
+ for(let i=0;i<5;i++)plate(t,AT(0,5.4),n,-3.44+i*1.72,1.58,.4,3.2,.09,i%2?0x56646b:0x62717a,1,y)
+ // Joints of the fascia panels.
+ for(let u=2;u<24;u+=2.4)front(u,.03,4.15,6,.3,0x3d4044);for(const h of [4.75,5.35])front(12,24,h,h+.03,.3,0x3d4044)
+ text(t,AT(-.9,-1.6),f,0,3.85,.9,'АТБ',0xb02a35,.1,y)
+}
+// Wet asphalt, kerb stones and low yellow domes round the supermarket; the lot behind it ends at rusty sheets, 441-460 s.
+function market(t){
+ if(t.detail)return
+ area(t,[AT(0,0),AT(-2.4,-2.4),AT(-9.5,-1.5),[-1162.6,-77.5],[-1167.6,-67],[-1182.6,-44],[-1190,-36],[-1196,-49.5],[-1200,-61.5],[-1204,-62]],.235,(x,z)=>shade(0x74736f,.96+.06*abs(sin(x*2+z))),1)
+ strip(t,[AT(0,-.9),AT(20,-.9)],1.8,.34,0x8c8982,0x98958c);strip(t,[AT(-1.9,-2.2),AT(-1.9,11)],3.4,.34,0x8c8982,0x98958c)
+ for(const q of [[1,-1.4],[4,-1.4],[7,-1.4],[19,-1.4],[22,-1.3],[-3.3,-1.8],[-3.3,1],[-3.3,4.4],[-3.3,8]]){const o=AT(...q),y=t.ground(...o)+.38
+  for(let i=0;i<8;i++){const P=(k,r,h)=>[o[0]+r*cos(k*PI/4),y+h,o[1]+r*sin(k*PI/4)];t.quad(P(i,.34,0),P(i+1,.34,0),P(i+1,.25,.2),P(i,.25,.2),0xc9b93a,1,.9);t.tri(P(i,.25,.2),P(i+1,.25,.2),P(0,0,.29),0xd6c646)}}
+ // Trolley rails, the parcel machine and white lane marks.
+ for(let i=0;i<4;i++){const a=AT(1+i*1.1,-1.2),y=t.ground(...a)+.35;for(const e of [0,.9]){const b=AT(1+i*1.1+e,-1.2);tube(t,[b[0],y,b[1]],[b[0],y+.9,b[1]],.025,0xaeb0b0,4)}const b=AT(1.9+i*1.1,-1.2);tube(t,[a[0],y+.9,a[1]],[b[0],y+.9,b[1]],.025,0xaeb0b0,4)}
+ box(t,AT(18,-.5),[.538,.843],2.6,.7,0,2.1,0x26282a)
+ for(let i=0;i<7;i++)strip(t,[AT(-6.3,3+i*5),AT(-6.3,5.4+i*5)],.13,.27,0xb9b8b1)
 }
 function pylon(t){
  const o=[-1161.3,-83.5],f=unit([.45,.9]),d=[.9,-.45]
  if(!t.detail){box(t,o,d,1.1,.35,0,3.1,0xdddcd7);box(t,o,d,2.1,.4,3.1,3.5,0x37393c);box(t,o,d,1.8,.42,3.6,4.2,0xdddcd7);box(t,o,d,2.7,.5,4.5,6.4,0xe9e8e3);box(t,o,d,.5,.3,4.2,4.5,0x37393c);box(t,o,d,2.72,.54,4.5,5.15,0x303236);return}
  for(const g of [f,[-f[0],-f[1]]]){text(t,o,g,0,5.33,.72,'АТБ',0xb02a35,.3);text(t,o,g,0,4.65,.36,'МАРКЕТ',0xe9e8e3,.3);plate(t,o,g,0,1.3,3.7,4.1,.24,0xc04438)}
 }
+function barrel(p,t){
+ const y=shell(p,t,{h:2.9,wall:0xcfcfcb,roof:0x3c5147}),W=3.05,P=(a,h,d)=>[-1191.6+a,y+h,-137.2-d],q=i=>[-W*1.08*cos(i*PI/8),2.55+1.75*sin(i*PI/8)],o=[-1191.6,-137.3],f=[.07,1]
+ if(!t.detail){
+  for(let i=0;i<8;i++){const [a,h]=q(i),[b,H]=q(i+1);t.quad(P(a,h,-.5),P(b,H,-.5),P(b,H,7),P(a,h,7),0x46594b,1,.78+.24*sin((i+.5)*PI/8));t.tri(P(a*.97,h,-.3),P(b*.97,H,-.3),P(0,2.5,-.3),0x45302f);t.tri(P(a*.97,h,7),P(b*.97,H,7),P(0,2.5,7),0xc4c4c0);t.quad(P(a,h,-.5),P(b,H,-.5),P(b*.93,H-.15,-.5),P(a*.93,h-.1,-.5),0x3a2826)}
+  plate(t,o,f,0,5.9,-.3,2.6,.1,0x45302f,1,y);box(t,[-1191.6,-136],[1,0],6.4,2.2,-.1,.2,0x8f8d87);plate(t,[-1191.6,-136.9],f,.2,2.6,3.05,3.5,.15,0xaeb46a,1,y)
+  box({...t,ground:()=>y},[-1188.3,-139.4],[0,1],.9,.4,1.7,2.3,0xdadad6)
+  plate(t,[-1183.6,-144.7],[1,-.07],0,1.4,1,2.1,.06,0x8f8f88,1,y)
+ }
+ pane(t,o,f,-1.9,1.7,.8,2.3,0xe9e9e4,0x5c686b,2,.13,y);pane(t,o,f,0,1.1,.1,2.3,0xe9e9e4,0x6a7574,1,.13,y);pane(t,o,f,1.9,1.7,.8,2.3,0xe9e9e4,0x5c686b,2,.13,y)
+ if(t.detail)for(let i=0;i<14;i++)plate(t,[-1183.6,-144.7],[1,-.07],-2.8+i*.43,.03,.3,2.7,.03,0xb5b5b0,1,y)
+}
 function green(p,t){
- const y=shell(p,t,{h:5.4,wall:0x56645b,roof:0x3b5044,rim:.3,out:.5}),f=[1,.03],o=[-1189,-156],n=[0,1],q=[-1196,-147.1]
+ const y=shell(p,t,{h:5.4,wall:0x4c5550,roof:0x374a40,rim:.3,out:.5}),f=[1,.03],o=[-1189,-156],n=[0,1],q=[-1196,-147.1]
  if(!t.detail){
   // Gable over the road half, white pediment, dark green lower floor.
   const R=(x,z,h)=>[x,y+h,z]
   t.quad(R(-1188,-165.3,5.4),R(-1204.5,-164.5,5.4),R(-1204.5,-156,8),R(-1188,-156,8),0x3b5044,1,.85)
   t.quad(R(-1188,-146.6,5.4),R(-1204.5,-146,5.4),R(-1204.5,-156,8),R(-1188,-156,8),0x3b5044,1,1)
   t.tri(R(-1188.6,-165,5.4),R(-1188.6,-147,5.4),R(-1188.6,-156,7.9),0xdcdbd6,1,.95);t.tri(R(-1204.4,-165,5.4),R(-1204.4,-147,5.4),R(-1204.4,-156,7.9),0xdcdbd6,1,.8)
-  plate(t,o,f,0,16.8,0,2.9,.06,0x46554c,1,y);plate(t,q,n,0,14.6,0,2.9,.08,0x46554c,1,y)
+  plate(t,o,f,0,16.8,0,2.9,.06,0x3e4743,1,y);plate(t,q,n,0,14.6,0,2.9,.08,0x3e4743,1,y)
   plate(t,o,f,0,16,2.9,3.1,1,0x39443e,1,y)
  }
  for(const u of [-6,-2,2,6]){pane(t,o,f,u,1.7,3.5,4.8,0xefeee9,0x59676e,2,.06,y);pane(t,o,f,u,2.2,.5,2.4,0xdad9d2,0x56646b,2,.1,y)}
@@ -605,7 +685,7 @@ function green(p,t){
 }
 // Flower kiosk: pale walls with a purple banner under a hipped orange tile roof, 42-46 s.
 function tile(t){
- const o=[-1172,-146],d=unit([-.3,-.95]),f=[.95,-.3],n=[.3,.95]
+ const o=[-1174.6,-155.6],d=unit([-.3,-.95]),f=[.95,-.3],n=[.3,.95]
  if(!t.detail){
   box(t,o,d,6,5,-.4,3,0xcfc9bd)
   const y=t.ground(...o),P=(a,b,h)=>[o[0]+d[0]*a+f[0]*b,y+h,o[1]+d[1]*a+f[1]*b],c=[[-3.6,-3.1],[3.6,-3.1],[3.6,3.1],[-3.6,3.1]]
@@ -646,14 +726,14 @@ function gate(t){ // Arched market entrance and the grey wall left of the sweets
   t.quad(P(a,1.2,b),P(c,1.2,e),P(c,-5,e),P(a,-5,b),0x6e6a62,1,.8+.2*sin((i+.5)*PI/8));t.tri(P(a,-.2,b),P(c,-.2,e),P(0,-.2,2.7),0x4f6f8a,1,.9)}
 }
 function pink(t){ // Pinkish kiosk with a violet awning, soft-drink posters and a billboard above, 55-56 s.
- const o=[-1197,-170.5],f=unit([.5,-.87]),d=[.87,.5]
+ const o=[-1204.3,-180.2],f=unit([.5,-.87]),d=[.87,.5]
  if(!t.detail){
   box(t,o,d,9,4.6,-.4,3.4,0xa58a80,0x3d3f41);plate(t,o,f,-2.4,3.6,1.5,2.8,2.35,0x3a3f42)
   plate(t,o,f,-2.4,3.8,2.9,3.6,2.9,0x7b6a93);plate(t,o,f,-3.4,1.3,.3,1.4,2.36,0x465a80);plate(t,o,f,-1.7,1.7,.3,1.4,2.36,0x773d37);plate(t,o,f,1.7,1.5,0,2.3,2.36,0x37302d)
   plate(t,o,f,-1.5,6,3.9,6.4,.6,0xd9dfd8);plate(t,o,f,-1.5,6,3.9,6.4,.5,0x77797a);plate(t,o,f,-.2,2.6,3.9,4.5,.63,0x8b7fb2)
   for(const u of [-4,1])plate(t,o,f,u,.14,3.3,3.95,.55,0x606263)
  }else text(t,o,f,-2.2,5.3,.34,'ІНТЕРНЕТ',0x5d6568,.64)
- spruce(t,[-1201,-178.5],6.5,1.5,0x2e4536)
+ spruce(t,[-1210.2,-185.5],6.5,1.5,0x2e4536)
 }
 function exchange(p,t){
  const H=11.5,y=shell(p,t,{h:H,wall:0xb9b2a2,roof:0x6d6a64,base:0x8b8577,rim:.15,out:.1})
@@ -678,11 +758,15 @@ function wallShops(t){
  for(const [u,w] of [[-4.6,3.6],[0,2.2],[4.4,3.8]])pane(t,o,f,u,w,.4,2.6,0xded9d4,0x6d5a66,4,D)
  if(!t.detail){ // bank and a small white kiosk on the north side, 46-50 s
   const e=[.929,-.369],g=[.369,.929],Q=(s,q)=>[-1183+e[0]*s+g[0]*q,-226.7+e[1]*s+g[1]*q]
-  box(t,Q(11.5,1.2),e,8,2.4,-.6,3.1,0x35466e,0x3b3d3f);plate(t,Q(11.5,2.4),g,0,8,2.3,2.55,.06,0xc2b043);plate(t,Q(11.5,2.4),g,-.3,3.4,0,2.2,.06,0xc9c8b4)
-  box(t,Q(18.5,1.3),e,5.5,2.6,-.6,3,0x6b4f43,0x4b3a33)
-  const k=Q(27,5),y=t.ground(...k),R=(a,b,h)=>[k[0]+e[0]*a+g[0]*b,y+h,k[1]+e[1]*a+g[1]*b];box(t,k,e,4.6,3.4,-.5,2.5,0xc9c6be)
-  for(const q of [-1,1])t.quad(R(-2.6,q*2,2.4),R(2.6,q*2,2.4),R(2.6,0,3.6),R(-2.6,0,3.6),0x6a4c42,1,q>0?1:.8);for(const a of [-2.3,2.3])t.tri(R(a,-1.7,2.5),R(a,1.7,2.5),R(a,0,3.5),0xc9c6be,1,.9)
+  // Violet shop flush with the wall and its grey annexe, as filmed at 372-375 s of the fourth drive.
+  box(t,Q(12.4,.12),e,7.4,.3,-.6,3.2,0x8d8c96);box(t,Q(12.4,.2),e,7.6,.5,3.1,4,0x37336b);plate(t,Q(12.4,.45),g,0,7.5,3.12,3.22,.02,0xc2b043)
+  plate(t,Q(12.4,.27),g,-.3,1.7,.1,2.6,.04,0xe4e4df);plate(t,Q(12.4,.27),g,-2.5,1.8,.5,2.7,.04,0x433e7c);plate(t,Q(12.4,.27),g,2.3,2.2,.5,2.7,.04,0x433e7c)
+  box(t,Q(12.7,1),e,2.6,1.3,-.5,.1,0x8f8c85)
+  box(t,Q(5.4,1.7),e,5.8,3.4,-.6,3.4,0x62636d,0x57554f);box(t,Q(5.4,1.7),e,6.2,3.8,3.3,3.5,0x55524f);plate(t,Q(5.4,3.4),g,-1.2,2.1,.7,3,.05,0x3b3772);plate(t,Q(5.4,3.4),g,-1.2,1.7,1.9,2.6,.08,0xd0b641);plate(t,Q(5.4,3.4),g,1.8,1.1,.8,2.6,.05,0xd9d8d3)
+  const k=Q(28.7,4.3),y=t.ground(...k),R=(a,b,h)=>[k[0]+e[0]*a+g[0]*b,y+h,k[1]+e[1]*a+g[1]*b];box(t,k,e,4.6,3.4,-.5,2.5,0xc0ab7c)
+  for(const q of [-1,1])t.quad(R(-2.6,q*2,2.4),R(2.6,q*2,2.4),R(2.6,0,3.6),R(-2.6,0,3.6),0x6f3038,1,q>0?1:.8);for(const a of [-2.3,2.3])t.tri(R(a,-1.7,2.5),R(a,1.7,2.5),R(a,0,3.5),0xc9c6be,1,.9)
   plate(t,k,g,.4,2.4,.8,2.1,1.75,0x59656b)
  }
  text(t,P(1,7.6),f,0,3.15,.4,'НАПОЇ-ТЮТЮН',0xcfe3a0,.56)
 }
+export {area,strip,zebra,shell,crossing}

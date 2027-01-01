@@ -49,7 +49,7 @@ function wall(t,a,b,y){
 const glass=[0x46535b,0x56646b,0x3d4a52,0x5f6668]
 // --- Street surface --------------------------------------------------------
 // Mouths of side streets: centre on the axis, drift per metre away from it, half width, corner radius.
-const gapsL=[{c:92.2,k:-.3,w:2.8,R:7},{c:155,k:-.37,w:2.3,R:5},{c:207.9,k:-.41,w:1.9,R:3},{c:221.8,k:-.31,w:1.9,R:3},{c:319,k:-.217,w:3.1,R:7},{c:445.7,k:-.28,w:2.4,R:5}]
+const gapsL=[{c:92.2,k:-.3,w:2.8,R:7},{c:155,k:-.37,w:2.3,R:5},{c:207.9,k:-.41,w:1.9,R:3},{c:221.8,k:-.31,w:1.9,R:3},{c:323,k:-.22,w:3.1,R:7},{c:445.7,k:-.28,w:2.4,R:5}]
 const gapsR=[{c:206,k:.05,w:3.4,R:4},{c:361.4,k:.14,w:2.4,R:5}]
 function mouth(g,d){
  const q=max(0,3.5+g.R-d),o=g.R-sqrt(max(0,g.R**2-q*q)),c=g.c+g.k*d
@@ -589,8 +589,8 @@ function brickFence(t){
   for(const s of [443,444.6,449,451.7,454.3,456.9,459.5,462]){box(t,q(s),A,.6,.6,-.3,s<450?2.3:2,0x7b776e);box(t,q(s),A,.7,.7,s<450?2.3:2,(s<450?2.3:2)+.1,0x8f8c84)}
   box(t,q(446.8),A,3.8,.06,.15,1.9,0x2f3131);box(t,q(443.8),A,1.1,.06,.15,1.9,0x2f3131)
   for(const s of [443,444.6,449]){const o=q(s),y=t.ground(...o)+2.68;for(let i=0;i<8;i++){const c=(j,r,h)=>[o[0]+r*cos(j*PI/4),y+h,o[1]+r*sin(j*PI/4)];t.quad(c(i,.2,-.1),c(i+1,.2,-.1),c(i+1,.2,.1),c(i,.2,.1),0xd9d9d2);for(const k of [-1,1])t.tri(c(i,.2,k*.1),c(i+1,.2,k*.1),[o[0],y+k*.25,o[1]],0xd9d9d2,1,k>0?1:.8)}}
-  // White precast fence up to the crest.
-  for(let s=464;s<530;s+=2.6){box(t,R(s+4,d-.3),A,.16,.18,-.2,1.75,0xb9b6ab);box(t,R(s+5.3,d-.3),A,2.5,.08,-.2,1.55,0xaeab9f)}
+  // White precast fence up to the side road; beyond it stand the white piers of s21.
+  for(let s=464;s<530;s+=2.6){if(R(s+6.6,d)[0]>-1033)continue;box(t,R(s+4,d-.3),A,.16,.18,-.2,1.75,0xb9b6ab);box(t,R(s+5.3,d-.3),A,2.5,.08,-.2,1.55,0xaeab9f)}
  }else{
   for(let s=425;s<431;s+=.35)box(t,q(s),A,.02,.03,.85,1.85,0x6e3f35)
   for(let s=433.3;s<442;s+=.22){if([436,439.2].some(k=>abs(k-s)<.3))continue;box(t,R(s+4,d+.03),A,.025,.03,.55,1.85,0xb9bbbb)}
