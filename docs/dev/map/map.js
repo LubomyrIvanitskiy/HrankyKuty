@@ -333,8 +333,9 @@ async function jpeg(image,key){
 }
 const BAB=window.BABYLON
 if(!BAB)throw Error('Babylon.js')
-const engine=new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
-const g=view.getContext('webgl')
+const fallbackCamera=(new URLSearchParams(window.location.search).has('cpu')||!view.getContext('webgl',{alpha:false,antialias:true,stencil:false}))?streetCPU(view):null
+const engine=fallbackCamera?.engine||new BAB.Engine(view,true,{alpha:false,antialias:true,stencil:false,disableWebGL2Support:true,doNotHandleContextLost:true,preserveDrawingBuffer:false},false)
+const g=fallbackCamera?.gl||view.getContext('webgl')
 engine.setState(false);engine.setDepthFunctionToLessOrEqual()
 // Leaves and crops are pictures with holes: their alpha becomes edge coverage while nothing is blended.
 {
@@ -1669,6 +1670,14 @@ function height(x,z,uncut=false){
 }
 function survey(x,z,uncut=false){
  const dx=x-.164*mx,dz=z-.972*mz
+ // Low-resolution DEM includes the apartment roofs. Blend to a shallow
+ // estimated grade in this courtyard only, matching mesh and walking heights.
+ if(dx> -2770&&dx< -2490&&dz>210&&dz<490){
+  const r=max(0,min(1,(140-max(abs(dx+2630),abs(dz-350)))/63))
+  const level=regional(.164*mx-2656,.972*mz+328)+.012*(dz-328)-.006*(dx+2656)
+  const h=regional(x,z)
+  return h+(level-h)*r*r*(3-2*r)
+ }
  if(!valley||abs(dx)>=2048||dz<=-1776||dz>=3600)return regional(x,z)
  const u=(dx+2048)/4,v=(dz+1776)/4,i=floor(u),j=floor(v)
  let y=interp(valley,1025,i+j*1025,u-i,v-j)/10
@@ -2300,12 +2309,48 @@ function haiovaThuja(v,u,w,y,far){
   if(j<bands.length-1){vertex(i+1,j-1);vertex(i,j);vertex(i+1,j)}
  }
 }
+const includeRozdil=true,cityRide=false,rideCamera=false,archiveNR=new URLSearchParams(window.location.search).get('nr')==='1980'
+const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1200)&&z>=-2100&&z<=2400
+let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
+function updateRozdil(){
+ const x=X-hx,z=Z-hz
+ const active=includeRozdil&&!!village&&(cityRide||!houseYear())&&x<(cityRide?3100:-540)&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
+ if(!active&&!cityActive)return
+ cityActive=active
+ if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
+  openingRozdil=true
+  import('./novyi-rozdil/scene.js?v=yard3').then(m=>m.create({
+   fullCity:cityRide,roads:village.roads,onWallsReady:()=>{checkCitySpawn=true;clearGroves()},houses:village.houses,editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+   refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
+  })).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
+   .finally(()=>{openingRozdil=false;prev=''})
+ }
+ try{
+  const msg=rozdil?rozdil.update(x,z,shortRange(),active):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
+  // A shared foot view may have arrived before its building outlines.
+  if(rideCamera)window.rideCityReady=!inRozdil(x,z)||!!rozdil?.nearReady(x,z)
+  if(active&&checkCitySpawn&&rozdil&&!rideCamera){
+   checkCitySpawn=false
+   if(strolling&&abs(feetY-walkSurface(X,Z))<.5&&rozdil.blocked(x,z)){
+    escape:for(let r=.5;r<=64;r+=.5)for(let i=0;i<32;i++){
+     const dir=bearing+Math.PI+i*Math.PI/16
+     const u=X+r*sin(dir),v=Z+r*cos(dir)
+     if(solid(u,v)||blockedSite(u-hx,v-hz))continue
+     X=u;Z=v;feetY=walkSurface(u,v);Y=feetY+1.68;prev='';break escape
+    }
+   }
+  }
+  const credit=(active?(msg?msg+' · ':'')+'OpenFreeMap · © OpenMapTiles · ':'')+'© OpenStreetMap contributors'
+  if(ui('credits').textContent!==credit)ui('credits').textContent=credit
+ }catch(e){console.warn(e);rozdil=null;cityRetry=Date.now()+30000}
+}
 function grove(x,z){
  const v=[]
  for(let i=0;i<12;i++)for(let j=0;j<12;j++){
   const a=x+8*i,b=z+8*j,q=hash(a,b),u=8*i+1+6*hash(a+1,b),w=8*j+1+6*hash(a,b+2)
   if(buildings.size&&buildings.has(cell(x+u,z+w)))continue
   const ox=x+u-hx,oz=z+w-hz
+  if(rozdil?.roadAt(ox,oz,4))continue
   if((ox>175&&ox<225&&abs(oz-156)<5)||(ox>-118&&ox<-85&&oz>-180&&oz< -130))continue
   // Reserve the mapped village even while the canopy is loading or unavailable.
   if(abs(ox)<1536&&abs(oz-280)<1536)continue
@@ -2335,7 +2380,7 @@ function grove(x,z){
   }
  }
  for(const [u,w,h,width,thuja,row] of crowns.get(x+','+z)||[]){
-  if(absentTrees.has(row))continue
+  if(absentTrees.has(row)||rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46)))continue
   const ground=surface(x+u,z+w),seed=hash(floor(x+u),floor(z+w)),r=min(5.8,1.2+h*.25)
   if(thuja){haiovaThuja(v,u,w,ground,false);continue}
   orchard(v,u,w,ground,h,width||min(h*.46,r)*(.91+.31*seed),seed)
@@ -2473,6 +2518,7 @@ function drawGrass(){
 function distantGrove(x,z,items){
  const v=[]
  for(const [u,w,h,width,thuja] of items){
+  if(rozdil?.roadAt(x+u-hx,z+w-hz,min(5.8,width||h*.46)))continue
   if(thuja){haiovaThuja(v,u,w,surface(x+u,z+w),true);continue}
   const y=surface(x+u,z+w),k=hash(floor(x+u),floor(z+w))
   const r=width||min(h*.46,5.8,1.2+h*.25)*(.91+.31*k)
@@ -6993,7 +7039,7 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
  for(const h of homes){
   const dx=h.x-x,dz=h.z-z,d2=dx*dx+dz*dz
   const r=h.swap?.r??h.r,far=range+r,near=nearRange+r
-  h.lod=exclude?.has(h.id)||d2>far*far?0:d2>near*near?1:2
+  h.lod=(h.id===776&&cityActive&&rozdil?.schoolVisible()&&!houseEdit(776))||exclude?.has(h.id)||d2>far*far?0:d2>near*near?1:2
  }
  for(let layer=1;layer<=2;layer++){
   let first=-1,end=0
@@ -7579,7 +7625,7 @@ function startDriveLink(){
 }
 function footTarget(hash){
  const m=/^#foot\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,4}(?:\.\d+)?)\/(-?\d{1,3}(?:\.\d+)?)\/(-?\d(?:\.\d+)?)$/.exec(hash)
- if(!m||abs(+m[1])>1900||abs(+m[2])>1600||abs(+m[3])>360||abs(+m[4])>1.42)return null
+ if(!m||((abs(+m[1])>1900||abs(+m[2])>1600)&&!inRozdil(+m[1],+m[2]))||abs(+m[3])>360||abs(+m[4])>1.42)return null
  return {x:+m[1],z:+m[2],heading:+m[3]*Math.PI/180,tilt:+m[4]}
 }
 function footUnavailable(a,b){
@@ -8975,8 +9021,8 @@ function planeAt(x,y){
 }
 function moveAnchor(dx,dz){
  heightBias*=Math.exp(-hypot(dx,dz)/120)
- pivotX=clamp(pivotX+dx,hx-1900,hx+1900)
- pivotZ=clamp(pivotZ+dz,hz-1600,hz+1600)
+ pivotX=clamp(pivotX+dx,hx-4900,hx+1900)
+ pivotZ=clamp(pivotZ+dz,hz-(pivotX<hx-1200?2100:1600),hz+(pivotX<hx-1200?2400:1600))
  placeEye()
 }
 function navZoom(f,x=innerWidth/2,y=innerHeight/2){
@@ -10834,6 +10880,7 @@ function blendPast(w,h,alpha){
 let lastCamera='',lastMotion=0
 const sceneYear=i=>dates[i]<-8000?-8000:dates[i]>=2009?0:(dates[i]||0)
 function loop(now){
+ updateRozdil()
  if(document.hidden||window.PlanBridge?.active){last=now;return}
  const locked=comparing||!panel.hidden||Huts.dialog.open
  const delta=(now-last)/1000;if(!locked)measure(delta);let dt=clamp(delta,0,.18);last=now
@@ -11003,7 +11050,7 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex);epoch=null;return
  }
  if(generation%45===1)getCover(X,Z)
- ui('credits').hidden=hypot(X-hx,Z-hz)>3300
+ ui('credits').hidden=!cityActive&&hypot(X-hx,Z-hz)>3300
  if(epoch){
   // The shared modern mesh keeps modern surface codes. The old-map pass reads
   // the same numbers as thatch or limewash and paints paths yellow.
@@ -11018,6 +11065,10 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)
   drawFlames(now,R,B)
   epoch=null;return
+ }
+ if(cityActive&&rozdil){
+  fx.setFloat(objects,2);fx.setFloat3(U.offset,hx-X,-Y,hz-Z)
+  rozdil.draw();fx.setFloat(objects,0)
  }
  drawVillage(cleanToday||eraTime===today,cleanToday?null:absentHouses)
  if(treesNear(clearance))drawGroves()
@@ -11168,10 +11219,37 @@ for(const [key,[title,date,x,z,span]] of Object.entries(eventViews)){
 }
 localViews['#event-church']=localViews['#church']
 localViews['#event-school']=localViews['#school']
+if(includeRozdil)localViews['#novyi-rozdil']=[-2147,-220,0,310,-.78]
+if(includeRozdil){
+ localViews['#nr-palace']=[-2149.221,81.257,0.54,17,-0.49]
+ localViews['#nr-shevchenko']=[-1418.358,-225.899,1.31,6,-0.32]
+ localViews['#nr-halychyna']=[-2898.676,106.754,0.72,110,-0.68]
+ localViews['#nr-mall']=[-1637.455,-233.935,2.45,24,-0.32]
+ localViews['#nr-bam']=[-1150,-645,-.45,152,-.43]
+ localViews['#nr-wall']=[-1225.04,-443.776,-0.32,78,-0.366]
+ localViews['#nr-freedom']=[-1806,-104,0,9,-0.32]
+ localViews['#nr-church1']=[-1508.493,261.078,0.25,42,-0.32]
+ localViews['#nr-church2']=[-2364.012,-235.829,1.88,31,-0.32]
+ if(!archiveNR){
+  localViews['#nr-music']=[-2843,545,-1.95,11,-.24]
+  localViews['#nr-yard']=[-2658,326,.86,3.3,-.15]
+  localViews['#nr-street']=[-2850,463,.105,3,-.06]
+ }
+ localViews['#nr-school1']=[-2511.099,318.848,-0.86,44,-0.429]
+ localViews['#nr-school2']=[-2104.536,242.05,-1,49,-0.413]
+ localViews['#nr-school3']=[-1936.821,-422.74,0.39,58,-0.442]
+ localViews['#nr-school4']=[-1377.443,-567.416,0.84,49,-0.392]
+ localViews['#nr-school5']=[-943.556,-254.767,0.39,43,-0.419]
+ localViews['#nr-hospital']=[-1582.083,-521.795,-1.17,54,-0.432]
+ localViews['#nr-clinic']=[-1683.283,-409.739,1.94,39,-0.441]
+ localViews['#nr-oval']=[-1996.918,-319.558,0.17,75,-0.644]
+ localViews['#nr-east']=[-911.668,-222.021,0.25,86,-0.592]
+ localViews['#nr-north']=[-2591.495,531.217,0.47,64,-0.645]
+}
 function houseView(){
  const key=window.location.hash
  // Recognize registered detail views at startup and on hash changes.
- return (key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
+ return (key.startsWith('#nr-')||key==='#novyi-rozdil'||key==='#haiova-lane882'||key==='#haiova-yard882'||/^#(?:haiova|shkilna)-\d+(?:-[a-z0-9]+)*$/.test(key))?localViews[key]:undefined
 }
 function localView(){return houseView()||localViews[location.hash]}
 let brickView=false,serial=0
@@ -11414,7 +11492,7 @@ window.addEventListener('keyup',e=>{
 })
 function solid(x,z){
  const a=x-hx,b=z-hz
- if(abs(a)>1900||abs(b)>1600)return true
+ if(((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))||cityActive&&rozdil?.blocked(a,b))return true
  if(streetWalls)return hypot(a-wayside.x,b-wayside.z)<.74||hypot(a+45,b+45)<1.36||footBlocked(streetWalls,x,z)
  for(const [u,w,c,s,l,r] of streetScene?.blocks||[]){
   if(abs((a-u)*c-(b-w)*s)<l&&abs((a-u)*s+(b-w)*c)<r)return true
