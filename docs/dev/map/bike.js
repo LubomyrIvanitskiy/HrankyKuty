@@ -451,6 +451,29 @@ function waterMesh(c){
  return new Float32Array(out)
 }
 let audio,tick=0,turnOf=0,noise,wind,hiss,squeal,wash,breathing=0
+// Load once, alongside the bicycle AudioContext, off the frame loop.
+let voiceBuffer,voiceSource,voiceRequest,voicedFall
+function loadVoice(){
+ if(!voiceBuffer&&!voiceRequest)voiceRequest=fetch(new URL('./kholiera.mp3',import.meta.url))
+  .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+  .then(bytes=>audio.decodeAudioData(bytes))
+  .then(buffer=>{voiceBuffer=buffer})
+  .catch(()=>{voiceRequest=null})
+}
+function stopVoice(){
+ if(voiceSource){voiceSource.stop();voiceSource=null}
+ voicedFall=null
+}
+function exclaim(fall,t){
+ if(!fall||fall===voicedFall||!voiceBuffer)return
+ stopVoice()
+ voicedFall=fall
+ const src=voiceSource=audio.createBufferSource()
+ src.buffer=voiceBuffer
+ src.connect(audio.destination)
+ src.onended=()=>{if(voiceSource===src)voiceSource=null}
+ src.start(t+.09)
+}
 export function enableSound(){
  try{
   if(!audio){
@@ -462,6 +485,7 @@ export function enableSound(){
    o.connect(b).connect(g).connect(audio.destination);o.start();squeal={o,g:g.gain}
   }
   if(audio.state==='suspended')audio.resume().catch(()=>{})
+  loadVoice()
  }catch{}
 }
 function tone(at,f,level,long){
@@ -480,7 +504,7 @@ export function bell(){
  const t=audio.currentTime+.01
  for(let i=0;i<9;i++)bowls(t+i*.055+(i>4?.16:0),1.5)
 }
-export function silence(){if(audio)for(const p of [wind.g,hiss.g,squeal.g,wash.g]){p.cancelScheduledValues(0);p.setTargetAtTime(0,audio.currentTime,.06)}}
+export function silence(){stopVoice();if(audio)for(const p of [wind.g,hiss.g,squeal.g,wash.g]){p.cancelScheduledValues(0);p.setTargetAtTime(0,audio.currentTime,.06)}}
 const feel=ms=>{try{navigator.vibrate?.(ms)}catch{}}
 export function sound(c,dt){
  if(!dt)return
@@ -493,7 +517,7 @@ export function sound(c,dt){
  hold(wind.g,Math.min(.85,(v/13)**2*.62)*(1+.25*sin(t*2.1)+.15*sin(t*5.3)));wind.b.frequency.setTargetAtTime(300+48*v,t,.2)
  hold(hiss.g,c.air>.05||c.fall?0:Math.min(.4,v*.032));hold(wash.g,c.fall?0:Math.min(1.1,c.wade*v*.17)*(1+.3*sin(t*17)*sin(t*6.1)));hold(squeal.g,c.front>.25&&v>1.2?.035*c.front:0);squeal.o.frequency.setTargetAtTime(1080+26*v,t,.05)
  for(const w of c.news){
-  if(w==='down'){puff(t,150,.8,1.3,.3);puff(t+.05,2600,1.5,.35,.22);bowls(t+.03,.7);bowls(t+.21,.35)}
+  if(w==='down'){exclaim(c.fall,t);puff(t,150,.8,1.3,.3);puff(t+.05,2600,1.5,.35,.22);bowls(t+.03,.7);bowls(t+.21,.35)}
   if(w==='chain')for(let i=0;i<7;i++)puff(t+i*.045+Math.random()*.02,2600+900*Math.random(),6,.7,.05)
   if(w==='link'){puff(t,3100,7,.8,.05);puff(t+.06,2300,7,.6,.05)}
   if(w==='chained'){puff(t,1500,4,.9,.09);bowls(t+.08,.3)}
