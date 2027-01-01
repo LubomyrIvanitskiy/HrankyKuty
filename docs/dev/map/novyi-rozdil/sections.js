@@ -1,6 +1,6 @@
 // Connects the street sections to the streamed city. Sections never edit shared files.
-import sections from './sections/index.js?v=s1'
-import {block} from './block.js?v=s1'
+import sections from './sections/index.js?v=sv1'
+import {block} from './block.js?v=sv1'
 const {hypot,max,min}=Math
 const byId=new Map(sections.map(s=>[s.id,s]))
 export const routes=sections.flatMap(s=>s.route?.length>1?[s.route]:[])
@@ -25,8 +25,11 @@ const paved=sections.flatMap(s=>s.route?.length>1&&s.pave!==false?[s.route]:[])
 export const near=(x,z,r)=>routes.some(q=>{const p=nearest(q,x,z);return hypot(p[0]-x,p[1]-z)<r})
 export const touches=([l,b,r,t])=>routes.some(q=>q.some(([x,z])=>x>l-60&&x<r+60&&z>b-60&&z<t+60))
 // True when a road segment runs along a section's route.
-export function along(x,z,dx,dz){
- return paved.some(q=>{
+export const along=(x,z,dx,dz)=>follows(paved,x,z,dx,dz)
+// The same for every route, paved or not.
+export const driven=(x,z,dx,dz)=>follows(routes,x,z,dx,dz)
+function follows(list,x,z,dx,dz){
+ return list.some(q=>{
   for(let i=1;i<q.length;i++){
    const [a,b]=q[i-1],u=q[i][0]-a,v=q[i][1]-b,L=hypot(u,v)
    if(!L||Math.abs(dx*u+dz*v)<.9*L)continue

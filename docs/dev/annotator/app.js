@@ -7,10 +7,10 @@ import {mountEditor} from './editor.js?v=archive1'
 import {transfer} from './upload.js?v=recover2'
 import {editVertex,withoutPoint,shotPose,pathInfo,place,progress,camera,writeKey} from './sync.js?v=point2'
 import {dist,timeline,pose} from './route.js'
-import {viewer} from './street.js?v=yard3'
+import {viewer} from './street.js?v=sv1'
 import {decode,grid,download} from '../map/novyi-rozdil/data.js?v=roads1'
-import {identify} from '../map/novyi-rozdil/landmarks.js?v=yard3'
-import {views} from './places.js?v=yard3'
+import {identify} from '../map/novyi-rozdil/landmarks.js?v=sv1'
+import {views} from './places.js?v=sv1'
 const $=id=>document.getElementById(id),map=$('map'),film=$('film'),ctx=map.getContext('2d'),city=$('city')
 const say=(t,bad=false)=>{if(home&&bad){$('pickerStatus').textContent=t;$('pickerStatus').classList.toggle('bad',true)}$('hint').textContent=t;$('hint').classList.toggle('bad',bad)}
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')+'.'+Math.floor(t*10)%10

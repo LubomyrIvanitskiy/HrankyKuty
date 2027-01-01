@@ -1,11 +1,11 @@
-import {landscape,local} from './promenade.js?v=walk5'
-import {identify} from './landmarks.js?v=yard3'
+import {landscape,local} from './promenade.js?v=sv1'
+import {identify} from './landmarks.js?v=sv1'
 import {grid,download} from './data.js'
-import {mesh,inside} from './mesh.js?v=walk5'
+import {mesh,inside} from './mesh.js?v=sv1'
 import {roadIndex} from './clearance.js'
-import {placeYard} from './street-detail.js?v=walk5'
+import {placeYard} from './street-detail.js?v=sv1'
 import {archive} from './period.js'
-import {touches} from './sections.js?v=s1'
+import {touches,near} from './sections.js?v=sv1'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -13,7 +13,7 @@ const bounds=p=>{
  return [min(...xs),min(...zs),max(...xs),max(...zs)]
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv1',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
@@ -87,6 +87,8 @@ export async function create(api){
  let visible=[]
  return {
   roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),
+  // Surveyed stretches list their own trees, so the estimated ones make way.
+  planted:(x,z)=>!archive&&near(x,z,45),
   blocked(x,z){
    return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!distance(w.box,x,z)&&inside(w.p,x,z))))
   },

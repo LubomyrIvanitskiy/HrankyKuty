@@ -48,7 +48,7 @@ export function fence(t,pts,{type='bars',h=1.6,color=0x777c7b,base=0,post=2.5,po
     if(type==='solid'||type==='concrete')strip(base-.1,h,color,.92)
     else {strip(h-.14,h-.08,color);strip(base+.15,base+.21,color)}
    }else if(type==='bars'){
-    const m=max(2,Math.round(L/n/.16));for(let q=1;q<m;q++){const g=P((j+q/m)/n),w=.012*n/L;t.quad(y(P((j+q/m)/n-w),base+.05),y(P((j+q/m)/n+w),base+.05),y(P((j+q/m)/n+w),h),y(P((j+q/m)/n-w),h),color,1,.9)}
+    const m=max(2,Math.round(L/n/.16));for(let q=1;q<m;q++){const g=P((j+q/m)/n),w=.012/L;t.quad(y(P((j+q/m)/n-w),base+.05),y(P((j+q/m)/n+w),base+.05),y(P((j+q/m)/n+w),h),y(P((j+q/m)/n-w),h),color,1,.9)}
    }else if(type==='solid'){
     const m=Math.round(L/n/.35);for(let q=1;q<m;q++)box(t,P((j+q/m)/n),dir,.03,.05,base,h,shade(color,.86))
    }else if(type==='mesh')for(let k=base+.4;k<h;k+=.3)strip(k,k+.015,color)

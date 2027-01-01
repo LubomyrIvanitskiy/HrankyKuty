@@ -96,8 +96,8 @@ export function yard(center,ground,quad,tri,detail,roadAt){
   }
  }
 }
-import {route as controls,local} from './promenade.js?v=walk5'
-import {along as section} from './sections.js?v=s1'
+import {route as controls,local} from './promenade.js?v=sv1'
+import {along as section} from './sections.js?v=sv1'
 export function along(x,z,dx,dz){
  for(let i=1;i<controls.length;i++){
   const [a,b]=controls[i-1],u=controls[i][0]-a,v=controls[i][1]-b,L=hypot(u,v)

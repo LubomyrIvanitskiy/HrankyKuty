@@ -16,15 +16,15 @@ export const sites={
  school5:[-912,-185],wall:[-1280,-290]
 }
 const match=[
- ['palace',-2114,119,2163],['wall',-1324,-300,1191],['mall',-1598,-255,1274],
+ ['palace',-2114,119,2163],['wall',-1324,-300,1191],['wall',-1324,-300,1900],['mall',-1598,-255,1274],
  ['church1',-1483,341,1942],['church2',-2321,-254,517],
  ['school1',-2607,362,1005],['school2',-2229,286,2433],['school3',-1937,-325,2268],['school4',-1346,-489,2516],
  ['hospital',-1686,-524,1146],['clinic',-1599,-410,394],['clinic',-1623,-465,526]
 ]
-import {gym} from './gym.js?v=yard3'
+import {gym} from './gym.js?v=sv1'
 import {musicFootprint,music} from './music.js'
-import {betweenId} from './between.js?v=yard3'
-import {claim} from './sections.js?v=s1'
+import {betweenId} from './between.js?v=sv1'
+import {claim} from './sections.js?v=sv1'
 export function identify(rows,cell){
  const school=!archive&&musicFootprint(rows)
  if(school)school[5]='music'

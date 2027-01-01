@@ -1,3 +1,11 @@
+import s01 from './s01.js?v=sv1'
+import s02 from './s02.js?v=sv1'
+import s03 from './s03.js?v=sv1'
+import s04 from './s04.js?v=sv1'
+import s05 from './s05.js?v=sv1'
+import s06 from './s06.js?v=sv1'
+import s07 from './s07.js?v=sv1'
+import s08 from './s08.js?v=sv1'
 // Street sections reconstructed from the survey drive, one module per section.
 // Add a module here once it is checked against the footage. Shape of a module:
 //   export default {
@@ -11,4 +19,4 @@
 //     trees:[[x,z,height,radius],...]
 //   }
 // Coordinates are local metres: x=(lon-24.164)*74100, z=(lat-49.472)*111180.
-export default []
+export default [s01,s02,s03,s04,s05,s06,s07,s08]
