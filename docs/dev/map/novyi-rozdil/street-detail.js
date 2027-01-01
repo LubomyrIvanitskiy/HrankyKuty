@@ -71,35 +71,6 @@ export function yard(center,ground,quad,tri,detail,roadAt){
   bar([3.3,-.5,2.5],[5.6,-.5,2.5],green,.07)
   for(const u of [4.12,4.78])bar([u,-.5,2.5],[u,-.5,.56],iron,.024)
   box(4.06,4.84,-.7,-.3,.51,.59,red)
-  // Mature trees behind the slide, with open branching below the canopy.
-  for(const [u,v,h] of [[-8,5,11],[-5,7,13],[-1,9,12],[7,5,10],[9,1,12],[-9,-1,10]]){
-   if(roadAt?.(...at(u,v),3.8))continue
-   const trunk=p(u,v,0),P=(x,y,z)=>[trunk[0]+x,trunk[1]+y,trunk[2]+z]
-   const wood=0x51483c
-   const lean=.28*sin(u),fork=P(lean,h*.31,.12)
-   tube(P(0,-.24,0),fork,.21,wood,7)
-   tube(fork,P(lean*1.25,h*.71,.15),.124,wood,6)
-   for(let i=0;i<5;i++){
-    const a=2.4*i+u,dx=sin(a),dz=cos(a)
-    const tip=P(dx*1.67,h*(.64+i*.04),dz*1.64)
-    const start=P(lean,h*(.31+i*.053),.12)
-    const elbow=P(dx*.9+lean,h*(.48+i*.05),dz*.64)
-    tube(start,elbow,.093,wood)
-    tube(elbow,tip,.069,wood)
-    for(let k=0;k<3;k++){
-     const b=a+1.3*k-1.2
-     const end=P(dx*.98+sin(b)*1.5,h*(.52+i*.052+.07*k),dz*.74+cos(b)*1.75)
-     tube(elbow,end,.042,wood,4)
-     for(const j of [-1,1])tube(end,[end[0]+sin(b+j)*.86,end[1]+.72,end[2]+cos(b+j)],.019,wood,3)
-    }
-    tube(tip,P(dx*2.32,h*.92,dz*2.39),.053,wood)
-    for(let j=0;j<6;j++){
-     const ring=k=>P(dx*1.8+1.65*sin(k*PI/3),h*(.73+i*.041),dz*1.85+1.63*cos(k*PI/3))
-     tri(tip,ring(j),ring(j+1),0x344637,1,.74+.05*j)
-     tri(ring(j),ring(j+1),P(dx*1.67,h*(.93+i*.038),dz*1.8),i%2?0x617044:0x4b623c,1,.74+.055*j)
-    }
-   }
-  }
   // Arched climbing ladder
   const arc=(i,v)=>p(-2.7+1.55*cos(i*PI/14),v,.12+1.37*sin(i*PI/14))
   for(let i=1;i<=14;i++){
@@ -125,8 +96,8 @@ export function yard(center,ground,quad,tri,detail,roadAt){
   }
  }
 }
-const controls=[[-2456,277],[-2539,344],[-2597,277],[-2782,435],[-2821,390],[-2855,418],[-2839,560]]
-function along(x,z,dx,dz){
+import {route as controls} from './promenade.js?v=walk5'
+export function along(x,z,dx,dz){
  for(let i=1;i<controls.length;i++){
   const [a,b]=controls[i-1],u=controls[i][0]-a,v=controls[i][1]-b,L=hypot(u,v)
   if(abs(dx*u+dz*v)<.92*L)continue
@@ -147,7 +118,23 @@ function stencil(p,t,quad){
   }
  })
 }
-export function street([[x,z],[u,v]],w,ground,quad,tri,detail,roadAt){
+export function footpath([[x,z],[u,v]],w,ground,quad,tri,detail,walk){
+ const l=hypot(u-x,v-z)
+ if(l<.02)return
+ const {slab,at}=kit([x,z],(u-x)/l,(v-z)/l,ground,quad,tri)
+ for(let a=0;a<l;a+=1.4){
+  const b=min(a+1.4,l),t=(a+b)/2
+  if(walk.drive(...at(t,0)))continue
+  if(!detail){
+   slab(a-.06,b+.06,-w-.12,w+.12,.144,0x827966)
+   slab(a-.04,b+.04,-w,w,.175,0xaaa398)
+  }else{
+   slab(a,a+.023,-w,w,.186,0x817d74)
+   for(const s of [-1,1])slab(a,b,s*w,s*(w-.09),.182,0x938e80)
+  }
+ }
+}
+export function street([[x,z],[u,v]],w,ground,quad,tri,detail,roadAt,walk){
  if(w<1.75||max(x,u)<-2870||min(x,u)>-2430||min(z,v)>580||max(z,v)<255)return
  const L=hypot(u-x,v-z)
  if(L<.2)return
@@ -171,35 +158,37 @@ export function street([[x,z],[u,v]],w,ground,quad,tri,detail,roadAt){
   }
   for(const s of [-1,1]){
    const edge=s*w
-   if(!clear(t,edge+s*.42))continue
-   if(!detail){
-    slab(a,b,edge,edge+s*.85,.135,0x978977)
-    box(a,b-.018,edge,edge+s*.18,.1,.26,seed>.7?0xaaa395:0x97928b)
+   const blocked=(q,d)=>walk?walk.drive(...at(q,edge+s*d)):!clear(q,edge+s*d)
+   // Keep the kerb out of side streets. Lower the pavement at driveway cuts.
+   const cut=blocked(t,.38)||blocked(t,1.42)||blocked(t,2.1)
+   const gate=walk?.path(...at(t,edge+s*.55),.35)
+   if(!cut&&!gate&&!detail){
+    slab(a,b,edge,edge+s*.64,.145,0x897f6d)
+    box(a,b-.016,edge,edge+s*.18,.085,.236,seed>.7?0xaea89b:0x99958c)
     if(k===6)slab(a,b,edge-s*.29,edge-s*.18,.166,0xdad7cb)
-    if(w<3.5&&clear(t,edge+s*1.6))slab(a,b,edge+s*.85,edge+s*2.24,.19,seed>.8?0xada698:0xa49c8e)
-    continue
    }
-   if(clear(t,edge+s*1.7)){
-    slab(a,a+.025,edge+s*.86,edge+s*2.23,.2,0x6f6b64)
-    if(seed>.94&&s===side){
-     const d=edge-s*.28
-     slab(t-.3,t+.3,d-.19,d+.19,.17,iron)
-     for(let j=-3;j<=3;j++)slab(t+j*.075,t+j*.075+.032,d-.16,d+.16,.177,0x77726a)
+   for(let i=a;i<b-.01;i+=.5){
+    const j=min(b,i+.5),m=(i+j)/2
+    if(blocked(m,1.36)||blocked(m,2.14))continue
+    const d=gate ? .02 : .56,end=walk?.occupied(...at(m,edge+s*2.29),.1)?1.8:2.31
+    if(walk?.occupied(...at(m,edge+s*1.46),.12))continue
+    if(!detail){
+     slab(i-(i===0 ? .16:0),j+(j===L ? .16:0),edge+s*d,edge+s*end,.187,seed>.85?0xaaa59b:0xa29e95)
+     slab(i,j,edge+s*end,edge+s*(end+.11),.201,0x847f74)
+    }else{
+     if(i===a)slab(i,i+.022,edge+s*d,edge+s*end,.196,0x746f67)
+     slab(i,j,edge+s*d,edge+s*(d+.085),.195,0x8b877e)
     }
    }
-   const f=edge+s*2.6
-   if(!clear(t,f,.65)||!clear(a,f,.35)||!clear(b,f,.35))continue
-   if(k===3&&Z>300&&Z<388||k===2&&Z<316||k===6&&Z<498){
-    box(a,b,f-.15,f+.15,0,.44,0x89867d)
-    box(a,b-.015,f-.19,f+.19,.44,.51,0xbfb8a7)
-    box(a,a+.12,f-.08,f+.08,.5,1.12,iron)
-    for(const h of [.64,1.04])tube(p(a,f,h),p(b,f,h),.025,iron,4)
-    if(seed<.8)box(a,b,f+.19*s,f+.75*s,.25,.88+seed*.31,0x515d35)
+   if(detail&&!cut&&!gate&&seed>.94&&s===side){
+    const d=edge-s*.28
+    slab(t-.3,t+.3,d-.19,d+.19,.17,iron)
+    for(let j=-3;j<=3;j++)slab(t+j*.075,t+j*.075+.032,d-.16,d+.16,.177,0x77726a)
    }
   }
   if(detail||a<3||b>L-2||Math.floor((a+9)/28)===Math.floor((b+9)/28))continue
-  const d=w+.6
-  if(!clear(t,d,.28))continue
+  const d=w+.37
+  if(!clear(t,d,.28)||walk?.path(...at(t,d),.6))continue
   const top=p(t,d,7.6)
   tube(p(t,d,-.15),top,.115,0x918f87,7)
   tube(p(t,d,0),p(t,d,1.05),.13,0xd4cec0)

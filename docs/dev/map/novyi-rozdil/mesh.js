@@ -1,3 +1,5 @@
+import {deciduous,walking,local} from './promenade.js?v=walk5'
+import {footpath,along as onStreet} from './street-detail.js?v=walk5'
 import {drawSite} from './landmarks.js?v=yard3'
 import {area} from './data.js'
 const {min,max,round,hypot,ceil,abs}=Math
@@ -25,11 +27,11 @@ function fill(poly,emit){
 }
 import {widths,roadIndex} from './clearance.js'
 import {between} from './between.js?v=yard3'
-import {street,yard} from './street-detail.js?v=yard3'
+import {street,yard} from './street-detail.js?v=walk5'
 import {archive} from './period.js'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
-export function mesh(rows,ground,detail,roadAt=roadIndex(rows)){
+export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
  const out=[]
  function tri(a,b,c,col,tag=1,s=1){
   const r=(col>>16)*s/255,g=(col>>8&255)*s/255,t=(col&255)*s/255
@@ -38,8 +40,13 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows)){
  function quad(a,b,c,d,...paint){tri(a,b,c,...paint);tri(a,c,d,...paint)}
  const floor=([x,z],h)=>[x,ground(x,z)+h,z]
  for(const [kind,cls,height,base,p,id] of rows){
+  if(kind==='avenue'){deciduous(p[0],height,base,ground,tri,detail);continue}
   if(kind==='yard'){yard(p[0],ground,quad,tri,detail,roadAt);continue}
-  if(kind==='r'&&!archive)street(p,(widths[cls]||4)/2,ground,quad,tri,detail,roadAt)
+  if(kind==='r'&&!archive&&walk&&walking(cls)&&p.some(([x,z])=>local(x,z,42))){
+   footpath(p,(widths[cls]||4)/2,ground,quad,tri,detail,walk)
+   continue
+  }
+  if(kind==='r'&&!archive&&!walking(cls)&&cls!=='rail')street(p,(widths[cls]||4)/2,ground,quad,tri,detail,roadAt,walk)
   if(typeof id==='string'&&id.startsWith('between:')){between(id,p,ground,quad,tri,fill,detail);continue}
   if(typeof id==='string'&&id){if(!detail)drawSite(id,p,ground,quad,tri,fill,roadAt);continue}
   if(kind==='b'){
@@ -92,7 +99,9 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows)){
     const b=min(l,a+4)
     band(a-.12,b+.12,-w,w,.13,kind==='w'?0x577988:w<1.5?0xb2a696:cls==='track'?0x907c61:0x696968,.51)
     if(w>=3.5){
+     if(!walk||!onStreet(x+dx*a,z+dz*a,dx,dz)){
      band(a,b,-w-1.4,-w,.18,0xa59f94,.51);band(a,b,w,w+1.4,.18,0xa59f94,.51)
+     }
      band(a,min(a+1.9,b),-.069,.069,.16,0xe8e4d2,1)
     }
    }
@@ -109,7 +118,7 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows)){
    const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),right=max(...xs),end=max(...zs)
    for(let a=min(...xs)+5;a<right;a+=14)for(let b=min(...zs)+5;b<end;b+=14){
     const x=a+4*Math.sin(b*4+a),z=b+4*Math.cos(a-b)
-    if(!inside(p,x,z)||roadAt(x,z,3.6))continue
+    if(!inside(p,x,z)||roadAt(x,z,3.6)||(!archive&&local(x,z,21)))continue
     const y=ground(x,z),h=8+2*Math.sin(x)
     for(let i=0;i<5;i++){
      const pt=k=>[x+3.5*Math.sin(k*1.257),y+h*.48,z+3.5*Math.cos(k*1.257)]
@@ -122,4 +131,3 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows)){
  }
  return new Float32Array(out)
 }
-

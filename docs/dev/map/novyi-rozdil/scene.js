@@ -1,8 +1,9 @@
+import {landscape,local} from './promenade.js?v=walk5'
 import {identify} from './landmarks.js?v=yard3'
 import {grid,download} from './data.js'
-import {mesh,inside} from './mesh.js?v=yard3'
+import {mesh,inside} from './mesh.js?v=walk5'
 import {roadIndex} from './clearance.js'
-import {placeYard} from './street-detail.js?v=yard3'
+import {placeYard} from './street-detail.js?v=walk5'
 import {archive} from './period.js'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
@@ -26,7 +27,7 @@ export async function create(api){
  function discard(cell){
   cell.ctrl?.abort();cell.ctrl=null
   for(const g of cell.groups||[])for(const k of ['base','near'])if(g[k]?.b)api.free(g[k].b)
-  cell.groups=null;cell.road=null
+  cell.groups=null;cell.road=null;cell.walk=null
  }
  async function load(cell){
   const ctrl=cell.ctrl=new AbortController()
@@ -40,6 +41,10 @@ export async function create(api){
    const features=identify(rows,cell)
    cell.road=roadIndex(rows)
    if(!archive&&cell.key==='9290-5593')features.push(placeYard(rows,roadAt,inside))
+   if(!archive&&['9289-5593','9290-5593'].includes(cell.key)){
+    cell.walk=landscape(features,inside,roadAt,cell.box)
+    features.push(...cell.walk.extra)
+   }
    // Rebuild previously rendered vegetation along a newly loaded tile edge.
    for(const c of cells)for(const g of c.groups||[]){
     if(!g.base||!g.rows.some(r=>['forest','wood','park','garden'].includes(r[0])))continue
@@ -80,7 +85,7 @@ export async function create(api){
  }
  let visible=[]
  return {
-  roadAt,
+  roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),
   blocked(x,z){
    return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!distance(w.box,x,z)&&inside(w.p,x,z))))
   },
@@ -106,7 +111,7 @@ export async function create(api){
       const limit=k==='base'?far:near
       if(d>limit+95&&g[k]){if(g[k].b)api.free(g[k].b);g[k]=null}
       if(d>limit)continue
-      if(!g[k])todo.push({g,k,d:d+(k==='near'?90:0)})
+      if(!g[k])todo.push({g,k,c,d:d+(k==='near'?90:0)})
       else if(g[k].b)visible.push(g[k])
      }
     }
@@ -114,8 +119,8 @@ export async function create(api){
    if(todo.length){
     todo.sort((a,b)=>a.d-b.d)
     const start=performance.now()
-    for(const {g,k} of todo){
-     const a=mesh(g.rows,api.ground,k==='near',roadAt)
+    for(const {g,k,c} of todo){
+     const a=mesh(g.rows,api.ground,k==='near',roadAt,c.walk)
      g[k]={replaces:k==='base'&&g.rows.some(r=>r[5]==='school5'),b:a.length?api.buf(a):null,n:a.length/7}
      if(g[k].b)visible.push(g[k])
      api.refresh()
@@ -132,4 +137,3 @@ export async function create(api){
   draw(){for(const t of visible)api.draw(t.b,t.n)}
  }
 }
-
