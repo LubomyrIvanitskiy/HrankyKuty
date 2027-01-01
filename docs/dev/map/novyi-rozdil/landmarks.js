@@ -18,7 +18,7 @@ export const sites={
 const match=[
  ['palace',-2114,119,2163],// Section s01 draws the wall as it stands today.
  ...(archive?[['wall',-1324,-300,1191],['wall',-1324,-300,1900]]:[]),['mall',-1598,-255,1274],
- ['church1',-1483,341,1942],['church2',-2321,-254,517],
+ ['church1',-1483,341,1942],...(archive?[['church2',-2321,-254,517]]:[]),// Section s10 draws it today.
  ['school1',-2607,362,1005],['school2',-2229,286,2433],['school3',-1937,-325,2268],['school4',-1346,-489,2516],
  ['hospital',-1686,-524,1146],['clinic',-1599,-410,394],['clinic',-1623,-465,526]
 ]

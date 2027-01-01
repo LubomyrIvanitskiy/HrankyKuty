@@ -8516,7 +8516,7 @@ if(archiveNR){
  document.body.append(link)
 }
 const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-2100&&z<=2400
-const surveyedCity=(x,z)=>includeRozdil&&x< -1050&&x> -1500&&z> -420&&z<250
+const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(x< -1050&&z> -420&&z<250||z> -1060&&z< -590&&x<(z> -770?-1018:-1030))
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 function updateRozdil(){
  const x=X-hx,z=Z-hz
