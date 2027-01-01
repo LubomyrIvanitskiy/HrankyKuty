@@ -113,6 +113,7 @@ globalThis.YardForms=(()=>{
     beam([R*.72*cos(a),R*.72*sin(a),0],[-.06*cos(a),-.06*sin(a),tall*(.85+.2*noise(i+40,seed))],t,t,c)
    }
   }else if(species==='spring'){
+   if(o.submerged)return v // Riverbed outlet. Keep its flow without a stone surround.
    // Wet stones around, and the water that swells up between them. A strong one swells higher.
    const R=W/2,n=9,up=.1+.16*min(1,Math.sqrt((o.flow||500)/2000)),rows=4,sides=14
    for(let i=0;i<n;i++){
