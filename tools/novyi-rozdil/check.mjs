@@ -2,7 +2,7 @@
 // node tools/novyi-rozdil/check.mjs [cached-city.json]   (cache: {"9290-5593":{box,rows}})
 import {readFile} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
-const dir=new URL('../../docs/dev/map/novyi-rozdil/',import.meta.url).href
+const dir=new URL('../../docs/'+(process.env.MAP||'dev/map')+'/novyi-rozdil/',import.meta.url).href
 const [sections,{claim,drawSection},{mesh,inside},{roadIndex},{grid,download}]=await Promise.all(
  ['sections/index.js?v=sv5','sections.js?v=sv5','mesh.js','clearance.js','data.js'].map(f=>import(dir+f).then(m=>f.includes('index')?m.default:m)))
 let city={}

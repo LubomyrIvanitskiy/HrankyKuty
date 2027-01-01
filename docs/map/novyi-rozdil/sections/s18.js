@@ -1,5 +1,5 @@
 // Places nobody has filmed, as the people of the town remember them.
-import {own,box,shade,willow} from '../props.js?v=sv15'
+import {own,box,shade,willow} from '../props.js?v=sv16'
 const {hypot,max,min}=Math
 // Islands in the two lakes: raised, faced with concrete slabs, with many weeping willows. Their outlines are those of
 // lakes.json, the land on them is raised by isles() of water.js. How many willows there are and how tall is a guess.
