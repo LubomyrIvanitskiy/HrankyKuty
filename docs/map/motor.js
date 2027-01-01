@@ -308,7 +308,7 @@ globalThis.VillageMotor=(()=>{
     const cross=clamp((wheels[2].base+wheels[3].base-wheels[0].base-wheels[1].base)/(4*track),-.8,.8)
     // The engine asks, the ground gives. Uphill the driven front wheels are lighter, and what
     // they cannot pass on spins them: the car digs, holds the side worse and its nose wanders.
-    const push=power*(power>0?8.1:4.8)*max(0,1-v/(power>0?42:11))
+    const push=power*(power>0?10.5:4.8)*max(0,1-v/(power>0?58:11))
     const hold=load*grip*(1.05-(power>0?1.3*max(0,grade):0))
     if(input.accel==null&&power*f> -2&&abs(push)>hold)spin=1-max(0,hold)/abs(push)
     c.slip+=(spin-c.slip)*(1-exp(-dt*7))
@@ -369,8 +369,12 @@ globalThis.VillageMotor=(()=>{
   function advance(delta,input,weather=1){
    // Preserve brief impacts across all physics substeps of this audio frame.
    car.jolt=car.landing=car.impact=0
+   // The whole time of the frame is used up in equal steps. A remainder left for the next frame
+   // would move the car by one step in this frame and by three in the next one, and it would jerk.
    car.clock+=clamp(delta,0,.18)
-   while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
+   const n=car.clock<1e-4?0:Math.ceil(car.clock*120-.06),h=car.clock/n
+   for(let i=0;i<n;i++)step(h,input,weather)
+   if(n)car.clock=0
   }
   // What lies under a wheel. Roads of old maps have no known surface: they were earth.
   const under=(x,z,old)=>{const e=road(x,z);return e?e.bridge||!(e.dirt||old)?'paved':'dirt':paved(x,z)?'paved':'field'}

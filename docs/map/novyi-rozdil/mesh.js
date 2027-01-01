@@ -1,6 +1,6 @@
-import {deciduous,walking,local} from './promenade.js?v=sv3'
-import {footpath,along as onStreet} from './street-detail.js?v=sv3'
-import {drawSite} from './landmarks.js?v=sv3'
+import {deciduous,walking,local} from './promenade.js?v=sv4'
+import {footpath,along as onStreet} from './street-detail.js?v=sv4'
+import {drawSite} from './landmarks.js?v=sv4'
 import {area} from './data.js'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
@@ -26,13 +26,20 @@ function fill(poly,emit){
  }
 }
 import {widths,roadIndex} from './clearance.js'
-import {between} from './between.js?v=sv3'
-import {street,yard} from './street-detail.js?v=sv3'
+import {between} from './between.js?v=sv4'
+import {street,yard} from './street-detail.js?v=sv4'
 import {archive} from './period.js'
-import {drawSection,near,driven} from './sections.js?v=sv3'
+import {drawSection,near,driven} from './sections.js?v=sv4'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
-export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
+export function mesh(...a){
+ const steps=meshSteps(...a)
+ let r
+ while(!(r=steps.next()).done);
+ return r.value
+}
+// The same in small steps, so that a moving picture does not wait for a whole quarter.
+export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk){
  const out=[]
  function tri(a,b,c,col,tag=1,s=1){
   const r=(col>>16)*s/255,g=(col>>8&255)*s/255,t=(col&255)*s/255
@@ -41,6 +48,7 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
  function quad(a,b,c,d,...paint){tri(a,b,c,...paint);tri(a,c,d,...paint)}
  const floor=([x,z],h)=>[x,ground(x,z)+h,z]
  for(const [kind,cls,height,base,p,id] of rows){
+  yield
   if(kind==='avenue'){deciduous(p[0],height,base,ground,tri,detail);continue}
   if(kind==='yard'){yard(p[0],ground,quad,tri,detail,roadAt);continue}
   if(kind==='r'&&!archive&&walk&&walking(cls)&&p.some(([x,z])=>local(x,z,42))){
@@ -122,7 +130,7 @@ export function mesh(rows,ground,detail,roadAt=roadIndex(rows),walk){
    fill(p,surface)
   }else if(!detail&&['forest','wood','park','garden'].includes(kind)){
    const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),right=max(...xs),end=max(...zs)
-   for(let a=min(...xs)+5;a<right;a+=14)for(let b=min(...zs)+5;b<end;b+=14){
+   for(let a=min(...xs)+5;a<right;a+=14,yield)for(let b=min(...zs)+5;b<end;b+=14){
     const x=a+4*Math.sin(b*4+a),z=b+4*Math.cos(a-b)
     if(!inside(p,x,z)||roadAt(x,z,3.6)||(!archive&&(local(x,z,21)||near(x,z,45))))continue
     const y=ground(x,z),h=8+2*Math.sin(x)

@@ -323,7 +323,10 @@ export function createBike({terrain,contact,water=()=>null,roads=[],soft=()=>0,g
  function advance(dt,input){
   car.bump=0;car.jolt=0;car.news.length=0
   left=min(left+max(0,dt),.2)
-  while(left>1/120-1e-9){step(1/120,input);left-=1/120}
+  // No remainder stays for the next frame: it would make the ride jerk.
+  const n=left<1e-4?0:Math.ceil(left*120-.06),h=left/n
+  for(let i=0;i<n;i++)step(h,input)
+  if(n)left=0
   splash(clamp(dt,0,.1))
   pose()
  }
