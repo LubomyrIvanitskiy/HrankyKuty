@@ -60,8 +60,8 @@ async function squeeze(data,way){
  }
  return new Uint8Array(await new Blob(parts).arrayBuffer())
 }
-export async function pack(name,records,box){
- const text=JSON.stringify({format:'hranky.branch',version:1,name:tidy(name),objects:clean(records)})
+export async function pack(name,records,box,houses){
+ const text=JSON.stringify({format:'hranky.branch',version:1,name:tidy(name),objects:clean(records),houses})
  let data=await squeeze(utf.encode(text),new CompressionStream('gzip'))
  if(box){
   const iv=crypto.getRandomValues(new Uint8Array(12)),hidden=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},box,data))
@@ -74,7 +74,8 @@ export async function unpack(data,box){
  if(box)data=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:data.slice(0,12)},box,data.slice(12)))
  const doc=JSON.parse(new TextDecoder().decode(await squeeze(data,new DecompressionStream('gzip'))))
  if(doc?.format!=='hranky.branch'||doc.version!==1||typeof doc.name!=='string')throw Error('Незрозумілий світ')
- return {name:tidy(doc.name).slice(0,30),records:clean(doc.objects)}
+ // The houses are checked by world-houses.js, which knows their geometry.
+ return {name:tidy(doc.name).slice(0,30),records:clean(doc.objects),...doc.houses&&{houses:doc.houses}}
 }
 let connection
 const connect=()=>connection??=(async()=>{
@@ -112,8 +113,8 @@ async function change(own,edit){
  return answer
 }
 // rev = the version this browser knows, 0 = never uploaded. A newer one is not overwritten: {newer:true}.
-export async function save({name,key,rev,records,open}){
- const own=await secrets(name,key),payload=await pack(name,records,open?null:own.box)
+export async function save({name,key,rev,records,houses,open}){
+ const own=await secrets(name,key),payload=await pack(name,records,open?null:own.box,houses)
  return change(own,({D,batch,ref,card,old})=>{
   if((old?.rev||0)>rev)return {newer:true,rev:old.rev}
   const next=(old?.rev||0)+1,at=D.serverTimestamp()
