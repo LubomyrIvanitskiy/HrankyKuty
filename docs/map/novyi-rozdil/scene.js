@@ -75,7 +75,7 @@ export async function create(api){
  // true: it is not there. {at,height,width,turn}: it was changed.
  const asks=(g,c)=>api.missing?(kind,at,about,id)=>{
   const is=api.missing(id||thingKey(kind,at))
-  if(is?.at){const r=(is.width||4)/2+2,b=[is.at[0]-r,is.at[1]-r,is.at[0]+r,is.at[1]+r];c.reach=true;g.box=g.box.map((v,i)=>i<2?min(v,b[i]):max(v,b[i]))}
+  if(is?.at){const r=(is.width||4)/2+2,b=[is.at[0]-r,is.at[1]-r,is.at[0]+r,is.at[1]+r];g.box=g.box.map((v,i)=>i<2?min(v,b[i]):max(v,b[i]))}
   return is
  }:null
  const solids=new Map()
@@ -92,13 +92,16 @@ export async function create(api){
  function forget(){solids.clear();last={}}
  // Solid pieces near a place. A moving car asks hundreds of times in a frame, so the answer
  // for a square of 8 m is kept until some piece appears or goes.
- // What was drawn counts, not where its block is: one street of a section may be 500 m long.
  function hardNear(x,z){
   const i=Math.floor(x/8),j=Math.floor(z/8),key=i*65536+j
   let list=solids.get(key)
   if(!list){
    list=[]
-   for(const c of cells)for(const g of c.groups||[])for(const k of ['base','near']){const o=g[k];if(o?.hard&&distance([o.room[0],o.room[2],o.room[3],o.room[5]],i*8+4,j*8+4)<9)list.push(o.hard)}
+   // A street of a section is one thing and may be 500 m long: where it is drawn counts, not where it is written down.
+   for(const c of cells)for(const g of c.groups||[])for(const k of ['base','near']){
+    const q=g[k]?.hard&&g[k].room
+    if(q&&distance([q[0],q[2],q[3],q[5]],i*8+4,j*8+4)<9)list.push(g[k].hard)
+   }
    if(solids.size>400)solids.clear()
    solids.set(key,list)
   }
@@ -232,7 +235,8 @@ export async function create(api){
     if(b){top=a[0]<b[0]?a:b;break}
    }
    if(top&&top[0]>y)[y,laid]=top
-   if(y<land+BAND&&this.asphalt(x,z)){y=land+BAND;laid=true}
+   // Leaves and sand drawn over a street do not make it soft.
+   if(!laid&&this.asphalt(x,z)){y=max(y,land+BAND);laid=true}
    last={x,z,land,is:{y,laid}}
    return last.is
   },
