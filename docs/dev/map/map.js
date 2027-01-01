@@ -4597,6 +4597,10 @@ function walkSurface(x,z){return bareSurface(x,z)+rampLift(x-hx,z-hz)}
 function bareSurface(x,z){
  const h=surface(x,z),a=x-hx+45,b=z-hz+45
  if(streetScene?.lanes&&!streetWalls)return streetScene.lanes.surface(x-hx,z-hz,h)
+ if(streetWalls&&abs(a-149.2)<5&&abs(b+61.25)<5){
+  const dx=a-149.2,dz=b+61.25,d=.91*dx-.415*dz,r=abs(.415*dx+.91*dz)
+  if((d>-.7&&d<.71&&r<1.21)||(d>=.71&&d<3.85&&r<.61))return max(h,surface(hx+104.2,hz-106.25)+.17)
+ }
  if(!streetWalls||hypot(a,b)>8.5)return h
  const u=.57*a+.822*b,t=-.822*a+.57*b
  return max(h,moundY(u,t),abs(u)<.86&&t>0&&t<8.34?stairY(t):h)
@@ -4854,8 +4858,8 @@ function buildVillage(only=-1,source=false){
   }
   solid(loc(-1.18),loc(1.18),.82,base,base+.74,stone)
   solid(loc(-1.21),loc(1.21),.85,base+.74,base+.81,[.88,.86,.80])
-  face(loc(-.32,.828),loc(.32,.828),base+.22,base+.6,darkIron,1)
-  for(let i=0;i<5;i++)face(loc(-.24,.832),loc(.24,.832),base+.29+i*.055,base+.30+i*.055,grey,1)
+  face(loc(-.47,.828),loc(.47,.828),base+.085,base+.693,darkIron,1)
+  for(let i=0;i<9;i++)face(loc(-.35,.832),loc(.35,.832),base+.16+i*.054,base+.167+i*.054,grey,1)
   // Leave a true cruciform opening through the tapered stone.
   function slab(y,h,a,b,c,d){
    const pts=[[a,y,.3],[b,y,.3],[d,h,.3],[c,h,.3],[a,y,-.3],[b,y,-.3],[d,h,-.3],[c,h,-.3]]
@@ -4867,7 +4871,7 @@ function buildVillage(only=-1,source=false){
    }
   }
   const width=y=>.99-.108*y
-  for(const [y,h,gap] of [[.81,2.04,.09],[2.04,2.32,.43],[2.32,2.78,.09],[2.78,3.51,0]]){
+  for(const [y,h,gap] of [[.81,2.04,.09],[2.04,2.32,.43],[2.32,2.78,.09],[2.78,2.95,0],[2.95,3.21,.15],[3.21,3.29,.114],[3.29,3.51,0]]){
    for(const s of [-1,1])slab(y,h,s*gap,s*width(y),s*gap,s*width(h))
   }
   function emblem(x,y,u,v){
@@ -5243,6 +5247,7 @@ function buildVillage(only=-1,source=false){
   }
  }
  roadCount=v.length/7
+ window.VillageCrosses?.build(v,ground)
  // Haiova meadow. Cabinet proportions from the photograph, former fence from recollection.
  {
   const at=grpPoint,base=ground(at(0,0))
@@ -5278,7 +5283,7 @@ function buildVillage(only=-1,source=false){
  {
   const {x,z}=wayside,base=ground([x,z])
   const at=(u,w=0)=>[x+.556*u+.831*w,z+.831*u-.556*w]
-  const blue=[.34,.68,.81],rim=[.48,.78,.87],lime=[.97,.94,.875],bronze=[.405,.235,.142],ink=[.19,.125,.10]
+  const blue=[.80,.815,.78],rim=[.58,.75,.79],lime=[.97,.94,.875],bronze=[.405,.235,.142],ink=[.19,.125,.10]
   const box=(half,depth,y,h,c,w=0)=>solid(at(-half,w),at(half,w),depth,base+y,base+h,c)
   // The relief depth is inferred, not surveyed. Use source pixel coordinates
   // to keep the ridges registered to the figure across the three cross faces.
@@ -7821,6 +7826,7 @@ function pickMini(e){
  if(!expanded)return
  const r=mapCanvas.getBoundingClientRect()
  pick=[mapX+((e.clientX-r.left)/r.width-.5)*spanM,mapZ-((e.clientY-r.top)/r.height-.5)*spanM]
+ if(eraTime===today&&window.VillageCrosses?.pick(pick,spanM/r.width)) {pick=null;placeHint();nextMap=0;return}
  nextMap=0;placeHint()
 }
 radar.onpointercancel=radar.onlostpointercapture=e=>endMini(e,true)
@@ -8017,6 +8023,7 @@ function drawMap(now){
    pen.restore()
   }
  }
+ if(expanded&&eraTime===today)window.VillageCrosses?.mark(pen,sx,sy,w,span)
  scaleBar(pen,w,span,false)
  caption(credit,w*.73,w-37,25)
  course=walk?.car?walk.motor.car.a:bearing
@@ -8659,10 +8666,11 @@ function setMode(mode){
  }
  showMode()
 }
+ui('crossesOpen').onclick=()=>{openModes(false);window.VillageCrosses?.open()}
 modeNow.onclick=()=>{if(modeMenu.hidden)boatPlace=findBoatPlace();showMode();if(ui('walkMenu').hidden)openModes(modeMenu.hidden);ui('walkMenu').hidden=true}
 for(const item of modeItems)item.onclick=()=>{openModes(false);setMode(item.dataset.mode)}
 ui('modeSwitch').onkeydown=e=>{
- const at=[...modeItems,ui('walksOpen'),ui('eyesOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
+ const at=[...modeItems,ui('crossesOpen'),ui('walksOpen'),ui('eyesOpen')].filter(b=>!b.hidden),i=at.indexOf(document.activeElement)
  if(e.key==='Escape'&&!modeMenu.hidden){openModes(false);modeNow.focus()}
  else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!modeMenu.hidden)at[(i+(e.key==='ArrowDown'?1:at.length-1)+at.length)%at.length].focus()
  else if(e.key!=='Enter'&&e.key!==' ')return
