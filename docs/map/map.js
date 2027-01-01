@@ -4935,8 +4935,8 @@ function townThing(id){
 const townSizes={height:(a,b)=>({key:'height',label:'Висота',low:a,high:b,step:.1}),width:{key:'width',label:'Довжина',low:1,high:150,step:.5},turn:{key:'turn',label:'Поворот',low:0,high:345,step:15}}
 for(const [id,name,low,high] of [['bars','Паркан',.4,4],['mesh','Сітка',.4,8],['solid','Паркан',.4,5],['concrete','Бетонний паркан',.4,5],['hedge','Живопліт',.3,5]])
  YardForms.kinds[id]={name,group:'street',type:'fence',height:1.6,width:10,sizes:[townSizes.height(low,high),townSizes.width,townSizes.turn]}
-for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5]])
- YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:[townSizes.height(low,high),townSizes.turn]}
+for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5],['footbridge','Місток',5,5,3]])
+ YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:low<high?[townSizes.height(low,high),townSizes.turn]:[townSizes.turn]}
 // Roads and paths. The town is made of pieces of the map data, and each piece asks for its road.
 YardForms.kinds.road={name:'Дорога',group:'street',type:'road',height:.2,width:5,sizes:[]}
 YardForms.kinds.trail={name:'Стежка',group:'street',type:'trail',height:.2,width:2,sizes:[]}
@@ -8979,7 +8979,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv14').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv15').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -16252,8 +16252,9 @@ function syncBeds(){
   // One lake in a frame.
   // The land of the town was not measured to its shores, so there the banks come to the water too.
   const n=bedsMade.length,[ring,,level,town]=countryside[1][n]||[]
-  bedsMade.push(town?VillageWater.pond(ring,(x,z)=>survey(hx+x,hz+z),{at:level}).bed:ring?VillageWater.bed(ring,.45,2.7):VillageWater.bed(mochylo,3.2,27))
-  if(!ring){lakeBeds=bedsMade;prev=''}
+  bedsMade.push(town?VillageWater.pond(ring,(x,z)=>survey(hx+x,hz+z),{at:level,isle:1.2}).bed:ring?VillageWater.bed(ring,.45,2.7):VillageWater.bed(mochylo,3.2,27))
+  // What the town drew at its lakes before stands on the land without them.
+  if(!ring){lakeBeds=bedsMade;prev='';rozdil?.repave(townLakes.map(({box:b})=>[b[0]-20,b[1]-20,b[2]+20,b[3]+20]))}
  }
  // The ground that one walks on is that of the shown year, and of today when the old map is faded out completely.
  const next=landOf(shownYear())

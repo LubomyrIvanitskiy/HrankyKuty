@@ -1,6 +1,6 @@
 // Connects the street sections to the streamed city. Sections never edit shared files.
-import sections from './sections/index.js?v=sv14'
-import {block} from './block.js?v=sv14'
+import sections from './sections/index.js?v=sv15'
+import {block} from './block.js?v=sv15'
 const {hypot,max,min}=Math
 const byId=new Map(sections.map(s=>[s.id,s]))
 export const routes=sections.flatMap(s=>s.route?.length>1?[s.route]:[])
@@ -52,6 +52,8 @@ export function claim(rows,box,list=sections){
  const inBox=([x,z])=>x>=box[0]&&x<box[2]&&z>=box[1]&&z<box[3]
  for(const s of list){
   for(const row of rows){
+   // A bridge of the map data that the section builds itself: otherwise its path lies on the bed of the lake.
+   if(row[0]==='r'&&row[5]===true&&s.bridges?.some(q=>row[4].every(p=>{const o=nearest(q,...p);return hypot(p[0]-o[0],p[1]-o[1])<2}))){row[0]='skip';continue}
    if(row[0]!=='b'||row[5])continue
    let l=Infinity,b=Infinity,r=-Infinity,t=-Infinity
    for(const [x,z] of row[4]){if(x<l)l=x;if(x>r)r=x;if(z<b)b=z;if(z>t)t=z}

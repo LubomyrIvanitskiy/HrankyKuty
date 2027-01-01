@@ -1,18 +1,18 @@
-import {landscape,local,walking} from './promenade.js?v=sv14'
-import {identify} from './landmarks.js?v=sv14'
+import {landscape,local,walking} from './promenade.js?v=sv15'
+import {identify} from './landmarks.js?v=sv15'
 import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv14'
+import {meshSteps,inside} from './mesh.js?v=sv15'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv14'
-import {placeYard} from './street-detail.js?v=sv14'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv15'
+import {placeYard} from './street-detail.js?v=sv15'
 import {archive} from './period.js'
 import {partOf} from './parts.js'
 import {net} from './net.js'
 import {unpack,wooded} from './woods.js'
-import {thingKey} from './props.js?v=sv14'
+import {thingKey} from './props.js?v=sv15'
 export {thingKey}
 export {waysIndex} from './ways.js'
-import {touches,near} from './sections.js?v=sv14'
+import {touches,near} from './sections.js?v=sv15'
 const {min,max,hypot}=Math
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
 const bounds=p=>{
@@ -44,7 +44,7 @@ function* build(rows,plan,thing,ground,detail,...rest){
  return {a,hard:yield* hardSteps(a,spans,ground)}
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv14',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv15',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
