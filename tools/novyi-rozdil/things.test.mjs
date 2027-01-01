@@ -34,4 +34,9 @@ near(was[3],9,'top of the pole');near(now[3],15,'top of the raised pole');near(n
 const row=t=>fence(t,[[0,0],[10,0]],{h:1.5}),long=box(row,{at:[5,0],height:3,width:20,turn:0}),turned=box(row,{at:[5,0],height:1.5,width:10,turn:90})
 near(long[0],-5,'start of the longer fence');near(long[1],15,'end of the longer fence');near(long[3],4.5,'top of the higher fence on the slope')
 near(turned[1]-turned[0],0,'turned fence across');near(turned[5]-turned[4],10,'turned fence along')
+// The pencil has a name for every thing that the town draws. A new kind in a section needs a line in map.js.
+await import('../../docs/map/yard-forms.js')
+const map=readFileSync(new URL('../../docs/map/map.js',import.meta.url),'utf8')
+for(const type of ['fence','thing'])for(const kind of new Set([...world.all(type,sets[type])].map(o=>o.species)))
+ assert.ok(globalThis.YardForms.kinds[kind]||map.includes("['"+kind+"','"),'the pencil does not know the '+type+' '+kind+': see YardForms.kinds in map.js')
 console.log('things ok · '+names.size)

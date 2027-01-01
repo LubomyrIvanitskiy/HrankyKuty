@@ -32,6 +32,9 @@ const api={ground,buf:a=>++allocated,free:()=>allocated--,draw:()=>draws++,refre
 const scene=await create(api)
 scene.update(0,0,false,false);assert.equal(requests,0)
 for(let i=0;i<12;i++){scene.update(x,z,false,true);await new Promise(r=>setTimeout(r,1))}
-scene.draw();assert(draws>0);assert(scene.blocked(x,z));assert(!scene.blocked(0,0))
+scene.draw();assert(draws>0);
+// What is out of sight is not drawn, and each piece knows its room.
+{const all=draws;let rooms=0;scene.draw(q=>{assert(q.length===6&&q.every(Number.isFinite)&&q[0]<=q[3]&&q[1]<=q[4]&&q[2]<=q[5]);rooms++;return false});assert(draws===all&&rooms===all)}
+assert(scene.blocked(x,z));assert(!scene.blocked(0,0))
 scene.update(0,0,false,false);assert.equal(allocated,0);assert(!scene.blocked(x,z))
 console.log('PASS',cells.length,'cells',requests,'tile requests',draws,'buffers drawn, all released')
