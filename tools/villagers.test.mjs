@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import '../docs/map/physics.js'
 await import('../docs/map/villagers.js')
 const V=globalThis.Villagers,near=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 // A street with a side road, and a path to one door.

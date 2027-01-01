@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import '../docs/map/yard-forms.js'
 import '../docs/map/period-land.js'
+import '../docs/map/physics.js'
 import '../docs/map/motor.js'
 const {kinds,order,build,lift}=YardForms,ground=()=>100
 assert.deepEqual([...order].sort(),Object.keys(kinds).sort())

@@ -1,6 +1,7 @@
 // The car covers the same way in equal time, whatever the rate of the screen, and nothing is left for the next frame.
 import assert from 'node:assert/strict'
 globalThis.window=globalThis
+import '../docs/map/physics.js'
 await import('../docs/map/motor.js')
 import {createBike} from '../docs/map/bike.js'
 import {near} from '../docs/map/novyi-rozdil/sections.js?v=sv5'

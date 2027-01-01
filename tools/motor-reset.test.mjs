@@ -1,5 +1,6 @@
 // The reset button puts a car on the nearest lane, also on a street that only the town layer knows.
 import assert from 'node:assert/strict'
+import '../docs/map/physics.js'
 import '../docs/map/motor.js'
 const roads=[[6,[[0,0],[100,0]]]],street={x:900,z:0,dx:100,dz:0,l2:10000,r:3}
 const make=streets=>VillageMotor.create({roads,metadata:null,footprints:[],terrain:()=>0,roadHeight:()=>0,streets})

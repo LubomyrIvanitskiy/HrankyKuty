@@ -51,7 +51,7 @@ globalThis.Farm=(()=>{
   if(!g.air){
    if(g.clock===undefined)g.clock=40+rand()*40
    g.clock-=dt
-   const you=env.you
+   const you=env.you&&mine.some(p=>env.physics?.connected(p)!==false)?env.you:null
    if(you){
     // Somebody is on the street: a good moment. Whoever comes among them starts them at once.
     if(g.clock>12&&g.rest<=0&&way.some((q,i)=>i%8===0&&hypot(q[0]-you[0],q[1]-you[1])<45))g.clock=4+rand()*8
@@ -71,7 +71,7 @@ globalThis.Farm=(()=>{
    p.a=towards(p.a,h,dt*4);p.v=a.v
    let up=ease((s-9)/42)*ease((end-s-2)/45)*(1.5+.35*abs(p.lane[0])+.25*sin(a.s*.06+p.lane[0]*2))
    // At the height of a head. Who sits down low has them close above, who stands gets hit.
-   if(env.you){const q=hypot(p.x-env.you[0],p.z-env.you[1]);const high=env.head===undefined||env.head>1.3,tall=high?1.5:1.8;if(q<11&&up>.5)up+=(tall-up)*ease((11-q)/6);if(high&&!a.hit&&q<.95&&up>1&&up<2.1&&a.v>4&&(env.head??1.7)<2.2){a.hit=true;env.struck?.(sin(h),cos(h))}}
+   if(env.you&&env.physics?.connected(p)!==false){const q=hypot(p.x-env.you[0],p.z-env.you[1]);const high=env.head===undefined||env.head>1.3,tall=high?1.5:1.8;if(q<11&&up>.5)up+=(tall-up)*ease((11-q)/6);if(high&&!a.hit&&q<.95&&up>1&&up<2.1&&a.v>4&&(env.head??1.7)<2.2){a.hit=true;env.struck?.(sin(h),cos(h))}}
    p.up=up;p.as=a.s>5&&(end-s>2.5||up>.12)?'flying':undefined
    if(a.s>=end)down++
   }
@@ -114,7 +114,11 @@ globalThis.Farm=(()=>{
    // The herd eats its way along the pasture. Driven off, it comes back to its way little by little.
    if(g.way){const [x,z]=g.way[g.s],d=hypot(x-g.x,z-g.z),n=min(d,g.roam*dt);if(d>.01){g.x+=(x-g.x)/d*n;g.z+=(z-g.z)/d*n}if(d<2)g.s=(g.s+1)%(g.way.length-1)}
   }
+  const base=env
   for(const p of world.all){
+   env=base.you&&base.physics?.connected(p)===false?{...base,you:null}:base
+   if(base.physics?.near(p.x,p.z)&&p.y<base.physics.ground(p.x,p.z)-.5)
+    env={...env,wall:null,wet:()=>p.waterLevel}
    if(p.herd?.air){p.t+=dt*(p.as?1:3);swap(p,p.as?'idle':'walk');p.mix=p.was=undefined;continue}
    const clips=models[p.kind]?.clips||{idle:1},has=c=>!!clips[c],cow=p.kind.startsWith('cow')
    p.t+=dt*(p.pace||1);if(p.mix!==undefined&&(p.mix+=dt*(!cow?4:p.clip==='kick'?6:p.clip==='walk'?2.6:1.3))>=1)p.mix=p.was=undefined
@@ -242,11 +246,11 @@ globalThis.Farm=(()=>{
    const y=ground(b.x,b.z),n=max(1,Math.ceil(go*dt/.2))
    for(let i=0;i<n;i++)for(const j of [0,2]){
     const s=b.v[j]*dt/n,x=b.x+(j?0:s),z=b.z+(j?s:0)
-    if(env.wall?.(x+(j?0:Math.sign(s)*BALL),z+(j?Math.sign(s)*BALL:0)))b.v[j]*=-.5
+    if(env.wall?.(x+(j?0:Math.sign(s)*BALL),z+(j?Math.sign(s)*BALL:0),.02))b.v[j]*=-.5
     else{b.x=x;b.z=z}
    }
    const next=ground(b.x,b.z)
-   b.v[1]-=9.8*dt;b.h+=b.v[1]*dt+y-next
+   b.v[1]-=VillagePhysics.G*dt;b.h+=b.v[1]*dt+y-next
    const touch=b.h<=.01
    if(touch){
     b.h=0;b.v[1]=b.v[1]<-1.2?-b.v[1]*.45:0
@@ -295,8 +299,8 @@ globalThis.Farm=(()=>{
   }
  }
  // A tap with the stick: the cow before you goes where you look, those beside it go along.
- function drive(world,you,a,rand=random){
-  const cows=world.all.filter(p=>p.kind.startsWith('cow')),ahead=cows.map(p=>{const x=p.x-you[0],z=p.z-you[1],d=hypot(x,z);return {p,d,k:(x*sin(a)+z*cos(a))/(d||1)}}).filter(q=>q.d<4.2&&(q.k>.35||q.d<1.6)).sort((p,q)=>p.d-q.d)[0]
+ function drive(world,you,a,rand=random,physics){
+  const cows=world.all.filter(p=>p.kind.startsWith('cow')&&physics?.connected(p)!==false),ahead=cows.map(p=>{const x=p.x-you[0],z=p.z-you[1],d=hypot(x,z);return {p,d,k:(x*sin(a)+z*cos(a))/(d||1)}}).filter(q=>q.d<4.2&&(q.k>.35||q.d<1.6)).sort((p,q)=>p.d-q.d)[0]
   if(!ahead)return null
   // Now and then one loses its temper and kicks.
   if(rand()<.2)ahead.p.kick={turn:.35,done:false}
@@ -426,7 +430,7 @@ globalThis.Farm=(()=>{
   function look(env){
    if(performance.now()<told)return
    const you=env.you&&!env.busy?env.you:null,F=api.lens()?.F,far=q=>hypot(q[0]-you[0],q[1]-you[1])
-   found=you&&F?world.mess.filter(q=>q[4]&&far(q)<2.1&&((q[0]-you[0])*F[0]+(q[1]-you[1])*F[2]>0||far(q)<.6)).sort((a,b)=>far(a)-far(b))[0]:null
+   found=you&&F?world.mess.filter(q=>q[4]&&far(q)<2.1&&api.physics.connected({x:q[0],z:q[1]})&&((q[0]-you[0])*F[0]+(q[1]-you[1])*F[2]>0||far(q)<.6)).sort((a,b)=>far(a)-far(b))[0]:null
    if(pick.hidden===!!found)pick.hidden=!found
    if(found&&pick.textContent!=='Зірвати печериці')pick.textContent='Зірвати печериці'
   }
@@ -520,33 +524,36 @@ globalThis.Farm=(()=>{
     // In winter the cattle and the birds stand in the barn and the hay lies in the loft. Only the dogs stay outside.
     world=env.winter?winterOf(all):all
     look(env)
-    const cow=env.you&&!env.busy&&world.all.some(p=>p.kind.startsWith('cow')&&hypot(p.x-env.you[0],p.z-env.you[1])<(button.hidden?8:10)&&!p.swims)
+    const cow=env.you&&!env.busy&&world.all.some(p=>p.kind.startsWith('cow')&&api.physics.connected(p)&&hypot(p.x-env.you[0],p.z-env.you[1])<(button.hidden?8:10)&&!p.swims)
     if(button.hidden===!!cow)button.hidden=!cow
     if(!env.paused){
      held=clamp(held+(cow?dt*4:-dt*4))
      if(swing>0){
       swing=max(0,swing-dt*1.9)
-      if(!hit&&swing<.44){hit=true;const f=api.lens().F;if(env.you&&drive(world,env.you,atan2(f[0],f[2])))knock()}
+      if(!hit&&swing<.44){hit=true;const f=api.lens().F;if(env.you&&drive(world,env.you,atan2(f[0],f[2]),random,api.physics))knock()}
      }
     }
     const close=world.all.filter(p=>hypot(p.x-ex,p.z-ez)<(p.kind==='dog'?170:p.herd.kind[0].startsWith('cow')||p.as?300:140))
     const flying=world.herds.filter(g=>g.flight?.some((q,i)=>i%20===0&&hypot(q[0]-ex,q[1]-ez)<160))
     rolls=''
     if(!env.paused){
-     for(const [,s] of roll(world,dt,{you:env.you,wet:api.water,wall:api.wall,ground:api.ground})){knock(170,.35+s*.03);navigator.vibrate?.(12)}
+     for(const [,s] of roll(world,dt,{you:env.you&&api.physics.connected({x:env.you[0],z:env.you[1]})?env.you:null,wet:api.water,wall:api.wall,ground:api.ground})){knock(170,.35+s*.03);navigator.vibrate?.(12)}
      for(const b of world.balls)if(b.moved&&hypot(b.x-ex,b.z-ez)<60)rolls+='|'+b.x.toFixed(2)+b.z.toFixed(2)+b.h.toFixed(2)
     }
     if(!close.length&&!flying.length&&!world.balls.some(b=>hypot(b.x-ex,b.z-ez)<60))return ''
     if(!fx)effects()
     for(const k of new Set(close.map(p=>p.kind).concat(flying.flatMap(g=>[...g.kind,'flying']))))load(k)
     if(close.some(p=>p.kind==='dog'))noisy||=!noise
-    if(!env.still&&!env.paused)for(const p of step(world,dt,{...env,kicked:api.kicked,struck:(x,z)=>{knock();api.struck(x,z)},wet:api.water,wall:env.you?api.wall:null},models))sound(p)
+    const elapsed=env.still||env.paused?0:dt
+    const barks=api.physics.tick(world.all,elapsed,()=>elapsed?step(world,elapsed,
+     {...env,physics:api.physics,kicked:api.kicked,struck:(x,z)=>{knock();api.struck(x,z)},wet:api.water,wall:env.you?api.wall:null},models):[])
+    for(const p of barks)sound(p)
     for(const p of close){
-     const level=p.herd&&!p.as?api.water(p.x,p.z):null;p.y=api.ground(p.x,p.z)+(p.up||0);p.swims=level!==null&&level>p.y+.06
+     const level=p.herd&&!p.as?p.waterLevel:null;p.swims=level!=null&&level>p.y+.06
      if(p.swims)p.y=level-(models[p.kind]?.size[1]||.5)*(p.kind==='duck'?.17:.2)+.008*sin(now*.002+p.size*99)
      // On a slope the whole cow leans with the ground.
-     if(p.kind.startsWith('cow')&&!p.swims){
-      if(p.leanAt===undefined||hypot(p.x-p.leanAt[0],p.z-p.leanAt[1])+abs(p.a-p.leanAt[2])>.12){const c=cos(p.a)*.75,s=sin(p.a)*.75,f=api.ground(p.x+s,p.z+c),b=api.ground(p.x-s,p.z-c);p.leanAt=[p.x,p.z,p.a];p.leanTo=clamp(atan2(b-f,1.5),-.5,.5);p.mid=(f+b)/2-p.y}
+     if(p.kind.startsWith('cow')&&!p.swims&&!p.falling){
+      if(p.leanAt===undefined||hypot(p.x-p.leanAt[0],p.z-p.leanAt[1])+abs(p.a-p.leanAt[2])>.12){const c=cos(p.a)*.75,s=sin(p.a)*.75,f=api.physics.sample(p,p.x+s,p.z+c),b=api.physics.sample(p,p.x-s,p.z-c);p.leanAt=[p.x,p.z,p.a];p.leanTo=clamp(atan2(b-f,1.5),-.5,.5);p.mid=(f+b)/2-p.y}
       p.lean=p.lean===undefined?p.leanTo:p.lean+(p.leanTo-p.lean)*min(1,dt*3);p.y+=clamp(p.mid,-.15,.15)
      }
      p.far=hypot(p.x-ex,p.z-ez,p.y+.5-ey)

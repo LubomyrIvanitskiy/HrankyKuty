@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict')
+require('../docs/map/physics.js')
 require('../docs/map/motor.js')
 require('../docs/map/drive-sound.js')
 const motor=VillageMotor.create({roads:[[5,[[0,-400],[0,800]]]],terrain:()=>0,roadHeight:()=>0,footprints:[]})

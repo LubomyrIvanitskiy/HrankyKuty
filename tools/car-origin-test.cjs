@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict')
 const src=require('node:fs').readFileSync(__dirname+'/../docs/map/map.js','utf8')
+require('../docs/map/physics.js')
 require('../docs/map/motor.js')
 const part=(a,b)=>src.slice(src.indexOf(a),src.indexOf(b,src.indexOf(a)))
 const hx=1300,hz=-450,X=hx+3,Z=hz+12,pivotX=hx+240,pivotZ=hz+260

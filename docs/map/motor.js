@@ -33,18 +33,14 @@ globalThis.VillageMotor=(()=>{
   const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j)
   return (sample(i,j)*(1-u)+sample(i+1,j)*u)*(1-v)+(sample(i,j+1)*(1-u)+sample(i+1,j+1)*u)*v
  }
- function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank,inside=()=>false,extra,streets=()=>[]}){
-  const grid=new Map(),segments=[]
+ function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank,inside=()=>false,wall,streets=()=>[]}){
+  const grid=new Map(),segments=[],walls=VillagePhysics.outlines(footprints||[])
   function insert(x,z,X,Z,kind,item){
    for(let i=Math.floor(x/24);i<=Math.floor(X/24);i++)for(let j=Math.floor(z/24);j<=Math.floor(Z/24);j++){
     const k=i+4096*j
-    if(!grid.has(k))grid.set(k,{roads:[],walls:[]})
+    if(!grid.has(k))grid.set(k,{roads:[]})
     grid.get(k)[kind].push(item)
    }
-  }
-  for(const pts of footprints){
-   const x=pts.map(p=>p[0]),z=pts.map(p=>p[1])
-   insert(min(...x)-4,min(...z)-4,max(...x)+4,max(...z)+4,'walls',pts)
   }
   roads.forEach(([width,line],i)=>{
    if(width<2.4)return
@@ -84,27 +80,11 @@ globalThis.VillageMotor=(()=>{
   // gives the floor, bank(x,z,y,r) the way out of a wall of earth.
   let level=null
   const deep=(x,z,y,e)=>{const g=ground(x,z,e);return hollow?hollow(x,z,level??y,g):g}
-  // Closest point on a footprint. Five overlapping discs sweep the chassis.
+  // wall(x,z,r): what the world has there (physics.js), footprints: outlines of its own. Five overlapping discs sweep the chassis.
   function contact(x,z,r){
    if((abs(x)>1900-r||abs(z)>1600-r)&&!inside(x,z))return abs(x)>1900-r?[-Math.sign(x),0]:[0,-Math.sign(z)]
-   const more=extra?.(x,z,r)
-   if(more)return more
-   const walls=grid.get(key(x,z))?.walls
-   if(!walls)return
-   for(const p of walls){
-    let inside=false,best=Infinity,nx,nz
-    for(let i=0,j=p.length-1;i<p.length;j=i++){
-     const a=p[j],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1]
-     if((a[1]>z)!==(b[1]>z)&&x<a[0]+(z-a[1])*dx/dz)inside=!inside
-     const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1)
-     const u=x-a[0]-t*dx,v=z-a[1]-t*dz,d=u*u+v*v
-     if(d<best){best=d;nx=u;nz=v}
-    }
-    if(inside||best<r*r){
-     const scale=(inside?-1:1)/(Math.sqrt(best)||1)
-     return [nx*scale,nz*scale]
-    }
-   }
+   const w=wall?.(x,z,r)||walls.wall(x,z,r)
+   if(w)return [w[1],w[2]]
   }
   function hit(x,z,a){
    const spacing=(2.28-halfWidth)/2
@@ -119,7 +99,7 @@ globalThis.VillageMotor=(()=>{
   }
   // R, U and F are the chassis right, up and forward axes in map coordinates.
   // Forces and inertias below are per unit mass. y is COM height minus cg.
-  const cg=.48,halfWidth=.825,half=1.24,track=.76,gravity=9.81,Ip=1.34,Ir=.41
+  const cg=.48,halfWidth=.825,half=1.24,track=.76,gravity=VillagePhysics.G,Ip=1.34,Ir=.41
   // Keep 35 cm to the edge on single-track roads, centre each lane on wider ones.
   function laneOffset(width){return width>=4.6?width/4:max(0,width/2-halfWidth-.35)}
   const wheels=[],hull=[]
