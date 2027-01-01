@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import '../docs/map/physics.js'
 await import('../docs/map/villagers.js')
 await import('../docs/map/farm.js')
 await import('../docs/map/carolers.js')

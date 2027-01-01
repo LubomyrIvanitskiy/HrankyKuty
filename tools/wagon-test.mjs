@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {createTeam,wagonMesh} from '../docs/map/wagon.js'
+import '../docs/map/physics.js'
 import '../docs/map/motor.js'
 
 const roads=[[4,[[0,-200],[0,200]]]]

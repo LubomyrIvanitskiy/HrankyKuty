@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import '../docs/map/physics.js'
 import {createBike,limbs,radius} from '../docs/map/bike.js'
 const {abs,sin,cos,hypot}=Math
 const make=(grade=0,more={})=>{const b=createBike({terrain:(x,z)=>grade*z,contact:()=>null,...more});assert(b.place(0,0,0));return b}

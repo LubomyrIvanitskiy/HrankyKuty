@@ -4519,7 +4519,7 @@ function applyBuildingYear(year,base,force=false){
   if(!swapHouses(ids)){clearMesh();relight()}
   atlas=null;nextMap=0;prev=''
  }
- if(strolling&&changed&&streetWalls)streetWalls.walls=footWalls()
+ if(changed)houseWalls=null
  if(strolling&&changed&&streetScene)streetScene=pastScene(sceneYear(slot()))
 }
 function rebuildVersionStops(){
@@ -9753,7 +9753,7 @@ function footTarget(hash){
 }
 function footUnavailable(a,b){
  if(strolling&&streetScene&&!streetWalls)return solid(hx+a,hz+b)||surveyWater(streetScene,a,b)
- return (strolling?solid(hx+a,hz+b):footBlocked(walk,hx+a,hz+b))||blockedSite(a,b)
+ return (strolling?solid(hx+a,hz+b):footBlocked(hx+a,hz+b))||blockedSite(a,b)
 }
 ui('driveLink').onclick=async()=>{
  const driving=!!walk?.car
@@ -10474,10 +10474,6 @@ const pedals=new Map(),carKeys=new Map(Object.entries({
 // The village as a vehicle feels it: roads, walls, soil and snow.
 function villageMotor(year){
  const scene=year?oldRoads(year):null
- const footprints=[]
- if(!scene)village.houses.forEach(([p],i)=>{if(!omittedBuildings.has(i))footprints.push(...collisionPolygons(i,houseOutline(i)))})
- if(!scene&&!houseEdit(896)&&window.KutyHomes?.garagePlan)footprints.push(KutyHomes.garagePlan)
- footprints.push(grpYard)
  // The car feels the ground laid by hand: asphalt is a road, grass and stones are firmer than a garden.
  const laid=(x,z)=>scene?0:plotAt(x,z)?.skin||soils.reduce((k,o)=>VillageSoil.top(o,x,z)||k,0)
  const motor=VillageMotor.create({paved:(x,z)=>laid(x,z)===6||!scene&&cityActive&&!!rozdil?.asphalt(x,z),soil:(x,z)=>{
@@ -10489,14 +10485,10 @@ function villageMotor(year){
   if(abs(x-459+.024*z)<9&&z> -116&&z<10)return 1
   if(x> -780&&x< -707&&z>872&&z<956)return .9
   return cover
- },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?scene.footprints:footprints,
+ },roads:scene?scene.roads:village.roads,metadata:scene?null:streets?.roads,footprints:scene?[...scene.footprints,grpYard]:[],
   terrain:(u,v)=>surface(hx+u,hz+v)+rampLift(u,v)+snowRise(u,v),roadHeight:(u,v)=>height(hx+u,hz+v,true)+rampLift(u,v)+snowRise(u,v),hollow:carFloor,bank:carBank,inside:(x,z)=>!scene&&inRozdil(x,z)&&x< -1050,
-  // The houses of the town, its fences and lamp posts. Kerbs are driven over.
-  extra:scene?null:(x,z,r)=>{
-   if(!cityActive||!rozdil?.wall(x,z,r,-1e9,1e9))return
-   const y=surface(hx+x,hz+z),w=rozdil.wall(x,z,r,y+.4,y+1.3,.45)
-   return w&&[w[1],w[2]]
-  },
+  // Houses, and the fences and lamp posts of the town. Kerbs are driven over.
+  wall:scene?undefined:(x,z,r)=>{const y=surface(hx+x,hz+z);return solids.wall(x,z,r,y+.4,y+1.3,MEETS.car)},
   // The reset button looks for the nearest lane among the streets of the town too.
   streets:(x,z)=>!scene&&cityActive&&rozdil?.streets(x,z,250)||[]})
  if(scene)motor.wet=scene.wet
@@ -10509,7 +10501,7 @@ async function startBike(x,z,heading){
  cabinLoad=true
  try{
   houseTip('Викочуємо ровер…',true)
-  bikeModule??=await import('./bike.js?v=9')
+  bikeModule??=await import('./bike.js?v=10')
   bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
@@ -11041,51 +11033,66 @@ function collisionPolygons(id,pts){
  return [[a,b,shift(b,.2,0),shift(a,.2,0)],[c,d,shift(d,-.2,0),shift(c,-.2,0)],
   [d,a,shift(a,0,-.17),shift(d,0,-.17)]]
 }
-function footWalls(){
- const walls=[]
- if(!village)return walls
- walls.push({pts:grpYard,x0:grpYard[0][0]-.29,x1:grpYard[2][0]+.29,z0:grpYard[0][1]-.29,z1:grpYard[2][1]+.29})
- village.forms.forEach((f,i)=>{
-  if(!f||omittedBuildings.has(i))return
-  for(const pts of collisionPolygons(i,f[1].slice(0,f[0]))){
-   const xs=pts.map(p=>p[0]),zs=pts.map(p=>p[1])
-   walls.push({pts,x0:min(...xs)-.29,x1:max(...xs)+.29,z0:min(...zs)-.29,z1:max(...zs)+.29})
-  }
- })
- return walls
+// Everything solid in the world, asked by everybody who moves: on foot, on wheels and on four legs (physics.js).
+// One more kind of thing needs one more line here and nothing in those who meet it.
+const solids=VillagePhysics.solids()
+let houseWalls=null
+// A new plan of a house, another year or a town that stands or not: the outlines are made anew.
+const housesNow=()=>[localMesh,village,datedHouses,omittedBuildings.size,!!houseEdit(896)]
+function houseOutlines(){
+ const now=housesNow()
+ if(houseWalls&&now.every((v,i)=>v===houseWalls.now[i]))return houseWalls
+ const rings=[grpYard]
+ village.houses.forEach((h,i)=>{if(!omittedBuildings.has(i))rings.push(...collisionPolygons(i,houseOutline(i)))})
+ if(!houseEdit(896)&&window.KutyHomes?.garagePlan)rings.push(KutyHomes.garagePlan)
+ return houseWalls={...VillagePhysics.outlines(rings),now}
 }
-function footBlocked(w,X1,Z1,anyYear=false){
- if(abs(X1)>1.949*mx||abs(Z1)>1.449*mz)return true
- if(!anyYear&&eraTime<atDate(2009)&&+overlay.value>0)return false
- const x=X1-hx,z=Z1-hz
- if(cityActive&&rozdil?.blocked(x,z))return true
- if(window.KutyHomes?.blockedYard?.(x,z)&&!houseYear())return true
- for(const box of w.walls){
-  if(x<box.x0||x>box.x1||z<box.z0||z>box.z1)continue
-  const pts=box.pts
-  let inside=false
-  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
-   const [a,b]=pts[j],[c,d]=pts[i],u=c-a,v=d-b
-   if((b>z)!==(d>z)&&x<a+(z-b)*u/v)inside=!inside
-   const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1))
-   if((x-a-u*t)**2+(z-b-v*t)**2<.28**2)return true
-  }
-  if(inside)return true
- }
- return false
+// Time decides what is solid, as it decides what is drawn: houseYear() is 0 while the village of today stands.
+const modern=()=>!!village&&!houseYear()
+// The houses of an older year, as the world of that year holds them (buildPast).
+const pastRings=new WeakMap()
+function pastHouses(){
+ const scene=epochs.get(houseYear())
+ if(!scene?.blocks)return null
+ let o=pastRings.get(scene)
+ if(!o)pastRings.set(scene,o=VillagePhysics.outlines(scene.blocks.map(([x,z,c,s,l,r,room=0])=>
+  [[1,1],[-1,1],[-1,-1],[1,-1]].map(([i,j])=>{const a=i*(l+room),b=j*(r+room);return [x+c*a+s*b,z-s*a+c*b]}))))
+ return o
+}
+const within=on=>on?[-1,0,0]:null
+solids.add('house',{wall:(x,z,r)=>modern()?houseOutlines().wall(x,z,r):null})
+ .add('yard',{wall:(x,z)=>within(modern()&&window.KutyHomes?.blockedYard?.(x,z))})
+ .add('fence',{wall:(x,z,r)=>modern()&&land.fences?fenceLines().wall(x,z,r):null})
+ // Novyi Rozdil: the drawn walls, fences and steps, and what is inside of its houses.
+ .add('town',{wall:(x,z,r,lo,hi,tall)=>cityActive&&rozdil?rozdil.wall(x,z,r,lo,hi,tall):null,floor:(x,z,top)=>cityActive&&rozdil?rozdil.floor(x,z,top):null})
+ .add('rooms',{wall:(x,z)=>within(cityActive&&rozdil?.blocked(x,z))})
+ // Hay, kennels and the heaps of snow pushed aside.
+ .add('farm',{wall:(x,z,r,lo)=>within(farmShown()&&(!caves?.field.near(x,z)||lo>actorGround(x,z)-.1)&&farm.solid(x,z))})
+ .add('heap',{wall:(x,z,r,lo)=>within(snowYard?.solid(x,z,lo-.47))})
+ .add('post',{wall:(x,z)=>within(modern()&&(hypot(x-wayside.x,z-wayside.z)<.74||hypot(x+45,z+45)<1.36))})
+ .add('past',{wall:(x,z)=>pastHouses()?.wall(x,z,1e-3)||null})
+// What stops whom. A car pushes through a fence and a heap, a person at the fence is let through by its gate.
+const MEETS={foot:['house','past','yard','town','rooms','farm','heap','post'],car:['house','town'],
+ resident:['house','past','yard','town','rooms'],herd:['house','past','yard','fence','town','rooms'],ball:['house','past','yard','town','rooms','farm','heap']}
+// A person who stands inside of an outline, as on a roof, gets out by other rules.
+const FIRM=['house','yard','rooms','post','past']
+const onFoot={...VillagePhysics.body({}),radius:.28,meets:MEETS.foot}
+function footBlocked(x,z){
+ if(abs(x)>1.949*mx||abs(z)>1.449*mz)return true
+ return !!solids.wall(x-hx,z-hz,.28,-1e9,1e9,['house','past','yard','rooms'])
 }
 function enterFoot(){
  clearPad()
  if(waiting||hit||expanded||!browse)return
- const w={free:true,walls:footWalls(),grounded:true,vertical:0,dx:0,dz:0,at:0,speed:0,tip:7}
+ const w={free:true,grounded:true,vertical:0,dx:0,dz:0,at:0,speed:0,tip:7}
  let x=X,z=Z
  // Land beside a wall when the aerial camera is over a roof.
- if(footBlocked(w,x,z)){
+ if(footBlocked(x,z)){
   let found=false
   for(let r=.5;r<=65&&!found;r+=.5)for(let i=0;i<32;i++){
    const a=bearing+Math.PI+i*Math.PI/16
    x=X+r*sin(a);z=Z+r*cos(a)
-   if(!footBlocked(w,x,z)){found=true;break}
+   if(!footBlocked(x,z)){found=true;break}
   }
   if(!found)return
  }
@@ -11110,8 +11117,8 @@ function footStep(dt){
   w.dz+=((f*cos(bearing)-s*sin(bearing))*pace-w.dz)*k
   if(abs(w.dx)<.001)w.dx=0
   if(abs(w.dz)<.001)w.dz=0
-  if(w.dx&&!footBlocked(w,X+w.dx*h,Z))X+=w.dx*h
-  if(w.dz&&!footBlocked(w,X,Z+w.dz*h))Z+=w.dz*h
+  if(w.dx&&!footBlocked(X+w.dx*h,Z))X+=w.dx*h
+  if(w.dz&&!footBlocked(X,Z+w.dz*h))Z+=w.dz*h
   const ground=surface(X,Z)+1.68
   if(!w.grounded){
    Y+=w.vertical*h-4.905*h*h;w.vertical-=9.81*h
@@ -13960,7 +13967,7 @@ showStage('Малюємо перший кадр…')
 // First-person navigation. X/Z stay in the same local survey coordinates.
 const streetButton=ui('street'),stickPad=ui('joystick'),held=new Set()
 let seat=null,footTap=null
-let strolling=false,streetScene=null,streetWalls=null,lookId=null,stickId=null
+let strolling=false,streetScene=null,streetWalls=false,lookId=null,stickId=null
 let stickRight=0,stickForward=0,turnX=0,turnY=0,stepClock=0,stride=0
 // Push the stick further to go faster: a walk inside the circle, a run beyond it. Shift runs on a keyboard.
 let pull=0,boost=0
@@ -13976,26 +13983,12 @@ document.addEventListener('visibilitychange',stopStreet)
 window.addEventListener('keyup',e=>{
  held.delete(e.code)
 })
-// Walls, fences and doors of Novyi Rozdil at the height of a body. Steps up to the knee are climbed.
-// Whoever stands too close to a wall may always go away from it.
-function townWall(a,b){
- if(!cityActive||!rozdil)return false
- const near=strolling&&hypot(a-X+hx,b-Z+hz)<4,y=near?feetY:surface(hx+a,hz+b),w=rozdil.wall(a,b,.28,y+.47,y+1.65,.45)
- if(!w)return false
- const now=near&&rozdil.wall(X-hx,Z-hz,.28,y+.47,y+1.65,.45)
- return !now||w[0]<=now[0]
-}
+// What stops the one who walks at X, Z. Steps up to the knee are climbed.
 function solid(x,z){
- const a=x-hx,b=z-hz
- if(farmShown()&&farm.solid(a,b)&&!farm.solid(X-hx,Z-hz))return true
- if(snowYard?.solid(a,b,feetY)&&!snowYard.solid(X-hx,Z-hz,feetY))return true
+ const a=x-hx,b=z-hz,u=X-hx,w=Z-hz
  if((abs(a)>1900||abs(b)>1600)&&!inRozdil(a,b))return true
- if(cityActive&&rozdil?.blocked(a,b)||townWall(a,b))return true
- if(streetWalls)return hypot(a-wayside.x,b-wayside.z)<.74||hypot(a+45,b+45)<1.36||footBlocked(streetWalls,x,z)
- for(const [u,w,c,s,l,r,room=0] of streetScene?.blocks||[]){
-  if(abs((a-u)*c-(b-w)*s)<l+room&&abs((a-u)*s+(b-w)*c)<r+room)return true
- }
- return false
+ const y=strolling&&hypot(a-u,b-w)<4?feetY:surface(x,z)
+ return solids.blocks(u,w,a,b,onFoot,y,FIRM)
 }
 function leaveStreet(){
  sled?.cancel();boats?.cancel();fishing?.cancel()
@@ -14004,7 +13997,7 @@ function leaveStreet(){
  document.body.classList.remove('onFoot')
  showMode()
  pivotX=X;pivotZ=Z;navRange=82;tilt=.66;heightBias=0;placeEye()
- streetScene=streetWalls=null
+ streetScene=null;streetWalls=false
 }
 modesReady=true
 streetButton.onclick=()=>{
@@ -14013,7 +14006,7 @@ streetButton.onclick=()=>{
  if(selectedSite)clearHouseSelection()
  explore();release();clearPad()
  const year=dates[slot()]
- streetWalls=year&&+overlay.value?null:{walls:footWalls()}
+ streetWalls=!(year&&+overlay.value)
  const key=sceneYear(slot())
  streetScene=key?(pastScene(key)):null
  let px=pivotX,pz=pivotZ,heading=bearing
@@ -14506,7 +14499,7 @@ function floorAt(x,z,y=feetY){
  const roof=roofOver(x,z)
  if(roof!==null&&roof<=y+STEP_UP)return roof
  if(!caves||!caves.field.near(x,z))return footAt(x,z)
- const g=VillageTunnel.footing(caves.field,footAt,x,y,z,.45,60),i=icy()&&!swim?iceTop(x,z,y):null
+ const g=physics.floor(x,y,z,.45,footAt),i=icy()&&!swim?iceTop(x,z,y):null
  return i===null?g:max(g??-1e9,i)
 }
 // The houses a person may be on: their tops, made when somebody comes near.
@@ -14608,7 +14601,7 @@ function fallFrame(dt){
   }
  }else{
   const was=air.v
-  air.v=max(-40,air.v-9.8*dt)
+  air.v=physics.gravity(air.v,dt)
   let y=feetY+(was+air.v)/2*dt
   if(air.sky){
    air.time+=dt
@@ -14978,8 +14971,22 @@ const bareAt=(x,z)=>surface(hx+x,hz+z,true),landAt=(x,z)=>surfaceTop(hx+x,hz+z),
  // Under the ice the snow on it is no ground.
  if(!sand&&swim)return bareSurface(hx+x,hz+z)+rampLift(x,z)+(snowSeen()?snow.bed(x,z):0)
  let h=walkSurface(hx+x,hz+z)
- if(strolling&&cityActive&&rozdil){const f=rozdil.floor(x,z,feetY+.47);if(f!==null&&f>h)h=f}
+ if(strolling){const f=solids.floor(x,z,feetY+.47);if(f!==null&&f>h)h=f}
  if(!icy()||swim)return h;const i=iceTop(x,z,feetY);return i===null?h:max(h,i)}
+// One local coordinate system for every moving body. No player-specific
+// swimming state in terrain samples for other inhabitants.
+function actorGround(x,z){
+ const road=localMesh?.sledSurface(x,z,false)
+ const y=max(walkSurface(hx+x,hz+z),road==null?-Infinity:road+snowRise(x,z))
+ return icy()?max(y,iceTop(x,z)??-Infinity):y
+}
+const physics=VillagePhysics.create({
+ field:()=>caves?.field,ground:actorGround,solids,// People keep to their roads and go in by the gates. Cattle roams, and the fence holds it.
+ meets:p=>p.herd?MEETS.herd:MEETS.resident,
+ observer:()=>[X-hx,strolling?feetY:Y-1.68,Z-hz],
+ water:(x,y,z)=>caves?.field.near(x,z)&&y<bareAt(x,z)-.02?waterOver(x,y,z):
+  icy()&&iceTop(x,z,y)!=null?null:farmWater(x,z)
+})
 const boresId=new WeakMap();let boresCount=0
 const boresMark=b=>{if(!boresId.has(b))boresId.set(b,++boresCount);return boresId.get(b)}
 const cavesNow=()=>treeEdits.size||treeMode?.draft?ownTrees(displayYear).filter(o=>o.species==='tunnel'&&!o.gone&&VillageTunnel.valid(o.bores)):[]
@@ -15203,29 +15210,13 @@ function settleDown(){
  if(caves&&y!==null&&y<landAt(X-hx,Z-hz)-.6){feetY=y;falling=0;air=null;Y=y+1.68;below=true;wantLevel=null;prev=''}
 }
 function stepInside(dx,dz,aslant=false){
- const T=VillageTunnel,f=caves.field
- const tight=(x,y,z)=>{let n=0;for(let i=0;i<8;i++)if(!T.open(f,footAt,x+.27*sin(i*Math.PI/4),y,z+.27*cos(i*Math.PI/4)))n++;return n}
  const free=(x,z)=>{
-  const land=footAt(x,z),here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
+  const here=footAt(X-hx,Z-hz),inside=feetY<here-1.1
   // The tunnel controller also handles ordinary steps on the city surface.
   if((abs(x)>1890||abs(z)>1590)&&!inRozdil(x,z))return null
   // A tunnel in the ground goes under a house, a tunnel in the snow ends at its wall.
   if((!inside||snow&&feetY>bareAt(x,z)-.4)&&solid(hx+x,hz+z))return null
-  // On the grass, away from every hole, it is an ordinary walk.
-  if(!f.near(x,z)||!inside&&feetY>here-.4&&f.at(x,land-.05,z)>.12)return land
-  const y=T.footing(f,footAt,x,feetY,z,air?.35:.65,60)
-  if(y===null||T.headroom(f,footAt,x,y,z,1.5)<1.25)return null
-  // Shoulders do not go into the wall, but whoever stands too close may step away from it.
-  // Over an edge a person steps at their own height, and falls after that.
-  const at=max(y,feetY-.7)
-  // Where one passage opens into another below it, the rim is narrow at the shoulders. The way down is still free.
-  if(y<feetY-.42&&T.gap(f,footAt,x,at+.8,z)>.04&&T.gap(f,footAt,x,at+1.3,z)>.04)return y
-  for(const h of [.8,1.3]){
-   const n=tight(x,at+h,z)
-   const more=n&&T.gap(f,footAt,x,at+h,z)-T.gap(f,footAt,X-hx,feetY+h,Z-hz)
-   if(n&&(more<-.004||more<.001&&n>tight(X-hx,feetY+h,Z-hz)))return null
-  }
-  return y
+  return physics.passage(X-hx,feetY,Z-hz,x,z,physics.player,footAt,air?.35:.65)
  }
  const go=(x,z)=>{const y=free(x-hx,z-hz);if(y===null)return;X=x;Z=z;if(air){if(y>feetY){feetY=y;air.v=min(0,air.v)}}else if(y>feetY-.42)feetY=y}
  const x=X,z=Z
@@ -15270,17 +15261,13 @@ function carFloor(x,z,y,land){
  if(!caves?.field.near(x,z))return land
  const f=caves.field,up=.75
  if((y===undefined||y>land-.3)&&f.at(x,land-.05,z)>.1)return land
- const g=VillageTunnel.footing(f,()=>land,x,y??land,z,up,60)
+ const g=physics.floor(x,y??land,z,up,()=>land)
  // Inside of a wall there is no floor. The wall itself pushes the car away.
  return g??(land-(y??land)<up?land:y-.01)
 }
 function carBank(x,z,y,r){
  if(!caves?.field.near(x,z)||y>landAt(x,z)-.5)return
- let nx=0,nz=0
- for(let i=0;i<8;i++){
-  const u=sin(i*Math.PI/4),w=cos(i*Math.PI/4),a=x+u*r,b=z+w*r
-  if(!VillageTunnel.open(caves.field,landAt,a,y+.95,b)){nx-=u;nz-=w}
- }
+ const {nx,nz}=physics.rim(x,y+.95,z,r,landAt)
  const n=hypot(nx,nz)
  if(n>.01)return [nx/n,nz/n]
 }
@@ -18987,7 +18974,7 @@ const rideAPI={
  reset:()=>{stopStreet();stepClock=performance.now()},
  ground:(x,z)=>max(surface(hx+x,hz+z),height(hx+x,hz+z,true)+.15)+rampLift(x,z),
  // Changes when a jump or the dug ground of the village does.
- revision:()=>JSON.stringify([soilRevision,ramps.map(o=>[o.at,o.height,o.width,o.turn])]),
+ revision:()=>JSON.stringify([soilRevision,caveCut,ramps.map(o=>[o.at,o.height,o.width,o.turn])]),
  camera:(x,y,z,a,t)=>{X=hx+x;Y=y;Z=hz+z;bearing=a;tilt=t;levelCamera();prev=''},
  buffer:v=>({b:buf(v),n:v.length/7}),drop:o=>freeBuffer(o.b),
  update:(o,v)=>{
@@ -19051,8 +19038,8 @@ function prepareSplash(){
   sound.connect(gain).connect(ctx.destination);sound.start()
  })
 }
-const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,
- ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return h===undefined||h===null?walkSurface(hx+x,hz+z):h+snowRise(x,z)},
+const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,physics,
+ ground:physics.ground,
  wet:(x,z)=>localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
  blocked:(x,z)=>solid(hx+x,hz+z)
 })
@@ -19086,7 +19073,7 @@ const villagers=sand?null:globalThis.Villagers?.mount({
  compact:compactGPU,
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
  // The feet are on the drawn road, not on the bare survey under it.
- ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return h===undefined||h===null?walkSurface(hx+x,hz+z):h+snowRise(x,z)},
+ physics,ground:physics.ground,
  drowned:(x,y,z)=>(waterOver(x,y,z)??-Infinity)>y+.5,
  project:(x,y,z)=>{
   if(!cardLens)return null
@@ -19104,12 +19091,26 @@ const villagers=sand?null:globalThis.Villagers?.mount({
 })
 // Yard dogs, cows, hens and geese of 2000-2005, as a villager remembers them: see farm.js.
 // Still water, the pool on the Luh, or the shallow stream.
-const farmStream=[]
+// Query just the local strip even when all herds are active.
+const farmStream=new Map()
+function pushWalker(x,z,n){
+ for(let i=0;i<n;i++){
+  if(caves)stepInside(x*.2,z*.2)
+  else if(!solid(X+x*.2,Z+z*.2)){X+=x*.2;Z+=z*.2}
+  else break
+ }
+}
 const farmWater=(x,z)=>{
  const still=waterOver(x,1e4,z);if(still!==null)return still
  if(withinRing(lugLines[1],x,z))return lugWater
- if(!farmStream.length)for(const line of land.rivers)line.slice(1).forEach((b,i)=>farmStream.push([line[i],b,Math.min(line[i][0],b[0])-1,Math.max(line[i][0],b[0])+1]))
- for(const [a,b,low,high] of farmStream)if(x>low&&x<high){
+ if(!farmStream.size)for(const line of land.rivers)for(let i=1;i<line.length;i++){
+  const a=line[i-1],b=line[i]
+  for(let k=floor((min(a[0],b[0])-1)/8);k<=floor((max(a[0],b[0])+1)/8);k++){
+   if(!farmStream.has(k))farmStream.set(k,[])
+   farmStream.get(k).push([a,b])
+  }
+ }
+ for(const [a,b] of farmStream.get(floor(x/8))||[]){
   const u=b[0]-a[0],v=b[1]-a[1],t=clamp(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1))
   if(hypot(x-a[0]-u*t,z-a[1]-v*t)<.95)return walkSurface(hx+x,hz+z)+.13
  }
@@ -19121,19 +19122,19 @@ const farm=sand?null:globalThis.Farm?.mount({
  // A hoof: thrown back a little, never through a wall.
  kicked:(x,z)=>{
   if(!strolling)return
-  for(let i=0;i<12&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  pushWalker(x,z,12)
   stopStreet();prev='';navigator.vibrate?.(140)
   if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(-14px,18px) rotate(-2.2deg) scale(1.05)'},{transform:'translate(10px,-9px) rotate(1.4deg) scale(1.03)'},{transform:'translate(-4px,4px) scale(1.01)'},{transform:'none'}],{duration:520,easing:'ease-out'})
  },
  // A goose at full speed: the guest is thrown along and lands on the ground, then gets up.
  struck:(x,z)=>{
   if(!strolling||climb||swim||seat)return
-  for(let i=0;i<7&&!solid(X+x*.2,Z+z*.2);i++){X+=x*.2;Z+=z*.2}
+  pushWalker(x,z,7)
   stopStreet();squat.fell=1.3;stun=max(stun,1.3);prev='';navigator.vibrate?.([90,40,160])
   if(!calmMotion.matches)view.animate([{transform:'none'},{transform:'translate(16px,-14px) rotate(4deg) scale(1.1)'},{transform:'translate(-12px,16px) rotate(-3deg) scale(1.07)'},{transform:'translate(5px,-5px) rotate(1deg) scale(1.02)'},{transform:'none'}],{duration:760,easing:'ease-out'})
  },
- water:farmWater,wall:(x,z)=>solid(hx+x,hz+z),
- ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
+ water:farmWater,wall:(x,z,r=.28)=>{const y=actorGround(x,z);return !!solids.wall(x,z,r,y+.3,y+1.4,r<.2?MEETS.ball:MEETS.herd)},
+ physics,ground:physics.ground,
  floor:(x,z)=>max(bareSurface(hx+x,hz+z),localMesh?.sledSurface(x,z,false)??-Infinity),
  groundKey:()=>[soilRevision,caveCut].join(),
  project:(x,y,z)=>{
@@ -19156,8 +19157,8 @@ function farmFrame(now,locked,ground){
 // Winter evenings of the same years: carolers with a star, see carolers.js.
 const carolers=sand?null:globalThis.Carolers?.mount({
  engine,BAB,g,compact:compactGPU,version:'4.9.0',stops:[[-58,-30],[162,123],[-58,-30]],
- data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(walls=>(x,z)=>footBlocked(walls,hx+x,hz+z,true)||nearFence(x,z))({walls:footWalls()})}:null,
- ground:(x,z)=>{const h=localMesh?.sledSurface(x,z,false);return max(walkSurface(hx+x,hz+z),h===undefined||h===null?-Infinity:h+snowRise(x,z))},
+ data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(x,z)=>!!solids.wall(x,z,.4,-1e9,1e9,MEETS.herd)}:null,
+ physics,ground:physics.ground,
  project:(x,y,z)=>{
   if(!cardLens)return null
   const q=onScreen(x,y,z,.6)
@@ -19169,17 +19170,10 @@ const carolers=sand?null:globalThis.Carolers?.mount({
 // Of the gates on the way of the carolers only the one at 27.7, -21 is drawn open.
 // The last two are in no list, they are drawn with houses: the railing of 658 and the red panel beside the yellow house.
 let fenceSquares=null
-function nearFence(x,z,room=.4){
- if(fenceSquares?.of!==land.fences){
-  fenceSquares={of:land.fences,at:new Map()}
-  for(const line of [...land.fences,...(streets?.gates||[]).filter(([a])=>a[0]!==27.7||a[1]!==-21),[[56.5,-39.1],[60,-45.1]],[[15.1,-12],[19,-14.5]]])for(let k=1;k<line.length;k++){
-   const [a,b]=line[k-1],[c,d]=line[k]
-   for(let i=floor((min(a,c)-1)/8);i<=floor((max(a,c)+1)/8);i++)for(let j=floor((min(b,d)-1)/8);j<=floor((max(b,d)+1)/8);j++){
-    const key=i+','+j;if(!fenceSquares.at.has(key))fenceSquares.at.set(key,[]);fenceSquares.at.get(key).push([a,b,c-a,d-b])
-   }
-  }
- }
- return (fenceSquares.at.get(floor(x/8)+','+floor(z/8))||[]).some(([a,b,u,v])=>{const t=clamp(((x-a)*u+(z-b)*v)/(u*u+v*v||1));return hypot(x-a-u*t,z-b-v*t)<room})
+function fenceLines(){
+ if(fenceSquares?.of!==land.fences||fenceSquares.streets!==streets)fenceSquares={of:land.fences,streets,
+  ...VillagePhysics.lines([...land.fences,...(streets?.gates||[]).filter(([a])=>a[0]!==27.7||a[1]!==-21),[[56.5,-39.1],[60,-45.1]],[[15.1,-12],[19,-14.5]]])}
+ return fenceSquares
 }
 const carolersShown=()=>!!carolers&&farmShown()&&winterNow()
 function carolersFrame(now,locked,ground){
@@ -19197,7 +19191,7 @@ function villagersFrame(now,locked,ground){
   on:villagersShown()&&!waiting&&Y-ground<500,paused:locked,still:calmMotion.matches,
   wet:climate.enabled&&climate.weather===3,storm:climate.enabled&&climate.weather>2&&climate.power>=75,snow:climate.enabled&&(climate.weather===4||climate.season===3),
   night:climate.enabled&&sunPosition()[5]<-.1,
-  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,car:walk?.car?[walk.motor.car.x,walk.motor.car.z]:null,
+  you:strolling&&!riding&&!air?.sky||walk?.free?[X-hx,Z-hz]:null,car:walk?.car?[walk.motor.car.x,walk.motor.car.z,walk.motor.car.y]:null,
   busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||!ui('eyesMenu').hidden||card.open||help.open,
   eye:[X-hx,Y,Z-hz]
  })
@@ -19281,7 +19275,7 @@ function mixPresent(){
  overlay.value=100-percent
  ui('presentShare').textContent=percent+'%'
  presentMix.setAttribute('aria-valuetext',percent+'% сьогодення')
- if(strolling&&streetScene)streetWalls=percent===100?{walls:footWalls()}:null
+ if(strolling&&streetScene)streetWalls=percent===100
  syncOpacity()
 }
 presentMix.oninput=mixPresent

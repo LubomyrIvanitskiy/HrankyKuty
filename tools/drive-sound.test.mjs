@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import '../docs/map/physics.js'
 import '../docs/map/motor.js'
 import '../docs/map/drive-sound.js'
 function run(kind,rate=60){

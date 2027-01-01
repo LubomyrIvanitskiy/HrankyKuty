@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import '../docs/map/physics.js'
 await import('../docs/map/farm.js')
 const {create,step,inYard,yardOf,kennelMesh,chainMesh,CHAIN}=globalThis.Farm
 const data={roads:[[4,[[-50,12],[50,12]]]],fences:[[[-12,9],[-2,9]],[[1,9],[12,9]],[[12,9],[12,-12]],[[-12,9],[-12,-12]]]}

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import '../docs/map/physics.js'
 import '../docs/map/motor.js'
 
 function vehicle(kind,heading=0,grade=0){
