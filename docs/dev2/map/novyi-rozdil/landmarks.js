@@ -2,7 +2,7 @@ import {stadium80} from './stadium80.js'
 import {archive,later} from './period.js'
 // OSM building anchors, survey metres. The eastern edge of the wall and school 5
 // cross the cut of the district, so their complete footprints are kept here.
-import {school} from './schools.js'
+import {school} from './schools.js?v=sv22'
 import {church} from './churches.js'
 import {center} from './center.js?v=nr80'
 const footprints={
@@ -16,12 +16,19 @@ export const sites={
  school5:[-912,-185],wall:[-1280,-290]
 }
 const match=[
- ['palace',-2114,119,2163],['wall',-1324,-300,1191],['mall',-1598,-255,1274],
- ['church1',-1483,341,1942],['church2',-2321,-254,517],
+ ['palace',-2114,119,2163],// Section s01 draws the wall as it stands today.
+ ...(archive?[['wall',-1324,-300,1191],['wall',-1324,-300,1900]]:[]),['mall',-1598,-255,1274],
+ ['church1',-1483,341,1942],...(archive?[['church2',-2321,-254,517]]:[]),// Section s10 draws it today.
  ['school1',-2607,362,1005],['school2',-2229,286,2433],['school3',-1937,-325,2268],['school4',-1346,-489,2516],
  ['hospital',-1686,-524,1146],['clinic',-1599,-410,394],['clinic',-1623,-465,526]
 ]
+import {gym} from './gym.js?v=sv22'
+import {musicFootprint,music} from './music.js'
+import {betweenId} from './between.js?v=sv22'
+import {claim} from './sections.js?v=sv22'
 export function identify(rows,cell){
+ const school=!archive&&musicFootprint(rows)
+ if(school)school[5]='music'
  for(const row of rows){
   const p=row[4]
   if(row[0]==='pitch'){
@@ -38,16 +45,25 @@ export function identify(rows,cell){
    }
   }
  }
+ if(!archive)claim(rows,cell.box)
+ if(!archive)for(const row of rows){
+  const id=betweenId(row)
+  if(id)row[5]=id
+ }
  if(cell.key==='9290-5593'){
-  for(const id of ['shevchenko','freedom','halychyna','oval','north','east','school5']){
+  // The school and its stadium are drawn by sections s15 and s17.
+  // The memorial to the fighters for freedom is drawn by section s28.
+  for(const id of ['shevchenko','halychyna','oval','north']){
    const [x,z]=sites[id]
    rows.push([id==='school5'?'b':'site','',0,0,footprints[id]||[[x,z]],id])
   }
  }
  return archive?rows.filter(row=>!later.has(row[5])):rows
 }
-export function drawSite(id,p,ground,quad,tri,fill){
- if(id.startsWith('church'))church(id,p,ground,quad,tri)
+export function drawSite(id,p,ground,quad,tri,fill,roadAt){
+ if(id==='school1'&&!archive)gym(p,ground,quad,tri,fill)
+ else if(id==='music')music(p,ground,quad,tri,fill,roadAt)
+ else if(id.startsWith('church'))church(id,p,ground,quad,tri)
  else if(['mall','wall','freedom'].includes(id))center(id,p,ground,quad,tri,fill)
  else if(id.startsWith('school')||id==='hospital'||id==='clinic')school(id,p,ground,quad,tri,fill)
  else if(id==='palace'||id==='shevchenko')landmark(id,ground,quad,tri)
@@ -228,3 +244,4 @@ export function field(id,ground,quad,tri){
   }
  }
 }
+

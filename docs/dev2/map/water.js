@@ -78,8 +78,9 @@ globalThis.VillageWater=(()=>{
  // A pond of an old map: only its outline is known. The land of today lies aslant under it, so the water gets one
  // level, the bed goes down from the shore, and the banks come to the water: cut where the land is higher, heaped up
  // like a dam where it is lower. ground(x,z): the land as it is. Gives the change of the land and the rows of water.
- function pond(ring,ground,{slope=.4,most=2.8,reach=18,at=null}={}){
+ function pond(ring,ground,{slope=.4,most=2.8,reach=18,at=null,isle=null}={}){
   const {X,Z,w,h,far,inside}=shore(ring,reach+2),cells=new Float32Array(w*h),strips=[]
+  const own=isle?isles(ring):[],land=(x,z)=>own.some(p=>within(p,x,z))
   const rim=ring.map(([x,z])=>ground(x,z)).sort((a,b)=>a-b),level=at??round(rim[floor(rim.length*.4)]*100)/100
   for(let j=0;j<h;j++){
    let from=null
@@ -88,6 +89,7 @@ globalThis.VillageWater=(()=>{
     if(wet&&from===null)from=X+i
     if(!wet&&from!==null){strips.push([Z+j,from,X+i-1]);from=null}
     if(i===w||!wet&&far[k]>=reach)continue
+    if(!wet&&own.length&&land(X+i,Z+j)){cells[k]=100*(level+min(isle,.82*far[k])-.1-ground(X+i,Z+j));continue}
     const d=far[k],t=max(0,min(1,(reach-d)/(reach-1.5))),weight=wet?1:t*t*(3-2*t)
     const aim=wet?level-most*Math.tanh(d*slope/most):level+min(.4,.25*d)
     cells[k]=100*(aim-ground(X+i,Z+j))*weight
@@ -96,12 +98,29 @@ globalThis.VillageWater=(()=>{
   return {level,bottom:level-most,strips,bed:{corner:[X,Z],size:[w,h],cells}}
  }
  // How far every metre of a rectangle around a ring is from it, and which lie inside.
+ // The way from a shore to an island in a ring: it is walked there and back, and is no shore itself.
+ function bridge(ring,j){
+  const n=ring.length,a=ring[j],b=ring[(j+1)%n],same=(p,q)=>p[0]===q[0]&&p[1]===q[1]
+  return ring.some((p,i)=>same(p,b)&&same(ring[(i+1)%n],a))
+ }
+ const within=(p,x,z)=>{let yes=false;for(let i=0,j=p.length-1;i<p.length;j=i++){const [a,b]=p[i],[u,v]=p[j];if((b>z)!==(v>z)&&x<a+(u-a)*(z-b)/(v-b))yes=!yes}return yes}
+ // The islands of a ring: what it goes around between the way there and the way back.
+ function isles(ring){
+  const out=[]
+  ring.forEach((p,i)=>{
+   if(!bridge(ring,i))return
+   const next=ring[(i+1)%ring.length],end=ring.findIndex((q,k)=>k>i+1&&q[0]===next[0]&&q[1]===next[1])
+   if(end>0)out.push(ring.slice(i+1,end))
+  })
+  return out
+ }
  function shore(ring,room){
   const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),X=floor(min(...xs))-room,Z=floor(min(...zs))-room,w=Math.ceil(max(...xs))-X+1+room,h=Math.ceil(max(...zs))-Z+1+room,inside=new Uint8Array(w*h)
   // The nearest point of the shore goes from cell to cell, so a big lake costs no more than its area.
   const px=new Float32Array(w*h),pz=new Float32Array(w*h),far=new Float32Array(w*h).fill(Infinity)
   const offer=(k,i,j,a,b)=>{const d=(X+i-a)**2+(Z+j-b)**2;if(d<far[k]){far[k]=d;px[k]=a;pz[k]=b}}
   for(let n=0,m=ring.length-1;n<ring.length;m=n++){
+   if(bridge(ring,m))continue
    const [a,b]=ring[m],[c,e]=ring[n],u=c-a,v=e-b,l=u*u+v*v||1,steps=Math.ceil(Math.sqrt(l)/.7)
    for(let q=0;q<=steps;q++){
     const ci=round(a+u*q/steps-X),cj=round(b+v*q/steps-Z)
@@ -214,5 +233,5 @@ globalThis.VillageWater=(()=>{
   }
   return out
  }
- return {seep,holds,bed,pond,detour,pipes}
+ return {seep,holds,bed,pond,bridge,isles,detour,pipes}
 })()

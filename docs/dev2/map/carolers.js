@@ -119,8 +119,8 @@ globalThis.Carolers=(()=>{
   if(w.sing>0){w.sing-=dt;if(w.sing<=0){w.next=(w.next+1)%w.calls.length;w.song++;w.s+=.05}}
   else{
    // Nobody is left behind, and nobody walks into a guest.
-   const slow=w.all.some(p=>p.late>2.5)?.35:1,you=env.you,block=you&&hypot(you[0]-lead.x,you[1]-lead.z)<1.3&&cos(gap(lead.a,atan2(you[0]-lead.x,you[1]-lead.z)))>.3
-   if(!block)w.s+=PACE*slow*dt
+   const slow=w.all.some(p=>p.late>2.5)?.35:1,you=env.physics?.connected(lead)===false?null:env.you,block=you&&hypot(you[0]-lead.x,you[1]-lead.z)<1.3&&cos(gap(lead.a,atan2(you[0]-lead.x,you[1]-lead.z)))>.3
+   if(!block&&!w.all.some(p=>p.falling))w.s+=PACE*slow*dt
    if(call&&w.s>=call.s&&w.s<call.s+3){w.s=call.s;w.sing=stay(w)}
    if(w.s>=w.length){w.s-=w.length;w.next=0}
   }
@@ -130,7 +130,7 @@ globalThis.Carolers=(()=>{
    if(here){[x,z]=here.spots[w.all.indexOf(p)];a=here.a-p.at[0]*.16}
    else [x,z,a]=place(w,w.s-p.back,p.side)
    const dx=x-p.x,dz=z-p.z,d=hypot(dx,dz);p.late=d
-   if(d>25){p.x=x;p.z=z;p.a=a;continue}
+   if(d>25&&!env.physics){p.x=x;p.z=z;p.a=a;continue}
    const v=min(1.9,d*2.2,(p.v||0)+dt*2.5),go=d>.06&&v>.12
    if(go){
     const n=min(d,v*dt);p.x+=dx/d*n;p.z+=dz/d*n
@@ -212,7 +212,7 @@ globalThis.Carolers=(()=>{
   }
   function sing(env){
    const boy=world.all[0],[x,,z]=env.eye,d=hypot(boy.x-x,boy.z-z,(boy.y??env.eye[1])+1.4-env.eye[1])
-   if(!ctx||ctx.state!=='running'||document.hidden||env.still||env.paused||d>FAR){hush();return}
+   if(boy.waterLevel!=null&&boy.waterLevel>boy.y+1.3||!ctx||ctx.state!=='running'||document.hidden||env.still||env.paused||d>FAR){hush();return}
    const song=songOf(world),sound=tape(song),t=heard(world)
    if(!sound||t<0||t>=song.time){if(voice?.song!==song||t>=song.time)hush();return}
    if(voice&&voice.song!==song)hush()
@@ -231,7 +231,7 @@ globalThis.Carolers=(()=>{
   for(const e of ['pointerup','keydown'])addEventListener(e,()=>{if(armed)ctx=api.unlock()||ctx},true)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()})
   function say(env){
-   const p=world.all[0],near=env.you&&!env.busy&&hypot(p.x-env.you[0],p.z-env.you[1])<22,text=near?words(world):'',q=text&&api.project(p.x,p.y+2.75,p.z)
+   const p=world.all[0],near=env.you&&!env.busy&&api.physics.connected(p)&&hypot(p.x-env.you[0],p.z-env.you[1])<22,text=near?words(world):'',q=text&&api.project(p.x,p.y+2.75,p.z)
    box.hidden=!q;if(!q)return
    if(box.textContent!==text)box.textContent=text
    const w=box.offsetWidth,h=box.offsetHeight
@@ -244,13 +244,14 @@ globalThis.Carolers=(()=>{
     if(!env.on){hush();box.hidden=true;return ''}
     if(!world){const data=api.data();if(!data)return '';world=create(data,api.stops)||{all:[]};if(world.line)for(let i=0;i<900&&!(world.sing>0);i++)step(world,.1,{},models)}
     if(!world.line)return ''
-    if(!env.still&&!env.paused)step(world,dt,env,models)
+    const elapsed=env.still||env.paused?0:dt
+    api.physics.tick(world.all,elapsed,()=>{if(elapsed)step(world,elapsed,{...env,physics:api.physics},models)})
     const [ex,ey,ez]=env.eye
     if(hypot(world.all[0].x-ex,world.all[0].z-ez)>260){hush();box.hidden=true;return ''}
     if(!fx)effect()
     for(const p of world.all){
-     load(p.kind);p.y=api.ground(p.x,p.z);p.far=hypot(p.x-ex,p.z-ez,p.y+1-ey)
-     if(p.far<9||api.project(p.x,p.y+1,p.z))seen.push(p)
+     load(p.kind);p.far=hypot(p.x-ex,p.z-ez,p.y+1-ey)
+     if((p.waterLevel==null||p.waterLevel<p.y+1.3)&&(p.far<9||api.project(p.x,p.y+1,p.z)))seen.push(p)
     }
     load('star');sing(env);say(env)
     if(!seen.length)return ''

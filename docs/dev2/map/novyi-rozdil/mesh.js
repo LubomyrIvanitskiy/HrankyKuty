@@ -1,5 +1,7 @@
-import {drawSite} from './landmarks.js?v=nr80'
-import {area} from './data.js'
+import {deciduous,walking,local} from './promenade.js?v=sv22'
+import {footpath,along as onStreet} from './street-detail.js?v=sv22'
+import {drawSite} from './landmarks.js?v=sv22'
+import {area} from './data.js?v=sv22'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 export function inside(p,x,z){
@@ -23,19 +25,47 @@ function fill(poly,emit){
   i%=p.length
  }
 }
-const widths={primary:9,secondary:8,tertiary:7,residential:5.6,minor:5.6,service:3.6,track:3,path:1.6,footway:1.8,cycleway:2.2,steps:1.6,pedestrian:4,rail:2.4}
+import {widths,roadIndex} from './clearance.js'
+import {bare} from './cover.js?v=sv22'
+import {between} from './between.js?v=sv22'
+import {street,yard} from './street-detail.js?v=sv22'
+import {archive} from './period.js'
+import {grow,covers,wooded} from './woods.js'
+import {drawSection,near,driven} from './sections.js?v=sv22'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
-export function mesh(rows,ground,detail){
+export function mesh(...a){
+ const steps=meshSteps(...a)
+ let r
+ while(!(r=steps.next()).done);
+ return r.value
+}
+// The same in small steps, so that a moving picture does not wait for a whole quarter.
+export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=[],thing=null){
  const out=[]
+ let from=0
  function tri(a,b,c,col,tag=1,s=1){
   const r=(col>>16)*s/255,g=(col>>8&255)*s/255,t=(col&255)*s/255
   for(const v of [a,b,c])out.push(v[0],v[1],v[2],r,g,t,tag)
  }
  function quad(a,b,c,d,...paint){tri(a,b,c,...paint);tri(a,c,d,...paint)}
+ const flat=archive?quad:bare(quad)
  const floor=([x,z],h)=>[x,ground(x,z)+h,z]
- for(const [kind,cls,height,base,p,id] of rows){
-  if(id){if(!detail)drawSite(id,p,ground,quad,tri,fill);continue}
+ // spans: which numbers belong to which row.
+ const close=i=>{if(i&&out.length>from)spans.push([from,out.length,rows[i-1]]);from=out.length}
+ for(const [i,[kind,cls,height,base,p,id]] of rows.entries()){
+  close(i)
+  yield
+  if(kind==='avenue'){deciduous(p[0],height,base,ground,tri,detail,null,thing);continue}
+  if(kind==='yard'){yard(p[0],ground,quad,tri,detail,roadAt);continue}
+  if(kind==='r'&&!archive&&walk&&walking(cls)&&p.some(([x,z])=>local(x,z,42))){
+   footpath(p,(widths[cls]||4)/2,ground,flat,tri,detail,walk)
+   continue
+  }
+  if(kind==='r'&&!archive&&!walking(cls)&&cls!=='rail')street(p,(widths[cls]||4)/2,ground,flat,tri,detail,roadAt,walk)
+  if(typeof id==='string'&&id.startsWith('section:')){drawSection(id,p,ground,quad,tri,fill,detail,undefined,thing);continue}
+  if(typeof id==='string'&&id.startsWith('between:')){between(id,p,ground,quad,tri,fill,detail);continue}
+  if(kind!=='grove'&&typeof id==='string'&&id){if(!detail)drawSite(id,p,ground,quad,tri,fill,roadAt);continue}
   if(kind==='b'){
    const S=abs(area(p)),ys=p.map(([x,z])=>ground(x,z))
    const y=max(...ys)+base,low=base?y:min(...ys)-1.4
@@ -81,13 +111,19 @@ export function mesh(rows,ground,detail){
    if(l<.01)continue
    const w=kind==='w'?1.5:(widths[cls]||4)*.5,dx=(u-x)/l,dz=(v-z)/l
    const road=(t,d,h)=>floor([x+t*dx-d*dz,z+t*dz+d*dx],h)
-   const band=(a,b,c,d,h,col,tag)=>quad(road(a,c,h),road(a,d,h),road(b,d,h),road(b,c,h),col,tag)
-   for(let a=0;a<l;a+=4){
-    const b=min(l,a+4)
-    band(a-.12,b+.12,-w,w,.13,kind==='w'?0x577988:w<1.5?0xb2a696:cls==='track'?0x907c61:0x696968,.51)
+   const band=(a,b,c,d,h,col,tag)=>(kind==='r'?flat:quad)(road(a,c,h),road(a,d,h),road(b,d,h),road(b,c,h),col,tag)
+   const survey=!archive&&kind==='r'&&w>=1.5&&near((x+u)/2,(z+v)/2,l/2+20),step=survey?2:4
+   for(let a=0;a<l;a+=step){
+    const b=min(l,a+step)
+    const top=kind==='w'?0x577988:w<1.5?0xb2a696:cls==='track'?0x907c61:0x696968
+    // Follow a cross slope closely, so the ground never shows through the asphalt.
+    const cuts=survey?4:1
+    for(let i=0;i<cuts;i++)band(a-.12,b+.12,-w+2*w*i/cuts,-w+2*w*(i+1)/cuts,.13,top,.51)
     if(w>=3.5){
+     if(!(walk&&onStreet(x+dx*a,z+dz*a,dx,dz))&&!(survey&&driven(x+dx*a,z+dz*a,dx,dz))){
      band(a,b,-w-1.4,-w,.18,0xa59f94,.51);band(a,b,w,w+1.4,.18,0xa59f94,.51)
-     band(a,min(a+1.9,b),-.069,.069,.16,0xe8e4d2,1)
+     }
+     if(!survey||!driven(x+dx*a,z+dz*a,dx,dz))band(a,min(a+1.9,b),-.069,.069,.16,0xe8e4d2,1)
     }
    }
   }else if(!detail&&colors[kind]&&p.length<240){
@@ -99,20 +135,27 @@ export function mesh(rows,ground,detail){
     tri(floor(a,.085),floor(b,.085),floor(c,.085),colors[kind])
    }
    fill(p,surface)
-  }else if(!detail&&['forest','wood','park','garden'].includes(kind)){
-   const xs=p.map(a=>a[0]),zs=p.map(a=>a[1]),right=max(...xs),end=max(...zs)
-   for(let a=min(...xs)+5;a<right;a+=14)for(let b=min(...zs)+5;b<end;b+=14){
-    const x=a+4*Math.sin(b*4+a),z=b+4*Math.cos(a-b)
-    if(!inside(p,x,z))continue
-    const y=ground(x,z),h=8+2*Math.sin(x)
+  }else if(!detail&&(kind==='grove'||wooded(kind))){
+   // A tree of woods.bin has a number and asks the world. Others are set here, where that file does not reach.
+   if(kind==='grove'&&thing?.('tree',p[0],null,id))continue
+   for(const spot of kind==='grove'?[[...p[0],height]]:grow(p,inside)){
+    if(!spot){yield;continue}
+    const [x,z,h]=spot
+    if(kind!=='grove'&&(height===1&&covers(x,z)||roadAt(x,z,3.6)||(!archive&&(local(x,z,21)||near(x,z,45)))))continue
+    const y=ground(x,z)
+    // Parks beside the filmed streets are leafless, as in the footage.
+    if(!archive&&['park','garden'].includes(kind)&&near(x,z,170)){deciduous([x,z],h+2,2.6,ground,tri,false);continue}
+    // The thuja and spruce belts there are dark and dull in winter.
+    const winter=!archive&&near(x,z,220)
     for(let i=0;i<5;i++){
      const pt=k=>[x+3.5*Math.sin(k*1.257),y+h*.48,z+3.5*Math.cos(k*1.257)]
-     tri(pt(i),pt(i+1),[x,y+h,z],0x486239,1,.8+i*.06)
-     tri(pt(i),pt(i+1),[x,y+1.6,z],0x344932)
+     tri(pt(i),pt(i+1),[x,y+h,z],winter?0x37402c:0x486239,1,.8+i*.06)
+     tri(pt(i),pt(i+1),[x,y+1.6,z],winter?0x272e22:0x344932)
     }
     quad([x-.21,y,z],[x+.21,y,z],[x+.21,y+3,z],[x-.21,y+3,z],0x514431)
    }
   }
  }
+ close(rows.length)
  return new Float32Array(out)
 }

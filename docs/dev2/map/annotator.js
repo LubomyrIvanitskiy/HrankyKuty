@@ -11223,7 +11223,7 @@ function buildPast(period){
   const oldest=epochs.keys().next().value,old=epochs.get(oldest)
   freeBuffer(old.b);g.deleteTexture(old.tex);epochs.delete(oldest)
  }
- const data=new Uint8Array(2048*2048*4),v=[],roads=at('road').filter(o=>o.line),places=at('place'),shown=[]
+ const data=new Uint8Array(2048*2048*4),v=[],roads=at('road').filter(o=>o.line&&o.parent!=='rozdil'),places=at('place'),shown=[]
  epoch={year,inherited:0,ambiguous:0,huts:[],blocks:[],entries:[],details:[],dated:0,datedEnd:0,paths:roads.map(o=>o.line)}
  // Share the modern GPU buffers once the present village stands. Dated
  // replacements and houses with their own years are drawn separately.
@@ -11347,7 +11347,7 @@ function buildPast(period){
  at('stream').forEach(o=>o.width&&flow(o.line,o.width))
  for(const {line} of at('dam'))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],5,2)
  for(const {line} of roads)for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],3.6,2)
- for(const {line,width} of at('trail'))if(line)for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],width,2)
+ for(const {line,width} of at('trail').filter(o=>o.line&&o.parent!=='rozdil'))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],width,2)
  for(const o of at('dwelling'))dwelling(...o.at,o.angle,o.length,o.depth,o.style)
  for(const o of at('rampart'))rampart(o)
  for(const o of at('house')){
