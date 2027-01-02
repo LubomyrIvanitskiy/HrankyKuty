@@ -92,34 +92,18 @@ globalThis.ZoneMap=(()=>{
   return o.world
  }
  // The trees, fences and poles of the patches become rows of the world: the pencil takes them like all others.
- // A patch changes the world from the year of its film on: before that year its things are not there.
  async function settle(doc,patches,town){
-  const {rowsOf,sinceOf}=await import('./novyi-rozdil/patch.js?v=sv26'),now=new Date().getFullYear()
-  const since=patches.map(p=>sinceOf(p.doc)),life=from=>[{from,to:null,v:true,src:'patch'}]
-  doc.sources={...doc.sources,patch:{name:'Зйомка вулиці',certainty:'documented'}}
-  // The village has no town layer of its own: its filmed things get one, the object "film".
-  if(town==='hranky'){
-   town='film'
-   patches.forEach((p,i)=>{since[i]??=now})
-   doc.objects=[...doc.objects,{id:'film',parent:'village',type:'group',name:'Зняті вулиці',life:life(Math.min(...since))}]
-   const about=['n','x','z','species','height','width','part']
-   doc.sets=[...doc.sets,...[['trees','tree','nt',about],['fences','fence','nf',[...about,'line']],['things','thing','no',about]].map(([k,type,key,columns])=>({id:k+'.film',type,key,parent:'film',columns,rows:[]}))]
-  }
-  const sets=Object.fromEntries(['trees','fences','things'].map(k=>[k,doc.sets.find(s=>s.id===k+'.'+town)]))
+  const {rowsOf}=await import('./novyi-rozdil/patch.js?v=sv25'),sets=Object.fromEntries(['trees','fences','things'].map(k=>[k,doc.sets.find(s=>s.id===k+'.'+town)]))
   if(Object.values(sets).some(s=>!s))return
   const rows=rowsOf(patches.map(p=>({...p.doc,slot:p.slot})),Object.fromEntries(Object.entries(sets).map(([k,s])=>[k,s.columns])))
-  for(const k in rows){
-   const s=sets[k];s.rows=[...s.rows,...rows[k]]
-   const dated=rows[k].map(r=>[r[0],since[patches.findIndex(p=>p.slot===Math.floor(r[0]/100000))]]).filter(([,y])=>y)
-   if(dated.length)s.over={...s.over,...Object.fromEntries(dated.map(([n,y])=>[s.key+n,{life:life(y)}]))}
-  }
+  for(const k in rows)sets[k].rows=[...sets[k].rows,...rows[k]]
  }
  async function load({list,version,zone}){
   const of=(z,f)=>get(f+'?v='+(z.rev||version))
   if(!zone)return {list,zone,doc:join(await Promise.all(list.filter(z=>!z.frame).map(z=>of(z,z.file))))}
   const [doc,near,all]=await Promise.all([zone.own?home(zone):of(zone,zone.file),zone.near&&of(zone,zone.near),kept('patches')]),whole=withEdge(doc,near)
   // First the patches that the site has for everybody ("patches" of zones.json), then those of this person.
-  const given=await Promise.all((zone.patches||[]).map((f,i)=>of(zone,f).then(async o=>({slot:i+1+(zone.id==='hranky'?200:0),doc:(await import('./novyi-rozdil/patch.js?v=sv26')).readPatch(o,{id:zone.id,bounds:zone.bounds})})).catch(e=>(console.warn('Patch',f,e?.message),null))))
+  const given=await Promise.all((zone.patches||[]).map((f,i)=>of(zone,f).then(async o=>({slot:i+1,doc:(await import('./novyi-rozdil/patch.js?v=sv25')).readPatch(o,{id:zone.id,bounds:zone.bounds})})).catch(e=>(console.warn('Patch',f,e?.message),null))))
   const patches=[...given.filter(Boolean),...all.filter(p=>p.zone===zone.id&&p.on).sort((a,b)=>a.slot-b.slot)]
   if(patches.length)await settle(whole,patches,zone.town||zone.id)
   return {list,zone,doc:whole,patches}

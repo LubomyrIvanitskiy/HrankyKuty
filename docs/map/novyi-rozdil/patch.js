@@ -1,15 +1,14 @@
 // A patch: streets as data. It says in JSON what a section of sections/ says in code, so a filmed street needs no commit.
-//   {"format":"hranky.patch","version":1,"zone":"stryi","name":"Вулиця Шкільна","date":"2026-12-31","streets":[street,...]}
-//   date: the day of the film, or only its year. The patch changes the settlement from that year on, earlier years stay as they were.
+//   {"format":"hranky.patch","version":1,"zone":"stryi","name":"Вулиця Шкільна","streets":[street,...]}
 //   street: {"id","route":[[x,z],...],"pave":true,"clear":20,"winter":false,"buildings":[...],"hide":[[x,z],...],"things":[...]}
 //   building: {"at":[x,z],"floors":2,"front":"wwsw",...}  the words of block.js, and a pitched roof (see roofs below)
 //   thing: {"kind":"tree","at":[x,z],"h":12,...} or {"kind":"fence","line":[[x,z],...],...}  the words are in `kinds` below
 // Coordinates are metres of the zone: x to the east, z to the north. Colours are "#rrggbb".
 // readPatch() lets through only known words, numbers within bounds and short names: a patch comes from a stranger.
 // It is the one place that knows the format. tools/patch.mjs checks files with it, the map draws with it.
-import {block} from './block.js?v=sv26'
-import * as P from './props.js?v=sv26'
-import {band,kerb,blot,puddle} from './surface.js?v=sv26'
+import {block} from './block.js?v=sv25'
+import * as P from './props.js?v=sv25'
+import {band,kerb,blot,puddle} from './surface.js?v=sv25'
 const {hypot,max,min,abs}=Math
 const num=(low,high)=>({low,high}),color={color:true},yes={yes:true},one=(...words)=>({words}),dir={dir:true}
 const h=num(.03,60),r=num(.1,20)
@@ -155,15 +154,11 @@ export function readPatch(doc,zone=null){
  })
  for(const k in count)if(count[k]>most[k])say('patch','too many '+k+': '+count[k]+', at most '+most[k])
  if(!streets.length)say('streets','is empty')
- if(doc.date!==undefined&&!(/^(19|20)\d\d(-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?)?$/.test(String(doc.date))&&+String(doc.date).slice(0,4)<=new Date().getFullYear()))say('date','must be the day or the year of the film, like "2026-12-31" or "2026", not in the future')
  if(typeof doc.zone!=='string'||!/^[a-z][a-z\d-]{0,40}$/.test(doc.zone))say('zone','must be the id of a zone')
  else if(zone&&zone.id!==doc.zone)say('zone','this patch is for "'+doc.zone+'", not for "'+zone.id+'"')
  if(bad.length)stop()
- const date=doc.date===undefined?null:String(doc.date)
- return {format:doc.format,version:1,zone:doc.zone,name:String(doc.name||'Без назви').slice(0,60),...date?{date}:{},streets}
+ return {format:doc.format,version:1,zone:doc.zone,name:String(doc.name||'Без назви').slice(0,60),streets}
 }
-// The year from which a patch is true, or null if it does not say.
-export const sinceOf=patch=>patch.date?+patch.date.slice(0,4):null
 // ---- A whole settlement in one file, as tools/make-zone.mjs writes it:
 //   {"format":"hranky.zone","version":1,"zone":{id,name,frame,bounds,relief:{x,z,step,cols,rows,low,scale,data},source},"world":{...},"plan":{...},"patches":[...]}
 // relief.data is base64 of the packed heights. Words in the file are shown on the page, so nothing like a tag or a script link passes.
@@ -193,12 +188,12 @@ export function readZone(doc){
 }
 // ---- Drawing: a section like those of sections/. mark keeps its name apart from all others.
 const middle=p=>p[p.length>>1]
-export function sectionOf(street,mark,since=null){
- return {id:mark,since,route:street.route,pave:street.pave,hide:street.hide,street,
+export function sectionOf(street,mark){
+ return {id:mark,route:street.route,pave:street.pave,hide:street.hide,street,
   buildings:street.buildings.map(b=>({at:b.at,outline:b.outline,draw:(p,t)=>drawHouse(b,p,t,t.toward)})),
   props:street.things.map(o=>({at:o.at||middle(o.line),draw:t=>kinds[o.kind][2](t,o)}))}
 }
-export const sectionsOf=patches=>patches.flatMap((p,i)=>p.streets.map((s,j)=>sectionOf(s,'~'+i+'-'+j,sinceOf(p))))
+export const sectionsOf=patches=>patches.flatMap((p,i)=>p.streets.map((s,j)=>sectionOf(s,'~'+i+'-'+j)))
 // Its trees, fences, poles and signs as rows of the world, so that the pencil and the years know them: {trees:[...],fences:[...],things:[...]}.
 // slot: the place of the patch among those of the zone. It keeps the numbers of one patch apart from another.
 export function rowsOf(patches,columns){
