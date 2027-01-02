@@ -504,27 +504,30 @@ globalThis.Villagers=(()=>{
    #villagerSays b{display:block;font-size:12px;font-weight:700;color:#4d6b64;margin-bottom:1px}
    #villagerSays:after{content:'';position:absolute;left:50%;bottom:-6px;width:13px;height:13px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:2px}`
   document.head.append(style);document.body.append(box)
-  let clip,loading
+  const male={url:'shliak-man.mp3?v=3',text:'Би тє шляк трафив!'}
+  const female={url:'shliak-woman.mp3?v=1',text:'Би ті шляк трафив!'}
+  const replies={man:male,grandpa:male,lad:male,woman:female,granny:female}
   const voices=new Map()
   function arm(){
    const ctx=api.unlock?.()
-   if(ctx&&!loading&&!clip)loading=fetch('shliak-man.mp3?v=3')
+   if(ctx)for(const line of [male,female])if(!line.loading&&!line.clip)line.loading=fetch(line.url)
     .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
-    .then(bytes=>ctx.decodeAudioData(bytes)).then(b=>{clip=b})
-    .catch(()=>{loading=null})
+    .then(bytes=>ctx.decodeAudioData(bytes)).then(b=>{line.clip=b})
+    .catch(()=>{line.loading=null})
    return ctx
   }
   function react(p){
    const fall=p.down
    if(!fall||fall.reacted)return
    fall.reacted=true
-   if(!['man','grandpa','lad'].includes(p.look))return
+   const line=replies[p.look]
+   if(!line)return
    const ctx=arm()
    if(!ctx)return
    const play=()=>{
-    if(!clip||p.down!==fall||fall.t>1||document.hidden||ctx.state!=='running')return
+    if(!line.clip||p.down!==fall||fall.t>1||document.hidden||ctx.state!=='running')return
     const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
-    source.buffer=clip
+    source.buffer=line.clip
     source.connect(gain)
     if(pan)gain.connect(pan).connect(ctx.destination)
     else gain.connect(ctx.destination)
@@ -533,8 +536,8 @@ globalThis.Villagers=(()=>{
     mixVoices(api.eye())
     source.start(ctx.currentTime+max(0,.24-fall.t))
    }
-   if(clip)play()
-   else loading?.then(play)
+   if(line.clip)play()
+   else line.loading?.then(play)
   }
   function mixVoices(eye){
    if(!voices.size)return
@@ -556,7 +559,7 @@ globalThis.Villagers=(()=>{
    const q=who&&api.project(who.x,who.y+(fallen?1:who.size*(who.look==='dog'?.85:1.95)),who.z)
    box.hidden=!q
    if(!q)return
-   const text=fallen?(['man','grandpa','lad'].includes(fallen.look)?'Би тє шляк трафив!':'Аби ті шляк трафив!'):words(speaker,env)
+   const text=fallen?(replies[fallen.look]?.text||'Аби ті шляк трафив!'):words(speaker,env)
    if(box.lastChild.textContent!==text||box.firstChild.textContent!==who.name){box.firstChild.textContent=who.name;box.lastChild.textContent=text}
    const w=box.offsetWidth,h=box.offsetHeight
    box.style.transform='translate('+clamp(q.x-w/2,8,innerWidth-w-8).toFixed(1)+'px,'+clamp(q.y-h-8,76,innerHeight-h-150).toFixed(1)+'px)'
