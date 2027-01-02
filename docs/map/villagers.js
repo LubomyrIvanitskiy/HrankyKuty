@@ -505,7 +505,7 @@ globalThis.Villagers=(()=>{
    #villagerSays:after{content:'';position:absolute;left:50%;bottom:-6px;width:13px;height:13px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:2px}`
   document.head.append(style);document.body.append(box)
   const male={url:'shliak-man.mp3?v=3',text:'Би тє шляк трафив!'}
-  const female={url:'shliak-woman.mp3?v=1',text:'Би ті шляк трафив!'}
+  const female={url:'shliak-woman.mp3?v=2',text:'Би тє шляк трафив!'}
   const replies={man:male,grandpa:male,lad:male,woman:female,granny:female}
   const voices=new Map()
   function arm(){
