@@ -1,9 +1,9 @@
 // Streets from JSON patches in the living town: what the film says (film.js), and over it what the patches say.
-import {film} from './film.js?v=sv27'
-import {makeStreets} from './streets.js?v=sv27'
-import {sectionsOf} from './patch.js?v=sv27'
+import {film} from './film.js?v=sv28'
+import {makeStreets} from './streets.js?v=sv28'
+import {sectionsOf} from './patch.js?v=sv28'
 import {partOf} from './parts.js'
-import {tree} from './props.js?v=sv27'
+import {tree} from './props.js?v=sv28'
 // year: which year is shown. A patch with a date is there only from the year of its film on.
 const shown=(sections,year)=>sections.filter(s=>!s.since||!year||year>=s.since)
 export function addPatches(patches,year=()=>0){

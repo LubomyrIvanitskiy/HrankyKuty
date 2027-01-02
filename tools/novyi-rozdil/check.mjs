@@ -6,7 +6,7 @@ const dir=new URL('../../docs/'+(process.env.MAP||'dev/map')+'/novyi-rozdil/',im
 const [sections,{claim,drawSection},{mesh,inside},{roadIndex},{grid,download}]=await Promise.all(
  ['sections/index.js?v=sv5','sections.js?v=sv5','mesh.js','clearance.js','data.js'].map(f=>import(dir+f).then(m=>f.includes('index')?m.default:m)))
 // The dev map still has the film inside its engine.
-await import(dir+'filmed.js?v=sv27').catch(e=>{if(e.code!=='ERR_MODULE_NOT_FOUND')throw e})
+await import(dir+'filmed.js?v=sv28').catch(e=>{if(e.code!=='ERR_MODULE_NOT_FOUND')throw e})
 let city={}
 if(process.argv[2])city=JSON.parse(await readFile(process.argv[2]))
 else for(const c of grid([-4900,-2100,1850,2400]))city[c.key]={box:c.box,rows:await download(c)}
