@@ -1,4 +1,4 @@
-import {area} from './data.js?v=sv24'
+import {area} from './data.js?v=sv25'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 export function inside(p,x,z){
@@ -23,8 +23,8 @@ function fill(poly,emit){
  }
 }
 import {widths,roadIndex,walking} from './clearance.js'
-import {film} from './film.js?v=sv24'
-import {bare} from './cover.js?v=sv24'
+import {film} from './film.js?v=sv25'
+import {bare} from './cover.js?v=sv25'
 import {archive} from './period.js'
 import {grow,covers,wooded} from './woods.js'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
@@ -139,12 +139,12 @@ export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=
    for(const spot of kind==='grove'?[[...p[0],height]]:grow(p,inside)){
     if(!spot){yield;continue}
     const [x,z,h]=spot
-    if(kind!=='grove'&&(height===1&&covers(x,z)||roadAt(x,z,3.6)||(!archive&&(film.local(x,z,21)||film.near(x,z,45)))))continue
+    if(kind!=='grove'&&(height===1&&covers(x,z)||roadAt(x,z,3.6)||(!archive&&film.clear(x,z))))continue
     const y=ground(x,z)
     // Parks beside the filmed streets are leafless, as in the footage.
-    if(!archive&&['park','garden'].includes(kind)&&film.near(x,z,170)){film.deciduous([x,z],h+2,2.6,ground,tri,false);continue}
+    if(!archive&&['park','garden'].includes(kind)&&film.winter(x,z,170)){film.deciduous([x,z],h+2,2.6,ground,tri,false);continue}
     // The thuja and spruce belts there are dark and dull in winter.
-    const winter=!archive&&film.near(x,z,220)
+    const winter=!archive&&film.winter(x,z,220)
     for(let i=0;i<5;i++){
      const pt=k=>[x+3.5*Math.sin(k*1.257),y+h*.48,z+3.5*Math.cos(k*1.257)]
      tri(pt(i),pt(i+1),[x,y+h,z],winter?0x37402c:0x486239,1,.8+i*.06)

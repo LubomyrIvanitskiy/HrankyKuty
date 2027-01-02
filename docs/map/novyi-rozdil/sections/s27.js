@@ -6,8 +6,8 @@
 // the chapel were matched to their frames; sizes, tree positions and the depth of the lot are estimates. The church
 // itself is a landmark of churches.js. The garages on the north side at 108-112 belong to section s26, the road south of
 // (-1352,109) to s01. Sides never filmed (rear of the chapel, of the sheds) are plain.
-import {own,box,tube,tree as fullTree,birch as fullBirch,spruce as fullSpruce,pole,wires,verge,shade} from '../props.js?v=sv24'
-import {rnd,lay,blot,puddle,way} from './s07.js?v=sv24'
+import {own,box,tube,tree as fullTree,birch as fullBirch,spruce as fullSpruce,pole,wires,verge,shade} from '../props.js?v=sv25'
+import {rnd,lay,blot,puddle,way} from './s07.js?v=sv25'
 const {max,min,hypot,cos,sin,PI,abs,round}=Math
 // Fine twigs only on plants that stand close to the car; the others are drawn once, in the far pass.
 const off=([x,z])=>{let m=1e9;for(const P of [A,B])for(let i=1;i<P.length;i++){const a=P[i-1],u=P[i][0]-a[0],v=P[i][1]-a[1],k=max(0,min(1,((x-a[0])*u+(z-a[1])*v)/(u*u+v*v)));m=min(m,hypot(x-a[0]-u*k,z-a[1]-v*k))}return m}
