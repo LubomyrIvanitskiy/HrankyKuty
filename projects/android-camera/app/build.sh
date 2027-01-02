@@ -15,5 +15,5 @@ zipalign -f 4 build/raw.apk build/aligned.apk
 if [ ! -e ../local.p12 ];then
 keytool -genkeypair -alias tour -keystore ../local.p12 -storepass:env PASS -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Hranky Tour Camera"
 fi
-apksigner sign --ks ../local.p12 --ks-pass env:PASS --out ../HrankyCamera-0.2.apk build/aligned.apk
-apksigner verify --verbose ../HrankyCamera-0.2.apk
+apksigner sign --ks ../local.p12 --ks-pass env:PASS --out ../HrankyCamera-0.3.apk build/aligned.apk
+apksigner verify --verbose ../HrankyCamera-0.3.apk

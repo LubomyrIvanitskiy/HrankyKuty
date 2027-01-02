@@ -28,6 +28,7 @@ public class Main extends Activity implements SurfaceHolder.Callback,SensorEvent
  CameraDevice device;CameraCaptureSession session;MediaRecorder rec;ParcelFileDescriptor fd;
  Size size;int orientation,gen;boolean realtime,active,ready,running,starting,village=true,busy,asking;
  Location fix;double yaw,pitch;long poseTime,zero,startCall;int quality;
+ String source="";long asked;
  String name;Uri movie;Tour tour;ArrayList<Uri> files=new ArrayList<>();
  final int mint=0xff7deaca,red=0xffff876f,base=0xff102626;
  int dp(int v){return round(v*getResources().getDisplayMetrics().density);}
@@ -52,7 +53,7 @@ public class Main extends Activity implements SurfaceHolder.Callback,SensorEvent
   label(panel,"ГРАНКИ   /   КАМЕРА",12,mint);
   clock=label(panel,"00:00",28,Color.WHITE);clock.setTypeface(Typeface.MONOSPACE);
   place=btn(panel,"Гранки-Кути",v->{village=!village;place.setText(village?"Гранки-Кути":"Новий Розділ");});
-  record=btn(panel,"●  Запис",v->{if(running)finishClip();else if(!starting&&!busy){if(!granted(CAMERA))permissions();else if(device==null)open();else begin();}});
+  record=btn(panel,"●  Запис",v->{if(running)finishClip();else if(!starting&&!busy){if(!granted(CAMERA))permissions();else if(device==null)open();else if(sure())begin();}});
   record.setTextColor(base);record.setTextSize(18);record.getLayoutParams().height=dp(62);color(record,mint);
   mark=btn(panel,"＋  Позначка",v->{if(running){tour.events.add(new double[]{time()});mark.setText("Позначок · "+tour.events.size());}});
   share=btn(panel,"Поділитися",v->send());
@@ -69,6 +70,12 @@ public class Main extends Activity implements SurfaceHolder.Callback,SensorEvent
   place.setEnabled(!running&&!starting&&!busy);mark.setEnabled(running);share.setEnabled(!files.isEmpty()&&!running&&!starting&&!busy);
   for(Button b:new Button[]{mark,share,place})b.setAlpha(b.isEnabled()?1f:.4f);
  }
+ boolean sharp(){return fix!=null&&now()-fix.getElapsedRealtimeNanos()<4000000000L&&fix.hasAccuracy()&&fix.getAccuracy()<=12;}
+ // A film with a poor GPS lands on a wrong street, so the first press only warns.
+ boolean sure(){
+  if(sharp()||asked!=0&&now()-asked<8000000000L){asked=0;return true;}
+  asked=now();info.setText("GPS ще неточний. Зачекай під відкритим небом на ±12 м. Натисни «Запис» ще раз, щоб знімати так.");return false;
+ }
  long now(){return SystemClock.elapsedRealtimeNanos();}
  double time(){return (now()-zero)/1e9;}
  Runnable tick=new Runnable(){public void run(){
@@ -76,6 +83,7 @@ public class Main extends Activity implements SurfaceHolder.Callback,SensorEvent
   String gps=fix==null||now()-fix.getElapsedRealtimeNanos()>4000000000L?"GPS —":("GPS ±"+round(fix.getAccuracy())+" м");
   boolean ok=now()-poseTime<1000000000L&&poseTime!=0;
   status.setText(gps+"   •   "+(ok?"Азимут "+((round(toDegrees(yaw))+360)%360)+"°  /  нахил "+round(toDegrees(pitch))+"°"+(quality<2?"  ⚠":""):"Ракурс —"));
+  status.setTextColor(sharp()?mint:red);
   if(running){long t=(long)max(0,time());clock.setText(String.format(Locale.US,"%02d:%02d",t/60,t%60));}
   h.postDelayed(this,300);
  }};
@@ -84,14 +92,12 @@ public class Main extends Activity implements SurfaceHolder.Callback,SensorEvent
   Sensor s=sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR);
   if(s!=null)sensors.registerListener(this,s,20000);
   if(granted(ACCESS_FINE_LOCATION)){
-   boolean fused=false;
-   if(Build.VERSION.SDK_INT>=31)try{
-    if(loc.isProviderEnabled(LocationManager.FUSED_PROVIDER)){
-     loc.requestLocationUpdates(LocationManager.FUSED_PROVIDER,new LocationRequest.Builder(500).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build(),getMainExecutor(),this);
-     fused=true;
-    }
-   }catch(Exception ignored){}
-   if(!fused)try{loc.requestLocationUpdates(LocationManager.GPS_PROVIDER,500,0,this);}catch(Exception ignored){}
+   // Satellites only: the fused place also leans on Wi-Fi and cell towers, and in a village these can name another street.
+   source=loc.getAllProviders().contains(LocationManager.GPS_PROVIDER)?LocationManager.GPS_PROVIDER:Build.VERSION.SDK_INT>=31?LocationManager.FUSED_PROVIDER:LocationManager.NETWORK_PROVIDER;
+   try{
+    loc.requestLocationUpdates(source,500,0,this);
+    if(!loc.isProviderEnabled(source))info.setText("Увімкни геолокацію в налаштуваннях телефона");
+   }catch(Exception e){info.setText("Телефон не дає GPS");}
   }
   else info.setText("Дозволь точне місцезнаходження для маршруту");
   open();
@@ -189,7 +195,7 @@ public class Main extends Activity implements SurfaceHolder.Callback,SensorEvent
  void discard(Uri u){if(u!=null)try{getContentResolver().delete(u,null,null);}catch(Exception ignored){}}
  void begin(){
   if(configuring||session==null){info.setText("Зачекай на камеру");return;}
-  starting=true;controls();stopSession();tour=new Tour();mark.setText("＋  Позначка");
+  starting=true;controls();stopSession();tour=new Tour();tour.provider=source;mark.setText("＋  Позначка");
   try{
    name=new SimpleDateFormat("'HK_'yyyyMMdd_HHmmss_SSS",Locale.US).format(new Date());
    movie=create(name+".mp4","video/mp4");fd=getContentResolver().openFileDescriptor(movie,"rw");
