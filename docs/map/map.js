@@ -14600,8 +14600,8 @@ const streetButton=ui('street'),stickPad=ui('joystick'),held=new Set()
 let seat=null,footTap=null
 let strolling=false,streetScene=null,streetWalls=false,lookId=null,stickId=null
 let stickRight=0,stickForward=0,turnX=0,turnY=0,stepClock=0,stride=0
-// Push the stick further to go faster: a walk inside the circle, a run beyond it. Shift runs on a keyboard.
-let pull=0,boost=0,stickBase=0,walkHeading=0
+// Walking uses constant pace. Swimming and flight retain analog input.
+let pull=0,boost=0,walkHeading=0
 function footPace(){return held.has('ShiftLeft')||held.has('ShiftRight')?1:pull}
 function clearStick(){
  stickId=null;stickRight=stickForward=pull=0;stickPad.classList.remove('running');stickPad.firstElementChild.style.transform=''
@@ -14680,13 +14680,20 @@ function moveStick(e){
  if(e.pointerId!==stickId)return
  const b=stickPad.getBoundingClientRect(),dx=e.clientX-b.x-b.width/2,dy=e.clientY-b.y-b.height/2
  const far=hypot(dx,dy),shown=min(far,46)/(far||1)
- // The first third of full speed is walking. Keep the existing run and stamina scale.
- const t=clamp((far-5)/75,0,1),pace=3*t*(.25+.75*t),scale=min(1,pace)/(far||1)
- stickRight=dx*scale;stickForward=-dy*scale
- pull=max(0,(pace-1)/2);stickPad.classList.toggle('running',pull>.25)
+ if(!swim&&!climb&&!air?.sky){
+  // A small deflection is enough. Sideways input controls angular velocity.
+  const scale=far>=10?1/far:0
+  stickRight=dx*scale;stickForward=-dy*scale
+  pull=0
+ }else{
+  const t=clamp((far-5)/75,0,1),pace=3*t*(.25+.75*t),scale=min(1,pace)/(far||1)
+  stickRight=dx*scale;stickForward=-dy*scale
+  pull=max(0,(pace-1)/2)
+ }
+ stickPad.classList.toggle('running',pull>.25)
  stickPad.firstElementChild.style.transform='translate('+dx*shown+'px,'+dy*shown+'px)'
 }
-stickPad.onpointerdown=e=>{e.preventDefault();if(stickId!==null)return;stickBase=walkHeading=bearing;stickId=e.pointerId;stickPad.setPointerCapture(stickId);moveStick(e)}
+stickPad.onpointerdown=e=>{e.preventDefault();if(stickId!==null)return;walkHeading=bearing;stickId=e.pointerId;stickPad.setPointerCapture(stickId);moveStick(e)}
 stickPad.onpointermove=moveStick
 stickPad.onpointerup=stickPad.onlostpointercapture=stickPad.onpointercancel=e=>{if(e.pointerId===stickId)clearStick()}
 for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture','wheel','gesturestart','gesturechange']){
@@ -15297,7 +15304,7 @@ squatButton.onclick=e=>{if(!e.detail)toggleSquat()}
 window.addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,select,[contenteditable],dialog'))toggleSquat()})
 let padTap=null
 stickPad.addEventListener('pointerdown',e=>{padTap={x:e.clientX,y:e.clientY,time:e.timeStamp,now:performance.now(),id:e.pointerId}},{capture:true})
-stickPad.addEventListener('pointermove',e=>{if(padTap&&hypot(e.clientX-padTap.x,e.clientY-padTap.y)>12)padTap=null},{capture:true})
+stickPad.addEventListener('pointermove',e=>{if(padTap&&hypot(e.clientX-padTap.x,e.clientY-padTap.y)>9)padTap=null},{capture:true})
 stickPad.addEventListener('pointerup',e=>{const t=padTap;padTap=null;if(t?.id===e.pointerId&&min(e.timeStamp-t.time,performance.now()-t.now)<400)leapUp()},{capture:true})
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&strolling&&!treeMode&&!e.target.closest?.('input,textarea,button,[role=button],dialog'))leapUp()})
 // Swimming. The head stays over the water until the person looks down and goes forward: then they dive, and
@@ -15375,8 +15382,8 @@ function stepOnFoot(){
   X+=(seat.x-X)*k;Z+=(seat.z-Z)*k;Y=abs(Y-y)<.002?y:Y+(y-Y)*k
   return
  }
- // Speed up over 150 ms. Easing the stick back slows down at once.
- const wish=hypot(f,r)>.04?footPace():0
+ const steering=stickId!==null&&(stickForward||stickRight)&&!swim&&!climb&&!air?.sky
+ const wish=!steering&&hypot(f,r)>.04?footPace():0
  stun=max(0,stun-dt)
  boost=wish>boost?min(wish,boost+dt/.15):wish
  const speed=(2.9+5.8*boost)*(1-.55*min(1,squat.y/.75))
@@ -15384,17 +15391,17 @@ function stepOnFoot(){
  // Water up to the waist slows the legs.
  const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
  let dx=k*(f*sin(bearing)+r*cos(bearing)),dz=k*(f*cos(bearing)-r*sin(bearing))
- if(stickId!==null&&(stickForward||stickRight)&&!swim&&!climb&&!air?.sky){
-  // Anchor the stick to the view at touch-down so holding right never spins the world.
-  const target=stickBase+Math.atan2(r,f)
+ if(steering){
+  // Ignore small thumb drift around straight ahead. Full lock is a 1.5 s U-turn.
+  const steer=clamp((abs(stickRight)-.18)/.82,0,1)
   const offset=angleDiff(bearing-walkHeading)
-  walkHeading+=angleDiff(target-walkHeading)*(1-Math.exp(-16*dt))
+  walkHeading+=Math.sign(stickRight)*steer*steer*(2*Math.PI/3)*dt
   if(lookId===null){
    bearing=walkHeading+offset*Math.exp(-14*dt)
    if(abs(angleDiff(bearing-walkHeading))<.001)bearing=walkHeading
    levelCamera()
   }
-  const distance=k*hypot(f,r)*max(0,cos(target-walkHeading))
+  const distance=k*max(1,hypot(f,r))*(stickForward<-.7?-1:1)
   dx=distance*sin(walkHeading);dz=distance*cos(walkHeading)
  }
  if(!air&&!climb&&onRoof()){const t=hypot(...VillageRoofs.lean(roofOver,X-hx,Z-hz)),q=1/Math.sqrt(1+1.6*t*t);dx*=q;dz*=q}
