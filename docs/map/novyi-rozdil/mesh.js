@@ -1,7 +1,7 @@
-import {deciduous,walking,local} from './promenade.js?v=sv19'
-import {footpath,along as onStreet} from './street-detail.js?v=sv19'
-import {drawSite} from './landmarks.js?v=sv19'
-import {area} from './data.js?v=sv19'
+import {deciduous,walking,local} from './promenade.js?v=sv21'
+import {footpath,along as onStreet} from './street-detail.js?v=sv21'
+import {drawSite} from './landmarks.js?v=sv21'
+import {area} from './data.js?v=sv21'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 export function inside(p,x,z){
@@ -26,11 +26,12 @@ function fill(poly,emit){
  }
 }
 import {widths,roadIndex} from './clearance.js'
-import {between} from './between.js?v=sv19'
-import {street,yard} from './street-detail.js?v=sv19'
+import {bare} from './cover.js?v=sv21'
+import {between} from './between.js?v=sv21'
+import {street,yard} from './street-detail.js?v=sv21'
 import {archive} from './period.js'
 import {grow,covers,wooded} from './woods.js'
-import {drawSection,near,driven} from './sections.js?v=sv19'
+import {drawSection,near,driven} from './sections.js?v=sv21'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
 export function mesh(...a){
@@ -48,6 +49,7 @@ export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=
   for(const v of [a,b,c])out.push(v[0],v[1],v[2],r,g,t,tag)
  }
  function quad(a,b,c,d,...paint){tri(a,b,c,...paint);tri(a,c,d,...paint)}
+ const flat=archive?quad:bare(quad)
  const floor=([x,z],h)=>[x,ground(x,z)+h,z]
  // spans: which numbers belong to which row.
  const close=i=>{if(i&&out.length>from)spans.push([from,out.length,rows[i-1]]);from=out.length}
@@ -57,10 +59,10 @@ export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=
   if(kind==='avenue'){deciduous(p[0],height,base,ground,tri,detail,null,thing);continue}
   if(kind==='yard'){yard(p[0],ground,quad,tri,detail,roadAt);continue}
   if(kind==='r'&&!archive&&walk&&walking(cls)&&p.some(([x,z])=>local(x,z,42))){
-   footpath(p,(widths[cls]||4)/2,ground,quad,tri,detail,walk)
+   footpath(p,(widths[cls]||4)/2,ground,flat,tri,detail,walk)
    continue
   }
-  if(kind==='r'&&!archive&&!walking(cls)&&cls!=='rail')street(p,(widths[cls]||4)/2,ground,quad,tri,detail,roadAt,walk)
+  if(kind==='r'&&!archive&&!walking(cls)&&cls!=='rail')street(p,(widths[cls]||4)/2,ground,flat,tri,detail,roadAt,walk)
   if(typeof id==='string'&&id.startsWith('section:')){drawSection(id,p,ground,quad,tri,fill,detail,undefined,thing);continue}
   if(typeof id==='string'&&id.startsWith('between:')){between(id,p,ground,quad,tri,fill,detail);continue}
   if(kind!=='grove'&&typeof id==='string'&&id){if(!detail)drawSite(id,p,ground,quad,tri,fill,roadAt);continue}
@@ -109,7 +111,7 @@ export function* meshSteps(rows,ground,detail,roadAt=roadIndex(rows),walk,spans=
    if(l<.01)continue
    const w=kind==='w'?1.5:(widths[cls]||4)*.5,dx=(u-x)/l,dz=(v-z)/l
    const road=(t,d,h)=>floor([x+t*dx-d*dz,z+t*dz+d*dx],h)
-   const band=(a,b,c,d,h,col,tag)=>quad(road(a,c,h),road(a,d,h),road(b,d,h),road(b,c,h),col,tag)
+   const band=(a,b,c,d,h,col,tag)=>(kind==='r'?flat:quad)(road(a,c,h),road(a,d,h),road(b,d,h),road(b,c,h),col,tag)
    const survey=!archive&&kind==='r'&&w>=1.5&&near((x+u)/2,(z+v)/2,l/2+20),step=survey?2:4
    for(let a=0;a<l;a+=step){
     const b=min(l,a+step)

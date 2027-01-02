@@ -6001,11 +6001,17 @@ function houseShell(index,cx,cz,v,start,end=v.length){
  }
  return {index,cx,cz,r:Math.sqrt(r)+.1,mesh,center:[cx,cz]}
 }
+// Is there a filmed street of the town? Known before the village is built: see cover.js.
+let townCovers=null
+const readCover=async()=>{
+ const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv21'),window.fetch('novyi-rozdil/cover.json?v=sv21').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
+ m.setCover(data);townCovers=m.covered
+}
 async function loadVillage(){
  if(sand||village||loadingVillage)return
  loadingVillage=true;loadCap()
  try{
-  const [data,diff]=await Promise.all([fetch('hranky.json',{cache:'no-cache'}).then(r=>r.json()),fetch('roof-diff.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>null)])
+  const [data,diff]=await Promise.all([fetch('hranky.json',{cache:'no-cache'}).then(r=>r.json()),fetch('roof-diff.json',{cache:'no-cache'}).then(r=>r.json()).catch(()=>null),includeRozdil&&readCover().catch(e=>console.warn('Вулиці міста',e))])
   // Sheptytskoho 15-A: two mapped sections share a single residential roof.
   data.levels[220]=data.levels[48]=5
   data.houses[220][1]=3
@@ -6181,7 +6187,7 @@ function* villageSteps(only=-1,source=false){
  }
  const grey=[.48,.505,.51],darkIron=[.165,.18,.19],cream=[.81,.77,.66]
  let sledStart,deckStart,sledSurface
- let flags,roadCount,barStart=0,barEnd=0
+ let flags,roadCount,underStart,barStart=0,barEnd=0
  if(only<0){
  // Haiova meadow, 38539 16–20s. Approximate placement relative to the road.
  yield;
@@ -6622,6 +6628,8 @@ function* villageSteps(only=-1,source=false){
  sledStart=v.length
  // Lay the carriageway on the original valley profile. Excavation belongs to the shoulders only.
  const roadBed=([x,z])=>height(hx+x,hz+z,true)+.137
+ // Pieces of road that lie under a filmed street of the town. They are drawn only while the town is not.
+ const under=[]
  function vRoad(p,col,l){v.push(p[0],p[2],p[1],col[0]*l,col[1]*l,col[2]*l,col[0]>col[2]+.065?.54:.5)}
  yield;
  for(const [ri,[width,path]] of village.roads.entries()){
@@ -6657,7 +6665,7 @@ function* villageSteps(only=-1,source=false){
     }
    }
    for(let j=0;j<=n;j++){
-    const [x,z]=mix(a,b,j/n)
+    const [x,z]=mix(a,b,j/n),from=v.length
     const row=t=>{
      const p=[x+t*dx,z+t*dz]
      return [...p,bridge?ground(a)*(1-j/n)+ground(b)*j/n+.21+.68*sin(j/n*Math.PI):width>0?roadBed(p)+lift[j]:ground(p)+.137]
@@ -6708,6 +6716,10 @@ function* villageSteps(only=-1,source=false){
      }
     }
     before=next
+    if(width>0&&!bridge&&townCovers){
+     const [u,w]=mix(a,b,max(0,j-.5)/n)
+     if(townCovers(u,w)&&[-.9,-.45,.45,.9].filter(t=>townCovers(u+t*dx,w+t*dz)).length>1)for(const q of v.splice(from))under.push(q)
+    }
     if(width>0)buildings.add(cell(x+hx,z+hz))
    }
   }
@@ -6816,6 +6828,7 @@ function* villageSteps(only=-1,source=false){
   }
   }
  }
+ underStart=v.length;for(const q of under)v.push(q)
  roadCount=v.length/7
  sledSurface=makeSledSurface(v,sledStart,deckStart)
  window.VillageCrosses?.build(v,ground)
@@ -8949,7 +8962,7 @@ function* villageSteps(only=-1,source=false){
  // Only roads and independent scenery may be split on the spatial grid.
  const groups=[],baseEnd=v.length/7,flat=new Float32Array(v.length+closeFaces.length+flags.length)
  let cursor=0
- function packScenery(src,start,end,lake=false){
+ function packScenery(src,start,end,lake=false,under=false){
   const buckets=new Map(),cell=src===closeFaces?120:300
   for(let n=start;n<end;n+=21){
    const x=floor(src[n]/cell),z=floor(src[n+2]/cell),key=x+z*100
@@ -8957,7 +8970,7 @@ function* villageSteps(only=-1,source=false){
    buckets.get(key).ix.push(n)
   }
   for(const b of buckets.values()){
-   groups.push({x:b.x,z:b.z,start:cursor/7,n:b.ix.length*3,lake})
+   groups.push({x:b.x,z:b.z,start:cursor/7,n:b.ix.length*3,lake,under})
    for(const n of b.ix)for(let k=n;k<n+21;k++)flat[cursor++]=src[k]
   }
  }
@@ -8978,7 +8991,8 @@ function* villageSteps(only=-1,source=false){
  // oblique water triangles through the boat at low camera angles.
  yield
  packScenery(v,0,barStart)
- packScenery(v,barEnd,roadCount*7)
+ packScenery(v,barEnd,underStart)
+ packScenery(v,underStart,roadCount*7,false,true)
  packScenery(v,barStart,barEnd,true)
  yield
  packScenery(v,roadCount*7,houseStart)
@@ -9134,7 +9148,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv20').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv21').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,moves:()=>townMoves,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -9449,7 +9463,7 @@ function drawVillage(showFlags,exclude){
  engine.setZOffset(buried?0:-2);engine.setZOffsetUnits(buried?0:-3)
  settleHouses()
  const radius=shortRange()?840:1450
- for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
+ for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius&&!(t.under&&cityActive&&rozdil?.laid(t.x,t.z,150)))triangles(t.start,t.n)
  if(localMesh.cut!==caveCut)cutRoads()
  if(localMesh.patch){bind(localMesh.patch.b);triangles(0,localMesh.patch.n);bind(localMesh.b)}
  engine.setZOffset(0);engine.setZOffsetUnits(0)
