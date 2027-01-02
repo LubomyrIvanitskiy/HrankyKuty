@@ -1,5 +1,4 @@
 export const widths={primary:9,secondary:8,tertiary:7,residential:5.6,minor:5.6,service:3.6,track:3,path:1.6,footway:1.8,cycleway:2.2,steps:1.6,pedestrian:4,rail:2.4}
-export const walking=c=>['path','footway','pedestrian','cycleway','steps'].includes(c)
 // Bucket each segment with the shoulder and up to 6 m of crown clearance.
 export function roadIndex(rows,roads=[]){
  const grid=new Map(),cell=x=>Math.floor(x/32)
