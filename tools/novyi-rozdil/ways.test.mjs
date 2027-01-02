@@ -1,4 +1,5 @@
 // node tools/novyi-rozdil/ways.test.mjs : pieces of the map data find the road of world.json that they lie on.
+import {bothZones} from '../zone-files.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {waysIndex,strokes,middle} from '../../docs/map/novyi-rozdil/ways.js'
@@ -8,7 +9,7 @@ import '../../docs/map/world.js'
 const made=strokes([['minor',[[0,0],[10,0]]],['minor',[[10,.3],[20,0]]],['minor',[[10,0],[10,9]]],['path',[[20,0],[30,0]]],['minor',[[0,0],[10,0]]]])
 assert.deepEqual(made.map(o=>[o.cls,o.line.length]).sort(),[['minor',2],['minor',3],['path',2]])
 assert.deepEqual(middle([[0,0],[10,0],[10,10]]),[10,0])
-const world=TimeWorld.open(JSON.parse(readFileSync(new URL('../../docs/map/history/world.json',import.meta.url)))),list=[]
+const world=TimeWorld.open(bothZones()),list=[]
 for(const [type,set] of [['road','roads.rozdil'],['trail','paths.rozdil']])for(const o of world.all(type,set)){
  assert.ok(o.line.length>1&&o.width>0&&walking(o.class)===(type==='trail'),o.id);list.push({id:o.id,line:o.line,walk:type==='trail',cls:o.class})
 }

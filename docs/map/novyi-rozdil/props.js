@@ -2,7 +2,7 @@
 // Every helper takes t={ground,quad,tri,detail} first and world metres after it.
 // Base pieces are drawn in the far pass (detail=false), small ones in the near pass.
 const {sin,cos,hypot,min,max,abs,ceil,PI}=Math
-// Each tree, bush, hedge, fence, pole, sign, kiosk and bin shelter is an object of world.json. Its drawing asks first:
+// Each tree, bush, hedge, fence, pole, sign, kiosk and bin shelter is an object of zones/rozdil.json. Its drawing asks first:
 // t.thing(kind,[x,z],{species,height,width,line}) is true when the thing does not stand in the shown year or somebody
 // changed it. Then nothing is drawn and nothing is solid. A section with a tree of its own shape starts it the same way:
 //  if(!(t=own(t,'tree',o,{species:'spruce',height:h,width:2*r})))return
@@ -29,7 +29,7 @@ function moved(t,[x,z],{height,width,line},is){
 }
 // How long a fence is from end to end. One that closes into a ring counts from side to side.
 export const span=p=>{const L=hypot(p[0][0]-p.at(-1)[0],p[0][1]-p.at(-1)[1]);return L>1?L:max(...[0,1].map(k=>max(...p.map(q=>q[k]))-min(...p.map(q=>q[k]))))}
-// The name of a thing by its kind and place. world.json has one row for each.
+// The name of a thing by its kind and place. zones/rozdil.json has one row for each.
 export const thingKey=(kind,[x,z])=>kind+Math.round(x*10)+','+Math.round(z*10)
 const middle=p=>{const a=p[0],b=p.at(-1);return [(a[0]+b[0])/2,(a[1]+b[1])/2]}
 export const shade=(c,k)=>((c>>16)*k&255)<<16|((c>>8&255)*k&255)<<8|(c&255)*k&255

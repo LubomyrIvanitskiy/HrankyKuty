@@ -1,14 +1,15 @@
-// Gives every building of Novyi Rozdil its own object in docs/map/history/world.json: the filmed ones, the landmarks and
+// Gives every building of Novyi Rozdil its own object in docs/map/zones/rozdil.json: the filmed ones, the landmarks and
 // those that only the map data knows. So does every road and path. Filmed trees, fences, poles, signs, kiosks and bin shelters get theirs too. Ids stay: a building that has a row keeps it, a new one is added at the end.
 // node tools/novyi-rozdil/world.mjs [folder with cached 14-<x>-<y>.pbf tiles]    write missing rows
 // node tools/novyi-rozdil/world.mjs --check                                     are the filmed ones there?
+import {zoneText} from '../zone-files.mjs'
 import {readFileSync,writeFileSync,existsSync} from 'node:fs'
 import {inflateSync} from 'node:zlib'
 import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv24'
 import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv24'
 import {tree,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv24'
 import {partOf} from '../../docs/map/novyi-rozdil/parts.js'
-const file=new URL('../../docs/map/history/world.json',import.meta.url),text=readFileSync(file,'utf8')
+const file=new URL('../../docs/map/zones/rozdil.json',import.meta.url),text=readFileSync(file,'utf8')
 const old=JSON.parse(text).sets.find(s=>s.id==='houses.rozdil')
 const set=old||{id:'houses.rozdil',type:'house',key:'nr',parent:'rozdil',columns:['n','x','z','part'],rows:[],over:{}}
 const known=new Set(set.rows.map(r=>r[3])),check=process.argv.includes('--check')
@@ -75,7 +76,7 @@ const grown=new URL('../../docs/map/novyi-rozdil/woods.bin',import.meta.url)
  }
  const count=unpack(new Uint8Array(readFileSync(grown)).buffer).length,set=made||{id,type:'tree',key:'nw',parent:'rozdil',file:'novyi-rozdil/woods.bin',count,over:{}}
  if(!made)things++
- if(set.count!==count)throw Error('woods.bin has '+count+' trees, world.json '+set.count)
+ if(set.count!==count)throw Error('woods.bin has '+count+' trees, rozdil.json '+set.count)
  lists.woods={set}
 }
 // Roads and paths: pieces that no known line covers are joined to new lines.
@@ -93,14 +94,10 @@ for(const [type,id,key,walk] of [['road','roads.rozdil','nd',false],['trail','pa
  }
 }
 const size=Object.values(lists).map(l=>(l.set.rows?.length??l.set.count)+' '+l.set.id).join(', ')
-if(check){if(added||things)throw Error(added+' buildings and '+things+' things have no object in world.json');console.log(set.rows.length+' buildings, '+size+' in world.json')}
+if(check){if(added||things)throw Error(added+' buildings and '+things+' things have no object in rozdil.json');console.log(set.rows.length+' buildings, '+size+' in rozdil.json')}
 else if(added||things){
- let lines=text.replace(/\s*$/,'').split('\n')
- for(const q of [set,...Object.values(lists).map(l=>l.set)]){
-  const at=lines.findIndex(l=>l.startsWith('{"id":"'+q.id+'"')),line=JSON.stringify(q)
-  if(at>=0)lines[at]=line+(lines[at].endsWith(',')?',':'')
-  else{const end=lines.findLastIndex(l=>l.startsWith(']}'));lines[end-1]+=',';lines.splice(end,0,line)}
- }
- writeFileSync(file,lines.join('\n')+'\n')
+ const doc=JSON.parse(text)
+ for(const q of [set,...Object.values(lists).map(l=>l.set)]){const i=doc.sets.findIndex(s=>s.id===q.id);if(i<0)doc.sets.push(q);else doc.sets[i]=q}
+ writeFileSync(file,zoneText(doc))
  console.log(added+' buildings, '+things+' things added')
 }

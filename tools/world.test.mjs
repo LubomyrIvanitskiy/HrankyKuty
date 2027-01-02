@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import '../docs/map/world.js'
+import {bothZones} from './zone-files.mjs'
 const read=f=>JSON.parse(readFileSync(new URL('../docs/map/history/'+f,import.meta.url)))
-const doc=read('world.json'),w=TimeWorld.open(doc),ids=(y,t)=>w.at(y,t).map(o=>o.id)
+const doc=bothZones(),w=TimeWorld.open(doc),ids=(y,t)=>w.at(y,t).map(o=>o.id)
 w.mount(read('b893.json'))
 w.check()
 

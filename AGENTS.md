@@ -42,8 +42,8 @@ which must not share drafts with the live map. Keep that marker on every new key
 `docs/index.html` is the real home page; the start page of the preview is `tools/dev2-index.html`.
 
 Every settlement is a zone with its own file in `docs/map/zones/`; the map loads only the one
-that is open. `hranky.json`, `rozdil.json` and `rozdil-edge.bin` are cut from
-`docs/map/history/world.json` and the village packs by `node tools/split-zones.mjs`: edit the
-source, run it, then `node tools/zones.test.mjs`. Never edit them by hand. New settlements come
+that is open. `hranky.json` and `rozdil.json` are the originals and do not depend on each other.
+After a change of the village run `node tools/zone-edge.mjs`, which makes `rozdil-edge.json` and
+`rozdil-edge.bin` (never edit these two), then `node tools/zones.test.mjs`. New settlements come
 from `tools/make-zone.mjs`. Do not add anything of one settlement to the shared engine; see
 "Населені пункти як зони" in HISTORICAL_TIME.md.

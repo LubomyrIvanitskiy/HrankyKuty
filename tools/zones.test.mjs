@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import '../docs/map/zones.js'
 import '../docs/map/world.js'
-execFileSync(process.execPath,[fileURLToPath(new URL('split-zones.mjs',import.meta.url)),'--check'])
+execFileSync(process.execPath,[fileURLToPath(new URL('zone-edge.mjs',import.meta.url)),'--check'])
 const read=f=>JSON.parse(readFileSync(new URL('../docs/map/'+f,import.meta.url))),{zones}=read('zones/zones.json'),[village,town]=zones
 const go=(hash,search='')=>ZoneMap.choose(zones,{hash,search})?.id
 assert.equal(go(''),'hranky');assert.equal(go('#foot/-50/-40/90/0.02'),'hranky');assert.equal(go('#drive/-1806/-101/90'),'rozdil')
@@ -19,7 +19,7 @@ const door=(z,x,y)=>ZoneMap.door(zones,z,x,y,70)?.id
 assert.equal(door(village,0,0),undefined);assert.equal(door(village,-690,70),'rozdil');assert.equal(door(village,-1500,0),'rozdil')
 assert.equal(door(town,-1806,-101),undefined);assert.equal(door(town,-690,70),'hranky');assert.equal(door(town,0,0),'hranky')
 // The number of a house and of a fence is its place in the list, in the cut edge too.
-const own=read(village.file),doc=read(town.file),cut=ZoneMap.file(doc,'hranky.json')
+const own=read(village.file),doc=ZoneMap.withEdge(read(town.file),read(town.near)),cut=ZoneMap.file(doc,'hranky.json')
 assert.equal(cut.houses.length,969);assert.equal(cut.forms.length,969);assert.ok(cut.houses.some(h=>!h[0].length)&&cut.houses.some(h=>h[0].length>2))
 assert.ok(!own.sets.some(s=>s.id.endsWith('.rozdil'))&&!own.files);assert.ok(!doc.sets.some(s=>s.id==='trees.past'))
 assert.equal(ZoneMap.file(own,'hranky.json'),undefined)
