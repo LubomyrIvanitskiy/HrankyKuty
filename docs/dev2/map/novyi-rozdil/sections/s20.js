@@ -6,8 +6,8 @@
 // Camera distance was worked out from storey heights: 199 s is at s=54.5, 204.5 s at s=98.
 // Estimated: storey heights, roof pitch, positions of trees (3 m), rear elevations of all
 // three buildings and the far end of the hostel (plain continuation of the visible rhythm).
-import {box,tube,tree,birch,shrub,spruce,thuja,hedge,fence,pole,wires,bins,verge,grassTuft,own,shade} from '../props.js?v=sv22'
-import {rnd,lay,blot} from './s07.js?v=sv22'
+import {box,tube,tree,birch,shrub,spruce,thuja,hedge,fence,pole,wires,bins,verge,grassTuft,own,shade} from '../props.js?v=sv24'
+import {rnd,lay,blot} from './s07.js?v=sv24'
 const {max,min,hypot,cos,sin,PI,abs,round}=Math
 // Street frame: s metres from the lane, d metres to the right (south-west).
 const A=[.6326,-.7745],N=[-.7745,-.6326]

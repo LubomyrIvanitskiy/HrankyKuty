@@ -1,6 +1,6 @@
 {
  "format": "hranky.zones",
- "version": 2,
+ "version": 3,
  "zones": [
   {
    "id": "hranky",
@@ -9,7 +9,8 @@
    "packs": [
     "terrain-heights.bin",
     "terrain-land.bin",
-    "village-core.bin"
+    "village-core.bin",
+    "terrain-region.bin"
    ],
    "keys": [
     "b",
@@ -27,7 +28,8 @@
    "name": "Новий Розділ",
    "file": "zones/rozdil.json",
    "packs": [
-    "terrain-heights.bin"
+    "terrain-heights.bin",
+    "terrain-region.bin"
    ],
    "ground": "zones/rozdil-edge.bin",
    "links": [
@@ -105,6 +107,38 @@
     ]
    ],
    "edge": 450
+  },
+  {
+   "id": "kyiv",
+   "name": "Київ",
+   "file": "zones/kyiv.json",
+   "packs": [],
+   "keys": [],
+   "frame": {
+    "lon": 30.5234,
+    "lat": 50.4501,
+    "mx": 70883,
+    "mz": 111180
+   },
+   "bounds": [
+    -2400,
+    -2400,
+    2400,
+    2400
+   ],
+   "plan": "zones/kyiv-plan.json",
+   "relief": {
+    "file": "zones/kyiv-relief.bin",
+    "x": -8900,
+    "z": -8900,
+    "step": 40,
+    "cols": 446,
+    "rows": 446,
+    "low": 78,
+    "scale": 20
+   },
+   "source": "© OpenStreetMap contributors (ODbL) · OpenMapTiles · OpenFreeMap · Terrain Tiles (Mapzen, AWS; NASA SRTM)",
+   "rev": 2
   }
  ]
 }
