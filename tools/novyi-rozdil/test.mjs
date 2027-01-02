@@ -32,6 +32,7 @@ for(const detail of [true,false]){
 let requests=0,allocated=0,draws=0
 global.fetch=async url=>{
  if(/city\.json(\?|$)/.test(url))return Response.json(cfg)
+ if(/cover\.json(\?|$)/.test(url))return Response.json({x:0,z:0,width:0,rows:[]})
  requests++;return new Response(tile)
 }
 const api={ground,buf:a=>++allocated,free:()=>allocated--,draw:()=>draws++,refresh(){},houses:[]}
