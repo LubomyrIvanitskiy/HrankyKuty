@@ -88,6 +88,14 @@ The first round gets the houses right. **Do the second round too**: paths, verge
 
 If you can run agents in parallel and the person agrees to the cost, give each one a street with its seconds and its own file, and every house at a junction to exactly one of them. Join their `streets` into one patch at the end.
 
+**Walk it, do not only look at it.** Open the file on the map and move through the street yourself, on foot and by car:
+
+- walk from the pavement to doors and gates, drive the whole route: nothing invisible stops you, nothing hangs above the ground or is buried in it;
+- with the pencil pick a tree, a pole, a fence and a house. Each is an object that a person can move, not a picture;
+- in a town that has past years, go to an earlier year and back.
+
+**What is known and from where.** The year of filming is not the year of building. Write what you know about a thing and its source into its `note` (`"note":"паркан новий, 2024, зі слів мешканця"`). The map does not read `note` yet. Never guess a year from the style of a house.
+
 ## 6. Hand over
 
 For a new settlement put the patch into its file, so that the person gets one file:
