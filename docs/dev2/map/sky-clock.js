@@ -1,7 +1,8 @@
 // Astronomy Engine 2.1.19 (Don Cross). The clock is Kyiv civil time, independent
 // of browser location. Slider ticks are elapsed minutes including DST transitions.
 const SkyClock=(()=>{
- const A=Astronomy,site=new A.Observer(49.46865,24.1603,300)
+ const A=Astronomy
+ let site=new A.Observer(49.46865,24.1603,300)
  const dates=['2026-03-20','2026-06-21','2026-09-23','2026-12-21']
  const clock=new Intl.DateTimeFormat('uk-UA',{timeZone:'Europe/Kyiv',hourCycle:'h23',hour:'2-digit',minute:'2-digit'})
  const rad=Math.PI/180
@@ -60,5 +61,7 @@ const SkyClock=(()=>{
   }
   return frame={stamp,local:clock.format(t),sun,moon,phase,fraction,name,sky}
  }
- return {dates,calendar,at}
+ return {
+  // Another settlement has its own sun.
+  move(lat,lon){site=new A.Observer(lat,lon,300);day=frame=undefined},dates,calendar,at}
 })()

@@ -19,7 +19,7 @@ globalThis.SchoolSled=(()=>{
    +.46*pile(64,1.48,.61,1.1)+.38*pile(77,-1.46,.66,1.24)
    +.08*max(0,abs(l)-1.25)**2
  }
- function course(ground,origin,blocked,wet,physics){
+ function course(ground,origin,blocked,wet,physics,api={}){
   // Fixed horizontal axes, independent of both the runners and the school road.
   const start=origin||path(0),a=start.a,sa=sin(a),ca=cos(a)
   function route(s,l=0){return {x:start.x+s*sa+l*ca,z:start.z+s*ca-l*sa,a}}
@@ -27,7 +27,7 @@ globalThis.SchoolSled=(()=>{
    const p=path(s,l)
    return ground(p.x,p.z)+clip((end+4-s)/4,0,1)*clip((2.5-abs(l))*4,0,1)*clip(s+4,0,1)*(.09+snow(s,l))
   }
-  function sample(s,l){
+  function sample(s,l,check=false){
    const p=route(s,l)
    if(!origin){
     let u=s
@@ -36,9 +36,9 @@ globalThis.SchoolSled=(()=>{
      u+=(p.x-q.x)*sin(q.a)+(p.z-q.z)*cos(q.a)
     }
     const q=path(u),r=(p.x-q.x)*cos(q.a)-(p.z-q.z)*sin(q.a)
-    if(abs(r)<2.5&&u>=-4&&u<end+4)return track(u,r)
+    if(abs(r)<2.5&&u>=-4&&u<end+4)return check?false:track(u,r)
    }
-   return ground(p.x,p.z)
+   return check?!!api.barePavement?.(p.x,p.z):ground(p.x,p.z)
   }
   // Cache only nearby quarter-metre samples, with no lateral or length limit.
   const cache=new Map()
@@ -71,7 +71,7 @@ globalThis.SchoolSled=(()=>{
    return {y:(fl+fr+rl+rr)/4,pitch:atan2(fl+fr-rl-rr,1.92),roll:atan2(fr+rr-fl-rl,1.04)}
   }
   function spawn(){
-   return {...pose(0,0),s:0,l:0,v:2.65,vy:0,side:0,spin:0,bank:0,yaw:0,rate:0,slip:0,air:0,
+   return {...pose(0,0),s:0,l:0,v:sample(0,0,true)?0:2.65,vy:0,side:0,spin:0,bank:0,yaw:0,rate:0,slip:0,air:0,
     shake:0,clock:0,time:0,fall:0,slide:0,rest:0,done:'',peak:0,steer:0,kick:0,kicks:[0,0],effort:[0,0],braking:0}
   }
   // Positive bank lowers the left runner. A sideways skid throws the rider
@@ -136,12 +136,13 @@ globalThis.SchoolSled=(()=>{
     // Project gravity onto the local tangent plane, in both horizontal axes.
     const gs=clip(contact(c.s+1,c.l,c.y)-contact(c.s-1,c.l,c.y),-2,2)*.5,gl=clip(contact(c.s,c.l+1,c.y)-contact(c.s,c.l-1,c.y),-2,2)*.5
     const gravity=G/(1+gs*gs+gl*gl)
-    let forward=along+dt*(thrust-gravity*(gs*cs+gl*sn))
+    const bare=sample(c.s,c.l,true)
+    let forward=along+dt*((bare?0:thrust)-gravity*(gs*cs+gl*sn))
     let lateral=c.side*cs-c.v*sn-dt*gravity*(gl*cs-gs*sn)
     // Runner edges resist sideways slip only up to their available grip.
-    const brake=abs(c.steer),grip=3.8+.8*c.braking
+    const brake=abs(c.steer),grip=bare?12:3.8+.8*c.braking
     lateral-=clip(lateral,-grip*dt,grip*dt)
-    const drag=.012*gravity+.004*speed*speed+.65*brake+5.6*c.braking
+    const drag=(bare?12:.012*gravity)+.004*speed*speed+.65*brake+5.6*c.braking
     forward-=clip(forward,-drag*dt,drag*dt)
     c.v=forward*cs-lateral*sn
     c.side=forward*sn+lateral*cs
@@ -191,6 +192,10 @@ globalThis.SchoolSled=(()=>{
    if(wet){
     const here=route(c.s,c.l)
     if(!wet(here.x,here.z))c.dry=here
+   }
+   if(!c.air&&!c.fall&&speed>.05&&api.bump?.(next.x,c.y,next.z,
+    c.v*sa+c.side*ca,c.v*ca-c.side*sa)){
+    c.v*=.28;c.side*=.28;c.shake=max(c.shake,.5)
    }
    c.s=nextS;c.l=nextL
    const p=pose(c.s,c.l,c.yaw,c.y),up=(p.y-old.y)/dt
@@ -498,7 +503,7 @@ globalThis.SchoolSled=(()=>{
    const now=api.revision?.()??0
    if(m&&shape===now)return
    if(track){api.drop(track);api.drop(body);track=body=null}
-   shape=now;m=course(api.ground,origin,api.blocked,api.wet,api.physics)
+   shape=now;m=course(api.ground,origin,api.blocked,api.wet,api.physics,api)
    if(origin)return
    track=api.buffer(trail(m));body=api.buffer(model(m.spawn(),false))
   }

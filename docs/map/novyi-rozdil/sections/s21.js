@@ -7,8 +7,8 @@
 // Estimated: storey heights, garden depths, tree positions, every elevation facing the yards
 // (plain continuation of the same series). The shed beside the church and the houses on
 // the field side belong to the village layer and are not drawn here.
-import {own,span,box,tube,tree,birch,shrub as bush,spruce,thuja,hedge,fence,pole,wires,sign,verge as weeds,grassTuft,shade} from '../props.js?v=sv22'
-import {rnd,lay,blot,puddle} from './s07.js?v=sv22'
+import {own,span,box,tube,tree,birch,shrub as bush,spruce,thuja,hedge,fence,pole,wires,sign,verge as weeds,grassTuft,shade} from '../props.js?v=sv24'
+import {rnd,lay,blot,puddle} from './s07.js?v=sv24'
 const {max,min,hypot,cos,sin,PI,sqrt,round,floor}=Math
 // ---------- street frame ----------
 // s metres along the centre line from the side road by the church, d metres to the left (north-west).

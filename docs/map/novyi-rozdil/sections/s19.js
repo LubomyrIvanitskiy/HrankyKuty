@@ -7,8 +7,8 @@
 // The clock of the marks is off at 150-158 s; the car stood before the crossing then (fitted to the
 // white kiosk and the tall block). Tree positions are good to some 3 m. Sides never filmed
 // continue the visible pattern. Adverts are plain panels in their colours.
-import {own,box,tube,tree,birch,spruce,thuja,willow,shrub,hedge,fence,pole,wires,sign,verge,grassTuft,shade} from '../props.js?v=sv22'
-import {track,ribbon,kerb,patch,grass} from './s02.js?v=sv22'
+import {own,box,tube,tree,birch,spruce,thuja,willow,shrub,hedge,fence,pole,wires,sign,verge,grassTuft,shade} from '../props.js?v=sv24'
+import {track,ribbon,kerb,patch,grass} from './s02.js?v=sv24'
 const {hypot,min,max,cos,sin,PI,abs,round,ceil}=Math
 const lineA=[[-1461,-258],[-1467,-271],[-1498,-327],[-1522,-365]],lineB=[[-1522,-365],[-1480,-414],[-1466.5,-431],[-1412,-498],[-1310,-618]]
 // Straight frames for placing things, and tracks for strips along the kerbs.
