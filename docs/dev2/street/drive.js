@@ -1,11 +1,11 @@
 // Marks where a filmed drive went, in any settlement. The video never leaves the device.
-import {settle,grid,download} from '../map/novyi-rozdil/data.js?v=sv26'
-import {roadSegments,autoRoute} from './roads.js?v=zip1'
-import {timeline,pose} from './route.js'
-import {openTourZip} from './tour-zip.js?v=zip1'
-import {makePlace,parseSpot,gpsRows,fromGps,middleOf,putPoint,driveFile,readDrive,agentText} from './core.js?v=3'
+import {settle,grid,download} from '../map/novyi-rozdil/data.js?v=sv28'
+import {roadSegments,autoRoute} from '../annotator/roads.js?v=zip1'
+import {timeline,pose} from '../annotator/route.js'
+import {openTourZip} from '../annotator/tour-zip.js?v=zip1'
+import {makePlace,parseSpot,gpsRows,steady,fromGps,middleOf,putPoint,driveFile,readDrive,agentText} from './core.js?v=4'
 const $=id=>document.getElementById(id),film=$('film'),map=$('map'),ctx=map.getContext('2d')
-let file=null,place=null,zone=null,zones=[],points=[],notes=[],byGps=false,gps=[],year=null,fromZip=false,waiting=null
+let file=null,place=null,zone=null,zones=[],points=[],notes=[],byGps=false,gps=[],lost=0,track=[],year=null,fromZip=false,waiting=null
 let cx=0,cz=0,scale=1,rows=[],roads=[],past=[],way=null,loads=0,missing=[],raf=0
 const show=id=>{for(const s of ['start','where','work'])$(s).hidden=s!==id},say=t=>{$('say').textContent=t}
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
@@ -19,7 +19,7 @@ for(const pick of [$('pick'),$('pickZip')])pick.onchange=async()=>{
   let json=null;file=f;fromZip=false
   if(/\.zip$/i.test(f.name)){({json,video:file}=await openTourZip(f,p=>{$('startSay').textContent='Перевіряю ZIP… '+p+'%'}));fromZip=true}
   await openFilm(file)
-  $('startSay').textContent='';gps=gpsRows(json);year=json?.ride?.year||null;$('shotOn').value=day(f.lastModified)
+  $('startSay').textContent='';{const all=gpsRows(json);gps=steady(all);lost=all.length-gps.length};track=[];year=json?.ride?.year||null;$('shotOn').value=day(f.lastModified)
   if(waiting)return resume(waiting)
   // The camera knows the place: only its name is missing.
   if(gps.length>1){const m=middleOf(gps);return ask(m.lon,m.lat,Math.min(2.5,Math.max(1.5,Math.ceil((m.reach+.3)*2)/2)))}
@@ -79,9 +79,9 @@ async function ask(lon,lat,half=1.5){
 }
 function begin(p,known){
  place=p;zone=known;settle(p.frame);rows=[];roads=[];way=null;past=[]
- if(!points.length&&gps.length>1){points=fromGps(gps,p.frame,duration());byGps=points.length>1}
+ if(!points.length&&gps.length>1){points=fromGps(gps,p.frame,duration());byGps=points.length>1;track=points}
  show('work');size();fit();load()
- say(points.length>1?'Маршрут уже є з GPS. Переглянь відео й додай нотатки, де треба.':'Зупини відео на початку й торкнися карти там, де була камера.')
+ say(byGps?(lost>gps.length*.1?'GPS стрибав, зайве я прибрав. ':'Маршрут уже є з GPS. ')+'Звір його з відео. Якщо місце не те, натисни «Розмітити руками».':points.length>1?'Розмітка відкрита. Можна продовжувати.':'Зупини відео на початку й торкнися карти там, де була камера.')
 }
 async function load(){
  const turn=++loads,R=place.half*1000+300,far=points.map(q=>Math.max(Math.abs(q[0]),Math.abs(q[1]))),half=Math.min(5000,Math.max(R,...far.map(v=>v+300))),box=zone&&zones.find(z=>z.id===place.id)?.box||[-half,-half,half,half]
@@ -129,12 +129,13 @@ function paint(){
   draw(o.r[4]);ctx.strokeStyle=thin?'#b9a98c':edge?'#bfb6a3':big?'#ffe3a0':'#fff';ctx.lineWidth=n+(edge?1.8:0);ctx.stroke()
  }
  const g=route(),d=duration()
+ if(!byGps&&track.length>1){draw(track);ctx.setLineDash([2,7]);ctx.strokeStyle='#5b6f8a';ctx.lineWidth=3;ctx.stroke();ctx.setLineDash([])}
  if(g.line.length>1){draw(g.line);ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.stroke();ctx.strokeStyle='#d2552d';ctx.lineWidth=4.5;ctx.stroke()}
  const dot=(p,n,c)=>{ctx.beginPath();ctx.arc(...xy(p),n,0,7);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke()}
  if(!byGps)for(const p of points)dot(p,6,'#d2552d')
  for(const n of notes)dot([n.x,n.z],8,'#e5a04a')
  if(points.length>1&&d){const at=now();ctx.save();ctx.translate(...xy(at));ctx.rotate(at[2]);ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(10,11);ctx.lineTo(0,6);ctx.lineTo(-10,11);ctx.closePath();ctx.fillStyle='#17634f';ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.stroke();ctx.restore()}
- $('undo').disabled=!past.length;$('save').disabled=points.length<2
+ $('undo').disabled=!past.length;$('byHand').hidden=!byGps;$('save').disabled=points.length<2
 }
 // Where the camera is in this second of the video: [x, z, azimuth].
 function now(){const line=route().line.map(p=>p.slice()),{ts}=timeline(line,duration());return pose(line,ts,film.currentTime)}
@@ -157,12 +158,17 @@ map.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.001
 $('plus').onclick=()=>zoom(1.5);$('minus').onclick=()=>zoom(1/1.5);$('fit').onclick=fit
 const keep=()=>{past.push(structuredClone({points,notes,byGps}));if(past.length>60)past.shift()}
 function tap([x,z]){
- if(byGps)return say('Маршрут записав GPS. Щоб додати слова про місце, натисни «Нотатка».')
+ if(byGps)return say('Це маршрут із GPS. Якщо місце не те, натисни «Розмітити руками».')
  if(!film.paused)film.pause()
  keep();const t=film.currentTime;points=putPoint(points,[x,z,t]);way=null;redraw()
  say(points.length<2?'Старт є, '+clock(t)+'. Перемотай до повороту, зупини й торкнися його на карті.':'Точок: '+points.length+'. Позначай повороти й зупинки: між ними дорога прокладеться сама.'+(route().gaps.length?' Десь немає дороги: там лінія пряма.':''))
 }
 $('undo').onclick=()=>{const o=past.pop();if(!o)return;({points,notes,byGps}=o);way=null;redraw();say('Повернув, як було.')}
+// GPS was wrong: its line stays as a faint trace, and the person marks the way.
+$('byHand').onclick=()=>{
+ film.pause();keep();points=[];byGps=false;way=null;redraw()
+ say('Зупини відео на початку й торкнися карти там, де була камера. «Назад» поверне GPS.')
+}
 $('note').onclick=()=>{
  if(points.length<2)return say('Спершу познач на карті хоча б початок і кінець.')
  film.pause();$('noteTitle').textContent='Що тут важливо? · '+clock(film.currentTime);$('noteText').value='';$('noteBox').showModal()

@@ -1,9 +1,9 @@
 // Streets from JSON patches in the living town: what the film says (film.js), and over it what the patches say.
-import {film} from './film.js?v=sv26'
-import {makeStreets} from './streets.js?v=sv26'
-import {sectionsOf} from './patch.js?v=sv26'
+import {film} from './film.js?v=sv28'
+import {makeStreets} from './streets.js?v=sv28'
+import {sectionsOf} from './patch.js?v=sv28'
 import {partOf} from './parts.js'
-import {tree} from './props.js?v=sv26'
+import {tree} from './props.js?v=sv28'
 // year: which year is shown. A patch with a date is there only from the year of its film on.
 const shown=(sections,year)=>sections.filter(s=>!s.since||!year||year>=s.since)
 export function addPatches(patches,year=()=>0){
@@ -32,7 +32,7 @@ function questions(sections){
  const mine=makeStreets(sections)
  const winter=makeStreets(sections.filter(s=>s.street.winter))
  // Where the trees of a street are listed, those that the map data would plant along it are left out.
- const clears=sections.map(s=>[s.street.clear??(s.street.things.some(o=>['tree','birch','willow','spruce','thuja'].includes(o.kind))?20:0),makeStreets([s])]).filter(([r])=>r>0)
+ const clears=sections.map(s=>[s.street.clear??(s.street.trees?.length||s.street.things.flatMap(o=>o.things||[o]).some(o=>['tree','birch','willow','spruce','thuja'].includes(o.kind))?20:0),makeStreets([s])]).filter(([r])=>r>0)
  // A street with "pave":false lays its own pavements.
  const bare=makeStreets(sections.filter(s=>s.pave===false))
  return {mine,winter,clears,bare}

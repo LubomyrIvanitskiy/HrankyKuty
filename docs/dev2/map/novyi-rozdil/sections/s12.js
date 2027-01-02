@@ -6,8 +6,8 @@
 // Estimated: all heights, the crane, mast, tank and town sign positions (within
 // about 5 m, from bearings on several frames), the church (not on the map, fixed
 // from five frames), sheds behind the thicket on the right, every rear wall.
-import {own,spruce as spruceFull,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv26'
-import {block} from '../block.js?v=sv26'
+import {own,spruce as spruceFull,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv28'
+import {block} from '../block.js?v=sv28'
 const {max,min,hypot,ceil,cos,sin,PI,abs,round}=Math
 const P=(s,d)=>[-2046.7+.8111*s+.5849*d,-503.6-.5849*s+.8111*d]
 const S=[.8111,-.5849],N=[.5849,.8111],SW=[-N[0],-N[1]],NW=[-S[0],-S[1]]

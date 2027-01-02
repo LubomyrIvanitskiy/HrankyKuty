@@ -2,11 +2,11 @@
 // Seen: verge with birches, poles and grit bin (0-8), square with monument, car park and nine-storey tower (8-13),
 // grey-green block across the road (14-17, 24-29), thujas and crossing sign (17-23), shop at the end of the block (28-30),
 // police sign (33-36), police station block (37-41), slogan wall behind a clipped thuja hedge (41-43), old limes (43-47).
-// The square with the monument is in s28.js. Estimated: tree positions within the rows, pole spacing, widths of paths
+// The square with the monument is in zones/rozdil/s28.json. Estimated: tree positions within the rows, pole spacing, widths of paths
 // and car park. Rear elevations and the south verge east of the side street were not filmed: plain continuation.
-import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv26'
-import {block} from '../block.js?v=sv26'
-import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv26'
+import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv28'
+import {block} from '../block.js?v=sv28'
+import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv28'
 const {hypot,cos,sin,PI,max,min,floor,round,abs}=Math
 const axis=[[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7],[-2061.5,7.4]],A=track(axis)
 // Distance along the axis at a given x, and the point d metres to the right (north) of it.
@@ -189,7 +189,7 @@ function northGround(t){
  str(t,-1740,-1790,18.5,30,lawn,{h:.095});ston(t,-1704,-1715.5,3.62,{paint:true});ston(t,-1725.5,-1789,3.62,{paint:true});ston(t,-1829,-1883,3.62,{worn:.06});ston(t,-1892,-1944,3.62,{worn:.1,color:0xa29d92});ston(t,-1954,END,3.62,{worn:.08,color:0xa29d92})
  // Square and car park: pale worn slabs beyond a strip of asphalt.
  str(t,-1789.5,-1829,3.4,9.5,0x6f6e6a,{h:.15,tag:.51});str(t,-1789.5,-1829,9.5,10,0x7f7d76,{h:.16,tag:.5})
- // The square of the memorial between the next ones is in s28.js.
+ // The square of the memorial between the next ones is in zones/rozdil/s28.json.
  for(const [a,b] of [[-1789.5,-1798.5],[-1816.9,-1829]])str(t,a,b,10,15.5,(s,d)=>shade(0x7f7d76,.94+.1*rnd(floor(s/3),floor(d/2))),{h:.16,tag:.5})
  str(t,-1786,-1798.5,15.5,42,(s,d)=>shade(0x8d8a82,.94+.1*rnd(floor(s/3),floor(d/2))),{h:.13,tag:.5})
  for(const [x,a,b] of [[-1789.4,3.7,17],[-1829,3.7,15]])for(let d=a;d<b;d+=2)box(t,off(x,d),N,1.95,.16,0,.27,0xaaa79e)
