@@ -1,11 +1,16 @@
 {
  "format": "hranky.zones",
- "version": 1,
+ "version": 2,
  "zones": [
   {
    "id": "hranky",
    "name": "Гранки-Кути",
    "file": "zones/hranky.json",
+   "packs": [
+    "terrain-heights.bin",
+    "terrain-land.bin",
+    "village-core.bin"
+   ],
    "keys": [
     "b",
     "t",
@@ -21,6 +26,10 @@
    "id": "rozdil",
    "name": "Новий Розділ",
    "file": "zones/rozdil.json",
+   "packs": [
+    "terrain-heights.bin"
+   ],
+   "ground": "zones/rozdil-edge.bin",
    "links": [
     "#nr-",
     "#novyi-rozdil"

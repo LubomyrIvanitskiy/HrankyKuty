@@ -346,9 +346,12 @@ Huts.init(World.doc.objects.filter(o=>o.mark?.[0]===1779).map(o=>Array.isArray(o
 const location={hash:'',search:''}
 const resources={"base.bin":["terrain-heights.bin",0,282492],"valley.bin":["terrain-heights.bin",364041,513978],"8-1-full.bin":["terrain-region.bin",0,448783],"8-2-full.bin":["terrain-region.bin",448783,347481],"forest/4-1.bin":["terrain-region.bin",796264,288616],"forest/4-0.bin":["terrain-region.bin",1084880,285758],"pond-bed.bin":["terrain-land.bin",0,82763],"gatecuts.bin":["terrain-land.bin",82763,231078],"ecology.bin":["terrain-land.bin",313841,1130889],"yardrushes.bin":["terrain-land.bin",1444730,192108],"soil.bin":["village-light.bin",0,1048576],"parcels.bin":["village-core.bin",0,127798],"land-fit.bin":["village-core.bin",127798,270465],"garden-land.json":["village-core.bin",398263,83325],"frontages.json":["village-core.bin",481588,314074],"approaches.json":["village-core.bin",795662,848169],"cultivation.json":["village-core.bin",1643831,373179],"yardcrowns.bin":["village-core.bin",2017010,170274],"canopy-width.bin":["village-core.bin",2187284,28379],"cupola.bin":["village-core.bin",2215663,62748],"hranky.json":["village-core.bin",2278411,510710],"roof-diff.json":["village-core.bin",2789121,21104],"cloudlight.bin":["village-light.bin",1048576,644641],"babylon/asphalt_02_diff.jpg":["textures.bin",0,97131],"babylon/asphalt_02_nor_gl.jpg":["textures.bin",97131,102723],"babylon/leafy_grass_diff.jpg":["textures.bin",199854,94407],"babylon/leafy_grass_nor_gl.jpg":["textures.bin",294261,113587],"babylon/plastered_wall_02_diff.jpg":["textures.bin",407848,12415],"babylon/plastered_wall_02_nor_gl.jpg":["textures.bin",420263,50755],"sat/11-2308-467.jpg":["textures.bin",471018,11962],"sat/11-2308-468.jpg":["textures.bin",482980,9488],"sat/11-2308-469.jpg":["textures.bin",492468,8399],"sat/11-2309-467.jpg":["textures.bin",500867,11813],"sat/11-2309-468.jpg":["textures.bin",512680,9251],"sat/11-2309-469.jpg":["textures.bin",521931,8532],"sat/11-2310-467.jpg":["textures.bin",530463,11277],"sat/11-2310-468.jpg":["textures.bin",541740,10762],"sat/11-2310-469.jpg":["textures.bin",552502,10056],"sat/11-2321-460.jpg":["textures.bin",562558,11525],"sat/11-2321-461.jpg":["textures.bin",574083,12108],"sat/11-2321-462.jpg":["textures.bin",586191,10888],"sat/11-2321-470.jpg":["textures.bin",597079,10239],"sat/11-2321-471.jpg":["textures.bin",607318,10602],"sat/11-2321-472.jpg":["textures.bin",617920,9879],"sat/11-2322-460.jpg":["textures.bin",627799,8265],"sat/11-2322-461.jpg":["textures.bin",636064,13394],"sat/11-2322-462.jpg":["textures.bin",649458,12480],"sat/11-2322-470.jpg":["textures.bin",661938,9239],"sat/11-2322-471.jpg":["textures.bin",671177,10763],"sat/11-2322-472.jpg":["textures.bin",681940,9587],"sat/11-2322-474.jpg":["textures.bin",691527,11195],"sat/11-2322-475.jpg":["textures.bin",702722,9958],"sat/11-2322-476.jpg":["textures.bin",712680,8968],"sat/11-2323-460.jpg":["textures.bin",721648,11157],"sat/11-2323-461.jpg":["textures.bin",732805,11546],"sat/11-2323-462.jpg":["textures.bin",744351,10489],"sat/11-2323-470.jpg":["textures.bin",754840,10507],"sat/11-2323-471.jpg":["textures.bin",765347,9279],"sat/11-2323-472.jpg":["textures.bin",774626,10586],"sat/11-2323-474.jpg":["textures.bin",785212,9722],"sat/11-2323-475.jpg":["textures.bin",794934,10795],"sat/11-2323-476.jpg":["textures.bin",805729,10763],"sat/11-2324-474.jpg":["textures.bin",816492,10939],"sat/11-2324-475.jpg":["textures.bin",827431,10253],"sat/11-2324-476.jpg":["textures.bin",837684,11588],"sat/11-2325-474.jpg":["textures.bin",849272,12546],"sat/11-2325-475.jpg":["textures.bin",861818,9832],"sat/11-2325-476.jpg":["textures.bin",871650,10342],"sat/11-2325-477.jpg":["textures.bin",881992,10430],"sat/11-2326-471.jpg":["textures.bin",892422,11555],"sat/11-2326-472.jpg":["textures.bin",903977,9054],"sat/11-2326-473.jpg":["textures.bin",913031,10931],"sat/11-2326-474.jpg":["textures.bin",923962,12865],"sat/11-2326-475.jpg":["textures.bin",936827,9707],"sat/11-2326-476.jpg":["textures.bin",946534,9255],"sat/11-2326-477.jpg":["textures.bin",955789,9764],"sat/11-2327-471.jpg":["textures.bin",965553,10420],"sat/11-2327-472.jpg":["textures.bin",975973,11967],"sat/11-2327-473.jpg":["textures.bin",987940,10564],"sat/11-2327-475.jpg":["textures.bin",998504,8176],"sat/11-2327-476.jpg":["textures.bin",1006680,10912],"sat/11-2327-477.jpg":["textures.bin",1017592,10166],"sat/11-2327-478.jpg":["textures.bin",1027758,12821],"sat/11-2328-471.jpg":["textures.bin",1040579,11801],"sat/11-2328-472.jpg":["textures.bin",1052380,10657],"sat/11-2328-473.jpg":["textures.bin",1063037,10448],"sat/11-2328-476.jpg":["textures.bin",1073485,11282],"sat/11-2328-477.jpg":["textures.bin",1084767,9617],"sat/11-2328-478.jpg":["textures.bin",1094384,11219],"sat/11-2329-476.jpg":["textures.bin",1105603,12743],"sat/11-2329-477.jpg":["textures.bin",1118346,10601],"sat/11-2329-478.jpg":["textures.bin",1128947,9979],"sat/13-9237-1872.jpg":["textures.bin",1138926,6798],"sat/13-9237-1873.jpg":["textures.bin",1145724,7335],"sat/13-9237-1874.jpg":["textures.bin",1153059,8449],"sat/13-9238-1872.jpg":["textures.bin",1161508,7218],"sat/13-9238-1873.jpg":["textures.bin",1168726,7402],"sat/13-9238-1874.jpg":["textures.bin",1176128,7415],"sat/13-9239-1872.jpg":["textures.bin",1183543,7170],"sat/13-9239-1873.jpg":["textures.bin",1190713,6517],"sat/13-9239-1874.jpg":["textures.bin",1197230,6785],"sat/13-9288-1885.jpg":["textures.bin",1204015,7865],"sat/13-9288-1886.jpg":["textures.bin",1211880,7475],"sat/13-9288-1887.jpg":["textures.bin",1219355,7083],"sat/13-9289-1885.jpg":["textures.bin",1226438,6972],"sat/13-9289-1886.jpg":["textures.bin",1233410,9344],"sat/13-9289-1887.jpg":["textures.bin",1242754,8010],"sat/13-9290-1843.jpg":["textures.bin",1250764,6497],"sat/13-9290-1844.jpg":["textures.bin",1257261,13941],"sat/13-9290-1845.jpg":["textures.bin",1271202,9372],"sat/13-9290-1885.jpg":["textures.bin",1280574,6284],"sat/13-9290-1886.jpg":["textures.bin",1286858,8077],"sat/13-9290-1887.jpg":["textures.bin",1294935,8303],"sat/13-9291-1843.jpg":["textures.bin",1303238,8328],"sat/13-9291-1844.jpg":["textures.bin",1311566,12571],"sat/13-9291-1845.jpg":["textures.bin",1324137,9978],"sat/13-9292-1843.jpg":["textures.bin",1334115,9579],"sat/13-9292-1844.jpg":["textures.bin",1343694,8738],"sat/13-9292-1845.jpg":["textures.bin",1352432,8722],"sat/13-9293-1900.jpg":["textures.bin",1361154,8264],"sat/13-9293-1901.jpg":["textures.bin",1369418,7626],"sat/13-9293-1902.jpg":["textures.bin",1377044,6855],"sat/13-9294-1900.jpg":["textures.bin",1383899,8963],"sat/13-9294-1901.jpg":["textures.bin",1392862,8264],"sat/13-9294-1902.jpg":["textures.bin",1401126,8356],"sat/13-9295-1900.jpg":["textures.bin",1409482,9378],"sat/13-9295-1901.jpg":["textures.bin",1418860,8247],"sat/13-9295-1902.jpg":["textures.bin",1427107,8481],"sat/13-9302-1902.jpg":["textures.bin",1435588,7123],"sat/13-9302-1903.jpg":["textures.bin",1442711,7726],"sat/13-9302-1904.jpg":["textures.bin",1450437,9329],"sat/13-9303-1902.jpg":["textures.bin",1459766,6290],"sat/13-9303-1903.jpg":["textures.bin",1466056,9093],"sat/13-9303-1904.jpg":["textures.bin",1475149,8499],"sat/13-9304-1902.jpg":["textures.bin",1483648,5443],"sat/13-9304-1903.jpg":["textures.bin",1489091,7983],"sat/13-9304-1904.jpg":["textures.bin",1497074,8068],"sat/13-9305-1903.jpg":["textures.bin",1505142,6633],"sat/13-9305-1904.jpg":["textures.bin",1511775,7543],"sat/13-9305-1905.jpg":["textures.bin",1519318,7615],"sat/13-9306-1903.jpg":["textures.bin",1526933,6893],"sat/13-9306-1904.jpg":["textures.bin",1533826,8308],"sat/13-9306-1905.jpg":["textures.bin",1542134,7294],"sat/13-9307-1903.jpg":["textures.bin",1549428,6541],"sat/13-9307-1904.jpg":["textures.bin",1555969,9546],"sat/13-9307-1905.jpg":["textures.bin",1565515,7060],"sat/13-9308-1890.jpg":["textures.bin",1572575,9120],"sat/13-9308-1891.jpg":["textures.bin",1581695,11039],"sat/13-9308-1892.jpg":["textures.bin",1592734,6767],"sat/13-9309-1890.jpg":["textures.bin",1599501,11298],"sat/13-9309-1891.jpg":["textures.bin",1610799,11236],"sat/13-9309-1892.jpg":["textures.bin",1622035,7725],"sat/13-9310-1890.jpg":["textures.bin",1629760,9723],"sat/13-9310-1891.jpg":["textures.bin",1639483,9636],"sat/13-9310-1892.jpg":["textures.bin",1649119,8558],"sat/13-9311-1908.jpg":["textures.bin",1657677,7308],"sat/13-9311-1909.jpg":["textures.bin",1664985,7780],"sat/13-9311-1910.jpg":["textures.bin",1672765,6743],"sat/13-9312-1908.jpg":["textures.bin",1679508,9043],"sat/13-9312-1909.jpg":["textures.bin",1688551,8799],"sat/13-9312-1910.jpg":["textures.bin",1697350,7146],"sat/13-9313-1908.jpg":["textures.bin",1704496,8569],"sat/13-9313-1909.jpg":["textures.bin",1713065,7420],"sat/13-9313-1910.jpg":["textures.bin",1720485,6458],"sat/8-287-56.jpg":["textures.bin",1726943,15374],"sat/8-287-57.jpg":["textures.bin",1742317,14182],"sat/8-287-58.jpg":["textures.bin",1756499,13547],"sat/8-287-59.jpg":["textures.bin",1770046,15511],"sat/8-287-60.jpg":["textures.bin",1785557,15207],"sat/8-287-61.jpg":["textures.bin",1800764,13616],"sat/8-288-56.jpg":["textures.bin",1814380,15078],"sat/8-288-57.jpg":["textures.bin",1829458,13541],"sat/8-288-58.jpg":["textures.bin",1842999,12293],"sat/8-288-59.jpg":["textures.bin",1855292,14097],"sat/8-288-60.jpg":["textures.bin",1869389,14193],"sat/8-288-61.jpg":["textures.bin",1883582,13599],"sat/8-289-56.jpg":["textures.bin",1897181,15496],"sat/8-289-57.jpg":["textures.bin",1912677,14284],"sat/8-289-58.jpg":["textures.bin",1926961,13035],"sat/8-289-59.jpg":["textures.bin",1939996,12691],"sat/8-289-60.jpg":["textures.bin",1952687,12940],"sat/8-289-61.jpg":["textures.bin",1965627,13571],"sat/8-290-56.jpg":["textures.bin",1979198,15157],"sat/8-290-57.jpg":["textures.bin",1994355,14266],"sat/8-290-58.jpg":["textures.bin",2008621,13317],"sat/8-290-59.jpg":["textures.bin",2021938,12760],"sat/8-290-60.jpg":["textures.bin",2034698,13051],"sat/8-290-61.jpg":["textures.bin",2047749,13428],"sat/8-291-56.jpg":["textures.bin",2061177,15138],"sat/8-291-57.jpg":["textures.bin",2076315,14496],"sat/8-291-58.jpg":["textures.bin",2090811,15388],"sat/8-291-59.jpg":["textures.bin",2106199,14177],"sat/8-291-60.jpg":["textures.bin",2120376,16258],"sat/8-291-61.jpg":["textures.bin",2136634,13796],"sat/8-292-56.jpg":["textures.bin",2150430,15386],"sat/8-292-57.jpg":["textures.bin",2165816,15077],"sat/8-292-58.jpg":["textures.bin",2180893,16845],"sat/8-292-59.jpg":["textures.bin",2197738,14816],"sat/8-292-60.jpg":["textures.bin",2212554,14652],"sat/8-292-61.jpg":["textures.bin",2227206,13706],"district.bin":["terrain-heights.bin",282492,81549]}
 async function bytes(key){
- const [name,offset,length]=resources[key]
- return new Uint8Array(await bundles[name],offset,length)
+ const [name,offset,length]=resources[key],pack=await bundles[name]
+ if(!pack)throw Error(key+': немає в цій зоні')
+ return new Uint8Array(pack,offset,length)
 }
+// Ditches, gardens and grass of every metre exist for the village only. In another zone its land is plain relief.
+const fineGround=!placeZone||placeZone.packs.includes('terrain-land.bin')
 // What the zone keeps in its own file goes first: the edge of its neighbour.
 async function fetch(key){const own=ZoneMap.file(zoneDoc,key);return new Response(own?JSON.stringify(own):await bytes(key))}
 async function jpeg(image,key){
@@ -2325,7 +2328,13 @@ async function decode(name,w,h){
 }
 const [base,districtHeights,valley,bareTown]=await heightsReady
 function interp(a,w,i,u,v){return (1-v)*(a[i]*(1-u)+a[i+1]*u)+v*(a[i+w]*(1-u)+a[i+1+w]*u)}
-let drains=sand?new Uint8Array(3072**2):null,ecology=null,riverBed=null,grassBits=null
+// The same from a grid of every metre: whole, or only the pieces that the zone has of it.
+function fine(a,w,x,y,u,v,signed){
+ if(!a.table)return interp(a,w,y*w+x,u,v)
+ const d=signed?a.signed:a.data,cell=(x,y)=>{const k=a.table[(y>>5)*a.m+(x>>5)];return k<0?0:d[k*1024+(y&31)*32+(x&31)]}
+ return (1-v)*(cell(x,y)*(1-u)+cell(x+1,y)*u)+v*(cell(x,y+1)*(1-u)+cell(x+1,y+1)*u)
+}
+let drains=sand?new Uint8Array(3072**2):null,ecology=null,edgeEcology=null,riverBed=null,grassBits=null
 const ecologyTexture=g.createTexture()
 g.activeTexture(g.TEXTURE0+7);g.bindTexture(g.TEXTURE_2D,ecologyTexture)
 g.texImage2D(g.TEXTURE_2D,0,g.RGBA,1,1,0,g.RGBA,g.UNSIGNED_BYTE,new Uint8Array(4))
@@ -2347,7 +2356,32 @@ function requestRunoff(){
   g.bindTexture(T,ecologyTexture);prev=''
  }).catch(e=>console.warn('Стік',e))
 }
+// What the eye sees of the neighbour's land from afar: a coarse picture of its fields and ditches instead of the 20 MB of the fine one.
+async function edgeGround(){
+ if(!placeZone.ground)return
+ const file=await window.fetch(placeZone.ground+'?v=1')
+ if(!file.ok)throw Error(placeZone.ground)
+ const all=new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),n=512*512*4
+ // The pieces of the fine relief on this side (tools/split-zones.mjs).
+ const pieces=(w,h)=>{
+  const m=Math.ceil(w/32),size=m*Math.ceil(h/32),count=new Int32Array(all.slice(at,at+4).buffer)[0],table=new Int16Array(all.slice(at+4,at+4+size*2).buffer),from=at+4+size*2
+  const data=all.slice(from,at=from+count*1024)
+  return {w,m,table,data,signed:new Int8Array(data.buffer)}
+ }
+ let at=0
+ for(const r of ZoneMap.file(zoneDoc,'yardrushes.bin')||[])schedule(r[0],r[1],{herb:r})
+ drains=pieces(3072,3072);riverBed=pieces(2400,3000)
+ const rest=all.subarray(at)
+ for(const [unit,tex,size,part] of [[4,landTexture,512,rest.subarray(0,n)],[7,ecologyTexture,256,rest.subarray(n)]]){
+  g.activeTexture(g.TEXTURE0+unit);g.bindTexture(g.TEXTURE_2D,tex)
+  g.texImage2D(g.TEXTURE_2D,0,g.RGBA,size,size,0,g.RGBA,g.UNSIGNED_BYTE,part)
+  for(const k of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE)
+  g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR);g.generateMipmap(g.TEXTURE_2D)
+ }
+ edgeEcology=rest.slice(n);tiles.forEach(t=>freeBuffer(t.b));tiles.clear();clearGroves();clearMesh();atlas=null;prev=''
+}
 async function greenLayer(){
+ if(!fineGround){await edgeGround();return}
  const unpack=async(name,len)=>{
   const file=await fetch(name+'.bin',{cache:'no-cache'})
   const buffer=new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
@@ -2370,7 +2404,7 @@ async function greenLayer(){
 function cutDepth(u,v){
  if(sand||!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
  const x=floor(u),y=floor(v)
- const depth=interp(drains,3072,(y+1256)*3072+x+1536,u-x,v-y)/218*(1-schoolQuarter(u,v))
+ const depth=fine(drains,3072,x+1536,y+1256,u-x,v-y)/218*(1-schoolQuarter(u,v))
  // The hen run follows road 12 past the gates. Keep both banks and
  // the driveway intact and blend back into the surveyed roadside drain.
  if(u>461.2&&u<472&&v> -208&&v< -199){
@@ -2508,7 +2542,7 @@ function measured(x,z,uncut){
  if(localOffset&&raisedRoad&&dx> -310&&dx<50&&dz> -315&&dz<54)y+=schoolGrade(dx,dz)
  if(!uncut&&riverBed&&dx>=-1199&&dx<1199&&dz>=-1449&&dz<1549){
   const a=floor(dx),b=floor(dz)
-  y+=interp(riverBed,2400,(b+1450)*2400+a+1200,dx-a,dz-b)/30
+  y+=fine(riverBed,2400,a+1200,b+1450,dx-a,dz-b,true)/30
  }
  if(!uncut&&grassBits&&abs(dx)<1350&&abs(dz-260)<1410){
   const j=(floor(dz)+1256)*3072+floor(dx)+1536
@@ -3453,6 +3487,7 @@ async function toggleBounds(){
   ui('bounds').checked=false;ui('boundsStatus').textContent='Помилка завантаження. Увімкни ще раз.'
  }finally{parcelPending=false}
 }
+if(!fineGround)ui('bounds').disabled=true
 ui('bounds').onchange=()=>{try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'parcelView',ui('bounds').checked?'yes':'no')}catch{}toggleBounds()}
 let streets=null,countryside=null,land=null,landPending=false,landReady=false
 const enhance=ui('enhance')
@@ -3827,16 +3862,22 @@ function schedule(x,z,item){
 }
 let driveSoil=null
 let courts=null
+// The number of a tree is its place in the survey, so the trees that are left out keep an empty place far away.
+function edgeCrowns({count,rows}){
+ const at=new Int16Array(count*3),wide=new Uint8Array(count)
+ for(const [i,x,z,h,w] of rows){at.set([x,z,h],i*3);wide[i]=w}
+ return [new Response(at.buffer),wide.buffer]
+}
 async function loadLand(){
  if(landPending||landReady)return
  landPending=true
  try{
   const greening=greenLayer().catch(e=>console.warn("Деталі рослинності",e))
-  const [file,meta]=await Promise.all([fetch('land-fit.bin',{cache:'no-cache'}),fetch('garden-land.json')])
-  const pixels=new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())
-  if(pixels.length!==2048*2048*4)throw Error('land size')
+  const [file,meta]=await Promise.all([fineGround&&fetch('land-fit.bin',{cache:'no-cache'}),fetch('garden-land.json')])
+  const pixels=file?new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()):new Uint8Array(0)
+  if(file&&pixels.length!==2048*2048*4)throw Error('land size')
   land=await meta.json()
-  lugCover(pixels)
+  if(file)lugCover(pixels)
   land.fences=land.fences.filter(line=>line[0][0]!==69.321||line[0][1]!==-43.909)
   for(const line of land.fences){
    if(line[0][0]===79.991&&line[0][1]===-22.919)line[1]=[72.30,-37.39]
@@ -3883,7 +3924,8 @@ async function loadLand(){
    }
   }
   try{
-   const [f,r]=await Promise.all([fetch('yardcrowns.bin',{cache:'no-cache'}),fetch('canopy-width.bin',{cache:'no-cache'}).then(v=>v.arrayBuffer()).catch(()=>null)])
+   // The trees of the edge with their numbers: [number, x, z, height, width].
+   const edge=ZoneMap.file(zoneDoc,'yardcrowns.bin'),[f,r]=edge?edgeCrowns(edge):await Promise.all([fetch('yardcrowns.bin',{cache:'no-cache'}),fetch('canopy-width.bin',{cache:'no-cache'}).then(v=>v.arrayBuffer()).catch(()=>null)])
    if(f.ok){
     const prior=new Int16Array(await f.arrayBuffer())
     const additions=lugTrees.concat(window.KutyHomes?.trees||[])
@@ -3913,12 +3955,14 @@ async function loadLand(){
    }
   }catch{canopy=null}
   g.activeTexture(g.TEXTURE0+4);g.bindTexture(g.TEXTURE_2D,landTexture)
+  if(file){
   driveSoil=VillageMotor.soilMap(pixels)
   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,2048,2048,0,g.RGBA,g.UNSIGNED_BYTE,pixels)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE)
   g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
   g.generateMipmap(g.TEXTURE_2D)
+  }
   village.houses.forEach(([p,type],index)=>(village.forms?.[index]||shed(p,type))?null:schedule(p[0][0],p[0][1],{p,type,door:land.doors[index]}))
   for(const row of land.margins)for(let j=1;j<row.length;j++){
    const [x,z]=row[j-1],dx=row[j][0]-x,dz=row[j][1]-z
@@ -9953,6 +9997,11 @@ function drawAtlas(){
   c.fillStyle=ecology[k+2]>42?planShade.wood:planShade.grass
   c.fillRect(i*3-1540,j*3-1260,9,9)
  }
+ if(edgeEcology)for(let j=0;j<256;j++)for(let i=0;i<256;i++){
+  const v=edgeEcology[4*(i+j*256)+2]
+  if(v<21)continue
+  c.fillStyle=v>42?planShade.wood:planShade.grass;c.fillRect(i*12-1540,j*12-1260,12,12)
+ }
  for(const [group,shade] of [[land.fields,planShade.field],[land.pitches,planShade.pitch],[land.water.concat([mochylo,lugLines[1]]),planShade.water]]){
   c.fillStyle=shade
   for(const polygon of group){path(polygon);c.fill()}
@@ -11086,9 +11135,17 @@ async function startBike(x,z,heading){
   console.error(err);houseTip('Не вдалося викотити ровер. Спробуйте ще раз.')
  }finally{cabinLoad=false}
 }
-function bikeStep(w,dt,input){
+function vehicleBump(w,x,z){
  const c=w.motor.car
+ if(c.fall||!villagersShown()||hypot(c.x-x,c.z-z)<.00001)return
+ if(!villagers.bump(x,c.y,z,c.vx,c.vz,c,w.bike))return
+ const retain=w.bike?.35:.82
+ c.vx*=retain;c.vz*=retain;c.speed*=retain;w.speed=c.speed
+}
+function bikeStep(w,dt,input){
+ const c=w.motor.car,x=c.x,z=c.z
  w.motor.advance(dt,input);w.speed=c.speed
+ vehicleBump(w,x,z)
  bikeModule.sound(c,dt)
  if(c.news.includes('plunge')||c.news.includes('splash'))prepareSplash()?.(c.news.includes('plunge')?min(1,.45+c.fall?.v*.07||.6):min(.7,c.speed*.07))
  if(c.fall||c.drops.length||abs(c.shake)>.002)prev=''
@@ -11295,6 +11352,7 @@ function driveStep(dt){
  for(const key of pedals.values())input[key]=true
  if(w.wagon)return wagonStep(w,dt,input)
  if(w.bike)return bikeStep(w,dt,input)
+ const beforeX=car.x,beforeZ=car.z
  car.stopping=input.stop;car.powered=input.gas||w.auto
  // Rain makes asphalt wet and a garden mud. Snow is slippery everywhere.
  const grip=!climate.enabled?[1,1,1]:climate.weather===4?[.42,.44,.5]:climate.weather===3?[.7,.58,.52]:climate.season===3?[.62,.6,.6]:[1,1,1]
@@ -11303,6 +11361,7 @@ function driveStep(dt){
   w.motor.advance(dt,input,grip)
   w.speed=car.speed
  }
+ vehicleBump(w,beforeX,beforeZ)
  globalThis.DriveSound?.frame(car,dt,!!w.chase)
  if(w.chase)followCar(w,dt)
  else{
@@ -19747,7 +19806,14 @@ function prepareSplash(){
   sound.connect(gain).connect(ctx.destination);sound.start()
  })
 }
-const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,physics,
+let sledRoads
+function barePavement(x,z){
+ if(snowDeep(x,z)>=.025||icy()&&iceTop(x,z)!=null)return false
+ sledRoads??=villageMotor(null).motor
+ return sledRoads.track(x,z)==='paved'
+}
+const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,physics,barePavement,
+ bump:(...args)=>villagers?.bump(...args),
  ground:physics.ground,
  wet:(x,z)=>localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
  blocked:(x,z)=>solid(hx+x,hz+z)
