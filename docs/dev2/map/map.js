@@ -5237,7 +5237,7 @@ function takeHouse(id){
 // that the map had guessed along the street end in that year, earlier years keep them.
 async function layFilm(){
  if(!filmed)return
- const {housesOf,clearedBy}=await import('./novyi-rozdil/village.js?v=sv26'),docs=placePatches.map(p=>p.doc),now=new Date().getFullYear(),ground=(a,b)=>surface(hx+a,hz+b)
+ const {housesOf,clearedBy}=await import('./novyi-rozdil/village.js?v=sv28'),docs=placePatches.map(p=>p.doc),now=new Date().getFullYear(),ground=(a,b)=>surface(hx+a,hz+b)
  const {rows,gone,missed}=housesOf(docs,village.houses.map(([p],i)=>neverStood.has(i)||rooted.has(i)?null:p),ground,now),cleared=clearedBy(docs,canopy||[],land.fences,now)
  if(missed.length)console.warn('Патч: тут немає хат',JSON.stringify(missed))
  filmRows=rows.map(({id,year,lists,floors,name})=>{
@@ -6171,7 +6171,7 @@ function houseShell(index,cx,cz,v,start,end=v.length){
 // Is there a filmed street of the town? Known before the village is built: see cover.js.
 let townCovers=null
 const readCover=async()=>{
- const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv26'),window.fetch('novyi-rozdil/cover.json?v=sv26').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
+ const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv28'),window.fetch('novyi-rozdil/cover.json?v=sv28').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
  m.setCover(data);townCovers=m.covered
 }
 // A settlement without a village still has all lists that the code looks through, only empty.
@@ -9356,7 +9356,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv26').then(m=>{townKey=m.thingKey;return m.create({place:plain?placeZone:filmed?{name:'Гранки-Кути',frame:GEO,bounds:townBox,only:true}:null,patches:placePatches.map(p=>p.doc),patchYear:()=>displayYear,missing:thingMissing,lost:roadLost(m.waysIndex),woods:plain||filmed?null:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv28').then(m=>{townKey=m.thingKey;return m.create({place:plain?placeZone:filmed?{name:'Гранки-Кути',frame:GEO,bounds:townBox,only:true}:null,patches:placePatches.map(p=>p.doc),patchYear:()=>displayYear,missing:thingMissing,lost:roadLost(m.waysIndex),woods:plain||filmed?null:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,moves:()=>townMoves,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -19665,7 +19665,7 @@ function filesSheet(){
   try{
    let doc
    try{doc=JSON.parse(await file.text())}catch{throw Error('Це не джсон.')}
-   const {readPatch,readZone}=await import('./novyi-rozdil/patch.js?v=sv26')
+   const {readPatch,readZone}=await import('./novyi-rozdil/patch.js?v=sv28')
    if(doc?.format==='hranky.zone'){const o=readZone(doc),id=await ZoneMap.mine.addZone(o);return goPlace({id,frame:o.zone.frame,start:firstStreet(o.patches[0])})}
    if(doc?.format!=='hranky.patch')throw Error('Потрібен файл зони або патч вулиць.')
    // The settlement that is open now, or one from the list, or one of one's own.
@@ -19675,7 +19675,9 @@ function filesSheet(){
    return goPlace({...to,start:firstStreet(clean)||to.start})
   }catch(e){add.disabled=false;say(String(e?.message||e).split('\n').slice(0,4).join('\n'))}
  }
- v.menu.append(add,pick,v.note,list)
+ // Where such a file begins: one's own video, marked on the map for an agent.
+ const how=document.createElement('button');how.type='button';how.textContent='Зробити зі свого відео ›';how.onclick=()=>{window.location.href='../street/'}
+ v.menu.append(add,pick,how,v.note,list)
  const fill=async()=>{
   const [zones,patches]=await Promise.all([ZoneMap.mine.zones(),ZoneMap.mine.patches()])
   if(!v.live())return

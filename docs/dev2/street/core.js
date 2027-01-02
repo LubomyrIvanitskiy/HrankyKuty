@@ -1,5 +1,5 @@
 // The drive of a person through any settlement, as the agent gets it. Nothing here touches the page: tools/annotator-zone.test.mjs runs it.
-import {timeline} from './route.js'
+import {timeline} from '../annotator/route.js'
 // The same zero and metres as tools/make-zone.mjs gives for this middle, so points of a drive fit the zone without a change.
 export function makePlace(name,lon,lat,half=1.5){
  lon=Math.round(lon*1e5)/1e5;lat=Math.round(lat*1e5)/1e5
@@ -25,6 +25,20 @@ const r1=v=>Math.round(v*10)/10,r2=v=>Math.round(v*100)/100
 export function gpsRows(json){
  const rows=json?.capture?.gps_s_lon_lat_accuracyM_speedMps
  return Array.isArray(rows)?rows.filter(r=>Array.isArray(r)&&r.slice(0,4).every(Number.isFinite)&&r[3]<=30&&Math.abs(r[2])<80).sort((a,b)=>a[0]-b[0]):[]
+}
+// A phone can name a wrong place for a while, then jump to the right one. Nothing drives that fast, so the track is cut at
+// such jumps, and the longest chain of pieces that fit each other stays. projects/android-camera/app/Tour.java does the same.
+const reached=(a,b)=>{
+ const dt=b[0]-a[0],v=Math.max(a[4]??-1,b[4]??-1),top=v<0||dt>5?40:Math.min(40,v*1.5+5)
+ return Math.hypot((b[1]-a[1])*Math.cos(a[2]*Math.PI/180)*111320,(b[2]-a[2])*111180)<=top*dt+Math.min(15,(a[3]+b[3])/2)
+}
+export function steady(rows){
+ const runs=[]
+ for(const r of rows)if(runs.length&&reached(runs.at(-1).at(-1),r))runs.at(-1).push(r);else runs.push([r])
+ const best=runs.map(r=>r.length),from=runs.map(()=>-1)
+ for(let i=0;i<runs.length;i++)for(let j=Math.max(0,i-200);j<i;j++)if(best[j]+runs[i].length>best[i]&&reached(runs[j].at(-1),runs[i][0])){best[i]=best[j]+runs[i].length;from[i]=j}
+ const out=[];for(let i=best.indexOf(Math.max(...best));i>=0;i=from[i])out.unshift(runs[i])
+ return out.flat()
 }
 export function fromGps(rows,frame,duration=Infinity){
  const out=[];let waiting=null
