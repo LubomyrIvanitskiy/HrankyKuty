@@ -5,9 +5,9 @@
 // front. Rear elevations facing away from the lane were never seen; they repeat a plain
 // window rhythm. Verge and path widths, parking pockets and kerb gaps are read off the frames
 // to about half a metre; parked cars, rubbish and people are left out.
-import {block} from '../block.js?v=sv21'
-import {shade,box,tube,pole,wires,fence,hedge,bins,tree,birch,willow,shrub as bush,verge as weeds} from '../props.js?v=sv21'
-import {track,ribbon,kerb,patch,grass,thuja,turf,litter,mud,tar} from './s02.js?v=sv21'
+import {block} from '../block.js?v=sv22'
+import {shade,box,tube,pole,wires,fence,hedge,bins,tree,birch,willow,shrub as bush,verge as weeds} from '../props.js?v=sv22'
+import {track,ribbon,kerb,patch,grass,thuja,turf,litter,mud,tar} from './s02.js?v=sv22'
 const {hypot,abs,min,max,sin,cos,round}=Math
 const route=[[-1649,-175],[-1618,-101],[-1615,-89],[-1614,-76],[-1617,-58],[-1623,-44],[-1632,-29],[-1656,0],[-1689,31],[-1712,49],[-1765,86],[-1820,120],[-1857,151],[-1876,169],[-1931,233],[-1958,215]]
 // Seconds of the video matched to the lane.
@@ -267,9 +267,11 @@ const ground=[
  one(R(140),t=>{verge(t,line(3.7,135.6,139,143),{w:1.5,h:.4,green:.6,close:1});verge(t,line(-4,119,126,134),{w:2,h:.3,green:.7})}),
  one(R(200),t=>{verge(t,line(3.9,199.9,203,206),{w:1.8,h:.5,green:.5,close:1});hedge(t,line(5.2,202.2,203.5,204.8),{h:1.5,w:1.8,color:0x6a4a38});for(let i=0;i<24;i++)shrub(t,R(184+i*.95,-8-3.5*wave(i*3)),2+1.4*wave(i*5));for(let i=0;i<12;i++)shrub(t,[-1966+i*4,243+i*1.6+2*wave(i*3)],2.4+wave(i*5))}),
  // Dead reeds and brush round the pond, along the near bank and across the water.
- one([-1620,-20],t=>{const near=[[-1592,-155],[-1595,-137],[-1597,-100],[-1600,-69],[-1607,-50],[-1617,-29],[-1629,-10],[-1650,13],[-1735,86],[-1758,116]]
+ one([-1620,-20],t=>{const edge=track([[-1592,-155],[-1595,-137],[-1597,-100],[-1600,-69],[-1607,-50],[-1617,-29],[-1629,-10],[-1650,13],[-1735,86],[-1758,116]])
+  // The water is edged with concrete slabs (s18), the weeds begin behind them.
+  const near=edge.L.map(s=>edge.at(s,-5.2))
   verge(t,near,{w:2.6,h:1,color:0xa28d5a,green:.12});const over=track([[-1758,162],[-1742,160],[-1711,126],[-1682,99],[-1608,63],[-1575,38],[-1552,12],[-1533,-32],[-1526,-40],[-1511,-48],[-1501,-90],[-1492,-130]])
-  for(const [d,h,c] of [[1,1.5,0xa8965f],[7,2.3,0xb3a068],[17,3.4,0x6a5c4a],[24,4.5,0x574d42]])belt(t,over,-d,h,c)
+  for(const [d,h,c] of [[4.9,1.5,0xa8965f],[8.5,2.3,0xb3a068],[17,3.4,0x6a5c4a],[24,4.5,0x574d42]])belt(t,over,-d,h,c)
   verge(t,near,{w:5,h:1.3,color:0x94805a,green:.1,step:.5})
   for(let i=0;i<16;i++)shrub(t,[-1603-i*8.2,-43+i*8.6-(i<5?0:1)],1.5+wave(i*3),1.6,0x66503f)})
 ]

@@ -1349,15 +1349,23 @@ if(finishKind<-.9){
     vec4 gritMap=texture2D(grain,roadP/3.2)-.5;
     float patchN=texture2D(grain,roadP/48.).b-.5;
     float rough=color.a>.515?1.:0.;
+    // Small paving bricks, laid along the avenue of Novyi Rozdil.
+    float bricks=color.a<.495?1.:0.;
 #ifdef DETAIL_MAPS
     vec3 pavement=texture2D(pavedPhoto,roadP*.25).rgb*microLight(texture2D(pavedNormal,roadP*.25).rgb,.42);
     // Wet streets of the survey drive keep their own pale grey; only the grain comes from the photo.
     pavement=mix(pavement,shade*mix(1.,clamp(dot(pavement,vec3(.333))/.29,.5,1.5),.6),1.-smoothstep(-1150.,-1040.,roadP.x));
     vec3 verge=vec3(.49,.421,.305)+gritMap.b*.16;
-    shade=mix(shade,mix(pavement,verge,rough),weight*.83);
+    shade=mix(shade,mix(pavement,verge,rough),weight*.83*(1.-bricks));
 #endif
     // Sparse worn asphalt with irregular broken edges and a pale lip.
-    if(rough<.5&&length(ray)<65.){
+    if(bricks>.5){
+     vec2 row=vec2(dot(roadP,vec2(.917,-.398)),dot(roadP,vec2(.398,.917)))/vec2(.2,.1);
+     row.x+=.5*mod(floor(row.y),2.);
+     vec2 seam=abs(fract(row)-.5);
+     float close=1.-smoothstep(7.,24.,length(ray));
+     shade*=1.+close*(.2*(surfaceHash(floor(row))-.5)-.3*smoothstep(.4,.47,max(seam.x-.02,seam.y)));
+    }else if(rough<.5&&length(ray)<65.){
      vec2 cell=roadP/4.7;
      vec2 id=floor(cell);
      float seed=surfaceHash(id);
@@ -2270,9 +2278,9 @@ const site=document.getElementById('site'),alt=document.getElementById('alt'),lo
 let townLakes=[]
 async function readTownLakes(){
  try{
-  const res=await window.fetch('novyi-rozdil/lakes.json?v=2')
+  const res=await window.fetch('novyi-rozdil/lakes.json?v=3')
   if(!res.ok)throw Error(res.status)
-  townLakes=(await res.json()).map(([shape,idx,level],i)=>({id:'rozdil.lake'+i,type:'water',shape,idx,level,box:VillageSoil.plot.bounds(shape)}))
+  townLakes=(await res.json()).map(([shape,idx,level,slabs],i)=>({id:'rozdil.lake'+i,type:'water',shape,idx,level,slabs,box:VillageSoil.plot.bounds(shape)}))
  }catch(e){console.warn('Озера Нового Роздолу',e)}
 }
 const townLakeAt=(x,z)=>townLakes.some(({box:b,shape})=>x>=b[0]&&x<=b[2]&&z>=b[1]&&z<=b[3]&&withinRing(shape,x,z))
@@ -3835,7 +3843,7 @@ async function loadLand(){
   }
   const [fields]=await Promise.all([fetch('cultivation.json').then(r=>r.json()).catch(()=>null),readTownLakes()])
   // The lakes of the town join those of the village, so all that knows water knows them: swimmers, cars, boats, ice, rods.
-  fields?.[1].push(...townLakes.map(o=>[o.shape,o.idx,o.level,true]))
+  fields?.[1].push(...townLakes.map(o=>[o.shape,o.idx,o.level,true,o.slabs]))
   countryside=fields
   if(countryside)for(const [x,z,u,w,t] of countryside[0]){
    const n=Math.ceil(hypot(u-x,w-z)/20)
@@ -4942,7 +4950,7 @@ for(const [id,name,low,high] of [['bars','Паркан',.4,4],['mesh','Сітк�
 for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','Знак',.5,8,1],['kiosk','Кіоск',1.5,8,4],['bins','Смітники',1,5,5],['footbridge','Місток',5,5,3],
  ['playground','Майданчик',1,6,4],['slide','Гірка',1,5,3],['climber','Драбинка',.5,4,2],['swing','Гойдалка',1,4,4],['box','Ящик',.4,3,1.2],['shelter','Зупинка',1.5,5,4],
  ['garage','Гараж',1.5,8,4],['goal','Футбольні ворота',1,4,7],['notice board','Дошка оголошень',.8,5,1],['shed','Повітка',1.5,8,4],['gate','Ворота',.8,5,4],['board','Дошка оголошень',.8,5,2],['billboard','Рекламний щит',2,12,5],['solar','Сонячні панелі',.8,6,10],
- ['belfry','Дзвіниця',2,15,4],['heap','Купа піску',.5,5,5],['frame','Металева рама',1,10,4],['tyre','Клумба із шини',.2,1.5,1]])
+ ['belfry','Дзвіниця',2,15,4],['heap','Купа піску',.5,5,5],['frame','Металева рама',1,10,4],['tyre','Клумба із шини',.2,1.5,1],['monument','Пам\'ятник',3,20,5]])
  YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:low<high?[townSizes.height(low,high),townSizes.turn]:[townSizes.turn]}
 // A section may draw a thing of a new kind. Without this one unknown kind would leave the pencil with nothing to take.
 for(const [type,set] of Object.entries({fence:'fences.rozdil',thing:'things.rozdil'}))for(const {species:id} of baseWorld.all(type,set))
@@ -6004,7 +6012,7 @@ function houseShell(index,cx,cz,v,start,end=v.length){
 // Is there a filmed street of the town? Known before the village is built: see cover.js.
 let townCovers=null
 const readCover=async()=>{
- const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv21'),window.fetch('novyi-rozdil/cover.json?v=sv21').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
+ const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv22'),window.fetch('novyi-rozdil/cover.json?v=sv22').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
  m.setCover(data);townCovers=m.covered
 }
 async function loadVillage(){
@@ -6775,7 +6783,7 @@ function* villageSteps(only=-1,source=false){
     point(base,h-.09,c);point([base[0]+.1,base[1]-.1],h-.09,c);point([base[0]+.16,base[1]+.05],h+.28+.6*hash(j,i),c)
    }
   }
-  for(const [poly,idx,h] of countryside[1]){
+  for(const [poly,idx,h,,slabs] of countryside[1]){
    yield
    const lakeStart=v.length
    for(const j of idx)wet(poly[j],h)
@@ -6785,8 +6793,9 @@ function* villageSteps(only=-1,source=false){
     const a=poly[j],b=poly[(j+1)%poly.length],n=Math.ceil(hypot(a[0]-b[0],a[1]-b[1])/4)
     for(let k=0;k<n;k++){
      const p=mix(a,b,k/n),q=mix(a,b,(k+1)/n)
-     face(p,q,elevation(h)-.65,elevation(h)+.12,[.37,.34,.21],.94)
-     if(hash(floor(p[0]),floor(p[1]))>.53)for(let m=0;m<6;m++){
+     face(p,q,elevation(h)-.65,elevation(h)+(slabs?.02:.12),slabs?[.4,.41,.34]:[.37,.34,.21],.94)
+     // No rushes between concrete slabs.
+     if(!slabs&&hash(floor(p[0]),floor(p[1]))>.53)for(let m=0;m<6;m++){
       const base=mix(p,q,m/6),tip=[base[0]+.18,base[1]-.08],c=[.36,.42,.17]
       point(base,elevation(h),c);point([base[0]+.14,base[1]+.14],elevation(h),c);point(tip,elevation(h)+.55+.44*hash(j,m),c)
      }
@@ -9148,7 +9157,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv21').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv22').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,moves:()=>townMoves,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -14177,7 +14186,7 @@ if(includeRozdil){
  localViews['#nr-mall']=[-1637.455,-233.935,2.45,24,-0.32]
  localViews['#nr-bam']=[-1150,-645,-.45,152,-.43]
  localViews['#nr-wall']=[-1225.04,-443.776,-0.32,78,-0.366]
- localViews['#nr-freedom']=[-1806,-104,0,9,-0.32]
+ localViews['#nr-freedom']=[-1806.3,-101.2,.41,9,-0.32]
  localViews['#nr-church1']=[-1508.493,261.078,0.25,42,-0.32]
  localViews['#nr-church2']=[-2364.012,-235.829,1.88,31,-0.32]
  if(!archiveNR){
