@@ -4,8 +4,8 @@
 // Estimated: storey heights, widths of verges and bays, tree positions within about
 // 3 m, rear elevations (plain continuation of the visible pattern), church heights
 // (from door and fence proportions, 117-122 s) and the depth of its rear parts.
-import {own,spruce,thuja,fence,pole,wires,hedge,sign,box,tube,tree,birch,shrub,shade} from '../props.js?v=sv28'
-import {block} from '../block.js?v=sv28'
+import {own,spruce,thuja,fence,pole,wires,hedge,sign,box,tube,tree,birch,shrub,shade} from '../props.js?v=sv27'
+import {block} from '../block.js?v=sv27'
 const {max,min,hypot,ceil,cos,sin,PI,abs,sqrt,round}=Math
 // Street frame: s metres from the turn, d metres to the right (north-west).
 const A=[-.52705,-.84983],R=[-.84983,.52705]

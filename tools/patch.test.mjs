@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import '../docs/map/world.js'
-import {kinds,readPatch,readZone,rowsOf,sectionsOf,sinceOf} from '../docs/map/novyi-rozdil/patch.js?v=sv28'
-import {housesOf,clearedBy} from '../docs/map/novyi-rozdil/village.js?v=sv28'
+import {kinds,readPatch,readZone,rowsOf,sectionsOf,sinceOf} from '../docs/map/novyi-rozdil/patch.js?v=sv27'
+import {housesOf,clearedBy} from '../docs/map/novyi-rozdil/village.js?v=sv27'
 import '../docs/map/zones.js'
-import {makeStreets} from '../docs/map/novyi-rozdil/streets.js?v=sv28'
+import {makeStreets} from '../docs/map/novyi-rozdil/streets.js?v=sv27'
 const example=JSON.parse(readFileSync(new URL('../docs/map/zones/example.patch.json',import.meta.url)))
 const zone=JSON.parse(readFileSync(new URL('../docs/map/zones/zones.json',import.meta.url))).zones.find(z=>z.id===example.zone),copy=()=>structuredClone(example)
 const patch=readPatch(example,zone)

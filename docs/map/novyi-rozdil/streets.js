@@ -1,6 +1,6 @@
 // The questions about a set of street sections: is one near, which buildings are theirs, how is each of them drawn.
 // sections.js asks them for the streets of Novyi Rozdil, patched.js for streets that come as a JSON patch.
-import {block} from './block.js?v=sv28'
+import {block} from './block.js?v=sv27'
 const {hypot,max,min}=Math
 export function makeStreets(sections){
  const byId=new Map(sections.map(s=>[s.id,s]))

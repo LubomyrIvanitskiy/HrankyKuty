@@ -1,37 +1,41 @@
-import s01 from './s01.js?v=sv28'
-import s02 from './s02.js?v=sv28'
-import s03 from './s03.js?v=sv28'
-import s05 from './s05.js?v=sv28'
-import s06 from './s06.js?v=sv28'
-import s07 from './s07.js?v=sv28'
-import s08 from './s08.js?v=sv28'
-import s09 from './s09.js?v=sv28'
-import s10 from './s10.js?v=sv28'
-import s11 from './s11.js?v=sv28'
-import s12 from './s12.js?v=sv28'
-import s13 from './s13.js?v=sv28'
-import s14 from './s14.js?v=sv28'
-import s15 from './s15.js?v=sv28'
-import s16 from './s16.js?v=sv28'
-import s17 from './s17.js?v=sv28'
-import s18 from './s18.js?v=sv28'
-import s19 from './s19.js?v=sv28'
-import s20 from './s20.js?v=sv28'
-import s21 from './s21.js?v=sv28'
-import s22 from './s22.js?v=sv28'
-import s24 from './s24.js?v=sv28'
-import s25 from './s25.js?v=sv28'
-import {readPatch,sectionOf} from '../patch.js?v=sv28'
+import s01 from './s01.js?v=sv27'
+import s02 from './s02.js?v=sv27'
+import s03 from './s03.js?v=sv27'
+import s05 from './s05.js?v=sv27'
+import s06 from './s06.js?v=sv27'
+import s07 from './s07.js?v=sv27'
+import s08 from './s08.js?v=sv27'
+import s09 from './s09.js?v=sv27'
+import s10 from './s10.js?v=sv27'
+import s11 from './s11.js?v=sv27'
+import s12 from './s12.js?v=sv27'
+import s13 from './s13.js?v=sv27'
+import s14 from './s14.js?v=sv27'
+import s15 from './s15.js?v=sv27'
+import s16 from './s16.js?v=sv27'
+import s17 from './s17.js?v=sv27'
+import s18 from './s18.js?v=sv27'
+import s19 from './s19.js?v=sv27'
+import s20 from './s20.js?v=sv27'
+import s21 from './s21.js?v=sv27'
+import s22 from './s22.js?v=sv27'
+import s23 from './s23.js?v=sv27'
+import s24 from './s24.js?v=sv27'
+import s25 from './s25.js?v=sv27'
+import s26 from './s26.js?v=sv27'
+import s27 from './s27.js?v=sv27'
+import s28 from './s28.js?v=sv27'
+import {readPatch,sectionOf} from '../patch.js?v=sv27'
 // A street that is data already: the file ../../zones/rozdil/<id>.json in the words of patch.js. Without the file the town stands, only
 // this street is as the map data has it.
 async function data(id){
- const url=new URL('../../zones/rozdil/'+id+'.json?v=sv28',import.meta.url)
+ const url=new URL('../../zones/rozdil/'+id+'.json?v=sv27',import.meta.url)
  try{
   const doc=url.protocol==='file:'?JSON.parse((await import('node:fs')).readFileSync(url)):await fetch(url).then(r=>r.ok?r.json():Promise.reject(Error(r.status)))
   return sectionOf(readPatch(doc).streets[0],id)
  }catch(e){if(url.protocol==='file:')throw e;console.warn('Вулиця '+id,e);return {id}}
 }
-const [s04,s23,s26,s27,s28]=await Promise.all(['s04','s23','s26','s27','s28'].map(data))
+const [s04]=await Promise.all(['s04'].map(data))
 // Street sections reconstructed from the survey drive, one module per section.
 // New streets come as data. Shape of a module that is still code:
 //   export default {

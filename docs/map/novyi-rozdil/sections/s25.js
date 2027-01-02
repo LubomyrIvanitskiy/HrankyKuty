@@ -8,9 +8,8 @@
 // are about 20 at 9 s, 58 at 15 s, 122 at 24 s, 139 at 26 s, 265 at 39 s, 337 at 51 s, 366 at 54 s, 406 at 60 s.
 // Estimated: storey heights, sides of the blocks turned away from the road (same rhythm), depth of
 // the sheds and garages, tree positions (3 m), the far half of the pitch.
-import {box,tube,tree,birch,willow,shrub,fence,pole,wires,bins,grassTuft,shade,own} from '../props.js?v=sv28'
-import {rnd,lay,blot,way} from './s07.js?v=sv28'
-import {sapling as slim,sheaf as bush,reedBed} from '../plants.js?v=sv28'
+import {box,tube,tree,birch,willow,shrub,fence,pole,wires,bins,grassTuft,shade,own} from '../props.js?v=sv27'
+import {rnd,lay,blot,way} from './s07.js?v=sv27'
 const {max,min,hypot,ceil,cos,sin,PI,round,abs}=Math
 const line=[[-714.9,-284.6],[-706.4,-265.43],[-698.45,-242.17],[-690.1,-211.17],[-686.92,-185.2],[-686.12,-142.95],[-686.92,-120.09],[-704.01,-13.89],[-731.44,33.39],[-776.75,84.55],[-793.85,97.73],[-809.35,106.25],[-870.17,146.56],[-918.27,175.62]]
 // s metres along the road, o metres to its right.
@@ -147,10 +146,42 @@ function verges(t){
 
 // ---------- plants ----------
 // Light tree for rows and thickets: fewer limbs than the shared one.
+function slim(t,o,h=7,r=h*.36,{bark=0x443d37,lime=false,twigs=0x514942,stems=1}={}){
+ if(!(t=own(t,'tree',o,{species:'',height:h,width:2*r}))||t.detail)return
+ const [x,z]=o,y=t.ground(x,z)
+ for(let m=0;m<stems;m++){
+  const A=m*2.3+rnd(x,z)*6,lean=stems>1?r*.45:.25,fork=h*(.22+.1*rnd(x+m,z)),c=[x+lean*.4*cos(A),y+fork,z+lean*.4*sin(A)],w=.02*h/(stems>1?1.5:1)
+  tube(t,[x+(stems>1?.15*cos(A):0),y-.1,z+(stems>1?.15*sin(A):0)],c,w,bark,5,w*.75)
+  tube(t,c,[c[0],c[1]+h*.27,c[2]],w*.72,bark,4,w*.3)
+  if(lime)tube(t,[x,y,z],[x+(c[0]-x)*1.1/fork,y+1.1,z+(c[2]-z)*1.1/fork],w*1.1,0xc9c6bc,6,w*1.06)
+  const n=stems>1?5:9
+  for(let i=0;i<n;i++){
+   const a=A+i*2.4,k=i/(n-1),d=r*(1-.55*k)*(.8+.35*rnd(x+i,z+m)),E=[x+lean*cos(A)*k+d*cos(a),y+h*(.52+.46*k),z+lean*sin(A)*k+d*sin(a)],S=c.map((v,j)=>v+(j===1?h*.25*k:0)),mid=S.map((v,j)=>v+(E[j]-v)*.5+(j===1?h*.03:0)),b=w*(.55-.25*k)
+   tube(t,S,mid,b,bark,3,b*.65);for(const [p,q] of [[1,0],[0,1]])t.tri([mid[0]-b*.6*p,mid[1],mid[2]-b*.6*q],[mid[0]+b*.6*p,mid[1],mid[2]+b*.6*q],E,bark,1,.85+.1*p)
+   for(let q=0;q<5;q++){const g=.3+.16*q,P=g<.5?S.map((v,j)=>v+(mid[j]-v)*g*2):mid.map((v,j)=>v+(E[j]-v)*(g-.5)*2),L=r*(.5-.03*q),B=a+(q%2?1:-1)*(.5+.8*rnd(q,i+x)),C=.02+.01*rnd(q,i)
+    t.tri([P[0]-C*sin(B),P[1],P[2]+C*cos(B)],[P[0]+C*sin(B),P[1]+C*.5,P[2]-C*cos(B)],[P[0]+L*cos(B),P[1]+L*(.25+.7*rnd(i,q+z)),P[2]+L*sin(B)],twigs,1,.8+.35*rnd(q,i))}
+  }
+ }
+}
+// Cheap bush: one sheaf of stems, no near pass.
+function bush(t,o,h=1.6,r=h*.62,color=0x51473e){
+ if(!(t=own(t,'tree',o,{species:'bush',height:h,width:2*r}))||t.detail)return
+ const [x,z]=o,y=t.ground(x,z),n=24+round(h*9)
+ for(let i=0;i<n;i++){const a=i*2.4+rnd(i,x),d=r*Math.sqrt(rnd(i,z)),H=h*(.55+.45*rnd(i,x+z)),b=.25*rnd(i,3),w=.012+.006*h,c=cos(a),s=sin(a),m=i%3?a+1.2:a-.9;t.tri([x+b*c-w*s,y-.05+(i%2)*H*.3,z+b*s+w*c],[x+b*c+w*s,y-.05+(i%2)*H*.3,z+b*s-w*c],[x+d*(i%2?cos(m):c),y+H,z+d*(i%2?sin(m):s)],color,1,.72+.45*rnd(i,5))}
+}
 // A stretch of scrub: shrubs and thin trees between two offsets.
 function scrub(t,a,b,l,r,n,h,seed,{trees=.25,color=0x51473e}={}){
  for(let i=0;i<n;i++){const s=a+(b-a)*(i+rnd(i,seed))/n,o=l+(r-l)*rnd(i,seed+1),H=h*(.65+.6*rnd(i,seed+2))
   rnd(i,seed+3)<trees?slim(t,R(s,o),H*1.75,H*.75,{stems:1+(i%2)}):bush(t,R(s,o),H,H*.66,color)}
+}
+// Reed bed: thin leaning blades with feathery heads.
+function reeds(t,a,b,l,r,n,seed){
+ for(let i=0;i<n;i++){
+  if(t.detail?i%3===0:i%3)continue
+  const [x,z]=R(a+(b-a)*rnd(i,seed),l+(r-l)*rnd(i,seed+1)),y=t.ground(x,z),k=i*2.4,c=cos(k),s=sin(k),h=1.5+.9*rnd(i,seed+2),w=t.detail?.022:.05,e=.25+.35*rnd(i,seed+3),col=[0xa38d5c,0xb39c69,0x8f7b50,0x9c8a5f][i%4]
+  for(let j=0;j<(t.detail?2:3);j++){const q=(j-1)*.26,H=h*(1-.13*j);t.tri([x+q*c-w*s,y-.05,z+q*s+w*c],[x+q*c+w*s,y-.05,z+q*s-w*c],[x+(q+e)*c,y+H,z+(q+e)*s],col,1,.8+.3*rnd(i,j))
+   if(!j)t.tri([x+e*.8*c-.03*s,y+H*.84,z+e*.8*s+.03*c],[x+e*.8*c+.03*s,y+H*.84,z+e*.8*s-.03*c],[x+(e*1.25)*c,y+H*1.1,z+(e*1.25)*s],0x7f6c50,1,.95)}
+ }
 }
 
 // ---------- sheds and garages ----------
@@ -308,7 +339,7 @@ function pitch(t){
  for(const [s,f,h] of [[L+9,-4,5],[L+12,3,6],[L+7,-10,4.5]])slim(t,P(s,f),h,h*.42)
 }
 // ---------- reeds, birches, gardens of 41-56 s ----------
-function marsh(t){reedBed(t,R,279,333,-17,-5,1350,41);reedBed(t,R,323.5,328,9,12.5,110,43);reedBed(t,R,262,269,9,15,70,45)}
+function marsh(t){reeds(t,279,333,-17,-5,1350,41);reeds(t,323.5,328,9,12.5,110,43);reeds(t,262,269,9,15,70,45)}
 function rightMid(t){
  // Thicket north of the side road and tall trees over the bank, 39-43 s.
  scrub(t,288,313,6,14,22,2.6,51,{trees:.4});for(const [s,o,h] of [[289,7.5,9],[293,12,10],[298,11,9.5],[301,7,9],[305,13,9],[308,8,8.5]])slim(t,R(s,o),h,h*.36,{stems:2,bark:0x3c352f})

@@ -1,10 +1,10 @@
 // Streets from JSON patches in the village. Its houses, trees and fences are objects with a history of their own, so a
 // patch changes them from the year of its film on and never puts a second house over the first. What is new there
 // (fences, poles, paths, trees of the patch) is drawn by scene.js as in any other settlement.
-import {sectionOf,sinceOf} from './patch.js?v=sv28'
-import {makeStreets} from './streets.js?v=sv28'
-import {inside,fill} from './mesh.js?v=sv28'
-import {area} from './data.js?v=sv28'
+import {sectionOf,sinceOf} from './patch.js?v=sv27'
+import {makeStreets} from './streets.js?v=sv27'
+import {inside,fill} from './mesh.js?v=sv27'
+import {area} from './data.js?v=sv27'
 const bounds=p=>[0,1].map(k=>Math.min(...p.map(a=>a[k]))).concat([0,1].map(k=>Math.max(...p.map(a=>a[k]))))
 // How a patch draws one house: [far, near], seven numbers for each point, as all meshes of the map.
 function draw(streets,id,outline,ground){

@@ -1,6 +1,6 @@
 // Ground of a street: paths, kerbs, grass, puddles. Shared by the sections and by the patches (patch.js).
 // Every helper takes t={ground,quad,tri,detail} first and world metres after it.
-import {shade} from './props.js?v=sv28'
+import {shade} from './props.js?v=sv27'
 const {hypot,max,min,abs,ceil}=Math
 const rnd=i=>{const v=Math.sin(i*127.1+11.7)*43758.5;return v-Math.floor(v)}
 // Points every `step` metres along a polyline: [x,z,right x,right z,distance].

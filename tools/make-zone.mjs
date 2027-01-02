@@ -5,7 +5,7 @@
 // while one moves, as in Novyi Rozdil.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {deflateSync,inflateSync} from 'node:zlib'
-import {grid,decode,settle,reader,value,delta,point,frame} from '../docs/map/novyi-rozdil/data.js?v=sv28'
+import {grid,decode,settle,reader,value,delta,point,frame} from '../docs/map/novyi-rozdil/data.js?v=sv27'
 import {widths} from '../docs/map/novyi-rozdil/clearance.js'
 import {partOf} from '../docs/map/novyi-rozdil/parts.js'
 // With --file PATH everything goes into one file instead, for "Додати свій джсон" on the map. Nothing of the site changes.

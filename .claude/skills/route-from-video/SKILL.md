@@ -73,9 +73,7 @@ Start from `docs/map/zones/example.patch.json`: an invented street that uses eve
 - `points` and `faces` add any shape (a porch, a tower), or stand instead of the house if `floors` is missing.
 
 **Things**: a tree with `leaves` is in leaf, without it bare. `path` with `from` and `to` is a strip beside a line, right is positive. `box` covers benches, gates, steps, sheds. `mesh` with `drape:true` follows the land, without it stands level at `at`.
-- Ground: `lawn` is grass and bare soil in squares of 3 m, one letter for each colour. `strip` is a verge, a track or a pavement with ragged edges between two distances from a line, `stain` a spot on it. `reeds` and `straw` strew tall grass along a line. `wear` puts patches, cracks and leaves on old asphalt, `scrub` is brambles and dry weeds.
-- Many plants: `sapling`, `slim`, `sheaf` and `fan` are light trees and bushes for rows and thickets, `tree` and `shrub` are for those close to the road. `"only":"far"` leaves out the fine parts of anything.
-- Things made of several parts go into a `group`; with `as` the pencil takes them as one thing.
+- Ground: `lawn` is grass and bare soil in squares of 3 m, one letter for each colour. `wear` puts patches, cracks and leaves on old asphalt, `scrub` is brambles and dry weeds.
 - Houses on a slope: `level` from 0 to 1 says how far up the slope the floor lies. `bricks` draws rows of brick in that colour. `shapes` adds parts with a surface of their own, `near:true` only from close by.
 
 Take colours from the frames and mute them a little, because the map is sunlit. Two things must not lie in the same plane, or they flicker.
