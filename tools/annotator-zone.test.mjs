@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {cpSync,mkdtempSync,rmSync,readFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-// On the site core.js lies beside the modules of the annotator.
+// On the site core.js takes the time of a route from the annotator.
 const dir=mkdtempSync(join(tmpdir(),'az-')),at=f=>new URL('../'+f,import.meta.url)
 try{
- cpSync(at('projects/annotator-zone/core.js'),join(dir,'core.mjs'));cpSync(at('docs/annotator/route.js'),join(dir,'route.js'))
+ cpSync(at('docs/street/core.js'),join(dir,'street/core.js'));cpSync(at('docs/annotator/route.js'),join(dir,'annotator/route.js'))
  const {writeFileSync}=await import('node:fs');writeFileSync(join(dir,'package.json'),'{"type":"module"}')
- const {makePlace,slug,parseSpot,gpsRows,fromGps,middleOf,putPoint,driveFile,readDrive,toDegrees,toMetres}=await import('file://'+join(dir,'core.mjs'))
+ const {makePlace,slug,parseSpot,gpsRows,fromGps,middleOf,putPoint,driveFile,readDrive,toDegrees,toMetres}=await import('file://'+join(dir,'street/core.js'))
  const zones=JSON.parse(readFileSync(at('docs/map/zones/zones.json'))).zones,z=zones.find(z=>z.id==='stryi'),p=makePlace('Стрий',z.frame.lon,z.frame.lat,2)
  assert.deepEqual(p.frame,z.frame);assert.equal(p.id,'stryi')
  assert.equal(slug("Кам'янка-Бузька"),'kamianka-buzka');assert.equal(slug('Rozdil'),'rozdil-selo');assert.match(slug('3-тє Відділення'),/^[a-z][a-z\d-]*$/)

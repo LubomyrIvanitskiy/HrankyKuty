@@ -11,10 +11,10 @@ registerHooks({
  load:(url,c,next)=>{
   if(!url.startsWith('heard:'))return next(url,c)
   const f=url.slice(6),words={props:['tree','birch','willow','shrub','grassTuft','verge','spruce','thuja','hedge','fence','pole','wires','bins','kiosk','sign','box'],surface:['band','kerb','puddle','blot'],block:['block']}[f]
-  return {format:'module',shortCircuit:true,source:`import * as R from ${JSON.stringify(base+f+'.js?v=sv25')}\nexport * from ${JSON.stringify(base+f+'.js?v=sv25')}\n`+words.map(w=>`export const ${w}=(...a)=>globalThis.heard?globalThis.heard(${JSON.stringify(w)},a,R.${w}):R.${w}(...a)`).join('\n')}
+  return {format:'module',shortCircuit:true,source:`import * as R from ${JSON.stringify(base+f+'.js?v=sv26')}\nexport * from ${JSON.stringify(base+f+'.js?v=sv26')}\n`+words.map(w=>`export const ${w}=(...a)=>globalThis.heard?globalThis.heard(${JSON.stringify(w)},a,R.${w}):R.${w}(...a)`).join('\n')}
  }
 })
-const {default:s}=await import(base+'sections/'+id+'.js?v=sv25'),{grid,download}=await import(base+'data.js?v=sv25'),{makeStreets}=await import(base+'streets.js?v=sv25'),{readPatch}=await import(base+'patch.js?v=sv25')
+const {default:s}=await import(base+'sections/'+id+'.js?v=sv26'),{grid,download}=await import(base+'data.js?v=sv26'),{makeStreets}=await import(base+'streets.js?v=sv26'),{readPatch}=await import(base+'patch.js?v=sv26')
 const hex=c=>'#'+(c>>>0&0xffffff).toString(16).padStart(6,'0'),r=(v,k=100)=>Math.round(v*k)/k,pt=p=>p.map(v=>r(v)),inks=['color','bark','twigs','postColor','roof','wall','sign','glass','base','trim','band','roofColor','door','awning']
 const clean=(o,but=[])=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>v!==undefined&&v!==null&&!but.includes(k)).map(([k,v])=>[k,inks.includes(k)&&typeof v==='number'?hex(v):['balcony','frames'].includes(k)?[v].flat().map(hex):typeof v==='number'?r(v):Array.isArray(v)&&typeof v[0]==='number'?pt(v):v]))
 const say={

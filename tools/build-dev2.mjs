@@ -30,9 +30,9 @@ for(const f of files){
  mkdirSync(dirname(to),{recursive:true});writeFileSync(to,data)
 }
 writeFileSync(join(out,'index.html'),git('show','HEAD:tools/dev2-index.html').toString().replace(/<script[^\n]*visitor-log[^\n]*\n/,'').replace(/\bDEV\b/g,'DEV2'))
-// The trial of the annotator for any settlement (projects/annotator-zone) uses the roads and the ZIP reader of the present one.
-for(const [from,to] of [['projects/annotator-zone/index.html','annotator/index.html'],['projects/annotator-zone/drive.js','annotator/drive.js'],['projects/annotator-zone/core.js','annotator/core.js'],...['roads','route','sync','tour-zip'].map(f=>['docs/annotator/'+f+'.js','annotator/'+f+'.js'])]){
- mkdirSync(join(out,'annotator'),{recursive:true});writeFileSync(join(out,to),git('show','HEAD:'+from))
+// The annotator for any settlement (docs/street) uses the roads and the ZIP reader of the annotator.
+for(const f of ['street/index.html','street/drive.js','street/core.js',...['roads','route','sync','tour-zip'].map(f=>'annotator/'+f+'.js')]){
+ mkdirSync(join(out,f.split('/')[0]),{recursive:true});writeFileSync(join(out,f),git('show','HEAD:docs/'+f))
 }
 if(keys<20)throw Error('Storage prefix not found')
 console.log(files.length+' files, '+keys+' storage keys moved to dev2.')

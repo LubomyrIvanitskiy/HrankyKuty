@@ -1,5 +1,5 @@
 // The drive of a person through any settlement, as the agent gets it. Nothing here touches the page: tools/annotator-zone.test.mjs runs it.
-import {timeline} from './route.js'
+import {timeline} from '../annotator/route.js'
 // The same zero and metres as tools/make-zone.mjs gives for this middle, so points of a drive fit the zone without a change.
 export function makePlace(name,lon,lat,half=1.5){
  lon=Math.round(lon*1e5)/1e5;lat=Math.round(lat*1e5)/1e5
@@ -48,12 +48,12 @@ export function putPoint(points,p){
  list.splice(i<0?list.length:i,0,p);return list
 }
 // line: the way along the roads between the points, with the second of every point in it.
-export function driveFile({place,zone,video,duration,year,points,line,notes,title}){
+export function driveFile({place,zone,date,video,duration,year,points,line,notes,title}){
  const {length,ts}=timeline(line.map(p=>p.slice()),duration),f=place.frame
  return {format:'hranky.drive',version:1,title,
   place:{id:place.id,name:place.name,frame:f,half:place.half,...zone?{onMap:true}:{make:'node tools/make-zone.mjs '+place.id+' "'+place.name.replace(/["\\$`]/g,'')+'" '+f.lon+' '+f.lat+' '+place.half+' --file '+place.id+'.json'}},
   about:'points and line: [x metres to the east, z metres to the north, second of the video] in the frame of the place. notes: what the person who lives there says about this second and place. The video is a separate file.',
-  video,duration:r2(duration),...year?{year}:{},metres:Math.round(length),
+  video,duration:r2(duration),...date?{date}:{},...year?{year}:{},metres:Math.round(length),
   points:points.map(([x,z,t])=>[r1(x),r1(z),r2(t)]),line:line.map(([x,z],i)=>[r1(x),r1(z),r2(ts[i])]),
   notes:notes.map(n=>({t:r2(n.t),x:r1(n.x),z:r1(n.z),text:n.text})).sort((a,b)=>a.t-b.t)}
 }

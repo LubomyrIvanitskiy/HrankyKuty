@@ -9,8 +9,8 @@
 // of the workshop and the long house by their bearings in the frames.
 // Estimated: heights (car wash 3.3 m, garages 2.2-3.4 m), depth of the garages, garages of the second row, yard sides,
 // the shed at (-1002,299) and the cross wing at (-954,255), which the film does not show.
-import {box,tube,tree,birch,shrub,fence,hedge,pole,wires,verge,grassTuft,shade,own} from '../props.js?v=sv25'
-import {rnd,lay,blot,puddle,way} from './s07.js?v=sv25'
+import {box,tube,tree,birch,shrub,fence,hedge,pole,wires,verge,grassTuft,shade,own} from '../props.js?v=sv26'
+import {rnd,lay,blot,puddle,way} from './s07.js?v=sv26'
 const {max,min,hypot,cos,sin,PI,round,abs,floor}=Math
 // Street frame: s metres from the side street at (-918,176) to the north-west, d metres to the right.
 const line=way([[-870.2,146.6],[-918.3,175.6],[-1049,258.6],[-1072.9,269.4],[-1103.9,280.3]])

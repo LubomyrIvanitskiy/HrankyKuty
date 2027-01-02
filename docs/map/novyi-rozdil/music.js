@@ -1,7 +1,7 @@
 // Школа мистецтв ім. Олега Рудницького, вул. Барвінського, 3.
 // Street survey, 08:58–09:05, looking west. Unseen elevations, planting positions
 // and dimensions are estimates. Keep the actual map outline, including wings.
-import {area} from './data.js?v=sv25'
+import {area} from './data.js?v=sv26'
 const {abs,round,max,min,hypot,sin,cos,PI}=Math
 const X=-2877,Z=530.8
 export function musicFootprint(rows){

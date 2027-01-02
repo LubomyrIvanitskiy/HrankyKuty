@@ -8,7 +8,7 @@ button,input,textarea,.file{font:inherit;color:inherit}
 button,.file{min-height:46px;padding:0 16px;border:1px solid #17544640;border-radius:14px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .main{background:#17634f;color:#fff;border-color:#17634f;font-weight:600}
 button:disabled{opacity:.5}button:focus-visible,.file:focus-within,input:focus-visible,textarea:focus-visible{outline:3px solid #e5a04a;outline-offset:1px}
-input[type=text],textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid #17544660;border-radius:12px;background:#fff}
+input[type=text],input[type=date],textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid #17544660;border-radius:12px;background:#fff}
 .file input{position:absolute;opacity:0;width:1px;height:1px}
 #start,#where{width:100%;max-width:520px;margin:0 auto;padding:26px 20px;overflow:auto;flex:1}
 h1{font-size:27px;line-height:1.15;margin:0 0 10px;text-wrap:balance}h2{font-size:17px;margin:24px 0 8px}p{margin:0 0 14px}
@@ -46,5 +46,6 @@ dialog{border:0;border-radius:20px;padding:20px;width:min(460px,92vw);color:inhe
 <dialog id="noteBox"><form method="dialog"><label for="noteText"><b id="noteTitle">Що тут важливо?</b></label><p class="quiet">Колір паркану, хто що змінив, чого не видно на відео. Без імен і телефонів людей.</p>
 <textarea id="noteText" rows="4" maxlength="600"></textarea><div class="row"><button value="no">Скасувати</button><button value="yes" class="main">Додати</button></div></form></dialog>
 <dialog id="doneBox"><h1>Для агента</h1><p>Віддай своєму агентові два файли: відео і розмітку. Разом із ними встав текст із завданням.</p>
+<label>Дата зйомки<input type="date" id="shotOn" min="1950-01-01"></label><p class="quiet" style="margin-top:4px">Карта змінить вулицю від цього року. Раніші роки лишаться, як були.</p>
 <div class="stack"><button id="getFile" class="main">Зберегти розмітку</button><button id="getText">Скопіювати завдання</button><button id="getVideo" hidden>Зберегти відео з ZIP</button><button id="shutDone">Повернутися до розмітки</button></div><p id="doneSay" role="status" class="quiet" style="margin:12px 0 0"></p></dialog>
-<script type="module" src="drive.js?v=2"></script></body></html>
+<script type="module" src="drive.js?v=3"></script></body></html>
