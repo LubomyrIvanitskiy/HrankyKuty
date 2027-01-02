@@ -199,8 +199,38 @@ globalThis.Villagers=(()=>{
  }
  // One step of time. env: wet (it rains), storm (even an umbrella does not help), night, you: [x,z] when the visitor is on foot,
  // car: [x,z,y] of a car that somebody drives.
+ function bump(people,x,y,z,vx,vz,vehicle,bike){
+  const speed=hypot(vx,vz)
+  if(!(speed>.05))return false
+  const sa=vehicle?sin(vehicle.a):0,ca=vehicle?cos(vehicle.a):1
+  let hit=false
+  for(const p of people){
+   if(p.inside||p.look==='dog'||p.down||!(abs(p.y-y)<.55))continue
+   const dx=p.x-x,dz=p.z-z
+   if(vehicle){
+    // Sweep the footprint over this frame, including reverse travel.
+    const mx=vehicle.x-x,mz=vehicle.z-z
+    const t=clamp((dx*mx+dz*mz)/(mx*mx+mz*mz||1))
+    const u=dx-t*mx,v=dz-t*mz
+    if(dx*mx+dz*mz<=0||abs(u*sa+v*ca)>(bike?1.13:2.45)||
+       abs(u*ca-v*sa)>(bike?.49:1.04))continue
+   }else if(dx*dx+dz*dz>.72**2||dx*vx+dz*vz<=0)continue
+   if(speed>=2&&!p.still){
+    p.down={t:0,x:vx/speed,z:vz/speed}
+    p.go=p.speed=p.greet=0
+   }
+   hit=true
+  }
+  return hit
+ }
  function step(world,dt,env={}){
   for(const p of world.all){
+   if(p.down){
+    p.down.t+=dt
+    if(p.down.t<3)continue
+    delete p.down
+    continue
+   }
    p.clock+=dt
    const x=p.x,z=p.z,hide=env.night||env.storm||env.wet&&!p.umbrella
    const you=env.you&&env.physics?.connected(p)!==false?near(env.you,[p.x,p.z]):Infinity
@@ -290,7 +320,15 @@ globalThis.Villagers=(()=>{
  // The body. In its own space x is the left hand, y up, z ahead. Light is baked into the colours, as the map does with its small things.
  function sculptor(out,p,ground,light,fine){
   const ca=cos(p.a),sa=sin(p.a),k=p.size
-  const place=v=>[p.x+k*(v[2]*sa+v[0]*ca),ground+k*v[1],p.z+k*(v[2]*ca-v[0]*sa)]
+  const d=p.down
+  const tilt=d?1.5*smooth(d.t/.38)*smooth((3-d.t)/.85):0
+  const ct=cos(tilt),st=sin(tilt)
+  const place=v=>{
+   const x=v[2]*sa+v[0]*ca,z=v[2]*ca-v[0]*sa
+   if(!d)return [p.x+k*x,ground+k*v[1],p.z+k*z]
+   const along=x*d.x+z*d.z,shift=along*(ct-1)+v[1]*st
+   return [p.x+k*(x+d.x*shift),ground+k*(v[1]*ct+(.22-along)*st),p.z+k*(z+d.z*shift)]
+  }
   const lit=(n,c)=>{
    const x=n[2]*sa+n[0]*ca,z=n[2]*ca-n[0]*sa,l=.7+.13*n[1]+.3*max(0,x*light[0]+n[1]*light[1]+z*light[2])
    return [c[0]*l,c[1]*l,c[2]*l]
@@ -481,6 +519,7 @@ globalThis.Villagers=(()=>{
   }
   return {
    // Once for each picture. The answer changes when somebody in sight has moved.
+   bump:(...args)=>bump(shown,...args),
    frame(now,env){
     const dt=min(.1,max(0,(now-last)/1000));last=now
     shown=[]
@@ -496,6 +535,7 @@ globalThis.Villagers=(()=>{
     api.physics.tick(world.all,elapsed,()=>{if(elapsed)step(world,elapsed,{...env,physics:api.physics})})
     const [ex,ey,ez]=env.eye
     for(const p of world.all){
+     p.still=env.still
      const d=hypot(p.x-ex,p.z-ez)
      if(p.inside||d>260)continue
      p.far=hypot(d,ey-p.y-1)
@@ -521,5 +561,5 @@ globalThis.Villagers=(()=>{
    get world(){return world}
   }
  }
- return {cast,network,route,along,lane,doorway,create,step,body,words,mount}
+ return {cast,network,route,along,lane,doorway,create,step,bump,body,words,mount}
 })()

@@ -11042,9 +11042,17 @@ async function startBike(x,z,heading){
   console.error(err);houseTip('Не вдалося викотити ровер. Спробуйте ще раз.')
  }finally{cabinLoad=false}
 }
-function bikeStep(w,dt,input){
+function vehicleBump(w,x,z){
  const c=w.motor.car
+ if(c.fall||!villagersShown()||hypot(c.x-x,c.z-z)<.00001)return
+ if(!villagers.bump(x,c.y,z,c.vx,c.vz,c,w.bike))return
+ const retain=w.bike?.35:.82
+ c.vx*=retain;c.vz*=retain;c.speed*=retain;w.speed=c.speed
+}
+function bikeStep(w,dt,input){
+ const c=w.motor.car,x=c.x,z=c.z
  w.motor.advance(dt,input);w.speed=c.speed
+ vehicleBump(w,x,z)
  bikeModule.sound(c,dt)
  if(c.news.includes('plunge')||c.news.includes('splash'))prepareSplash()?.(c.news.includes('plunge')?min(1,.45+c.fall?.v*.07||.6):min(.7,c.speed*.07))
  if(c.fall||c.drops.length||abs(c.shake)>.002)prev=''
@@ -11251,6 +11259,7 @@ function driveStep(dt){
  for(const key of pedals.values())input[key]=true
  if(w.wagon)return wagonStep(w,dt,input)
  if(w.bike)return bikeStep(w,dt,input)
+ const beforeX=car.x,beforeZ=car.z
  car.stopping=input.stop;car.powered=input.gas||w.auto
  // Rain makes asphalt wet and a garden mud. Snow is slippery everywhere.
  const grip=!climate.enabled?[1,1,1]:climate.weather===4?[.42,.44,.5]:climate.weather===3?[.7,.58,.52]:climate.season===3?[.62,.6,.6]:[1,1,1]
@@ -11259,6 +11268,7 @@ function driveStep(dt){
   w.motor.advance(dt,input,grip)
   w.speed=car.speed
  }
+ vehicleBump(w,beforeX,beforeZ)
  globalThis.DriveSound?.frame(car,dt,!!w.chase)
  if(w.chase)followCar(w,dt)
  else{
@@ -19703,7 +19713,14 @@ function prepareSplash(){
   sound.connect(gain).connect(ctx.destination);sound.start()
  })
 }
-const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,physics,
+let sledRoads
+function barePavement(x,z){
+ if(snowDeep(x,z)>=.025||icy()&&iceTop(x,z)!=null)return false
+ sledRoads??=villageMotor(null).motor
+ return sledRoads.track(x,z)==='paved'
+}
+const sled=globalThis.SchoolSled?.mount({...rideAPI,prepareSplash,physics,barePavement,
+ bump:(...args)=>villagers?.bump(...args),
  ground:physics.ground,
  wet:(x,z)=>localMesh?.sledSurface(x,z,true)??blockedSite(x,z),
  blocked:(x,z)=>solid(hx+x,hz+z)
