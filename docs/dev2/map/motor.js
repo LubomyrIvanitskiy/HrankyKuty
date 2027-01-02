@@ -33,18 +33,14 @@ globalThis.VillageMotor=(()=>{
   const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j)
   return (sample(i,j)*(1-u)+sample(i+1,j)*u)*(1-v)+(sample(i,j+1)*(1-u)+sample(i+1,j+1)*u)*v
  }
- function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank}){
-  const grid=new Map(),segments=[]
+ function create({roads,metadata,footprints,terrain,roadHeight,soil=()=>0,paved=()=>false,hollow,bank,inside=()=>false,wall,streets=()=>[]}){
+  const grid=new Map(),segments=[],walls=VillagePhysics.outlines(footprints||[])
   function insert(x,z,X,Z,kind,item){
    for(let i=Math.floor(x/24);i<=Math.floor(X/24);i++)for(let j=Math.floor(z/24);j<=Math.floor(Z/24);j++){
     const k=i+4096*j
-    if(!grid.has(k))grid.set(k,{roads:[],walls:[]})
+    if(!grid.has(k))grid.set(k,{roads:[]})
     grid.get(k)[kind].push(item)
    }
-  }
-  for(const pts of footprints){
-   const x=pts.map(p=>p[0]),z=pts.map(p=>p[1])
-   insert(min(...x)-4,min(...z)-4,max(...x)+4,max(...z)+4,'walls',pts)
   }
   roads.forEach(([width,line],i)=>{
    if(width<2.4)return
@@ -84,25 +80,11 @@ globalThis.VillageMotor=(()=>{
   // gives the floor, bank(x,z,y,r) the way out of a wall of earth.
   let level=null
   const deep=(x,z,y,e)=>{const g=ground(x,z,e);return hollow?hollow(x,z,level??y,g):g}
-  // Closest point on a footprint. Five overlapping discs sweep the chassis.
+  // wall(x,z,r): what the world has there (physics.js), footprints: outlines of its own. Five overlapping discs sweep the chassis.
   function contact(x,z,r){
-   if(abs(x)>1900-r||abs(z)>1600-r)return abs(x)>1900-r?[-Math.sign(x),0]:[0,-Math.sign(z)]
-   const walls=grid.get(key(x,z))?.walls
-   if(!walls)return
-   for(const p of walls){
-    let inside=false,best=Infinity,nx,nz
-    for(let i=0,j=p.length-1;i<p.length;j=i++){
-     const a=p[j],b=p[i],dx=b[0]-a[0],dz=b[1]-a[1]
-     if((a[1]>z)!==(b[1]>z)&&x<a[0]+(z-a[1])*dx/dz)inside=!inside
-     const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1)
-     const u=x-a[0]-t*dx,v=z-a[1]-t*dz,d=u*u+v*v
-     if(d<best){best=d;nx=u;nz=v}
-    }
-    if(inside||best<r*r){
-     const scale=(inside?-1:1)/(Math.sqrt(best)||1)
-     return [nx*scale,nz*scale]
-    }
-   }
+   if((abs(x)>1900-r||abs(z)>1600-r)&&!inside(x,z))return abs(x)>1900-r?[-Math.sign(x),0]:[0,-Math.sign(z)]
+   const w=wall?.(x,z,r)||walls.wall(x,z,r)
+   if(w)return [w[1],w[2]]
   }
   function hit(x,z,a){
    const spacing=(2.28-halfWidth)/2
@@ -117,7 +99,7 @@ globalThis.VillageMotor=(()=>{
   }
   // R, U and F are the chassis right, up and forward axes in map coordinates.
   // Forces and inertias below are per unit mass. y is COM height minus cg.
-  const cg=.48,halfWidth=.825,half=1.24,track=.76,gravity=9.81,Ip=1.34,Ir=.41
+  const cg=.48,halfWidth=.825,half=1.24,track=.76,gravity=VillagePhysics.G,Ip=1.34,Ir=.41
   // Keep 35 cm to the edge on single-track roads, centre each lane on wider ones.
   function laneOffset(width){return width>=4.6?width/4:max(0,width/2-halfWidth-.35)}
   const wheels=[],hull=[]
@@ -141,7 +123,7 @@ globalThis.VillageMotor=(()=>{
    const e=road(x,z)
    w.base=deep(x,z,c.y+w.x*R[1]+w.z*F[1],e)
    w.drag=0
-   if(e?!e.dirt||e.bridge:paved(x,z)){w.relief=0;return w.base}
+   if(e&&(!e.dirt||e.bridge)||paved(x,z)){w.relief=0;return w.base}
    const cover=e?0:clamp(soil(x,z),-1,1),ploughed=max(0,cover)
    const strength=e ? .28 : 1+.55*ploughed+.7*min(0,cover)
    // Long undulations rock the body, shorter clods work the suspension.
@@ -181,7 +163,7 @@ globalThis.VillageMotor=(()=>{
   function descend(y,...at){level=y;try{return place(...at)}finally{level=null}}
   function spawn(x,z,facing,blocked){
    let best=Infinity,spot
-   for(const e of segments){
+   for(const e of [...segments,...streets(x,z)]){
     const t=project(x,z,e)
     if(distance2(x,z,e,t)>=best)continue
     let a=atan2(e.dx,e.dz)
@@ -289,7 +271,7 @@ globalThis.VillageMotor=(()=>{
    const c=car,{R,U,F}=c,s=sin(c.a),b=cos(c.a),e=road(c.x,c.z)
    const f=c.vx*s+c.vz*b,side=c.vx*b-c.vz*s,v=abs(f)
    const load=suspension(c,dt),soft=c.resistance
-   const firm=e?!e.dirt:paved(c.x,c.z)
+   const laid=paved(c.x,c.z),firm=e&&!e.dirt||laid
    const grip=(weather[firm?0:e?1:2]??weather)*max(.39,(firm?1:e?.77:.56)-.14*max(0,soft-1))
    const gas=+!!input.gas,stop=+!!input.stop,hand=input.hand
    // Read-only cues for engine load and tyre noise, including autopilot.
@@ -308,7 +290,7 @@ globalThis.VillageMotor=(()=>{
     const cross=clamp((wheels[2].base+wheels[3].base-wheels[0].base-wheels[1].base)/(4*track),-.8,.8)
     // The engine asks, the ground gives. Uphill the driven front wheels are lighter, and what
     // they cannot pass on spins them: the car digs, holds the side worse and its nose wanders.
-    const push=power*(power>0?8.1:4.8)*max(0,1-v/(power>0?42:11))
+    const push=power*(power>0?10.5:4.8)*max(0,1-v/(power>0?58:11))
     const hold=load*grip*(1.05-(power>0?1.3*max(0,grade):0))
     if(input.accel==null&&power*f> -2&&abs(push)>hold)spin=1-max(0,hold)/abs(push)
     c.slip+=(spin-c.slip)*(1-exp(-dt*7))
@@ -364,16 +346,20 @@ globalThis.VillageMotor=(()=>{
    if(load)c.wheelRate=(c.speed+Math.sign(gas-stop)*9*c.slip)/.295
    else c.wheelRate*=exp(-dt*(c.brake?12:.16))
    c.spin+=dt*c.wheelRate
-   c.label=e?.name||(e?e.dirt?'Ґрунтова дорога':'Дорога':firm?'Асфальт':'Бездоріжжя')
+   c.label=e?.name||(laid?'Асфальт':e?e.dirt?'Ґрунтова дорога':'Дорога':'Бездоріжжя')
   }
   function advance(delta,input,weather=1){
    // Preserve brief impacts across all physics substeps of this audio frame.
    car.jolt=car.landing=car.impact=0
+   // The whole time of the frame is used up in equal steps. A remainder left for the next frame
+   // would move the car by one step in this frame and by three in the next one, and it would jerk.
    car.clock+=clamp(delta,0,.18)
-   while(car.clock>=1/120){step(1/120,input,weather);car.clock-=1/120}
+   const n=car.clock<1e-4?0:Math.ceil(car.clock*120-.06),h=car.clock/n
+   for(let i=0;i<n;i++)step(h,input,weather)
+   if(n)car.clock=0
   }
   // What lies under a wheel. Roads of old maps have no known surface: they were earth.
-  const under=(x,z,old)=>{const e=road(x,z);return e?e.bridge||!(e.dirt||old)?'paved':'dirt':paved(x,z)?'paved':'field'}
+  const under=(x,z,old)=>{const e=road(x,z);return e&&(e.bridge||!(e.dirt||old))||paved(x,z)?'paved':e?'dirt':'field'}
   const bridge=(x,z)=>!!road(x,z)?.bridge
   return {car,spawn,place,descend,advance,ground,contact,track:under,bridge,hit,cg,laneOffset}
  }
