@@ -47,3 +47,6 @@ After a change of the village run `node tools/zone-edge.mjs`, which makes `rozdi
 `rozdil-edge.bin` (never edit these two), then `node tools/zones.test.mjs`. New settlements come
 from `tools/make-zone.mjs`. Do not add anything of one settlement to the shared engine; see
 "Населені пункти як зони" in HISTORICAL_TIME.md.
+
+New filmed streets are data: a `hranky.patch` JSON, see `.claude/skills/route-from-video/SKILL.md`.
+Do not add new sections of code to `docs/map/novyi-rozdil/sections/` for them.
