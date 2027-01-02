@@ -2266,6 +2266,25 @@ const layout=[3,4]
 function bind(buffer,index=null){engine.bindBuffersDirectly(buffer,index,layout,28,fx)}
 const triangles=(start,count)=>engine.drawArraysType(BAB.Constants.MATERIAL_TriangleFillMode,start,count)
 const freeBuffer=b=>engine._releaseBuffer(b)
+// The space that a piece of a mesh takes: [left, bottom, back, right, top, front]. A leaf card reaches as far as its size.
+function room(v,from=0,to=v.length,b=[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]){
+ for(let i=from;i<to;i+=7){
+  const r=v[i+6]< -10?-10-v[i+6]:0,x=v[i],y=v[i+1],z=v[i+2]
+  if(x-r<b[0])b[0]=x-r;if(y-r<b[1])b[1]=y-r;if(z-r<b[2])b[2]=z-r
+  if(x+r>b[3])b[3]=x+r;if(y+r>b[4])b[4]=y+r;if(z+r>b[5])b[5]=z+r
+ }
+ return b
+}
+// Is any of it in the picture? ox and oz: where its zero is from the eye. What stays outside is not drawn.
+// In the old ages the shader moves things down, so there everything is drawn.
+function seen(b,ox=hx-X,oz=hz-Z){
+ if(!b||!cardLens||eraTime<300)return true
+ const {F,R,B,lx,ly,shift}=cardLens,x=(b[0]+b[3])/2+ox,y=(b[1]+b[4])/2-Y,z=(b[2]+b[5])/2+oz
+ const u=(b[3]-b[0])/2+1.5,v=(b[4]-b[1])/2+1.5,w=(b[5]-b[2])/2+1.5
+ const far=x*F[0]+y*F[1]+z*F[2]+u*abs(F[0])+v*abs(F[1])+w*abs(F[2])
+ return far>0&&abs(x*R[0]+y*R[1]+z*R[2])<=u*abs(R[0])+v*abs(R[1])+w*abs(R[2])+far/lx&&
+  abs(x*B[0]+y*B[1]+z*B[2])<=u*abs(B[0])+v*abs(B[1])+w*abs(B[2])+far*(1+abs(shift))/ly
+}
 const {floor,sin,cos,imul,hypot,abs,max,min}=Math,clamp=(x,a=0,b=1)=>max(a,min(b,x))
 function hash(x,z){let a=imul(x,1597334677)^imul(z,3812015801)^85921;a=imul(a^(a>>>16),0x7feb352d);a=imul(a^(a>>>15),0x846ca68b);return ((a^(a>>>16))>>>0)/4294967296}
 function noise(x,z){let i=floor(x),j=floor(z),u=x-i,v=z-j;u*=u*(3-2*u);v*=v*(3-2*v);return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v}
@@ -3230,7 +3249,7 @@ function grove(x,z){
 
   }
  }
- return {b:v.length?buf(v):null,n:v.length/7}
+ return {b:v.length?buf(v):null,n:v.length/7,box:room(v)}
 }
 const meadows=new Map()
 
@@ -3363,8 +3382,10 @@ function distantGrove(x,z,items){
   for(const [dx,dz] of [[.17,0],[0,.17]])
    v.push(u-dx,y-.3,w-dz,.22,.16,.09,0,u+dx,y-.3,w+dz,.26,.19,.12,0,u,y+h*.65,w,.25,.19,.1,h*.65)
  }
- return {b:v.length?buf(v):null,n:v.length/7}
+ return {b:v.length?buf(v):null,n:v.length/7,box:room(v)}
 }
+// While the eye moves, yards and groves are made in small portions: a long picture is a jerk under the finger.
+const inMotion=()=>riding||browse&&!strolling&&performance.now()-lastMotion<240
 function drawGroves(){
  fx.setFloat(objects,1)
  const reach=drawDistance.value==='long'?900:320,ring=Math.ceil((reach+72)/96)
@@ -3379,7 +3400,7 @@ function drawGroves(){
    const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(townStands()&&(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||schoolQuarter(x+t[0]-hx,z+t[1]-hz)||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130))))
    // An empty square is remembered as well: otherwise all its trees are asked about again in every frame.
    if(far&&!items?.length){groves.set(k,{b:null,n:0,x,z,far,used:generation});continue}
-   if(riding&&performance.now()-begun>portion){prev='';continue}
+   if(inMotion()&&performance.now()-begun>portion){prev='';continue}
    t=far?distantGrove(x,z,items):grove(x,z);t.x=x;t.z=z;t.far=far;groves.set(k,t)
    if(!far&&t.b)casterAdded(x+48-hx,z+48-hz,48)
   }
@@ -3393,7 +3414,7 @@ function drawGroves(){
    if(changed&&!far)casterAdded(x+48-hx,z+48-hz,48)
   }
   t.used=generation
-  if(t.b){bind(t.b);fx.setFloat3(U.offset,x-X,-Y,z-Z);triangles(0,t.n)}
+  if(t.b&&seen(t.box,x-X,z-Z)){bind(t.b);fx.setFloat3(U.offset,x-X,-Y,z-Z);triangles(0,t.n)}
  }
  for(const [k,t] of groves)if(generation-t.used>8){if(t.b)freeBuffer(t.b);groves.delete(k)}
  fx.setFloat(objects,0)
@@ -3510,7 +3531,7 @@ let shadowRevision=0,shadowKey='',shadowTarget=null,shadeTex=ecologyTexture
 const clearSun=new BAB.Color4(1,1,1,1)
 const nearHalf=new BAB.Viewport(0,0,.5,1),farHalf=new BAB.Viewport(.5,0,.5,1)
 const shadowSize=g.getParameter(g.MAX_TEXTURE_SIZE)>=4096?2048:1024
-let sunArea=null,farArea=null,farCasts=0,farView=null,farTime=0,farWait=0
+let sunArea=null,farArea=null,farCasts=0,farView=null,farTime=0,farWait=0,nearView=null,nearTime=0
 function casterAdded(x,z,half){
  if(!sunArea||sunArea(x,z,half)){shadowRevision++;prev=''}
  else if(!farArea||farArea(x,z,half)){farCasts++;prev=''}
@@ -3579,10 +3600,15 @@ function shadowPass(east,up,north,ground,F,W,H,strength,softness){
  if(!climate.enabled||strength<.008||up<=0||altitude>310||!localMesh||!depthFx.isReady())return
  const mobile=compactGPU||shortRange(),high=altitude>105?2:altitude>36?1:0
  const fine=ui('fine').checked
- const near=sunView((mobile?58:92)*[1,2,3][high],.4,east,up,north,ground,F)
+ let near=sunView((mobile?58:92)*[1,2,3][high],.4,east,up,north,ground,F)
  const key=[shadowRevision,near.cx,near.cz,near.cy,near.radius,east,up,north,fine].join('/')
  let drawn=false
- if(key!==shadowKey){castShadows(near,false,fine,W,H);shadowKey=key;drawn=!!farView}
+ // While the map glides the near half follows a few times a second as well. The wide half covers what it misses.
+ if(key!==shadowKey){
+  if(nearView&&shadowKey&&!riding&&inMotion()&&performance.now()-nearTime<200)farWait||=setTimeout(()=>{farWait=0;prev=''},90)
+  else{castShadows(near,false,fine,W,H);shadowKey=key;nearView=near;nearTime=performance.now();drawn=!!farView}
+ }
+ near=nearView
  // The wide half changes rarely. While the sun is being moved it follows a few times a second.
  const far=sunView([320,420,520][high],.3,east,up,north,ground,F)
  far.key=[shadowRevision,farCasts,far.cx,far.cz,far.cy,far.radius,east,up,north].join('/')
@@ -4397,7 +4423,7 @@ function* detailSteps(items,driveIn=false,v=[]){
  }
  // Beds and paths do not hang over the mouth of a tunnel.
  const kept=cutAll(v)
- return {b:buf(kept),n:kept.length/7}
+ return {b:buf(kept),n:kept.length/7,box:room(kept)}
 }
 function drawClose(){
  if(!landReady||!ui('fine').checked)return
@@ -4412,10 +4438,10 @@ function drawClose(){
   const driveIn=a===3&&b===-2&&!!walk?.car&&!walk.scene
   if(t&&(t.driveIn!==driveIn||t.cut!==caveCut&&(t.holed||mouthNear(a*120-20,b*120-20,a*120+140,b*120+140)))){
    // Behind the wheel the old yards stay until the new ones are ready.
-   if(riding)wanted.push({id,a,b,items,driveIn,d:0})
+   if(inMotion())wanted.push({id,a,b,items,driveIn,d:0})
    else{freeBuffer(t.b);nearbyDetail.delete(id);t=null}
   }
-  if(!t&&riding){wanted.push({id,a,b,items,driveIn,d:hypot((a+.5)*120-x,(b+.5)*120-z)});continue}
+  if(!t&&inMotion()){wanted.push({id,a,b,items,driveIn,d:hypot((a+.5)*120-x,(b+.5)*120-z)});continue}
   if(!t){
    if(builds>=2){prev='';continue}
    t=detailBlock(items,driveIn);t.driveIn=driveIn;t.cut=caveCut;t.holed=mouthNear(a*120-20,b*120-20,a*120+140,b*120+140);t.cx=(a+.5)*120;t.cz=(b+.5)*120
@@ -4423,7 +4449,7 @@ function drawClose(){
    if(t.n)casterAdded(t.cx,t.cz,60)
   }
   t.used=generation
-  if(t.n){bind(t.b);triangles(0,t.n)}
+  if(t.n&&seen(t.box)){bind(t.b);triangles(0,t.n)}
  }
  if(wanted.length){
   const start=performance.now(),same=o=>closeJob?.id===o.id&&closeJob.driveIn===o.driveIn&&closeJob.cut===caveCut
@@ -5996,7 +6022,7 @@ function swapHouses(ids){
   const shell=shells[id],data=new Float32Array(v.length+closeFaces.length)
   data.set(v);data.set(closeFaces,v.length)
   shells[id]=houseShell(id,home.x,home.z,v,0)
-  home.swap={plan,place:place?.key,shell,b:buf(data),r:shells[id].r,n:v.length/7,detailCount:closeFaces.length/7}
+  home.swap={plan,place:place?.key,shell,b:buf(data),r:shells[id].r,n:v.length/7,detailCount:closeFaces.length/7,box:room(data)}
  }
  if(work.length)shadowRevision++
  return true
@@ -8980,8 +9006,9 @@ function* villageSteps(only=-1,source=false){
    buckets.get(key).ix.push(n)
   }
   for(const b of buckets.values()){
-   groups.push({x:b.x,z:b.z,start:cursor/7,n:b.ix.length*3,lake,under})
+   const group={x:b.x,z:b.z,start:cursor/7,n:b.ix.length*3,lake,under};groups.push(group)
    for(const n of b.ix)for(let k=n;k<n+21;k++)flat[cursor++]=src[k]
+   group.box=room(flat,group.start*7,cursor)
   }
  }
  // Pack adjacent buildings together to merge draw calls without splitting a house.
@@ -8993,6 +9020,7 @@ function* villageSteps(only=-1,source=false){
     const end=near?p.nearEnd:p.end
     for(let i=near?p.nearStart:p.start;i<end;i++)flat[cursor++]=src[i]
    }
+   home.box=room(flat,start,cursor,home.box)
    if(near){home.detail=start/7;home.detailCount=(cursor-start)/7;delete home.parts}
    else{home.start=start/7;home.n=(cursor-start)/7}
   }
@@ -9092,7 +9120,7 @@ function drawHomes(x,z,range,nearRange,exclude,use=bind){
  for(const h of homes){
   const dx=h.x-x,dz=h.z-z,d2=dx*dx+dz*dz
   const r=h.swap?.r??h.r,far=range+r,near=nearRange+r
-  h.lod=h.id===hand||(h.id===776&&cityActive&&rozdil?.schoolVisible()&&!houseEdit(776))||exclude?.has(h.id)||omittedBuildings.has(h.id)||d2>far*far?0:d2>near*near?1:2
+  h.lod=h.id===hand||(h.id===776&&cityActive&&rozdil?.schoolVisible()&&!houseEdit(776))||exclude?.has(h.id)||omittedBuildings.has(h.id)||d2>far*far||use===bind&&!seen((h.swap||h).box)?0:d2>near*near?1:2
  }
  for(let layer=1;layer<=2;layer++){
   let first=-1,end=0
@@ -9370,6 +9398,8 @@ function snowFrame(now){
   if(sand)snow.focus(X-hx,Z-hz);snowAt=now;prev='';treeRevision++
   window.addEventListener('pagehide',()=>keepSnow())
  }
+ // From above, while the map glides, the snow waits: laying it anew at each step is what jerked under the finger.
+ if(!sand&&!riding&&!shovel.work&&!brush&&inMotion())return
  const dt=min(.25,(now-snowAt)/1000);snowAt=now
  const far=strolling||delving()?[X-hx,Z-hz]:[pivotX-hx,pivotZ-hz]
  if(!shovel.work&&(sand||squareReady(...far))&&snow.focus(...far)){prev='';landWet=''}
@@ -9473,19 +9503,19 @@ function drawVillage(showFlags,exclude){
  engine.setZOffset(buried?0:-2);engine.setZOffsetUnits(buried?0:-3)
  settleHouses()
  const radius=shortRange()?840:1450
- for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius&&!(t.under&&cityActive&&rozdil?.laid(t.x,t.z,150)))triangles(t.start,t.n)
+ for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius&&!(t.under&&cityActive&&rozdil?.laid(t.x,t.z,150))&&seen(t.box))triangles(t.start,t.n)
  if(localMesh.cut!==caveCut)cutRoads()
  if(localMesh.patch){bind(localMesh.patch.b);triangles(0,localMesh.patch.n);bind(localMesh.b)}
  engine.setZOffset(0);engine.setZOffsetUnits(0)
- for(const t of localMesh.groups)if(t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
+ for(const t of localMesh.groups)if(t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius&&seen(t.box))triangles(t.start,t.n)
  // Facades remain visible even when optional yard vegetation and props are off.
  const facadeRange=shortRange()?195:340
  for(const t of localMesh.groups){
   if(t.start<localMesh.roadCount)continue
   const dx=abs(t.x+hx-X),dz=abs(t.z+hz-Z)
-  if(t.start>=localMesh.baseEnd
+  if((t.start>=localMesh.baseEnd
      ?hypot(max(0,dx-60),max(0,dz-60))<facadeRange
-     :hypot(dx,dz)<radius)triangles(t.start,t.n)
+     :hypot(dx,dz)<radius)&&seen(t.box))triangles(t.start,t.n)
  }
  drawHomes(X-hx,Z-hz,radius,facadeRange,exclude)
  if(showFlags&&hypot(X-hx+45,Z-hz+45)<radius)triangles(localMesh.flagStart,localMesh.flagCount)
@@ -11920,13 +11950,13 @@ let stripTouch=false
 const GLIDE=.38 // seconds in which the speed falls about threefold
 let glide=null,trail=[]
 const eye=()=>[pivotX,pivotZ,bearing,Math.log(navRange),tilt]
-function noteEye(){
- const now=performance.now()
+function noteEye(now){
  trail.push([now,...eye()])
  while(trail.length>2&&now-trail[0][0]>110)trail.shift()
 }
-function startGlide(){
- const last=trail.at(-1),first=trail[0],now=performance.now();trail=[]
+// The times are those of the finger itself. The page may get several of its steps at once after a long picture.
+function startGlide(now){
+ const last=trail.at(-1),first=trail[0];trail=[]
  // A finger that rested before leaving wants the map to stay.
  if(!last||now-last[0]>70||last[0]-first[0]<12||!browse||walk||calmMotion.matches)return
  const v=last.slice(1).map((q,i)=>(q-first[i+1])*1000/(last[0]-first[0]))
@@ -11934,11 +11964,11 @@ function startGlide(){
  if(speed>most){v[0]*=most/speed;v[1]*=most/speed}
  v[2]=clamp(v[2],-3,3);v[3]=clamp(v[3],-2.5,2.5);v[4]=clamp(v[4],-1.5,1.5)
  if(speed<navRange*.12&&abs(v[2])<.15&&abs(v[3])<.15)return
- glide={v,clock:now}
+ glide={v,clock:frameTime()}
 }
 function stepGlide(){
  if(!canMoveMap()||!browse||walk){glide=null;return}
- const now=performance.now(),dt=min(.05,(now-glide.clock)/1000),v=glide.v
+ const now=frameTime(),dt=clamp((now-glide.clock)/1000,0,.1),v=glide.v
  glide.clock=now
  bearing+=v[2]*dt;navRange=clamp(navRange*Math.exp(v[3]*dt),nearest(),1800);tilt=clamp(tilt+v[4]*dt,.12,Math.PI/2)
  moveAnchor(v[0]*dt,v[1]*dt)
@@ -11986,7 +12016,7 @@ view.onpointermove=e=>{
   pointer.x=e.clientX;pointer.y=e.clientY
   bearing-=dx*.005
   tilt=clamp(tilt+dy*2.65/innerHeight,delving()?-1.5:.12,Math.PI/2)
-  placeEye();noteEye();return
+  placeEye();noteEye(e.timeStamp);return
  }
  const a=gesture()
  fingers.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -12025,14 +12055,14 @@ view.onpointermove=e=>{
    moveAnchor(before[0]-after[0],before[1]-after[1])
   }
  }
- noteEye()
+ noteEye(e.timeStamp)
 }
 view.onpointercancel=view.onlostpointercapture=e=>{if(fingers.delete(e.pointerId)){terrainTap.reset();cardTap=null}}
 view.onpointerup=e=>{
  const tap=cardTap
  const tracked=fingers.delete(e.pointerId)
  cardTap=null
- if(tracked&&!fingers.size&&mapDragged)startGlide()
+ if(tracked&&!fingers.size&&mapDragged)startGlide(e.timeStamp)
  const choose=()=>pickTerrain(e,tap)
  if(tracked&&canMoveMap()&&!walk&&terrainTap.up(e,choose))return
  if(!mapDragged)choose()
@@ -14068,7 +14098,10 @@ function loop(now){
  finishFrame(W,H)
  if(!browse&&!locked)drawProps(dt)
  sweepCuts()
- for(let [k,t] of tiles)if(generation-t.used>22||tiles.size>1050&&generation!==t.used){freeBuffer(t.b);tiles.delete(k)}
+ // Land out of sight is kept for a turn or the way back. It used to go after 22 pictures: then the whole village was
+ // prepared again and again while the map stood still.
+ const most=compactGPU?700:1050
+ if(tiles.size>most)for(let [k,t] of tiles)if(generation-t.used>22||tiles.size>most*1.4&&generation!==t.used){freeBuffer(t.b);tiles.delete(k)}
 
 }
 const homeRoof=[459.65,-170.7,Math.PI,9.45,-.39]
