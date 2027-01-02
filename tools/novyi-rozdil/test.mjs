@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {grid,decode,area} from '../../docs/map/novyi-rozdil/data.js'
 import {mesh} from '../../docs/map/novyi-rozdil/mesh.js'
+import '../../docs/map/novyi-rozdil/filmed.js?v=sv24'
 import {partOf} from '../../docs/map/novyi-rozdil/parts.js'
 import {create} from '../../docs/map/novyi-rozdil/scene.js'
 const cfg=JSON.parse(await readFile(new URL('../../docs/map/novyi-rozdil/city.json',import.meta.url)))
