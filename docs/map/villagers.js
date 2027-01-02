@@ -508,7 +508,7 @@ globalThis.Villagers=(()=>{
   const voices=new Map()
   function arm(){
    const ctx=api.unlock?.()
-   if(ctx&&!loading&&!clip)loading=fetch('shliak-man.mp3?v=2')
+   if(ctx&&!loading&&!clip)loading=fetch('shliak-man.mp3?v=3')
     .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
     .then(bytes=>ctx.decodeAudioData(bytes)).then(b=>{clip=b})
     .catch(()=>{loading=null})
@@ -556,7 +556,7 @@ globalThis.Villagers=(()=>{
    const q=who&&api.project(who.x,who.y+(fallen?1:who.size*(who.look==='dog'?.85:1.95)),who.z)
    box.hidden=!q
    if(!q)return
-   const text=fallen?'Аби ті шляк трафив!':words(speaker,env)
+   const text=fallen?(['man','grandpa','lad'].includes(fallen.look)?'Би тє шляк трафив!':'Аби ті шляк трафив!'):words(speaker,env)
    if(box.lastChild.textContent!==text||box.firstChild.textContent!==who.name){box.firstChild.textContent=who.name;box.lastChild.textContent=text}
    const w=box.offsetWidth,h=box.offsetHeight
    box.style.transform='translate('+clamp(q.x-w/2,8,innerWidth-w-8).toFixed(1)+'px,'+clamp(q.y-h-8,76,innerHeight-h-150).toFixed(1)+'px)'
