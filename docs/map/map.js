@@ -15386,7 +15386,7 @@ function stepOnFoot(){
  const wish=!steering&&hypot(f,r)>.04?footPace():0
  stun=max(0,stun-dt)
  boost=wish>boost?min(wish,boost+dt/.15):wish
- const speed=(2.9+5.8*boost)*(1-.55*min(1,squat.y/.75))
+ const speed=(steering?4.2:2.9+5.8*boost)*(1-.55*min(1,squat.y/.75))
  const x=X,z=Z,steps=max(1,Math.ceil(dt*speed/.3))
  // Water up to the waist slows the legs.
  const wet=swim?null:waterOver(X-hx,feetY+.1,Z-hz),k=dt*speed*(wet===null?1:1-.5*clamp((wet-feetY)/.9))/(steps*max(1,hypot(f,r)))
