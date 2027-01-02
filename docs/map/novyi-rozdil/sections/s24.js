@@ -5,9 +5,9 @@
 // red-tiled porch and rusty notice pillar at the yard (60-66 s).
 // The film is zoomed by turns, so depths are estimates: length of the north front (70 m), place of the dark shop (moved
 // some metres west, clear of the mapped paths), tree places to about 3 m. Adverts are panels in their colours, no lettering.
-import {own,box,tube,spruce,shrub,tree,sign,shade} from '../props.js?v=sv27'
-import {track,ribbon,kerb,patch,grass,litter} from './s02.js?v=sv27'
-import {lime,cedar} from './s09.js?v=sv27'
+import {own,box,tube,spruce,shrub,tree,sign,shade} from '../props.js?v=sv28'
+import {track,ribbon,kerb,patch,grass,litter} from './s02.js?v=sv28'
+import {lime,cedar} from './s09.js?v=sv28'
 const {hypot,max,min,cos,sin,PI,floor}=Math
 const A=track([[-1443.8,-263.1],[-1460.9,-258.1],[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7]])
 const ax=[[-1443.8,-263.1],[-1460.9,-258.1],[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7]]
