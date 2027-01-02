@@ -508,7 +508,7 @@ globalThis.Villagers=(()=>{
   const voices=new Map()
   function arm(){
    const ctx=api.unlock?.()
-   if(ctx&&!loading&&!clip)loading=fetch('shliak-man.mp3?v=1')
+   if(ctx&&!loading&&!clip)loading=fetch('shliak-man.mp3?v=2')
     .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
     .then(bytes=>ctx.decodeAudioData(bytes)).then(b=>{clip=b})
     .catch(()=>{loading=null})
