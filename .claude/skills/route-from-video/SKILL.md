@@ -75,6 +75,9 @@ Start from `docs/map/zones/example.patch.json`: an invented street that uses eve
 **Things**: a tree with `leaves` is in leaf, without it bare. `path` with `from` and `to` is a strip beside a line, right is positive. `box` covers benches, gates, steps, sheds. `mesh` with `drape:true` follows the land, without it stands level at `at`.
 - Ground: `lawn` is grass and bare soil in squares of 3 m, one letter for each colour. `strip` is a verge, a track or a pavement with ragged edges between two distances from a line, `stain` a spot on it. `reeds` and `straw` strew tall grass along a line. `wear` puts patches, cracks and leaves on old asphalt, `scrub` is brambles and dry weeds.
 - Many plants: `sapling`, `slim`, `sheaf` and `fan` are light trees and bushes for rows and thickets, `tree` and `shrub` are for those close to the road. `"only":"far"` leaves out the fine parts of anything.
+- More plants by name: `linden`, `cedar`, `cypress`, `juniper`, `column`, `fir`, `pine`, `larch`, `old-tree`, `bare-tree`, `whip`, `lopped`; along a line `tangle`, `thicket`, `clipped`, `sedge`.
+- Walls of your own: `panels` (rectangles square to one direction, `{"n","by","of"}` repeats a window), `rubble`, `brickwork`, `tube`, `panel-fence`, `netting`. A `house` is a building as a thing, for a house of several parts.
+- Ground of any outline: `area`. `stand` lifts a thing to a height above a place, or above the floor of its house.
 - Things made of several parts go into a `group`; with `as` the pencil takes them as one thing.
 - Houses on a slope: `level` from 0 to 1 says how far up the slope the floor lies. `bricks` draws rows of brick in that colour. `shapes` adds parts with a surface of their own, `near:true` only from close by.
 
@@ -119,5 +122,5 @@ Send the file with one comparison picture and a few lines: how to add it on the 
 
 - Trust the annotated track for the place. Differences are mostly in timing.
 - A view a few metres off makes a good model look wrong.
-- `docs/map/zones/rozdil/s04.json` is a real filmed street as data: five houses, yards, paths, worn asphalt. The other filmed streets of Novyi Rozdil are still code in `docs/map/novyi-rozdil/sections/`; `node tools/novyi-rozdil/to-patch.mjs` turns one into JSON.
+- `docs/map/zones/rozdil/` has 28 real filmed streets as data. `s04.json` is the easiest to read: five houses, yards, paths, worn asphalt.
 - Speed on a phone cannot be measured here. Ask the person to drive the street once.

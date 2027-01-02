@@ -11,13 +11,14 @@ import {block} from './block.js?v=sv28'
 import * as P from './props.js?v=sv28'
 import {num,colors,color,yes,one,dir,h,r,surface,tagOf} from './rules.js?v=sv28'
 import {species} from './species.js?v=sv28'
+import {details} from './details.js?v=sv28'
 import {sapling,sheaf,reedBed,slim,fan,straw} from './plants.js?v=sv28'
 import {lay,way,blot as stain} from './strips.js?v=sv28'
 import {band,kerb,blot,puddle,aged,brushwood,courses} from './surface.js?v=sv28'
 const {hypot,max,min,abs}=Math
 // kind: [needs a place ("at") or a line, its words, its drawing]
 export const kinds={
- ...species,
+ ...species,...details,
  tree:['at',{h,r,form:one('broad','upright','orchard','pollard','birch','willow'),bark:color,twigs:color,leaves:color,mistletoe:yes},(t,o)=>o.leaves===undefined?P.tree(t,o.at,o):leafy(t,o)],
  birch:['at',{h,r,bark:color},(t,o)=>P.birch(t,o.at,o.h,o.r,o.bark)],
  willow:['at',{h,r,color},(t,o)=>P.willow(t,o.at,o.h,o.r,o.color)],
@@ -160,7 +161,11 @@ const walls={floors:num(0,40),storey:num(2,8),plinth:num(0,5),parapet:num(0,3),s
  // -1 is the lowest ground at the walls, -2 their mean.
  shapes:{shapes:true},
  // What belongs to the house and stands on the ground: steps, a fence, a tree in a tub.
- things:{things:true}}
+ things:{things:true},
+ // What the walls are made of, see surfaces. 1.7 is brick.
+ wallSurface:surface,
+ // lean: parts of these colours are not drawn from close by, to keep a house light. open: no flat roof, when shapes make one.
+ lean:colors,open:yes}
 kinds.house[1]={...walls,outline:{line:3}}
 const shapeWords={at:{place:true},along:dir,inks:{colors:600},of:{panels:true},foot:{place:true},points:{points:true},faces:{faces:true},feet:{feet:true},near:yes,baked:yes,surface}
 function drawMesh(t,o,y){
@@ -171,6 +176,17 @@ function drawMesh(t,o,y){
   const [u,v]=[1,2].map(k=>p[k].map((n,i)=>n-p[0][i])),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n)||1,k=o.baked?1:abs(n[1])/l>.3?1:.85+.1*abs(n[2]/l)
   const tag=tagOf(o.surface);p.length===4?t.quad(...p,c,tag,k):t.tri(...p,c,tag,k)
  }
+}
+// A large shape in short, as tools write it: {"at":[x,z],"points":[x,h,z, x,h,z, ...],"on":[...],"faces":"0,1,2,3 4,1,2 ...","cells":"0 0 1 ...","inks":[...]}.
+// Points are metres from "at". on: for each point its number in "feet", or null. A face names its first point by how far that is from the first point of
+// the face before, the others by how far they are from its first. cells: the colour of each face in base 36.
+function unpack(q,say){
+ const fail=()=>{say('"packed" is not complete');return {}},list=(v,f)=>Array.isArray(v)&&v.length<=900000&&v.every(f),num=v=>typeof v==='number'&&Number.isFinite(v)
+ if(!q||!list(q.at,num)||q.at.length!==2||!list(q.points,num)||q.points.length%3||typeof q.faces!=='string'||!/^[-\d, ]+$/.test(q.faces)||typeof q.cells!=='string'||!/^[\da-z ]+$/.test(q.cells)||!Array.isArray(q.inks)||q.on!==undefined&&!Array.isArray(q.on))return fail()
+ const points=[],faces=[],cells=q.cells.split(' '),[x,z]=q.at,mm=v=>Math.round(v*1000)/1000;let first=0
+ for(let i=0;i<q.points.length;i+=3){const foot=q.on?.[i/3];points.push([mm(x+q.points[i]),q.points[i+1],mm(z+q.points[i+2]),...foot==null?[]:[foot]])}
+ q.faces.split(' ').forEach((s,i)=>{const [a,...rest]=s.split(',').map(Number);first+=a;faces.push([first,...rest.map(v=>first+v),q.inks[parseInt(cells[i],36)]])})
+ return {points,faces}
 }
 // A pitched roof over the rectangle around the outline. The ridge runs along its longer side, turned: across.
 function pitched(s,p,t,y){
@@ -199,7 +215,8 @@ function drawHouse(s,p,t,toward){
  if(s.points&&!t.detail)drawMesh(t,s,y)
  if(s.bricks!==undefined){const from=s.bricksFrom??s.plinth??.8;courses(t,p,from,s.bricksTo??from+(s.floors||1)*(s.storey||2.8),s.bricks)}
  if(s.floors===0||(s.points||s.shapes)&&!s.floors)return
- const flat=!s.roof||s.roof==='flat',h=block(flat?s:{...s,roof:'pitched'},p,t.ground,t.quad,t.tri,t.fill,t.detail,toward)
+ const flat=!s.roof||s.roof==='flat',tag=tagOf(s.wallSurface),ink=s.wall??0xcfc6b4,pen=tag===1&&!s.lean?t.quad:(a,b,c,d,col,g=1,k=1)=>{if(!(t.detail&&s.lean?.includes(col)))t.quad(a,b,c,d,col,g===1&&col===ink?tag:g,k)}
+ const h=block(flat?s:{...s,roof:'pitched'},p,t.ground,pen,t.tri,s.open||!t.fill?()=>{}:t.fill,t.detail,toward)
  if(!flat&&s.roof!=='none')pitched(s,p,t,y+h)
 }
 // ---- Reading
@@ -272,6 +289,7 @@ export function readPatch(doc,zone=null){
  }
  function words(o,rules,w,known){
   const out={}
+  if(o.packed&&rules.points){const {packed,...rest}=o;o={...rest,...unpack(packed,what=>say(w,what))}}
   for(const [k,v] of Object.entries(o)){
    if(known.includes(k)||k==='note')continue
    if(k==='only'&&rules!==shapeWords){out[k]=value(only,v,w+'.only');continue}

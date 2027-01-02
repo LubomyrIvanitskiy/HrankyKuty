@@ -7,9 +7,10 @@ const {hypot,cos,sin,PI,max,min,floor,round,ceil,abs,sqrt}=Math
 const pair={pair:true},shift=num(-20000,20000)
 const noise=(s,d)=>.5+.5*sin(s*.83+d*2.1)*cos(s*.37-d*1.3)
 function dice(x,z,k=0){let q=1+floor(1e9*abs(sin(x*12.9898+z*78.233+k*37.719)));return ()=>(q=q*16807%2147483647)/2147483647}
+const rand=s=>{let q=1+Math.floor(1e9*abs(sin(s*12.9898)));return ()=>(q=q*16807%2147483647)/2147483647}
 const mix=(list,v)=>list[min(list.length-1,v*list.length|0)]
 const along=({line,shift=0,mirror})=>{const on=way(line);return (s,e)=>on(s+shift,mirror?-e:e)}
-function track(pts){
+export function track(pts){
  const L=[0];for(let i=1;i<pts.length;i++)L.push(L[i-1]+hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]))
  const len=L[L.length-1],P=s=>{let i=1;while(i<pts.length-1&&L[i]<s)i++;const q=(s-L[i-1])/(L[i]-L[i-1]||1),[a,b]=pts[i-1],[c,d]=pts[i];return [a+(c-a)*q,b+(d-b)*q]}
  const dir=s=>{const k=min(2,len/3),a=P(max(0,s-k)),b=P(min(len,s+k)),l=hypot(b[0]-a[0],b[1]-a[1])||1;return [(b[0]-a[0])/l,(b[1]-a[1])/l]}
@@ -286,6 +287,15 @@ export const species={
   const n=14+Math.round(h)
   for(let i=0;i<n;i++){const u=s+1.1*noise(i*3.1,s),v=D(u)+w*(noise(s*3,i*1.7)-.5)*1.1,g=H(u)*(.55+.75*noise(i*2.3,s*1.9)),l=(noise(i,s*5)-.5)*(1.2+h*.2),b=i%3?.035+.009*h:.16,y=i%3?.2*g*noise(s,i):0,K=i%3?1:.62
    t.tri(at(t,u-b,v,y),at(t,u+b,v,y),at(t,u+l,v+l*.5,g*K),[0x655850,0x75675b,0x5c5048,0x7a6a58][i%4],1,.72+.32*noise(i,u))}
+ }
+ }],
+ // Dry pods in the crown of a tree of height h, n of them.
+ pods:['at',{h,r,n:num(1,3000)},(t,{at:[x,z],h=10,r=3,n=750})=>{
+ if(t.detail)return
+ const y=t.ground(x,z),R=rand(x+z)
+ for(let i=0;i<n;i++){
+  const a=R()*2*PI,v=2*R()-1,k=.62+.42*R(),d=sqrt(1-v*v)*r*k,p=[x+d*cos(a),y+h*.66+v*h*.34*k,z+d*sin(a)],s=.13+.13*R(),w=.22*(R()-.5)
+  t.tri(p,[p[0]+w,p[1]-s*1.7,p[2]+w*(R()-.5)],[p[0]+w+.35*s*(R()<.5?-1:1),p[1]-s*.9,p[2]+.35*s*(R()-.5)],[0x3b2e28,0x4a3a30,0x2f2724][i%3],1,.8+.4*R())
  }
  }],
  // Balls of mistletoe in the crown of a tree of height h and half width r. n: how many.
