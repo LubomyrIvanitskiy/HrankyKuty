@@ -32,7 +32,7 @@ Is the place in `docs/map/zones/zones.json`? Then its `id` is your `zone`, and y
 node tools/make-zone.mjs myvillage "Моє Село" 24.0123 49.5678 1.5 --file /tmp/work/myvillage.json
 ```
 
-Small latin letters for the id, the name, longitude and latitude of the middle, half of the side in km (1 to 2.5). The file has the relief, streets, outlines of houses, water and woods from open data. A patch cannot be made for `hranky` yet.
+Small latin letters for the id, the name, longitude and latitude of the middle, half of the side in km (1 to 2.5). The file has the relief, streets, outlines of houses, water and woods from open data. The village of the site, `hranky`, has houses with numbers and a history of their own: a patch gives them a new look from the year of the film on.
 
 **Coordinates** are metres of the zone: `x=(lon-frame.lon)*frame.mx` to the east, `z=(lat-frame.lat)*frame.mz` to the north. `frame` is in the zone file, or in `zones.json`. For `rozdil` it is lon 24.164, lat 49.472, mx 74100, mz 111180. Points in an annotation with `track` use the numbers of `rozdil`, so for another zone take `track`. Points in a `hranky.drive` file fit their zone as they are.
 
@@ -50,18 +50,21 @@ Make a list for every 4 to 5 seconds: what would a local miss? Houses (floors, c
 Start from `docs/map/zones/example.patch.json`: an invented street that uses every word. `node tools/patch.mjs words` lists the words with their limits.
 
 ```json
-{"format":"hranky.patch","version":1,"zone":"myvillage","name":"Вулиця Шкільна",
+{"format":"hranky.patch","version":1,"zone":"myvillage","name":"Вулиця Шкільна","date":"2026-12-31",
  "streets":[{"id":"shkilna-1","route":[[10,20],[84,66]],"pave":false,"clear":20,
   "buildings":[{"at":[31,40],"floors":1,"wall":"#d9cfae","front":".w.w.","end":"w.w","roof":"gable","rise":2.6,"roofColor":"#7a4a3c","chimneys":1}],
   "things":[{"kind":"fence","line":[[20,30],[44,45]],"type":"bars","h":1.5,"color":"#3f5a48"},
             {"kind":"tree","at":[25,36],"h":8,"r":2.4,"leaves":"#5d7f3e"}]}]}
 ```
 
+**Date.** `"date":"2026-12-31"` beside `name` is the day of the film (the annotation has it as `date`), or only its year. The patch changes the settlement from that year on. Earlier years stay as they were, so always write it.
+
 **Street**
 - `route`: the driven line. `pave:false`: the map lays no pavements along it, you draw them with `path` and `kerb`.
 - `clear`: within so many metres the map plants no trees of its own. Use it where you list the real ones.
 - `winter:true` when the trees on the film are bare.
 - `hide`: points inside outlines that do not exist any more.
+- In `hranky` the trees and fences that the map had guessed within `clear` metres of the route end in the year of the film, so list the real ones.
 
 **Houses** take the outline of the map data that holds the point `at`. Give `outline` if that one is wrong.
 - Rows `front`, `back`, `end` are read from left to right as seen from outside, one for all floors or a list from the ground up: `w` window, `W` wide, `n` narrow, `b` open balcony, `g` glazed balcony, `x` either, `s` staircase with its entrance, `d` shop door, `v` shop window, `.` wall. The front looks at the route, or at the point `face`.

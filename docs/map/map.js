@@ -345,7 +345,9 @@ const plain=!!placeZone?.frame,GEO=placeZone?.frame||{lon:24.164,lat:49.472,mx:7
 // Neither the empty slope nor such a settlement has a village.
 const apart=sand||plain
 // The settlement that is drawn from the map data, and the land it takes: [west, south, east, north].
-const townOf=plain?placeZone.town||placeZone.id:'rozdil',townBox=plain?placeZone.bounds:[-4900,-2100,-1050,2400]
+// The village with streets from patches: their things are drawn by the same code as the town, as the object "film". See layFilm().
+const filmed=placeZone?.id==='hranky'&&placePatches.length>0,filmPlaces=filmed?placePatches.flatMap(p=>p.doc.streets.flatMap(s=>[...s.route||[],...s.things.flatMap(o=>o.line||[o.at])])):[]
+const townOf=plain?placeZone.town||placeZone.id:filmed?'film':'rozdil',townBox=plain?placeZone.bounds:filmPlaces.length?[0,1].map(k=>Math.min(...filmPlaces.map(p=>p[k]))-60).concat([0,1].map(k=>Math.max(...filmPlaces.map(p=>p[k]))+60)):[-4900,-2100,-1050,2400]
 // The drafts of each such place are kept apart: a tree planted there must not grow in the village.
 const placeMark=plain?placeZone.id+'.':''
 let placeRelief=null
@@ -355,7 +357,7 @@ if(placeName!=='Гранки-Кути'){document.title=document.title.replace('�
 const goneToday=(set,year)=>plain?new Set():World.gone(set,year)
 if(plain)SkyClock.move(GEO.lat,GEO.lon)
 World.mount(await bundles['history/walks.json'])
-const baseWorld=World
+let baseWorld=World
 if(!plain)Huts.openRavine(World.get('stream.kuty').line)
 Huts.init(World.doc.objects.filter(o=>o.mark?.[0]===1779).map(o=>Array.isArray(o.at[0]?.v)?o.at[0].v:o.at))
 const location={hash:'',search:''}
@@ -4007,7 +4009,7 @@ async function loadLand(){
    for(let k=0;k<n;k++)schedule(x+dx*k/n,z+dz*k/n,{margin:[x+dx*k/n,z+dz*k/n,dx/n,dz/n]})
   }
   for(const [row,path] of land.fences.entries())for(let j=1;j<path.length;j++)schedule(...path[j-1],{row,fence:[path[j-1],path[j]],finish:j===path.length-1,tone:floor(hash(floor(path[0][0]),floor(path[0][1]))*4)})
-  await greening;landReady=true;indexStreets();if(expanded){streetPick.hidden=!streetGroups.size;nextMap=0;placeHint()}relight();clearMesh();prev=''
+  await greening;await layFilm().catch(e=>console.warn('Зняті вулиці',e));landReady=true;indexStreets();if(expanded){streetPick.hidden=!streetGroups.size;nextMap=0;placeHint()}relight();clearMesh();prev=''
  }finally{landPending=false}
 }
 function shed(p,t){return !t&&hypot(p[1][0]-p[0][0],p[1][1]-p[0][1])*hypot(p[2][0]-p[1][0],p[2][1]-p[1][1])<52}
@@ -4622,6 +4624,14 @@ async function keepHouses(next){
 const reviewedVersions=new Map()
 const previewOldDrafts=new Set()
 let oldDrafts=[]
+// Houses as the patches with filmed streets show them: a version from the year of the film on. See layFilm().
+let filmRows=[],filmHouses=new Map(),filmShown=new Set()
+// Before the year of the film the map shows such a house as it did without the patch.
+function turnFilm(year){
+ const next=new Set([...filmHouses].filter(([,o])=>!year||year>=o.year).map(([id])=>id)),turned=[...filmHouses.keys()].filter(id=>next.has(id)!==filmShown.has(id))
+ filmShown=next
+ if(turned.length&&!swapHouses(turned)){clearMesh();relight()}
+}
 let actions=[],todayEdits=new Map()
 let localVersions=[],versions=BuildingHistory.index(BuildingHistory.published)
 let displayYear=0,datedHouses=new Map(),modernVersions=new Map()
@@ -4688,7 +4698,7 @@ function applyBuildingYear(year,base,force=false){
   atlas=null;nextMap=0
  }
  displayYear=year;datedHouses=next
- syncToday()
+ syncToday();turnFilm(year)
  if(changed)invalidateHistory()
  const useModern=!base&&next.size
  if(rebuild&&(changed||!!modernVersions.size!==!!useModern||force)){
@@ -4704,7 +4714,10 @@ function applyBuildingYear(year,base,force=false){
 function rebuildVersionStops(){
  oldDrafts=localVersions.filter(BuildingHistory.oldVerandaDraft)
  const active=localVersions.filter(r=>!oldDrafts.includes(r)||previewOldDrafts.has(r.key))
- versions=BuildingHistory.index([...BuildingHistory.published,...reviewedVersions.values(),...active])
+ // A house from a film of this year is the house of today: the slider needs no stop of its own for it.
+ versions=BuildingHistory.index([...BuildingHistory.published,...filmRows.filter(r=>r.year<new Date().getFullYear()&&!custom.houses[r.id]&&!approvedModels[r.id]),...reviewedVersions.values(),...active])
+ // A filmed street has its year on the slider, so that one can look at the days before it.
+ for(const {doc} of placePatches)if(doc.date&&+doc.date.slice(0,4)<new Date().getFullYear())versions.years.add(+doc.date.slice(0,4))
  HouseRevisions.connect(versions,approvedModels[892]?.plan)
  todayEdits=HouseRevisions.overlay(versions,actions)
  for(const year of versions.years){
@@ -4882,7 +4895,7 @@ function currentHouse(i){
  if(preview&&i===editIndex)return preview
  const local=custom.houses[i],approved=approvedModels[i]
  if(approved&&local&&((Number(i)===publicId&&local===initialDraft)||mirroredDrafts.get(String(i))===local))return approved
- return local||approved
+ return local||approved||(filmShown.has(Number(i))?filmHouses.get(Number(i)).look:undefined)
 }
 if(custom.houses[570]?.door?.[0]>=4)custom.houses[570].door=[1,.5]
 let summer=location.hash==='#summer2005'
@@ -5219,6 +5232,28 @@ function takeHouse(id){
  selectTree({id:key,type:'house',species:'house',at:[...now?.at||from.map(n=>Math.round(n*10)/10)],turn:now?.turn||0,
   height:clamp(top-surface(hx+from[0],hz+from[1]),2,60),width:clamp(2*far,3,200)})
 }
+// Filmed streets in the village. A house of a patch is the same house bN with another look from the year of the film on,
+// so its card, its years, its editor and the walls follow. What people made by hand stays over it. The trees and fences
+// that the map had guessed along the street end in that year, earlier years keep them.
+async function layFilm(){
+ if(!filmed)return
+ const {housesOf,clearedBy}=await import('./novyi-rozdil/village.js?v=sv26'),docs=placePatches.map(p=>p.doc),now=new Date().getFullYear(),ground=(a,b)=>surface(hx+a,hz+b)
+ const {rows,gone,missed}=housesOf(docs,village.houses.map(([p],i)=>neverStood.has(i)||rooted.has(i)?null:p),ground,now),cleared=clearedBy(docs,canopy||[],land.fences,now)
+ if(missed.length)console.warn('Патч: тут немає хат',JSON.stringify(missed))
+ filmRows=rows.map(({id,year,lists,floors,name})=>{
+  const outline=village.houses[id][0],base=townBase(outline,ground),{local}=PlanBridge.frame(outline),plan=PlanBridge.create(outline,clamp(Math.round(floors),1,10),'#cabfab','#77756f',null)
+  plan.parts=[HouseGeometry.fromBuffers('Будинок',[[lists[0],false],[lists[1],true]],(x,y,z)=>[...local([x,z]),y-base])]
+  plan.exact=plan.noAutoEaves=true;plan.version=2
+  return {id,year,source:'Зйомка вулиці · '+name,plan}
+ })
+ filmHouses=new Map(filmRows.slice().sort((a,b)=>a.year-b.year).map(r=>[r.id,{year:r.year,look:PlanBridge.legacy(r.plan)}]))
+ const ends=[...gone.map(o=>['b'+(o.id+1),o.year]),...cleared.trees.map(([i,y])=>['t'+(i+1),y]),...cleared.fences.map(([i,y])=>['f'+(i+1),y])].map(([id,year])=>{
+  const o=baseWorld.get(id),life=o.life.filter(s=>s.from<year).map(s=>s.to===null||s.to>year?{...s,to:year}:s)
+  return {id,type:o.type,parent:o.parent,life:[...life,{from:year,to:null,v:false,src:'patch'}]}
+ })
+ if(ends.length){baseWorld=baseWorld.amend(ends);treesChanged()}
+ rebuildVersionStops();syncToday();turnFilm(displayYear)
+}
 // The fences of the village are rows of zones/hranky.json too: fN is the N-th line of land.fences.
 let yardRows=null
 function yardFences(){
@@ -5255,13 +5290,13 @@ function layFence(v,o){
 }
 // The fences and things of the town that nobody has changed.
 function townStreet(year){
- if(!townStands())return []
+ if(!townDraws())return []
  return ['fence','thing'].flatMap(type=>World.at(year,type,thingSets[type])).filter(o=>!treeEdits.has(o.id)).map(o=>({id:o.id,type:o.type,species:o.species,at:[o.x,o.z],height:o.height,width:o.width||YardForms.kinds[o.species].width,turn:0}))
 }
 function syncTownThings(){
  syncTownWays()
  const gone=new Set()
- if(townStands())for(const set of [...Object.values(thingSets),'woods.'+townOf]){const {key,rows}=World.doc.sets.find(s=>s.id===set);for(const i of World.gone(set,displayYear))gone.add(key+(rows?.[i]?.[0]??i+1))}
+ if(townDraws())for(const set of [...Object.values(thingSets),'woods.'+townOf]){const {key,rows}=World.doc.sets.find(s=>s.id===set)||{};if(key)for(const i of World.gone(set,displayYear))gone.add(key+(rows?.[i]?.[0]??i+1))}
  const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfow]\d+$/.test(id)).map(id=>[id,id[1]==='t'||id[1]==='w'?'':JSON.stringify(townThing(id))])),changed=new Set()
  for(const id of new Set([...gone,...townGone]))if(gone.has(id)!==townGone.has(id))changed.add(id)
  for(const id of new Set([...edits.keys(),...townEdits.keys()]))if(edits.get(id)!==townEdits.get(id))changed.add(id)
@@ -6067,6 +6102,8 @@ function townStands(){
  if(year!==townAsked){townAsked=year;townAnswer=includeRozdil&&!!World.on(townOf,year)}
  return townAnswer
 }
+// The town, or in the village the streets that somebody filmed there.
+const townDraws=()=>townStands()||filmed&&World.on(townOf,houseYear())
 const townOver=p=>!!p&&townStands()&&surveyedCity(...p)
 const omittedBuildings={has:i=>neverStood.has(i)||filmedHouses.has(i)&&townStands(),get size(){return neverStood.size+(townStands()?filmedHouses.size:0)}}
 let village=null,localMesh=null,loadingVillage=false
@@ -6134,7 +6171,7 @@ function houseShell(index,cx,cz,v,start,end=v.length){
 // Is there a filmed street of the town? Known before the village is built: see cover.js.
 let townCovers=null
 const readCover=async()=>{
- const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv25'),window.fetch('novyi-rozdil/cover.json?v=sv25').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
+ const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv26'),window.fetch('novyi-rozdil/cover.json?v=sv26').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
  m.setCover(data);townCovers=m.covered
 }
 // A settlement without a village still has all lists that the code looks through, only empty.
@@ -9262,12 +9299,17 @@ function ringRoad(x,z){
 }
 const surveyedCity=(x,z)=>includeRozdil&&!plain&&x> -1500&&(schoolQuarter(x,z)>0||x< -1050&&z> -590&&z<338||z> -1060&&z<= -590&&x<(z> -770?-1018:-1030))
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
-let townDrawn=null,townAbsent=new Set(),townYear=null
+let townStreets=null,townDrawn=null,townAbsent=new Set(),townYear=null
 // Filmed buildings that do not stand in the shown year.
 function askTown(){
  if(townYear===displayYear)return
  townYear=displayYear
  syncTownThings()
+ // A patch is there only from the year of its film on.
+ const streets=placePatches.filter(p=>!p.doc.date||!displayYear||displayYear>=+p.doc.date.slice(0,4)).length,other=townStreets!==null&&townStreets!==streets
+ townStreets=streets
+ if(other)rozdil?.reset()
+ if(filmed)return
  const gone=new Set([...World.gone('houses.'+townOf,displayYear)].map(i=>World.get('nr'+(i+1))?.part))
  if(gone.size===townAbsent.size&&[...gone].every(p=>townAbsent.has(p)))return
  townAbsent=gone;rozdil?.reset()
@@ -9305,16 +9347,16 @@ function updateRozdil(){
   if(townDrawn!==null){freeClose();clearGroves();shadowRevision++;atlas=null;nextMap=nextDriveMap=0;lastDriveMap='';prev=''}
   townDrawn=townStands()
  }
- if(townStands())askTown()
+ if(townDraws())askTown()
  settleHouses()
- if(townStands()&&townRevision!==treeRevision)syncTownThings()
+ if(townDraws()&&townRevision!==treeRevision)syncTownThings()
  const x=X-hx,z=Z-hz
- const active=includeRozdil&&!!village&&(cityRide||townStands())&&x<(cityRide?3100:townBox[2]+(plain?1300:510))&&x>townBox[0]-1300&&z>townBox[1]-1250&&z<townBox[3]+1250&&Y-surface(X,Z)<2300
+ const active=(includeRozdil||filmed)&&!!village&&(cityRide||townDraws())&&x<(cityRide?3100:townBox[2]+(plain?1300:510))&&x>townBox[0]-1300&&z>townBox[1]-1250&&z<townBox[3]+1250&&Y-surface(X,Z)<2300
  if(!active&&!cityActive)return
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv25').then(m=>{townKey=m.thingKey;return m.create({place:plain?placeZone:null,patches:placePatches.map(p=>p.doc),missing:thingMissing,lost:roadLost(m.waysIndex),woods:plain?null:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv26').then(m=>{townKey=m.thingKey;return m.create({place:plain?placeZone:filmed?{name:'Гранки-Кути',frame:GEO,bounds:townBox,only:true}:null,patches:placePatches.map(p=>p.doc),patchYear:()=>displayYear,missing:thingMissing,lost:roadLost(m.waysIndex),woods:plain||filmed?null:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,moves:()=>townMoves,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -18825,7 +18867,7 @@ function standingTrees(){
  }
  list.push(...townStreet(year).filter(o=>near(...o.at)))
  if(!year||todayStands(year))for(const [i,o] of yardFences().entries())if(near(o.x,o.z)&&!absentFences.has(i)&&!treeEdits.has(o.id)&&!townOver(o.line[0]))list.push({id:o.id,type:'fence',species:o.species,at:[o.x,o.z],height:o.height,width:o.width,turn:0})
- if(townStands())for(const t of World.at(year,'tree','trees.'+townOf))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
+ if(townDraws())for(const t of World.at(year,'tree','trees.'+townOf))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
   const known=TreeForms.kinds[t.species]||YardForms.kinds[t.species]
   list.push({id:t.id,type:'tree',at:[t.x,t.z],height:t.height,width:t.width,...known&&{species:t.species}})
  }
@@ -19623,13 +19665,12 @@ function filesSheet(){
   try{
    let doc
    try{doc=JSON.parse(await file.text())}catch{throw Error('Це не джсон.')}
-   const {readPatch,readZone}=await import('./novyi-rozdil/patch.js?v=sv25')
+   const {readPatch,readZone}=await import('./novyi-rozdil/patch.js?v=sv26')
    if(doc?.format==='hranky.zone'){const o=readZone(doc),id=await ZoneMap.mine.addZone(o);return goPlace({id,frame:o.zone.frame,start:firstStreet(o.patches[0])})}
    if(doc?.format!=='hranky.patch')throw Error('Потрібен файл зони або патч вулиць.')
    // The settlement that is open now, or one from the list, or one of one's own.
    const fits=z=>(z.town||z.id)===doc.zone,to=[placeZone,...zoneList].find(z=>z&&fits(z))
    if(!to)throw Error('Населеного пункту «'+String(doc.zone).slice(0,40)+'» тут немає. Спершу додайте його файл.')
-   if(to.id==='hranky')throw Error('Патчі для Гранок-Кутів ще не підтримуються.')
    const clean=readPatch(doc,{id:doc.zone,bounds:to.bounds});await ZoneMap.mine.addPatch(to.id,clean)
    return goPlace({...to,start:firstStreet(clean)||to.start})
   }catch(e){add.disabled=false;say(String(e?.message||e).split('\n').slice(0,4).join('\n'))}
@@ -20914,7 +20955,7 @@ import('./models.js?v=main1').then(api=>api.watchModels((plans,id,original)=>{
  mirrorDrafts()
  if(plan)approvedModels[id]=PlanBridge.legacy(plan)
  else delete approvedModels[id]
- if(String(id)==='892'){
+ if(String(id)==='892'||filmHouses.has(+id)){
   rebuildVersionStops()
   choosePeriod(selectedPeriod,true)
  }
