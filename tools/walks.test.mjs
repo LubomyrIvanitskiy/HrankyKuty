@@ -1,9 +1,10 @@
+import {bothZones} from './zone-files.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import '../docs/map/world.js'
 import '../docs/map/walks.js'
 const read=f=>JSON.parse(readFileSync(new URL('../docs/map/history/'+f,import.meta.url)))
-const w=TimeWorld.open(read('world.json'))
+const w=TimeWorld.open(bothZones())
 w.mount(read('walks.json'));w.check()
 for(const walk of Walks.list(w))for(let t=0;t<=walk.length;t+=.25){
  const s=Walks.state(w,walk.id,t)

@@ -1,4 +1,4 @@
-// The whole village as objects in time. history/world.json is the original, one format for
+// The whole village as objects in time. zones/hranky.json is the original, one format for
 // a house, a tree, a pond, a bridge and a road:
 //   {"id","parent","type","life":[{from,to,v,src}], ...properties}
 // A step may also change smoothly: "till" is the value at its end, "along" is a line walked from
@@ -53,7 +53,7 @@ globalThis.TimeWorld=(()=>{
   }
  }
  function open(doc,files={},guests=[]){
-  if(doc.format!=='hranky.world'||doc.version!==1)throw Error('world.json: невідомий формат')
+  if(doc.format!=='hranky.world'||doc.version!==1)throw Error('Файл зони: невідомий формат')
   const whole=doc
   if(doc.objects.some(o=>o.branch))doc={...doc,objects:pick(doc.objects.filter(o=>o.id),doc.branch)}
   const single=new Map(),lists=new Map(),cache=new Map()

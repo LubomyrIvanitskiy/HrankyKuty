@@ -1,6 +1,6 @@
 // Every settlement is a zone with a file of its own, as in a game. zones/zones.json lists them: the name, the file and
 // the border. Only the file of the place where the person is gets loaded. What is seen of the neighbour from there, its
-// "edge", lies in the same file and is kept by whoever makes that settlement.
+// "edge", lies in a file beside it (near) that tools/zone-edge.mjs makes.
 // A border is a list of shapes, a shape is a list of half-planes [a,b,c]: inside is where a*x+b*z+c > 0 for all of them.
 globalThis.ZoneMap=(()=>{
  // Metres beyond the border into the zone, negative outside.
@@ -33,6 +33,8 @@ globalThis.ZoneMap=(()=>{
   const {files,edge,zone,...first}=docs[0]
   return {...first,sources:Object.assign({},...docs.map(d=>d.sources)),objects:[...objects.values()],sets:[...sets.values()]}
  }
+ // A zone together with what is seen of its neighbour from there.
+ const withEdge=(doc,near)=>!near?doc:{...doc,sources:{...near.sources,...doc.sources},objects:[...doc.objects,...near.objects],sets:[...doc.sets,...near.sets],edge:near.edge,files:near.files}
  // In the cut lists of an edge null keeps the number of what is left out. Here it gets an empty shape again.
  const blanks={houses:()=>[[],0],forms:()=>[0,[],[]],roofRGB:()=>[120,120,120],fences:()=>[[0,0]],fronts:()=>[[0,0]]}
  function file(doc,key){
@@ -44,11 +46,13 @@ globalThis.ZoneMap=(()=>{
  }
  const get=async f=>{const r=await fetch(f);if(!r.ok)throw Error(f+' '+r.status);return r.json()}
  // First which zone it is, so that only its own ground is asked for. "packs" are the files of that ground.
- async function find(place){const {zones:list,version}=await get('zones/zones.json?v=4');return {list,version,zone:choose(list,place)}}
+ async function find(place){const {zones:list,version}=await get('zones/zones.json?v=5');return {list,version,zone:choose(list,place)}}
  const needs=({list,zone},pack)=>!zone||zone.packs.includes(pack)||!list.some(z=>z.packs.includes(pack))
  async function load({list,version,zone}){
-  const docs=await Promise.all((zone?[zone]:list.filter(z=>!z.frame)).map(z=>get(z.file+'?v='+(z.rev||version))))
-  return {list,zone,doc:zone?docs[0]:join(docs)}
+  const of=(z,f)=>get(f+'?v='+(z.rev||version))
+  if(!zone)return {list,zone,doc:join(await Promise.all(list.filter(z=>!z.frame).map(z=>of(z,z.file))))}
+  const [doc,near]=await Promise.all([of(zone,zone.file),zone.near&&of(zone,zone.near)])
+  return {list,zone,doc:withEdge(doc,near)}
  }
- return {side,at,choose,door,join,file,find,needs,load}
+ return {side,at,choose,door,join,withEdge,file,find,needs,load}
 })()

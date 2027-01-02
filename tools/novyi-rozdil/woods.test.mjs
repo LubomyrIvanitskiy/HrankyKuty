@@ -1,4 +1,5 @@
 // node tools/novyi-rozdil/woods.test.mjs : trees of the woods have numbers and make way, islands are land.
+import {bothZones} from '../zone-files.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {unpack,pack,covers} from '../../docs/map/novyi-rozdil/woods.js'
@@ -8,7 +9,7 @@ import {area} from '../../docs/map/novyi-rozdil/data.js'
 import '../../docs/map/world.js'
 import '../../docs/map/water.js'
 const map=new URL('../../docs/map/',import.meta.url),read=f=>readFileSync(new URL(f,map))
-const trees=unpack(new Uint8Array(read('novyi-rozdil/woods.bin')).buffer),world=TimeWorld.open(JSON.parse(read('history/world.json')))
+const trees=unpack(new Uint8Array(read('novyi-rozdil/woods.bin')).buffer),world=TimeWorld.open(bothZones())
 assert.ok(trees.length>15000&&trees.every(t=>covers(...t.at)&&t.height>5&&t.height<11))
 assert.deepEqual(unpack(pack(trees.slice(0,50).map(t=>[...t.at,t.height])).buffer),trees.slice(0,50))
 assert.ok(world.get('nw'+trees.length)&&!world.get('nw'+(trees.length+1)))

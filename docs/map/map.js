@@ -181,7 +181,7 @@ function show(i,y,base,carried=false){
 return {sites,init,number,matches,key,jump,hint,route:route(),fields,nameOf,show,dialog,get mode(){return mode},set mode(x){mode=x}}
 })()
 
-// Every house, tree, stream, road, bridge and landmark with its years: history/world.json.
+// Every house, tree, stream, road, bridge and landmark with its years: zones/hranky.json.
 let World=null
 // An empty slope to play with land and water: the same engine and tools without the village.
 const sand=!!globalThis.sand
@@ -2388,7 +2388,7 @@ async function edgeGround(){
  const file=await window.fetch(placeZone.ground+'?v=1')
  if(!file.ok)throw Error(placeZone.ground)
  const all=new Uint8Array(await new Response(file.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),n=512*512*4
- // The pieces of the fine relief on this side (tools/split-zones.mjs).
+ // The pieces of the fine relief on this side (tools/zone-edge.mjs).
  const pieces=(w,h)=>{
   const m=Math.ceil(w/32),size=m*Math.ceil(h/32),count=new Int32Array(all.slice(at,at+4).buffer)[0],table=new Int16Array(all.slice(at+4,at+4+size*2).buffer),from=at+4+size*2
   const data=all.slice(from,at=from+count*1024)
@@ -4592,7 +4592,7 @@ try{
 // Changes of houses belong to a world like everything else: see world-houses.js. All of them are kept here,
 // custom, localVersions and actions hold those of the world that is seen.
 const houseShelf=WorldHouses.shelf()
-// Every building of Novyi Rozdil is the object nrN of world.json. Its plans and papers are kept under the number TOWN + N.
+// Every building of Novyi Rozdil is the object nrN of zones/rozdil.json. Its plans and papers are kept under the number TOWN + N.
 const TOWN=100000,isTown=id=>/^\d+$/.test(id)&&+id>TOWN
 houseShelf.drafts.set(WorldHouses.MAIN,custom)
 // The worlds are read a little later. Until then the last choice tells whose houses to begin with.
@@ -4997,7 +4997,7 @@ function houseHit(px,py,anchor){
  if(anchor&&id>=0)anchor.push(x+best*dx,y+best*dy,z+best*dz)
  return id
 }
-// Every building of Novyi Rozdil is the object nrN of world.json (houses.rozdil). Its plans, like those of a village
+// Every building of Novyi Rozdil is the object nrN of zones/rozdil.json (houses.rozdil). Its plans, like those of a village
 // house, are kept under a number: TOWN + N. The town draws a changed house from its plan, so walls and roof follow it.
 const townSeen=new Map()
 let townParts=null
@@ -5035,7 +5035,7 @@ function townHit(px,py,far){
  return null
 }
 // The draft of a town house for its drawing. The lowest ground at its walls is the zero of the plan.
-// The trees, fences, poles, signs and kiosks of the town are rows of world.json as well. The town draws each of them
+// The trees, fences, poles, signs and kiosks of the town are rows of zones/rozdil.json as well. The town draws each of them
 // unless it does not stand in the shown year or a person changed it: then the changed one is drawn like any own tree.
 const thingSets={tree:'trees.'+townOf,fence:'fences.'+townOf,thing:'things.'+townOf}
 let townKey=null,townThings=null,townGone=new Set(),townEdits=new Map(),townRevision=-1
@@ -5219,7 +5219,7 @@ function takeHouse(id){
  selectTree({id:key,type:'house',species:'house',at:[...now?.at||from.map(n=>Math.round(n*10)/10)],turn:now?.turn||0,
   height:clamp(top-surface(hx+from[0],hz+from[1]),2,60),width:clamp(2*far,3,200)})
 }
-// The fences of the village are rows of world.json too: fN is the N-th line of land.fences.
+// The fences of the village are rows of zones/hranky.json too: fN is the N-th line of land.fences.
 let yardRows=null
 function yardFences(){
  if(!land?.fences||!landReady)return []
@@ -6058,7 +6058,7 @@ const includeRozdil=zone!=='hranky'
 const archiveNR=includeRozdil&&new URLSearchParams(location.search).get('nr')==='1980'
 const neverBuilt=plain?[]:World.never('houses.today')
 const neverStood=new Set(archiveNR?[...neverBuilt,776]:neverBuilt)
-// Novyi Rozdil is an object of world.json like the village: it stands in the years of its life.
+// Novyi Rozdil is an object of its own file like the village: it stands in the years of its life.
 // While it does, its filmed houses take the place of these outlines. In the other years the outlines stay.
 const filmedHouses=new Set()
 let townAsked=null,townAnswer=false
@@ -15576,14 +15576,14 @@ function drawPeople(){
 }
 
 // Trees that someone edited or planted in this browser. Each is an object of the village with the
-// same fields as in history/world.json, so it stands only in its own years.
+// same fields as in zones/hranky.json, so it stands only in its own years.
 const treeYear=()=>epoch?epoch.year:todayStands(displayYear)?displayYear:0
 function treesChanged(){
  World=baseWorld.amend([...treeEdits.values()])
  treeRevision++;epochs.size&&invalidateHistory();syncToday();clearGroves();atlas=null;prev=''
  syncTownThings()
 }
-// The springs that people of the village have shown: spring.1 and on in history/world.json. One that somebody has put
+// The springs that people of the village have shown: spring.1 and on in zones/hranky.json. One that somebody has put
 // on the same place, or has changed, stands instead of it.
 const knownSprings=(world,year)=>sand?[]:world.at(year,'thing').filter(o=>o.species==='spring'&&/^spring\.\d+$/.test(o.id)&&o.at)
 const knownSpring=o=>knownSprings(baseWorld,0).find(q=>q.id===o.id||hypot(q.at[0]-o.at[0],q.at[1]-o.at[1])<10)

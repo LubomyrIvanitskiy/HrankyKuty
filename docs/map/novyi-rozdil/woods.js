@@ -1,6 +1,6 @@
 // The woods of the town beyond the filmed streets. Nobody has counted these trees: the map data gives the edges of a
 // wood, and trees were set inside it once (tools/novyi-rozdil/world.mjs). Since then each has a number, its row in woods.bin:
-// nw1 is the first. world.json keeps their years (woods.rozdil).
+// nw1 is the first. zones/rozdil.json keeps their years (woods.rozdil).
 export const BOUNDS=[-4900,-2100,-1050,2400],LONG=6
 const {min,max,sin,cos}=Math
 export const wooded=kind=>['forest','wood','park','garden'].includes(kind)
