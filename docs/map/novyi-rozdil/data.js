@@ -29,14 +29,10 @@ export function value(b){
  return v
 }
 export const delta=n=>n&1?-(n+1)/2:n/2
-// Where zero is and how long a degree is there. Each settlement may have its own, so that its metres are true.
-export const frame={lon:24.164,lat:49.472,mx:74100,mz:111180}
-export const settle=f=>Object.assign(frame,f)
-export const point=(x,y)=>[(360*x/16384-180-frame.lon)*frame.mx,(180/PI*Math.atan(Math.sinh(PI*(1-y/8192)))-frame.lat)*frame.mz]
-const column=x=>Math.floor((frame.lon+x/frame.mx+180)/360*16384),row=z=>Math.floor((1-Math.asinh(Math.tan((frame.lat+z/frame.mz)*PI/180))/PI)*8192)
+export const point=(x,y)=>[(360*x/16384-180-24.164)*74100,(180/PI*Math.atan(Math.sinh(PI*(1-y/8192)))-49.472)*111180]
 export function grid([l,b,r,t]){
  const cells=[]
- for(let x=column(l);x<=column(r);x++)for(let y=row(t);y<=row(b);y++){
+ for(let x=9280;x<=9300;x++)for(let y=5570;y<=5620;y++){
   const [x0,z1]=point(x,y),[x1,z0]=point(x+1,y+1)
   if(x0<r&&x1>l&&z0<t&&z1>b)cells.push({x,y,key:x+'-'+y,box:[Math.max(l,x0),Math.max(b,z0),Math.min(r,x1),Math.min(t,z1)]})
  }

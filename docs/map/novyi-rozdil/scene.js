@@ -1,16 +1,19 @@
-import {grid,download,settle} from './data.js?v=sv24'
-import {meshSteps,inside} from './mesh.js?v=sv24'
-import {roadIndex,widths,walking} from './clearance.js'
-import {film} from './film.js?v=sv24'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv24'
+import {landscape,local,walking} from './promenade.js?v=sv22'
+import {identify} from './landmarks.js?v=sv22'
+import {grid,download} from './data.js?v=sv22'
+import {meshSteps,inside} from './mesh.js?v=sv22'
+import {roadIndex,widths} from './clearance.js'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv22'
+import {placeYard} from './street-detail.js?v=sv22'
 import {archive} from './period.js'
-import {setCover} from './cover.js?v=sv24'
+import {setCover} from './cover.js?v=sv22'
 import {partOf} from './parts.js'
 import {net} from './net.js'
 import {unpack,wooded} from './woods.js'
-import {thingKey} from './props.js?v=sv24'
+import {thingKey} from './props.js?v=sv22'
 export {thingKey}
 export {waysIndex} from './ways.js'
+import {touches,near} from './sections.js?v=sv22'
 const {min,max,hypot}=Math
 const none=new Map()
 // How high the band of a street lies over the land: see mesh.js.
@@ -62,17 +65,14 @@ function* roomOf(a){
  return q
 }
 export async function create(api){
- // api.place: a settlement that is drawn from the map data alone, in metres of its own.
- const own=api.place
- if(own)settle(own.frame);else await import('./filmed.js?v=sv24')
- const cfg=own?{bounds:own.bounds,local:[]}:await (await fetch(new URL('city.json?v=sv24',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv22',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
  // The blocks inside the ring road lie east of the village cut. Only its buildings come from the city; roads and land stay the village's.
- if(!own&&!api.fullCity&&!archive)cells.push(...grid(quarter).map(c=>({...c,only:'b'})))
+ if(!api.fullCity&&!archive)cells.push(...grid(quarter).map(c=>({...c,only:'b'})))
  // Without the file both streets are drawn, as before.
- if(!own&&!archive)await fetch(new URL('cover.json?v=sv24',import.meta.url)).then(r=>r.json()).then(setCover).catch(e=>console.warn('Вулиці міста',e))
+ if(!archive)await fetch(new URL('cover.json?v=sv22',import.meta.url)).then(r=>r.json()).then(setCover).catch(e=>console.warn('Вулиці міста',e))
  // Without the file the woods are set anew from the map data, without numbers.
  const woods=api.woods&&!archive?await api.woods().then(unpack).catch(e=>{console.warn('Ліс міста',e);return null}):null
  const villageRoad=roadIndex([],api.roads)
@@ -150,16 +150,16 @@ export async function create(api){
    // Give the picture a turn between the long parts of the work.
    const gone=async()=>{await new Promise(r=>setTimeout(r));return cell.ctrl!==ctrl||ctrl.signal.aborted}
    if(await gone())return
-   const features=film.identify(rows,cell)
+   const features=identify(rows,cell)
    if(await gone())return
    cell.road=roadIndex(rows);cell.round=(cell.round||0)+1
    // Streets for a car. Paths and field tracks stay soft ground.
    const streets=rows.filter(r=>r[0]==='r'&&!walking(r[1])&&!['track','rail'].includes(r[1]))
    cell.asphalt=roadIndex(streets)
    cell.streets=streets.map(r=>{const [[x,z],[u,v]]=r[4],dx=u-x,dz=v-z;return {x,z,dx,dz,l2:dx*dx+dz*dz,r:(widths[r[1]]||4)/2}}).filter(e=>e.l2>.05)
-   if(!archive&&cell.key===film.yardCell)features.push(film.placeYard(rows,roadAt,inside))
-   if(!archive&&film.landscape&&(film.landCells.includes(cell.key)||film.touches(cell.box))){
-    cell.walk=film.landscape(features,inside,roadAt,cell.box)
+   if(!archive&&cell.key==='9290-5593')features.push(placeYard(rows,roadAt,inside))
+   if(!archive&&(['9289-5593','9290-5593'].includes(cell.key)||touches(cell.box))){
+    cell.walk=landscape(features,inside,roadAt,cell.box)
     features.push(...cell.walk.extra)
    }
    if(await gone())return
@@ -187,7 +187,7 @@ export async function create(api){
     if(row[0]==='lake'&&api.lake?.(...within(row[4])))continue
     const p=row[4],box=bounds(p),[l,b,r,t]=box,x=(l+r)/2,z=(b+t)/2
     if(row[0]==='b'&&!row[5]){
-     if(!own&&r>-1360&&duplicate(box,p,x,z))continue
+     if(r>-1360&&duplicate(box,p,x,z))continue
      if(api.fullCity&&(inside(p,-2123,125)||inside(p,-912,-185)))continue
     }
     const key=Math.floor(x/130)+','+Math.floor(z/130)
@@ -207,7 +207,7 @@ export async function create(api){
    api.onWallsReady?.(cell.box)
    cell.failed=0
   }catch(e){
-   if(cell.ctrl===ctrl){console.warn(own?.name||'Новий Розділ',cell.key,e);cell.failed=Date.now()+30000;cell.stale=!!cell.groups}
+   if(cell.ctrl===ctrl){console.warn('Новий Розділ',cell.key,e);cell.failed=Date.now()+30000;cell.stale=!!cell.groups}
   }finally{
    clearTimeout(timeout)
    if(cell.ctrl===ctrl){cell.ctrl=null;api.refresh()}
@@ -225,9 +225,9 @@ export async function create(api){
   },
   // Pieces of the streets around a place, for a car that looks for the road.
   streets:(x,z,r)=>cells.flatMap(c=>c.streets&&distance(c.box,x,z)<r?c.streets.filter(e=>hypot(e.x+e.dx/2-x,e.z+e.dz/2-z)<r+Math.sqrt(e.l2)/2):[]),
-  roadAt:(x,z,r)=>!archive&&film.local(x,z,21)||roadAt(x,z,r),
+  roadAt:(x,z,r)=>!archive&&local(x,z,21)||roadAt(x,z,r),
   // Surveyed stretches list their own trees, so the estimated ones make way.
-  planted:(x,z,r=45)=>!archive&&film.near(x,z,r),
+  planted:(x,z,r=45)=>!archive&&near(x,z,r),
   blocked(x,z){
    const moved=carried()
    for(const [row,o] of moved)if(o&&row[3]<1.8&&!distance(o.box,x,z)&&inside(o.p,x,z))return true
@@ -366,7 +366,7 @@ export async function create(api){
      if(performance.now()-start>(smooth||4))break
     }
    }
-   return error?'Дані міста завантажено не повністю':pending?'Завантажую '+(own?.name||'Новий Розділ')+'…':''
+   return error?'Дані міста завантажено не повністю':pending?'Завантажую Новий Розділ…':''
   },
   nearReady(x,z){
    return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&

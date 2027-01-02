@@ -1,7 +1,7 @@
 // Estimated verge planting for the school walk. All geometry uses local metres.
-import {widths,roadIndex,walking} from './clearance.js'
-import {near} from './sections.js?v=sv24'
-import {tree} from './props.js?v=sv24'
+import {widths,roadIndex} from './clearance.js'
+import {near} from './sections.js?v=sv22'
+import {tree} from './props.js?v=sv22'
 const {min,max,hypot,sin,cos,abs}=Math
 export const route=[[-2456,277],[-2539,344],[-2597,277],[-2782,435],[-2821,390],[-2855,418],[-2839,560],[-2788,539]]
 function nearest(x,z,[a,b],[c,d]){
@@ -20,7 +20,7 @@ function surveyed(x,z,r){
  }
  return false
 }
-export {walking}
+export const walking=c=>['path','footway','pedestrian','cycleway','steps'].includes(c)
 export function landscape(rows,inside,roadAt,box){
  const roads=[],lots=[],trees=[],extra=[]
  for(const row of rows){
