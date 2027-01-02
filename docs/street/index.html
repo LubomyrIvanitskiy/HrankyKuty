@@ -19,7 +19,7 @@ h1{font-size:27px;line-height:1.15;margin:0 0 10px;text-wrap:balance}h2{font-siz
 #zoom{position:absolute;right:10px;top:10px;display:grid;gap:7px}#zoom button{width:46px;padding:0;font-size:21px}
 #credit{position:absolute;left:8px;bottom:5px;font-size:11px;color:#39564d;background:#f4f3eacc;padding:0 4px;border-radius:4px}
 #say{margin:0;padding:8px 14px;font-size:15px;background:#dfeae2;min-height:38px}
-#bar{display:flex;gap:8px;padding:9px 12px calc(9px + env(safe-area-inset-bottom));overflow-x:auto}#bar button{flex:1 0 auto}
+#bar{display:flex;flex-wrap:wrap;gap:8px;padding:9px 12px calc(9px + env(safe-area-inset-bottom))}#bar button{flex:1 0 auto}
 dialog{border:0;border-radius:20px;padding:20px;width:min(460px,92vw);color:inherit;background:#f4f3ea}dialog::backdrop{background:#0d221c99}
 .row{display:flex;gap:8px;margin-top:12px}.row>*{flex:1}
 @media(min-width:900px) and (orientation:landscape){#panes{display:grid!important;grid-template-columns:1fr 1fr}#film{height:100%}}
@@ -42,10 +42,10 @@ dialog{border:0;border-radius:20px;padding:20px;width:min(460px,92vw);color:inhe
 <section id="work" hidden><div id="panes"><video id="film" controls playsinline preload="metadata"></video>
 <div id="stage"><canvas id="map" aria-label="Карта. Торкнися місця, де була камера в цю мить."></canvas><div id="zoom"><button id="plus" aria-label="Ближче">+</button><button id="minus" aria-label="Далі">−</button><button id="fit" aria-label="Увесь маршрут">⌖</button></div><span id="credit">© OpenStreetMap · OpenMapTiles · OpenFreeMap</span></div></div>
 <p id="say" role="status"></p>
-<div id="bar"><button id="undo">Назад</button><button id="note">＋ Нотатка</button><button id="save" class="main">Готово</button></div></section>
+<div id="bar"><button id="undo">Назад</button><button id="byHand" hidden>Розмітити руками</button><button id="note">＋ Нотатка</button><button id="save" class="main">Готово</button></div></section>
 <dialog id="noteBox"><form method="dialog"><label for="noteText"><b id="noteTitle">Що тут важливо?</b></label><p class="quiet">Колір паркану, хто що змінив, чого не видно на відео. Без імен і телефонів людей.</p>
 <textarea id="noteText" rows="4" maxlength="600"></textarea><div class="row"><button value="no">Скасувати</button><button value="yes" class="main">Додати</button></div></form></dialog>
 <dialog id="doneBox"><h1>Для агента</h1><p>Віддай своєму агентові два файли: відео і розмітку. Разом із ними встав текст із завданням.</p>
 <label>Дата зйомки<input type="date" id="shotOn" min="1950-01-01"></label><p class="quiet" style="margin-top:4px">Карта змінить вулицю від цього року. Раніші роки лишаться, як були.</p>
 <div class="stack"><button id="getFile" class="main">Зберегти розмітку</button><button id="getText">Скопіювати завдання</button><button id="getVideo" hidden>Зберегти відео з ZIP</button><button id="shutDone">Повернутися до розмітки</button></div><p id="doneSay" role="status" class="quiet" style="margin:12px 0 0"></p></dialog>
-<script type="module" src="drive.js?v=3"></script></body></html>
+<script type="module" src="drive.js?v=4"></script></body></html>
