@@ -11,8 +11,8 @@ const show=id=>{for(const s of ['start','where','work'])$(s).hidden=s!==id},say=
 const clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')
 const duration=()=>Number.isFinite(film.duration)?film.duration:0
 // ---- The video
-$('pick').onchange=async()=>{
- const f=$('pick').files[0];$('pick').value='';if(!f)return
+for(const pick of [$('pick'),$('pickZip')])pick.onchange=async()=>{
+ const f=pick.files[0];pick.value='';if(!f)return
  $('startSay').textContent='Відкриваю…'
  try{
   let json=null;file=f;fromZip=false

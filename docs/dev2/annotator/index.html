@@ -27,8 +27,9 @@ dialog{border:0;border-radius:20px;padding:20px;width:min(460px,92vw);color:inhe
 </style>
 <body>
 <section id="start"><h1>Розмітити своє село</h1>
-<p>Познач на карті, де ти їхав на відео. З відео й розмітки агент збудує твою вулицю в 3D.</p>
-<div class="stack"><label class="file main">Вибрати відео або ZIP з камери<input type="file" id="pick" accept="video/*,.zip,application/zip"></label>
+<p>Вибери відео й познач руками на карті, де ти їхав. З відео й розмітки агент збудує твою вулицю в 3D.</p>
+<div class="stack"><label class="file main">Вибрати відео<input type="file" id="pick" accept="video/*"></label>
+<label class="file">Відкрити ZIP з нашої камери<input type="file" id="pickZip" accept=".zip,application/zip"></label>
 <label class="file">Продовжити розмітку з файлу<input type="file" id="again" accept=".json,application/json"></label></div>
 <p id="startSay" role="status" style="margin-top:14px"></p>
 <p class="quiet">Відео лишається на твоєму пристрої. Сторінка нікуди його не надсилає.</p></section>
@@ -46,4 +47,4 @@ dialog{border:0;border-radius:20px;padding:20px;width:min(460px,92vw);color:inhe
 <textarea id="noteText" rows="4" maxlength="600"></textarea><div class="row"><button value="no">Скасувати</button><button value="yes" class="main">Додати</button></div></form></dialog>
 <dialog id="doneBox"><h1>Для агента</h1><p>Віддай своєму агентові два файли: відео і розмітку. Разом із ними встав текст із завданням.</p>
 <div class="stack"><button id="getFile" class="main">Зберегти розмітку</button><button id="getText">Скопіювати завдання</button><button id="getVideo" hidden>Зберегти відео з ZIP</button><button id="shutDone">Повернутися до розмітки</button></div><p id="doneSay" role="status" class="quiet" style="margin:12px 0 0"></p></dialog>
-<script type="module" src="drive.js?v=1"></script></body></html>
+<script type="module" src="drive.js?v=2"></script></body></html>
