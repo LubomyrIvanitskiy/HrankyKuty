@@ -5,8 +5,8 @@
 // Sections s01 and s02 hold the long wall, the supermarket, the stalls and the park; they were adjusted to this film.
 // Estimated: all heights (shops 3-4.6 m), depths of the porch and of the black shop, sheds behind the supermarket (only
 // their tops show), every rear side. The car stood near (-1437,-267) at 75-94 s: statue and building line up from there.
-import {own,tree,birch,shrub,spruce,thuja,fence,pole,box,tube,shade,grassTuft} from '../props.js?v=sv21'
-import {area,strip,zebra,shell,crossing} from './s01.js?v=sv21'
+import {own,tree,birch,shrub,spruce,thuja,fence,pole,box,tube,shade,grassTuft} from '../props.js?v=sv22'
+import {area,strip,zebra,shell,crossing} from './s01.js?v=sv22'
 const {hypot,min,max,abs,sin,cos,PI,round}=Math
 const ROAD=0x7b7a76,WALK=0x7f7c76,GRASS=0x5c6a3d,CURB=0x98958c
 const flat=(t,y)=>({...t,ground:()=>y}),top=(p,t)=>max(...p.map(q=>t.ground(...q)))

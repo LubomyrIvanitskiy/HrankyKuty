@@ -1,5 +1,5 @@
 // Places nobody has filmed, as the people of the town remember them.
-import {own,box,shade,willow} from '../props.js?v=sv21'
+import {own,box,shade,willow} from '../props.js?v=sv22'
 const {hypot,max,min}=Math
 // Islands in the two lakes: raised, faced with concrete slabs, with many weeping willows. Their outlines are those of
 // lakes.json, the land on them is raised by isles() of water.js. How many willows there are and how tall is a guess.
@@ -36,6 +36,28 @@ function slabs({y,ring},t){
   }
  })
 }
+// The banks of both lakes are faced with concrete slabs all the way round, as a resident says. The line of the water is that
+// of lakes.json. The size of the slabs and how far up they reach is a guess.
+export const shores=[
+ {y:272.5,ring:[[-1606.7,-49.9],[-1617.1,-29.4],[-1628.6,-10],[-1650.1,12.9],[-1734.7,86.1],[-1757.8,115.6],[-1764.9,128.7],[-1765.3,143.1],[-1763.8,160.9],[-1756.6,165.2],[-1750.2,163.6],[-1742.3,159.7],[-1711.3,126.4],[-1682.3,98.9],[-1607.5,62.9],[-1574.9,38.4],[-1551.9,12.5],[-1532.8,-31.7],[-1525.6,-39.9],[-1510.5,-47.6],[-1506.2,-51.9],[-1483.5,-163.5],[-1481.5,-180.5],[-1489.1,-201.9],[-1496.6,-205.3],[-1503,-205.3],[-1577.7,-175.9],[-1592,-155],[-1594.8,-136.7],[-1596.8,-99.5],[-1600,-69.3]]},
+ {y:278,ring:[[-2158.5,667.8],[-2146.1,678.3],[-2119.5,691.8],[-2098.1,695.7],[-2087.7,692.2],[-2080.2,686],[-2074.6,666.2],[-2085.3,643.8],[-2114,629.4],[-2124.7,616.3],[-2117.5,595.3],[-2105.6,592.6],[-2103.6,580.6],[-2113.6,576.3],[-2100.4,559.7],[-2063.1,534.9],[-2042,508.9],[-2034.8,482.6],[-1994.3,443],[-1990.3,433.7],[-1993.9,420.9],[-2046,377.5],[-2055.1,374.8],[-2062.7,381.4],[-2112.8,457],[-2139.8,510.8],[-2153.3,546.1],[-2172.4,629.4],[-2170.8,643.8]]}
+]
+// How far from the water the rows of slabs meet, in metres: the first row goes down under it.
+const rows=[-1,.55,2.1,3.6]
+// One stretch of a bank between two corners. Grass shows in the open joints.
+function bank({y,ring},i,t){
+ if(t.detail)return
+ const j=(i+1)%ring.length,lines=rows.map(d=>inset(ring,-d)).map(r=>[r[i],r[j]]),L=hypot(ring[j][0]-ring[i][0],ring[j][1]-ring[i][1]),n=max(1,Math.round(L/2))
+ const P=(row,k,lift)=>{const [a,b]=lines[row],x=a[0]+(b[0]-a[0])*k,z=a[1]+(b[1]-a[1])*k;return [x,max(t.ground(x,z)+.14,y-.07+.26*row)+lift,z]}
+ const between=(p,q,k)=>p.map((v,m)=>v+(q[m]-v)*k)
+ for(let k=0;k<n;k++)for(let r=0;r<3;r++){
+  const h=(i*7+k*5+r*3)%11,sunk=h===4?-.05:0,a=k/n,b=(k+1-.03)/n,tone=.88+.17*((i*5+k*3+r*7)%6)/5
+  const A=P(r,a,sunk),B=P(r,b,sunk),C=P(r+1,b,0),D=P(r+1,a,0),c=between(B,C,.97),d=between(A,D,.97)
+  if(r){t.quad(A,B,c,d,shade(h===7?0x85857a:0x9a9a92,tone),1,1);continue}
+  // Wet and green at the line of the water.
+  const m=between(A,D,.62),o=between(B,C,.62);t.quad(A,B,o,m,shade(0x646955,tone),1,1);t.quad(m,o,c,d,shade(0x86877c,tone),1,1)
+ }
+}
 // The wooden footbridge to the island nearer to Malekhiv, from its south-western shore. The map data has its line.
 const from=[-2119.5,467.5],to=[-2094.3,495.2],middle=[-2107.9,480.2]
 function bridge(t){
@@ -69,6 +91,7 @@ export default {
  bridges:[[from,to]],
  props:[
   ...isles.map(o=>({at:o.ring[0],draw(t){slabs(o,t);for(const [x,z,h,r] of o.willows)willow(t,[x,z],h,r)}})),
+  ...shores.flatMap(o=>o.ring.map((p,i)=>{const q=o.ring[(i+1)%o.ring.length];return {at:[(p[0]+q[0])/2,(p[1]+q[1])/2],draw(t){bank(o,i,t)}}})),
   {at:middle,draw:bridge}
  ]
 }

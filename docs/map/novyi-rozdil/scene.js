@@ -1,19 +1,19 @@
-import {landscape,local,walking} from './promenade.js?v=sv21'
-import {identify} from './landmarks.js?v=sv21'
-import {grid,download} from './data.js?v=sv21'
-import {meshSteps,inside} from './mesh.js?v=sv21'
+import {landscape,local,walking} from './promenade.js?v=sv22'
+import {identify} from './landmarks.js?v=sv22'
+import {grid,download} from './data.js?v=sv22'
+import {meshSteps,inside} from './mesh.js?v=sv22'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv21'
-import {placeYard} from './street-detail.js?v=sv21'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv22'
+import {placeYard} from './street-detail.js?v=sv22'
 import {archive} from './period.js'
-import {setCover} from './cover.js?v=sv21'
+import {setCover} from './cover.js?v=sv22'
 import {partOf} from './parts.js'
 import {net} from './net.js'
 import {unpack,wooded} from './woods.js'
-import {thingKey} from './props.js?v=sv21'
+import {thingKey} from './props.js?v=sv22'
 export {thingKey}
 export {waysIndex} from './ways.js'
-import {touches,near} from './sections.js?v=sv21'
+import {touches,near} from './sections.js?v=sv22'
 const {min,max,hypot}=Math
 const none=new Map()
 // How high the band of a street lies over the land: see mesh.js.
@@ -65,14 +65,14 @@ function* roomOf(a){
  return q
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv21',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv22',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
  // The blocks inside the ring road lie east of the village cut. Only its buildings come from the city; roads and land stay the village's.
  if(!api.fullCity&&!archive)cells.push(...grid(quarter).map(c=>({...c,only:'b'})))
  // Without the file both streets are drawn, as before.
- if(!archive)await fetch(new URL('cover.json?v=sv21',import.meta.url)).then(r=>r.json()).then(setCover).catch(e=>console.warn('Вулиці міста',e))
+ if(!archive)await fetch(new URL('cover.json?v=sv22',import.meta.url)).then(r=>r.json()).then(setCover).catch(e=>console.warn('Вулиці міста',e))
  // Without the file the woods are set anew from the map data, without numbers.
  const woods=api.woods&&!archive?await api.woods().then(unpack).catch(e=>{console.warn('Ліс міста',e);return null}):null
  const villageRoad=roadIndex([],api.roads)

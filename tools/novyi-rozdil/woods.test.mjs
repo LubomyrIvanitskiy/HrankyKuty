@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {unpack,pack,covers} from '../../docs/map/novyi-rozdil/woods.js'
-import {mesh} from '../../docs/map/novyi-rozdil/mesh.js?v=sv21'
+import {mesh} from '../../docs/map/novyi-rozdil/mesh.js?v=sv22'
 import {area} from '../../docs/map/novyi-rozdil/data.js'
 import '../../docs/map/world.js'
 import '../../docs/map/water.js'

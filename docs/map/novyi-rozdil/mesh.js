@@ -1,7 +1,7 @@
-import {deciduous,walking,local} from './promenade.js?v=sv21'
-import {footpath,along as onStreet} from './street-detail.js?v=sv21'
-import {drawSite} from './landmarks.js?v=sv21'
-import {area} from './data.js?v=sv21'
+import {deciduous,walking,local} from './promenade.js?v=sv22'
+import {footpath,along as onStreet} from './street-detail.js?v=sv22'
+import {drawSite} from './landmarks.js?v=sv22'
+import {area} from './data.js?v=sv22'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 export function inside(p,x,z){
@@ -26,12 +26,12 @@ function fill(poly,emit){
  }
 }
 import {widths,roadIndex} from './clearance.js'
-import {bare} from './cover.js?v=sv21'
-import {between} from './between.js?v=sv21'
-import {street,yard} from './street-detail.js?v=sv21'
+import {bare} from './cover.js?v=sv22'
+import {between} from './between.js?v=sv22'
+import {street,yard} from './street-detail.js?v=sv22'
 import {archive} from './period.js'
 import {grow,covers,wooded} from './woods.js'
-import {drawSection,near,driven} from './sections.js?v=sv21'
+import {drawSection,near,driven} from './sections.js?v=sv22'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}
 const palette=[0xc6b69e,0xdbd2bc,0xc9c6bc,0xb68a72,0xd7bf9e,0xaaa8a1]
 export function mesh(...a){
