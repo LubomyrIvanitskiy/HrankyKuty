@@ -339,9 +339,24 @@ Huts.crossingNote=y=>y&&y<1779?'Для цього періоду розташу�
 // Only the file of this zone: zones.js, zones/zones.json.
 const {list:zoneList,zone:placeZone,doc:zoneDoc}=await bundles.zone
 World=TimeWorld.open(zoneDoc)
+// A settlement with a frame of its own: its zero, its degrees, its heights. Nothing of the village is there, neither
+// its files nor its places in this code. Such a zone is made from open data by tools/make-zone.mjs.
+const plain=!!placeZone?.frame,GEO=placeZone?.frame||{lon:24.164,lat:49.472,mx:74100,mz:111180}
+// Neither the empty slope nor such a settlement has a village.
+const apart=sand||plain
+// The settlement that is drawn from the map data, and the land it takes: [west, south, east, north].
+const townOf=plain?placeZone.id:'rozdil',townBox=plain?placeZone.bounds:[-4900,-2100,-1050,2400]
+// The drafts of each such place are kept apart: a tree planted there must not grow in the village.
+const placeMark=plain?placeZone.id+'.':''
+let placeRelief=null
+// What the map is called here.
+const placeName=placeZone?.name||'Гранки-Кути'
+if(placeName!=='Гранки-Кути'){document.title=document.title.replace('Гранки-Кути',placeName);(document.querySelector('#eyesNow span')||{}).textContent=document.getElementById('routeLocation').textContent=placeName}
+const goneToday=(set,year)=>plain?new Set():World.gone(set,year)
+if(plain)SkyClock.move(GEO.lat,GEO.lon)
 World.mount(await bundles['history/walks.json'])
 const baseWorld=World
-Huts.openRavine(World.get('stream.kuty').line)
+if(!plain)Huts.openRavine(World.get('stream.kuty').line)
 Huts.init(World.doc.objects.filter(o=>o.mark?.[0]===1779).map(o=>Array.isArray(o.at[0]?.v)?o.at[0].v:o.at))
 const location={hash:'',search:''}
 const resources={"base.bin":["terrain-heights.bin",0,282492],"valley.bin":["terrain-heights.bin",364041,513978],"8-1-full.bin":["terrain-region.bin",0,448783],"8-2-full.bin":["terrain-region.bin",448783,347481],"forest/4-1.bin":["terrain-region.bin",796264,288616],"forest/4-0.bin":["terrain-region.bin",1084880,285758],"pond-bed.bin":["terrain-land.bin",0,82763],"gatecuts.bin":["terrain-land.bin",82763,231078],"ecology.bin":["terrain-land.bin",313841,1130889],"yardrushes.bin":["terrain-land.bin",1444730,192108],"soil.bin":["village-light.bin",0,1048576],"parcels.bin":["village-core.bin",0,127798],"land-fit.bin":["village-core.bin",127798,270465],"garden-land.json":["village-core.bin",398263,83325],"frontages.json":["village-core.bin",481588,314074],"approaches.json":["village-core.bin",795662,848169],"cultivation.json":["village-core.bin",1643831,373179],"yardcrowns.bin":["village-core.bin",2017010,170274],"canopy-width.bin":["village-core.bin",2187284,28379],"cupola.bin":["village-core.bin",2215663,62748],"hranky.json":["village-core.bin",2278411,510710],"roof-diff.json":["village-core.bin",2789121,21104],"cloudlight.bin":["village-light.bin",1048576,644641],"babylon/asphalt_02_diff.jpg":["textures.bin",0,97131],"babylon/asphalt_02_nor_gl.jpg":["textures.bin",97131,102723],"babylon/leafy_grass_diff.jpg":["textures.bin",199854,94407],"babylon/leafy_grass_nor_gl.jpg":["textures.bin",294261,113587],"babylon/plastered_wall_02_diff.jpg":["textures.bin",407848,12415],"babylon/plastered_wall_02_nor_gl.jpg":["textures.bin",420263,50755],"sat/11-2308-467.jpg":["textures.bin",471018,11962],"sat/11-2308-468.jpg":["textures.bin",482980,9488],"sat/11-2308-469.jpg":["textures.bin",492468,8399],"sat/11-2309-467.jpg":["textures.bin",500867,11813],"sat/11-2309-468.jpg":["textures.bin",512680,9251],"sat/11-2309-469.jpg":["textures.bin",521931,8532],"sat/11-2310-467.jpg":["textures.bin",530463,11277],"sat/11-2310-468.jpg":["textures.bin",541740,10762],"sat/11-2310-469.jpg":["textures.bin",552502,10056],"sat/11-2321-460.jpg":["textures.bin",562558,11525],"sat/11-2321-461.jpg":["textures.bin",574083,12108],"sat/11-2321-462.jpg":["textures.bin",586191,10888],"sat/11-2321-470.jpg":["textures.bin",597079,10239],"sat/11-2321-471.jpg":["textures.bin",607318,10602],"sat/11-2321-472.jpg":["textures.bin",617920,9879],"sat/11-2322-460.jpg":["textures.bin",627799,8265],"sat/11-2322-461.jpg":["textures.bin",636064,13394],"sat/11-2322-462.jpg":["textures.bin",649458,12480],"sat/11-2322-470.jpg":["textures.bin",661938,9239],"sat/11-2322-471.jpg":["textures.bin",671177,10763],"sat/11-2322-472.jpg":["textures.bin",681940,9587],"sat/11-2322-474.jpg":["textures.bin",691527,11195],"sat/11-2322-475.jpg":["textures.bin",702722,9958],"sat/11-2322-476.jpg":["textures.bin",712680,8968],"sat/11-2323-460.jpg":["textures.bin",721648,11157],"sat/11-2323-461.jpg":["textures.bin",732805,11546],"sat/11-2323-462.jpg":["textures.bin",744351,10489],"sat/11-2323-470.jpg":["textures.bin",754840,10507],"sat/11-2323-471.jpg":["textures.bin",765347,9279],"sat/11-2323-472.jpg":["textures.bin",774626,10586],"sat/11-2323-474.jpg":["textures.bin",785212,9722],"sat/11-2323-475.jpg":["textures.bin",794934,10795],"sat/11-2323-476.jpg":["textures.bin",805729,10763],"sat/11-2324-474.jpg":["textures.bin",816492,10939],"sat/11-2324-475.jpg":["textures.bin",827431,10253],"sat/11-2324-476.jpg":["textures.bin",837684,11588],"sat/11-2325-474.jpg":["textures.bin",849272,12546],"sat/11-2325-475.jpg":["textures.bin",861818,9832],"sat/11-2325-476.jpg":["textures.bin",871650,10342],"sat/11-2325-477.jpg":["textures.bin",881992,10430],"sat/11-2326-471.jpg":["textures.bin",892422,11555],"sat/11-2326-472.jpg":["textures.bin",903977,9054],"sat/11-2326-473.jpg":["textures.bin",913031,10931],"sat/11-2326-474.jpg":["textures.bin",923962,12865],"sat/11-2326-475.jpg":["textures.bin",936827,9707],"sat/11-2326-476.jpg":["textures.bin",946534,9255],"sat/11-2326-477.jpg":["textures.bin",955789,9764],"sat/11-2327-471.jpg":["textures.bin",965553,10420],"sat/11-2327-472.jpg":["textures.bin",975973,11967],"sat/11-2327-473.jpg":["textures.bin",987940,10564],"sat/11-2327-475.jpg":["textures.bin",998504,8176],"sat/11-2327-476.jpg":["textures.bin",1006680,10912],"sat/11-2327-477.jpg":["textures.bin",1017592,10166],"sat/11-2327-478.jpg":["textures.bin",1027758,12821],"sat/11-2328-471.jpg":["textures.bin",1040579,11801],"sat/11-2328-472.jpg":["textures.bin",1052380,10657],"sat/11-2328-473.jpg":["textures.bin",1063037,10448],"sat/11-2328-476.jpg":["textures.bin",1073485,11282],"sat/11-2328-477.jpg":["textures.bin",1084767,9617],"sat/11-2328-478.jpg":["textures.bin",1094384,11219],"sat/11-2329-476.jpg":["textures.bin",1105603,12743],"sat/11-2329-477.jpg":["textures.bin",1118346,10601],"sat/11-2329-478.jpg":["textures.bin",1128947,9979],"sat/13-9237-1872.jpg":["textures.bin",1138926,6798],"sat/13-9237-1873.jpg":["textures.bin",1145724,7335],"sat/13-9237-1874.jpg":["textures.bin",1153059,8449],"sat/13-9238-1872.jpg":["textures.bin",1161508,7218],"sat/13-9238-1873.jpg":["textures.bin",1168726,7402],"sat/13-9238-1874.jpg":["textures.bin",1176128,7415],"sat/13-9239-1872.jpg":["textures.bin",1183543,7170],"sat/13-9239-1873.jpg":["textures.bin",1190713,6517],"sat/13-9239-1874.jpg":["textures.bin",1197230,6785],"sat/13-9288-1885.jpg":["textures.bin",1204015,7865],"sat/13-9288-1886.jpg":["textures.bin",1211880,7475],"sat/13-9288-1887.jpg":["textures.bin",1219355,7083],"sat/13-9289-1885.jpg":["textures.bin",1226438,6972],"sat/13-9289-1886.jpg":["textures.bin",1233410,9344],"sat/13-9289-1887.jpg":["textures.bin",1242754,8010],"sat/13-9290-1843.jpg":["textures.bin",1250764,6497],"sat/13-9290-1844.jpg":["textures.bin",1257261,13941],"sat/13-9290-1845.jpg":["textures.bin",1271202,9372],"sat/13-9290-1885.jpg":["textures.bin",1280574,6284],"sat/13-9290-1886.jpg":["textures.bin",1286858,8077],"sat/13-9290-1887.jpg":["textures.bin",1294935,8303],"sat/13-9291-1843.jpg":["textures.bin",1303238,8328],"sat/13-9291-1844.jpg":["textures.bin",1311566,12571],"sat/13-9291-1845.jpg":["textures.bin",1324137,9978],"sat/13-9292-1843.jpg":["textures.bin",1334115,9579],"sat/13-9292-1844.jpg":["textures.bin",1343694,8738],"sat/13-9292-1845.jpg":["textures.bin",1352432,8722],"sat/13-9293-1900.jpg":["textures.bin",1361154,8264],"sat/13-9293-1901.jpg":["textures.bin",1369418,7626],"sat/13-9293-1902.jpg":["textures.bin",1377044,6855],"sat/13-9294-1900.jpg":["textures.bin",1383899,8963],"sat/13-9294-1901.jpg":["textures.bin",1392862,8264],"sat/13-9294-1902.jpg":["textures.bin",1401126,8356],"sat/13-9295-1900.jpg":["textures.bin",1409482,9378],"sat/13-9295-1901.jpg":["textures.bin",1418860,8247],"sat/13-9295-1902.jpg":["textures.bin",1427107,8481],"sat/13-9302-1902.jpg":["textures.bin",1435588,7123],"sat/13-9302-1903.jpg":["textures.bin",1442711,7726],"sat/13-9302-1904.jpg":["textures.bin",1450437,9329],"sat/13-9303-1902.jpg":["textures.bin",1459766,6290],"sat/13-9303-1903.jpg":["textures.bin",1466056,9093],"sat/13-9303-1904.jpg":["textures.bin",1475149,8499],"sat/13-9304-1902.jpg":["textures.bin",1483648,5443],"sat/13-9304-1903.jpg":["textures.bin",1489091,7983],"sat/13-9304-1904.jpg":["textures.bin",1497074,8068],"sat/13-9305-1903.jpg":["textures.bin",1505142,6633],"sat/13-9305-1904.jpg":["textures.bin",1511775,7543],"sat/13-9305-1905.jpg":["textures.bin",1519318,7615],"sat/13-9306-1903.jpg":["textures.bin",1526933,6893],"sat/13-9306-1904.jpg":["textures.bin",1533826,8308],"sat/13-9306-1905.jpg":["textures.bin",1542134,7294],"sat/13-9307-1903.jpg":["textures.bin",1549428,6541],"sat/13-9307-1904.jpg":["textures.bin",1555969,9546],"sat/13-9307-1905.jpg":["textures.bin",1565515,7060],"sat/13-9308-1890.jpg":["textures.bin",1572575,9120],"sat/13-9308-1891.jpg":["textures.bin",1581695,11039],"sat/13-9308-1892.jpg":["textures.bin",1592734,6767],"sat/13-9309-1890.jpg":["textures.bin",1599501,11298],"sat/13-9309-1891.jpg":["textures.bin",1610799,11236],"sat/13-9309-1892.jpg":["textures.bin",1622035,7725],"sat/13-9310-1890.jpg":["textures.bin",1629760,9723],"sat/13-9310-1891.jpg":["textures.bin",1639483,9636],"sat/13-9310-1892.jpg":["textures.bin",1649119,8558],"sat/13-9311-1908.jpg":["textures.bin",1657677,7308],"sat/13-9311-1909.jpg":["textures.bin",1664985,7780],"sat/13-9311-1910.jpg":["textures.bin",1672765,6743],"sat/13-9312-1908.jpg":["textures.bin",1679508,9043],"sat/13-9312-1909.jpg":["textures.bin",1688551,8799],"sat/13-9312-1910.jpg":["textures.bin",1697350,7146],"sat/13-9313-1908.jpg":["textures.bin",1704496,8569],"sat/13-9313-1909.jpg":["textures.bin",1713065,7420],"sat/13-9313-1910.jpg":["textures.bin",1720485,6458],"sat/8-287-56.jpg":["textures.bin",1726943,15374],"sat/8-287-57.jpg":["textures.bin",1742317,14182],"sat/8-287-58.jpg":["textures.bin",1756499,13547],"sat/8-287-59.jpg":["textures.bin",1770046,15511],"sat/8-287-60.jpg":["textures.bin",1785557,15207],"sat/8-287-61.jpg":["textures.bin",1800764,13616],"sat/8-288-56.jpg":["textures.bin",1814380,15078],"sat/8-288-57.jpg":["textures.bin",1829458,13541],"sat/8-288-58.jpg":["textures.bin",1842999,12293],"sat/8-288-59.jpg":["textures.bin",1855292,14097],"sat/8-288-60.jpg":["textures.bin",1869389,14193],"sat/8-288-61.jpg":["textures.bin",1883582,13599],"sat/8-289-56.jpg":["textures.bin",1897181,15496],"sat/8-289-57.jpg":["textures.bin",1912677,14284],"sat/8-289-58.jpg":["textures.bin",1926961,13035],"sat/8-289-59.jpg":["textures.bin",1939996,12691],"sat/8-289-60.jpg":["textures.bin",1952687,12940],"sat/8-289-61.jpg":["textures.bin",1965627,13571],"sat/8-290-56.jpg":["textures.bin",1979198,15157],"sat/8-290-57.jpg":["textures.bin",1994355,14266],"sat/8-290-58.jpg":["textures.bin",2008621,13317],"sat/8-290-59.jpg":["textures.bin",2021938,12760],"sat/8-290-60.jpg":["textures.bin",2034698,13051],"sat/8-290-61.jpg":["textures.bin",2047749,13428],"sat/8-291-56.jpg":["textures.bin",2061177,15138],"sat/8-291-57.jpg":["textures.bin",2076315,14496],"sat/8-291-58.jpg":["textures.bin",2090811,15388],"sat/8-291-59.jpg":["textures.bin",2106199,14177],"sat/8-291-60.jpg":["textures.bin",2120376,16258],"sat/8-291-61.jpg":["textures.bin",2136634,13796],"sat/8-292-56.jpg":["textures.bin",2150430,15386],"sat/8-292-57.jpg":["textures.bin",2165816,15077],"sat/8-292-58.jpg":["textures.bin",2180893,16845],"sat/8-292-59.jpg":["textures.bin",2197738,14816],"sat/8-292-60.jpg":["textures.bin",2212554,14652],"sat/8-292-61.jpg":["textures.bin",2227206,13706],"district.bin":["terrain-heights.bin",282492,81549]}
@@ -2255,8 +2270,10 @@ if(rich)channels.push('turfPhoto','turfNormal','pavedPhoto','pavedNormal','stucc
 const snowUnit=channels.length,snowy=!!globalThis.VillageSnow&&g.getParameter(g.MAX_VERTEX_TEXTURE_IMAGE_UNITS)>0&&g.getParameter(g.MAX_COMBINED_TEXTURE_IMAGE_UNITS)>snowUnit
 if(snowy)channels.push('snowMap')
 const uniforms=[...snowy?['snowBox','snowBase']:[],'liveBox','iced','iceBox','iceHoles','gale','dryBed','dryBeds','goneOne','goneTwo','underLight','dive','torchRight','torchOrigin','torch','hearth0','hearth1','hearth2','hearth3','hearthPower','hearthCast','laneCenter','vehiclePos','vehicleDir','moonPrime','moonEast','moonPole','lunar','moonInfo','farOrigin','farRight','farSun','sunOrigin','sunRight','sunVertical','sunParams','solarDir','atmosphere','treeReach','plainTerrain','atlasMix','flowReady','geoStage','pastPass','clockTime','nostalgia','hasSky','offset','side','up','front','lens','eyeShift','pixels','sky','objects','groundUV','shaded','lightDir','showBounds','district','map0','map1','map2']
-const fx=engine.createEffect({vertexSource,fragmentSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS\n':'')+(snowy?'#define SNOW\n':''))
-const heightsReady=Promise.all([
+// The winter grass of the town is the ground of every settlement made from open data.
+const landSource=plain?fragmentSource.replace('if(town>0.&&sky<.5){','town=1.;if(sky<.5){'):fragmentSource
+const fx=engine.createEffect({vertexSource,fragmentSource:landSource},['p','c'],uniforms,channels,(engine.getCaps().standardDerivatives?'#define HAS_DERIVATIVES\n':'')+(rich?'#define DETAIL_MAPS\n':'')+(snowy?'#define SNOW\n':''))
+const heightsReady=plain?readPlaceRelief():Promise.all([
  decode('base',600,450),decode('district',401,267),decode('valley',1025,1345),bareRelief()
 ])
 heightsReady.catch(mapFailed)
@@ -2325,6 +2342,15 @@ async function decode(name,w,h){
  if(bytes.length!==n*2)throw Error(name)
  for(let i=0;i<n;i++)data[i]=(i%w?data[i-1]:0)+bytes[i]+(bytes[i+n]<<8)
  return data
+}
+async function readPlaceRelief(){
+ const r=placeZone.relief,res=await window.fetch(r.file+'?v='+placeZone.rev)
+ if(!res.ok)throw Error(r.file+' '+res.status)
+ const bytes=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),n=r.cols*r.rows,data=new Uint16Array(n)
+ if(bytes.length!==2*n)throw Error(r.file)
+ for(let i=0;i<n;i++)data[i]=(i%r.cols?data[i-1]:0)+bytes[i]+(bytes[i+n]<<8)
+ placeRelief={...r,data}
+ return [null,null,null,null]
 }
 const [base,districtHeights,valley,bareTown]=await heightsReady
 function interp(a,w,i,u,v){return (1-v)*(a[i]*(1-u)+a[i+1]*u)+v*(a[i+w]*(1-u)+a[i+1+w]*u)}
@@ -2402,7 +2428,7 @@ async function greenLayer(){
  clearGroves();clearMesh();atlas=null;prev=''
 }
 function cutDepth(u,v){
- if(sand||!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
+ if(apart||!drains||u< -1535||u>1534||v< -1255||v>1814)return 0
  const x=floor(u),y=floor(v)
  const depth=fine(drains,3072,x+1536,y+1256,u-x,v-y)/218*(1-schoolQuarter(u,v))
  // The hen run follows road 12 past the gates. Keep both banks and
@@ -2526,8 +2552,17 @@ const bump=(x,z)=>{
  return (n(i,j)*(1-p)+n(i+1,j)*p)*(1-q)+(n(i,j+1)*(1-p)+n(i+1,j+1)*p)*q
 }
 const slope=(x,z)=>{const t=z-hz,a=x-hx+7*bump(t/31,9);return 275-.06*300*Math.tanh(t/300)+.62*bump(a/11,t/47)+.24*bump(a/4.3+40,t/9)+.07*bump(a/1.9,t/2.3+80)}
+// The heights of such a settlement: a net of tens of metres, rounded over its points so that no crease is seen.
+function relief(x,z){
+ const {data,x:x0,z:z0,step,cols,rows,low,scale}=placeRelief
+ const u=clamp((x-hx-x0)/step,1,cols-2.001),v=clamp((z-hz-z0)/step,1,rows-2.001),i=floor(u+.5),j=floor(v+.5),s=u-i,t=v-j
+ const a=(.5-s)*(.5-s)/2,c=(.5+s)*(.5+s)/2,b=1-a-c,d=(.5-t)*(.5-t)/2,f=(.5+t)*(.5+t)/2,k=(j-1)*cols+i
+ const line=k=>data[k-1]*a+data[k]*b+data[k+1]*c
+ return low+(line(k)*d+line(k+cols)*(1-d-f)+line(k+2*cols)*f)/scale
+}
 function survey(x,z,uncut=false){
  if(sand)return slope(x,z)
+ if(plain)return relief(x,z)
  const u=(x-hx+4920)/10,v=(z-hz+2120)/10
  if(!bareTown||u<0||v<0||u>=432||v>=454)return measured(x,z,uncut)
  const i=floor(u),j=floor(v)
@@ -2576,6 +2611,7 @@ function measured(x,z,uncut){
 }
 function regional(x,z){
  if(sand)return slope(x,z)
+ if(plain)return relief(x,z)
  const u=clamp(7200+x*3600/mx,0,14393.99),v=clamp(5400-z*3600/mz,0,10793.99)
  const a=floor(u/900),b=floor(v/900),m=grid.get(a+16*b)
  if(m){
@@ -2598,6 +2634,7 @@ function regional(x,z){
  return edge>0?far+(local-far)*smooth(edge/8):far
 }
 function nearby(x,z){
+ if(plain)return Promise.resolve()
  const u=8+4*x/mx,v=6-4*z/mz,jobs=[]
  for(let a=floor(u-.35);a<=floor(u+.35);a++)for(let b=floor(v-.28);b<=floor(v+.28);b++){
  const id=a+16*b
@@ -3086,7 +3123,7 @@ function positionMaps(now){
     if(!a.unit&&!included.has(id))continue
     keep.add(id)
     if(images.has(id)||busy.has(id))continue
-    const local=included.has(id),url='sat/'+id+'.jpg';if(!local)continue
+    const local=included.has(id),url='sat/'+id+'.jpg';if(!local||plain)continue
     const dist=hypot(x+.5-(204+X/mx)*a.scale,y+.5-(41.5-Z/mz)*a.scale)
     queue.push({id,url,priority:dist+(local?0:10)+(a.unit===0?1:0)})
    }
@@ -4549,7 +4586,7 @@ function drawCap(F,scale){
 const localKey='hranky.local.v1'
 let custom={houses:{},items:[]},undoState=null,editIndex=-1,itemIndex=-1,storageOK=true
 try{
- const raw=localStorage.getItem(((globalThis.sand||'')+'dev2.')+localKey)
+ const raw=localStorage.getItem(((globalThis.sand||'')+'dev2.')+placeMark+localKey)
  if(raw){const saved=JSON.parse(raw);if(saved.houses&&Array.isArray(saved.items))custom=saved}
 }catch{storageOK=false}
 // Changes of houses belong to a world like everything else: see world-houses.js. All of them are kept here,
@@ -4560,7 +4597,7 @@ const TOWN=100000,isTown=id=>/^\d+$/.test(id)&&+id>TOWN
 houseShelf.drafts.set(WorldHouses.MAIN,custom)
 // The worlds are read a little later. Until then the last choice tells whose houses to begin with.
 let houseWorld=WorldHouses.MAIN,housesReady=false,worldsReady=false
-try{const saved=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'hranky.branch');if(worldLink||saved!==null&&!/^m/.test(saved))houseWorld=null}catch{}
+try{const saved=localStorage.getItem(((globalThis.sand||'')+'dev2.')+placeMark+'hranky.branch');if(worldLink||saved!==null&&!/^m/.test(saved))houseWorld=null}catch{}
 custom=WorldHouses.view(houseShelf,houseWorld).drafts
 function houseOwner(id){
  if(!branches.length)return WorldHouses.MAIN
@@ -4572,7 +4609,7 @@ async function keepMain({houses,items}){
  const part=town=>Object.fromEntries(Object.entries(houses).filter(([k])=>isTown(k)===town)),town=part(true)
  if(Object.keys(town).length||Object.keys(houseShelf.drafts.get(WorldHouses.MAIN)?.houses||{}).some(isTown))
   await journalOp('readwrite',s=>s.put({key:'houses:town',house:'town-houses',houses:town}))
- localStorage.setItem(((globalThis.sand||'')+'dev2.')+localKey,JSON.stringify({houses:part(false),items}))
+ localStorage.setItem(((globalThis.sand||'')+'dev2.')+placeMark+localKey,JSON.stringify({houses:part(false),items}))
 }
 async function keepHouses(next){
  const world=houseWorld
@@ -4605,9 +4642,9 @@ function treesNear(clearance){
 }
 function syncToday(){
  const year=todayStands(displayYear)?displayYear:0,same=(a,b)=>a.size===b.size&&[...a].every(i=>b.has(i))
- const trees=World.gone('trees.today',year),fences=World.gone('fences.today',year)
+ const trees=goneToday('trees.today',year),fences=goneToday('fences.today',year)
  for(const id of treeEdits.keys())if(isYardFence(id))fences.add(id.slice(1)-1)
- absentHouses=World.gone('houses.today',year)
+ absentHouses=goneToday('houses.today',year)
  if(childhood(year))for(const row of luhGrowth())trees.add(row)
  // An edited tree is drawn with its own shape.
  for(const id of treeEdits.keys())if(/^t\d+$/.test(id))trees.add(+id.slice(1)-1)
@@ -4802,7 +4839,7 @@ function versionPanel(id,old,h){
  const form=cardNode(section,'form')
  form.className='datedForm'
  const year=cardNode(form,'input')
- year.type='number';year.min=isTown(ref)?townRow(ref)?.life?.[0]?.from??World.get('rozdil').life[0].from:1739;year.max=new Date().getFullYear();year.required=true
+ year.type='number';year.min=isTown(ref)?townRow(ref)?.life?.[0]?.from??World.get(townOf).life[0].from:1739;year.max=new Date().getFullYear();year.required=true
  year.placeholder='Рік вигляду';year.setAttribute('aria-label',year.placeholder)
  if(displayYear)year.value=displayYear
  const source=cardNode(form,'input')
@@ -5000,7 +5037,7 @@ function townHit(px,py,far){
 // The draft of a town house for its drawing. The lowest ground at its walls is the zero of the plan.
 // The trees, fences, poles, signs and kiosks of the town are rows of world.json as well. The town draws each of them
 // unless it does not stand in the shown year or a person changed it: then the changed one is drawn like any own tree.
-const thingSets={tree:'trees.rozdil',fence:'fences.rozdil',thing:'things.rozdil'}
+const thingSets={tree:'trees.'+townOf,fence:'fences.'+townOf,thing:'things.'+townOf}
 let townKey=null,townThings=null,townGone=new Set(),townEdits=new Map(),townRevision=-1
 function thingMissing(name){
  if(!townThings){
@@ -5027,12 +5064,12 @@ for(const [id,name,low,high,width] of [['pole','Стовп',2,20,1],['sign','З�
  ['belfry','Дзвіниця',2,15,4],['heap','Купа піску',.5,5,5],['frame','Металева рама',1,10,4],['tyre','Клумба із шини',.2,1.5,1],['monument','Пам\'ятник',3,20,5]])
  YardForms.kinds[id]={name,group:'street',type:'thing',height:3,width,sizes:low<high?[townSizes.height(low,high),townSizes.turn]:[townSizes.turn]}
 // A section may draw a thing of a new kind. Without this one unknown kind would leave the pencil with nothing to take.
-for(const [type,set] of Object.entries({fence:'fences.rozdil',thing:'things.rozdil'}))for(const {species:id} of baseWorld.all(type,set))
+for(const [type,set] of Object.entries({fence:'fences.'+townOf,thing:'things.'+townOf}))for(const {species:id} of baseWorld.all(type,set))
  YardForms.kinds[id]??={name:type==='fence'?'Паркан':'Річ',group:'street',type,height:3,width:2,sizes:[townSizes.height(.4,10),townSizes.turn]}
 // Roads and paths. The town is made of pieces of the map data, and each piece asks for its road.
 YardForms.kinds.road={name:'Дорога',group:'street',type:'road',height:.2,width:5,sizes:[]}
 YardForms.kinds.trail={name:'Стежка',group:'street',type:'trail',height:.2,width:2,sizes:[]}
-const waySets={road:'roads.rozdil',trail:'paths.rozdil'},isWay=o=>o?.species==='road'||o?.species==='trail'
+const waySets={road:'roads.'+townOf,trail:'paths.'+townOf},isWay=o=>o?.species==='road'||o?.species==='trail'
 let lostWays=new Set()
 function roadLost(index){
  const find=index(Object.entries(waySets).flatMap(([type,set])=>[...baseWorld.all(type,set)].map(o=>({id:o.id,line:o.line,walk:type==='trail'}))))
@@ -5224,7 +5261,7 @@ function townStreet(year){
 function syncTownThings(){
  syncTownWays()
  const gone=new Set()
- if(townStands())for(const set of [...Object.values(thingSets),'woods.rozdil']){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
+ if(townStands())for(const set of [...Object.values(thingSets),'woods.'+townOf]){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
  const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfow]\d+$/.test(id)).map(id=>[id,id[1]==='t'||id[1]==='w'?'':JSON.stringify(townThing(id))])),changed=new Set()
  for(const id of new Set([...gone,...townGone]))if(gone.has(id)!==townGone.has(id))changed.add(id)
  for(const id of new Set([...edits.keys(),...townEdits.keys()]))if(edits.get(id)!==townEdits.get(id))changed.add(id)
@@ -5255,10 +5292,10 @@ function openTownHouse(id,mode='family'){
  card.querySelector('header small').textContent='Новий Розділ'+(mode==='model'?' · '+(displayYear?'Вигляд за '+displayYear+' рік':'Сьогодні'):'')
  cardTitle=ui('cardName').textContent=townName(id)
  const box=ui('houseHistory');box.replaceChildren()
- const life=row?.life?.[0]??World.get('rozdil')?.life?.[0]
+ const life=row?.life?.[0]??World.get(townOf)?.life?.[0]
  cardNode(box,'p','№'+(id-TOWN)+' у Новому Роздолі. '+(life?.src==='film'||!life?'Рік будівництва ще не записано. На карті будинок стоїть із '+(life?.from??2009)+' року, бо саме такий вигляд знято на відео.':'Роки: '+(life.from??'?')+(life.to?'–'+life.to:' і дотепер')))
  showBuildingTime(box,id,plan)
- cardPlace={address:'',point:(49.472+z/111180).toFixed(6)+', '+(24.164+x/74100).toFixed(6)}
+ cardPlace={address:'',point:(GEO.lat+z/GEO.mz).toFixed(6)+', '+(GEO.lon+x/GEO.mx).toFixed(6)}
  const mapped=h.part.startsWith('map:')
  ui('cardInfo').textContent=dated?'Версія за '+dated.year+' р. · '+dated.source:plan?'Показано змінений план.':mapped?'Контур і висота з OpenStreetMap. Фасад умовний.':'Відтворено за відео.'
  ui('cardStats').textContent='Площа забудови ≈ '+Math.round(Math.abs(HouseModel.area(h.outline)))+' м²'+(plan||mapped?' · Поверхів у моделі — '+(plan?.floors.length||townFloors(h)):'')
@@ -5270,7 +5307,7 @@ function openTownHouse(id,mode='family'){
  c.fillStyle='#173e36';c.font='bold 22px system-ui';c.fillText('↑ Пн',640,37);c.fillRect(24,251,20*scale,4);c.fillText('20 м',24,242)
  const links=ui('cardPast');links.replaceChildren()
  const link=cardNode(links,'a','На карті ↗');link.target='_blank';link.rel='noopener noreferrer'
- link.href='https://www.openstreetmap.org/#map=19/'+(49.472+z/111180).toFixed(6)+'/'+(24.164+x/74100).toFixed(6)
+ link.href='https://www.openstreetmap.org/#map=19/'+(GEO.lat+z/GEO.mz).toFixed(6)+'/'+(GEO.lon+x/GEO.mx).toFixed(6)
  ui('cardModel').textContent='Редагувати в 3D'
  readyCard(townName(id)+' · Новий Розділ',x,z,!named)
  versionPanel(id,false,h)
@@ -5348,7 +5385,7 @@ card.addEventListener('keydown',e=>e.stopPropagation())
 let journal
 function journalOp(mode,operation){
  if(!journal)journal=new Promise((ok,no)=>{
-  const req=indexedDB.open(((globalThis.sand||'')+'dev2.')+'hranky-house-journal',1)
+  const req=indexedDB.open(((globalThis.sand||'')+'dev2.')+placeMark+'hranky-house-journal',1)
   req.onupgradeneeded=()=>req.result.createObjectStore('entries',{keyPath:'key',autoIncrement:true}).createIndex('house','house')
   req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error)
  })
@@ -5377,7 +5414,7 @@ async function cardRefresh(){
    FamilyPage.render({house:cardId,all,journalOp,cardRefresh,cardURLs,photoView:albumView,place:cardPlace})
    const name=all.find(r=>r.family==='story')?.title
    ui('cardName').textContent=name||cardTitle
-   card.querySelector('header small').textContent=name?cardTitle:isTown(cardId)?'Новий Розділ':'Гранки-Кути'
+   card.querySelector('header small').textContent=name?cardTitle:isTown(cardId)?plain?placeName:'Новий Розділ':placeName
    FamilyPage.title(ui('cardName'),cardTitle)
   }
   for(const row of rows.reverse()){
@@ -5756,7 +5793,7 @@ function shareBar(root,hash,title){
   }
  }
  share.onclick=async()=>{
-  try{await navigator.share({title:'Гранки-Кути · '+title,url:url.href})}
+  try{await navigator.share({title:placeName+' · '+title,url:url.href})}
   catch(e){if(e.name!=='AbortError')copy.onclick()}
  }
  if(root===card.querySelector('header')){
@@ -5849,7 +5886,7 @@ function openHouse(i,forceModern=false,mode='family'){
  ui('family').replaceChildren()
  ui('building').open=publicPlace&&!church
  card.dataset.mode=mode;card.dataset.place=publicPlace&&!church?'public':'home'
- card.querySelector('header small').textContent=mode==='family'?'Гранки-Кути':displayYear&&(old||datedHouses.has(i))?'Вигляд за '+displayYear+' рік':'Сьогодні'
+ card.querySelector('header small').textContent=mode==='family'?placeName:displayYear&&(old||datedHouses.has(i))?'Вигляд за '+displayYear+' рік':'Сьогодні'
  ui('cardName').textContent=h.version?'Хата №'+(h.version.id+1)+' · '+displayYear:old?'Хата · '+dateNames[slot()]:church?'Церква':(publicPlace?'Будівля №':'Хата №')+(i+1)
  cardTitle=ui('cardName').textContent
  if(mode==='family'&&h.version)cardTitle=ui('cardName').textContent='Хата №'+(h.version.id+1)
@@ -5872,7 +5909,7 @@ function openHouse(i,forceModern=false,mode='family'){
  const points=old||church?null:houseOutline(i)
  const center=old?[h.x,h.z]:h.center
  const [x,z]=center
- cardPlace={get address(){return old&&!h.version?'':streetOf(x,z,old?h.version.id:i)},point:(49.472+z/111180).toFixed(6)+', '+(24.164+x/74100).toFixed(6)}
+ cardPlace={get address(){return old&&!h.version?'':streetOf(x,z,old?h.version.id:i)},point:(GEO.lat+z/GEO.mz).toFixed(6)+', '+(GEO.lon+x/GEO.mx).toFixed(6)}
  const area=points?Math.abs(HouseModel.area(points)):0
  const t=old||church?null:village.houses[i][1]
  const count=plan?.floors.length||(old||church?1:houseEdit(i)?.floors||village.localFloors?.[i]||village.levels?.[i]||(t===3?5:t===1?2:t===2?3:1))
@@ -5898,7 +5935,7 @@ function openHouse(i,forceModern=false,mode='family'){
  ctx.fillRect(24,251,20*scale,4);ctx.fillText('20 м',24,242)
  const links=ui('cardPast');links.replaceChildren()
  const link=cardNode(links,'a','На карті ↗')
- link.href='https://www.openstreetmap.org/#map=19/'+(49.472+z/111180).toFixed(6)+'/'+(24.164+x/74100).toFixed(6)
+ link.href='https://www.openstreetmap.org/#map=19/'+(GEO.lat+z/GEO.mz).toFixed(6)+'/'+(GEO.lon+x/GEO.mx).toFixed(6)
  if(!old&&village?.forms?.[i]){
   for(const [label,r] of [['2009',10],['2015',239],['2016–18',4756]])cardNode(links,'a',label+' ↗').href=photoCenter(i,r,center).url
  }
@@ -6010,7 +6047,7 @@ const fiveStoreyBlocks=new Set([20,62,42])
 // and one goes there by a button at the border (askGate). A filmed ride through both keeps both.
 const zone=placeZone?.id||'both'
 // What belongs to a zone that is not here: changes of its things wait in the browser until the person is back there.
-const foreignKeys=zoneList.filter(z=>z!==placeZone&&placeZone).flatMap(z=>z.keys),edgeHouses=zoneDoc.files?.['hranky.json']?.houses
+const foreignKeys=zoneList.filter(z=>z!==placeZone&&placeZone&&!z.frame&&!plain).flatMap(z=>z.keys),edgeHouses=zoneDoc.files?.['hranky.json']?.houses
 const elsewhere=id=>{
  const m=/^(.*?)(\d+)$/.exec(id)
  return !!m&&foreignKeys.includes(m[1])&&(m[1]==='b'&&!!edgeHouses&&!edgeHouses[m[2]-1]||!baseWorld.get(id))
@@ -6019,7 +6056,7 @@ const elsewhere=id=>{
 const beyondEdge=(x,z)=>!!placeZone?.edge&&ZoneMap.side(placeZone,x,z)< -placeZone.edge
 const includeRozdil=zone!=='hranky'
 const archiveNR=includeRozdil&&new URLSearchParams(location.search).get('nr')==='1980'
-const neverBuilt=World.never('houses.today')
+const neverBuilt=plain?[]:World.never('houses.today')
 const neverStood=new Set(archiveNR?[...neverBuilt,776]:neverBuilt)
 // Novyi Rozdil is an object of world.json like the village: it stands in the years of its life.
 // While it does, its filmed houses take the place of these outlines. In the other years the outlines stay.
@@ -6027,7 +6064,7 @@ const filmedHouses=new Set()
 let townAsked=null,townAnswer=false
 function townStands(){
  const year=houseYear()
- if(year!==townAsked){townAsked=year;townAnswer=includeRozdil&&!!World.on('rozdil',year)}
+ if(year!==townAsked){townAsked=year;townAnswer=includeRozdil&&!!World.on(townOf,year)}
  return townAnswer
 }
 const townOver=p=>!!p&&townStands()&&surveyedCity(...p)
@@ -6097,10 +6134,13 @@ function houseShell(index,cx,cz,v,start,end=v.length){
 // Is there a filmed street of the town? Known before the village is built: see cover.js.
 let townCovers=null
 const readCover=async()=>{
- const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv22'),window.fetch('novyi-rozdil/cover.json?v=sv22').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
+ const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv24'),window.fetch('novyi-rozdil/cover.json?v=sv24').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
  m.setCover(data);townCovers=m.covered
 }
+// A settlement without a village still has all lists that the code looks through, only empty.
+const noVillage=()=>({roads:[],houses:[],forms:[],fronts:[],roofRGB:[],driveLines:[],shadowChanges:[],lanes:[],yardLinks:[],accessGaps:[],pitches:{},wings:{},align:{},levels:{},courtyards:{},sections:{},observations:{},localFloors:{}})
 async function loadVillage(){
+ if(plain){village||=noVillage();return}
  if(sand||village||loadingVillage)return
  loadingVillage=true;loadCap()
  try{
@@ -6208,7 +6248,7 @@ stoneImage.onload=()=>{
  g.bindTexture(T,old)
  prev=''
 }
-stoneImage.src='wayside.webp'
+if(!plain)stoneImage.src='wayside.webp'
 
 // The whole village is a second of work on a phone. It is made in steps, so that the picture goes on meanwhile:
 // the old mesh stays on the map until the new one is ready. yield = a good place to stop for a frame.
@@ -9211,16 +9251,16 @@ if(archiveNR){
  link.style.cssText='position:fixed;bottom:calc(20px + env(safe-area-inset-bottom));left:10px;z-index:6;background:#172e35ed;color:#fff;border-radius:16px;padding:6px 11px;font:12px system-ui;text-decoration:none'
  document.body.append(link)
 }
-const inRozdil=(x,z)=>includeRozdil&&x>=-4900&&x<=(cityRide?1850:-1050)&&z>=-2100&&z<=2400
+const inRozdil=(x,z)=>includeRozdil&&x>=townBox[0]&&x<=(cityRide?1850:townBox[2])&&z>=townBox[1]&&z<=townBox[3]
 // The blocks inside the road around the town, filmed from the car: drawn by the city sections, not by the village.
 // 1 inside, falling to 0 over the last 8 m. Of the other side of the road only the church and the garages are filmed.
-function schoolQuarter(x,z){return includeRozdil?max(0,min(1,(x+1050)/8,ringRoad(x,z)/8),min(1,(x+1035)/8,(-930-x)/8,(z+718)/8,(-650-z)/8),min(1,(x+1058)/8,(-922-x)/8,(z-150)/8,(338-z)/8)):0}
+function schoolQuarter(x,z){return includeRozdil&&!plain?max(0,min(1,(x+1050)/8,ringRoad(x,z)/8),min(1,(x+1035)/8,(-930-x)/8,(z+718)/8,(-650-z)/8),min(1,(x+1058)/8,(-922-x)/8,(z-150)/8,(338-z)/8)):0}
 // Metres inside the outer verge of that road. Behind it stands the village.
 function ringRoad(x,z){
  return min(.8851*z-.4655*x+143.3,.8222*z-.5692*x+5.3,.6343*z-.7731*x-285.8,.4571*z-.8894*x-483.4,.4069*z-.9135*x-527.3,
   -674-x,-.9867*x-.1624*z-684.9,-.8671*x-.4981*z-605.4,-.749*x-.6626*z-513.7,-.5401*x-.8416*z-336.1)
 }
-const surveyedCity=(x,z)=>includeRozdil&&x> -1500&&(schoolQuarter(x,z)>0||x< -1050&&z> -590&&z<338||z> -1060&&z<= -590&&x<(z> -770?-1018:-1030))
+const surveyedCity=(x,z)=>includeRozdil&&!plain&&x> -1500&&(schoolQuarter(x,z)>0||x< -1050&&z> -590&&z<338||z> -1060&&z<= -590&&x<(z> -770?-1018:-1030))
 let checkCitySpawn=false,rozdil,openingRozdil=false,cityRetry=0,cityActive=false
 let townDrawn=null,townAbsent=new Set(),townYear=null
 // Filmed buildings that do not stand in the shown year.
@@ -9228,7 +9268,7 @@ function askTown(){
  if(townYear===displayYear)return
  townYear=displayYear
  syncTownThings()
- const gone=new Set([...World.gone('houses.rozdil',displayYear)].map(i=>World.get('nr'+(i+1))?.part))
+ const gone=new Set([...World.gone('houses.'+townOf,displayYear)].map(i=>World.get('nr'+(i+1))?.part))
  if(gone.size===townAbsent.size&&[...gone].every(p=>townAbsent.has(p)))return
  townAbsent=gone;rozdil?.reset()
 }
@@ -9247,7 +9287,7 @@ function askGate(){
  gateAt=performance.now()+300
  const [x,z]=mapOrigin(),mode=currentMode(),door=ZoneMap.door(zoneList,placeZone,x,z,mode==='sky'?250:70)
  // Both zones know the land up to these lines. The years before the town have no border.
- const open=!!door&&!sand&&!displayYear&&!below&&!expanded&&!treeMode&&village&&['sky','foot','car','bike'].includes(mode)&&abs(z)<1590&&x> -1890
+ const open=!!door&&!apart&&!displayYear&&!below&&!expanded&&!treeMode&&village&&['sky','foot','car','bike'].includes(mode)&&abs(z)<1590&&x> -1890
  if(gate.hidden===!open&&gate.dataset.zone===(door?.id||''))return
  gate.hidden=!open;gate.dataset.zone=door?.id||''
  if(open)gate.textContent='Перейти в '+door.name+' →'
@@ -9269,19 +9309,19 @@ function updateRozdil(){
  settleHouses()
  if(townStands()&&townRevision!==treeRevision)syncTownThings()
  const x=X-hx,z=Z-hz
- const active=includeRozdil&&!!village&&(cityRide||townStands())&&x<(cityRide?3100:-540)&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
+ const active=includeRozdil&&!!village&&(cityRide||townStands())&&x<(cityRide?3100:townBox[2]+(plain?1300:510))&&x>townBox[0]-1300&&z>townBox[1]-1250&&z<townBox[3]+1250&&Y-surface(X,Z)<2300
  if(!active&&!cityActive)return
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv22').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv24').then(m=>{townKey=m.thingKey;return m.create({place:plain?placeZone:null,missing:thingMissing,lost:roadLost(m.waysIndex),woods:plain?null:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,moves:()=>townMoves,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
  }
  try{
-  const msg=rozdil?rozdil.update(x,z,shortRange(),active,riding?3:8):openingRozdil?'Завантажую Новий Розділ…':'Дані міста недоступні'
+  const msg=rozdil?rozdil.update(x,z,shortRange(),active,riding?3:8):openingRozdil?'Завантажую '+(plain?placeZone.name:'Новий Розділ')+'…':'Дані міста недоступні'
   // A shared foot view may have arrived before its building outlines.
   if(active&&checkCitySpawn&&rozdil&&!rideCamera){
    checkCitySpawn=false
@@ -9578,6 +9618,7 @@ function drawVillage(showFlags,exclude){
  if(sand)return
  if(hypot(X-hx,Z-hz)>3300){if(nearbyDetail.size)freeClose();return}
  if(!village){loadVillage();return}
+ if(plain)return
  // The shores rest on the beds of the lakes.
  if(!localMesh&&(landPending||!lakeBeds&&!!countryside&&!!valley))return
  if(!localMesh){
@@ -9848,13 +9889,13 @@ function drawDriveMap(now,car){
 // Plan of Novyi Rozdil for the corner map and the full map, baked by tools/novyi-rozdil/minimap.mjs.
 let town=null,townLoading=false,townRetry=0,townSheet=null,townGround=null,townLand=null
 const townShown=()=>townStands()
-const mapWest=()=>townShown()?-4900:-1536,mapSouth=()=>townShown()?-2100:-1256,mapNorth=()=>townShown()?2400:1816
+const mapWest=()=>plain||townShown()?townBox[0]:-1536,mapSouth=()=>plain||townShown()?townBox[1]:-1256,mapNorth=()=>plain||townShown()?townBox[3]:1816,mapEast=()=>plain?townBox[2]:1536
 function loadTown(){
  if(town||townLoading||Date.now()<townRetry)return
  townLoading=true
- const load=f=>window.fetch('novyi-rozdil/'+f).then(r=>{if(!r.ok)throw Error(r.status);return r.json()})
+ const load=f=>window.fetch(f).then(r=>{if(!r.ok)throw Error(r.status);return r.json()})
  // Without the land cover the plan still shows streets and houses.
- Promise.all([load('minimap.json?v=mm2'),load('land.json?v=1').catch(e=>(console.warn('Покрив Нового Роздолу',e),null))]).then(([o,land])=>{
+ Promise.all([load(plain?placeZone.plan+'?v='+placeZone.rev:'novyi-rozdil/minimap.json?v=mm2'),plain?null:load('novyi-rozdil/land.json?v=1').catch(e=>(console.warn('Покрив Нового Роздолу',e),null))]).then(([o,land])=>{
   townLand=land
   const shape=(p,extra={})=>{
    const line=[];let l=1e9,b=1e9,r=-1e9,t=-1e9
@@ -9866,7 +9907,7 @@ function loadTown(){
    // Footpaths first, main streets on top.
    roads:o.roads.map(([w,p])=>shape(p,{w})).sort((a,b)=>a.w-b.w),
    // Houses cut by the edge of the plan are whole in the village layer.
-   buildings:o.buildings.map(p=>shape(p)).filter(o=>o.box[2]<-1050||o.box[3]<-1256),names:o.names.map(([name,lines])=>({name,lines:lines.map(p=>shape(p).line)}))
+   buildings:o.buildings.map(p=>shape(p)).filter(o=>plain||o.box[2]<-1050||o.box[3]<-1256),names:o.names.map(([name,lines])=>({name,lines:lines.map(p=>shape(p).line)}))
   }
   indexTown();nextMap=nextDriveMap=0;lastDriveMap=''
   if(expanded)placeHint()
@@ -9877,10 +9918,11 @@ const inBox=({box:[x,z,u,v]},[l,b,r,t])=>x<=r&&u>=l&&z<=t&&v>=b
 const planShade={grass:'#779455',wood:'#526e49',crown:'#488357',field:'#496c47',pitch:'#588457',water:'#398cad',stream:'#59bde1',block:'#6f7c88'}
 // Relief of the plan, the same shading for the village and the town.
 function paintRelief(c,l,b,r,t,d=8){
- if(!valley)return
+ if(!valley&&!plain)return
+ const from=plain?placeZone.relief.low+10:260
  for(let z=b;z<t;z+=d)for(let x=l;x<r;x+=d){
   const h=height(hx+x,hz+z),slope=height(hx+x+8,hz+z)-h
-  const q=clamp((h-260)*.64+slope*7,0,55)
+  const q=clamp((h-from)*.64+slope*7,0,55)
   c.fillStyle='rgb('+floor(28+q)+','+floor(66+q*.78)+','+floor(57+q*.35)+')'
   c.fillRect(x,z,d,d)
  }
@@ -9924,15 +9966,15 @@ function paintTown(c,box){
 }
 // The ground is painted once, a strip at a time, so that the ride does not stop for it.
 function makeTownGround(sheet){
- let c,z=-2100
+ let c,z=townBox[1]
  const made=townGround={ready:false,sheet:sheet(q=>{c=q})}
  const step=()=>{
   const end=performance.now()+6
-  while(z<2400&&performance.now()<end){
-   paintRelief(c,-4900,z,z<-1256||z>1800?-1050:-1532,z+16,16)
+  while(z<townBox[3]&&performance.now()<end){
+   paintRelief(c,townBox[0],z,plain?townBox[2]:z<-1256||z>1800?-1050:-1532,z+16,16)
    z+=16
   }
-  if(z<2400)return setTimeout(step,16)
+  if(z<townBox[3])return setTimeout(step,16)
   paintTownLand(c)
   if(!townLand)for(const o of town.green){tracePath(c,o.line);c.fillStyle=o.wood?planShade.wood:planShade.field;c.fill()}
   made.ready=true;nextMap=nextDriveMap=0;lastDriveMap=''
@@ -9941,18 +9983,18 @@ function makeTownGround(sheet){
 }
 // Draws in local metres, north up. Wide views use a prepared sheet.
 function drawTown(c,cx,cz,span){
- const h=span*.5,[l,b,r,t]=[-4900,-2100,-1050,2400]
+ const h=span*.5,[l,b,r,t]=townBox
  if(!townShown()||cx-h>r)return
  if(!town){loadTown();return}
  const sheet=paint=>{
-  const o=document.createElement('canvas');o.width=1540;o.height=1800
-  const q=o.getContext('2d');q.setTransform(.4,0,0,-.4,1960,960);paint(q);return o
+  const o=document.createElement('canvas');o.width=(r-l)*.4;o.height=(t-b)*.4
+  const q=o.getContext('2d');q.setTransform(.4,0,0,-.4,-l*.4,t*.4);paint(q);return o
  }
  const lay=o=>{c.save();c.scale(1,-1);c.drawImage(o,l,-t,r-l,t-b);c.restore()}
- if(landReady&&(cx-h<-1536||cz-h<-1256||cz+h>1816)){
+ if(plain||landReady&&(cx-h<-1536||cz-h<-1256||cz+h>1816)){
   // The ground goes around the village sheet, which has its own.
   if(!townGround)makeTownGround(sheet)
-  c.save();c.beginPath();c.rect(l,b,-1535-l,t-b);c.rect(-1536,b,486,-1255-b);c.rect(-1536,1815,486,t-1815);c.clip()
+  c.save();c.beginPath();if(plain)c.rect(l,b,r-l,t-b);else{c.rect(l,b,-1535-l,t-b);c.rect(-1536,b,486,-1255-b);c.rect(-1536,1815,486,t-1815)}c.clip()
   if(townGround.ready)lay(townGround.sheet)
   else{c.fillStyle='#203f39';c.fillRect(l,b,r-l,t-b)}
   c.restore()
@@ -9962,7 +10004,7 @@ function drawTown(c,cx,cz,span){
 }
 function indexTown(){
  for(const {name,lines} of town.names){
-  const key=name+' · Новий Розділ'
+  const key=name+' · '+(plain?placeZone.name:'Новий Розділ')
   if(streetGroups.has(key))continue
   streetGroups.set(key,lines)
   const option=document.createElement('option')
@@ -10065,8 +10107,8 @@ function photoCenter(id,release,origin=pick){
   if(village.courtyards?.[id]||selectedRoof(center(0),center(1))===id){x=center(0);z=center(1)}
  }
  const [dx,dy]=village.align?.[release]?.[id]||[0,0],size=33554432
- const u=(180+24.164+x/74100)/360*size+dx
- const v=(1-Math.asinh(Math.tan((49.472+z/111180)*Math.PI/180))/Math.PI)*size/2+dy
+ const u=(180+GEO.lon+x/GEO.mx)/360*size+dx
+ const v=(1-Math.asinh(Math.tan((GEO.lat+z/GEO.mz)*Math.PI/180))/Math.PI)*size/2+dy
  const lon=u*360/size-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*v/size)))*180/Math.PI
  return {u,v,x,z,url:'https://livingatlas.arcgis.com/wayback/#mapCenter='+lon.toFixed(7)+'%2C'+lat.toFixed(7)+'%2C17&mode=explore&active='+release}
 }
@@ -10238,14 +10280,14 @@ ui('routeSurface').append(radar)
 ui('routeButtons').append(ui('less'),ui('more'),ui('miniHome'),ui('flagHere'),ui('go'))
 // Flags of this person: places to come back to. They stay in this browser, [x,z] of the village.
 let flags=[],flagRevision=0
-try{flags=JSON.parse(localStorage.getItem(((globalThis.sand||'')+'dev2.')+'mapFlags')||'[]').filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(0,200)}catch{}
+try{flags=JSON.parse(localStorage.getItem(((globalThis.sand||'')+'dev2.')+placeMark+'mapFlags')||'[]').filter(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)).slice(0,200)}catch{}
 const flagAt=p=>p&&flags.find(q=>q[0]===p[0]&&q[1]===p[1])
 ui('flagHere').onclick=()=>{
  const old=flagAt(pick)
  if(old){flags.splice(flags.indexOf(old),1);pick=null}
  else{pick=(pick||mapOrigin()).map(v=>Math.round(v*10)/10);if(!flagAt(pick))flags.push(pick)}
  flagRevision++;nextMap=nextDriveMap=0
- try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+'mapFlags',JSON.stringify(flags))}catch{}
+ try{localStorage.setItem(((globalThis.sand||'')+'dev2.')+placeMark+'mapFlags',JSON.stringify(flags))}catch{}
  placeHint();routeHint.textContent=old?'Прапорець знято':'Прапорець стоїть · '+streetName(...pick)
 }
 // The foot of the staff is the place.
@@ -10401,7 +10443,7 @@ routeMap.onkeydown=e=>{
 }
 function recenter(a,b){
  const half=spanM/2
- mapX=clamp(a,mapWest()+half,1536-half);mapZ=clamp(b,mapSouth()+half,mapNorth()-half);nextMap=0
+ mapX=clamp(a,mapWest()+half,mapEast()-half);mapZ=clamp(b,mapSouth()+half,mapNorth()-half);nextMap=0
  ui('more').disabled=spanM<=48;ui('less').disabled=spanM>=3072
 }
 function zoomMap(k){
@@ -10546,7 +10588,7 @@ function satellite(c,cx,cz,span){
  if(paper)c.drawImage(paper,w/2+(-1800-cx)*scale,w/2-(1740-cz)*scale,3600*scale,3600*scale)
  if(span>1150)return paper?'EOX · Sentinel-2':'Завантаження…'
  const {u,v}=photoCenter(-1,4756,[cx,cz])
- const kx=33554432/360/74100,ky=33554432/360/111180/Math.cos((49.472+cz/111180)*Math.PI/180)
+ const kx=33554432/360/GEO.mx,ky=33554432/360/GEO.mz/Math.cos((GEO.lat+cz/GEO.mz)*Math.PI/180)
  let used=false
  for(let x=floor((u-span*kx/2)/256);x<=floor((u+span*kx/2)/256);x++)
  for(let y=floor((v-span*ky/2)/256);y<=floor((v+span*ky/2)/256);y++){
@@ -11995,8 +12037,8 @@ function planeAt(x,y){
 }
 function moveAnchor(dx,dz){
  heightBias*=Math.exp(-hypot(dx,dz)/120)
- pivotX=clamp(pivotX+dx,hx-(includeRozdil?4900:1900),hx+1900)
- pivotZ=clamp(pivotZ+dz,hz-(includeRozdil&&pivotX<hx-1050?2100:1600),hz+(includeRozdil&&pivotX<hx-1050?2400:1600))
+ pivotX=clamp(pivotX+dx,hx-(includeRozdil?-townBox[0]:1900),hx+(plain?townBox[2]:1900))
+ pivotZ=clamp(pivotZ+dz,hz-(includeRozdil&&pivotX<hx+townBox[2]+1?-townBox[1]:1600),hz+(includeRozdil&&pivotX<hx+townBox[2]+1?townBox[3]:1600))
  placeEye()
 }
 function navZoom(f,x=innerWidth/2,y=innerHeight/2){
@@ -12599,11 +12641,11 @@ const scan3=(()=>{
   ctx.drawImage(fallback,0,0,2048,2048)
   const scale=2048/3600,n=2**16
   const x=lon=>(180+lon)*n/360,y=lat=>(1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*n/2
-  const px=i=>Math.round((1800+(i/n*360-204.164)*74100)*scale)
-  const py=j=>Math.round((1740-(Math.atan(Math.sinh(Math.PI*(1-2*j/n)))*180/Math.PI-49.472)*111180)*scale)
+  const px=i=>Math.round((1800+(i/n*360-180-GEO.lon)*GEO.mx)*scale)
+  const py=j=>Math.round((1740-(Math.atan(Math.sinh(Math.PI*(1-2*j/n)))*180/Math.PI-GEO.lat)*GEO.mz)*scale)
   const jobs=[]
-  for(let i=Math.floor(x(24.164-1800/74100));i<=x(24.164+1800/74100);i++)
-  for(let j=Math.floor(y(49.472+1740/111180));j<=y(49.472-1860/111180);j++)jobs.push([i,j])
+  for(let i=Math.floor(x(GEO.lon-1800/GEO.mx));i<=x(GEO.lon+1800/GEO.mx);i++)
+  for(let j=Math.floor(y(GEO.lat+1740/GEO.mz));j<=y(GEO.lat-1860/GEO.mz);j++)jobs.push([i,j])
   jobs.sort(([i,j],[a,b])=>Math.hypot(px(i)-1024,py(j)-1024)-Math.hypot(px(a)-1024,py(b)-1024))
   let done=0,failed=0
   async function worker(){
@@ -12635,7 +12677,7 @@ const scan3=(()=>{
    pick.value=src?src.split('/')[1].replace('.webp','').replace(/^(?!1779)-?([0-9]+)-raw$/,'$1'):''
    if(year==='earth'){
     const x=(browse&&!walk?pivotX:X)-hx,z=(browse&&!walk?pivotZ:Z)-hz
-    window.open('https://earth.google.com/web/@'+(49.472+z/111180).toFixed(7)+','+(24.164+x/74100).toFixed(7)+',300a,'+Math.max(220,Math.round(browse?navRange*1.6:750))+'d,35y,0h,0t,0r','_blank','noopener,noreferrer')
+    window.open('https://earth.google.com/web/@'+(GEO.lat+z/GEO.mz).toFixed(7)+','+(GEO.lon+x/GEO.mx).toFixed(7)+',300a,'+Math.max(220,Math.round(browse?navRange*1.6:750))+'d,35y,0h,0t,0r','_blank','noopener,noreferrer')
    }else{
     const a=document.createElement('a');a.href='layers/Hranky-Kuty.kmz';a.download='Hranky-Kuty.kmz';a.click()
    }
@@ -13072,12 +13114,12 @@ function buildPast(period){
  }
  // A road of one map and a pond of another may lie on the same place: the road goes along the shore.
  const flat=waterOf(year),ashore=o=>flat.reduce((o,w)=>{const line=VillageWater.detour(o.line,w.shape);return line===o.line?o:{...o,line}},o)
- const data=new Uint8Array(2048*2048*4),v=[],roads=at('road').filter(o=>o.line&&o.parent!=='rozdil').map(ashore),places=at('place'),shown=[]
+ const data=new Uint8Array(2048*2048*4),v=[],roads=at('road').filter(o=>o.line&&o.parent!==townOf).map(ashore),places=at('place'),shown=[]
  epoch={year,inherited:0,ambiguous:0,huts:[],blocks:[],entries:[],details:[],dated:0,datedEnd:0,paths:roads.map(o=>o.line)}
  // Share the modern GPU buffers once the present village stands. Dated
  // replacements and houses with their own years are drawn separately.
  const backfill=todayStands(year)
- if(backfill)epoch.exclude=new Set([...World.gone('houses.today',year),...datedHouses.keys()])
+ if(backfill)epoch.exclude=new Set([...goneToday('houses.today',year),...datedHouses.keys()])
  else if(roads.length)epoch.lanes=PeriodLand.network(epoch.paths)
  function stroke([x,z],[a,b],r,c){
   const dx=a-x,dz=b-z
@@ -13196,7 +13238,7 @@ function buildPast(period){
  at('stream').forEach(o=>o.width&&flow(o.line,o.width))
  for(const {line} of at('dam').map(ashore))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],5,2)
  for(const {line} of roads)for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],3.6,2)
- for(const {line,width} of at('trail').filter(o=>o.line&&o.parent!=='rozdil').map(ashore))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],width,2)
+ for(const {line,width} of at('trail').filter(o=>o.line&&o.parent!==townOf).map(ashore))for(let j=1;j<line.length;j++)stroke(line[j-1],line[j],width,2)
  for(const o of at('dwelling'))dwelling(...o.at,o.angle,o.length,o.depth,o.style)
  for(const o of at('rampart'))rampart(o)
  for(const o of at('house')){
@@ -14125,7 +14167,7 @@ function loop(now){
   g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex);epoch=null;return
  }
  if(sand){fx.setFloat('pastPass',0);g.activeTexture(g.TEXTURE0+6);g.bindTexture(g.TEXTURE_2D,shadeTex)}
- if(generation%45===1&&!sand)getCover(X,Z)
+ if(generation%45===1&&!apart)getCover(X,Z)
  ui('credits').hidden=!cityActive&&hypot(X-hx,Z-hz)>3300
  if(epoch){
   // The shared modern mesh keeps modern surface codes. The old-map pass reads
@@ -14159,7 +14201,7 @@ function loop(now){
    return far>0&&abs(at(R))<=half(R)+far*W/H/lens&&abs(at(B))<=half(B)+far*(1+abs(shift))/lens
   });fx.setFloat(objects,0)
  }
- if(treesNear(clearance)&&!sand)drawGroves()
+ if(treesNear(clearance)&&!apart)drawGroves()
  fx.setFloat(objects,2);drawOwnTrees();drawSnowCap();drawShovel();fx.setFloat(objects,0)
  if(!leafless&&clearance<34&&!(sand?snow:snowSeen()&&snow.any))drawGrass()
  drawWires(W,H,daylight,warm)
@@ -14359,7 +14401,7 @@ async function start(){
  lastShake=0
  const req=++serial
  waiting=true;release();notice.hidden=true;help.open=false
- const [lat,lon,heading]=villageStart,x=(lon-24)*mx,z=(lat-48.5)*mz
+ const [lat,lon,heading]=villageStart,x=plain?hx:(lon-24)*mx,z=plain?hz:(lat-48.5)*mz
  loading.hidden=false
  // Regional tiles refine the horizon after the first frame. The valley is already loaded.
  nearby(x,z)
@@ -14406,7 +14448,7 @@ async function start(){
  }
  if(sand){browse=true;pivotX=hx;pivotZ=hz;navRange=60;tilt=.8;bearing=Math.PI;heightBias=0;placeEye()}
  navUI()
- clearGroves();if(!sand)getCover(X,Z)
+ clearGroves();if(!apart)getCover(X,Z)
  waiting=false;release();last=performance.now();pauseButton.textContent='Ⅱ'
  if(location.hash==='#haiova-foot'){browse=true;enterFoot()}
  loading.hidden=true;prev=''
@@ -16544,7 +16586,7 @@ const bedsMade=[]
 // The ponds of the old maps have a level and a bed of their own.
 const oldPonds=new Map()
 let pondsThen=[],groundNow=null
-const waterOf=year=>year>=1739&&valley&&drains&&!scan3.enabled?World.at(year,'water').filter(o=>o.shape&&!o.trace).concat(World.on('rozdil',year)?townLakes:[]):[]
+const waterOf=year=>year>=1739&&valley&&drains&&!scan3.enabled?World.at(year,'water').filter(o=>o.shape&&!o.trace).concat(!plain&&World.on(townOf,year)?townLakes:[]):[]
 function oldPond(o,year){
  let p=oldPonds.get(o.id)
  if(!p){
@@ -18387,7 +18429,7 @@ function updateTorch(locked){
 }
 const burning=new Map()
 // A fire burns until somebody puts it out, also after the page was closed.
-const litKey=((globalThis.sand||'')+'dev2.')+'hranky.fires'
+const litKey=((globalThis.sand||'')+'dev2.')+placeMark+'hranky.fires'
 function keepFires(){try{localStorage.setItem(litKey,JSON.stringify([...burning.keys()].slice(-60)))}catch{}}
 function relitFires(){try{for(const id of JSON.parse(localStorage.getItem(litKey)||'[]'))if(typeof id==='string'&&!burning.has(id))burning.set(id,-1e5)}catch{}}
 relitFires()
@@ -18778,7 +18820,7 @@ function standingTrees(){
  }
  list.push(...townStreet(year).filter(o=>near(...o.at)))
  if(!year||todayStands(year))for(const [i,o] of yardFences().entries())if(near(o.x,o.z)&&!absentFences.has(i)&&!treeEdits.has(o.id)&&!townOver(o.line[0]))list.push({id:o.id,type:'fence',species:o.species,at:[o.x,o.z],height:o.height,width:o.width,turn:0})
- if(townStands())for(const t of World.at(year,'tree','trees.rozdil'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
+ if(townStands())for(const t of World.at(year,'tree','trees.'+townOf))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
   const known=TreeForms.kinds[t.species]||YardForms.kinds[t.species]
   list.push({id:t.id,type:'tree',at:[t.x,t.z],height:t.height,width:t.width,...known&&{species:t.species}})
  }
@@ -19045,7 +19087,7 @@ function treeLife(from,to,gaps=[]){
 }
 function selectTree(o,fresh=false){
  // The full object with all its years, not only its look in this one.
- const whole=World.get(o.id),life=whole?.life||(whole?.parent==='rozdil'?World.get('rozdil').life:null)||treeLife(displayYear||(YardForms.kinds[o.species]||groupOf(o.species)==='land'?new Date().getFullYear():1976),null),stands=life.filter(s=>s.v!==false)
+ const whole=World.get(o.id),life=whole?.life||(whole?.parent===townOf?World.get(townOf).life:null)||treeLife(displayYear||(YardForms.kinds[o.species]||groupOf(o.species)==='land'?new Date().getFullYear():1976),null),stands=life.filter(s=>s.v!==false)
  treeMode.draft={...o,at:[...o.at],width:Number(o.width.toFixed(1)),height:Number(o.height.toFixed(1))}
  delete treeMode.draft.life
  treeMode.strokes=[];treeMode.shaped=treeMode.always=false
@@ -19319,7 +19361,7 @@ for(const event of ['pointerup','pointercancel'])view.addEventListener(event,e=>
 },{capture:true})
 // Trees planted while the map lived at /dev2/ move to the live map once for each release. The preview keeps its own copy.
 async function bringTrees(){
- const own=((globalThis.sand||'')+'dev2.'),mark='hranky.trees.moved.2.2'
+ const own=((globalThis.sand||'')+'dev2.'),mark=placeMark+'hranky.trees.moved.2.2'
  if(own||localStorage.getItem(mark)||!indexedDB.databases)return
  const from='dev2.hranky-house-journal'
  if((await indexedDB.databases()).some(d=>d.name===from)){
@@ -19396,7 +19438,7 @@ const houses=b=>!WorldHouses.empty(WorldHouses.view(houseShelf,houseOwner(b.id))
 const filled=b=>!!b.cloud||!b.main||!!b.named||worldRecords(b.id).length>0||houses(b)
 function showBranch(){
  const b=ownWorld(branchNow)
- const name=returning?'Відкриваю світ…':b?.name||guests.get(branchNow)?.name||'Гранки-Кути',button=ui('eyesNow')
+ const name=returning?'Відкриваю світ…':b?.name||guests.get(branchNow)?.name||placeName,button=ui('eyesNow')
  button.hidden=false
  button.firstChild.textContent=name;button.setAttribute('aria-label','Світ: '+name)
  if(!returning)linkWorld(b?b.cloud?.id||'':branchNow.startsWith('w:')?branchNow.slice(2):branches.some(filled)?'common':'')
@@ -19407,15 +19449,15 @@ function setBranch(id,redraw=false,remember=true){
  if(id===branchNow&&!redraw)return showBranch()
  if(treeMode?.draft)doneTree()
  if(treeMode){treeMode.undos=[];ui('treeUndo').hidden=true;if(!ownWorld(id))closeTrees()}
- branchNow=id;if(remember)localStorage.setItem(((globalThis.sand||'')+'dev2.')+'hranky.branch',id)
+ branchNow=id;if(remember)localStorage.setItem(((globalThis.sand||'')+'dev2.')+placeMark+'hranky.branch',id)
  showBranch();pickRecords();pickHouses(redraw);enterSky(id)
 }
 // Each world has a sky of its own: the date, the weather, and the snow and ice that it left. Who goes to another world sees
 // at once how it is there, and nothing of the old weather melts or runs there. This is kept in this browser.
 // In the common village and in somebody's world it is the usual summer day until the visitor changes it.
-const skyShelf=((globalThis.sand||'')+'dev2.')+'hranky.sky.'
+const skyShelf=((globalThis.sand||'')+'dev2.')+placeMark+'hranky.sky.'
 let skyWorld=null,skyLent=!!sharedSky
-try{skyWorld=localStorage.getItem(skyShelf+'now')??localStorage.getItem(((globalThis.sand||'')+'dev2.')+'hranky.branch')??''}catch{skyWorld=''}
+try{skyWorld=localStorage.getItem(skyShelf+'now')??localStorage.getItem(((globalThis.sand||'')+'dev2.')+placeMark+'hranky.branch')??''}catch{skyWorld=''}
 function enterSky(id){
  if(skyWorld===id)return
  let kept=null
@@ -19509,7 +19551,7 @@ function openEyes(open){
   const e=cardNode(root,'button',name)
   e.type='button';e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(id===branchNow));e.onclick=()=>go(e)
  }
- row(menu,'','Гранки-Кути',()=>setBranch(''))
+ row(menu,'',placeName,()=>setBranch(''))
  for(const b of branches)row(menu,b.id,b.name,()=>setBranch(b.id))
  const tools=cardNode(menu,'div'),others=cardNode(menu,'div'),now=ownWorld(branchNow)
  tools.className='tools'
@@ -19530,7 +19572,7 @@ function openEyes(open){
 }
 async function shareWorld(id,name,button,note){
  const url=new URL('./',window.location.href);url.searchParams.set('world',id)
- if(navigator.share)try{return await navigator.share({title:'Гранки-Кути · '+name,url:url.href})}catch(e){if(e.name==='AbortError')return}
+ if(navigator.share)try{return await navigator.share({title:placeName+' · '+name,url:url.href})}catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(url.href);button.textContent='Посилання скопійовано'}catch{note.textContent=url.href}
 }
 function newWorldSheet(){
@@ -19704,7 +19746,7 @@ async function loadTrees(){
   // Houses joined the worlds in 4.14.0. What was uploaded before does not have them: offer to upload again.
   await housesRead.catch(()=>{})
   for(const b of branches)if(b.cloud&&!b.cloud.houses&&!b.cloud.dirty&&houses(b)){b.cloud.dirty=true;keepBranch(b)}
-  const saved=localStorage.getItem(((globalThis.sand||'')+'dev2.')+'hranky.branch')
+  const saved=localStorage.getItem(((globalThis.sand||'')+'dev2.')+placeMark+'hranky.branch')
   // The link decides first, then the last choice. Somebody's world comes from the cloud a little later,
   // unless something else was chosen meanwhile.
   const linked=worldLink,own=linked&&branches.find(b=>b.cloud?.id===linked)
@@ -19844,7 +19886,7 @@ const shadeSpots=list=>{
  engine.bindBuffersDirectly(peopleSpots.b,null,layout,28,peopleShade);triangles(0,v.length/7)
  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);engine.enableEffect(fx)
 }
-const villagers=sand?null:globalThis.Villagers?.mount({
+const villagers=apart?null:globalThis.Villagers?.mount({
  compact:compactGPU,
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
  // The feet are on the drawn road, not on the bare survey under it.
@@ -19891,7 +19933,7 @@ const farmWater=(x,z)=>{
  }
  return null
 }
-const farm=sand?null:globalThis.Farm?.mount({
+const farm=apart?null:globalThis.Farm?.mount({
  engine,BAB,g,compact:compactGPU,version:'4.4.0',cast:FARM,
  data:()=>landReady&&localMesh&&village?{roads:village.roads,fences:[...land.fences,...streets?.gates||[]],wet:farmWater,day:(new Date().getHours()+new Date().getMinutes()/60)/24}:null,
  // A hoof: thrown back a little, never through a wall.
@@ -19930,7 +19972,7 @@ function farmFrame(now,locked,ground){
   busy:!!treeMode||expanded||aiming||!periodBox.hidden||!skyPanel.hidden||!modeMenu.hidden||card.open||help.open})
 }
 // Winter evenings of the same years: carolers with a star, see carolers.js.
-const carolers=sand?null:globalThis.Carolers?.mount({
+const carolers=apart?null:globalThis.Carolers?.mount({
  engine,BAB,g,compact:compactGPU,version:'4.9.0',stops:[[-58,-30],[162,123],[-58,-30]],
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]})),wall:(x,z)=>!!solids.wall(x,z,.4,-1e9,1e9,MEETS.herd)}:null,
  physics,ground:physics.ground,

@@ -6,7 +6,7 @@ globalThis.ZoneMap=(()=>{
  // Metres beyond the border into the zone, negative outside.
  const side=(zone,x,z)=>zone.border?Math.max(...zone.border.map(s=>Math.min(...s.map(([a,b,c])=>a*x+b*z+c)))):-Infinity
  // The zone without a border is the land between all others.
- const at=(list,x,z)=>list.find(q=>side(q,x,z)>0)||list.find(q=>!q.border)
+ const at=(list,x,z)=>list.find(q=>side(q,x,z)>0)||list.find(q=>!q.border&&!q.frame)
  // ?zone= names it. Without that the place in the address decides. A filmed ride through several keeps them all: null.
  function choose(list,{search='',hash=''}){
   const q=new URLSearchParams(search)
@@ -18,8 +18,8 @@ globalThis.ZoneMap=(()=>{
  }
  // The neighbour that is offered at this place, or null.
  function door(list,zone,x,z,reach){
-  if(!zone)return null
-  if(zone.border&&side(zone,x,z)<reach){const q=at(list,x,z);return q===zone?list.find(o=>!o.border):q}
+  if(!zone||zone.frame)return null
+  if(zone.border&&side(zone,x,z)<reach){const q=at(list,x,z);return q===zone?list.find(o=>!o.border&&!o.frame):q}
   return list.find(q=>q!==zone&&side(q,x,z)>-reach)||null
  }
  // Several zones as one world. The edges are not needed then: each has the whole neighbour.
@@ -44,10 +44,10 @@ globalThis.ZoneMap=(()=>{
  }
  const get=async f=>{const r=await fetch(f);if(!r.ok)throw Error(f+' '+r.status);return r.json()}
  // First which zone it is, so that only its own ground is asked for. "packs" are the files of that ground.
- async function find(place){const {zones:list,version}=await get('zones/zones.json?v=2');return {list,version,zone:choose(list,place)}}
+ async function find(place){const {zones:list,version}=await get('zones/zones.json?v=3');return {list,version,zone:choose(list,place)}}
  const needs=({list,zone},pack)=>!zone||zone.packs.includes(pack)||!list.some(z=>z.packs.includes(pack))
  async function load({list,version,zone}){
-  const docs=await Promise.all((zone?[zone]:list).map(z=>get(z.file+'?v='+version)))
+  const docs=await Promise.all((zone?[zone]:list.filter(z=>!z.frame)).map(z=>get(z.file+'?v='+(z.rev||version))))
   return {list,zone,doc:zone?docs[0]:join(docs)}
  }
  return {side,at,choose,door,join,file,find,needs,load}
