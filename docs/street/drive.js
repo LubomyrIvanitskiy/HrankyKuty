@@ -1,5 +1,5 @@
 // Marks where a filmed drive went, in any settlement. The video never leaves the device.
-import {settle,grid,download} from '../map/novyi-rozdil/data.js?v=sv27'
+import {settle,grid,download} from '../map/novyi-rozdil/data.js?v=sv28'
 import {roadSegments,autoRoute} from '../annotator/roads.js?v=zip1'
 import {timeline,pose} from '../annotator/route.js'
 import {openTourZip} from '../annotator/tour-zip.js?v=zip1'

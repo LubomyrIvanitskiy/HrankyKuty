@@ -2,9 +2,9 @@
 import {bothZones} from '../zone-files.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv27'
-import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv27'
-import {fence,pole,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv27'
+import sections from '../../docs/map/novyi-rozdil/sections/index.js?v=sv28'
+import {drawSection} from '../../docs/map/novyi-rozdil/sections.js?v=sv28'
+import {fence,pole,thingKey} from '../../docs/map/novyi-rozdil/props.js?v=sv28'
 import '../../docs/map/world.js'
 const doc=bothZones(),world=TimeWorld.open(doc)
 const names=new Map(),sets={tree:'trees.rozdil',fence:'fences.rozdil',thing:'things.rozdil'}
