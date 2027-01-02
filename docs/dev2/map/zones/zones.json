@@ -36,6 +36,7 @@
     "#nr-",
     "#novyi-rozdil"
    ],
+   "start": "#foot/-1806/-101/90/0.02",
    "keys": [
     "nr",
     "nt",
@@ -139,6 +140,38 @@
    },
    "source": "© OpenStreetMap contributors (ODbL) · OpenMapTiles · OpenFreeMap · Terrain Tiles (Mapzen, AWS; NASA SRTM)",
    "rev": 2
+  },
+  {
+   "id": "stryi",
+   "name": "Стрий",
+   "file": "zones/stryi.json",
+   "packs": [],
+   "keys": [],
+   "frame": {
+    "lon": 23.8514,
+    "lat": 49.2622,
+    "mx": 72647,
+    "mz": 111180
+   },
+   "bounds": [
+    -2000,
+    -2000,
+    2000,
+    2000
+   ],
+   "plan": "zones/stryi-plan.json",
+   "relief": {
+    "file": "zones/stryi-relief.bin",
+    "x": -8500,
+    "z": -8500,
+    "step": 40,
+    "cols": 426,
+    "rows": 426,
+    "low": 267,
+    "scale": 20
+   },
+   "source": "© OpenStreetMap contributors (ODbL) · OpenMapTiles · OpenFreeMap · Terrain Tiles (Mapzen, AWS; NASA SRTM)",
+   "rev": 1
   }
  ]
 }

@@ -44,7 +44,7 @@ globalThis.ZoneMap=(()=>{
  }
  const get=async f=>{const r=await fetch(f);if(!r.ok)throw Error(f+' '+r.status);return r.json()}
  // First which zone it is, so that only its own ground is asked for. "packs" are the files of that ground.
- async function find(place){const {zones:list,version}=await get('zones/zones.json?v=3');return {list,version,zone:choose(list,place)}}
+ async function find(place){const {zones:list,version}=await get('zones/zones.json?v=4');return {list,version,zone:choose(list,place)}}
  const needs=({list,zone},pack)=>!zone||zone.packs.includes(pack)||!list.some(z=>z.packs.includes(pack))
  async function load({list,version,zone}){
   const docs=await Promise.all((zone?[zone]:list.filter(z=>!z.frame)).map(z=>get(z.file+'?v='+(z.rev||version))))

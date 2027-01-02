@@ -19551,18 +19551,24 @@ function openEyes(open){
   const e=cardNode(root,'button',name)
   e.type='button';e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(id===branchNow));e.onclick=()=>go(e)
  }
+ if(zoneList.length>1){
+  const e=cardNode(menu,'button','Інший населений пункт ›')
+  e.type='button';e.id='placesOpen';e.onclick=placesSheet
+ }
  row(menu,'',placeName,()=>setBranch(''))
  for(const b of branches)row(menu,b.id,b.name,()=>setBranch(b.id))
  const tools=cardNode(menu,'div'),others=cardNode(menu,'div'),now=ownWorld(branchNow)
  tools.className='tools'
  const act=(text,go)=>{const e=cardNode(tools,'button',text);e.type='button';e.onclick=()=>go(e)}
  // First what can be done with the world that is seen now.
- if(now)act(!now.cloud?'Вивантажити в хмару':now.cloud.dirty?'Оновити в хмарі':'Ключ і доступ',()=>worldSheet(now))
+ if(now&&!plain)act(!now.cloud?'Вивантажити в хмару':now.cloud.dirty?'Оновити в хмарі':'Ключ і доступ',()=>worldSheet(now))
  const shared=now?now.cloud?.public&&now.cloud.id:branchNow.startsWith('w:')&&branchNow.slice(2)
  if(shared)act('Поділитися світом',e=>shareWorld(shared,ui('eyesNow').textContent,e,v.note))
- if(now&&worldRecords(now.id).length)act('Попросити редактора',()=>askSheet(now))
- act('Новий світ',newWorldSheet);act('Відкрити за ключем',keySheet)
+ if(now&&!plain&&worldRecords(now.id).length)act('Попросити редактора',()=>askSheet(now))
+ act('Новий світ',newWorldSheet);if(!plain)act('Відкрити за ключем',keySheet)
  menu.append(v.note)
+ // The cloud holds worlds of the village and the town. They have nothing to show in another settlement.
+ if(plain)return
  worldCloud().then(w=>w.list()).then(all=>{
   if(!v.live())return
   const mine=new Set(branches.map(b=>b.cloud?.id)),rest=all.filter(w=>!mine.has(w.id))
@@ -19570,6 +19576,31 @@ function openEyes(open){
   for(const w of rest)row(others,'w:'+w.id,w.name,e=>v.run(e,async()=>{const id=await visitWorld(w.id);if(!id)throw Error('Цей світ уже закритий.');if(v.live())setBranch(id,true)}))
  }).catch(()=>{})
 }
+// Every settlement of zones.json. Another one is another page: nothing of this one stays in memory.
+function goPlace(z){
+ const url=withWorld(new URL('./',window.location.href))
+ if(z.frame||plain)url.searchParams.delete('world')
+ url.searchParams.set('zone',z.id);url.hash=z.start||''
+ if(!z.frame&&!plain)keepSky()
+ window.location.href=url.href
+}
+function placesSheet(){
+ const v=eyesView('Населені пункти',()=>openEyes(true)),list=document.createElement('div'),plainName=s=>s.toLowerCase().replace(/[’'ʼ]/g,'')
+ // A long list is looked through by name.
+ const find=zoneList.length>8?eyesField(v.menu,'Назва','Почніть писати'):null
+ const fill=()=>{
+  const q=plainName(find?.value.trim()||''),found=zoneList.filter(z=>plainName(z.name).includes(q))
+  list.replaceChildren();v.note.textContent=found.length?'':'Такого тут ще немає.'
+  for(const z of found.slice(0,40)){
+   const e=cardNode(list,'button',z.name),here=z===placeZone
+   e.type='button';e.dataset.zone=z.id;e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(here))
+   e.onclick=()=>{if(here)return openEyes(false);e.textContent='Відкриваю…';for(const b of list.children)b.disabled=true;goPlace(z)}
+  }
+ }
+ if(find)find.oninput=fill
+ v.menu.append(list,v.note);fill()
+}
+window.addEventListener('pageshow',e=>{if(e.persisted)openEyes(false)})
 async function shareWorld(id,name,button,note){
  const url=new URL('./',window.location.href);url.searchParams.set('world',id)
  if(navigator.share)try{return await navigator.share({title:placeName+' · '+name,url:url.href})}catch(e){if(e.name==='AbortError')return}
