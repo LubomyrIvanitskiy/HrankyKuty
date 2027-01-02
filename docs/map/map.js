@@ -3868,7 +3868,7 @@ async function loadLand(){
    for(const gate of streets.gates)schedule(...gate[0],{gate})
    for(const pad of streets.aprons)schedule(...pad[0],{pad,kind:3,angle:0,apron:true})
   }
-  const [fields]=await Promise.all([fetch('cultivation.json').then(r=>r.json()).catch(()=>null),includeRozdil&&readTownLakes()])
+  const [fields]=await Promise.all([fetch('cultivation.json').then(r=>r.json()).catch(()=>null),readTownLakes()])
   // The lakes of the town join those of the village, so all that knows water knows them: swimmers, cars, boats, ice, rods.
   fields?.[1].push(...townLakes.map(o=>[o.shape,o.idx,o.level,true,o.slabs]))
   countryside=fields
@@ -5959,27 +5959,10 @@ function selectedRoof(x,z){
 // Sheptytskoho 1, 1-A, 1-B in Novyi Rozdil, from the mapped address polygons.
 const fiveStoreyBlocks=new Set([20,62,42])
 // Optional Novyi Rozdil layer, including its historical variant.
-// Two places, two zones. Only one of them is at work: the other is seen from afar as it is known to the first one,
-// and one goes there by a button at the border (askGate). The address may name the zone: ?zone=rozdil or ?zone=hranky.
-// Without it the place named in the address decides. A filmed ride through both keeps both.
-const zoneName={hranky:'Гранки-Кути',rozdil:'Новий Розділ'}
-// Metres beyond the border towards the town, negative on the side of the village.
-const townSide=(x,z)=>max(-1050-x,ringRoad(x,z))
-const zone=(()=>{
- const q=new URLSearchParams(window.location.search),hash=window.location.hash,named=q.get('zone')
- if(rideCamera||q.get('nr')==='1980')return 'both'
- if(Object.hasOwn(zoneName,named??''))return named
- if(/^#n(r-|ovyi-rozdil)/.test(hash))return 'rozdil'
- const m=/^#(?:foot|drive|bike|wagon)\/(?:\d{4}\/)?(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/-?\d/.exec(hash)
- const sky=PhotoCamera.aerialTarget(hash),at=m?[+m[1],+m[2]]:sky&&[sky.x,sky.z]
- return at&&townSide(...at)>0?'rozdil':'hranky'
-})()
-const includeRozdil=zone!=='hranky'
+const includeRozdil=true
 const archiveNR=includeRozdil&&new URLSearchParams(location.search).get('nr')==='1980'
 const neverBuilt=World.never('houses.today')
 const neverStood=new Set(archiveNR?[...neverBuilt,776]:neverBuilt)
-// How far beyond its border a zone still shows the houses of the other one.
-const zoneEdge=450
 // Novyi Rozdil is an object of world.json like the village: it stands in the years of its life.
 // While it does, its filmed houses take the place of these outlines. In the other years the outlines stay.
 const filmedHouses=new Set()
@@ -6070,7 +6053,6 @@ async function loadVillage(){
   window.KutyHomes?.rectangle(data,pitchedRoof)
   // The surveyed city sections replace the old outlines east of the market.
   data.houses.forEach(([p],i)=>{if(p[0]&&surveyedCity(...p[0]))filmedHouses.add(i)})
-  if(zone==='rozdil')data.houses.forEach(([p],i)=>{if(p[0]&&townSide(...p[0])< -zoneEdge)neverStood.add(i)})
   village=data;for(const w of new Set([baseWorld,World]))w.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,neverStood)
   const baseRGB=data.roofRGB
 
@@ -9189,33 +9171,6 @@ function askTown(){
  if(gone.size===townAbsent.size&&[...gone].every(p=>townAbsent.has(p)))return
  townAbsent=gone;rozdil?.reset()
 }
-// The button at the border. The other zone is opened anew at the same place, with the same vehicle and in the same world,
-// so nothing of this one stays in memory.
-const gate=document.createElement('button');gate.id='zoneGate';gate.type='button';gate.hidden=true;document.body.append(gate)
-let gateAt=0
-function gateHash(){
- const mode=currentMode(),degrees=((walk?.car?walk.motor.car.a:bearing)*180/Math.PI)%360,[x,z]=mapOrigin()
- if(mode==='sky')return cardLens?PhotoCamera.aerialHash(0,PhotoCamera.read(cardLens),navRange):''
- if(mode==='foot')return PhotoCamera.footHash(0,x,z,degrees,tilt)
- return '#'+(mode==='car'?'drive':mode)+'/'+[x,z,degrees].map(v=>v.toFixed(3)).join('/')
-}
-function askGate(){
- if(performance.now()<gateAt)return
- gateAt=performance.now()+300
- const [x,z]=mapOrigin(),away=townSide(x,z)*(zone==='rozdil'?-1:1),mode=currentMode()
- // Both zones know the land up to these lines. The years before the town have no border.
- const open=(zone==='hranky'||zone==='rozdil')&&!sand&&!displayYear&&!below&&!expanded&&!treeMode&&village&&['sky','foot','car','bike'].includes(mode)&&abs(z)<1590&&x> -1890&&away> -(mode==='sky'?250:70)
- if(gate.hidden===!open)return
- gate.hidden=!open
- if(open)gate.textContent='Перейти в '+zoneName[zone==='rozdil'?'hranky':'rozdil']+' →'
-}
-gate.onclick=()=>{
- const url=withWorld(new URL('./',window.location.href))
- url.searchParams.set('zone',zone==='rozdil'?'hranky':'rozdil');url.hash=gateHash()
- gate.disabled=true;gate.textContent='Відкриваю…'
- keepSky();window.location.href=url.href
-}
-window.addEventListener('pageshow',e=>{if(e.persisted){gate.disabled=false;gate.hidden=true}})
 function updateRozdil(){
  // The town came or went with the year: the yards, the trees and the small map at its edge are made anew.
  if(townStands()!==townDrawn){
@@ -13906,7 +13861,7 @@ function loop(now){
    B[i]=car.U[i]*cp+front*sp
   }
  }
- updateRozdil();askGate()
+ updateRozdil()
  let state=[walk?.car?walk.motor.car.steer:0,compactGPU&&now-lastMotion<240,scan3.enabled,scan3.today,expanded,panel.hidden,overlay.value,where.value,X,Y,Z,camera,browse,...q,W,H,gas,paused,hit,shake,eraTime].join(',')
 
  const animate=eraTime===today&&!locked&&!paused&&!waiting&&hypot(X-hx,Z-hz)<1850&&Y-ground<100
