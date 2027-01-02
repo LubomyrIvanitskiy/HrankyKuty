@@ -336,7 +336,9 @@ Huts.crossingNote=y=>y&&y<1779?'Для цього періоду розташу�
  y>=1857&&y<1894?'На зніманні 1861–64 видно став. Як саме змінилися русло та мости, невідомо. Рік перемикання моделі не датує робіт.':
  'Два сучасні переходи за свідченням мешканця. Положення другого оцінено за знімком Google Earth. Для проміжних років сучасне русло є орієнтиром.'
 ;(async()=>{
-World=TimeWorld.open(await bundles['history/world.json'])
+// Only the file of this zone: zones.js, zones/zones.json.
+const {list:zoneList,zone:placeZone,doc:zoneDoc}=await bundles.zone
+World=TimeWorld.open(zoneDoc)
 World.mount(await bundles['history/walks.json'])
 const baseWorld=World
 Huts.openRavine(World.get('stream.kuty').line)
@@ -347,7 +349,8 @@ async function bytes(key){
  const [name,offset,length]=resources[key]
  return new Uint8Array(await bundles[name],offset,length)
 }
-async function fetch(key){return new Response(await bytes(key))}
+// What the zone keeps in its own file goes first: the edge of its neighbour.
+async function fetch(key){const own=ZoneMap.file(zoneDoc,key);return new Response(own?JSON.stringify(own):await bytes(key))}
 async function jpeg(image,key){
  let data
  try{data=await bytes(key)}catch{image.onerror?.();return}
@@ -3841,7 +3844,7 @@ async function loadLand(){
   }
   streets=await fetch('frontages.json').then(r=>r.json()).catch(()=>null)
   courts=await fetch('approaches.json').then(r=>r.json()).catch(()=>null)
-  window.KutyHomes?.align(streets,courts,land)
+  if(!edgeHouses)window.KutyHomes?.align(streets,courts,land)
   // Suppress the former straight-to-road driveway under the new walkways.
   if(courts?.offsets)for(let j=3;j<pixels.length;j+=4)if(pixels[j]===226)pixels[j]=0
   for(const [type,line] of village.lanes||[])if(type==='ditch'){
@@ -3896,7 +3899,7 @@ async function loadLand(){
      const moved=window.KutyHomes?.laneTrees?.get(canopy[i]+','+canopy[i+1])
      if(moved)canopy[i]=moved
      const a=hx+canopy[i],b=hz+canopy[i+1],x=floor(a/96)*96,z=floor(b/96)*96,k=x+','+z
-     if(lakeEdge(a-hx,b-hz)<1)continue
+     if(lakeEdge(a-hx,b-hz)<1||beyondEdge(a-hx,b-hz))continue
      if(!crowns.has(k))crowns.set(k,[])
      const thuja=canopy[i]===282&&canopy[i+1]===-179&&canopy[i+2]===7
      if(thuja){
@@ -5959,27 +5962,21 @@ function selectedRoof(x,z){
 // Sheptytskoho 1, 1-A, 1-B in Novyi Rozdil, from the mapped address polygons.
 const fiveStoreyBlocks=new Set([20,62,42])
 // Optional Novyi Rozdil layer, including its historical variant.
-// Two places, two zones. Only one of them is at work: the other is seen from afar as it is known to the first one,
-// and one goes there by a button at the border (askGate). The address may name the zone: ?zone=rozdil or ?zone=hranky.
-// Without it the place named in the address decides. A filmed ride through both keeps both.
-const zoneName={hranky:'Гранки-Кути',rozdil:'Новий Розділ'}
-// Metres beyond the border towards the town, negative on the side of the village.
-const townSide=(x,z)=>max(-1050-x,ringRoad(x,z))
-const zone=(()=>{
- const q=new URLSearchParams(window.location.search),hash=window.location.hash,named=q.get('zone')
- if(rideCamera||q.get('nr')==='1980')return 'both'
- if(Object.hasOwn(zoneName,named??''))return named
- if(/^#n(r-|ovyi-rozdil)/.test(hash))return 'rozdil'
- const m=/^#(?:foot|drive|bike|wagon)\/(?:\d{4}\/)?(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/-?\d/.exec(hash)
- const sky=PhotoCamera.aerialTarget(hash),at=m?[+m[1],+m[2]]:sky&&[sky.x,sky.z]
- return at&&townSide(...at)>0?'rozdil':'hranky'
-})()
+// Every settlement is a zone, and only one is at work: see zones.js. The neighbour is seen from afar as this zone knows it,
+// and one goes there by a button at the border (askGate). A filmed ride through both keeps both.
+const zone=placeZone?.id||'both'
+// What belongs to a zone that is not here: changes of its things wait in the browser until the person is back there.
+const foreignKeys=zoneList.filter(z=>z!==placeZone&&placeZone).flatMap(z=>z.keys),edgeHouses=zoneDoc.files?.['hranky.json']?.houses
+const elsewhere=id=>{
+ const m=/^(.*?)(\d+)$/.exec(id)
+ return !!m&&foreignKeys.includes(m[1])&&(m[1]==='b'&&!!edgeHouses&&!edgeHouses[m[2]-1]||!baseWorld.get(id))
+}
+// Land beyond the edge that this zone keeps of its neighbour.
+const beyondEdge=(x,z)=>!!placeZone?.edge&&ZoneMap.side(placeZone,x,z)< -placeZone.edge
 const includeRozdil=zone!=='hranky'
 const archiveNR=includeRozdil&&new URLSearchParams(location.search).get('nr')==='1980'
 const neverBuilt=World.never('houses.today')
 const neverStood=new Set(archiveNR?[...neverBuilt,776]:neverBuilt)
-// How far beyond its border a zone still shows the houses of the other one.
-const zoneEdge=450
 // Novyi Rozdil is an object of world.json like the village: it stands in the years of its life.
 // While it does, its filmed houses take the place of these outlines. In the other years the outlines stay.
 const filmedHouses=new Set()
@@ -6067,10 +6064,12 @@ async function loadVillage(){
   // Sheptytskoho 15-A: two mapped sections share a single residential roof.
   data.levels[220]=data.levels[48]=5
   data.houses[220][1]=3
-  window.KutyHomes?.rectangle(data,pitchedRoof)
+  // The yards that were made by hand are deep in the village, beyond the edge that the town keeps.
+  if(!edgeHouses)window.KutyHomes?.rectangle(data,pitchedRoof)
   // The surveyed city sections replace the old outlines east of the market.
   data.houses.forEach(([p],i)=>{if(p[0]&&surveyedCity(...p[0]))filmedHouses.add(i)})
-  if(zone==='rozdil')data.houses.forEach(([p],i)=>{if(p[0]&&townSide(...p[0])< -zoneEdge)neverStood.add(i)})
+  // A left out number of the edge: no such house here.
+  if(edgeHouses)data.houses.forEach(([p],i)=>{if(!p[0])neverStood.add(i)})
   village=data;for(const w of new Set([baseWorld,World]))w.file('houses.today',i=>data.houses[i]&&{shape:data.houses[i][0]});PlanBridge.prepareRoofs(data,neverStood)
   const baseRGB=data.roofRGB
 
@@ -6090,12 +6089,12 @@ async function loadVillage(){
    const air=(i==='740'||i==='584'?'Гайова · Частина 1 · 00:17–00:30 · ':'Зйомка Кутів з повітря · 0:07–0:09 · Орієнтовно. ')+note
    data.observations[i]=[data.observations[i],air].filter(Boolean).join(' • ')
   }
-  window.KutyHomes?.panorama?.(data)
+  if(!edgeHouses)window.KutyHomes?.panorama?.(data)
   data.observations[925]+=' • Гайова, Частина 1, 00:25–00:41. Торець за туями, на початку підпірної стінки. Навпроти, нижче дороги, є огороджений сад із джерелом. Паркан саду від останнього білого стовпа до кінця темної брами. Джерело та хід потічка до річки показані орієнтовно.'
   data.observations[639]+=' • За свідченням місцевого мешканця, стару хату розширили. Вона одноповерхова. Межу прибудови та форму даху показано умовно.'
-  loadLand().catch(()=>{})
+  loadLand().catch(e=>console.error(e.stack))
   prev=''
- }catch{village=null}finally{loadingVillage=false}
+ }catch(e){console.error(e.stack);village=null}finally{loadingVillage=false}
 }
 function pitchedRoof(form,axis,style){
  const a=Array.from({length:4},(_,k)=>form[1][(k+axis)%4])
@@ -9202,16 +9201,16 @@ function gateHash(){
 function askGate(){
  if(performance.now()<gateAt)return
  gateAt=performance.now()+300
- const [x,z]=mapOrigin(),away=townSide(x,z)*(zone==='rozdil'?-1:1),mode=currentMode()
+ const [x,z]=mapOrigin(),mode=currentMode(),door=ZoneMap.door(zoneList,placeZone,x,z,mode==='sky'?250:70)
  // Both zones know the land up to these lines. The years before the town have no border.
- const open=(zone==='hranky'||zone==='rozdil')&&!sand&&!displayYear&&!below&&!expanded&&!treeMode&&village&&['sky','foot','car','bike'].includes(mode)&&abs(z)<1590&&x> -1890&&away> -(mode==='sky'?250:70)
- if(gate.hidden===!open)return
- gate.hidden=!open
- if(open)gate.textContent='Перейти в '+zoneName[zone==='rozdil'?'hranky':'rozdil']+' →'
+ const open=!!door&&!sand&&!displayYear&&!below&&!expanded&&!treeMode&&village&&['sky','foot','car','bike'].includes(mode)&&abs(z)<1590&&x> -1890
+ if(gate.hidden===!open&&gate.dataset.zone===(door?.id||''))return
+ gate.hidden=!open;gate.dataset.zone=door?.id||''
+ if(open)gate.textContent='Перейти в '+door.name+' →'
 }
 gate.onclick=()=>{
  const url=withWorld(new URL('./',window.location.href))
- url.searchParams.set('zone',zone==='rozdil'?'hranky':'rozdil');url.hash=gateHash()
+ url.searchParams.set('zone',gate.dataset.zone);url.hash=gateHash()
  gate.disabled=true;gate.textContent='Відкриваю…'
  keepSky();window.location.href=url.href
 }
@@ -19089,7 +19088,7 @@ const recordKey=(branch,id)=>branch?branch+'/'+id:id
 const common=id=>branchNow?records.get(id):undefined
 function pickRecords(){
  treeEdits.clear()
- for(const o of TimeWorld.pick([...records.values()],branchNow))treeEdits.set(o.id,o)
+ for(const o of TimeWorld.pick([...records.values()],branchNow))if(!elsewhere(o.id))treeEdits.set(o.id,o)
  treesChanged()
 }
 // Every change can be taken back, one after another.
