@@ -70,7 +70,8 @@ globalThis.TimeWorld=(()=>{
     const change=over[base.id]
     return change?{...base,...change}:base
    }
-   return {set,count,make,find(id){
+   // Where a row stands in its list. Its number may be another one: the rows of a patch have high numbers.
+   return {set,count,make,place:id=>{const n=+id.slice(set.key.length);return index?index.get(n):n-1},find(id){
     if(!id.startsWith(set.key))return
     const n=+id.slice(set.key.length)
     if(!Number.isInteger(n)||n<1)return
@@ -162,7 +163,8 @@ globalThis.TimeWorld=(()=>{
    const usual=lives({parent:s.set.parent,life:s.set.life},y)===true
    if(!usual)for(let i=0;i<s.count;i++)list.add(i)
    for(const id in s.set.over||{}){
-    const i=+id.slice(s.set.key.length)-1
+    const i=s.place(id)
+    if(i===undefined)continue
     if(lives(s.make(i),y)===true)list.delete(i);else list.add(i)
    }
    return list
@@ -171,8 +173,8 @@ globalThis.TimeWorld=(()=>{
   function never(setId){
    const s=sets.find(s=>s.set.id===setId),list=new Set()
    for(const id in s.set.over||{}){
-    const i=+id.slice(s.set.key.length)-1
-    if(!s.make(i).life.some(t=>t.v!==false))list.add(i)
+    const i=s.place(id)
+    if(i!==undefined&&!s.make(i).life.some(t=>t.v!==false))list.add(i)
    }
    return list
   }

@@ -5,9 +5,9 @@
 // Estimated: storey 2.8 m, fence heights, the exact places of trees, poles and the
 // brick hut (absent from the map). Elevations facing away from the route were not
 // filmed and continue the visible pattern.
-import {block} from '../block.js?v=sv25'
-import * as P from '../props.js?v=sv25'
-import {LIFT,rail,band,kerb,turf,blot,puddle} from '../surface.js?v=sv25'
+import {block} from '../block.js?v=sv26'
+import * as P from '../props.js?v=sv26'
+import {LIFT,rail,band,kerb,turf,blot,puddle} from '../surface.js?v=sv26'
 const {box,tube,fence,pole,wires,bins,thuja,sign,hedge,shade}=P
 const {hypot,max,min,abs,ceil}=Math
 const top=(t,p)=>max(...p.map(q=>t.ground(...q)))
