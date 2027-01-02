@@ -17909,6 +17909,7 @@ function panelParts(){
  const house=d?.type==='house'
  if(house)ui('treeYears').hidden=true
  ui('treeRemove').hidden=treeMode.fresh||house
+ ui('treeOrigin').hidden=!canReturn(d)
  // The shape belongs to the shown year. An older one stays in its own year, or gives way to this one.
  const other=soil&&!treeMode.fresh&&treeMode.shaped&&stagesOf(d.id).some(([y])=>y!==treeNow())
  ui('treeSpan').hidden=!other
@@ -19263,9 +19264,59 @@ ui('treeUndo').onclick=async()=>{
  }
  const step=treeMode?.undos?.pop()
  if(!step)return
- const {id,old}=step
+ const {id,old,back}=step
  ui('treeUndo').hidden=!treeMode.undos.length
- if(old&&(old.branch||'')===branchNow)await keepTree(old,null,false);else await forgetTree(id)
+ if(back)await back().catch(()=>houseTip('Браузер не дав зберегти зміну.',true))
+ else if(old&&(old.branch||'')===branchNow)await keepTree(old,null,false);else await forgetTree(id)
+}
+// What a thing was before this world changed it: as in the common world. What people added themselves had no before.
+const ownChange=id=>{const o=treeEdits.get(id);return !!branchNow&&!!ownWorld(branchNow)&&o?.branch===branchNow&&!!(common(id)||baseWorld.get(id))}
+const canReturn=d=>!!d&&treeMode.borrowed!==d.id&&ownChange(d.id)
+ui('treeOrigin').onclick=()=>{
+ const id=treeMode?.draft?.id
+ if(!canReturn(treeMode?.draft))return
+ if(isHouse(id)){closeTree();return returnHouse(houseOf(id))}
+ const old=savedTree()
+ closeTree();noteUndo(id,old);ui('treeUndo').hidden=false;forgetTree(id);houseTip('Знову так, як було спочатку.')
+}
+// A house has its place among the records, and its look, its years and corrections on the shelf of its world.
+function houseChanges(key){
+ const k=String(key),local=custom.houses[k],same=r=>String(r.id)===k
+ return {
+  place:typeof key==='number'&&ownChange(houseKey(key))?treeEdits.get(houseKey(key)):null,
+  draft:local&&mirroredDrafts.get(k)!==local&&!(Number(k)===publicId&&local===initialDraft)?local:null,
+  versions:localVersions.filter(same),actions:actions.filter(same)
+ }
+}
+const houseChanged=c=>!!(c.place||c.draft||c.versions.length||c.actions.length)
+// Puts these changes of one house in the place of those that it has now.
+async function putHouse(key,next){
+ const k=String(key),world=houseWorld,now=houseChanges(key),drafts={houses:{...custom.houses},items:custom.items}
+ if(now.draft||now.versions.length||now.actions.length||next.draft||next.versions.length||next.actions.length){
+  if(next.draft)drafts.houses[k]=next.draft;else if(now.draft)delete drafts.houses[k]
+  if(world===WorldHouses.MAIN)await keepMain(drafts)
+  await journalOp('readwrite',s=>{
+   for(const r of [...now.versions,...now.actions])s.delete(r.key)
+   for(const r of [...next.versions,...next.actions])s.put(r)
+   return world===WorldHouses.MAIN?undefined:s.put({key:'houses:'+world,house:'world-houses',branch:world,drafts})
+  })
+  const gone=new Set([...now.versions,...now.actions])
+  houseShelf.drafts.set(world,drafts)
+  houseShelf.versions=houseShelf.versions.filter(r=>!gone.has(r)).concat(next.versions)
+  houseShelf.actions=houseShelf.actions.filter(r=>!gone.has(r)).concat(next.actions)
+  touchBranch();pickHouses(true)
+ }
+ if(next.place)await keepTree(next.place,null,false)
+ else if(now.place)await forgetTree(houseKey(key))
+}
+async function returnHouse(key){
+ const was=houseChanges(key),back=()=>putHouse(key,was)
+ if(!houseChanged(was))return null
+ try{await putHouse(key,{place:null,draft:null,versions:[],actions:[]})}
+ catch{houseTip('Браузер не дав зберегти зміну.',true);return null}
+ if(treeMode){(treeMode.undos??=[]).push({back});ui('treeUndo').hidden=false}
+ houseTip('Будинок знову такий, як був спочатку.')
+ return back
 }
 // Felled: only in the shown slice, from this year on, or as if it never grew.
 ui('treeRemove').onclick=()=>{
@@ -19506,7 +19557,7 @@ ui('firstWorld').onkeydown=e=>e.stopPropagation()
 function toMyWorld(){
  returning=''
  if(ownWorld(branchNow)||!branches.length)return
- const me=branches.find(b=>b.main)
+ const me=branches.find(b=>b.main&&filled(b))||branches.find(filled)||branches.find(b=>b.main)
  setBranch(me.id);houseTip('Зміни йдуть у «'+me.name+'».')
 }
 async function visitWorld(id){
@@ -19560,7 +19611,7 @@ function openEyes(open){
   e.type='button';e.id='placesOpen';e.onclick=placesSheet
  }
  row(menu,'',placeName,()=>setBranch(''))
- for(const b of branches)row(menu,b.id,b.name,()=>setBranch(b.id))
+ for(const b of branches)if(filled(b)||b.id===branchNow)row(menu,b.id,b.name,()=>setBranch(b.id))
  const tools=cardNode(menu,'div'),others=cardNode(menu,'div'),now=ownWorld(branchNow)
  tools.className='tools'
  const act=(text,go)=>{const e=cardNode(tools,'button',text);e.type='button';e.onclick=()=>go(e)}
@@ -19569,6 +19620,8 @@ function openEyes(open){
  const shared=now?now.cloud?.public&&now.cloud.id:branchNow.startsWith('w:')&&branchNow.slice(2)
  if(shared)act('Поділитися світом',e=>shareWorld(shared,ui('eyesNow').textContent,e,v.note))
  if(now&&!plain&&worldRecords(now.id).length)act('Попросити редактора',()=>askSheet(now))
+ if(now&&worldChanges().length)act('Мої зміни',()=>changesSheet(now))
+ if(now&&filled(now))act('Перейменувати або видалити',()=>ownSheet(now))
  act('Новий світ',newWorldSheet);if(!plain)act('Відкрити за ключем',keySheet)
  menu.append(v.note)
  // The cloud holds worlds of the village and the town. They have nothing to show in another settlement.
@@ -19610,6 +19663,103 @@ async function shareWorld(id,name,button,note){
  if(navigator.share)try{return await navigator.share({title:placeName+' · '+name,url:url.href})}catch(e){if(e.name==='AbortError')return}
  try{await navigator.clipboard.writeText(url.href);button.textContent='Посилання скопійовано'}catch{note.textContent=url.href}
 }
+// Every change of the world that is seen: what it is, where, and how to take it back.
+function worldChanges(){
+ const list=[],seen=new Set()
+ const house=key=>{
+  if(seen.has(key))return
+  seen.add(key)
+  const c=houseChanges(key)
+  if(!houseChanged(c))return
+  const number=typeof key==='number',name=!number?'Стара хата':key>TOWN?townName(key):'Хата №'+(key+1),from=number&&houseMid(houseKey(key))
+  list.push({name:name+' · '+[c.place&&'пересунуто',(c.draft||c.versions.length||c.actions.length)&&'змінено вигляд'].filter(Boolean).join(', '),at:c.place?.at||from||null,undo:()=>returnHouse(key)})
+ }
+ for(const o of worldRecords(branchNow)){
+  // What stands in the neighbouring settlement is told as such: it cannot be shown from here, only taken back.
+  const back=async()=>{await forgetTree(o.id);return ()=>keepTree(o,null,false)}
+  if(elsewhere(o.id)){list.push({name:(isHouse(o.id)?'Будинок':changeName(o))+' · у сусідньому пункті',at:null,undo:back});continue}
+  if(isHouse(o.id)){house(houseOf(o.id));continue}
+  const fresh=!common(o.id)&&!baseWorld.get(o.id)
+  list.push({name:changeName(o)+' · '+(fresh?'додано':World.now(o.id,0)?.at?'змінено':'прибрано'),at:o.at,fresh,undo:back})
+ }
+ for(const k of new Set([...Object.keys(custom.houses),...localVersions.map(r=>String(r.id)),...actions.map(a=>String(a.id))]))house(/^\d+$/.test(k)?+k:k)
+ return list
+}
+function changesSheet(b){
+ const v=eyesView('Мої зміни',()=>openEyes(true)),list=worldChanges()
+ cardNode(v.menu,'p','Торкніться назви, щоб побачити місце. «Як було» повертає початковий стан.')
+ for(const o of list){
+  const line=cardNode(v.menu,'div'),name=cardNode(line,'button',o.name),back=cardNode(line,'button')
+  const word=o.fresh?'Прибрати':'Як було'
+  line.className='change';name.type=back.type='button';back.textContent=word
+  name.disabled=!o.at;name.onclick=()=>{openEyes(false);lookAt(o.at)}
+  let again=null
+  back.onclick=()=>v.run(back,async()=>{
+   if(again){await again();again=null}
+   else if(!(again=await o.undo()))throw Error('Не вийшло.')
+   line.classList.toggle('undone',!!again);setTimeout(()=>{back.textContent=again?'Повернути':word})
+  })
+ }
+ v.menu.append(v.note)
+}
+// From the air, close to a place of the village or the town.
+function lookAt([x,z]){
+ if(walk)leaveWalk()
+ if(strolling)leaveStreet()
+ explore();release()
+ browse=true;pivotX=hx+x;pivotZ=hz+z;tilt=.95;navRange=45;placeEye();prev=''
+}
+// The own world: another name, or away with it.
+function ownSheet(b){
+ const v=eyesView(b.name,()=>openEyes(true)),n=worldChanges().length,c=b.cloud
+ if(c)cardNode(v.menu,'p','Назва разом із ключем відкриває копію в хмарі. Щоб перейменувати світ, спершу приберіть його з хмари.')
+ else{
+  const form=cardNode(v.menu,'form'),name=eyesField(form,'Назва','Село очима діда',b.name),go=cardNode(form,'button','Перейменувати')
+  go.className='main';name.maxLength=30
+  form.onsubmit=e=>{
+   e.preventDefault()
+   const text=name.value.trim()
+   if(!text)return name.focus()
+   if(branches.some(q=>q!==b&&q.name.toLowerCase()===text.toLowerCase())){v.note.textContent='Така назва вже є.';return}
+   b.name=text;if(b.main)b.named=true
+   keepBranch(b);showBranch();openEyes(true)
+  }
+ }
+ const away=(text,sure,say,cloud)=>{
+  const q=cardNode(v.menu,'button',text);q.type='button';q.className='away'
+  q.onclick=()=>{
+   if(!q.dataset.sure){for(const e of v.menu.querySelectorAll('.away')){delete e.dataset.sure;e.textContent=e.dataset.text}q.dataset.sure='1';q.textContent=sure;v.note.textContent=say;return}
+   v.run(q,()=>removeWorld(b,cloud))
+  }
+  q.dataset.text=text
+ }
+ const lost='Зникне назавжди'+(n?', змін у ньому: '+n:'')+'. Спільна карта не зміниться. '
+ if(c){
+  away('Видалити тут і в хмарі','Точно видалити всюди?',lost+'Ключ і посилання на цей світ теж перестануть працювати.',true)
+  away('Видалити лише в цьому браузері','Точно видалити тут?','Копія в хмарі лишиться.'+(c.dirty?' Останні зміни туди ще не вивантажено, вони зникнуть.':'')+' Відкрити її можна лише за назвою і ключем '+c.key.replace(/(.{4})(?=.)/g,'$1 ')+'. Запишіть його.',false)
+ }else away('Видалити світ','Точно видалити?',lost,false)
+ v.menu.append(v.note)
+}
+async function removeWorld(b,cloud){
+ // The cloud goes first: without it nothing is lost here either.
+ if(cloud&&b.cloud)await (await worldCloud()).drop(b.cloud)
+ const world=houseOwner(b.id),main=world===WorldHouses.MAIN,old=WorldHouses.view(houseShelf,world),trees=worldRecords(b.id)
+ // The first world is where the next own change goes, so an empty one without a name stays ready.
+ const next={id:b.id,name:'Мій світ',main:true}
+ if(main)await keepMain({houses:{},items:[]})
+ await journalOp('readwrite',s=>{
+  for(const o of trees)s.delete('tree:'+recordKey(b.id,o.id))
+  for(const r of [...old.versions,...old.actions])s.delete(r.key)
+  if(main)return s.put(branchRow(next))
+  s.delete('houses:'+world);return s.delete('branch:'+b.id)
+ })
+ for(const o of trees)records.delete(recordKey(b.id,o.id))
+ WorldHouses.lay(houseShelf,world,main?{drafts:{houses:{},items:[]},versions:[],actions:[]}:null)
+ if(main){branches[branches.indexOf(b)]=next}else branches.splice(branches.indexOf(b),1)
+ if(branchNow===b.id)setBranch('',true);else openEyes(false)
+ try{localStorage.removeItem(skyShelf+b.id)}catch{}
+ houseTip('Світ «'+b.name+'» видалено.')
+}
 function newWorldSheet(){
  const v=eyesView('Новий світ',()=>openEyes(true)),form=cardNode(v.menu,'form'),name=eyesField(form,'Назва','Село очима діда'),go=cardNode(form,'button','Створити')
  go.className='main';name.maxLength=30;v.menu.append(v.note);name.focus()
@@ -19625,9 +19775,12 @@ function newWorldSheet(){
 // What to ask for the common world. Each change shows what it does there.
 function askChange(o){
  const was=common(o.id)||baseWorld.get(o.id),own=o.id.startsWith('tree.own.')&&!was,now=!!World.now(o.id,0)?.at
+ return changeName(o)+' · '+(own?'додати':now?'змінити':'прибрати')
+}
+function changeName(o){
  const name=(YardForms.kinds[o.species]||TreeForms.kinds[o.species])?.name||'Дерево'
  const street=isWay(o)&&baseWorld.get(o.id)?.name
- return (street?name+': '+street:o.type==='fence'&&isStreet(o)?'Паркан: '+name.toLowerCase():name)+' · '+(own?'додати':now?'змінити':'прибрати')
+ return (street?name+': '+street:o.type==='fence'&&isStreet(o)?'Паркан: '+name.toLowerCase():name)
 }
 async function askSheet(b){
  const v=eyesView('Попросити редактора',()=>openEyes(true)),S=await suggestions().catch(()=>null)
@@ -20527,7 +20680,7 @@ slider.onpointercancel=()=>choosePeriod(selectedPeriod)
 ui('earlier').onclick=()=>choosePeriod(steps[+slider.value-1])
 ui('later').onclick=()=>choosePeriod(steps[+slider.value+1])
 // Only pick from the current village. A tap uses the same camera and triangles as the 3D view.
-const houseButton=ui('editHouse'),moveButton=ui('moveHouse'),builder=ui('builder'),message=ui('houseStatus')
+const houseButton=ui('editHouse'),moveButton=ui('moveHouse'),returnButton=ui('returnHouse'),builder=ui('builder'),message=ui('houseStatus')
 let choosing=false,editCamera=null,tipTimer,previewTimer
 function houseTip(text,sticky=false){
  clearTimeout(tipTimer)
@@ -20537,7 +20690,7 @@ function houseTip(text,sticky=false){
 }
 function clearHouseSelection(){
  selectedSite=null;choosing=false
- ui('houseInfo').hidden=houseButton.hidden=moveButton.hidden=ui('houseLabel').hidden=ui('churchDoor').hidden=ui('housePin').hidden=true
+ ui('houseInfo').hidden=houseButton.hidden=moveButton.hidden=returnButton.hidden=ui('houseLabel').hidden=ui('churchDoor').hidden=ui('housePin').hidden=true
  houseTip('')
 }
 function positionHouse(){
@@ -20554,7 +20707,7 @@ function positionHouse(){
  const pin=ui('housePin')
  pin.style.left=px+'px';pin.style.top=py+'px'
  // The name, then the two round buttons, centred together over the house.
- const row=[selectedSite.church?ui('churchDoor'):ui('houseLabel'),ui('houseInfo'),houseButton,moveButton].filter(b=>!b.hidden)
+ const row=[selectedSite.church?ui('churchDoor'):ui('houseLabel'),ui('houseInfo'),houseButton,moveButton,returnButton].filter(b=>!b.hidden)
  const gap=6,total=row.reduce((sum,b)=>sum+b.offsetWidth+gap,-gap)
  let left=clamp(px,total/2+8,innerWidth-total/2-8)-total/2
  for(const b of row){
@@ -20579,7 +20732,7 @@ function selectHouse(id,anchor){
   const base=own?townName(id):ref!=null?'Хата №'+(ref+1):'Хата · '+dateNames[slot()]
   const name=text=>{ui('houseLabel').textContent=text;ui('houseInfo').setAttribute('aria-label','Родинна сторінка · '+text);houseButton.setAttribute('aria-label','Редагувати вигляд · '+text)}
   // The map tells about a house. Changing it belongs to the design mode.
-  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode||treeMode.add;moveButton.hidden=houseButton.hidden||!movable(movingId(selectedSite));ui('houseInfo').hidden=!!treeMode
+  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode||treeMode.add;moveButton.hidden=houseButton.hidden||!movable(movingId(selectedSite));returnButton.hidden=houseButton.hidden||!ownWorld(branchNow)||!houseChanged(houseChanges(siteKey(selectedSite)));ui('houseInfo').hidden=!!treeMode
   const site=selectedSite
   if(ref!=null)journalOp('readonly',s=>s.get('story:'+ref)).then(row=>{
    if(row?.title&&site===selectedSite){name(row.title);positionHouse()}
@@ -20590,6 +20743,12 @@ function selectHouse(id,anchor){
 houseButton.onclick=()=>{openSelected('model');closeTrees()}
 // The house of today that is meant, also when it is seen in an older year.
 const movingId=({id,year})=>id>TOWN||!year?id:epochs.get(year)?.details[id]?.contextId??-1
+// An old cottage that stands only in its year has a name instead of a number.
+const siteKey=site=>{const id=movingId(site);return id>=0?id:epochs.get(site.year)?.details[site.id]?.key??-1}
+returnButton.onclick=()=>{
+ const key=siteKey(selectedSite)
+ clearHouseSelection();returnHouse(key)
+}
 moveButton.onclick=()=>{
  const id=movingId(selectedSite)
  clearHouseSelection();takeHouse(id)
