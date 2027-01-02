@@ -14,6 +14,7 @@ export {thingKey}
 export {waysIndex} from './ways.js'
 import {touches,near} from './sections.js?v=sv19'
 const {min,max,hypot}=Math
+const none=new Map()
 // How high the band of a street lies over the land: see mesh.js.
 const BAND=.13
 const distance=([l,b,r,t],x,z)=>hypot(max(0,l-x,x-r),max(0,b-z,z-t))
@@ -32,16 +33,24 @@ const within=p=>{
 export const quarter=[-1050,-720,-674,338]
 // A house that somebody rebuilt is drawn from its plan, in the same buffer: so it is as solid as all others.
 // plan(part, outline, lowest ground, far, near) adds its points and says whether there was a plan.
-function* build(rows,plan,thing,ground,detail,...rest){
+// moves: houses that somebody carried to another place, or holds in the hand (part -> {put, lay} or {hidden}).
+function* build(rows,plan,moves,thing,ground,detail,...rest){
  const spans=[],own=[],kept=[]
  for(const row of rows){
   const far=[],near=[]
+  if(moves?.size&&row[0]==='b'&&moves.get(partOf(row)[0])?.hidden)continue
   if(row[0]==='b'&&plan?.(partOf(row)[0],row[4],ground,far,near))own.push([row,detail?near:far]);else kept.push(row)
  }
  let a=yield* meshSteps(kept,ground,detail,...rest,spans,thing),from=a.length
  if(own.length){
   const all=new Float32Array(from+own.reduce((n,[,v])=>n+v.length,0));all.set(a);a=all
   for(const [row,v] of own)if(v.length){a.set(v,from);spans.push([from,from+=v.length,row])}
+ }
+ if(moves?.size)for(const s of spans)if(s[2][0]==='b'){
+  const m=moves.get(partOf(s[2])[0])
+  if(!m)continue
+  m.lay(a.subarray(s[0],s[1]),s[2][4])
+  s[2]=Object.assign(s[2].slice(),{4:s[2][4].map(m.put)})
  }
  return {a,room:yield* roomOf(a),hard:yield* hardSteps(a,spans,ground)}
 }
@@ -89,7 +98,23 @@ export async function create(api){
  }
  let visible=[],job=null,last={}
  // What is solid somewhere has changed.
- function forget(){solids.clear();last={}}
+ function forget(){solids.clear();last={};away=null}
+ // The houses that were carried off: [row, outline where it stands now or null in the hand, its box].
+ let away=null
+ function carried(){
+  const moves=api.moves?.()
+  if(!moves?.size)return none
+  if(away?.moves===moves)return away.rows
+  const rows=new Map()
+  for(const c of cells)for(const g of c.groups||[])for(const row of g.rows)if(row[0]==='b'){
+   const m=moves.get(partOf(row)[0]),p=m?.put&&row[4].map(m.put)
+   if(!m)continue
+   rows.set(row,p?{p,box:bounds(p)}:null)
+   if(p)g.box=g.box.map((v,i)=>i<2?min(v,bounds(p)[i]):max(v,bounds(p)[i]))
+  }
+  away={moves,rows}
+  return rows
+ }
  // Solid pieces near a place. A moving car asks hundreds of times in a frame, so the answer
  // for a square of 8 m is kept until some piece appears or goes.
  function hardNear(x,z){
@@ -166,7 +191,7 @@ export async function create(api){
     if(!groups.has(key))groups.set(key,{key,box:box.slice(),rows:[],walls:[]})
     const g=groups.get(key)
     g.rows.push(row)
-    if(row[0]==='b'&&row[3]<1.8)g.walls.push({p,box})
+    if(row[0]==='b'&&row[3]<1.8)g.walls.push({p,box,row})
     g.box=g.box.map((v,i)=>i<2?min(v,box[i]):max(v,box[i]))
    }
    // Loaded again: the old picture stays until the new one is drawn.
@@ -201,7 +226,9 @@ export async function create(api){
   // Surveyed stretches list their own trees, so the estimated ones make way.
   planted:(x,z,r=45)=>!archive&&near(x,z,r),
   blocked(x,z){
-   return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!distance(w.box,x,z)&&inside(w.p,x,z))))
+   const moved=carried()
+   for(const [row,o] of moved)if(o&&row[3]<1.8&&!distance(o.box,x,z)&&inside(o.p,x,z))return true
+   return cells.some(c=>c.groups&&distance(c.box,x,z)===0&&c.groups.some(g=>!distance(g.box,x,z)&&g.walls.some(w=>!moved.has(w.row)&&!distance(w.box,x,z)&&inside(w.p,x,z))))
   },
   // Trees of the woods around a place.
   woods:(x,z,r)=>woods?woods.filter(t=>Math.abs(t.at[0]-x)<r&&Math.abs(t.at[1]-z)<r):[],
@@ -242,18 +269,28 @@ export async function create(api){
   },
   // The building at a place: {part, outline, height}, or null.
   house(x,z){
+   const moved=carried(),is=row=>({part:partOf(row)[0],outline:row[4],height:row[2],row})
+   for(const [row,o] of moved)if(o&&!(row[3]>2)&&!distance(o.box,x,z)&&inside(o.p,x,z))return is(row)
    for(const c of cells)if(c.groups&&distance(c.box,x,z)<80)for(const g of c.groups)if(!distance(g.box,x,z))
-    for(const row of g.rows)if(row[0]==='b'&&!(row[3]>2)&&inside(row[4],x,z))return {part:partOf(row)[0],outline:row[4],height:row[2],row}
+    for(const row of g.rows)if(row[0]==='b'&&!(row[3]>2)&&!moved.has(row)&&inside(row[4],x,z))return is(row)
    return null
   },
   // The outlines around a place, for a small plan.
   outlines(x,z,r){
-   return cells.filter(c=>c.groups&&distance(c.box,x,z)<r).flatMap(c=>c.groups.filter(g=>distance(g.box,x,z)<r).flatMap(g=>g.rows.filter(q=>q[0]==='b').map(q=>q[4])))
+   const moved=carried()
+   return cells.filter(c=>c.groups&&distance(c.box,x,z)<r).flatMap(c=>c.groups.filter(g=>distance(g.box,x,z)<r).flatMap(g=>g.rows.filter(q=>q[0]==='b'&&moved.get(q)!==null).map(q=>moved.get(q)?.p||q[4])))
   },
   // Its own points as they were surveyed or filmed: [far, near].
   model({row}){
    const run=detail=>{const s=meshSteps([row],api.ground,detail,roadAt);let r;while(!(r=s.next()).done);return r.value}
    return [run(false),run(true)]
+  },
+  // A whole building as it is drawn on its own place: {lists: [points], outline}, or null before it is read.
+  piece(part){
+   const rows=new Set(cells.flatMap(c=>c.groups||[]).flatMap(g=>g.rows).filter(r=>r[0]==='b'&&partOf(r)[0]===part))
+   if(!rows.size)return null
+   const c=cells.find(c=>c.groups?.some(g=>g.rows.some(r=>rows.has(r)))),run=detail=>{const s=build([...rows],api.plan,null,null,api.ground,detail,roadAt,c.walk);let r;while(!(r=s.next()).done);return r.value.a}
+   return {lists:[run(false),run(true)],outline:[...rows].flatMap(r=>r[4])}
   },
   // Roads inside these boxes came or went: their squares are read again.
   repave(boxes){
@@ -312,7 +349,7 @@ export async function create(api){
     if(job&&todo.some(t=>t.g===job.g&&t.k===job.k))todo.unshift(job)
     for(const {g,k,c} of todo){
      if(g[k]&&!g[k].old)continue
-     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,asks(g,c),api.ground,k==='near',roadAt,c.walk)}
+     if(job?.g!==g||job.k!==k)job={g,k,c,steps:build(g.rows,api.plan,api.moves?.(),asks(g,c),api.ground,k==='near',roadAt,c.walk)}
      let r
      while(!(r=job.steps.next()).done&&!(smooth&&performance.now()-start>smooth));
      if(!r.done){api.refresh();break}

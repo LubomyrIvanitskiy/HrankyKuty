@@ -211,7 +211,7 @@ function linkWorld(mark){
 let caves=null,caveCut=0,cavesKey='',below=false
 let drops=null,readyLeaves=null,treeEdits=new Map(),records=new Map(),branches=[],branchNow='',treeMode=null,ownMesh=null,ownKey='',treeRevision=0,ramps=[],fires=[],benches=[],ladders=[],climb=null,swim=null,storm=null,beds=[],lakeBeds=null,soils=[],plots=[],plotsKey='',plotDrag=null,soilKey='',soilRevision=0,ponds=[],landMesh=null,brush=null
 // Low things: no round shadow in a drawn year, no crown on the flat map.
-const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','spring','hay','soil','pond','plot'])
+const FLAT=new Set(['flowers','bed','bench','ladder','ramp','fire','spring','hay','soil','pond','plot','paling','house'])
 // The surveyed sheet that shows this year. World knows its window.
 Huts.sheet=y=>World.at(y,'survey')[0]
 Huts.satellite=y=>!!Huts.sheet(y)?.satellite
@@ -3898,8 +3898,7 @@ function detailBlock(items,driveIn=false){
  while(!(r=steps.next()).done);
  return r.value
 }
-function* detailSteps(items,driveIn=false){
- const v=[]
+function* detailSteps(items,driveIn=false,v=[]){
  const vert=(p,h,c,l)=>v.push(p[0],h,p[1],c[0]*l,c[1]*l,c[2]*l,1)
  const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
  const level=p=>surface(hx+p[0],hz+p[1])
@@ -3964,7 +3963,7 @@ function* detailSteps(items,driveIn=false){
    continue
   }
   if(brickView&&(item.gate||item.fence)&&(item.gate||item.fence).every(([x,z])=>x===-1010.1&&z>=687&&z<=711))continue
-  if(item.fence&&absentFences.has(item.row)||townOver((item.fence||item.gate)?.[0]))continue
+  if(item.fence&&absentFences.has(item.row)||!item.moved&&townOver((item.fence||item.gate)?.[0]))continue
   if(item.gate||item.fence){
    let [a,b]=item.gate||item.fence
    // Continuous frontage is built with the corner wall and perforated masonry return.
@@ -4525,12 +4524,13 @@ function treesNear(clearance){
 function syncToday(){
  const year=todayStands(displayYear)?displayYear:0,same=(a,b)=>a.size===b.size&&[...a].every(i=>b.has(i))
  const trees=World.gone('trees.today',year),fences=World.gone('fences.today',year)
+ for(const id of treeEdits.keys())if(isYardFence(id))fences.add(id.slice(1)-1)
  absentHouses=World.gone('houses.today',year)
  if(childhood(year))for(const row of luhGrowth())trees.add(row)
  // An edited tree is drawn with its own shape.
  for(const id of treeEdits.keys())if(/^t\d+$/.test(id))trees.add(+id.slice(1)-1)
  if(!same(trees,absentTrees)){absentTrees=trees;clearGroves();atlas=null}
- if(!same(fences,absentFences)){absentFences=fences;clearMesh()}
+ if(!same(fences,absentFences)){absentFences=fences;closeJob=null;for(const t of nearbyDetail.values())freeBuffer(t.b);nearbyDetail.clear();shadowRevision++}
 }
 // The years of somebody's childhood: the farm animals, the willows and the hay of the Luh are there only then.
 const FARM=globalThis.FarmPlaces,childhood=year=>!!FARM?.years.includes(year)
@@ -4975,17 +4975,20 @@ function wayUnder([x,z]){
  return best
 }
 // A bench of the town has the kind of a bench from the yard, but the town draws it: its id tells.
-const isStreet=o=>/^n[fo]\d/.test(o.id)||YardForms.kinds[o.species]?.group==='street'
+const isStreet=o=>/^(n[for]|b)\d/.test(o.id)||YardForms.kinds[o.species]?.group==='street'
 // The line of a fence, moved, turned and stretched like its drawing: see moved() in novyi-rozdil/props.js.
 function fenceWay(o){
- const was=baseWorld.get(o.id),line=was?.line
- if(!line)return [o.at]
+ const line=fenceRow(o.id)?.line
+ return line?line.map(fencePut(o)):[o.at]
+}
+function fencePut(o){
+ const was=fenceRow(o.id),line=was.line
  const p=line[0],q=line.at(-1),L=hypot(q[0]-p[0],q[1]-p[1]),w=o.width/was.width,a=(o.turn||0)*Math.PI/180,c=cos(a),d=sin(a)
- return line.map(v=>{
+ return v=>{
   let x=v[0]-was.x,z=v[1]-was.z
   if(L>1){const u=(q[0]-p[0])/L,n=(q[1]-p[1])/L,k=(x*u+z*n)*(w-1);x+=u*k;z+=n*k}else{x*=w;z*=w}
   return [o.at[0]+x*c+z*d,o.at[1]-x*d+z*c]
- })
+ }
 }
 // How near a finger is to a fence on the screen, 1 = its edge.
 function onFence(o,px,py){
@@ -5000,6 +5003,136 @@ function onFence(o,px,py){
   }
  }
  return best
+}
+// A house that somebody carried to another place keeps its own record: bN in the village, nrN in the town. Its plan,
+// its outline and its years stay where they were written down, and are carried over when the house is drawn or met.
+const houseKey=id=>id>=TOWN?'nr'+(id-TOWN):'b'+(id+1)
+const isHouse=key=>/^(b|nr)\d+$/.test(key)
+const houseOf=key=>key[0]==='n'?TOWN+ +key.slice(2):key.slice(1)-1
+// Two houses under one roof, the church with its rooms and the yard with the hinged gate are made together with what is around them.
+const rooted=new Set([48,220,185,932])
+YardForms.kinds.house={name:'Будинок',group:'build',type:'house',height:6,width:10,sizes:[townSizes.turn]}
+function houseMid(key){
+ if(key[0]==='n'){const o=baseWorld.get(key);return o&&[o.x,o.z]}
+ const p=village?.houses[houseOf(key)]?.[0]
+ return p&&[(p[0][0]+p[2][0])/2,(p[0][1]+p[2][1])/2]
+}
+function carry(from,{at,turn=0}){
+ const a=turn*Math.PI/180,c=cos(a),d=sin(a)
+ return ([x,z,...rest])=>{x-=from[0];z-=from[1];return [at[0]+x*c+z*d,at[1]-x*d+z*c,...rest]}
+}
+let carriedNow=null
+// House number -> where it stands now. The same Map until the world changes.
+function movedHouses(){
+ if(carriedNow?.world===World&&carriedNow.village===village)return carriedNow.map
+ const map=new Map()
+ for(const key of treeEdits.keys())if(isHouse(key)){
+  const o=treeEdits.get(key),from=houseMid(key)
+  if(from&&o.at&&(o.turn||hypot(o.at[0]-from[0],o.at[1]-from[1])>.1))map.set(houseOf(key),{at:o.at,turn:o.turn||0,from,key:[...o.at,o.turn||0].join(),put:carry(from,o)})
+ }
+ carriedNow={world:World,village,map}
+ return map
+}
+const handHouse=()=>treeMode?.draft?.type==='house'?houseOf(treeMode.draft.id):-1
+const homePts=(id,pts)=>{const o=movedHouses().get(id);return o?pts.map(o.put):pts}
+// Points of a house (seven numbers each) go to the new place. What reaches into the ground reaches deeper on a slope.
+function carryMesh(lists,outline,put,low){
+ const high=p=>surface(hx+p[0],hz+p[1]),there=outline.map(put)
+ const mid=pts=>[0,1].map(k=>pts.reduce((s,p)=>s+p[k],0)/pts.length),least=pts=>min(...pts.map(high))
+ const lift=low?least(there)-least(outline):high(mid(there))-high(mid(outline)),deeper=min(0,least(there)-least(outline)-lift)
+ let bottom=Infinity
+ for(const v of lists)for(let i=1;i<v.length;i+=7)bottom=min(bottom,v[i])
+ for(const v of lists)for(let i=0;i<v.length;i+=7){
+  const [x,z]=put([v[i],v[i+2]])
+  v[i]=x;v[i+2]=z;v[i+1]+=lift+(v[i+1]<bottom+.06?deeper:0)
+ }
+}
+// A house of the village as it stood at first: [far, near].
+function housePiece(id){
+ const {v,closeFaces,own}=buildVillage(id,false)
+ if(!own)PlanBridge.trimRoof(id,v,closeFaces,0)
+ return [v,closeFaces]
+}
+// The house in the hand is drawn with what the person puts up, and its own place is empty meanwhile.
+let handPiece=null
+function layHouse(v,d){
+ const id=houseOf(d.id)
+ if(handPiece?.id!==id){
+  const q=id>=TOWN?rozdil?.piece(baseWorld.get(d.id).part):{lists:housePiece(id),outline:houseOutline(id)}
+  if(!q)return
+  handPiece={id,...q}
+ }
+ const lists=handPiece.lists.map(q=>Float32Array.from(q))
+ onLand(0,()=>carryMesh(lists,handPiece.outline,carry(houseMid(d.id),d),id>=TOWN))
+ for(const q of lists)for(let i=0;i<q.length;i++)v.push(q[i])
+}
+// The town asks which of its houses stand elsewhere: part -> {put, lay} or {hidden}.
+let townMoves=new Map(),settled={}
+function settleHouses(){
+ const now=movedHouses(),hand=handHouse()
+ if(settled.now===now&&settled.hand===hand&&settled.mesh===localMesh&&settled.town===rozdil)return
+ if(hand<0)handPiece=null
+ if(settled.now!==now||settled.hand!==hand){
+  shadowRevision++;atlas=null;nextMap=nextDriveMap=0;lastDriveMap=''
+  const next=new Map()
+  for(const [id,o] of now)if(id>TOWN)next.set(baseWorld.get(houseKey(id)).part,{key:o.key,put:o.put,lay:(v,outline)=>carryMesh([v],outline,o.put,true)})
+  if(hand>TOWN)next.set(baseWorld.get(houseKey(hand)).part,{key:'hand',hidden:true})
+  const old=townMoves;townMoves=next
+  for(const part of new Set([...old.keys(),...next.keys()]))if(old.get(part)?.key!==next.get(part)?.key)rozdil?.redraw(part)
+ }
+ if(localMesh){
+  const ids=localMesh.homes.filter(h=>h.swap?.place||now.has(h.id)).map(h=>h.id)
+  if(ids.length)swapHouses(ids)
+ }
+ settled={now,hand,mesh:localMesh,town:rozdil}
+}
+// The pencil takes a house in hand, as it takes a tree.
+const movable=id=>id>TOWN||id>=0&&!rooted.has(id)&&!!village?.houses[id]
+function takeHouse(id){
+ const key=houseKey(id),from=houseMid(key),now=movedHouses().get(id)
+ const q=id>TOWN?rozdil?.piece(baseWorld.get(key).part):{lists:housePiece(id),outline:houseOutline(id)}
+ if(!from||!q)return houseTip('Цей будинок ще завантажується.')
+ handPiece={id,...q}
+ let top=-Infinity
+ for(const v of q.lists)for(let i=1;i<v.length;i+=7)top=max(top,v[i])
+ const far=max(...q.outline.map(p=>hypot(p[0]-from[0],p[1]-from[1])))
+ treeMode.folded=false
+ selectTree({id:key,type:'house',species:'house',at:[...now?.at||from.map(n=>Math.round(n*10)/10)],turn:now?.turn||0,
+  height:clamp(top-surface(hx+from[0],hz+from[1]),2,60),width:clamp(2*far,3,200)})
+}
+// The fences of the village are rows of world.json too: fN is the N-th line of land.fences.
+let yardRows=null
+function yardFences(){
+ if(!land?.fences||!landReady)return []
+ if(yardRows?.of!==land.fences)yardRows={of:land.fences,list:land.fences.map((line,i)=>{
+  const xs=line.map(p=>p[0]),zs=line.map(p=>p[1]),mid=q=>Math.round(5*(min(...q)+max(...q)))/10
+  return {id:'f'+(i+1),type:'fence',species:'paling',x:mid(xs),z:mid(zs),line,height:1.5,width:max(1,Math.round(10*hypot(xs[0]-xs.at(-1),zs[0]-zs.at(-1)))/10)}
+ })}
+ return yardRows.list
+}
+YardForms.kinds.paling={name:'Паркан',group:'build',type:'fence',height:1.5,width:10,sizes:[townSizes.height(.4,4),townSizes.width,townSizes.turn]}
+const isYardFence=id=>/^f\d+$/.test(id)
+// A fence as it was before anybody moved it.
+const fenceRow=id=>isYardFence(id)?yardFences()[id.slice(1)-1]:baseWorld.get(id)
+// All fences of the village as they stand now, for the feet, the snow and the plan.
+let fencesKnown=null
+function fencesNow(){
+ const moved=[...treeEdits.keys()].filter(isYardFence).map(id=>World.now(id,displayYear)).filter(o=>o?.at),key=JSON.stringify(moved.map(o=>[o.id,o.at,o.width,o.turn]))
+ if(fencesKnown?.of!==land.fences||fencesKnown.gone!==absentFences||fencesKnown.key!==key)
+  fencesKnown={of:land.fences,gone:absentFences,key,list:land.fences.filter((_,i)=>!absentFences.has(i)).concat(moved.map(fenceWay))}
+ return fencesKnown.list
+}
+// A changed fence is made where it first stood, with its boards and colour, and then carried over.
+function layFence(v,o){
+ const was=fenceRow(o.id)
+ if(!was)return
+ const {line}=was,tone=floor(hash(floor(line[0][0]),floor(line[0][1]))*4),made=[]
+ for(const r of detailSteps(line.slice(1).map((q,j)=>({moved:true,fence:[line[j],q],finish:j===line.length-2,tone})),false,made));
+ const put=fencePut(o),k=o.height/was.height
+ for(let i=0;i<made.length;i+=7){
+  const [x,z]=put([made[i],made[i+2]])
+  v.push(x,bareAt(x,z)+(made[i+1]-surface(hx+made[i],hz+made[i+2]))*k,z,made[i+3],made[i+4],made[i+5],made[i+6])
+ }
 }
 // The fences and things of the town that nobody has changed.
 function townStreet(year){
@@ -5777,7 +5910,7 @@ function withinRing(ring,x,z){
  return inside
 }
 function selectedRoof(x,z){
- for(const [i,[n,p]] of village.forms.entries()){if(omittedBuildings.has(i))continue;
+ for(const [i,[n,q]] of village.forms.entries()){if(omittedBuildings.has(i))continue;const p=homePts(i,q)
   let inside=false
   for(let j=0,k=n-1;j<n;k=j++){
    const [a,b]=p[j],[u,v]=p[k]
@@ -5834,22 +5967,27 @@ function swapHouses(ids){
   const home=localMesh.homes.find(h=>h.id===id),now=houseEdit(id),then=localMesh.edits.get(id)
   // Two houses under one roof share a unit, and generated houses need the full light pass.
   if(!home||id===48||id===220)return false
-  const original=now===then||!!now?.plan&&now.plan===then?.plan
-  if(!original&&!now?.plan)return false
-  if(!original&&home.swap?.plan===now.plan||original&&!home.swap)continue
-  work.push({id,home,plan:original?null:now.plan})
+  const same=now===then||!!now?.plan&&now.plan===then?.plan,place=movedHouses().get(id),original=same&&!place
+  if(!same&&!now?.plan)return false
+  if(!original&&home.swap&&home.swap.plan===now?.plan&&home.swap.place===place?.key||original&&!home.swap)continue
+  work.push({id,home,place,original,plan:now?.plan})
  }
- const built=work.filter(w=>w.plan).map(w=>[w,buildVillage(w.id,false)])
- for(const {id,home} of work){
+ const built=work.filter(w=>!w.original).map(w=>{
+  const lists=housePiece(w.id)
+  if(w.place)onLand(0,()=>carryMesh(lists,houseOutline(w.id),w.place.put))
+  return [w,lists]
+ })
+ for(const {id,home,place} of work){
+  home.stood??=[home.x,home.z];[home.x,home.z]=place?.at||home.stood
   if(home.swap){freeBuffer(home.swap.b);shells[id]=home.swap.shell;delete home.swap}
   // The hinged gate beside this house depends on whether the house was edited.
   if(id===932)freeClose()
  }
- for(const [{id,home,plan},{v,closeFaces}] of built){
+ for(const [{id,home,plan,place},[v,closeFaces]] of built){
   const shell=shells[id],data=new Float32Array(v.length+closeFaces.length)
   data.set(v);data.set(closeFaces,v.length)
   shells[id]=houseShell(id,home.x,home.z,v,0)
-  home.swap={plan,shell,b:buf(data),r:shells[id].r,n:v.length/7,detailCount:closeFaces.length/7}
+  home.swap={plan,place:place?.key,shell,b:buf(data),r:shells[id].r,n:v.length/7,detailCount:closeFaces.length/7}
  }
  if(work.length)shadowRevision++
  return true
@@ -8776,7 +8914,7 @@ function* villageSteps(only=-1,source=false){
    continue
   }
  }
- if(only>=0)return {v,closeFaces,openings,fixtures,base:previousHouse?.base}
+ if(only>=0)return {own:previousHouse?.customPlan,v,closeFaces,openings,fixtures,base:previousHouse?.base}
  captureHouse()
  const detailEnd=closeFaces.length
  // Illustrative period cars occupy open driveway space only.
@@ -8926,11 +9064,11 @@ function drawWires(W,H,day,warm){
 // Use the same distance for the shell and every detail. A missing range
 // ends a batch only if it contains vertices between two visible ranges.
 function drawHomes(x,z,range,nearRange,exclude,use=bind){
- const homes=localMesh.homes
+ const homes=localMesh.homes,hand=handHouse()
  for(const h of homes){
   const dx=h.x-x,dz=h.z-z,d2=dx*dx+dz*dz
   const r=h.swap?.r??h.r,far=range+r,near=nearRange+r
-  h.lod=(h.id===776&&cityActive&&rozdil?.schoolVisible()&&!houseEdit(776))||exclude?.has(h.id)||omittedBuildings.has(h.id)||d2>far*far?0:d2>near*near?1:2
+  h.lod=h.id===hand||(h.id===776&&cityActive&&rozdil?.schoolVisible()&&!houseEdit(776))||exclude?.has(h.id)||omittedBuildings.has(h.id)||d2>far*far?0:d2>near*near?1:2
  }
  for(let layer=1;layer<=2;layer++){
   let first=-1,end=0
@@ -8988,6 +9126,7 @@ function updateRozdil(){
   townDrawn=townStands()
  }
  if(townStands())askTown()
+ settleHouses()
  if(townStands()&&townRevision!==treeRevision)syncTownThings()
  const x=X-hx,z=Z-hz
  const active=includeRozdil&&!!village&&(cityRide||townStands())&&x<(cityRide?3100:-540)&&x> -6200&&z> -3350&&z<3650&&Y-surface(X,Z)<2300
@@ -8995,8 +9134,8 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv19').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
-   get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
+  import('./novyi-rozdil/scene.js?v=sv20').then(m=>{townKey=m.thingKey;return m.create({missing:thingMissing,lost:roadLost(m.waysIndex),woods:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+   get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,moves:()=>townMoves,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
    .finally(()=>{openingRozdil=false;prev=''})
@@ -9106,7 +9245,7 @@ function roofSquare(X0,Z0,size){
 const houseRevision=()=>{const y=houseYear();return y?epochs.get(y)?.details?.length||0:shells.length+'.'+omittedBuildings.size}
 function villageSquare(X0,Z0){
  const S=VillageSnow.N,x0=Math.round(X0-knotX),z0=Math.round(Z0-knotZ),fence=new Float32Array(S*S)
- if(!shownYear())for(const line of land?.fences||[])for(let k=1;k<line.length;k++){
+ if(!shownYear())for(const line of land?.fences?fencesNow():[])for(let k=1;k<line.length;k++){
   const [a,b]=line[k-1],[c,d]=line[k]
   if(max(a,c)<X0-1||min(a,c)>X0+S||max(b,d)<Z0-1||min(b,d)>Z0+S)continue
   const n=max(1,Math.ceil(hypot(c-a,d-b)*2));for(let e=0;e<=n;e++){const i=Math.round(a+(c-a)*e/n-X0),j=Math.round(b+(d-b)*e/n-Z0);if(i>=0&&j>=0&&i<S&&j<S)fence[j*S+i]=1.1}
@@ -9308,6 +9447,7 @@ function drawVillage(showFlags,exclude){
  // Under real snow the roads and the lakes lie as deep as they are.
  const buried=snowSeen()&&snow.base>.03
  engine.setZOffset(buried?0:-2);engine.setZOffsetUnits(buried?0:-3)
+ settleHouses()
  const radius=shortRange()?840:1450
  for(const t of localMesh.groups)if(t.start<localMesh.roadCount&&!t.lake&&hypot(t.x+hx-X,t.z+hz-Z)<radius)triangles(t.start,t.n)
  if(localMesh.cut!==caveCut)cutRoads()
@@ -9729,11 +9869,11 @@ function drawAtlas(){
  c.lineJoin='round';c.lineCap='round'
  for(const p of [...land.rivers,World.get('stream.river').line,World.get('stream.kuty').line]){path(p);c.strokeStyle='#59bde1';c.lineWidth=7;c.stroke()}
  c.strokeStyle='#a4b594';c.lineWidth=1.6
- for(const f of land.fences)if(!townOver(f[0])){path(f);c.stroke()}
+ for(const f of fencesNow())if(!townOver(f[0])){path(f);c.stroke()}
  c.fillStyle=planShade.crown
  if(canopy)for(let i=0;i<canopy.length;i+=3)if(!absentTrees.has(i/3)){c.beginPath();c.arc(canopy[i],canopy[i+1],widths?.[i/3]/10||min(6,1.5+canopy[i+2]*.29),0,Math.PI*2);c.fill()}
  for(const o of ownTrees(todayStands(displayYear)?displayYear:0))if(!FLAT.has(o.species)){c.beginPath();c.arc(...o.at,o.width/2,0,Math.PI*2);c.fill()}
- for(const [index,[p,t]] of village.houses.entries()){if(!onPlan(index))continue;const f=village.forms?.[index];path(f?f[1].slice(0,f[0]):p);c.fillStyle='rgb('+rgbAt(index).join(',')+')';c.fill()}
+ for(const [index,[p,t]] of village.houses.entries()){if(!onPlan(index))continue;path(homePts(index,houseOutline(index)));c.fillStyle='rgb('+rgbAt(index).join(',')+')';c.fill()}
  if(streets){
   for(const p of streets.entries){path(p);c.lineWidth=2.9;c.strokeStyle='#c2ae8b';c.stroke()}
   for(const p of streets.extra){path(p);c.fillStyle='#aaa99d';c.fill()}
@@ -9825,11 +9965,12 @@ function drawSurvey(grid,id,cx,cz,span){
   c.beginPath();c.arc(x,z,widths?.[i/3]/10||2,0,Math.PI*2)
   c.fillStyle='#528335aa';c.fill();c.strokeStyle='#ace18e';c.lineWidth=.13;c.stroke()
  }
- for(const [lines,color,w] of [[land.fences.filter(f=>!townOver(f[0])),'#e9ebde',.17],[(streets?.gates||[]).filter(f=>!townOver(f[0])),'#ffcb57',.42]]){
+ for(const [lines,color,w] of [[fencesNow().filter(f=>!townOver(f[0])),'#e9ebde',.17],[(streets?.gates||[]).filter(f=>!townOver(f[0])),'#ffcb57',.42]]){
   c.strokeStyle=color;c.lineWidth=w
   for(const line of lines){path(line);c.stroke()}
  }
- for(const [i,form] of village.forms.entries()){if(omittedBuildings.has(i))continue;
+ for(const [i,was] of village.forms.entries()){if(omittedBuildings.has(i))continue;
+  const form=[was[0],homePts(i,was[1]),...was.slice(2)]
   const [n,pts]=form
   if(i!==id&&!near(pts[0],span*.4+65))continue
   const poly=pts.slice(0,n),plan=village.pitches?.[i],mode=houseEdit(i)?.shape||'auto'
@@ -10351,7 +10492,7 @@ function drawMap(now){
    pen.setLineDash([])
   }
   pen.restore()
-  for(const f of land.fences)if(!townOver(f[0])){path(f);pen.stroke()}
+  for(const f of fencesNow())if(!townOver(f[0])){path(f);pen.stroke()}
   pen.restore()
   if(span<=192&&courts){
    pen.fillStyle='#c7b696'
@@ -10364,8 +10505,9 @@ function drawMap(now){
    }
   }
   for(const [i,[p,t]] of village.houses.entries()){if(!onPlan(i))continue;
-   if(abs(p[0][0]-cx)>span/2+60||abs(p[0][1]-cz)>span/2+60)continue
-   const form=village.forms?.[i];path(form?form[1].slice(0,form[0]):p);pen.closePath()
+   const ring=homePts(i,houseOutline(i))
+   if(abs(ring[0][0]-cx)>span/2+60||abs(ring[0][1]-cz)>span/2+60)continue
+   path(ring);pen.closePath()
    pen.fillStyle='rgb('+rgbAt(i).join(',')+')';pen.fill();pen.strokeStyle='#243d36';pen.stroke()
    if(village.courtyards?.[i]){path(village.courtyards[i]);pen.fillStyle='#739061';pen.fill()}
    const multi=sectionMap(pen,i)
@@ -11330,12 +11472,12 @@ function collisionPolygons(id,pts){
 const solids=VillagePhysics.solids()
 let houseWalls=null
 // A new plan of a house, another year or a town that stands or not: the outlines are made anew.
-const housesNow=()=>[localMesh,village,datedHouses,omittedBuildings.size,!!houseEdit(896)]
+const housesNow=()=>[movedHouses(),handHouse(),localMesh,village,datedHouses,omittedBuildings.size,!!houseEdit(896)]
 function houseOutlines(){
  const now=housesNow()
  if(houseWalls&&now.every((v,i)=>v===houseWalls.now[i]))return houseWalls
  const rings=[grpYard]
- village.houses.forEach((h,i)=>{if(!omittedBuildings.has(i))rings.push(...collisionPolygons(i,houseOutline(i)))})
+ village.houses.forEach((h,i)=>{if(!omittedBuildings.has(i)&&i!==handHouse())rings.push(...collisionPolygons(i,houseOutline(i)).map(p=>homePts(i,p)))})
  if(!houseEdit(896)&&window.KutyHomes?.garagePlan)rings.push(KutyHomes.garagePlan)
  return houseWalls={...VillagePhysics.outlines(rings),now}
 }
@@ -13536,12 +13678,13 @@ function buildPast(period){
  for(const t of World.at(year,'tree','trees.past'))if(t.kind!==3)tree(t)
  if(sheetOf(year)||!backfill)for(const id of treeEdits.keys()){
   const o=World.now(id,year)
-  if(o?.at&&!FLAT.has(o.species))stroke(o.at,[o.at[0]+sunX*o.height*.8,o.at[1]+sunZ*o.height*.8],o.width*(leafless?.12:.42),1)
+  if(o?.at&&!FLAT.has(o.species)&&!isHouse(id))stroke(o.at,[o.at[0]+sunX*o.height*.8,o.at[1]+sunZ*o.height*.8],o.width*(leafless?.12:.42),1)
  }
  if(backfill&&village){
   let count=0
   village.houses.forEach(([p],id)=>{
    if(epoch.exclude.has(id))return
+   p=homePts(id,p)
    const x=(p[0][0]+p[2][0])/2,z=(p[0][1]+p[2][1])/2
    const blocked=!WorldTime.yardVisible(year,currentHouse(id)?.plan?.timeline)
    if(blocked){epoch.exclude.add(id);return}
@@ -17557,7 +17700,9 @@ function panelParts(){
  ui('treeGroups').hidden=!blank
  ui('treeYears').hidden=ui('treeRow').hidden=blank
  ui('treeBack').hidden=!soil||!treeMode.strokes.length
- ui('treeRemove').hidden=treeMode.fresh
+ const house=d?.type==='house'
+ if(house)ui('treeYears').hidden=true
+ ui('treeRemove').hidden=treeMode.fresh||house
  // The shape belongs to the shown year. An older one stays in its own year, or gives way to this one.
  const other=soil&&!treeMode.fresh&&treeMode.shaped&&stagesOf(d.id).some(([y])=>y!==treeNow())
  ui('treeSpan').hidden=!other
@@ -17726,9 +17871,11 @@ function prepareOwnTrees(){
  if(snowYard)for(let i=0;i<snowYard.v.length;i++)v.push(snowYard.v[i])
  // First what stands on the land, then what stands under it.
  props.sort((a,b)=>isDeep(a)-isDeep(b))
+ if(treeMode?.draft?.type==='house')layHouse(v,treeMode.draft)
  for(const o of props){
   const [x,z]=o.at,y=groundOf(o),seed=hash(floor(x*7),floor(z*7))
   if(o.species==='soil'||o.species==='pond'||o.species==='tunnel'||o.species==='plot')continue
+  if(o.type==='fence'){layFence(v,o);continue}
   if(isDeep(o)){
    if(top<0)top=v.length/7
    deep.push([v.length/7,0,max(.05,caveLight(x,y+.6,z))])
@@ -17755,7 +17902,7 @@ function prepareOwnTrees(){
  // A ring on the ground shows what is being changed.
  const d=!digs()&&!plotting()&&treeMode?.draft?.species!=='tunnel'&&treeMode?.draft
  if(d){
-  const r=max(.9,min(isStreet(d)?2.5:1e3,d.width*.53)),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
+  const r=max(.9,min(isStreet(d)&&d.type!=='house'?2.5:1e3,d.width*.53)),w=strolling?.05:max(.14,min(.3,navRange*.0045)),p=(a,q)=>{const x=d.at[0]+cos(a)*q,z=d.at[1]+sin(a)*q;return [x,groundOf(d,x,z)+.14,z,.62,1.15,1,0]}
   // A road shows both its edges, as far as the eye needs them.
   const way=isWay(d)&&baseWorld.get(d.id)?.line||[]
   for(let i=1;i<way.length;i++){
@@ -18463,13 +18610,14 @@ function groundUnder(px,py){
 function standingTrees(){
  const year=treeYear(),list=[],cx=(strolling?X:pivotX)-hx,cz=(strolling?Z:pivotZ)-hz,reach=strolling?70:min(420,60+navRange*1.6)
  const near=(x,z)=>abs(x-cx)<reach&&abs(z-cz)<reach
- for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&!isWay(o)&&o.species!=='soil'&&o.species!=='tunnel'&&o.species!=='plot'&&near(...o.at))list.push(o)}
+ for(const id of treeEdits.keys()){const o=World.now(id,year);if(o?.at&&!isHouse(id)&&!isWay(o)&&o.species!=='soil'&&o.species!=='tunnel'&&o.species!=='plot'&&near(...o.at))list.push(o)}
  list.push(...freeSprings(year,ownTrees(year)).filter(o=>near(...o.at)))
  if((!year||todayStands(year))&&canopy)for(const tile of crowns.values())for(const t of tile){
   const row=t[5],x=canopy[3*row],z=canopy[3*row+1]
   if(!t[4]&&near(x,z)&&!absentTrees.has(row))list.push({id:'t'+(row+1),type:'tree',at:[x,z],height:t[2],width:2*(t[3]||min(t[2]*.46,5.8,1.2+t[2]*.25))})
  }
  list.push(...townStreet(year).filter(o=>near(...o.at)))
+ if(!year||todayStands(year))for(const [i,o] of yardFences().entries())if(near(o.x,o.z)&&!absentFences.has(i)&&!treeEdits.has(o.id)&&!townOver(o.line[0]))list.push({id:o.id,type:'fence',species:o.species,at:[o.x,o.z],height:o.height,width:o.width,turn:0})
  if(townStands())for(const t of World.at(year,'tree','trees.rozdil'))if(near(t.x,t.z)&&!treeEdits.has(t.id)){
   const known=TreeForms.kinds[t.species]||YardForms.kinds[t.species]
   list.push({id:t.id,type:'tree',at:[t.x,t.z],height:t.height,width:t.width,...known&&{species:t.species}})
@@ -18508,7 +18656,8 @@ function onRungs(o,px,py){
  return best
 }
 function pickTree(px,py){
- let best=null,near=1e9
+ // A crown is mostly air: the fence, pole or bench that the finger meets through it is meant, not the tree.
+ let best=null,near=1e9,thin=null,thinNear=1e9,air=false
  for(const o of standingTrees()){
   if(!reachable(o))continue
   if(o.species==='ladder'){
@@ -18516,17 +18665,20 @@ function pickTree(px,py){
    if(q&&q.d<1.1&&q.k<near){near=q.k;best=o}
    continue
   }
-  if(o.type==='fence'&&isStreet(o)){
+  if(o.type==='fence'){
    const q=onFence(o,px,py)
-   if(q&&q.d<1.1&&q.k<near){near=q.k;best=o}
+   if(q&&q.d<1.1){if(q.k<near){near=q.k;best=o;air=false}if(q.k<thinNear){thinNear=q.k;thin=o}}
    continue
   }
   const p=onScreen(o.at[0],groundOf(o)+o.height*.55,o.at[1])
   if(!p)continue
   const w=max(13,o.width*.5*p.s),h=max(15,o.height*.52*p.s),d=((px-p.x)/w)**2+((py-p.y)/h)**2
-  if(d<1.15&&p.k*(.8+.2*d)<near){near=p.k*(.8+.2*d);best=o}
+  if(d>=1.15)continue
+  const k=p.k*(.8+.2*d),crown=!o.type||o.type==='tree'&&abs(px-p.x)>max(9,.09*o.width*p.s)
+  if(k<near){near=k;best=o;air=crown}
+  if(o.type==='thing'&&d<.8&&p.k<thinNear){thinNear=p.k;thin=o}
  }
- return best||pickTunnel(px,py)
+ return air&&best?.type==='tree'&&thin||best||pickTunnel(px,py)
 }
 const treePanel=ui('treePanel'),treeBar=ui('treeBar')
 const treeLeaf={oak:'M12 3c5 0 9 3 9 6.500S17 16 12 16 3 13 3 9.500 7 3 12 3zM12 14v8',poplar:'M12 2c2.500 3 3 7 3 11s-1 6-3 6-3-2-3-6 .5-8 3-11zM12 17v5',willow:'M12 4c-5 0-8 3-8 7v6m4-8v9m8-9v9m4-1v-6c0-4-3-7-8-7zM12 9v13',birch:'M12 3c3.500 2 5 5 5 8s-2 5-5 5-5-2-5-5 1.500-6 5-8zM12 12v10M10.500 18h3',linden:'M12 3c4 0 7 4 7 8s-3 6-7 6-7-2-7-6 3-8 7-8zM12 15v7',walnut:'M12 5c5 0 8 2.500 8 6s-3 6-8 6-8-2.500-8-6 3-6 8-6zM12 17v5M12 17l4-4',fruit:'M12 6c4 0 6 2 6 5s-2 5-6 5-6-2-6-5 2-5 6-5zM12 16v6M10 10h.1M14 12h.1',spruce:'M12 2l4 6h-2l4 5h-2l4 6H4l4-6H6l4-5H8zM12 19v3'}
@@ -18796,6 +18948,11 @@ function treeRecord(){
  for(const key of ['turn','depth','flow','summer'])if(d[key]!==undefined)o[key]=d[key]
  if(d.level!==undefined&&d.species!=='pond'){o.level=d.level;o.parent=d.parent}
  if(d.species)o.species=d.species
+ // A house is only carried: its years stay as they are known.
+ if(d.type==='house'){
+  const was=baseWorld.get(d.id),parent=was.parent||'village'
+  return {...o,parent,height:Math.round(o.height*10)/10,width:Math.round(o.width*10)/10,life:was.life||baseWorld.get(parent).life}
+ }
  const kept=treeEdits.get(d.id)
  if(d.species==='tunnel'){
   const whole=VillageTunnel.pack(d.bores)
@@ -18975,6 +19132,7 @@ function draftUnder(e){
  const d=treeMode?.draft
  if(!d||isWay(d)||digs()||boring()||plotting()||fingers.size||!e.isPrimary)return
  if(d.species==='ladder')return onRungs(d,e.clientX,e.clientY)?.d<1.2?onScreen(d.at[0],groundOf(d),d.at[1])||{x:e.clientX,y:e.clientY}:undefined
+ if(d.type==='fence')return onFence(d,e.clientX,e.clientY)?.d<1.2?onScreen(d.at[0],groundOf(d),d.at[1])||undefined:undefined
  const y=groundOf(d),foot=onScreen(d.at[0],y,d.at[1]),crown=onScreen(d.at[0],y+d.height*.55,d.at[1])
  if(!foot||!crown||((e.clientX-crown.x)/max(24,d.width*.55*crown.s))**2+((e.clientY-crown.y)/max(30,d.height*.6*crown.s))**2>1)return
  return foot
@@ -19621,8 +19779,8 @@ const carolers=sand?null:globalThis.Carolers?.mount({
 // The last two are in no list, they are drawn with houses: the railing of 658 and the red panel beside the yellow house.
 let fenceSquares=null
 function fenceLines(){
- if(fenceSquares?.of!==land.fences||fenceSquares.streets!==streets)fenceSquares={of:land.fences,streets,
-  ...VillagePhysics.lines([...land.fences,...(streets?.gates||[]).filter(([a])=>a[0]!==27.7||a[1]!==-21),[[56.5,-39.1],[60,-45.1]],[[15.1,-12],[19,-14.5]]])}
+ if(fenceSquares?.of!==fencesNow()||fenceSquares.streets!==streets)fenceSquares={of:fencesNow(),streets,
+  ...VillagePhysics.lines([...fencesNow(),...(streets?.gates||[]).filter(([a])=>a[0]!==27.7||a[1]!==-21),[[56.5,-39.1],[60,-45.1]],[[15.1,-12],[19,-14.5]]])}
  return fenceSquares
 }
 const carolersShown=()=>!!carolers&&farmShown()&&winterNow()
@@ -20125,7 +20283,7 @@ slider.onpointercancel=()=>choosePeriod(selectedPeriod)
 ui('earlier').onclick=()=>choosePeriod(steps[+slider.value-1])
 ui('later').onclick=()=>choosePeriod(steps[+slider.value+1])
 // Only pick from the current village. A tap uses the same camera and triangles as the 3D view.
-const houseButton=ui('editHouse'),builder=ui('builder'),message=ui('houseStatus')
+const houseButton=ui('editHouse'),moveButton=ui('moveHouse'),builder=ui('builder'),message=ui('houseStatus')
 let choosing=false,editCamera=null,tipTimer,previewTimer
 function houseTip(text,sticky=false){
  clearTimeout(tipTimer)
@@ -20135,7 +20293,7 @@ function houseTip(text,sticky=false){
 }
 function clearHouseSelection(){
  selectedSite=null;choosing=false
- ui('houseInfo').hidden=houseButton.hidden=ui('houseLabel').hidden=ui('churchDoor').hidden=ui('housePin').hidden=true
+ ui('houseInfo').hidden=houseButton.hidden=moveButton.hidden=ui('houseLabel').hidden=ui('churchDoor').hidden=ui('housePin').hidden=true
  houseTip('')
 }
 function positionHouse(){
@@ -20152,7 +20310,7 @@ function positionHouse(){
  const pin=ui('housePin')
  pin.style.left=px+'px';pin.style.top=py+'px'
  // The name, then the two round buttons, centred together over the house.
- const row=[selectedSite.church?ui('churchDoor'):ui('houseLabel'),ui('houseInfo'),houseButton].filter(b=>!b.hidden)
+ const row=[selectedSite.church?ui('churchDoor'):ui('houseLabel'),ui('houseInfo'),houseButton,moveButton].filter(b=>!b.hidden)
  const gap=6,total=row.reduce((sum,b)=>sum+b.offsetWidth+gap,-gap)
  let left=clamp(px,total/2+8,innerWidth-total/2-8)-total/2
  for(const b of row){
@@ -20177,7 +20335,7 @@ function selectHouse(id,anchor){
   const base=own?townName(id):ref!=null?'Хата №'+(ref+1):'Хата · '+dateNames[slot()]
   const name=text=>{ui('houseLabel').textContent=text;ui('houseInfo').setAttribute('aria-label','Родинна сторінка · '+text);houseButton.setAttribute('aria-label','Редагувати вигляд · '+text)}
   // The map tells about a house. Changing it belongs to the design mode.
-  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode||treeMode.add;ui('houseInfo').hidden=!!treeMode
+  name(base);ui('houseLabel').hidden=false;houseButton.hidden=!treeMode||treeMode.add;moveButton.hidden=houseButton.hidden||!movable(movingId(selectedSite));ui('houseInfo').hidden=!!treeMode
   const site=selectedSite
   if(ref!=null)journalOp('readonly',s=>s.get('story:'+ref)).then(row=>{
    if(row?.title&&site===selectedSite){name(row.title);positionHouse()}
@@ -20186,6 +20344,12 @@ function selectHouse(id,anchor){
  positionHouse()
 }
 houseButton.onclick=()=>{openSelected('model');closeTrees()}
+// The house of today that is meant, also when it is seen in an older year.
+const movingId=({id,year})=>id>TOWN||!year?id:epochs.get(year)?.details[id]?.contextId??-1
+moveButton.onclick=()=>{
+ const id=movingId(selectedSite)
+ clearHouseSelection();takeHouse(id)
+}
 function houseOutline(id){
  const f=village.forms?.[id]
  return f?f[1].slice(0,f[0]):village.houses[id][0]
