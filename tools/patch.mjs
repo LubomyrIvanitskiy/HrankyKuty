@@ -4,13 +4,13 @@
 // node tools/patch.mjs words                               every word that a patch may use
 // ZONE.json: a file of tools/make-zone.mjs --file, or the id of a zone of the site. Needs NODE_USE_ENV_PROXY=1 behind a proxy, for the outlines of houses.
 import {existsSync,readFileSync,writeFileSync} from 'node:fs'
-import {readPatch,readZone,sectionsOf,kinds} from '../docs/map/novyi-rozdil/patch.js?v=sv26'
-import {makeStreets} from '../docs/map/novyi-rozdil/streets.js?v=sv26'
-import {settle,grid,download} from '../docs/map/novyi-rozdil/data.js?v=sv26'
+import {readPatch,readZone,sectionsOf,kinds} from '../docs/map/novyi-rozdil/patch.js?v=sv27'
+import {makeStreets} from '../docs/map/novyi-rozdil/streets.js?v=sv27'
+import {settle,grid,download} from '../docs/map/novyi-rozdil/data.js?v=sv27'
 import {roadIndex} from '../docs/map/novyi-rozdil/clearance.js'
 import {inflateSync} from 'node:zlib'
-import {housesOf} from '../docs/map/novyi-rozdil/village.js?v=sv26'
-import {inside} from '../docs/map/novyi-rozdil/mesh.js?v=sv26'
+import {housesOf} from '../docs/map/novyi-rozdil/village.js?v=sv27'
+import {inside} from '../docs/map/novyi-rozdil/mesh.js?v=sv27'
 const [what,file,zoneFile]=process.argv.slice(2),read=f=>JSON.parse(readFileSync(f))
 if(what==='words'){for(const [k,[where,rules]] of Object.entries(kinds))console.log(k+': "'+where+'", '+Object.entries(rules).map(([w,r])=>w+(r.words?' ('+r.words.join('|')+')':r.low!==undefined?' '+r.low+'…'+r.high:r.color?' #colour':'')).join(', '));process.exit(0)}
 if(!['check','add'].includes(what)||!file)throw Error('Usage: patch.mjs check|add PATCH.json [ZONE.json]')

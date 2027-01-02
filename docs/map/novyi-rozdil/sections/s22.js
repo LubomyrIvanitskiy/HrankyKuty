@@ -6,9 +6,9 @@
 // The map marks at 327-347 s lag 15-28 m behind the car: fitted to the corners of the blocks.
 // Estimated: storey heights, west flanks and south sides (plain continuation), depth of the
 // canopies, tree positions (3 m), and the six-storey curved blocks, of which only tops show.
-import {box,tube,tree,birch,shrub,spruce,fence,hedge,pole,sign,wires,grassTuft,shade,own} from '../props.js?v=sv26'
-import {block} from '../block.js?v=sv26'
-import {rnd,lay,blot,way} from './s07.js?v=sv26'
+import {box,tube,tree,birch,shrub,spruce,fence,hedge,pole,sign,wires,grassTuft,shade,own} from '../props.js?v=sv27'
+import {block} from '../block.js?v=sv27'
+import {rnd,lay,blot,way} from './s07.js?v=sv27'
 const {max,min,hypot,ceil,cos,sin,PI,round,abs}=Math
 // Street frame: s metres west of the junction, o metres to the south of the centreline.
 const line=way([[-756.88,-378.99],[-819.29,-354.18],[-887.26,-325.89],[-1026.78,-266.2],[-1102.71,-232.87]])

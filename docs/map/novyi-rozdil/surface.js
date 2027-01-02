@@ -1,5 +1,6 @@
 // Ground of a street: paths, kerbs, grass, puddles. Shared by the sections and by the patches (patch.js).
 // Every helper takes t={ground,quad,tri,detail} first and world metres after it.
+import {shade} from './props.js?v=sv27'
 const {hypot,max,min,abs,ceil}=Math
 const rnd=i=>{const v=Math.sin(i*127.1+11.7)*43758.5;return v-Math.floor(v)}
 // Points every `step` metres along a polyline: [x,z,right x,right z,distance].
@@ -51,3 +52,40 @@ export function blot(t,[x,z],[dx,dz],a,b,h,color,tag=1,n=11){
  for(let i=0;i<n;i++)t.tri(q(i),q(i+1),[x,t.ground(x,z)+h+LIFT,z],color,tag)
 }
 export const puddle=(t,o,d,a=1.1,b=.5,h=.185)=>{blot(t,o,d,a*1.2,b*1.5,h-.006,0x77746f,1,15);blot(t,o,d,a*.9,b*.85,h+.004,0x868b8f,1,15)}
+// ---- Age and neglect
+// Old asphalt: repairs, cracks and leaf litter swept to the kerbs. hw is half the width.
+export function aged(t,pts,hw,h=.19,color=0x828281){
+ const q=rail(pts,1.5)
+ q.forEach(([x,z,u,v],i)=>{
+  const r=rnd(i*3+x),o=(rnd(i*5+z)-.5)*1.5*hw,d=[-v,u]
+  if(!t.detail){if(r<.42)blot(t,[x+u*o,z+v*o],d,.7+1.8*rnd(i),.35+.7*rnd(i*2),h-.006,shade(color,.94+.1*rnd(i*7)),1,9);return}
+  if(r>.45){let a=[x+u*o,z+v*o],w=rnd(i*9)*6.3;for(let k=0;k<5;k++){const b=[a[0]+.5*Math.cos(w),a[1]+.5*Math.sin(w)],n=[-.012*Math.sin(w),.012*Math.cos(w)],P=(p,s)=>[p[0]+n[0]*s,t.ground(...p)+h+LIFT+.004,p[1]+n[1]*s];t.quad(P(a,-1),P(b,-1),P(b,1),P(a,1),0x4e4d4b);a=b;w+=(rnd(i*11+k)-.5)*1.6}}
+  for(const s of [-1,1])for(let k=0;k<3;k++){const m=s*(hw-.05-.3*rnd(i*13+k+s)**2),e=(rnd(i*17+k)-.5)*1.4,X=x+u*m-v*e,Z=z+v*m+u*e,y=t.ground(X,Z)+h+LIFT+.006,c=.02+.035*rnd(i+k);t.tri([X-c,y,Z],[X+c,y,Z+c],[X,y,Z-c*1.6],k?0x6b5a42:0x554b3c)}
+ })
+}
+// Dry brush, brambles and dumped branches: a flat litter patch with stems standing out of it.
+export function brushwood(t,pts,{h=.9,w=2,color=0x47443c}={}){
+ pts.forEach(([x,z,k=1],n)=>{
+  const H=h*k,R=w*k,Y=(a,b)=>t.ground(a,b)
+  if(!t.detail)for(let i=0;i<7;i++){
+   const q=j=>{const a=j*2*Math.PI/7+n,r=R*(.75+.3*Math.sin(j%7*5+n*3)),X=x+r*Math.cos(a),Z=z+r*Math.sin(a);return [X,Y(X,Z)+.03,Z]}
+   t.tri(q(i),q(i+1),[x,Y(x,z)+H*.3,z],color,1,.75+.3*((i*3+n)%5)/5)
+  }
+  else for(let i=0;i<34;i++){
+   const a=i*2.4+n,r=R*Math.sqrt(i/34),X=x+r*Math.cos(a),Z=z+r*Math.sin(a),y=Y(X,Z),b=i*1.7+n,l=.6+.5*Math.sin(i*3+n),c=.07*Math.cos(b+1),d=.07*Math.sin(b+1)
+   t.tri([X-c,y,Z-d],[X+c,y,Z+d],[X+l*Math.cos(b),y+H*(.65+.45*Math.sin(i*5+n)),Z+l*Math.sin(b)],color,1,.75+.5*((i*7+n)%6)/6)
+  }
+ })
+}
+// Brickwork in the near pass: darker courses and odd pale and dark brick patches, h0..h1 above the floor level.
+export function courses(t,p,h0,h1,color,step=.36){
+ if(!t.detail)return
+ const y=max(...p.map(q=>t.ground(...q))),S=p.reduce((s,[a,b],i)=>{const [c,d]=p[(i+1)%p.length];return s+a*d-b*c},0)>0?1:-1
+ p.forEach((a,i)=>{
+  const b=p[(i+1)%p.length],L=hypot(b[0]-a[0],b[1]-a[1]);if(L<2)return
+  const d=[(b[0]-a[0])/L,(b[1]-a[1])/L],n=[d[1]*S,-d[0]*S]
+  const face=(u,U,h,H,o,c,k)=>{const q=(s,h)=>[a[0]+d[0]*s+n[0]*o,y+h,a[1]+d[1]*s+n[1]*o];t.quad(q(u,h),q(U,h),q(U,H),q(u,H),c,1,k)}
+  for(let h=h0+.2,j=0;h<h1-.1;h+=step,j++)face(0,L,h,h+.022,.008,color,.9+.04*(j%3))
+  for(let j=0;j<L*1.5;j++){const u=rnd(j*3+i*31)*(L-2),h=h0+rnd(j*3+1+i*17)*(h1-h0-.7),w=.5+1.3*rnd(j*3+2),r=rnd(j*7+i);face(u,u+w,h,h+.15+.35*rnd(j*5),.014,r<.5?shade(color,1.1):color,r<.5?1:.93)}
+ })
+}

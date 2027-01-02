@@ -73,6 +73,8 @@ Start from `docs/map/zones/example.patch.json`: an invented street that uses eve
 - `points` and `faces` add any shape (a porch, a tower), or stand instead of the house if `floors` is missing.
 
 **Things**: a tree with `leaves` is in leaf, without it bare. `path` with `from` and `to` is a strip beside a line, right is positive. `box` covers benches, gates, steps, sheds. `mesh` with `drape:true` follows the land, without it stands level at `at`.
+- Ground: `lawn` is grass and bare soil in squares of 3 m, one letter for each colour. `wear` puts patches, cracks and leaves on old asphalt, `scrub` is brambles and dry weeds.
+- Houses on a slope: `level` from 0 to 1 says how far up the slope the floor lies. `bricks` draws rows of brick in that colour. `shapes` adds parts with a surface of their own, `near:true` only from close by.
 
 Take colours from the frames and mute them a little, because the map is sunlit. Two things must not lie in the same plane, or they flicker.
 
@@ -115,5 +117,5 @@ Send the file with one comparison picture and a few lines: how to add it on the 
 
 - Trust the annotated track for the place. Differences are mostly in timing.
 - A view a few metres off makes a good model look wrong.
-- The filmed streets of Novyi Rozdil that exist already are code in `docs/map/novyi-rozdil/sections/`. `node tools/novyi-rozdil/to-patch.mjs s04 out.json` shows one of them as JSON.
+- `docs/map/zones/rozdil/s04.json` is a real filmed street as data: five houses, yards, paths, worn asphalt. The other filmed streets of Novyi Rozdil are still code in `docs/map/novyi-rozdil/sections/`; `node tools/novyi-rozdil/to-patch.mjs` turns one into JSON.
 - Speed on a phone cannot be measured here. Ask the person to drive the street once.

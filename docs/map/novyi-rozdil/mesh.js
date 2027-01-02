@@ -1,4 +1,4 @@
-import {area} from './data.js?v=sv26'
+import {area} from './data.js?v=sv27'
 const {min,max,round,hypot,ceil,abs}=Math
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 export function inside(p,x,z){
@@ -23,8 +23,8 @@ export function fill(poly,emit){
  }
 }
 import {widths,roadIndex,walking} from './clearance.js'
-import {film} from './film.js?v=sv26'
-import {bare} from './cover.js?v=sv26'
+import {film} from './film.js?v=sv27'
+import {bare} from './cover.js?v=sv27'
 import {archive} from './period.js'
 import {grow,covers,wooded} from './woods.js'
 const colors={lake:0x527989,parking:0x88847e,p:0xa49c90,pitch:0x518052,playground:0xb49668}

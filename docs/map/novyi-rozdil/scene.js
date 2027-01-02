@@ -1,14 +1,14 @@
-import {grid,download,settle} from './data.js?v=sv26'
-import {meshSteps,inside} from './mesh.js?v=sv26'
+import {grid,download,settle} from './data.js?v=sv27'
+import {meshSteps,inside} from './mesh.js?v=sv27'
 import {roadIndex,widths,walking} from './clearance.js'
-import {film} from './film.js?v=sv26'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv26'
+import {film} from './film.js?v=sv27'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv27'
 import {archive} from './period.js'
-import {setCover} from './cover.js?v=sv26'
+import {setCover} from './cover.js?v=sv27'
 import {partOf} from './parts.js'
 import {net} from './net.js'
 import {unpack,wooded} from './woods.js'
-import {thingKey} from './props.js?v=sv26'
+import {thingKey} from './props.js?v=sv27'
 export {thingKey}
 export {waysIndex} from './ways.js'
 const {min,max,hypot}=Math
@@ -64,16 +64,16 @@ function* roomOf(a){
 export async function create(api){
  // api.place: a settlement that is drawn from the map data alone, in metres of its own.
  const own=api.place
- if(own)settle(own.frame);else await import('./filmed.js?v=sv26')
- if(api.patches?.length&&!archive)(await import('./patched.js?v=sv26')).addPatches(api.patches,api.patchYear)
- const cfg=own?{bounds:own.bounds,local:[]}:await (await fetch(new URL('city.json?v=sv26',import.meta.url))).json()
+ if(own)settle(own.frame);else await import('./filmed.js?v=sv27')
+ if(api.patches?.length&&!archive)(await import('./patched.js?v=sv27')).addPatches(api.patches,api.patchYear)
+ const cfg=own?{bounds:own.bounds,local:[]}:await (await fetch(new URL('city.json?v=sv27',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
  // The blocks inside the ring road lie east of the village cut. Only its buildings come from the city; roads and land stay the village's.
  if(!own&&!api.fullCity&&!archive)cells.push(...grid(quarter).map(c=>({...c,only:'b'})))
  // Without the file both streets are drawn, as before.
- if(!own&&!archive)await fetch(new URL('cover.json?v=sv26',import.meta.url)).then(r=>r.json()).then(setCover).catch(e=>console.warn('Вулиці міста',e))
+ if(!own&&!archive)await fetch(new URL('cover.json?v=sv27',import.meta.url)).then(r=>r.json()).then(setCover).catch(e=>console.warn('Вулиці міста',e))
  // Without the file the woods are set anew from the map data, without numbers.
  const woods=api.woods&&!archive?await api.woods().then(unpack).catch(e=>{console.warn('Ліс міста',e);return null}):null
  const villageRoad=roadIndex([],api.roads)

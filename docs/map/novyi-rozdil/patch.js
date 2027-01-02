@@ -1,23 +1,23 @@
 // A patch: streets as data. It says in JSON what a section of sections/ says in code, so a filmed street needs no commit.
 //   {"format":"hranky.patch","version":1,"zone":"stryi","name":"Вулиця Шкільна","date":"2026-12-31","streets":[street,...]}
 //   date: the day of the film, or only its year. The patch changes the settlement from that year on, earlier years stay as they were.
-//   street: {"id","route":[[x,z],...],"pave":true,"clear":20,"winter":false,"buildings":[...],"hide":[[x,z],...],"things":[...]}
+//   street: {"id","route":[[x,z],...],"pave":true,"clear":20,"winter":false,"buildings":[...],"hide":[[x,z],...],"things":[...],"trees":[[x,z,height,radius],...]}
 //   building: {"at":[x,z],"floors":2,"front":"wwsw",...}  the words of block.js, and a pitched roof (see roofs below)
 //   thing: {"kind":"tree","at":[x,z],"h":12,...} or {"kind":"fence","line":[[x,z],...],...}  the words are in `kinds` below
 // Coordinates are metres of the zone: x to the east, z to the north. Colours are "#rrggbb".
 // readPatch() lets through only known words, numbers within bounds and short names: a patch comes from a stranger.
 // It is the one place that knows the format. tools/patch.mjs checks files with it, the map draws with it.
-import {block} from './block.js?v=sv26'
-import * as P from './props.js?v=sv26'
-import {band,kerb,blot,puddle} from './surface.js?v=sv26'
+import {block} from './block.js?v=sv27'
+import * as P from './props.js?v=sv27'
+import {band,kerb,blot,puddle,aged,brushwood,courses} from './surface.js?v=sv27'
 const {hypot,max,min,abs}=Math
-const num=(low,high)=>({low,high}),color={color:true},yes={yes:true},one=(...words)=>({words}),dir={dir:true}
+const num=(low,high)=>({low,high}),colors={colors:true},color={color:true},yes={yes:true},one=(...words)=>({words}),dir={dir:true}
 const h=num(.03,60),r=num(.1,20)
 // What the ground or a roof is made of: the map draws grain, shine or grass over the colour.
-const surfaces={plain:1,asphalt:.51,water:1.5,roof:2,grass:2.2}
+const surfaces={plain:1,asphalt:.51,water:1.5,roof:2,grass:2.2},surface=one(...Object.keys(surfaces))
 // kind: [needs a place ("at") or a line, its words, its drawing]
 export const kinds={
- tree:['at',{h,r,form:one('broad','upright','orchard','pollard','birch','willow'),bark:color,twigs:color,leaves:color},(t,o)=>o.leaves===undefined?P.tree(t,o.at,o):leafy(t,o)],
+ tree:['at',{h,r,form:one('broad','upright','orchard','pollard','birch','willow'),bark:color,twigs:color,leaves:color,mistletoe:yes},(t,o)=>o.leaves===undefined?P.tree(t,o.at,o):leafy(t,o)],
  birch:['at',{h,r,bark:color},(t,o)=>P.birch(t,o.at,o.h,o.r,o.bark)],
  willow:['at',{h,r,color},(t,o)=>P.willow(t,o.at,o.h,o.r,o.color)],
  spruce:['at',{h,r,color},(t,o)=>P.spruce(t,o.at,o.h,o.r,o.color)],
@@ -25,7 +25,7 @@ export const kinds={
  shrub:['at',{h,r,color},(t,o)=>P.shrub(t,o.at,o.h,o.r,o.color)],
  grass:['at',{h,r,color},(t,o)=>P.grassTuft(t,o.at,o.h,o.r,o.color)],
  hedge:['line',{h:num(.2,6),w:num(.2,4),color},(t,o)=>P.hedge(t,o.line,o)],
- verge:['line',{h:num(.05,2),w:num(.2,12),color,green:num(0,1)},(t,o)=>P.verge(t,o.line,o)],
+ verge:['line',{h:num(.05,2),w:num(.2,12),color,green:num(0,1),step:num(.1,5)},(t,o)=>P.verge(t,o.line,o)],
  fence:['line',{type:one('bars','solid','concrete','mesh'),h:num(.3,8),color,base:num(-2,3),post:num(.5,10),postColor:color},(t,o)=>P.fence(t,o.line,o)],
  pole:['at',{h:num(1,40),color,arm:dir,white:yes},(t,o)=>P.pole(t,o.at,o)],
  wires:['line',{h:num(2,40),count:num(1,8),gap:num(.05,2),sag:num(0,4)},(t,o)=>P.wires(t,o.line,o)],
@@ -35,12 +35,23 @@ export const kinds={
  // A box stands along `along`: len that way, wide across, from y0 to y1 metres above the ground. Steps, posts, sheds, walls, slabs.
  box:['at',{along:dir,len:num(.02,200),wide:num(.02,200),y0:num(-3,60),y1:num(-3,80),color,top:color,near:yes},(t,o)=>{if(t.detail===!!o.near)P.box(t,o.at,o.along||[1,0],o.len??1,o.wide??1,o.y0??-.2,o.y1??1,o.color??0x9a978f,o.top)}],
  // A path, a pavement, a parking: a strip along the line. from and to are metres to the side of it, right is positive.
- path:['line',{from:num(-60,60),to:num(-60,60),color,lift:num(0,.5)},(t,o)=>band(t,o.line,o.from??-.8,o.to??.8,.15+(o.lift||0),o.color??0xaaa398)],
- kerb:['line',{side:num(-60,60),color},(t,o)=>kerb(t,o.line,o.side??0,{color:o.color??0x8f8c84})],
- puddle:['at',{along:dir,len:num(.1,15),wide:num(.1,15)},(t,o)=>puddle(t,o.at,o.along||[1,0],o.len,o.wide)],
- patch:['at',{along:dir,len:num(.1,60),wide:num(.1,60),color},(t,o)=>blot(t,o.at,o.along||[1,0],o.len??2,o.wide??1,.16,o.color??0x746c5f)],
+ path:['line',{from:num(-60,60),to:num(-60,60),color,lift:num(-.3,1),surface},(t,o)=>band(t,o.line,o.from??-.8,o.to??.8,.15+(o.lift||0),o.color??0xaaa398,surfaces[o.surface]||1)],
+ // gaps: where the kerb is lowered or missing, [from, to] in metres along the line.
+ kerb:['line',{side:num(-60,60),color,h:num(.02,1),gaps:{gaps:true}},(t,o)=>kerb(t,o.line,o.side??0,{color:o.color??0x8f8c84,h:o.h,gaps:o.gaps})],
+ puddle:['at',{along:dir,len:num(.1,15),wide:num(.1,15),h:num(0,1)},(t,o)=>puddle(t,o.at,o.along||[1,0],o.len,o.wide,o.h)],
+ patch:['at',{along:dir,len:num(.1,60),wide:num(.1,60),color,h:num(0,1),surface,corners:num(3,40)},(t,o)=>blot(t,o.at,o.along||[1,0],o.len??2,o.wide??1,o.h??.16,o.color??0x746c5f,surfaces[o.surface]||1,o.corners)],
+ // What years do to asphalt along a line: patches, cracks, leaves at the edges. half: half the width of the road.
+ wear:['line',{half:num(.5,20),h:num(0,1),color},(t,o)=>aged(t,o.line,o.half??2,o.h,o.color)],
+ // Dry weeds, brambles, fallen branches: a tuft at each place, [x, z] or [x, z, how big].
+ scrub:['at',{tufts:{tufts:true},h:num(.05,6),w:num(.1,12),color},(t,o)=>brushwood(t,o.tufts||[o.at],o)],
+ // Grass and bare soil between the paths: squares of 3 m from "at" to the east, each text of "rows" goes to the north. A letter is the colour of
+ // that number in "inks" (a is the first), a dot is nothing, + and four marks are the quarters of a square: south-west, north-west, south-east, north-east.
+ lawn:['at',{inks:colors,rows:{lawn:true},h:num(0,1)},lawn],
+ // Several things as one: they are drawn together.
+ group:['at',{things:{things:true}},(t,o)=>{for(const q of o.things)kinds[q.kind][2](t,q)}],
+ // points may name a fourth number: the place in "feet" whose ground they take. baked: the colours already hold light and shade.
  // Any shape: points [x, metres above the ground at "at", z], with drape above the ground under each point (asphalt, lawns), and faces [point, point, point, maybe a fourth, colour].
- mesh:['at',{points:{points:true},faces:{faces:true},drape:yes,near:yes,surface:one(...Object.keys(surfaces))},(t,o)=>{if(t.detail===!!o.near)drawMesh(t,o,o.drape?t.ground:t.ground(...o.at))}]
+ mesh:['at',{points:{points:true},faces:{faces:true},feet:{feet:true},drape:yes,near:yes,baked:yes,surface},(t,o)=>{if(t.detail===!!o.near)drawMesh(t,o,o.drape?t.ground:t.ground(...o.at))}]
 }
 // A tree in leaf: a trunk and a crown of a few rounded lumps. Without "leaves" a tree is bare, as in winter.
 function leafy(t,{at:[x,z],h=9,r=h*.3,bark=0x5b4d3e,leaves}){
@@ -55,19 +66,38 @@ function leafy(t,{at:[x,z],h=9,r=h*.3,bark=0x5b4d3e,leaves}){
  lump(0,0,mid+half*.1,r*.85,half*.9,0)
  for(let k=1;k<4;k++){const f=k*2.1+6*rnd(k);lump(Math.cos(f)*r*.45,Math.sin(f)*r*.45,mid-half*(.35-.25*rnd(k+5)),r*.6,half*.55,k)}
 }
-const pattern={pattern:true},colors={colors:true}
+const letters='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+function lawn(t,{at:[x0,z0],inks,rows,h=.18}){
+ if(t.detail)return
+ const p=(x,z)=>[x,t.ground(x,z)+h,z],put=(x,z,s,c)=>{if(c!=='.')t.quad(p(x,z),p(x+s,z),p(x+s,z+s),p(x,z+s),inks[letters.indexOf(c)],2.2)}
+ rows.forEach((row,i)=>{
+  const x=x0+i*3
+  for(let k=0,z=z0;k<row.length;k++,z+=3){
+   if(row[k]!=='+'){put(x,z,3,row[k]);continue}
+   for(const a of [0,1.5])for(const b of [0,1.5])put(x+a,z+b,1.5,row[++k])
+  }
+ })
+}
+const pattern={pattern:true}
 const walls={floors:num(1,40),storey:num(2,8),plinth:num(0,5),parapet:num(0,3),seams:yes,front:pattern,back:pattern,end:pattern,wall:color,base:color,trim:color,
  band:color,roofColor:color,door:color,awning:color,balcony:colors,frames:colors,face:{place:true},
  // flat; gable: two slopes and two gable walls; hip: four slopes. rise: how high the ridge is above the eaves, over: the eaves.
  roof:one('flat','gable','hip'),rise:num(.3,20),over:num(0,3),turned:yes,chimneys:num(0,12),
  // Any shape of its own, as in the kind "mesh": with "floors" it is added to the house, without it stands instead. 0 is the highest ground at the walls.
- points:{points:true},faces:{faces:true}}
+ points:{points:true},faces:{faces:true},
+ // On a slope the floor lies this far up between the lowest and the highest ground at the walls. Without it: at the highest.
+ level:num(0,1),
+ // Rows of brick of this colour, from and to metres above the floor.
+ bricks:color,bricksFrom:num(-3,120),bricksTo:num(0,120),
+ // More shapes of the house, each with its own surface. near: seen only from close by. Their points stand on the floor or, with a fourth number, on the ground at that place of "feet".
+ shapes:{shapes:true}}
+const shapeWords={points:{points:true},faces:{faces:true},feet:{feet:true},near:yes,baked:yes,surface}
 function drawMesh(t,o,y){
- const at=o.points.map(([x,h,z])=>[x,(typeof y==='function'?y(x,z):y)+h,z])
+ const feet=o.feet?.map(q=>(o.land||t.ground)(...q)),at=o.points.map(([x,h,z,foot])=>[x,(foot!==undefined?feet[foot]:typeof y==='function'?y(x,z):y)+h,z])
  for(const f of o.faces){
   const c=f.at(-1),p=f.slice(0,-1).map(i=>at[i])
   // Walls that look another way are a little darker, as in block.js.
-  const [u,v]=[1,2].map(k=>p[k].map((n,i)=>n-p[0][i])),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n)||1,k=abs(n[1])/l>.3?1:.85+.1*abs(n[2]/l)
+  const [u,v]=[1,2].map(k=>p[k].map((n,i)=>n-p[0][i])),n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=hypot(...n)||1,k=o.baked?1:abs(n[1])/l>.3?1:.85+.1*abs(n[2]/l)
   const tag=surfaces[o.surface]||1;p.length===4?t.quad(...p,c,tag,k):t.tri(...p,c,tag,k)
  }
 }
@@ -89,8 +119,13 @@ function pitched(s,p,t,y){
  }
 }
 function drawHouse(s,p,t,toward){
+ const land=t.ground
+ if(s.level!==undefined){const g=p.map(q=>land(...q)),low=min(...g),floor=low+(max(...g)-low)*s.level;t={...t,ground:(x,z)=>min(land(x,z),floor)}}
  const y=max(...p.map(q=>t.ground(...q)))
- if(s.points){if(!t.detail)drawMesh(t,s,y);if(!s.floors)return}
+ for(const o of s.shapes||[])if(t.detail===!!o.near)drawMesh(t,{...o,land},y)
+ if(s.points&&!t.detail)drawMesh(t,s,y)
+ if(s.bricks!==undefined){const from=s.bricksFrom??s.plinth??.8;courses(t,p,from,s.bricksTo??from+(s.floors||1)*(s.storey||2.8),s.bricks)}
+ if((s.points||s.shapes)&&!s.floors)return
  const flat=!s.roof||s.roof==='flat',h=block(flat?s:{...s,roof:'pitched'},p,t.ground,t.quad,t.tri,t.fill,t.detail,toward)
  if(!flat)pitched(s,p,t,y+h)
 }
@@ -115,11 +150,17 @@ export function readPatch(doc,zone=null){
   if(rule.dir){if(!Array.isArray(v)||v.length!==2||!v.every(finite)||hypot(...v)<1e-6){say(w,'must be a direction [dx, dz]');return [1,0]}return [...v]}
   if(rule.place)return place(v,w)
   if(rule.pattern){if(!(Array.isArray(v)?v.length>0&&v.length<=40&&v.every(rows):rows(v)))say(w,'must be a row of the letters w W n b g x s d v . or a list of such rows');return Array.isArray(v)?[...v]:v}
-  if(rule.colors){if(!Array.isArray(v)||!v.length||v.length>12){say(w,'must be a list of colours');return [0]}return v.map((c,i)=>ink(c,w+'['+i+']'))}
+  if(rule.colors){if(!Array.isArray(v)||!v.length||v.length>52){say(w,'must be a list of colours');return [0]}return v.map((c,i)=>ink(c,w+'['+i+']'))}
   if(rule.points){
-   if(!Array.isArray(v)||v.length<3||v.some(p=>!Array.isArray(p)||p.length!==3||!p.every(finite)||p[1]<-20||p[1]>150)){say(w,'must be a list of [x, height, z]');return []}
+   if(!Array.isArray(v)||v.length<3||v.some(p=>!Array.isArray(p)||p.length<3||p.length>4||!p.every(finite)||p[1]<-20||p[1]>150||p.length>3&&!(Number.isInteger(p[3])&&p[3]>=0))){say(w,'must be a list of [x, height, z] or [x, height, z, number in feet]');return []}
    count.points+=v.length;v.forEach((p,i)=>place([p[0],p[2]],w+'['+i+']'));return v.map(p=>[...p])
   }
+  if(rule.feet){if(!Array.isArray(v)||v.length>20000){say(w,'must be a list of [x, z]');return []}return v.map((p,i)=>place(p,w+'['+i+']'))}
+  if(rule.gaps){if(!Array.isArray(v)||v.length>200||!v.every(g=>Array.isArray(g)&&g.length===2&&g.every(finite))){say(w,'must be a list of [from, to]');return []}return v.map(g=>[...g])}
+  if(rule.tufts){if(!Array.isArray(v)||!v.length||v.length>2000||!v.every(p=>Array.isArray(p)&&(p.length===2||p.length===3&&finite(p[2])&&p[2]>0&&p[2]<=5))){say(w,'must be a list of [x, z] or [x, z, size]');return [[0,0]]}return v.map((p,i)=>[...place(p.slice(0,2),w+'['+i+']'),...p.slice(2)])}
+  if(rule.lawn){if(!Array.isArray(v)||!v.length||v.length>400||!v.every(s=>typeof s==='string'&&s.length<2000&&/^(?:[.a-zA-Z]|\+[.a-zA-Z]{4})*$/.test(s))){say(w,'must be a list of rows of letters, dots and +');return ['']}return [...v]}
+  if(rule.shapes)return list(v,w,200).map((o,i)=>words(o||{},shapeWords,w+'['+i+']',[]))
+  if(rule.things)return things(v,w,false)
   if(rule.faces){
    if(!Array.isArray(v)||!v.length||v.length>20000){say(w,'must be a list of [i, j, k, "#colour"]');return []}
    return v.map((f,i)=>{if(!Array.isArray(f)||f.length<4||f.length>5||!f.slice(0,-1).every(n=>Number.isInteger(n)&&n>=0)){say(w+'['+i+']','must be [i, j, k, "#colour"] or [i, j, k, l, "#colour"]');return [0,0,0,0]}return [...f.slice(0,-1),ink(f.at(-1),w+'['+i+']')]})
@@ -133,13 +174,19 @@ export function readPatch(doc,zone=null){
    out[k]=value(rules[k],v,w+'.'+k)
   }
   if(!!out.points!==!!out.faces)say(w,'"points" and "faces" go together')
+  if(out.points?.some(p=>p.length>3&&!(p[3]<(out.feet?.length||0))))say(w,'a point names a foot that is not there')
+  if(out.rows&&out.rows.some(s=>[...s].some(c=>letters.indexOf(c)>=(out.inks?.length||0))))say(w,'"rows" name a colour that is not in "inks"')
   if(out.faces?.some(f=>f.slice(0,-1).some(i=>i>=out.points?.length)))say(w,'a face names a point that is not there')
   return out
  }
+ const things=(v,w,groups=true)=>list(v,w,most.things).map((o,j)=>{const q=w+'['+j+']';count.things++
+  if(!o||!Object.hasOwn(kinds,o.kind)||!groups&&o.kind==='group'){say(q,'unknown kind "'+String(o?.kind).slice(0,30)+'". Known: '+Object.keys(kinds).join(', '));return {kind:'tree',at:[0,0]}}
+  const [where,rules]=kinds[o.kind]
+  return {kind:o.kind,[where]:where==='at'?place(o.at,q+'.at'):line(o.line,q+'.line'),...words(o,rules,q,['kind',where])}})
  const ids=new Set(),streets=list(doc.streets,'streets',most.streets).map((s,i)=>{
   const w='streets['+i+']'
   if(!s||typeof s!=='object'){say(w,'must be an object');return {}}
-  for(const k of Object.keys(s))if(!['id','route','pave','clear','winter','buildings','hide','things','note'].includes(k))say(w,'unknown word "'+k+'"')
+  for(const k of Object.keys(s))if(!['id','route','pave','clear','winter','buildings','hide','things','trees','note'].includes(k))say(w,'unknown word "'+k+'"')
   if(typeof s.id!=='string'||!/^[a-z\d-]{1,40}$/.test(s.id))say(w+'.id','must be small latin letters, digits and dashes')
   if(ids.has(s.id))say(w+'.id','"'+s.id+'" is there twice');ids.add(s.id)
   const out={id:s.id,pave:s.pave!==false,winter:s.winter===true,clear:s.clear===undefined?null:value(num(0,100),s.clear,w+'.clear')}
@@ -147,10 +194,9 @@ export function readPatch(doc,zone=null){
   out.hide=list(s.hide,w+'.hide',1000).map((p,j)=>place(p,w+'.hide['+j+']'))
   out.buildings=list(s.buildings,w+'.buildings',most.buildings).map((b,j)=>{const q=w+'.buildings['+j+']';count.buildings++;if(!b||typeof b!=='object'){say(q,'must be an object');return {at:[0,0]}}
    return {at:place(b.at,q+'.at'),...b.outline!==undefined?{outline:line(b.outline,q+'.outline',3)}:{},...words(b,walls,q,['at','outline'])}})
-  out.things=list(s.things,w+'.things',most.things).map((o,j)=>{const q=w+'.things['+j+']';count.things++
-   if(!o||!Object.hasOwn(kinds,o.kind)){say(q,'unknown kind "'+String(o?.kind).slice(0,30)+'". Known: '+Object.keys(kinds).join(', '));return {kind:'tree',at:[0,0]}}
-   const [where,rules]=kinds[o.kind]
-   return {kind:o.kind,[where]:where==='at'?place(o.at,q+'.at'):line(o.line,q+'.line'),...words(o,rules,q,['kind',where])}})
+  out.things=things(s.things,w+'.things')
+  // Bare trees in short: the town plants them as its own.
+  if(s.trees!==undefined)out.trees=list(s.trees,w+'.trees',most.things).map((q,j)=>{const at=w+'.trees['+j+']';count.things++;if(!Array.isArray(q)||q.length<2||q.length>4||!q.every(finite)){say(at,'must be [x, z, height, radius]');return [0,0]}return [...place(q.slice(0,2),at),...q.slice(2).map((v,i)=>value(i?r:h,v,at))]})
   return out
  })
  for(const k in count)if(count[k]>most[k])say('patch','too many '+k+': '+count[k]+', at most '+most[k])
@@ -196,7 +242,9 @@ const middle=p=>p[p.length>>1]
 export function sectionOf(street,mark,since=null){
  return {id:mark,since,route:street.route,pave:street.pave,hide:street.hide,street,
   buildings:street.buildings.map(b=>({at:b.at,outline:b.outline,draw:(p,t)=>drawHouse(b,p,t,t.toward)})),
-  props:street.things.map(o=>({at:o.at||middle(o.line),draw:t=>kinds[o.kind][2](t,o)}))}
+  // A street of the town itself leaves its bare trees to the town. Those of a patch are things of the patch, with rows of their own.
+  ...street.trees&&mark[0]!=='~'?{trees:street.trees}:{},
+  props:[...street.things,...mark[0]==='~'?(street.trees||[]).map(([x,z,h=10,r=2.4])=>({kind:'tree',at:[x,z],h,r})):[]].map(o=>({at:o.at||middle(o.line),draw:t=>kinds[o.kind][2](t,o)}))}
 }
 export const sectionsOf=patches=>patches.flatMap((p,i)=>p.streets.map((s,j)=>sectionOf(s,'~'+i+'-'+j,sinceOf(p))))
 // Its trees, fences, poles and signs as rows of the world, so that the pencil and the years know them: {trees:[...],fences:[...],things:[...]}.

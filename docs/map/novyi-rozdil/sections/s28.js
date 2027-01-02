@@ -2,8 +2,8 @@
 // The place of the camera was found from the corners of the two blocks behind, the sizes follow from it: the memorial
 // is 10 m high and stands 22 m from the middle of the avenue, its face to the road.
 // Estimated: whatever lies behind the memorial and in front of the yellow line, and the eastern end of the paving.
-import {own,span,box,tube,shrub,grassTuft,shade,tree,thuja} from '../props.js?v=sv26'
-import {cedar,glyph} from './s09.js?v=sv26'
+import {own,span,box,tube,shrub,grassTuft,shade,tree,thuja} from '../props.js?v=sv27'
+import {cedar,glyph} from './s09.js?v=sv27'
 const {sin,cos,PI,hypot,floor,ceil,max,min,abs}=Math
 const rnd=(a,b=0)=>{const q=sin(a*12.9898+b*78.233)*43758.5453;return q-floor(q)}
 // u: metres to the east along the avenue from the corner with the side street, d: from its middle towards the block.
