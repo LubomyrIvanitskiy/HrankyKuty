@@ -3377,7 +3377,8 @@ function drawGroves(){
   let t=groves.get(k)
   if(!t){
    const items=far&&crowns.get(x+','+z)?.filter(t=>!absentTrees.has(t[5])&&!(townStands()&&(rozdil?.roadAt(x+t[0]-hx,z+t[1]-hz,min(5.8,t[3]||t[2]*.46))||schoolQuarter(x+t[0]-hx,z+t[1]-hz)||rozdil?.planted(x+t[0]-hx,z+t[1]-hz,130))))
-   if(far&&!items?.length)continue
+   // An empty square is remembered as well: otherwise all its trees are asked about again in every frame.
+   if(far&&!items?.length){groves.set(k,{b:null,n:0,x,z,far,used:generation});continue}
    if(riding&&performance.now()-begun>portion){prev='';continue}
    t=far?distantGrove(x,z,items):grove(x,z);t.x=x;t.z=z;t.far=far;groves.set(k,t)
    if(!far&&t.b)casterAdded(x+48-hx,z+48-hz,48)
