@@ -18,6 +18,11 @@ const rows=decode(tile,cell)
 assert.equal(rows[0][2],16)
 assert(area(rows[0][4])<0)
 const p=rows[0][4],x=(p[0][0]+p[2][0])/2,z=(p[0][1]+p[2][1])/2
+// A cell may end inside a tile, as at the village. A house over that line stays whole and belongs to one cell.
+for(const cut of [x-3,x,x+3]){
+ const [l,b,r,t]=cell.box,halves=[[l,b,cut,t],[cut,b,r,t]].map(box=>decode(tile,{...cell,box}))
+ assert.equal(halves.flat().length,1);assert.deepEqual(halves.flat()[0],rows[0])
+}
 const ground=()=>242
 for(const detail of [true,false]){
  const out=mesh([...rows,['r','primary',0,0,[[1,2],[3,2]]],['pitch','',0,0,[[0,0],[0,70],[40,70],[40,30],[70,30],[70,0]]]],ground,detail)

@@ -62,7 +62,7 @@ function line(a,b,box){
  if(v>u)return [u,v].map(t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])
 }
 export function decode(bytes,{x,y,box,inspect}){
- const rows=[]
+ const rows=[],[left,top]=point(x,y),[right,low]=point(x+1,y+1),tile=[left,low,right,top]
  reader(bytes).fields((id,layer)=>{
   if(id!==3)return
   let name,extent=4096
@@ -106,7 +106,13 @@ export function decode(bytes,{x,y,box,inspect}){
     if(type===2){
      for(let i=1;i<p.length;i++){const seg=line(p[i-1],p[i],box);if(seg)add(seg)}
     }else if(area(p)<0){
-     box.forEach((v,k)=>p=crop(p,k,v))
+     // A building is never cut where one cell ends inside a tile: the whole of it goes to the cell with its middle.
+     // Cut in two, its halves would be taken for two houses, and a house from the film would get a second one on top.
+     if(kind==='b'){
+      tile.forEach((v,k)=>p=crop(p,k,v))
+      const mid=k=>p.reduce((q,a)=>[Math.min(q[0],a[k]),Math.max(q[1],a[k])],[Infinity,-Infinity]).reduce((q,v)=>q+v/2,0),u=mid(0),v=mid(1)
+      if(!(u>=box[0]&&u<box[2]&&v>=box[1]&&v<box[3]))continue
+     }else box.forEach((v,k)=>p=crop(p,k,v))
      if(area(p)<-1)add(p)
     }
    }
