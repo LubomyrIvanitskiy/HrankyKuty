@@ -4,7 +4,7 @@ const {floor,min,max,abs,hypot}=Math,CELL=4,REACH=1
 // Trees, lawns, roads and water are passed through as before.
 const firm=row=>['b','prop','site'].includes(row[0])||typeof row[5]==='string'&&row[5]!==''
 // Asphalt, slabs and concrete are grey. Grass, leaves and bare earth have a colour, or the mark 2.25 of soft ground.
-const laid=(a,i)=>{const t=a[i+6],r=a[i+3],g=a[i+4],b=a[i+5],m=max(r,g,b);return t>=.5&&t<.52||t!==2.25&&m-min(r,g,b)<.2*m}
+const laid=(a,i)=>{const t=a[i+6],r=a[i+3],g=a[i+4],b=a[i+5],m=max(r,g,b);return t>=.485&&t<.52||t!==2.25&&m-min(r,g,b)<.2*m}
 // a: seven numbers per point. spans: [first number, end, row]. Yields from time to time.
 export function* hardSteps(a,spans,ground){
  const data=[],grid=new Map(),tops=[],high=new Map()

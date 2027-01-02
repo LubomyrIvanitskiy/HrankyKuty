@@ -2,11 +2,11 @@
 // Seen: verge with birches, poles and grit bin (0-8), square with monument, car park and nine-storey tower (8-13),
 // grey-green block across the road (14-17, 24-29), thujas and crossing sign (17-23), shop at the end of the block (28-30),
 // police sign (33-36), police station block (37-41), slogan wall behind a clipped thuja hedge (41-43), old limes (43-47).
-// The white monument itself is drawn by landmarks.js. Estimated: tree positions within the rows, pole spacing, widths of paths
+// The square with the monument is in s28.js. Estimated: tree positions within the rows, pole spacing, widths of paths
 // and car park. Rear elevations and the south verge east of the side street were not filmed: plain continuation.
-import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv21'
-import {block} from '../block.js?v=sv21'
-import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv21'
+import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv22'
+import {block} from '../block.js?v=sv22'
+import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv22'
 const {hypot,cos,sin,PI,max,min,floor,round,abs}=Math
 const axis=[[-1648.9,-175.1],[-1784.8,-117],[-1949,-45.7],[-2061.5,7.4]],A=track(axis)
 // Distance along the axis at a given x, and the point d metres to the right (north) of it.
@@ -17,7 +17,7 @@ const up=(t,q,h)=>[q[0],t.ground(...q)+h,q[1]]
 const rnd=(a,b=0)=>{const q=sin(a*12.9898+b*78.233)*43758.5453;return q-floor(q)}
 const at=(q,draw)=>({at:q,draw})
 // --- lettering: polylines on a 1 x 1.5 grid ------------------------------------
-const glyph={П:[[0,0,0,1.5,.9,1.5,.9,0]],О:[[.2,0,0,.3,0,1.2,.2,1.5,.7,1.5,.9,1.2,.9,.3,.7,0,.2,0]],Л:[[0,0,.25,.3,.3,1.5,.9,1.5,.9,0]],І:[[.45,0,.45,1.5]],
+export const glyph={П:[[0,0,0,1.5,.9,1.5,.9,0]],О:[[.2,0,0,.3,0,1.2,.2,1.5,.7,1.5,.9,1.2,.9,.3,.7,0,.2,0]],Л:[[0,0,.25,.3,.3,1.5,.9,1.5,.9,0]],І:[[.45,0,.45,1.5]],
  Ц:[[0,1.5,0,0,1,0,1,-.25],[.8,0,.8,1.5]],Я:[[.9,0,.9,1.5,.2,1.5,0,1.25,0,.95,.2,.7,.9,.7],[.4,.7,0,0]],С:[[.9,1.2,.7,1.5,.2,1.5,0,1.2,0,.3,.2,0,.7,0,.9,.3]],
  А:[[0,0,.45,1.5,.9,0],[.18,.5,.72,.5]],В:[[0,0,0,1.5,.65,1.5,.8,1.15,.65,.8,0,.8],[.65,.8,.9,.4,.65,0,0,0]],У:[[0,1.5,.45,.6],[.9,1.5,.3,0,0,0]],К:[[0,0,0,1.5],[.9,1.5,0,.7,.9,0]],
  Р:[[0,0,0,1.5,.7,1.5,.9,1.2,.9,.9,.7,.6,0,.6]],Ї:[[.45,0,.45,1.1],[.2,1.35,.3,1.5],[.6,1.35,.7,1.5]],Н:[[0,0,0,1.5],[0,.75,.9,.75],[.9,0,.9,1.5]],Г:[[0,0,0,1.5,.8,1.5]],
@@ -170,8 +170,6 @@ const police=(p0,t)=>steps(p0,t,Z,3,(p,part)=>{
 })
 const annex=(p,t)=>{const h=block({...north,back:t.detail?'.':'wwgwwgww',plinth:1,wall:0xaea78f,face:off(-1961,0),front:['wwwwwwwwwWw','wwwgggwwwWw'],balcony:[0xd9dad6,0xb4bd86,0xc9cac5,0xbfc39a]},p,t.ground,t.quad,t.tri,t.fill,t.detail)
  for(const f of fronts(p,t,Z,30))attic(f,t,h,10,[[24,7],[26,9.5],[28,7.2],[30,-1],[32,-1],[33.5,-1]])}
-// Lamp with two white globes.
-function globes(t,o){if(t.detail)return;tube(t,up(t,o,-.1),up(t,o,3.5),.06,0x5f6567,5);for(const s of [-.35,.35]){const c=up(t,o,3.6);c[0]+=s;tube(t,[c[0],c[1]-.2,c[2]],[c[0],c[1],c[2]],.08,0xe9e9e6,7,.24);tube(t,c,[c[0],c[1]+.22,c[2]],.24,0xf0f0ee,7,.06)}}
 export function grit(t,o,d=W){ // tapered tub with a sloping lid
  if(t.detail)return
  const y=t.ground(...o)+.02,P=(a,b,h)=>[o[0]+d[0]*a-d[1]*b,y+h,o[1]+d[1]*a+d[0]*b],R=(a,b,h,g=h)=>[P(-a,-b,h),P(a,-b,h),P(a,b,g),P(-a,b,g)]
@@ -187,13 +185,16 @@ const pave={h:.19,tag:.5}
 // Tapers the corner of a verge: 0 at the end of the run, full depth r metres in.
 const END=-1990
 function northGround(t){
- str(t,-1704,-1789,3.5,21,leafy,{h:.09});str(t,-1812,-1830,15.5,25,soil,{h:.09});str(t,-1829.5,-1883.5,3.5,22,lawn,{h:.09});str(t,-1891.5,-1944.5,3.5,21,leafy,{h:.09});str(t,-1953,END,3.5,22,green,{h:.09})
+ str(t,-1704,-1789,3.5,21,leafy,{h:.09});str(t,-1818,-1830,15.5,48,soil,{h:.09});str(t,-1829.5,-1883.5,3.5,22,lawn,{h:.09});str(t,-1891.5,-1944.5,3.5,21,leafy,{h:.09});str(t,-1953,END,3.5,22,green,{h:.09})
  str(t,-1740,-1790,18.5,30,lawn,{h:.095});ston(t,-1704,-1715.5,3.62,{paint:true});ston(t,-1725.5,-1789,3.62,{paint:true});ston(t,-1829,-1883,3.62,{worn:.06});ston(t,-1892,-1944,3.62,{worn:.1,color:0xa29d92});ston(t,-1954,END,3.62,{worn:.08,color:0xa29d92})
  // Square and car park: pale worn slabs beyond a strip of asphalt.
- str(t,-1789.5,-1829,3.4,9.5,0x6f6e6a,{h:.15,tag:.51});str(t,-1789.5,-1829,9.5,15.5,(s,d)=>shade(0x7f7d76,.94+.1*rnd(floor(s/3),floor(d/2))),{h:.16,tag:.5});str(t,-1786,-1812,15.5,42,(s,d)=>shade(0x8d8a82,.94+.1*rnd(floor(s/3),floor(d/2))),{h:.13,tag:.5})
+ str(t,-1789.5,-1829,3.4,9.5,0x6f6e6a,{h:.15,tag:.51});str(t,-1789.5,-1829,9.5,10,0x7f7d76,{h:.16,tag:.5})
+ // The square of the memorial between the next ones is in s28.js.
+ for(const [a,b] of [[-1789.5,-1798.5],[-1816.9,-1829]])str(t,a,b,10,15.5,(s,d)=>shade(0x7f7d76,.94+.1*rnd(floor(s/3),floor(d/2))),{h:.16,tag:.5})
+ str(t,-1786,-1798.5,15.5,42,(s,d)=>shade(0x8d8a82,.94+.1*rnd(floor(s/3),floor(d/2))),{h:.13,tag:.5})
  for(const [x,a,b] of [[-1789.4,3.7,17],[-1829,3.7,15]])for(let d=a;d<b;d+=2)box(t,off(x,d),N,1.95,.16,0,.27,0xaaa79e)
- ribbon(t,walk,0,walk.len-50,-1.3,1.3,0x64625f,{h:.2,tag:.5,wide:1.3});for(const s of [-1.4,1.4])kerb(t,walk,on(walk,-1953),on(walk,END),s,{h:.22,color:0x9a968c,w:.1})
- {const q=track([[-1794.4,-95.7],[-1807.5,-124]]);ribbon(t,q,0,10,-1.7,1.7,0x7c7a74,{h:.21,tag:.5});ribbon(t,q,10,21,-1.7,1.7,0x6c6c6a,{h:.215,tag:.51})}
+ for(const [a,b] of [[0,on(walk,-1792.6)],[on(walk,-1810.9),walk.len-50]])ribbon(t,walk,a,b,-1.3,1.3,0x64625f,{h:.2,tag:.5,wide:1.3});for(const s of [-1.4,1.4])kerb(t,walk,on(walk,-1953),on(walk,END),s,{h:.22,color:0x9a968c,w:.1})
+ {const q=track([[-1794.4,-95.7],[-1807.5,-124]]);ribbon(t,q,6.5,10,-1.7,1.7,0x7c7a74,{h:.21,tag:.5});ribbon(t,q,10,21,-1.7,1.7,0x6c6c6a,{h:.215,tag:.51})}
  // Driveways to the tower and the police yard.
  for(const [T,w,a,b] of [[tarn,2.9,3.6,34],[drive,5,3.4,18]]){ribbon(t,T,a,b,s=>-w-max(0,6-s),s=>w+max(0,6-s),0x5f5f5d,{h:.165,tag:.51,wide:2.6});for(const s of [-1,1])kerb(t,T,6.5,T===drive?13:b,s*(w+.1),{color:0xb5b1a6})}
  str(t,-1936,-1958,21,34,0x5d5d5b,{h:.17,tag:.51});for(let x=-1938;x>-1957;x-=2.7)box(t,off(x,31),N,3.6,.1,.17,.185,0xc9c8c1)
@@ -316,7 +317,7 @@ export const walker=(t,o,f)=>{o=[...o];const r=[-f[1],f[0]],y=t.ground(...o),p=(
 // Bare street trees. South: old limes with steep shoots; north: single ones among the thujas.
 const south=[[-1797,-6.5,11,3],[-1803,-7.5,11.5,3],[-1808.5,-6.5,11,2.8],[-1815,-8,12,3.2],[-1821,-6.5,11,2.9],[-1827,-8.5,10.5,2.8],[-1833,-6.6,12,3.2],[-1840,-8,11,2.9],[-1846.5,-6.8,11.5,3],[-1853,-8.5,11,2.9],[-1860,-6.8,11.5,3],[-1876,-7.5,12,4],[-1882,-12,8,2.8],[-1890,-6,13.5,4.2],[-1897,-10.5,11,3],[-1901,-7,12,3.3],[-1905.5,-12,10,2.8],[-1909,-7.2,11.5,3],[-1917,-11,11,3],[-1931,-12,10.5,2.8],[-1944,-9,10.5,2.6],[-1960,-7.5,12,3.3],[-1966,-9,13,3.4],[-1971,-7.2,13,3.2],[-1977,-9,13.5,3.5],[-1983,-7.3,13,3.2],[-1988,-9.5,12.5,3.3],
  [-1716,-9,10.5,3],[-1727,-8,11,3.2],[-1739,-9,10.5,3],[-1750,-8,11,3.2],[-1762,-9,11,3.2],[-1773,-8,10.5,3]]
-const bare=[[-1786.2,7.5,11,2.8],[-1777.8,8,10,3],[-1765,9,11,4],[-1755,7.5,10,3],[-1738,8,10.5,3.2],[-1725,8.5,11,3.2],[-1713,8,10.5,3],[-1840.3,9.5,11,2.8],[-1869.5,6.8,10.5,2.8],[-1907,6.3,10.5,2.8],[-1922,6.5,11,3],[-1936,8.3,12,3.8],[-1939,6.2,11,2.6],[-1961.5,6.6,12.5,3],[-1970.5,6.4,12,3.2],[-1975,12,10.5,2.8],[-1984,6.3,12,3.2],[-1808,35,8,3],[-1813,44,9,3]]
+const bare=[[-1786.2,7.5,11,2.8],[-1777.8,8,10,3],[-1765,9,11,4],[-1755,7.5,10,3],[-1738,8,10.5,3.2],[-1725,8.5,11,3.2],[-1713,8,10.5,3],[-1840.3,9.5,11,2.8],[-1869.5,6.8,10.5,2.8],[-1907,6.3,10.5,2.8],[-1922,6.5,11,3],[-1936,8.3,12,3.8],[-1939,6.2,11,2.6],[-1961.5,6.6,12.5,3],[-1970.5,6.4,12,3.2],[-1975,12,10.5,2.8],[-1984,6.3,12,3.2]]
 const lampsN=[-1717,-1759,-1779.6,-1832,-1852.5,-1893,-1934.5,-1964,-1985],lampsS=[-1710,-1745,-1775,-1810,-1845,-1896.5,-1930,-1957,-1984]
 export default {
  id:'s09',pave:false,
@@ -333,8 +334,7 @@ export default {
  props:[
   ...[[-1700,-1800],[-1800,-1850],[-1850,-1900],[-1900,-1950],[-1950,-1992]].map(([b,a])=>at(off((a+b)/2,-8),t=>south.concat(bare.slice(3)).forEach(([x,d,h,r])=>{if(x<=b&&x>a)lime(t,off(x,d),h,r)}))),
   at([-1850,-80],northGround),at([-1850,-105],southGround),at([-1961.5,-6.5],slogan),at([-1933,-46],policeSign),
-  at([-1810,-80],t=>{for(const o of [[-1790,-92],[-1791,-76],[-1811,-82],[-1814,-70]])globes(t,o)
-   if(t.detail)return
+  at([-1810,-80],t=>{   if(t.detail)return
    // Blue post with a white sail banner, litter urn (8-9 s).
    const o=off(-1788,7.5);box(t,o,W,.16,.16,-.2,4.6,0x2f4d8d);t.quad(up(t,o,1.9),up(t,[o[0]-.62,o[1]+.2],2.3),up(t,[o[0]-.5,o[1]+.15],4.5),up(t,o,4.9),0xc9cccd)
    const u=off(-1789.3,12);tube(t,up(t,u,0),up(t,u,.85),.3,0x8d7468,8,.36)}),
