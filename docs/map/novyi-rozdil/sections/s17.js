@@ -6,6 +6,7 @@
 // Camera azimuth was fitted to mapped block corners; props are good to about 2-3 m.
 // Estimated: the cinder oval (its line is from the map, the film shows only grass), the second
 // big goal, all yards west of the pitch, and every elevation that faces away from the car.
+import {species as G} from '../species.js?v=sv28'
 import {box,tube,tree,birch,shrub,spruce,hedge,pole,wires,grassTuft,shade} from '../props.js?v=sv28'
 import {block} from '../block.js?v=sv28'
 import {rnd,lay,blot,way} from './s07.js?v=sv28'
@@ -47,13 +48,7 @@ function asphalt(t,f,a,b,l=-road,r=road,c=worn){
 const along=(pts,skip=0)=>{let L=0;for(let i=1;i<pts.length;i++)L+=hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);return [way(pts),skip,L-skip]}
 function path(t,pts,w=1.1,c=0x857c6b){const [f,a,b]=along(pts);lay(t,f,a,b,-w/2,w/2,.1,c,{n:2,step:1.6,rag:[.22,.22],vary:.12,alt:shade(c,.9)})}
 // Dense brush: staggered rows of dark twigs, far pass only.
-function thicket(t,pts,h,deep=3){
- if(t.detail)return
- const [f,a,b]=along(pts),n=round((b-a)/.27)
- for(let i=0;i<n;i++)for(let j=0;j<3;j++){const s=a+(b-a)*(i+rnd(i,j))/n,o=deep*((j+rnd(i,j+5))/3-.5),q=f(s,o),e=f(s+.5,o),y=t.ground(...q),H=h*(.55+.6*rnd(round(s/2.2),7))*(.7+.45*rnd(i,j+9)),l=2.2*(rnd(i,j+3)-.5),w=.06+.1*rnd(i,j+2)
-  const p=(k,z)=>[q[0]+(e[0]-q[0])*2*k,y+z,q[1]+(e[1]-q[1])*2*k]
-  t.tri(p(-w,-.1),p(w,-.1),p(l,H),[0x4a4037,0x554a3f,0x3f3730,0x5c5042][(i+j)%4],1,.8+.35*rnd(i,j+1))}
-}
+const thicket=(t,line,h,deep)=>G.thicket[2](t,{line,h,deep})
 function litter(t,f,a,b,l,r,n,seed=1){ // worn soil and leaves on a lawn
  if(!t.detail)for(let i=0;i<n;i++){const q=f(a+(b-a)*rnd(i,seed),l+(r-l)*rnd(i,seed+1)),k=.35+.8*rnd(i,seed+2);blot(t,q,[1,rnd(i,3)-.5],k*1.5,k*.7,.07+.012*(i%4),[soil,leaf,pale,0x62693f][i%4],2.25)}
  else for(let i=0;i<n*2;i++)grassTuft(t,f(a+(b-a)*rnd(i,seed+4),l+(r-l)*rnd(i,seed+5)),.2+.2*rnd(i,6),.25,i%3?0x6a7048:0x7b7355,6)

@@ -9,16 +9,15 @@
 // It is the one place that knows the format. tools/patch.mjs checks files with it, the map draws with it.
 import {block} from './block.js?v=sv28'
 import * as P from './props.js?v=sv28'
+import {num,colors,color,yes,one,dir,h,r,surface,tagOf} from './rules.js?v=sv28'
+import {species} from './species.js?v=sv28'
 import {sapling,sheaf,reedBed,slim,fan,straw} from './plants.js?v=sv28'
 import {lay,way,blot as stain} from './strips.js?v=sv28'
 import {band,kerb,blot,puddle,aged,brushwood,courses} from './surface.js?v=sv28'
 const {hypot,max,min,abs}=Math
-const num=(low,high)=>({low,high}),colors={colors:true},color={color:true},yes={yes:true},one=(...words)=>({words}),dir={dir:true}
-const h=num(.03,60),r=num(.1,20)
-// What the ground or a roof is made of: the map draws grain, shine or grass over the colour.
-const surfaces={plain:1,asphalt:.51,water:1.5,roof:2,grass:2.2,soil:2.25},surface={surface:Object.keys(surfaces)},tagOf=s=>typeof s==='number'?s:surfaces[s]||1
 // kind: [needs a place ("at") or a line, its words, its drawing]
 export const kinds={
+ ...species,
  tree:['at',{h,r,form:one('broad','upright','orchard','pollard','birch','willow'),bark:color,twigs:color,leaves:color,mistletoe:yes},(t,o)=>o.leaves===undefined?P.tree(t,o.at,o):leafy(t,o)],
  birch:['at',{h,r,bark:color},(t,o)=>P.birch(t,o.at,o.h,o.r,o.bark)],
  willow:['at',{h,r,color},(t,o)=>P.willow(t,o.at,o.h,o.r,o.color)],
@@ -33,9 +32,11 @@ export const kinds={
  wires:['line',{h:num(2,40),count:num(1,8),gap:num(.05,2),sag:num(0,4)},(t,o)=>P.wires(t,o.line,o)],
  bins:['at',{along:dir,n:num(1,12),color,roof:color},(t,o)=>P.bins(t,o.at,o.along||[1,0],o)],
  kiosk:['at',{face:dir,w:num(1,20),d:num(1,20),h:num(1.5,8),wall:color,roof:color,sign:color,glass:color,door:yes},(t,o)=>P.kiosk(t,o.at,o.face||[0,1],o)],
- sign:['at',{face:dir,shape:one('square','triangle','diamond'),color,h:num(.5,8),size:num(.2,3)},(t,o)=>P.sign(t,o.at,o.face||[0,1],o)],
+ sign:['at',{face:dir,shape:one('square','triangle','diamond'),color,h:num(.5,8),size:num(.05,3)},(t,o)=>P.sign(t,o.at,o.face||[0,1],o)],
  // A box stands along `along`: len that way, wide across, from y0 to y1 metres above the ground. Steps, posts, sheds, walls, slabs.
- box:['at',{along:dir,len:num(.02,200),wide:num(.02,200),y0:num(-3,60),y1:num(-3,80),color,top:color,near:yes},(t,o)=>{if(t.detail===!!o.near)P.box(t,o.at,o.along||[1,0],o.len??1,o.wide??1,o.y0??-.2,o.y1??1,o.color??0x9a978f,o.top)}],
+ box:['at',{along:dir,len:num(.003,200),wide:num(.003,200),y0:num(-3,60),y1:num(-3,80),color,top:color,near:yes},(t,o)=>{if(t.detail===!!o.near)P.box(t,o.at,o.along||[1,0],o.len??1,o.wide??1,o.y0??-.2,o.y1??1,o.color??0x9a978f,o.top)}],
+ // A round post, pipe or beam between two places. h: its two ends above the ground at the first place, with drape each above its own ground, r: its thickness, or one for each end, n: its sides.
+ tube:['line',{h:{heights:60},r:{heights:10},n:num(3,24),color,near:yes,drape:yes},(t,o)=>{if(t.detail!==!!o.near)return;const [[a,b],[c,d]]=o.line,y=t.ground(a,b),e=o.drape?t.ground(c,d):y,[h0,h1]=[o.h??1].flat(),[r0,r1]=[o.r??.05].flat();P.tube(t,[a,y+h0,b],[c,e+(h1??h0),d],r0,o.color??0x6d6a66,o.n??6,r1??r0)}],
  // A path, a pavement, a parking: a strip along the line. from and to are metres to the side of it, right is positive.
  path:['line',{from:num(-60,60),to:num(-60,60),color,lift:num(-.3,1),surface},(t,o)=>band(t,o.line,o.from??-.8,o.to??.8,.15+(o.lift||0),o.color??0xaaa398,tagOf(o.surface))],
  // gaps: where the kerb is lowered or missing, [from, to] in metres along the line.
@@ -67,6 +68,14 @@ export const kinds={
   straw(t,walk(o),a,b,l,r,o.n??100,{h:o.h??1.1,near:o.near??1,...o.inks?{pal:[0,1,2,3].map(i=>o.inks[i%o.inks.length])}:{},gaps:(x,z,s,d,i)=>out.has(i)})}],
  stain:['at',{along:dir,len:num(.02,60),wide:num(.02,60),h:num(0,1),color,surface},(t,o)=>stain(t,o.at,o.along||[1,0],o.len??1,o.wide??.5,o.h??.2,o.color??0x8f9397,tagOf(o.surface))],
  // Several things as one: they are drawn together. as: together they are one tree, fence or thing of the world, that the pencil takes as a whole.
+ // Walls, windows, slabs, steps: whatever lies square to one direction. See drawPanels().
+ panels:['at',{along:dir,inks:{colors:600},of:{panels:true},foot:{place:true},near:yes,surface},(t,o)=>{if(t.detail===!!o.near)drawPanels(t,o,t.ground(...(o.foot||o.at)))}],
+ // Rows of brick round the walls of a house of one's own, as "bricks" of a house.
+ bricks:['line',{from:num(-3,120),to:num(0,120),color},(t,o)=>courses(t,o.line,o.from??0,o.to??3,o.color??0xa8906f)],
+ // Whatever lies on the ground: asphalt, lawns, kerbs. See drawNets().
+ nets:['at',{inks:colors,of:{nets:true},near:yes,surface},(t,o)=>{if(t.detail===!!o.near)drawNets(t,o)}],
+ // A whole house as one of the things, for a house of several parts. outline: its walls.
+ house:['at',null,(t,o)=>drawHouse(o,o.outline||[],t,t.toward)],
  group:['at',{things:{things:true},as:{as:true}},(t,o)=>{if(o.as&&!(t=P.own(t,o.as.type,o.at,o.as)))return;for(const q of o.things)draw(t,q)}],
  // points may name a fourth number: the place in "feet" whose ground they take. baked: the colours already hold light and shade.
  // Any shape: points [x, metres above the ground at "at", z], with drape above the ground under each point (asphalt, lawns), and faces [point, point, point, maybe a fourth, colour].
@@ -86,12 +95,43 @@ function leafy(t,{at:[x,z],h=9,r=h*.3,bark=0x5b4d3e,leaves}){
  for(let k=1;k<4;k++){const f=k*2.1+6*rnd(k);lump(Math.cos(f)*r*.45,Math.sin(f)*r*.45,mid-half*(.35-.25*rnd(k+5)),r*.6,half*.55,k)}
 }
 // "only" on any thing or house: it is drawn only far or only near, so that what stands by the hundred stays light.
-const only=one('far','near'),hidden=(t,o)=>o.only&&(o.only==='near')!==t.detail,draw=(t,o)=>{if(!hidden(t,o))kinds[o.kind][2](t,o)}
+const only=one('far','near'),hidden=(t,o)=>o.only&&(o.only==='near')!==t.detail,draw=(t,o)=>{
+ if(hidden(t,o))return
+ // stand: what is drawn stands level, so many metres above the ground at a place, or above the floor of its house.
+ if(o.stand!==undefined){const s=o.stand,y=typeof s==='number'?(t.floor??t.ground(...(o.at||o.line[0])))+s:t.ground(s[0],s[1])+(s[2]||0);t={...t,ground:()=>y}}
+ kinds[o.kind][2](t,o)
+}
 const walk=({line,shift=0,mirror})=>{const on=way(line);return (s,e)=>on(s+shift,mirror?-e:e)}
 function strip(t,{line,right,span=[0,0],side=[-1,1],shift=0,mirror,h=.12,color=0x6c6150,surface=2.25,...o}){
  const on=right?null:walk({line,shift,mirror}),m=max(1,line.length-1),[a,b]=span,[l,r]=side
  const f=right?(s,e)=>{const i=Math.round((s-a)/(b-a)*m),k=(e-l)/(r-l||1),p=line[i],q=right[i];return [p[0]+(q[0]-p[0])*k,p[1]+(q[1]-p[1])*k]}:on
  lay(t,f,a,b,l,r,h,color,{...o,tag:tagOf(surface)})
+}
+// Rectangles square to one direction: u metres along it, v metres to its left, h metres up, all from "at". Each is [side, where, a, b, c, d, colour]:
+// side "v" is a wall along the direction and lies at v = where, from u = a to b and h = c to d; "u" is a wall across it, a b are v, c d are h; "h" lies flat,
+// a b are u, c d are v. A capital letter, or b less than a, turns its face to the other side. The colour is a number in "inks".
+// {"n":9,"by":[u,v,h],"of":[...]} repeats a list n times, each time so much further: a row of windows, and floors of such rows.
+const axes={v:[1,0,2],u:[0,1,2],h:[2,0,1]}
+function drawPanels(t,o,y){
+ const [dx,dz]=(([a,b])=>{const l=hypot(a,b);return [a/l,b/l]})(o.along||[1,0]),[x,z]=o.at,tag=tagOf(o.surface)
+ const put=(list,u,v,h)=>{for(const q of list){
+  if(q.of){for(let i=0;i<q.n;i++)put(q.of,u+q.by[0]*i,v+q.by[1]*i,h+q.by[2]*i);continue}
+  const [side,where,a,b,c,d,ink]=q,s=side.toLowerCase(),[w,i,j]=axes[s],at=(m,n)=>{const p=[u,v,h];p[w]+=where;p[i]+=m;p[j]+=n;return [x+dx*p[0]-dz*p[1],y+p[2],z+dz*p[0]+dx*p[1]]}
+  if(s===side)t.quad(at(a,c),at(b,c),at(b,d),at(a,d),o.inks[ink],tag,1);else t.quad(at(a,c),at(a,d),at(b,d),at(b,c),o.inks[ink],tag,1)
+ }}
+ put(o.of,0,0,0)
+}
+// Nets that lie on the ground. Each has "lines" side by side, all with as many points: [x, z, x, z, ...] in metres from "at". Between two points go n[i]
+// cells of one length, without "n" one. "h" are the heights of the lines above the ground. "cells" has a text for each strip between two lines, a letter for
+// each cell: its colour in "inks", a single letter for all. turn: the cells are folded along the other diagonal.
+function drawNets(t,{at:[x0,z0],inks,of,surface}){
+ const tag=tagOf(surface)
+ for(const {lines,n=[],h,cells,turn} of of){
+  const net=lines.map((l,j)=>{const out=[],put=(a,b)=>out.push([x0+a,t.ground(x0+a,z0+b)+h[j],z0+b])
+   for(let i=2;i<l.length;i+=2){const m=n[i/2-1]??1;for(let k=0;k<m;k++)put(l[i-2]+(l[i]-l[i-2])*k/m,l[i-1]+(l[i+1]-l[i-1])*k/m)}
+   put(l.at(-2),l.at(-1));return out})
+  for(let j=1;j<net.length;j++){const a=net[j-1],b=net[j],c=cells[j-1];for(let i=1;i<a.length;i++){const ink=inks[letters.indexOf(c.length>1?c[i-1]:c)];if(turn)t.quad(b[i-1],a[i-1],a[i],b[i],ink,tag,1);else t.quad(a[i-1],a[i],b[i],b[i-1],ink,tag,1)}}
+ }
 }
 const letters='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
 function lawn(t,{at:[x0,z0],inks,rows,h=.18}){
@@ -106,10 +146,10 @@ function lawn(t,{at:[x0,z0],inks,rows,h=.18}){
  })
 }
 const pattern={pattern:true}
-const walls={floors:num(1,40),storey:num(2,8),plinth:num(0,5),parapet:num(0,3),seams:yes,front:pattern,back:pattern,end:pattern,wall:color,base:color,trim:color,
+const walls={floors:num(0,40),storey:num(2,8),plinth:num(0,5),parapet:num(0,3),seams:yes,front:pattern,back:pattern,end:pattern,wall:color,base:color,trim:color,
  band:color,roofColor:color,door:color,awning:color,balcony:colors,frames:colors,face:{place:true},
- // flat; gable: two slopes and two gable walls; hip: four slopes. rise: how high the ridge is above the eaves, over: the eaves.
- roof:one('flat','gable','hip'),rise:num(.3,20),over:num(0,3),turned:yes,chimneys:num(0,12),
+ // flat; gable: two slopes and two gable walls; hip: four slopes; none: only the walls. rise: how high the ridge is above the eaves, over: the eaves.
+ roof:one('flat','gable','hip','none'),rise:num(.3,20),over:num(0,3),turned:yes,chimneys:num(0,12),
  // Any shape of its own, as in the kind "mesh": with "floors" it is added to the house, without it stands instead. 0 is the highest ground at the walls.
  points:{points:true},faces:{faces:true},
  // On a slope the floor lies this far up between the lowest and the highest ground at the walls. Without it: at the highest.
@@ -121,7 +161,8 @@ const walls={floors:num(1,40),storey:num(2,8),plinth:num(0,5),parapet:num(0,3),s
  shapes:{shapes:true},
  // What belongs to the house and stands on the ground: steps, a fence, a tree in a tub.
  things:{things:true}}
-const shapeWords={points:{points:true},faces:{faces:true},feet:{feet:true},near:yes,baked:yes,surface}
+kinds.house[1]={...walls,outline:{line:3}}
+const shapeWords={at:{place:true},along:dir,inks:{colors:600},of:{panels:true},foot:{place:true},points:{points:true},faces:{faces:true},feet:{feet:true},near:yes,baked:yes,surface}
 function drawMesh(t,o,y){
  const feet=Object.assign(o.feet?.map(q=>(o.land||t.ground)(...q))||[],o.walls?{[-1]:min(...o.walls),[-2]:o.walls.reduce((a,b)=>a+b/o.walls.length,0)}:{}),at=o.points.map(([x,h,z,foot])=>[x,(foot!==undefined?feet[foot]:typeof y==='function'?y(x,z):y)+h,z])
  for(const f of o.faces){
@@ -153,13 +194,13 @@ function drawHouse(s,p,t,toward){
  const land=t.ground
  if(s.level!==undefined){const g=p.map(q=>land(...q)),low=min(...g),floor=low+(max(...g)-low)*s.level;t={...t,ground:(x,z)=>min(land(x,z),floor)}}
  const y=max(...p.map(q=>t.ground(...q)))
- for(const o of s.things||[])draw({...t,ground:land},o)
- for(const o of s.shapes||[])if(t.detail===!!o.near)drawMesh(t,{...o,land,walls:p.map(q=>land(...q))},y)
+ for(const o of s.things||[])draw({...t,ground:land,floor:y},o)
+ for(const o of s.shapes||[])if(t.detail===!!o.near)if(o.of)drawPanels(t,o,o.foot?land(...o.foot):y);else drawMesh(t,{...o,land,walls:p.map(q=>land(...q))},y)
  if(s.points&&!t.detail)drawMesh(t,s,y)
  if(s.bricks!==undefined){const from=s.bricksFrom??s.plinth??.8;courses(t,p,from,s.bricksTo??from+(s.floors||1)*(s.storey||2.8),s.bricks)}
- if((s.points||s.shapes)&&!s.floors)return
+ if(s.floors===0||(s.points||s.shapes)&&!s.floors)return
  const flat=!s.roof||s.roof==='flat',h=block(flat?s:{...s,roof:'pitched'},p,t.ground,t.quad,t.tri,t.fill,t.detail,toward)
- if(!flat)pitched(s,p,t,y+h)
+ if(!flat&&s.roof!=='none')pitched(s,p,t,y+h)
 }
 // ---- Reading
 const most={streets:300,things:20000,buildings:4000,points:300000}
@@ -183,7 +224,7 @@ export function readPatch(doc,zone=null){
   if(rule.dir){if(!Array.isArray(v)||v.length!==2||!v.every(finite)||hypot(...v)<1e-6){say(w,'must be a direction [dx, dz]');return [1,0]}return [...v]}
   if(rule.place)return place(v,w)
   if(rule.pattern){if(!(Array.isArray(v)?v.length>0&&v.length<=40&&v.every(rows):rows(v)))say(w,'must be a row of the letters w W n b g x s d v . or a list of such rows');return Array.isArray(v)?[...v]:v}
-  if(rule.colors){if(!Array.isArray(v)||!v.length||v.length>52){say(w,'must be a list of colours');return [0]}return v.map((c,i)=>ink(c,w+'['+i+']'))}
+  if(rule.colors){if(!Array.isArray(v)||!v.length||v.length>(rule.colors===true?52:rule.colors)){say(w,'must be a list of colours');return [0]}return v.map((c,i)=>ink(c,w+'['+i+']'))}
   if(rule.points){
    if(!Array.isArray(v)||v.length<3||v.some(p=>!Array.isArray(p)||p.length<3||p.length>4||!p.every(finite)||p[1]<-30||p[1]>150||p.length>3&&!(Number.isInteger(p[3])&&p[3]>=-2))){say(w,'must be a list of [x, height, z] or [x, height, z, number in feet]');return []}
    count.points+=v.length;v.forEach((p,i)=>place([p[0],p[2]],w+'['+i+']'));return v.map(p=>[...p])
@@ -191,10 +232,31 @@ export function readPatch(doc,zone=null){
   if(rule.surface){if(typeof v==='number'?!(v>=0&&v<=6):!rule.surface.includes(v))say(w,'must be one of '+rule.surface.join(', '));return v}
   if(rule.skip){if(typeof v!=='string'||!/^[\da-z]{1,4}( [\da-z]{1,4}){0,3999}$/.test(v)){say(w,'must be lengths of runs in base 36');return '0'}return v}
   if(rule.pair){if(!Array.isArray(v)||v.length!==2||!v.every(finite)||v.some(q=>abs(q)>20000)){say(w,'must be two numbers');return [0,1]}return [...v]}
-  if(rule.heights){const q=[v].flat();if(q.length>2||!q.every(n=>finite(n)&&n>=-3&&n<=20)){say(w,'must be a height or two');return 0}return Array.isArray(v)?[...v]:v}
-  if(rule.line)return line(v,w)
+  if(rule.heights){const q=[v].flat();if(q.length>2||!q.every(n=>finite(n)&&n>=-30&&n<=(rule.heights===true?20:rule.heights))){say(w,'must be a height or two');return 0}return Array.isArray(v)?[...v]:v}
+  if(rule.line)return line(v,w,rule.line===true?2:rule.line)
+  if(rule.stand){if(!(finite(v)&&abs(v)<=150||Array.isArray(v)&&v.length>1&&v.length<4&&v.every(finite)&&abs(v[2]||0)<=150)){say(w,'must be a height or [x, z, height]');return 0}if(typeof v!=='number')place(v.slice(0,2),w);return typeof v==='number'?v:[...v]}
+  if(rule.nets){
+   if(!Array.isArray(v)||!v.length||v.length>20000){say(w,'must be a list of {lines, h, cells}');return []}
+   return v.map((q,i)=>{
+    const size=q?.lines?.[0]?.length,ok=Array.isArray(q?.lines)&&q.lines.length>1&&q.lines.length<200&&size>3&&size%2===0&&size<4000&&q.lines.every(l=>Array.isArray(l)&&l.length===size&&l.every(n=>finite(n)&&abs(n)<=3000))
+     &&(q.n===undefined||Array.isArray(q.n)&&q.n.length===size/2-1&&q.n.every(n=>Number.isInteger(n)&&n>0&&n<=2000))&&Array.isArray(q.h)&&q.h.length===q.lines.length&&q.h.every(n=>finite(n)&&abs(n)<=60)
+    const all=ok&&(q.n||Array(size/2-1).fill(1)).reduce((a,b)=>a+b,0)
+    if(!ok||!Array.isArray(q.cells)||q.cells.length!==q.lines.length-1||!q.cells.every(c=>typeof c==='string'&&/^[a-zA-Z]+$/.test(c)&&(c.length===1||c.length===all))){say(w+'['+i+']','must be {lines: [[x, z, x, z, ...], ...], n: [...], h: [...], cells: ["ab", ...]}');return {lines:[[0,0,1,0],[0,1,1,1]],h:[0,0],cells:['a']}}
+    count.points+=all*q.lines.length;return {lines:q.lines.map(l=>[...l]),...q.n?{n:[...q.n]}:{},h:[...q.h],cells:[...q.cells],...q.turn?{turn:true}:{}}
+   })
+  }
+  if(rule.panels){
+   const read=(v,w,times,depth)=>{
+    if(!Array.isArray(v)||!v.length||v.length>20000||depth>6){say(w,'must be a list of [side, where, a, b, c, d, colour] or {n, by, of}');return []}
+    return v.map((q,i)=>{const at=w+'['+i+']'
+     if(Array.isArray(q)){count.points+=times*4;if(q.length===7&&/^[uvhUVH]$/.test(q[0])&&q.slice(1).every(finite)&&q.slice(1,6).every(n=>abs(n)<=2000)&&Number.isInteger(q[6])&&q[6]>=0)return [...q]}
+     else if(q&&Number.isInteger(q.n)&&q.n>1&&q.n<=2000&&Array.isArray(q.by)&&q.by.length===3&&q.by.every(n=>finite(n)&&abs(n)<=500)&&times*q.n<=100000)return {n:q.n,by:[...q.by],of:read(q.of,at+'.of',times*q.n,depth+1)}
+     say(at,'must be [side, where, a, b, c, d, colour] or {n, by, of}');return ['v',0,0,0,0,0,0]
+    })}
+   return read(v,w,1,0)
+  }
   if(rule.as){
-   if(!v||!['tree','fence','thing'].includes(v.type)||typeof (v.species??'')!=='string'||!/^[a-z-]{0,20}$/.test(v.species??'')||!['height','width'].every(k=>v[k]===undefined||finite(v[k])&&v[k]>0&&v[k]<2000)||v.type==='fence'&&!v.line){say(w,'must be {type, species, height, width}, a fence also has "line"');return {type:'thing',species:'',height:1}}
+   if(!v||!['tree','fence','thing'].includes(v.type)||typeof (v.species??'')!=='string'||!/^[a-z -]{0,20}$/.test(v.species??'')||!['height','width'].every(k=>v[k]===undefined||finite(v[k])&&v[k]>0&&v[k]<2000)||v.type==='fence'&&!v.line){say(w,'must be {type, species, height, width}, a fence also has "line"');return {type:'thing',species:'',height:1}}
    return {type:v.type,species:v.species??'',height:v.height??1,...v.width===undefined?{}:{width:v.width},...v.line?{line:line(v.line,w+'.line')}:{}}
   }
   if(rule.feet){if(!Array.isArray(v)||v.length>20000){say(w,'must be a list of [x, z]');return []}return v.map((p,i)=>place(p,w+'['+i+']'))}
@@ -213,9 +275,13 @@ export function readPatch(doc,zone=null){
   for(const [k,v] of Object.entries(o)){
    if(known.includes(k)||k==='note')continue
    if(k==='only'&&rules!==shapeWords){out[k]=value(only,v,w+'.only');continue}
+   if(k==='stand'&&rules!==shapeWords&&rules!==walls){out[k]=value({stand:true},v,w+'.stand');continue}
    if(!Object.hasOwn(rules,k)){say(w,'unknown word "'+k+'". Known: '+Object.keys(rules).join(', '));continue}
    out[k]=value(rules[k],v,w+'.'+k)
   }
+   if(rules===shapeWords&&!out.faces&&!(out.of&&out.at))say(w,'needs "points" and "faces", or "at" and "of"')
+  if(out.of?.[0]?.cells){if(out.of.some(q=>q.cells.some(s=>[...s].some(c=>letters.indexOf(c)>=(out.inks?.length||0)))))say(w,'"cells" name a colour that is not in "inks"')}
+  else if(out.of){let most=0;const see=l=>l.forEach(q=>q.of?see(q.of):most=max(most,q[6]));see(out.of);if(!(most<(out.inks?.length||0)))say(w,'"of" names a colour that is not in "inks"')}
   if(!!out.points!==!!out.faces)say(w,'"points" and "faces" go together')
   if(out.points?.some(p=>p.length>3&&!(p[3]<(out.feet?.length||0))))say(w,'a point names a foot that is not there')
   if(out.rows&&out.rows.some(s=>[...s].some(c=>letters.indexOf(c)>=(out.inks?.length||0))))say(w,'"rows" name a colour that is not in "inks"')
@@ -228,6 +294,9 @@ export function readPatch(doc,zone=null){
   const was=deep;deep=groups
   const out={kind:o.kind,[where]:where==='at'?place(o.at,q+'.at'):line(o.line,q+'.line'),...words(o,rules,q,['kind',where])}
   deep=was
+  if(o.kind==='house'&&!out.outline){say(q,'needs "outline"');out.outline=[[0,0],[1,0],[0,1]]}
+  if(o.kind==='tube'&&out.line.length!==2)say(q+'.line','must be two points')
+  if((o.kind==='panels'||o.kind==='nets')&&!out.of){say(q,'needs "of"');out.of=[]}
   if(o.kind==='strip'&&out.span&&!(out.span[1]!==out.span[0]&&abs(out.span[1]-out.span[0])/(out.step??2.5)*(out.n??max(1,abs((out.side||[-1,1])[1]-(out.side||[-1,1])[0])/2.5))<=20000))say(q,'"span" must have a length and not be too long')
   if(out.skip&&out.skip.split(' ').reduce((n,q)=>n+parseInt(q,36),0)>4000)say(q,'"skip" is longer than 4000')
   if(out.right&&out.right.length!==out.line.length)say(q,'"right" must have as many points as "line"')

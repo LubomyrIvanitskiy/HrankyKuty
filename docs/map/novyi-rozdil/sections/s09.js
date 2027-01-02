@@ -4,6 +4,7 @@
 // police sign (33-36), police station block (37-41), slogan wall behind a clipped thuja hedge (41-43), old limes (43-47).
 // The square with the monument is in zones/rozdil/s28.json. Estimated: tree positions within the rows, pole spacing, widths of paths
 // and car park. Rear elevations and the south verge east of the side street were not filmed: plain continuation.
+import {species as G} from '../species.js?v=sv28'
 import {own,box,tube,spruce,shrub,pole,wires,sign,shade,tree,birch} from '../props.js?v=sv28'
 import {block} from '../block.js?v=sv28'
 import {track,ribbon,kerb,patch,grass,litter,mud} from './s02.js?v=sv28'
@@ -224,77 +225,16 @@ for(let i=0;i<8;i++)thujas.push([-1768+i*5.2,11.2+2.6*rnd(i,1),11.5+3*rnd(i),2.6
 for(const [x,d,h,r] of [[-1822.5,18,14,2.6],[-1826.5,17,15.5,2.9],[-1830,19,13,2.5],[-1835,17.5,15,2.8],[-1838.5,19.5,11,2.5],[-1843,13,12.5,2.6],[-1847,18.5,12,2.6]])thujas.push([x,d,h,r])
 for(const [x,d,h,r] of [[-1837,7.5,11,2.3],[-1844.5,11,8.5,2.7],[-1852,8.5,12,2],[-1859,12,10.5,2.4],[-1863,8,12.5,2.3],[-1867,13,9.5,2.3],[-1872,9,10.5,2.4],[-1877,13,11,2.3],[-1880.5,8.5,11.5,2.2],[-1895,9,11.5,2.3],[-1899.5,13,10.5,2.4],[-1904,8.5,12,2.3],[-1909,12.5,10.5,2.3],[-1914,9.5,11.5,2.4],[-1919,13,10.5,2.3],[-1924,10,11,2.4],[-1928.5,13.5,10,2.3],[-1937.5,13.5,10,2.2],[-1975,8.5,12,2.3],[-1978.5,11.5,11.5,2],[-1981.5,10,12,2.4],[-1986,7.5,11,2.2],[-1987,13,11,2.4]])thujas.push([x,d,h,r])
 // Old street lime, cut back more than once: short trunk, a few steep heavy limbs, sheaves of long shoots. One pass.
-export function lime(t,[x,z],h,r){
- if(!(t=own(t,'tree',[x,z],{species:'linden',height:h,width:2*r})))return
- if(t.detail)return
- const y=t.ground(x,z),s=x+z*7,R=(i,j)=>rnd(i+s,j),bark=[0x4f4840,0x554e44,0x4a453f][floor(R(1,1)*3)],twig=0x4e4842
- const thin=(a,b,w,c,k)=>{const d=[b[0]-a[0],b[2]-a[2]],q=R(a[0],b[1])*6.28,u=w*cos(q),v=w*sin(q);t.tri([a[0]-u,a[1],a[2]-v],[a[0]+u,a[1],a[2]+v],b,c,1,k)}
- const F=[x+.25*(R(2,1)-.5),y+h*(.2+.08*R(3,1)),z+.25*(R(4,1)-.5)],n=3+floor(R(5,1)*2.6)
- tube(t,[x,y-.15,z],F,h*.028,bark,7,h*.018)
- for(let i=0;i<n;i++){
-  const a=i*2*PI/n+R(i,6),c=cos(a),v=sin(a),d=r*(.38+.3*R(i,7)),e=h*(.52+.16*R(i,8)),M=[F[0]+c*d*.62,F[1]+(y+e-F[1])*.42,F[2]+v*d*.62],E=[F[0]+c*d,y+e,F[2]+v*d]
-  tube(t,F,M,h*.0135,bark,5,h*.0105);tube(t,M,E,h*.0105,bark,5,h*.0085);tube(t,E,[E[0],E[1]+.22,E[2]],h*.012,bark,5,.03)
-  for(let j=0;j<2;j++){const q=a+(j?-1:1)*(.7+.5*R(i,j+20)),o=[M[0]+r*.42*cos(q),M[1]+h*(.14+.12*R(i,j+22)),M[2]+r*.42*sin(q)];tube(t,M,o,h*.0065,bark,4,h*.005);sheaf(o,7,q,h*.26)}
-  sheaf(E,13,a,h*.35);sheaf(M,3,a,h*.25)
- }
- function sheaf(o,m,a,l){for(let i=0;i<m;i++){
-  const q=a+(R(i+o[0],31)-.5)*4.4,k=l*(.6+.5*R(i,o[1])),b=k*(.16+.55*R(i+o[2],33)),g=[o[0]+b*cos(q),min(y+h,o[1]+k),o[2]+b*sin(q)],w=.8+.4*R(i,35)
-  thin(o,g,.032,twig,w)
-  for(let u=i%2;u<1+i%2;u++){const f=.35+.3*u,p=o.map((v,j)=>v+(g[j]-v)*f),e=q+(u?-1:1)*(.6+R(i,u+40)),L=k*.34;thin(p,[p[0]+L*.6*cos(e),p[1]+L*.75,p[2]+L*.6*sin(e)],.02,twig,w)}
- }}
-}
+export const lime=(t,at,h,r)=>G.linden[2](t,{at,h,r})
 // Old thuja: bare stems under a ragged crown of several leaning tops. One pass, so it looks the same from any distance.
-export function cedar(t,o,h,r,lift,color,dry=0){
- if(!(t=own(t,'tree',o,{species:'thuja',height:h,width:2*r})))return
- if(t.detail)return
- const [x,z]=o,y=t.ground(x,z),s=(x*3+z)%97,tops=r>1.8?[[0,0,1,1],[.42,1.9+s,.84,.74]]:[[0,0,1,1]]
- for(const [d,a,k] of tops)tube(t,[x+d*.8*cos(a),y-.1,z+d*.8*sin(a)],[x+r*d*cos(a),y+lift+h*.2*k,z+r*d*sin(a)],.17,0x574a3e,5,.1)
- const H=h-lift,wide=k=>k<.3?.62+1.25*k:max(0,1-((k-.3)/.72)**1.7)
- tops.forEach(([d,a0,k0,q0],m)=>{
-  const cx=x+r*d*cos(a0),cz=z+r*d*sin(a0),top=H*k0,R=r*q0,K=[-.03,.14,.34,.56,.78,1],n=7
-  const p=(j,i)=>{i%=n;const a=(i+j*.5)*2*PI/n,w=R*.8*wide(max(0,K[j]))*(.62+.62*rnd(s+i*3.1+m,j));return [cx+w*cos(a),y+lift+top*K[j]+(j<1?.5*rnd(i+s,m):0),cz+w*sin(a)]}
-  for(let j=0;j<5;j++)for(let i=0;i<n;i++){const b=.6+.06*j+.16*rnd(i+s,j+m);t.tri(p(j,i),p(j,i+1),p(j+1,i),color,1,b);if(j<4)t.tri(p(j,i+1),p(j+1,i+1),p(j+1,i),color,1,b*.88)}
-  // Sprays: upright fans standing out of the body, lighter at the top.
-  const N0=round((m?62:118)*(.6+h/24))
-  for(let i=0;i<N0;i++){
-   const k=.02+.95*(i+rnd(i,s))/N0,a=i*2.4+rnd(i,m+3),w=R*wide(k)*(.66+.5*rnd(i+s,5)),c=cos(a),v=sin(a),l=(.6+.65*rnd(i,s+2))*(1-.3*k),g=.13+.16*rnd(i,s+8),out=.1+.38*rnd(i,7)
-   const b=[cx+w*c,y+lift+top*k-.25,cz+w*v],e=.5*(rnd(i,11)-.5),col=rnd(i,s+4)<dry*(c*cos(s)+v*sin(s)>0?1:.25)?0x6f5b46:rnd(i,13)<.3?shade(color,1.15):color
-   t.tri([b[0]-v*g,b[1],b[2]+c*g],[b[0]+v*g,b[1]+.1,b[2]-c*g],[b[0]+c*l*out-v*e,min(b[1]+l,y+h),b[2]+v*l*out+c*e],col,1,.66+.22*k+.24*rnd(i,17))
-  }
- })
-}
+export const cedar=(t,at,h,r,lift,color,dry)=>G.cedar[2](t,{at,h,r,lift,color,dry})
 // A few are turning brown.
-function oak(t,o,h,r){ // young oak that keeps its dry brown leaves, 40-42 s
- if(t.detail)return
- tree(t,o,{h,r,form:'broad',twigs:0x5d4a3c,mistletoe:false});const y=t.ground(...o),n=200
- for(let i=0;i<n;i++){const a=rnd(i,o[0])*6.28,k=rnd(i,4),d=r*.95*Math.sqrt(rnd(i,8))*(1-.45*k),p=[o[0]+d*cos(a),y+h*(.36+.6*k),o[1]+d*sin(a)],s=.16
-  const v=j=>[p[0]+s*(rnd(i,j)-.5)*2,p[1]+s*(rnd(i,j+1)-.5)*1.6,p[2]+s*(rnd(i,j+2)-.5)*2];t.tri(v(11),v(21),v(31),[0x69513f,0x745c47,0x5b4636][i%3],1,.85+.3*rnd(i,2))}
-}
-function larch(t,[x,z],h){ // leafless larch: one straight stem, level boughs with hanging twigs
- if(t.detail)return
- const y=t.ground(x,z);tube(t,[x,y-.1,z],[x,y+h,z],.17,0x54483e,6,.02)
- for(let i=0;i<34;i++){const k=.16+.8*i/34,a=i*2.4,l=h*.21*(1-k)+.35,c=cos(a),v=sin(a),o=[x,y+h*k,z],e=[x+l*c,o[1]-.15*l,z+l*v]
-  t.tri([o[0],o[1]-.04,o[2]],[o[0],o[1]+.04,o[2]],e,0x5b4c40)
-  for(let j=1;j<4;j++){const p=o.map((q,n)=>q+(e[n]-q)*j/3.2);t.tri(p,[p[0]-v*.03,p[1],p[2]+c*.03],[p[0]+.35*(rnd(i,j)-.5),p[1]-.25-.3*rnd(i,j+5),p[2]+.35*(rnd(i,j+9)-.5)],0x6b5745)}}
-}
+const oak=(t,at,h,r)=>G.oak[2](t,{at,h,r})
+const larch=(t,at,h)=>G['sapling-larch'][2](t,{at,h})
 // Clipped evergreen ball, one pass.
-function ball(t,[x,z],h,r,c=0x464f39){
- if(t.detail)return
- const y=t.ground(x,z),p=(j,i)=>{i%=8;const a=i*PI/4,w=r*[.6,1,.95,.55,0][j]*(.9+.2*rnd(i+x,j));return [x+w*cos(a),y+h*[0,.3,.65,.92,1][j],z+w*sin(a)]}
- for(let j=0;j<4;j++)for(let i=0;i<8;i++)t.quad(p(j,i),p(j,i+1),p(j+1,i+1),p(j+1,i),c,1,.6+.13*j+.2*rnd(i,j+x))
- for(let i=0;i<40;i++){const a=i*2.4,k=rnd(i,x),w=r*(1-.5*k*k),q=[x+w*cos(a),y+h*(.1+.8*k),z+w*sin(a)];t.tri([q[0]-.07,q[1],q[2]],[q[0]+.07,q[1],q[2]+.07],[q[0]+.1*cos(a),q[1]+.24,q[2]+.1*sin(a)],c,1,.8+.4*rnd(i,3))}
-}
+const ball=(t,at,h,r,color)=>G.topiary[2](t,{at,h,r,color})
 // Clipped thuja hedge: a dense rounded mass on bare stems.
-function clipped(t,pts,h=1.85){
- if(t.detail)return
- const T=track(pts),n=round(T.len/.9),c=0x464730,prof=[[-.5,.42],[-.95,.7],[-.95,1.45],[-.55,1.85],[.55,1.85],[.95,1.45],[.95,.7],[.5,.42]]
- const p=(i,j)=>{const e=i===0||i===n,[a,b]=prof[j%8],k=(.82+.34*rnd(i,j%8+pts[0][0]))*(e?.6:1),o=T.at(T.len*i/n,a*k);return [o[0],t.ground(...o)+(b-1.2)*(e?.7:.94+.14*rnd(i,j%8))+1.2*h/1.85,o[1]]}
- for(let i=0;i<n;i++)for(let j=0;j<8;j++)t.quad(p(i,j),p(i+1,j),p(i+1,j+1),p(i,j+1),c,1,(j===3?1:j===7?.45:j%4===0?.66:.82)*(.9+.2*rnd(i,j+3)))
- for(const i of [0,n])for(let j=1;j<7;j++)t.tri(p(i,0),p(i,j),p(i,j+1),c,1,.75)
- for(let i=0;i<T.len*26;i++){const u=rnd(i,1)*T.len,k=floor(rnd(i,2)*5)+1,f=rnd(i,3),a=prof[k],b=prof[k+1],o=T.at(u,a[0]+(b[0]-a[0])*f),y=t.ground(...o)+a[1]+(b[1]-a[1])*f
-  t.tri([o[0]-.13,y-.12,o[1]-.06],[o[0]+.13,y-.1,o[1]+.06],[o[0]+.3*(rnd(i,5)-.5),y+.22,o[1]+.3*(rnd(i,6)-.5)],i%5?c:0x595a3e,1,.75+.4*rnd(i,4))}
- for(let u=.3;u<T.len;u+=.7){const o=T.at(u);tube(t,up(t,o,-.05),up(t,o,.8),.04,0x463b31,3)}
-}
+const clipped=(t,line,h)=>G.clipped[2](t,{line,h})
 // Blue and yellow slogan wall, 41-43 s.
 function slogan(t){
  const o=[-1961.5,-6.5],P=(a,d=0)=>[o[0]+E[0]*a+Z[0]*d,o[1]+E[1]*a+Z[1]*d],g={...t,ground:()=>t.ground(...o)},Y=0xb9b273

@@ -7,6 +7,7 @@
 // Estimated: storey heights, garden depths, tree positions, every elevation facing the yards
 // (plain continuation of the same series). The shed beside the church and the houses on
 // the field side belong to the village layer and are not drawn here.
+import {species as G} from '../species.js?v=sv28'
 import {own,span,box,tube,tree,birch,shrub as bush,spruce,thuja,hedge,fence,pole,wires,sign,verge as weeds,grassTuft,shade} from '../props.js?v=sv28'
 import {rnd,lay,blot,puddle} from './s07.js?v=sv28'
 const {max,min,hypot,cos,sin,PI,sqrt,round,floor}=Math
@@ -302,16 +303,7 @@ function slabBlock(p,t){
 }
 // ---------- planting and furniture ----------
 const shrub=(t,o,h,r,c)=>t.detail?0:bush(t,o,h,r,c)
-function pine(t,o,h){
- if(!(t=own(t,'tree',o,{species:'pine',height:h,width:h*.5}))||t.detail)return
- const y=t.ground(...o);tube(t,[o[0],y-.2,o[1]],[o[0]+.15,y+h*.93,o[1]],.02*h*.8,0x5f4a3c,7,.04)
- for(let i=0;i<19;i++){
-  const k=.3+.66*i/19,a=i*2.4+h,l=h*.27*(1-.72*((k-.3)/.7)**1.5)*(.75+.4*rnd(i,h)),c=cos(a),z=sin(a)
-  tube(t,[o[0],y+h*k-.2,o[1]],[o[0]+c*l,y+h*k+.12*l,o[1]+z*l],.05,0x53443a,3,.015)
-  for(const m of [.4,.72,1])for(let j=0;j<15;j++){const q=i*31+j+m*9,x=rnd(q,1)-.5,w=rnd(q,2)-.35,v=rnd(q,3)-.5,p=[o[0]+c*l*m+x*1.1,y+h*k+.12*l*m-.1+.35*w,o[1]+z*l*m+v*1.1]
-   t.tri([p[0]-v*.22,p[1]-.05,p[2]+x*.22],[p[0]+v*.22,p[1]+.03,p[2]-x*.22],[p[0]+x*.75,p[1]+.22+.4*w,p[2]+v*.75],rnd(q,5)>.4?0x48583f:0x3d4b38,1,.75+.4*rnd(q,4))}
- }
-}
+const pine=(t,at,h)=>G.pine[2](t,{at,h})
 // Church fence: white brick piers with grey caps, dark wrought iron between them, 260-269 s.
 function pierFence(t,s0,s1,d=-12){
  const n=max(1,round((s1-s0)/3.6)),P=i=>F(s0+(s1-s0)*i/n,d),pts=Array.from({length:n+1},(_,i)=>P(i))

@@ -6,6 +6,7 @@
 // Estimated: all heights, the crane, mast, tank and town sign positions (within
 // about 5 m, from bearings on several frames), the church (not on the map, fixed
 // from five frames), sheds behind the thicket on the right, every rear wall.
+import {species as G} from '../species.js?v=sv28'
 import {own,spruce as spruceFull,thuja,fence,pole,wires,sign,box,tube,shade} from '../props.js?v=sv28'
 import {block} from '../block.js?v=sv28'
 const {max,min,hypot,ceil,cos,sin,PI,abs,round}=Math
@@ -76,27 +77,9 @@ function puddle(t,s,d,a,b){
  for(let i=0;i<10;i++){t.tri(o(.225),v(1.18,i,.225),v(1.18,i+1,.225),0x4f4b46,1,1);t.tri(o(.235),v(1,i,.235),v(1,i+1,.235),0x7b8489,1,1)}
 }
 // Blades standing in a strip, with a ragged core that gives the mass its depth.
-function reeds(t,s0,s1,d0,d1,h,{color=[0x9b8760,0x8b7852,0xa89570,0x7b6a4a],rate=1,core=.3,wide=.05,near=.5}={}){
- const L=s1-s0,R=dice(s0,d0,t.detail?1:2),n=round(L*abs(d1-d0)*(t.detail?.4*near:1.5)*rate)
- if(!t.detail&&core)for(let k=0;k<2;k++){const d=d0+(d1-d0)*(.3+.45*k)
-  for(let s=s0;s<s1;s+=2.4){const e=min(s1,s+2.4),H=q=>h*core*(.75+.5*noise(q*2.7,d+k*3)),a=P(s,d+.6*sin(s)),b=P(e,d+.6*sin(e))
-   t.quad([a[0],t.ground(...a),a[1]],[b[0],t.ground(...b),b[1]],[b[0],t.ground(...b)+H(e),b[1]],[a[0],t.ground(...a)+H(s),a[1]],shade(mix(color,noise(s,d)),.72),1,1)}}
- for(let i=0;i<n;i++){
-  const s=s0+L*R(),d=d0+(d1-d0)*R(),[x,z]=P(s,d),y=t.ground(x,z),H=h*(.6+.55*R()),a=R()*6.28,w=wide*(t.detail?.5:1)*(.7+.8*R()),l=.35*H*(R()-.5),m=.35*H*(R()-.5)
-  t.tri([x-w*cos(a),y,z-w*sin(a)],[x+w*cos(a),y,z+w*sin(a)],[x+l,y+H,z+m],mix(color,R()),1,.75+.35*R())
- }
-}
+const reeds=(t,s0,s1,d0,d1,h,{color,...o}={})=>G.sedge[2](t,{line:[P(0,0),P(100,0)],mirror:true,span:[s0,s1],side:[d0,d1],h,inks:color,...o})
 // Light leafless tree for the woods behind the first row, about 60 triangles.
-function stem(t,s,d,h,r=h*.22,color=0x5a5049,n=34){
- if(t.detail)return
- n=n*.78|0;const [x,z]=P(s,d),y=t.ground(x,z),R=dice(x,z),lx=(R()-.5)*.1*h,lz=(R()-.5)*.1*h,w=h*.011+.03
- tube(t,[x,y-.1,z],[x+lx*.6,y+h*.55,z+lz*.6],w,0x4b433c,4,w*.55)
- for(let i=0;i<n;i++){
-  const k=.25+.5*i/n,a=i*2.4+R(),l=r*(1.15-.6*k)*(.6+.7*R()),o=i%3?l*.35*R():0,b=.022+.0016*h*(1-k)
-  const p=[x+lx*k+o*cos(a),y+h*k+o*.9,z+lz*k+o*sin(a)],H=min(h*(1.03-k),h*(.16+.22*R()))
-  t.tri([p[0]-b*sin(a),p[1],p[2]+b*cos(a)],[p[0]+b*sin(a),p[1]+b,p[2]-b*cos(a)],[p[0]+l*cos(a),p[1]+H,p[2]+l*sin(a)],color,1,.75+.4*R())
- }
-}
+const stem=(t,s,d,h,r,color,n)=>G.whip[2](t,{at:P(s,d),h,r,color,n})
 // Dense leafless thicket along s: a broken dark curtain under many light stems.
 function thicket(t,s0,s1,d0,d1,h,step=3.2,low=2.6){
  if(t.detail)return
@@ -108,53 +91,15 @@ function thicket(t,s0,s1,d0,d1,h,step=3.2,low=2.6){
 const far=f=>(t,...q)=>t.detail||f(t,...q)
 const spruce=far(spruceFull)
 // Spruce in the background: eight ragged tiers round a dark core.
-function fir(t,o,h,r,color,lift=h*.1){
- if(t.detail)return
- const y=t.ground(...o),R=dice(...o,4);tube(t,[o[0],y-.1,o[1]],[o[0],y+h*.5,o[1]],.16,0x463d34,4,.1)
- for(let i=0;i<5;i++){const q=k=>[o[0]+r*.45*cos(k*1.257),y+lift+h*.08,o[1]+r*.45*sin(k*1.257)];t.tri(q(i),q(i+1),[o[0],y+h*.95,o[1]],color,1,.5)}
- for(let j=0;j<9;j++)for(let i=0;i<7;i++){const k=(j+.1)/9,a=i*.8976+j*2.1+.5*R(),l=r*(1-k)**.85*(.75+.4*R())+.1,b=y+lift+(h-lift)*k,g=(h-lift)/9,c=.42
-  const S=[o[0],b+g*1.25,o[1]],q=e=>[o[0]+l*cos(a+e),b-.12*l,o[1]+l*sin(a+e)],m=[o[0]+l*1.12*cos(a),b-.05*l,o[1]+l*1.12*sin(a)];t.tri(S,q(-c),m,color,1,.62+.4*R());t.tri(S,m,q(c),color,1,.55+.4*R())}
-}
+const fir=(t,at,h,r,color,lift)=>G['dark-fir'][2](t,{at,h,r,color,lift})
 // Leafless tree with real boughs, about 130 triangles. droop: birch twigs hanging from pale boughs.
-function big(t,s,d,h,r,{bark=0x4b4640,twigs=0x554c45,droop=false}={}){
- if(!(t=own(t,'tree',P(s,d),{species:'',height:h,width:2*r})))return
- if(t.detail)return
- const [x,z]=P(s,d),y=t.ground(x,z),R=dice(x,z,3),a0=R()*6.3,lean=.03*h*(R()-.5),w=h*.014+.03,low=r/h>.3?.2:.3
- tube(t,[x,y-.2,z],[x+lean,y+h*.42,z],w*1.15,bark,6,w*.75);tube(t,[x+lean,y+h*.42,z],[x+lean*1.6,y+h*.86,z+lean],w*.75,bark,4,.03)
- if(droop)for(let i=0;i<7;i++){const k=.03+.055*i,a=i*2.3+s,c=x+lean*k/.42,q=w*1.17;t.tri([c+q*cos(a),y+h*k,z+q*sin(a)],[c+q*cos(a+1),y+h*k-.06,z+q*sin(a+1)],[c+q*cos(a+.5),y+h*k+(i<2?.5:.14),z+q*sin(a+.5)],0x3b3733,1,1)}
- const M=10
- for(let i=0;i<M;i++){
-  const k=i/M,a=a0+i*2.4,f=low+(.8-low)*k,l=r*(1.05-.65*k*k)*(.8+.35*R()),rise=h*(.2+.1*R())*(1-.3*k),p=[x+lean*f*1.4,y+h*f,z+lean*.5*f],m=[p[0]+.5*l*cos(a),p[1]+rise*.62,p[2]+.5*l*sin(a)],e=[p[0]+l*cos(a+.15),min(y+h,p[1]+rise*(droop?.95:1.25)),p[2]+l*sin(a+.15)],b=w*(.55-.3*k)
-  tube(t,p,m,b,droop?0x6f665e:bark,3,b*.6);t.tri([m[0]-b*.6*sin(a),m[1],m[2]+b*.6*cos(a)],[m[0]+b*.6*sin(a),m[1]-b*.4,m[2]-b*.6*cos(a)],e,droop?0x645b53:bark,1,.9)
-  for(let j=0;j<9;j++){const q=.15+.85*(j+R())/9,u=q<.5?p.map((v,c)=>v+(m[c]-v)*q*2):m.map((v,c)=>v+(e[c]-v)*(q*2-1)),c=a+(j%2?1:-1)*(.5+.8*R()),g=r*(.5-.18*q)*(.7+.6*R()),n=.02+.0012*h,H=droop?(j%3?-g*(.9+.9*R()):g*.5):g*(.45+.65*R())
-   t.tri([u[0]-n*sin(c),u[1],u[2]+n*cos(c)],[u[0]+n*sin(c),u[1]+n,u[2]-n*cos(c)],[u[0]+g*cos(c)*(droop?.55:1),u[1]+H,u[2]+g*sin(c)*(droop?.55:1)],twigs,1,.75+.45*R())}
- }
-}
+const big=(t,s,d,h,r,o)=>G['old-tree'][2](t,{at:P(s,d),seed:s,h,r,...o})
 const birch=(t,o,h,r)=>{const u=o[0]+2046.7,v=o[1]+503.6;big(t,.8111*u-.5849*v,.5849*u+.8111*v,h,r*1.05,{bark:0xb5b3aa,twigs:0x6b5b53,droop:true})}
 // Leafless bush, 26 stems.
-function shrub(t,o,h=1.5,r=h*.7,color=0x564d45){
- if(t.detail)return
- const y=t.ground(...o),R=dice(...o,2);for(let i=0;i<26;i++){const a=i*2.4+R(),l=r*(.3+.9*R()),w=.022+.008*h,b=.25*l,H=h*(1.05-.35*l/r)*(.75+.3*R()),x=o[0]+b*cos(a),z=o[1]+b*sin(a)
-  t.tri([x-w*sin(a),y-.05,z+w*cos(a)],[x+w*sin(a),y-.05,z-w*cos(a)],[x+l*.8*cos(a+.3),y+H,z+l*.8*sin(a+.3)],color,1,.72+.45*R())}
-}
+const shrub=(t,at,h,r,color)=>G.wicker[2](t,{at,h,r,color})
 // Old arborvitae: bare stems below, a dense irregular crown above. fine: first row,
 // seen from a few metres, with loose sprays in both passes.
-function cedar(t,s,d,h,r=h*.17,fine=false){
- if(!(t=own(t,'tree',P(s,d),{species:'thuja',height:h,width:2*r})))return
- if(t.detail&&!fine)return
- const o=P(s,d),y=t.ground(...o),list=[0x444d38,0x3d4735,0x4c5038,0x404937],c=list[(s*7+d*3|0)%4],lift=h*(.1+.09*noise(s*3,d)),R=dice(...o,t.detail?1:0)
- const H=h-lift,wide=k=>k<.25?.6+1.6*k:max(.05,1-((k-.25)/.79)**1.35),K=[0,.11,.26,.43,.6,.76,.89,.98],M=8
- if(!t.detail){
-  for(let i=0;i<3;i++){const a=i*2.1+s,x=o[0]+.55*cos(a),z=o[1]+.55*sin(a);tube(t,[x,y-.1,z],[o[0]+.25*cos(a),y+lift+h*.2,o[1]+.25*sin(a)],.13,0x3f372f,3,.1)}
-  const p=(j,i)=>{i%=M;const a=(i+j*.5)*2*PI/M,w=r*.9*wide(K[j])*(.7+.5*noise(s*9+i*3.7,d*5+j*7));return [o[0]+w*cos(a),y+lift+H*(K[j]+.03*sin(i*3+j)),o[1]+w*sin(a)]}
-  for(let j=0;j<7;j++)for(let i=0;i<M;i++){const k=.58+.3*noise(s+i*5,d+j*3)+.1*j/7;t.tri(p(j,i),p(j,i+1),p(j+1,i),c,1,k);t.tri(p(j,i+1),p(j+1,i+1),p(j+1,i),c,1,k*.9)}
-  for(let i=0;i<M;i++)t.tri(p(0,i),p(0,i+1),[o[0],y+lift+.3,o[1]],c,1,.4)
- }
- // Loose fan-shaped sprays standing off the body.
- const n=t.detail?40:fine?60:18
- for(let i=0;i<n;i++){const k=.01+.97*i/n,a=i*2.4+R(),w=r*wide(k)*(.74+.26*R()),l=(t.detail?.32:fine?.5:.75)*(.7+.7*R()),b=l*(.3+.25*R()),x=o[0]+w*cos(a),z=o[1]+w*sin(a),v=y+lift+H*k-.2*l,q=(R()-.5)*1.6,e=(R()-.2)*.7
-  t.tri([x-b*sin(a+q),v+b*(R()-.5),z+b*cos(a+q)],[x+b*sin(a+q),v+b*(R()-.5),z-b*cos(a+q)],[x+e*l*cos(a),v+l*(R()<.25?-.8:1),z+e*l*sin(a)],R()<.07?0x5e5b3a:list[R()*4|0],1,.68+.5*R())}
-}
+const cedar=(t,s,d,h,r,fine)=>G.cypress[2](t,{at:P(s,d),seed:[s,d],h,r,fine})
 // Limewash on a trunk.
 const lime=(t,s,d,h=1.1,r=.17)=>{if(!t.detail){const o=P(s,d),y=t.ground(...o);tube(t,[o[0],y,o[1]],[o[0],y+h,o[1]],r,0xd9d8d0,6)}}
 const at=(s,d,draw)=>({at:P(s,d),draw})

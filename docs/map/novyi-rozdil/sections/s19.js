@@ -7,6 +7,7 @@
 // The clock of the marks is off at 150-158 s; the car stood before the crossing then (fitted to the
 // white kiosk and the tall block). Tree positions are good to some 3 m. Sides never filmed
 // continue the visible pattern. Adverts are plain panels in their colours.
+import {species as G} from '../species.js?v=sv28'
 import {own,box,tube,tree,birch,spruce,thuja,willow,shrub,hedge,fence,pole,wires,sign,verge,grassTuft,shade} from '../props.js?v=sv28'
 import {track,ribbon,kerb,patch,grass} from './s02.js?v=sv28'
 const {hypot,min,max,cos,sin,PI,abs,round,ceil}=Math
@@ -140,12 +141,7 @@ function playground(t){
  if(!t.detail)for(const s of [42.3,45])box(t,A(s,14.5),[.88,-.474],.9,.12,.25,1.3,0xa5622f)
 }
 // Small clipped thuja: a few slanted faces, since the hedge has about eighty of them.
-function bushy(t,o,h,r){
- if(!(t=own(t,'tree',o,{species:'thuja',height:h,width:2*r})))return
- const [x,z]=o,y=t.ground(x,z),p=(k,i,w)=>{const a=i*PI/3+k,q=r*w*(.85+.3*rnd(i%6+x,k));return [x+q*cos(a),y+h*k,z+q*sin(a)]}
- if(!t.detail){for(let i=0;i<6;i++){const c=shade(0x3b4a36,.72+.4*rnd(i,x));t.quad(p(-.03,i,.8),p(-.03,i+1,.8),p(.4,i+1,1),p(.4,i,1),c,1,.8);t.tri(p(.4,i,1),p(.4,i+1,1),[x,y+h,z],c)}return}
- for(let i=0;i<26;i++){const a=i*2.4,k=.08+.8*rnd(i,x),w=r*(k<.4?1:1-.9*(k-.4)),q=[x+w*cos(a),y+h*k,z+w*sin(a)],e=.09;t.tri([q[0]-e*sin(a),q[1],q[2]+e*cos(a)],[q[0]+e*sin(a),q[1],q[2]-e*cos(a)],[q[0]+.12*cos(a),q[1]+.34,q[2]+.12*sin(a)],shade(0x46573b,.7+.5*rnd(i,z)))}
-}
+const bushy=(t,at,h,r)=>G.bushy[2](t,{at,h,r})
 // Slender lamp with two flat heads.
 function twin(t,o,turn=1.05,h=7){
  if(!(t=own(t,'thing',o,{species:'pole',height:h})))return
@@ -168,12 +164,7 @@ function chapel(t){
  for(const [x,z,h] of [[-1478.2,-279.3,3.4],[-1480.2,-282.6,3.6]])thuja(t,[x,z],h,.55,0x3d4c36)
  for(const [x,z,w] of [[-1482.6,-286,1.7],[-1484.6,-287.3,1.5],[-1480.8,-285.2,1.1]])juniper(t,[x,z],w)
 }
-function juniper(t,o,r){ // low spreading juniper
- if(!(t=own(t,'tree',o,{species:'bush',height:1.3,width:2*r})))return
- const [x,z]=o,y=t.ground(x,z),n=t.detail?170:150
- for(let i=0;i<n;i++){const a=i*2.4,d=r*Math.sqrt(rnd(i,x)),p=[x+d*.6*cos(a),y-.05+.5*rnd(i,z)*(1-d/r),z+d*.6*sin(a)],w=t.detail?.06:.17;t.tri([p[0]-w*sin(a),p[1],p[2]+w*cos(a)],[p[0]+w*sin(a),p[1],p[2]-w*cos(a)],[p[0]+.5*cos(a)+.3*(rnd(i,7)-.5),p[1]+.12+.3*rnd(i,3),p[2]+.5*sin(a)+.3*(rnd(i,8)-.5)],shade(0x46523d,.65+.5*rnd(i,5)))}
-}
-
+const juniper=(t,at,r)=>G.savin[2](t,{at,r})
 // ---------- street A ----------
 const turf=grass(0x69724a,0x6a6050,.45),leafy=grass(0x666a45,0x645946,.9),paving=(s,d)=>shade(0x8b8579,.93+.12*rnd(round(s),round(d*2))),cobble=(s,d)=>shade(0x77736d,.92+.14*rnd(round(s*2),round(d))),sand=(s,d)=>shade(0xa29c8a,.9+.15*rnd(round(s),round(d*3)))
 const tarmac=(s,d)=>shade(0x686765,.95+.08*rnd(round(s/3),round(d)))

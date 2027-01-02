@@ -6,6 +6,7 @@
 // Estimated: storey heights, depth of the grey shed and the filling station (neither
 // is mapped), tree positions within about 3 m, trees at s 325-370 and the south-east
 // wing (barely in view, plain continuation). Rear sides were never seen.
+import {species as G} from '../species.js?v=sv28'
 import {spruce,thuja,willow,birch,shrub,hedge,verge,fence,pole,sign,box,tube} from '../props.js?v=sv28'
 import {block} from '../block.js?v=sv28'
 const {max,min,hypot,ceil,cos,sin,PI,sqrt}=Math
@@ -225,14 +226,7 @@ function low(roof,wallColor,h=3.2){return (p,t)=>{
 }}
 // ---------- planting ----------
 // Cheap conifer for the wood behind the car park; spruce() is kept for the near ones.
-function fir(t,o,h,r,c){
- if(t.detail)return
- const y=t.ground(...o),n=7
- tube(t,[o[0],y-.2,o[1]],[o[0],y+h*.3,o[1]],.17,0x4a4037,4)
- for(let j=0;j<6;j++){const k=j/6,b=y+h*(.13+.8*k),R=r*(1-k*.9),H=h*.3*(1-k*.45)
-  for(let i=0;i<n;i++){const a=(i+j*.43)*2*PI/n+o[0],e=.38,w=R*(.75+.45*noise(i*3+j,o[1])),g=q=>[o[0]+w*.55*cos(q),b+.2*H,o[1]+w*.55*sin(q)]
-   const T=[o[0],b+H,o[1]],E=[o[0]+w*cos(a),b-.12*H,o[1]+w*sin(a)],s=.62+.4*noise(i+j*2,o[0]);t.tri(g(a-e),E,T,c,1,s);t.tri(E,g(a+e),T,c,1,s*.82)}}
-}
+const fir=(t,at,h,r,color)=>G.fir[2](t,{at,h,r,color})
 const wood=[]
 for(let s=139,i=0;s<224;s+=3.1,i++)for(const d of i%2?[36.5,44,53]:[40,48.5,58.5]){
  const e=d+2*noise(s,d),u=s+1.6*noise(d,s);if(u<157&&u>143&&e<44||u>216&&e<50)continue
@@ -259,16 +253,7 @@ function bed(t,s,d,w=2.45){
  if(!t.detail)q.forEach((a,i)=>{const b=q[(i+1)%6];t.tri(at(t,...a,.33),at(t,...b,.33),at(t,s,d,.62),0x4b4139)})
 }
 // Thicket: a ragged dark mass with thin stems standing out of it.
-function scrub(t,s0,s1,d,h,w=2.6,c=0x5a4e44){
- if(t.detail)return
- const H=s=>h*(.45+.75*noise(s*.9,h)),D=s=>d(s)+.9*Math.sin(s*1.3);if(typeof d!=='function'){const q=d;d=()=>q}
- for(let s=s0;s<s1;s+=1.1){const e=s+1.1,k=.66+.25*noise(s*2,h)
-  for(const o of [-1,1])t.quad(at(t,s,D(s)+o*w*.4,-.05),at(t,e,D(e)+o*w*.4,-.05),at(t,e,D(e),H(e)*.42),at(t,s,D(s),H(s)*.42),c,1,k)
-  const n=14+Math.round(h)
-  for(let i=0;i<n;i++){const u=s+1.1*noise(i*3.1,s),v=D(u)+w*(noise(s*3,i*1.7)-.5)*1.1,g=H(u)*(.55+.75*noise(i*2.3,s*1.9)),l=(noise(i,s*5)-.5)*(1.2+h*.2),b=i%3?.035+.009*h:.16,y=i%3?.2*g*noise(s,i):0,K=i%3?1:.62
-   t.tri(at(t,u-b,v,y),at(t,u+b,v,y),at(t,u+l,v+l*.5,g*K),[0x655850,0x75675b,0x5c5048,0x7a6a58][i%4],1,.72+.32*noise(i,u))}
- }
-}
+const scrub=(t,s0,s1,side,h,w,color,wave)=>G.brush[2](t,{line:[P(0,0),P(100,0)],span:[s0,s1],side,h,w,color,wave})
 const juniper=(t,o,h,r,c=0x6f7a45)=>thuja(t,o,h,r,c)
 const walls=(t,o,dir,w,h0,h1,c)=>box(t,o,dir,w,.12,h0,h1,c)
 export default {id:'s11',
@@ -402,7 +387,7 @@ props:[
  // Left side: brown scrub down to the junction, 138-142 and 163-166 s.
  ...[[14,120],[120,230],[230,330]].map(([a,b])=>near((a+b)/2,-11,t=>{
   sheet(t,a,b,-7.5,-3.4,.19,(s,d)=>pick(d<-5?grass:mud,s,d),3);sheet(t,a,b,-16,-7.5,.13,leaf,4)
-  scrub(t,a,min(b,302),s=>-10.5-1.5*noise(s*.2,1),4,3.4);scrub(t,a,min(b,302),-16,5.5,4);if(b>310)scrub(t,311,b,s=>-11-1.5*noise(s*.2,1),3.2)
+  scrub(t,a,min(b,302),-10.5,4,3.4,undefined,1.5);scrub(t,a,min(b,302),-16,5.5,4);if(b>310)scrub(t,311,b,-11,3.2,undefined,undefined,1.5)
  })),
  // Gravel shoulder, reeds and birch before the filling station, 163-167 s.
  near(362,-10,t=>{

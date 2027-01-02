@@ -6,6 +6,7 @@
 // Camera distance was worked out from storey heights: 199 s is at s=54.5, 204.5 s at s=98.
 // Estimated: storey heights, roof pitch, positions of trees (3 m), rear elevations of all
 // three buildings and the far end of the hostel (plain continuation of the visible rhythm).
+import {species as GR} from '../species.js?v=sv28'
 import {box,tube,tree,birch,shrub,spruce,thuja,hedge,fence,pole,wires,bins,verge,grassTuft,own,shade} from '../props.js?v=sv28'
 import {rnd,lay,blot} from './s07.js?v=sv28'
 const {max,min,hypot,cos,sin,PI,abs,round}=Math
@@ -188,34 +189,9 @@ function landings(t){
 
 // --- Planting ---------------------------------------------------------------
 // Larch: a straight mast with level whorled branches and short knobby shoots.
-function larch(t,o,h=14,r=3){
- if(!(t=own(t,'tree',o,{species:'',height:h,width:2*r})))return
- const [x,z]=o,y=t.ground(x,z),lx=.5*(rnd(x,1)-.5),lz=.5*(rnd(z,2)-.5),at=k=>[x+lx*k,y+h*k,z+lz*k],bark=0x5b5249
- if(!t.detail){tube(t,at(-.02),at(.5),h*.008,bark,7,h*.0055);tube(t,at(.5),at(1),h*.0055,bark,5,.015)}
- const n=26
- for(let i=0;i<n;i++){
-  const k=.2+.77*i/n,a=i*2.4+rnd(x,3),l=r*(1-.85*((k-.2)/.8)**1.3)*(.65+.5*rnd(i,x)),p=at(k),sag=.16*l-.5*rnd(i,z)*.4*l
-  const q=f=>[p[0]+cos(a)*l*f,p[1]-sag*Math.sin(f*PI*.6)+.12*l*f*f,p[2]+sin(a)*l*f]
-  if(!t.detail){tube(t,q(0),q(.55),.045*(1.1-k),bark,3,.025);tube(t,q(.55),q(1),.025,bark,3,.008)}
-  for(let j=0;j<(t.detail?9:5);j++){
-   const f=.25+.75*rnd(i*9+j,t.detail?5:6),c=q(f),s=(j%2?1:-1)*(.35+.4*rnd(j,i))*min(1,l/2),b=a+1.2,w=t.detail?.012:.022,e=[c[0]+cos(b)*s,c[1]-.12+.35*rnd(i,j),c[2]+sin(b)*s]
-   t.tri([c[0],c[1]-w,c[2]],[c[0],c[1]+w,c[2]],e,0x564c43,1,.8+.3*rnd(j,k));t.tri([c[0]-w,c[1],c[2]-w],[c[0]+w,c[1],c[2]+w],e,0x564c43,1,.9)
-  }
- }
-}
+const larch=(t,at,h,r)=>GR.larch[2](t,{at,h,r})
 // Street tree sawn off to a bare mossy trunk with a knob; shoots>0 gives it side whips.
-function lopped(t,o,h=5,{shoots=0,lean=.5,r=.155}={}){
- if(!(t=own(t,'tree',o,{species:'',height:h,width:shoots?3:1})))return
- const [x,z]=o,y=t.ground(x,z),a=6.28*rnd(x,z),q=k=>[x+cos(a)*lean*k*k,y+h*k,z+sin(a)*lean*k*k],c=0x5d5844
- if(!t.detail){
-  tube(t,q(-.05),q(.35),r*1.15,0x5c5b41,7,r);tube(t,q(.35),q(.8),r,c,7,r*.85);tube(t,q(.8),q(.93),r*.9,c,7,r*1.5);tube(t,q(.93),q(1),r*1.5,0x4f4839,7,r*.8)
-  const e=q(1);for(let i=0;i<7;i++){const b=i=>[e[0]+r*.8*cos(i*PI/3.5),e[1],e[2]+r*.8*sin(i*PI/3.5)];t.tri(e,b(i),b(i+1),0xa08f6c,1,1)}
-  for(let i=0;i<2;i++){const k=.55+.2*i,p=q(k),b=a+2+i*2.6;tube(t,p,[p[0]+.5*cos(b),p[1]+.4,p[2]+.5*sin(b)],.07,c,5,.06)}
- }
- for(let i=0;i<shoots;i++){const k=.62+.36*rnd(i,x),p=q(k),b=i*2.4,l=1+1.3*rnd(i,z),m=[p[0]+cos(b)*l*.5,p[1]+.35*l,p[2]+sin(b)*l*.5],e=[p[0]+cos(b)*l,p[1]+.1*l,p[2]+sin(b)*l]
-  if(!t.detail){tube(t,p,m,.022,0x665844,3,.016);tube(t,m,e,.016,0x665844,3,.006)}
-  else for(let j=0;j<3;j++){const f=.3+.3*j,g=m.map((v,u)=>v+(e[u]-v)*f);t.tri(g,[g[0]+.03,g[1]+.01,g[2]],[g[0]+.4*(rnd(i,j)-.5),g[1]+.35,g[2]+.4*(rnd(j,i)-.5)],0x665844,1,.9)}}
-}
+const lopped=(t,at,h,{shoots,lean,r}={})=>GR.lopped[2](t,{at,h,shoots,lean,thick:r})
 // Pole without a lamp: steel collar, bracket, red bands of paint.
 function plainPole(t,o,{h=8.4,color=0x918e84,bands=false}={}){
  if(!(t=own(t,'thing',o,{species:'pole',height:h})))return

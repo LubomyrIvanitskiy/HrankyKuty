@@ -3,6 +3,7 @@
 // Footprints are mapped. Storey heights, roof pitches, fence lines and the exact
 // positions of trees and poles are estimates from the frames. House sides never
 // seen from the car repeat the window pattern of the visible ones.
+import {species as G} from '../species.js?v=sv28'
 import {box,tube,pole,wires,fence,spruce,thuja,hedge,sign,shade} from '../props.js?v=sv28'
 import * as P0 from '../props.js?v=sv28'
 import {rnd,lay,blot,puddle,shrub,verge,birch as birchTree,tone} from './s07.js?v=sv28'
@@ -149,15 +150,8 @@ const ball=(t,[x,z],h,r,c)=>{
  const y=t.ground(x,z)+h,q=[[r,0],[0,r],[-r,0],[0,-r]]
  for(let i=0;i<4;i++)for(const s of [-.85,.85]){const [a,b]=q[i],[d,e]=q[(i+1)%4];t.tri([x+a,y,z+b],[x+d,y,z+e],[x,y+r*s,z],c,1,s>0?1:.7)}
 }
-const clump=(t,[x,z],h,r,c)=>{
- const y=t.ground(x,z)+h
- for(let j=0;j<22;j++){const a=j*2.4+x,v=1-2*(j+.5)/22,u=Math.sqrt(1-v*v),q=a+1.57,w=r*.24;t.tri([x-w*cos(q),y,z-w*sin(q)],[x+w*cos(q),y+w*.4,z+w*sin(q)],[x+r*u*cos(a),y+r*v,z+r*u*sin(a)],c,1,.68+.45*rnd(j,x))}
-}
 // Mistletoe clumps in a bare crown.
-const mistletoe=(t,o,h,r,n=14)=>{
- if(t.detail)return
- for(let i=0;i<n;i++){const a=i*2.4,d=r*(.25+.6*((i*7%11)/11)),k=.5+.36*((i*5%13)/13);clump(t,[o[0]+d*cos(a),o[1]+d*sin(a)],h*k,.42+.34*((i*3%7)/7),i%3?0x454b30:0x50543a)}
-}
+const mistletoe=(t,at,h,r,n)=>G.mistletoe[2](t,{at,h,r,n})
 const cone=(t,[x,z],r,h,c,rings=[[1,0],[.75,.38],[.4,.8],[.14,1],[0,1]])=>{
  if(t.detail)return
  const y=t.ground(x,z),p=([k,q],i)=>[x+r*k*cos(i*PI/8),y+h*q-.05,z+r*k*sin(i*PI/8)]

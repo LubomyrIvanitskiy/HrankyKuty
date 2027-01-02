@@ -6,6 +6,7 @@
 // The map marks at 327-347 s lag 15-28 m behind the car: fitted to the corners of the blocks.
 // Estimated: storey heights, west flanks and south sides (plain continuation), depth of the
 // canopies, tree positions (3 m), and the six-storey curved blocks, of which only tops show.
+import {species as G} from '../species.js?v=sv28'
 import {box,tube,tree,birch,shrub,spruce,fence,hedge,pole,sign,wires,grassTuft,shade,own} from '../props.js?v=sv28'
 import {block} from '../block.js?v=sv28'
 import {rnd,lay,blot,way} from './s07.js?v=sv28'
@@ -358,23 +359,7 @@ function treesMid(t){
  T(176,35,8,3,'orchard');T(238,36,8,3.2,'orchard');
 }
 // Old juniper or thuja gone shaggy: a lumpy dark heart under ragged sprays, several tops.
-function juniper(t,q,h,r,c){
- if(!(t=own(t,'tree',q,{species:'thuja',height:h,width:2*r})))return
- const [x,z]=q,y=t.ground(x,z),n=8,K=[.1,.2,.38,.58,.78,.97],W=[.62,.88,.94,.78,.5,.05],Z=(i,k)=>rnd(x+i%n*1.7,z+k*2.3)
- const lean=k=>[.5*k*sin(x),.5*k*cos(z)],lump=(a,k)=>1+.16*sin(3*a+x+5*k)+.12*sin(5*a+z-9*k)
- if(!t.detail){
-  tube(t,[x,y-.2,z],[x,y+h*.16,z],.17,0x4a4037,6,.14)
-  const p=(j,i)=>{const a=(i%n+j*.5)*2*PI/n,w=r*W[j]*lump(a,K[j])*(.84+.2*Z(i,j)),l=lean(K[j]);return [x+l[0]+w*cos(a),y+h*K[j]+.3*(Z(i,j+7)-.5),z+l[1]+w*sin(a)]}
-  for(let j=0;j<5;j++)for(let i=0;i<n;i++){const k=.5+.16*Z(i,j+20);t.tri(p(j,i),p(j,i+1),p(j+1,i),c,1,k);t.tri(p(j,i+1),p(j+1,i+1),p(j+1,i),c,1,k*.9)}
-  for(let i=0;i<n;i++)t.tri(p(0,i),p(0,i+1),[x,y+h*.14,z],c,1,.4)
- }
- const N=t.detail?300:330,o=t.detail?500:0
- for(let i=o;i<o+N;i++){
-  const k=.1+.87*((i-o+rnd(i,x))/N)**1.15,a=i*2.4+rnd(i,z),g=K.findIndex(v=>v>=k),f=(k-K[max(0,g-1)])/(K[max(1,g)]-K[max(0,g-1)]),w=r*(W[max(0,g-1)]+(W[max(1,g)]-W[max(0,g-1)])*f)*lump(a,k)*(.72+.34*rnd(i,3)),l=lean(k)
-  const L=(t.detail?.5:.85)*(.6+.7*rnd(i,4)),v=(t.detail?.07:.15)*(.7+.7*rnd(i,5)),e=.25+.6*rnd(i,6),m=(rnd(i,7)-.5)*1.3,C=cos(a),S=sin(a),b=[x+l[0]+w*C,y+h*k,z+l[1]+w*S],d=1.6*(rnd(i,8)-.5),u=[-S*cos(d)-C*sin(d),.5*(rnd(i,9)-.5),C*cos(d)-S*sin(d)]
-  t.tri([b[0]-u[0]*v,b[1]-u[1]*v,b[2]-u[2]*v],[b[0]+u[0]*v,b[1]+u[1]*v,b[2]+u[2]*v],[b[0]+(C*e-S*m)*L,b[1]+L*(.25+.75*rnd(i,10)),b[2]+(S*e+C*m)*L],rnd(i,11)<.07?shade(0x6d6246,.95):c,1,.62+.62*rnd(i,12))
- }
-}
+const juniper=(t,at,h,r,color)=>G.juniper[2](t,{at,h,r,color})
 function treesWest(t){
  const T=(s,o,h,r,form)=>tree(t,R(s,o),{h,r,form,bark,twigs})
  const J=(s,o,h,r,c=0x62654c)=>juniper(t,R(s,o),h,r,c)

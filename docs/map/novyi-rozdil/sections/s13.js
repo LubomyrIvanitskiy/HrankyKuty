@@ -6,6 +6,7 @@
 // Estimated: storey heights, roof pitches, depth of yards, tree positions, the villa's
 // inner courtyard, and every elevation facing away from the street (plain continuation).
 // The white house at s=402 and the arched hall behind the shop are absent from the map.
+import {species as G} from '../species.js?v=sv28'
 import {box,tube,tree,birch,shrub,spruce,thuja,hedge,fence,pole,wires,sign,verge as weeds,grassTuft,shade} from '../props.js?v=sv28'
 import {block} from '../block.js?v=sv28'
 import {rnd,lay,blot,puddle} from './s07.js?v=sv28'
@@ -601,34 +602,10 @@ function brickFence(t){
  for(const s of [431.4,432.7,436,439.2,442.3])pier(s,s<433?2.25:1.95)
 }
 // Cheap planting for everything farther than the verge: same silhouettes, a quarter of the triangles.
-function lite(t,o,h,r,{bark=0x4e4842,twigs=0x5a524b,white=false}={}){
- if(t.detail)return
- const y=t.ground(...o),q=(k,d,a)=>[o[0]+d*cos(a),y+h*k,o[1]+d*sin(a)],g=i=>rnd(i+o[0],o[1])
- tube(t,q(-.02,0,0),q(.42,.1,g(1)*6),h*.016,white?0xb9b6ad:bark,5,h*.011);tube(t,q(.42,.1,g(1)*6),q(.93,.2,g(2)*6),h*.011,white?0xa9a69e:bark,4,.02)
- const n=9
- for(let i=0;i<n;i++){
-  const f=i/(n-1),a=i*2.4+g(3)*6,k=.3+.5*f,d=r*(1.02-.6*f)*(.8+.35*g(i+5)),top=Math.min(.99,k+(white?.16:.24)*(1.1-.4*f)),p=q(k,.1,a),m=q(k+(top-k)*.62,d*.5,a),e=q(top,d,a)
-  for(const [u,v,w] of [[p,m,h*.0055],[m,e,h*.0028]])t.quad([u[0]-w*sin(a),u[1],u[2]+w*cos(a)],[u[0]+w*sin(a),u[1],u[2]-w*cos(a)],[v[0]+w*.5*sin(a),v[1],v[2]-w*.5*cos(a)],[v[0]-w*.5*sin(a),v[1],v[2]+w*.5*cos(a)],twigs,1,.9)
-  t.quad([m[0],m[1]-h*.004,m[2]],[m[0],m[1]+h*.004,m[2]],[e[0],e[1]+.01,e[2]],[e[0],e[1]-.01,e[2]],twigs,1,.8)
-  for(let j=0;j<11;j++){const c=.25+.75*(j+g(i*9+j))/11,b=a+(j%2?1:-1)*(.35+.8*g(i*7+j)),l=r*(.24+.3*g(i*5+j)),z=[p[0]+(e[0]-p[0])*c,c<.6?p[1]+(m[1]-p[1])*c/.6:m[1]+(e[1]-m[1])*(c-.6)/.4,p[2]+(e[2]-p[2])*c],w=.013+.0009*h
-   t.tri([z[0]-w*sin(b),z[1]-w,z[2]+w*cos(b)],[z[0]+w*sin(b),z[1]+w,z[2]-w*cos(b)],[z[0]+l*cos(b),z[1]+l*(white?(j%3?-.55:.3):.3+.5*g(i+j)),z[2]+l*sin(b)],twigs,1,.75+.4*g(i*3+j))}
- }
-}
-function column(t,o,h,r,color=0x33472f,n=34){
- if(t.detail)return
- const y=t.ground(...o),K=[-.02,.1,.3,.55,.8],w=k=>k<.25?.7+1.2*k:sqrt(max(0,1-((k-.25)/.75)**1.7)),g=i=>rnd(i+o[0],o[1]),p=(k,i,m=.86)=>{const a=(i%6)*PI/3+k*3;return [o[0]+r*w(k)*m*cos(a),y+h*k,o[1]+r*w(k)*m*sin(a)]}
- for(let j=0;j<4;j++)for(let i=0;i<6;i++)t.quad(p(K[j],i),p(K[j],i+1),p(K[j+1],i+1),p(K[j+1],i),color,1,.62+.25*g(i*3+j))
- for(let i=0;i<6;i++)t.tri(p(.8,i),p(.8,i+1),[o[0],y+h,o[1]],color,1,.7+.2*g(i))
- for(let i=0;i<n;i++){const k=.02+.86*(i+g(i))/n,a=i*2.4,d=r*w(k)*.9,c=cos(a),z=sin(a),b=.09+.06*r,x=[o[0]+d*c,y+h*k,o[1]+d*z];t.tri([x[0]-b*z,x[1],x[2]+b*c],[x[0]+b*z,x[1],x[2]-b*c],[x[0]+.16*r*c,x[1]+.1*h+.25,x[2]+.16*r*z],color,1,.65+.55*g(i*2))}
-}
+const lite=(t,at,h,r,o)=>G['bare-tree'][2](t,{at,h,r,...o})
+const column=(t,at,h,r,color,n)=>G.column[2](t,{at,h,r,color,n})
 // Tangle of bushes: a dim core under upright twigs.
-function tangle(t,pts,h,w,color){
- for(let q=1;q<pts.length;q++){
-  const [a,b]=pts[q-1],[c,d]=pts[q],L=hypot(c-a,d-b),X=(c-a)/L,Z=(d-b)/L,n=ceil(L/1.6),g=(i,k)=>rnd(a+i,b+k),at=(s,o,k)=>{const u=a+X*s-Z*o,v=b+Z*s+X*o;return [u,t.ground(u,v)+k,v]}
-  if(!t.detail)for(let i=0;i<n;i++){const S=L*i/n,E=L*(i+1)/n,H=j=>h*(.2+.18*g(j,1)),W=j=>w*(.24+.14*g(j,2));for(const m of [-1,1]){t.quad(at(S,W(i)*m,-.1),at(E,W(i+1)*m,-.1),at(E,W(i+1)*m*.5,H(i+1)),at(S,W(i)*m*.5,H(i)),color,1,.72+.16*g(i,3))}t.quad(at(S,-W(i)*.5,H(i)),at(E,-W(i+1)*.5,H(i+1)),at(E,W(i+1)*.5,H(i+1)),at(S,W(i)*.5,H(i)),color,1,.75)}
-  for(let m=0;m<L*16;m++){const i=m+(t.detail?900:0),s0=L*g(i,4),o=w*(g(i,5)-.5),k=h*.3*g(i,6),l=h*(.35+.62*g(i,7)**1.5),e=(g(i,8)-.5)*.9*h,f=(g(i,9)-.5)*.7*h,p=at(s0,o,k),z=at(s0+e,o+f,Math.min(h*1.1,k+l)),u=t.detail?.01:.022;t.tri([p[0]-u*X,p[1],p[2]-u*Z],[p[0]+u*X,p[1],p[2]+u*Z],z,color,1,.8+.7*g(i,10))}
- }
-}
+const tangle=(t,line,h,w,color)=>G.tangle[2](t,{line,h,w,color})
 // Planting tables: [s,d,height,radius].
 const at=(s,d)=>P(s,d)
 const bare=[
