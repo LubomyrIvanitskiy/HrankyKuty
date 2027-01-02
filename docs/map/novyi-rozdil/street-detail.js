@@ -96,8 +96,8 @@ export function yard(center,ground,quad,tri,detail,roadAt){
   }
  }
 }
-import {route as controls,local} from './promenade.js?v=sv26'
-import {along as section,driven} from './sections.js?v=sv26'
+import {route as controls,local} from './promenade.js?v=sv27'
+import {along as section,driven} from './sections.js?v=sv27'
 export function along(x,z,dx,dz){
  // A section that draws its own kerbs and paths replaces the estimated ones.
  if(driven(x,z,dx,dz)&&!section(x,z,dx,dz))return 0

@@ -3,9 +3,9 @@
 // Footprints are mapped. Storey heights, roof pitches, fence lines and the exact
 // positions of trees and poles are estimates from the frames. House sides never
 // seen from the car repeat the window pattern of the visible ones.
-import {box,tube,pole,wires,fence,spruce,thuja,hedge,sign,shade} from '../props.js?v=sv26'
-import * as P0 from '../props.js?v=sv26'
-import {rnd,lay,blot,puddle,shrub,verge,birch as birchTree,tone} from './s07.js?v=sv26'
+import {box,tube,pole,wires,fence,spruce,thuja,hedge,sign,shade} from '../props.js?v=sv27'
+import * as P0 from '../props.js?v=sv27'
+import {rnd,lay,blot,puddle,shrub,verge,birch as birchTree,tone} from './s07.js?v=sv27'
 const {hypot,cos,sin,PI,abs,min,max}=Math
 const line=p=>(s,off=0)=>{
  let i=1,L

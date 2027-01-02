@@ -5,9 +5,9 @@
 // Estimated: storey 2.8 m, fence heights, the exact places of trees, poles and the
 // brick hut (absent from the map). Elevations facing away from the route were not
 // filmed and continue the visible pattern.
-import {block} from '../block.js?v=sv26'
-import * as P from '../props.js?v=sv26'
-import {LIFT,rail,band,kerb,turf,blot,puddle} from '../surface.js?v=sv26'
+import {block} from '../block.js?v=sv27'
+import * as P from '../props.js?v=sv27'
+import {LIFT,rail,band,kerb,turf,blot,puddle,aged,courses} from '../surface.js?v=sv27'
 const {box,tube,fence,pole,wires,bins,thuja,sign,hedge,shade}=P
 const {hypot,max,min,abs,ceil}=Math
 const top=(t,p)=>max(...p.map(q=>t.ground(...q)))
@@ -20,18 +20,6 @@ export function level(t,p,k=.35){
  return {...t,ground:(x,z)=>min(t.ground(x,z),y)}
 }
 const rnd=i=>{const v=Math.sin(i*127.1+11.7)*43758.5;return v-Math.floor(v)}
-// Brickwork in the near pass: darker courses and odd pale and dark brick patches, h0..h1 above the floor level.
-export function courses(t,p,h0,h1,color,step=.36){
- if(!t.detail)return
- const y=top(t,p),S=p.reduce((s,[a,b],i)=>{const [c,d]=p[(i+1)%p.length];return s+a*d-b*c},0)>0?1:-1
- p.forEach((a,i)=>{
-  const b=p[(i+1)%p.length],L=hypot(b[0]-a[0],b[1]-a[1]);if(L<2)return
-  const d=[(b[0]-a[0])/L,(b[1]-a[1])/L],n=[d[1]*S,-d[0]*S]
-  const face=(u,U,h,H,o,c,k)=>{const q=(s,h)=>[a[0]+d[0]*s+n[0]*o,y+h,a[1]+d[1]*s+n[1]*o];t.quad(q(u,h),q(U,h),q(U,H),q(u,H),c,1,k)}
-  for(let h=h0+.2,j=0;h<h1-.1;h+=step,j++)face(0,L,h,h+.022,.008,color,.9+.04*(j%3))
-  for(let j=0;j<L*1.5;j++){const u=rnd(j*3+i*31)*(L-2),h=h0+rnd(j*3+1+i*17)*(h1-h0-.7),w=.5+1.3*rnd(j*3+2),r=rnd(j*7+i);face(u,u+w,h,h+.15+.35*rnd(j*5),.014,r<.5?P.shade(color,1.1):color,r<.5?1:.93)}
- })
-}
 // Damp streaks and patched render on a plastered house, near pass.
 export function worn(t,p,h0,h1,color){
  if(!t.detail)return
@@ -45,23 +33,13 @@ export function worn(t,p,h0,h1,color){
   }
  })
 }
-export {rail,band,kerb,turf,blot,puddle}
+export {rail,band,kerb,turf,blot,puddle,aged,courses}
 // Word painted on the asphalt, read by someone driving along d.
 export function school(t,[x,z],[dx,dz],h=.19){
  if(t.detail)return
  const glyphs=[['0682','17'],['06','42','48'],['02860'],['618'],['618','35']],w=(u,v)=>{const X=x+dx*v+dz*u,Z=z+dz*v-dx*u;return [X,t.ground(X,Z)+h+LIFT,Z]}
  glyphs.forEach((lines,i)=>{const pt=n=>[(i-2)*.74+(n%3-1)*.24,(1-Math.floor(n/3))*.8]
   for(const line of lines)for(let j=1;j<line.length;j++){const [a,b]=pt(+line[j-1]),[c,d]=pt(+line[j]),L=hypot(a-c,b-d),u=(b-d)*.055/L,v=(c-a)*.055/L;t.quad(w(a+u,b+v),w(a-u,b-v),w(c-u,d-v),w(c+u,d+v),0xd8d7d2)}})
-}
-// Old asphalt: repairs, cracks and leaf litter swept to the kerbs. hw is half the width.
-export function aged(t,pts,hw,h=.19,color=TAR){
- const q=rail(pts,1.5)
- q.forEach(([x,z,u,v],i)=>{
-  const r=rnd(i*3+x),o=(rnd(i*5+z)-.5)*1.5*hw,d=[-v,u]
-  if(!t.detail){if(r<.42)blot(t,[x+u*o,z+v*o],d,.7+1.8*rnd(i),.35+.7*rnd(i*2),h-.006,shade(color,.94+.1*rnd(i*7)),1,9);return}
-  if(r>.45){let a=[x+u*o,z+v*o],w=rnd(i*9)*6.3;for(let k=0;k<5;k++){const b=[a[0]+.5*Math.cos(w),a[1]+.5*Math.sin(w)],n=[-.012*Math.sin(w),.012*Math.cos(w)],P=(p,s)=>[p[0]+n[0]*s,t.ground(...p)+h+LIFT+.004,p[1]+n[1]*s];t.quad(P(a,-1),P(b,-1),P(b,1),P(a,1),0x4e4d4b);a=b;w+=(rnd(i*11+k)-.5)*1.6}}
-  for(const s of [-1,1])for(let k=0;k<3;k++){const m=s*(hw-.05-.3*rnd(i*13+k+s)**2),e=(rnd(i*17+k)-.5)*1.4,X=x+u*m-v*e,Z=z+v*m+u*e,y=t.ground(X,Z)+h+LIFT+.006,c=.02+.035*rnd(i+k);t.tri([X-c,y,Z],[X+c,y,Z+c],[X,y,Z-c*1.6],k?0x6b5a42:0x554b3c)}
- })
 }
 // Satellite dish on a wall: at height h above the floor level, n points away from the wall.
 export function dish(t,y,[x,z],[nx,nz],h,r=.42){
