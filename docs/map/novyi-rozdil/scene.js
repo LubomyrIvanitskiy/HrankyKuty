@@ -1,18 +1,18 @@
-import {landscape,local,walking} from './promenade.js?v=sv18'
-import {identify} from './landmarks.js?v=sv18'
-import {grid,download} from './data.js'
-import {meshSteps,inside} from './mesh.js?v=sv18'
+import {landscape,local,walking} from './promenade.js?v=sv19'
+import {identify} from './landmarks.js?v=sv19'
+import {grid,download} from './data.js?v=sv19'
+import {meshSteps,inside} from './mesh.js?v=sv19'
 import {roadIndex,widths} from './clearance.js'
-import {hardSteps,wallIn,floorIn} from './hard.js?v=sv18'
-import {placeYard} from './street-detail.js?v=sv18'
+import {hardSteps,wallIn,floorIn} from './hard.js?v=sv19'
+import {placeYard} from './street-detail.js?v=sv19'
 import {archive} from './period.js'
 import {partOf} from './parts.js'
 import {net} from './net.js'
 import {unpack,wooded} from './woods.js'
-import {thingKey} from './props.js?v=sv18'
+import {thingKey} from './props.js?v=sv19'
 export {thingKey}
 export {waysIndex} from './ways.js'
-import {touches,near} from './sections.js?v=sv18'
+import {touches,near} from './sections.js?v=sv19'
 const {min,max,hypot}=Math
 // How high the band of a street lies over the land: see mesh.js.
 const BAND=.13
@@ -55,7 +55,7 @@ function* roomOf(a){
  return q
 }
 export async function create(api){
- const cfg=await (await fetch(new URL('city.json?v=sv18',import.meta.url))).json()
+ const cfg=await (await fetch(new URL('city.json?v=sv19',import.meta.url))).json()
  // The annotation map crosses the old village cut. Keep the original
  // standalone bounds and stream only cells close to the camera.
  const cells=grid(api.fullCity?[-4900,-2100,1850,2400]:cfg.bounds)
