@@ -4,7 +4,7 @@
 const {sin,cos,abs,min,max,hypot,PI,atan2,exp,tan,floor,sign}=Math
 const tau=2*PI,clamp=(v,a,b)=>max(a,min(b,v)),smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)}
 export const base=1.19,radius=.355,gear=2.4 // wheelbase, wheel radius, turns of the wheel per turn of the cranks
-const mass=95,gravity=9.81,tall=1.12,ahead=.66 // rider and bicycle; height of their weight and how far the front wheel stands before it
+const mass=95,gravity=globalThis.VillagePhysics.G,tall=1.12,ahead=.66 // rider and bicycle; height of their weight and how far the front wheel stands before it
 // The holes of a road stay where they are: one cell in four has one.
 const cell=2.3
 function pit(x,z){
@@ -323,7 +323,10 @@ export function createBike({terrain,contact,water=()=>null,roads=[],soft=()=>0,g
  function advance(dt,input){
   car.bump=0;car.jolt=0;car.news.length=0
   left=min(left+max(0,dt),.2)
-  while(left>1/120-1e-9){step(1/120,input);left-=1/120}
+  // No remainder stays for the next frame: it would make the ride jerk.
+  const n=left<1e-4?0:Math.ceil(left*120-.06),h=left/n
+  for(let i=0;i<n;i++)step(h,input)
+  if(n)left=0
   splash(clamp(dt,0,.1))
   pose()
  }

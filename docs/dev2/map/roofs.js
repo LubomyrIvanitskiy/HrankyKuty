@@ -52,7 +52,8 @@ window.VillageRoofs=(()=>{
   if(!e)return null
   for(let out=1/3.7;out<.52;out+=.06){
    const rise=e[1]+.06-land(x+s*e[0],z+c*e[0])
-   if(rise>9)return null
+   // No ladder is longer than 20 metres: five floors, not nine.
+   if(rise>18)return null
    const b=e[0]-.06-rise*out,px=x+s*b,pz=z+c*b
    if(shut(px,pz)||abs(land(px,pz)+rise-e[1]-.06)>1.2)continue
    const tall=e[1]+.06-land(px,pz)

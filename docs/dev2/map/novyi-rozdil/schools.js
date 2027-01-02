@@ -1,14 +1,15 @@
 // Facades interpreted from the local photo archive (rozdil.lviv.ua, photos
 // 2, 419, 11, 375, 269, 469, 466, 29, 35) and the school №2 site.
 // Bay widths, elevations and unseen sides are estimates in local metres.
-const {abs,hypot,max,min,round}=Math
+const {abs,hypot,max,min,round,sin}=Math
 const ivory=0xf6f2e6,stone=0x9b9388,metal=0x514e4b
 const styles={
  // storeys, pitch between floors, bay width, plaster, roof, trim
  school1:[4,3.78,3.2,0xe6c695,0x756e66,0xf6e3be],
  school2:[3,3.55,3.1,0xd6c99d,0x77736a,0xc1b88e],
  school3:[3,3.55,3.1,0xb8b09e,0x817a73,0xddd3bd],
- school4:[3,3.48,3.15,0xb2a997,0x848589,0xd2ccbb],
+ // Five storeys on the street side, 178-181 s of the fourth drive.
+ school4:[5,3.3,3.15,0xa9a590,0x66676a,0xbdb9a8],
  school5:[3,3.55,5.65,0xedc0bc,0x706967,0xd59890],
  hospital:[4,3.48,3.4,0xeee6cd,0xb53d36,0xded4be]
 }
@@ -162,7 +163,6 @@ function cladding(id,wall,portal,low,base,top,storeys,blank){
 // The mesh triangulator closes any flat sections between pitched roofs.
 const plans={
  school1:{entry:10,wings:[[10,-6,51,12,2.4,5],[1,0,25,10,2.25,4],[7,0,26,11,2.25,4]]},
- school2:{entry:6,offset:44,blank:[3,9],wings:[[6,0,85,14,2.4,5],[16,0,64,13,2.2,5],[13,-5,23,12,1.9,4]]},
  school3:{entry:2,blank:[1,3,7,9],wings:[[2,0,85,14,2.55,6],[8,0,65,14,2.35,5],[5,-5,21,12,1.9,3]]},
  school4:{entry:2,blank:[1,3,7,9],wings:[[2,0,70,15,3,0],[8,0,73,14,3,0],[5,-5,30,14,2.5,3]]},
  school5:{entry:6,offset:5.4,blank:[2,3,9,11,17,21,22,26],wings:[[0,0,60,12,1.1,4],[6,-15,17,16,1.1,4],[24,0,29,15,1.1,4]]},
@@ -170,14 +170,114 @@ const plans={
  clinicNorth:{entry:0,offset:12,blank:[3],wings:[[0,-2,28,15,1.85,4]]},
  clinicSouth:{entry:-1,blank:[3],wings:[[0,-2,37,15,1.85,4]]}
 }
+// School №2 from the survey drive, 267-296 s. A three-storey front block of 85 m,
+// a lower hall block behind it, a link between them and one-storey annexes at both
+// ends. Seen: the front with its piers and brick spandrels, the blank south ends, the
+// south annex. Eaves 11.7 and 7.6 m, roof rises 3.6 and 2.8 m are estimates, the sides
+// facing away from the street continue the same rhythm.
+const no2={plaster:0xcbc9c0,pier:0xc2bfb3,brick:0xa09879,course:0x8a8268,plinth:0x81807d,roof:0x4d4b49,eave:0xbdbab0,glass:[0x56646c,0x3f4c54,0x6d7a80,0x4a565c]}
+function school2(p,ground,quad,tri,fill){
+ const corner=(x,z)=>p.reduce((a,b)=>hypot(a[0]-x,a[1]-z)<hypot(b[0]-x,b[1]-z)?a:b)
+ const deep=q=>min(...q.map(([x,z])=>ground(x,z)))
+ // One wing on a rectangle listed clockwise. rows: [sill, head, width, panes] per storey.
+ function wing(q,y,{base,eave,rise,inset,sides,over=.85}){
+  const low=deep(q)-y-1,walls=q.map((a,i)=>facade(a,q[(i+1)%4],y,quad,tri))
+  walls.forEach((w,i)=>{
+   const l=w.length,s=sides[i]||{}
+   w.face(0,l,low,eave,0,s.rows?no2.pier:no2.plaster)
+   w.face(0,l,low,base,.06,no2.plinth);w.face(0,l,base-.05,base+.03,.09,0xa9a7a0)
+   w.block(-.3,l+.3,eave-.22,eave,0,.34,no2.eave)
+   w.block(.14,.26,low+1,eave-.2,.04,.16,0x9a9b97);w.block(l-.26,l-.14,low+1,eave-.2,.04,.16,0x9a9b97)
+   if(!s.rows){for(let h=base+1.9;h<eave-.5;h+=1.9)w.face(0,l,h,h+.03,.012,0xb5b2a5);return}
+   const n=s.bays,b=l/n
+   for(let j=0;j<n;j++){
+    const m=(j+.5)*b
+    s.rows.forEach(([h,k,width,panes],r)=>{
+     const a=m-width/2,c=m+width/2,top=r?s.rows[r-1][1]:base
+     // Brick spandrel under the sill, drawn with its courses.
+     if(s.brick&&r&&h-top>.3){w.face(a-.12,c+.12,top+.05,h-.07,.03,no2.brick);for(let t=top+.25;t<h-.1;t+=.24)w.face(a-.12,c+.12,t,t+.035,.04,no2.course)}
+     if(s.skip&&!r&&abs(m-s.skip)<3.4)return
+     w.face(a-.05,c+.05,h-.05,k+.05,.05,ivory)
+     for(let t=0;t<panes;t++)w.face(a+(c-a)*t/panes+.07,a+(c-a)*(t+1)/panes-.05,h+.06,k-.06,.07,no2.glass[(j*3+t*(r+2)+r)%4])
+     w.face(a,c,k-.62,k-.56,.085,ivory);w.face(a-.1,c+.1,h-.13,h-.05,.13,0xaeaca4)
+    })
+    if(s.brick&&j)w.block(j*b-.3,j*b+.3,base,eave-.22,0,.13,no2.pier)
+   }
+  })
+  // Hipped slate roof with a deep dark soffit and the snow guard along the eaves.
+  const f=walls[0],W=walls[1].length
+  f.hip(-over,f.length+over,-W-over,over,eave+.02,rise,no2.roof,inset)
+  quad(f.at(-over,eave-.02,over),f.at(f.length+over,eave-.02,over),f.at(f.length+over,eave-.02,-W-over),f.at(-over,eave-.02,-W-over),0x77756f,1,.7)
+  const ridge=[f.at(inset-over,eave+rise+.05,-W/2),f.at(f.length+over-inset,eave+rise+.05,-W/2)]
+  for(const [a,b] of [[ridge[0],f.at(-over,eave+.07,over)],[ridge[0],f.at(-over,eave+.07,-W-over)],[ridge[1],f.at(f.length+over,eave+.07,over)],[ridge[1],f.at(f.length+over,eave+.07,-W-over)]])
+   quad([a[0]-.09,a[1],a[2]-.09],[a[0]+.09,a[1],a[2]+.09],[b[0]+.09,b[1],b[2]+.09],[b[0]-.09,b[1],b[2]-.09],0xa9a9a5)
+  return walls
+ }
+ function guard(w,h){
+  for(let s=.6;s<w.length-.6;s+=2.4){
+   const e=min(s+2.4,w.length-.4)
+   w.face(s-.02,s+.02,h,h+.75,.45,0x8b8c8a);w.face(s,e,h+.7,h+.735,.45,0x8b8c8a)
+   tri(w.at(s,h,.45),w.at(s+.05,h,.45),w.at((s+e)/2,h+.72,.45),0x8b8c8a);tri(w.at(e,h,.45),w.at(e-.05,h,.45),w.at((s+e)/2,h+.72,.45),0x8b8c8a)
+  }
+ }
+ const chimney=(w,s,d,h,len=2.4)=>{
+  w.block(s-len/2,s+len/2,h-1.6,h+.75,d-.42,d+.42,0xb0aea7)
+  for(let k=-len/2+.3;k<len/2-.1;k+=.55)w.face(s+k,s+k+.3,h+.2,h+.55,d+.44,0x3b3a38)
+  w.block(s-len/2-.12,s+len/2+.12,h+.75,h+.88,d-.55,d+.55,0x8d8c88)
+ }
+ const A=[corner(-2150.5,326),corner(-2195.8,254.3),corner(-2208.2,261.7),corner(-2162.8,333)]
+ const B=[corner(-2183.5,332.6),corner(-2217.3,278.7),corner(-2228.8,285.7),corner(-2195.4,339.6)]
+ const ya=ground(...A[1])*.35+ground(-2173.2,289.9)*.65,base=.7
+ const rows=[0,1,2].map(k=>[base+.72+k*3.55,base+2.72+k*3.55,2.3,3])
+ const front=wing(A,ya,{base,eave:11.6,rise:3.6,inset:7.6,sides:[{rows,bays:27,brick:true,skip:44},null,{rows,bays:27,brick:true},null]})
+ guard(front[0],11.75)
+ for(const [s,d] of [[16,-5],[30,-5.5],[46,-4.6],[62,-5.2],[75,-5.5]])chimney(front[0],s,d,14.1)
+ // South end: shallow joints, the fire ladder left of the middle, patched plaster.
+ const end=front[1],E=end.length
+ for(const s of [E*.42,E*.42+.62])end.block(s-.03,s+.03,4.6,11.9,.2,.26,0x4a4742)
+ for(let h=4.8;h<11.8;h+=.36)end.face(E*.42,E*.42+.62,h,h+.045,.24,0x4a4742)
+ for(const [a,b,h,k] of [[E*.62,E*.74,10.1,10.9],[E*.3,E*.38,5.3,5.8],[E*.52,E*.56,5.2,5.5],[E*.12,E*.2,8.4,8.8]])end.face(a,b,h,k,.02,0xb9b7a4)
+ entrance('school2',front[0],44,base,deep(p)-ya-1)
+ // Hall block: tall paired windows on the upper level, blank ends with a door.
+ const yb=max(ground(...B[1]),ground(...B[2]))+.35,hall=[[4.1,6.8,2.9,4]]
+ const back=wing(B,yb,{base:.8,eave:7.6,rise:2.8,inset:6.6,sides:[{rows:hall,bays:17},null,{rows:[[1.5,3.1,2,2],[4.9,6.6,2,2]],bays:17},null]})
+ const b=back[1],L=b.length
+ for(let h=.8;h<7;h+=.95)b.face(.02,L,h,h+.02,.01,0xbab7aa)
+ b.face(L*.1,L*.1+1.15,.2,2.5,.08,0x46423f);b.block(L*.1-.3,L*.1+4.4,-1.2,.22,.05,1.5,0x9b9a95)
+ for(const [s,h] of [[.52,3.3],[.57,3.3],[.52,2.75],[.57,2.75],[.84,4.9]])b.face(L*s,L*s+.34,h,h+.36,.03,0x34322f)
+ guard(back[0],7.75);guard(b,7.75)
+ for(const s of [12,34])chimney(back[0],s,-5.5,10,1.1)
+ back[0].hip(47,50,-3.4,-.9,8.5,1.1,0x6b6862,0)
+ // Link between the blocks.
+ const C=[corner(-2196.6,311.3),corner(-2181.9,302.4),corner(-2189.1,292.3),corner(-2203.8,300.8)],yc=max(ya,yb)
+ const lo=deep(C)-yc-1
+ for(const [i,j] of [[0,1],[2,3]]){const w=facade(C[i],C[j],yc,quad,tri);w.face(0,w.length,lo,7,0,no2.pier);w.face(0,w.length,lo,.6,.05,no2.plinth);for(let s=2.2;s<w.length-1.5;s+=3.6)for(const h of [1.5,4.6])w.windowBay(s+.6,2.1,h,h+1.8,3,no2.glass[1])}
+ const c=C.map(([x,z])=>[x,yc+7.05,z]);quad(c[0],c[1],c[2],c[3],no2.roof,2)
+ // One-storey annexes. The south one has a dark hipped roof and a wall of coloured tiles.
+ for(const [q,south] of [[[corner(-2198.6,255.8),corner(-2203,248.9),corner(-2209.4,252.8),corner(-2205,259.7)],true],[[corner(-2151.3,330.6),corner(-2153.3,327.5),corner(-2160.5,331.4),corner(-2158.5,334.5)],false]]){
+  const y=max(...q.map(v=>ground(...v))),low=deep(q)-y-1,w=q.map((a,i)=>facade(a,q[(i+1)%4],y,quad,tri))
+  for(const [i,f] of w.entries()){
+   f.face(0,f.length,low,3.1,0,i?0xbfbdb3:0xb3b2a9);f.face(0,f.length,low,.75,.05,0x7e7d7a);f.block(-.1,f.length+.1,2.75,3.1,0,.2,0x9c9a92)
+   if(!south)continue
+   if(i===0)f.face(f.length*.1,f.length*.1+1.5,.1,2.6,.07,0xd4d4cf)
+   if(i===1||i===2){
+    f.face(.1,f.length-.1,.75,2.75,.03,0xc9c7bf)
+    for(let k=0;k<26;k++){const t=sin(k*12.9+i*4)*437.5,r=t-Math.floor(t),v=sin(k*78.2+i)*91.7,e=v-Math.floor(v),S=.18+.3*e,a=.2+r*(f.length-.9),h=.85+e*r*1.2+.3*(k%3);f.face(a,a+S,h,min(2.7,h+S),.045,[0x3a4a42,0x4b4a46,0x8c8b84,0x2f3a3a,0x6c7a6e][k%5])}
+   }
+  }
+  const d=w[0],D=w[1].length,o=.8
+  d.hip(-o,d.length+o,-D-o,o,3.1,2,no2.roof,3.4)
+  quad(d.at(-o,3.08,o),d.at(d.length+o,3.08,o),d.at(d.length+o,3.08,-D-o),d.at(-o,3.08,-D-o),0x6b6964,1,.7)
+  for(const f of w)f.face(-o,f.length+o,3.02,3.2,o+.01,0x4b4845)
+ }
+}
 export function school(id,p,ground,quad,tri,fill){
  const plan=id==='clinic'?p.some(([,z])=>z>-420)?'clinicNorth':'clinicSouth':id
  if(id==='clinic')id='hospital'
- // The mapped outline wraps around the №2 porch. Restore its open sides.
- if(id==='school2'&&p.length===28)p=p.filter((_,i)=>i<7||i>14)
+ if(id==='school2'){school2(p,ground,quad,tri,fill);return}
  const [floors,step,,,roof]=styles[id]
  const heights=p.map(([x,z])=>ground(x,z))
- const y=max(...heights),low=min(...heights)-y-1.4
+ const y=id==='school4'?min(...heights)+.5:max(...heights),low=min(...heights)-y-1.4
  const base=id==='school1'?1.14:.68,top=base+floors*step+.42
  // The village survey uses the opposite winding to the city tiles.
  const village=id==='school5'&&p.length===27

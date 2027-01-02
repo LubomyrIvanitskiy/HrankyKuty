@@ -198,12 +198,12 @@ globalThis.Villagers=(()=>{
   return best
  }
  // One step of time. env: wet (it rains), storm (even an umbrella does not help), night, you: [x,z] when the visitor is on foot,
- // car: [x,z] of a car that somebody drives.
+ // car: [x,z,y] of a car that somebody drives.
  function step(world,dt,env={}){
   for(const p of world.all){
    p.clock+=dt
    const x=p.x,z=p.z,hide=env.night||env.storm||env.wet&&!p.umbrella
-   const you=env.you?near(env.you,[p.x,p.z]):Infinity
+   const you=env.you&&env.physics?.connected(p)!==false?near(env.you,[p.x,p.z]):Infinity
    let speed=0,aim=null
    if(p.lead){
     const l=p.lead,rest=l.state==='door'||l.inside
@@ -216,7 +216,7 @@ globalThis.Villagers=(()=>{
      speed=min(most,max(.5,l.speed+(d-.1)*1.6),d/max(dt,.001));aim=atan2(to[0]-p.x,to[1]-p.z)
      p.x+=sin(aim)*speed*dt;p.z+=cos(aim)*speed*dt
      // Far behind after a jump of time: be there at once.
-     if(d>25){[p.x,p.z]=to}
+     if(d>25&&!env.physics){[p.x,p.z]=to}
     }else if(!l.speed)aim=l.a
    }else{
     const leg=p.legs[p.leg]
@@ -227,7 +227,8 @@ globalThis.Villagers=(()=>{
      if(hide&&!p.turnOff)p.turnOff=freeDoor(world,p,leg)
      if(!hide)p.turnOff=null
      const goal=p.turnOff?p.turnOff.s:leg.length,dir=goal<p.s?-1:1
-     if(p.wait>0&&!p.turnOff)p.wait-=dt
+     if(p.blocked||p.falling){speed=pace} // retry the current waypoint
+     else if(p.wait>0&&!p.turnOff)p.wait-=dt
      else if(!stopped){
       speed=pace
       const left=abs(goal-p.s)
@@ -245,24 +246,24 @@ globalThis.Villagers=(()=>{
      if(p.state==='walk'){
       const [u,w,a]=lane(p.legs[p.leg],p.s,dir)
       // A car comes: one step more from the road.
-      const danger=env.car&&near(env.car,[p.x,p.z])<13?1:0
+      const danger=env.car&&near(env.car,[p.x,p.z])<13&&env.physics?.connected(p,[env.car[0],env.car[2],env.car[1]])!==false?1:0
       p.aside+=(danger-p.aside)*min(1,dt*3)
       const tx=u-cos(a)*p.aside*.8,tz=w+sin(a)*p.aside*.8,d=near([tx,tz],[p.x,p.z]),reach=(speed*1.7+.9)*dt
       // To the other edge, when the way turns back, one walks across, never jumps.
       const k=d>reach?reach/d:1
       p.x+=(tx-p.x)*k;p.z+=(tz-p.z)*k
       if(d>.004)aim=k<1?atan2(tx-x,tz-z):a
-      if(d>30){p.x=tx;p.z=tz}
+      if(d>30&&!env.physics){p.x=tx;p.z=tz}
      }
     }else{
-     if(p.state==='to'){speed=pace;p.u+=speed*dt;if(p.u>=p.path.length){p.u=p.path.length;p.state='door';p.wait=2+2.5*(p.seed%1.3)}}
+     if(p.state==='to'){speed=pace;if(!p.blocked&&!p.falling)p.u+=speed*dt;if(p.u>=p.path.length){p.u=p.path.length;p.state='door';p.wait=2+2.5*(p.seed%1.3)}}
      else if(p.state==='door'){
       p.inside=!!env.night
       if(hide)p.wait=2+2.5*(p.seed%1.3)
       else if((p.wait-=dt)<0)p.state='back'
      }else if(p.state==='back'){
       if(hide)p.state='to'
-      else if(!stopped){speed=p.pace;p.u-=speed*dt;if(p.u<=0){p.u=0;p.state='walk';p.turnOff=null}}
+      else if(!stopped){speed=p.pace;if(!p.blocked&&!p.falling)p.u-=speed*dt;if(p.u<=0){p.u=0;p.state='walk';p.turnOff=null}}
      }
      const q=along(p.path,p.u),b=along(p.path,p.u+.5),a=along(p.path,p.u-.5),out=p.state==='back'||p.state==='door'
      p.x=q[0];p.z=q[1];aim=out?atan2(a[0]-b[0],a[1]-b[1]):atan2(b[0]-a[0],b[1]-a[1])
@@ -467,7 +468,7 @@ globalThis.Villagers=(()=>{
   document.head.append(style);document.body.append(box)
   function speak(env){
    const now=last
-   const p=env.you&&!env.busy?shown.filter(p=>p.greet>0&&!p.inside).sort((a,b)=>near(env.you,[a.x,a.z])-near(env.you,[b.x,b.z]))[0]:null
+   const p=env.you&&!env.busy?shown.filter(p=>p.greet>0&&!p.inside&&api.physics.connected(p)).sort((a,b)=>near(env.you,[a.x,a.z])-near(env.you,[b.x,b.z]))[0]:null
    if(p!==speaker&&(now>until||!p)){if(speaker)speaker.said=(speaker.said||0)+1;speaker=p||null;until=now+1600;if(p)p.told=now}
    if(speaker&&now-speaker.told>4200){speaker.said=(speaker.said||0)+1;speaker.told=now}
    const q=speaker&&api.project(speaker.x,speaker.y+speaker.size*(speaker.look==='dog'?.85:1.95),speaker.z)
@@ -491,12 +492,12 @@ globalThis.Villagers=(()=>{
      // They have been on their way for a while: in the rain already under a roof.
      for(let i=0;i<900;i++)step(world,.2,{...env,you:null,car:null})
     }
-    if(!env.still)step(world,env.paused?0:dt,env)
+    const elapsed=env.still||env.paused?0:dt
+    api.physics.tick(world.all,elapsed,()=>{if(elapsed)step(world,elapsed,{...env,physics:api.physics})})
     const [ex,ey,ez]=env.eye
     for(const p of world.all){
      const d=hypot(p.x-ex,p.z-ez)
      if(p.inside||d>260)continue
-     p.y=api.ground(p.x,p.z)
      p.far=hypot(d,ey-p.y-1)
      if(p.far<260&&!api.drowned(p.x,p.y,p.z))shown.push(p)
     }
