@@ -11106,7 +11106,7 @@ async function startBike(x,z,heading){
  cabinLoad=true
  try{
   houseTip('Викочуємо ровер…',true)
-  bikeModule??=await import('./bike.js?v=10')
+  bikeModule??=await import('./bike.js?v=11')
   bikeRenderer??=await bikeModule.renderer(engine,BAB,restoreSceneProgram)
   houseTip('')
   if(dates[slot()]!==year||selectedSite||!periodBox.hidden)return
@@ -11419,6 +11419,7 @@ function clearCarInput(){
 }
 function carInput(id,action){
  if(!walk?.car)return
+ if(!walk.wagon)villagers?.arm()
  if(walk.wagon)wagonModule.enableSound()
  else if(walk.bike)bikeModule.enableSound()
  else globalThis.DriveSound?.arm()
@@ -19928,6 +19929,7 @@ function sledSampler(cells,f){
 }
 let splashBuffer
 function prepareSplash(){
+ villagers?.arm()
  const ctx=logFire.unlock()
  if(!ctx)return
  splashBuffer??=window.fetch('sled-splash.mp3?v=1').then(r=>r.arrayBuffer())
@@ -19979,6 +19981,7 @@ const shadeSpots=list=>{
  engine.setAlphaMode(BAB.Constants.ALPHA_DISABLE);engine.setDepthWrite(true);engine.enableEffect(fx)
 }
 const villagers=apart?null:globalThis.Villagers?.mount({
+ unlock:()=>logFire.unlock(),eye:()=>[X-hx,Y,Z-hz],right:()=>cardLens?.R,
  compact:compactGPU,
  data:()=>landReady&&localMesh&&village&&courts?.pads&&courts.footways?{roads:village.roads,paths:Object.entries(courts.footways).map(([id,i])=>({path:courts.pads[i]?.[2]||[],walls:village.houses[id]?.[0]}))}:null,
  // The feet are on the drawn road, not on the bare survey under it.
