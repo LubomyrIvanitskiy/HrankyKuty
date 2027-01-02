@@ -504,26 +504,78 @@ globalThis.Villagers=(()=>{
    #villagerSays b{display:block;font-size:12px;font-weight:700;color:#4d6b64;margin-bottom:1px}
    #villagerSays:after{content:'';position:absolute;left:50%;bottom:-6px;width:13px;height:13px;margin-left:-7px;background:inherit;transform:rotate(45deg);border-radius:2px}`
   document.head.append(style);document.body.append(box)
+  const male={url:'shliak-man.mp3?v=3',text:'Би тє шляк трафив!'}
+  const female={url:'shliak-woman.mp3?v=1',text:'Би ті шляк трафив!'}
+  const replies={man:male,grandpa:male,lad:male,woman:female,granny:female}
+  const voices=new Map()
+  function arm(){
+   const ctx=api.unlock?.()
+   if(ctx)for(const line of [male,female])if(!line.loading&&!line.clip)line.loading=fetch(line.url)
+    .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+    .then(bytes=>ctx.decodeAudioData(bytes)).then(b=>{line.clip=b})
+    .catch(()=>{line.loading=null})
+   return ctx
+  }
+  function react(p){
+   const fall=p.down
+   if(!fall||fall.reacted)return
+   fall.reacted=true
+   const line=replies[p.look]
+   if(!line)return
+   const ctx=arm()
+   if(!ctx)return
+   const play=()=>{
+    if(!line.clip||p.down!==fall||fall.t>1||document.hidden||ctx.state!=='running')return
+    const source=ctx.createBufferSource(),gain=ctx.createGain(),pan=ctx.createStereoPanner?.()
+    source.buffer=line.clip
+    source.connect(gain)
+    if(pan)gain.connect(pan).connect(ctx.destination)
+    else gain.connect(ctx.destination)
+    voices.set(source,{p,gain,pan,ctx})
+    source.onended=()=>voices.delete(source)
+    mixVoices(api.eye())
+    source.start(ctx.currentTime+max(0,.24-fall.t))
+   }
+   if(line.clip)play()
+   else line.loading?.then(play)
+  }
+  function mixVoices(eye){
+   if(!voices.size)return
+   const right=api.right()
+   for(const [src,{p,gain,pan,ctx}] of voices){
+    if(!eye||document.hidden){src.stop();voices.delete(src);continue}
+    const x=p.x-eye[0],z=p.z-eye[2],d=hypot(x,p.y+.5-eye[1],z)
+    gain.gain.setTargetAtTime(min(1,7/max(1,d)),ctx.currentTime,.04)
+    if(pan&&right)pan.pan.setTargetAtTime(clamp((x*right[0]+z*right[2])/max(1,d),-1,1),ctx.currentTime,.04)
+   }
+  }
   function speak(env){
    const now=last
    const p=env.you&&!env.busy?shown.filter(p=>p.greet>0&&!p.inside&&api.physics.connected(p)).sort((a,b)=>near(env.you,[a.x,a.z])-near(env.you,[b.x,b.z]))[0]:null
    if(p!==speaker&&(now>until||!p)){if(speaker)speaker.said=(speaker.said||0)+1;speaker=p||null;until=now+1600;if(p)p.told=now}
    if(speaker&&now-speaker.told>4200){speaker.said=(speaker.said||0)+1;speaker.told=now}
-   const q=speaker&&api.project(speaker.x,speaker.y+speaker.size*(speaker.look==='dog'?.85:1.95),speaker.z)
+   const fallen=shown.find(p=>p.down&&p.down.t<2.8&&api.project(p.x,p.y+1,p.z))
+   const who=fallen||speaker
+   const q=who&&api.project(who.x,who.y+(fallen?1:who.size*(who.look==='dog'?.85:1.95)),who.z)
    box.hidden=!q
    if(!q)return
-   const text=words(speaker,env)
-   if(box.lastChild.textContent!==text||box.firstChild.textContent!==speaker.name){box.firstChild.textContent=speaker.name;box.lastChild.textContent=text}
+   const text=fallen?(replies[fallen.look]?.text||'Аби ті шляк трафив!'):words(speaker,env)
+   if(box.lastChild.textContent!==text||box.firstChild.textContent!==who.name){box.firstChild.textContent=who.name;box.lastChild.textContent=text}
    const w=box.offsetWidth,h=box.offsetHeight
    box.style.transform='translate('+clamp(q.x-w/2,8,innerWidth-w-8).toFixed(1)+'px,'+clamp(q.y-h-8,76,innerHeight-h-150).toFixed(1)+'px)'
   }
   return {
    // Once for each picture. The answer changes when somebody in sight has moved.
-   bump:(...args)=>bump(shown,...args),
+   arm,
+   bump(...args){
+    const hit=bump(shown,...args)
+    if(hit)for(const p of shown)react(p)
+    return hit
+   },
    frame(now,env){
     const dt=min(.1,max(0,(now-last)/1000));last=now
     shown=[]
-    if(!env.on){box.hidden=true;speaker=null;return ''}
+    if(!env.on){mixVoices(null);box.hidden=true;speaker=null;return ''}
     if(!world){
      const data=api.data()
      if(!data)return ''
@@ -541,6 +593,7 @@ globalThis.Villagers=(()=>{
      p.far=hypot(d,ey-p.y-1)
      if(p.far<260&&!api.drowned(p.x,p.y,p.z))shown.push(p)
     }
+    mixVoices(env.eye)
     speak(env)
     const seen=shown.filter(p=>p.far<3||api.project(p.x,p.y+1,p.z))
     if(!seen.length)return ''
