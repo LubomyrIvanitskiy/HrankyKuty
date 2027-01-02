@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {grid,decode,area} from '../../docs/map/novyi-rozdil/data.js'
 import {mesh} from '../../docs/map/novyi-rozdil/mesh.js'
+import {partOf} from '../../docs/map/novyi-rozdil/parts.js'
 import {create} from '../../docs/map/novyi-rozdil/scene.js'
 const cfg=JSON.parse(await readFile(new URL('../../docs/map/novyi-rozdil/city.json',import.meta.url)))
 cfg.local=[]
@@ -42,4 +43,22 @@ scene.draw();assert(draws>0);
 {const all=draws;let rooms=0;scene.draw(q=>{assert(q.length===6&&q.every(Number.isFinite)&&q[0]<=q[3]&&q[1]<=q[4]&&q[2]<=q[5]);rooms++;return false});assert(draws===all&&rooms===all)}
 assert(scene.blocked(x,z));assert(!scene.blocked(0,0))
 scene.update(0,0,false,false);assert.equal(allocated,0);assert(!scene.blocked(x,z))
+// A house that somebody carried 60 m away: it stands, is met and is found there, and its old place is empty.
+{
+ let moves=new Map(),laid=0
+ const part=partOf(rows[0])[0],put=([a,b])=>[a+60,b],moved=await create({...api,moves:()=>moves}),run=async()=>{for(let i=0;i<12;i++){moved.update(x,z,false,true);await new Promise(r=>setTimeout(r,1))}}
+ const edge=([a,b])=>moved.wall(a,b,.3,-1e4,1e4),corner=p[0]
+ await run();assert(moved.blocked(x,z)&&edge(corner)&&moved.house(x,z).part===part)
+ const whole=moved.piece(part);assert(whole.lists[0].length>0&&whole.outline.length===p.length)
+ moves=new Map([[part,{put,lay:v=>{laid++;for(let i=0;i<v.length;i+=7)v[i]+=60}}]]);moved.redraw(part);await run()
+ assert(laid>0&&moved.blocked(x+60,z)&&edge(put(corner))&&moved.house(x+60,z).part===part)
+ assert(!moved.blocked(x,z)&&!edge(corner)&&!moved.house(x,z))
+ assert.deepEqual(moved.outlines(x,z,300)[0],p.map(put))
+ // In the hand it is nowhere: the map draws it where the finger is.
+ moves=new Map([[part,{hidden:true}]]);moved.redraw(part);await run()
+ assert(!moved.house(x+60,z)&&!moved.house(x,z)&&!edge(corner)&&!edge(put(corner))&&!moved.outlines(x,z,300).length)
+ // Another world: everything is at home again.
+ moves=new Map();moved.redraw(part);await run();assert(moved.house(x,z)&&edge(corner)&&!moved.house(x+60,z))
+ moved.update(0,0,false,false)
+}
 console.log('PASS',cells.length,'cells',requests,'tile requests',draws,'buffers drawn, all released')

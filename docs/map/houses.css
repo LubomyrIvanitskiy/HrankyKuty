@@ -37,9 +37,9 @@ body.editing #builder{height:49dvh}
 #houseLabel,#churchDoor,#churchWalk{position:fixed;transform:translateX(-50%);z-index:7;font:600 14px system-ui;border:1px solid #ffffffa6;background:#16473f;color:white;box-shadow:0 3px 12px #12231450;min-height:44px;padding:0 15px;border-radius:24px;text-decoration:none;display:flex;align-items:center;white-space:nowrap}
 #housePin{position:fixed;pointer-events:none;transform:translate(-50%,-50%);background:#bb5127;width:12px;height:12px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 6px #15473f88}
 #churchWalk{left:50%;bottom:calc(98px + env(safe-area-inset-bottom))}
-#churchWalk[hidden],#churchDoor[hidden],#housePin[hidden],#editHouse[hidden],#houseLabel[hidden],#houseInfo[hidden],body:not(.ready) #churchWalk{display:none!important}
-#houseInfo,#editHouse{position:fixed;z-index:7;transform:translateX(-50%);display:grid;place-items:center;background:#16473f;color:#fff;border:1px solid #ffffffa6;border-radius:50%;width:44px;height:44px;min-height:0;padding:0;box-shadow:0 3px 12px #12231450;cursor:pointer}
-#houseLabel{display:block;box-sizing:border-box;max-width:calc(100vw - 122px);overflow:hidden;text-overflow:ellipsis;font:18px/42px Georgia,serif;background:#fffaf0;color:#173e36;border-color:#16473f40;cursor:default;user-select:none}
+#churchWalk[hidden],#churchDoor[hidden],#housePin[hidden],#editHouse[hidden],#moveHouse[hidden],#houseLabel[hidden],#houseInfo[hidden],body:not(.ready) #churchWalk{display:none!important}
+#houseInfo,#editHouse,#moveHouse{position:fixed;z-index:7;transform:translateX(-50%);display:grid;place-items:center;background:#16473f;color:#fff;border:1px solid #ffffffa6;border-radius:50%;width:44px;height:44px;min-height:0;padding:0;box-shadow:0 3px 12px #12231450;cursor:pointer}
+#houseLabel{display:block;box-sizing:border-box;max-width:calc(100vw - 172px);overflow:hidden;text-overflow:ellipsis;font:18px/42px Georgia,serif;background:#fffaf0;color:#173e36;border-color:#16473f40;cursor:default;user-select:none}
 #houseCard{width:min(470px,94vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;user-select:text;border:none;border-radius:20px;padding:0;background:#fcf9ef;color:#173e36;font:15px/1.5 system-ui;box-shadow:0 14px 50px #0005}
 #houseCard::backdrop{background:#10271eb0}
 #houseCard header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;padding:13px 18px;background:#fcf9ef;border-bottom:1px solid #ddd8c9;z-index:1}
