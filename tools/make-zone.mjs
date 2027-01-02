@@ -5,10 +5,12 @@
 // while one moves, as in Novyi Rozdil.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {deflateSync,inflateSync} from 'node:zlib'
-import {grid,decode,settle,reader,value,delta,point,frame} from '../docs/map/novyi-rozdil/data.js?v=sv24'
+import {grid,decode,settle,reader,value,delta,point,frame} from '../docs/map/novyi-rozdil/data.js?v=sv25'
 import {widths} from '../docs/map/novyi-rozdil/clearance.js'
 import {partOf} from '../docs/map/novyi-rozdil/parts.js'
-const [id,name,lon,lat,half=2]=process.argv.slice(2),R=+half*1000,map=new URL('../docs/map/',import.meta.url)
+// With --file PATH everything goes into one file instead, for "Додати свій джсон" on the map. Nothing of the site changes.
+const args=process.argv.slice(2),single=args.includes('--file')?args.splice(args.indexOf('--file'),2)[1]:null
+const [id,name,lon,lat,half=2]=args,R=+half*1000,map=new URL('../docs/map/',import.meta.url)
 if(!/^[a-z][a-z-]*$/.test(id||'')||!name||!(+lon>20&&+lon<41)||!(+lat>43&&+lat<53)||!(R>=300&&R<=6000))throw Error('Usage: make-zone.mjs id name longitude latitude [half of the side, km]')
 // Metres of a degree at this latitude.
 const mz=111180,mx=Math.round(111320*Math.cos(lat*Math.PI/180)),bounds=[-R,-R,R,R]
@@ -86,6 +88,10 @@ const world={format:'hranky.world',version:1,id:'world',zone:id,sources:{osm:{na
   set('trees','tree','t',['n','x','z','species','height','width','part']),set('fences','fence','f',['n','x','z','species','height','width','line','part']),
   set('things','thing','o',['n','x','z','species','height','part']),set('roads','road','d',['n','x','z','class','width','name','line']),
   set('paths','trail','l',['n','x','z','class','width','name','line']),set('woods','tree','w',['n','x','z','species','height','width'])]}
+if(single){
+ const whole={format:'hranky.zone',version:1,zone:{id,name,frame:{...frame},bounds,relief:{x:-far,z:-far,step,cols,rows:cols,low,scale:20,data:deflateSync(packed,{level:9}).toString('base64')},source},world,plan,patches:[]}
+ writeFileSync(single,JSON.stringify(whole));console.log(single,Math.round(JSON.stringify(whole).length/1000)+' K, '+houses.size+' houses, '+names.size+' streets');process.exit(0)
+}
 mkdirSync(new URL('zones/',map),{recursive:true})
 const put=(f,d)=>{writeFileSync(new URL('zones/'+f,map),d);console.log('zones/'+f,Math.round(d.length/1000)+' K')}
 put(id+'-relief.bin',deflateSync(packed,{level:9}));put(id+'-plan.json',JSON.stringify(plan));put(id+'.json',JSON.stringify(world))

@@ -337,7 +337,7 @@ Huts.crossingNote=y=>y&&y<1779?'Для цього періоду розташу�
  'Два сучасні переходи за свідченням мешканця. Положення другого оцінено за знімком Google Earth. Для проміжних років сучасне русло є орієнтиром.'
 ;(async()=>{
 // Only the file of this zone: zones.js, zones/zones.json.
-const {list:zoneList,zone:placeZone,doc:zoneDoc}=await bundles.zone
+const {list:zoneList,zone:placeZone,doc:zoneDoc,patches:placePatches=[]}=await bundles.zone
 World=TimeWorld.open(zoneDoc)
 // A settlement with a frame of its own: its zero, its degrees, its heights. Nothing of the village is there, neither
 // its files nor its places in this code. Such a zone is made from open data by tools/make-zone.mjs.
@@ -345,7 +345,7 @@ const plain=!!placeZone?.frame,GEO=placeZone?.frame||{lon:24.164,lat:49.472,mx:7
 // Neither the empty slope nor such a settlement has a village.
 const apart=sand||plain
 // The settlement that is drawn from the map data, and the land it takes: [west, south, east, north].
-const townOf=plain?placeZone.id:'rozdil',townBox=plain?placeZone.bounds:[-4900,-2100,-1050,2400]
+const townOf=plain?placeZone.town||placeZone.id:'rozdil',townBox=plain?placeZone.bounds:[-4900,-2100,-1050,2400]
 // The drafts of each such place are kept apart: a tree planted there must not grow in the village.
 const placeMark=plain?placeZone.id+'.':''
 let placeRelief=null
@@ -2344,7 +2344,7 @@ async function decode(name,w,h){
  return data
 }
 async function readPlaceRelief(){
- const r=placeZone.relief,res=await window.fetch(r.file+'?v='+placeZone.rev)
+ const r=placeZone.relief,res=await window.fetch(ZoneMap.url(placeZone,r.file))
  if(!res.ok)throw Error(r.file+' '+res.status)
  const bytes=new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()),n=r.cols*r.rows,data=new Uint16Array(n)
  if(bytes.length!==2*n)throw Error(r.file)
@@ -5261,7 +5261,7 @@ function townStreet(year){
 function syncTownThings(){
  syncTownWays()
  const gone=new Set()
- if(townStands())for(const set of [...Object.values(thingSets),'woods.'+townOf]){const key=World.doc.sets.find(s=>s.id===set).key;for(const i of World.gone(set,displayYear))gone.add(key+(i+1))}
+ if(townStands())for(const set of [...Object.values(thingSets),'woods.'+townOf]){const {key,rows}=World.doc.sets.find(s=>s.id===set);for(const i of World.gone(set,displayYear))gone.add(key+(rows?.[i]?.[0]??i+1))}
  const edits=new Map([...treeEdits.keys()].filter(id=>/^n[tfow]\d+$/.test(id)).map(id=>[id,id[1]==='t'||id[1]==='w'?'':JSON.stringify(townThing(id))])),changed=new Set()
  for(const id of new Set([...gone,...townGone]))if(gone.has(id)!==townGone.has(id))changed.add(id)
  for(const id of new Set([...edits.keys(),...townEdits.keys()]))if(edits.get(id)!==townEdits.get(id))changed.add(id)
@@ -6134,7 +6134,7 @@ function houseShell(index,cx,cz,v,start,end=v.length){
 // Is there a filmed street of the town? Known before the village is built: see cover.js.
 let townCovers=null
 const readCover=async()=>{
- const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv24'),window.fetch('novyi-rozdil/cover.json?v=sv24').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
+ const [m,data]=await Promise.all([import('./novyi-rozdil/cover.js?v=sv25'),window.fetch('novyi-rozdil/cover.json?v=sv25').then(r=>{if(!r.ok)throw Error('cover.json '+r.status);return r.json()})])
  m.setCover(data);townCovers=m.covered
 }
 // A settlement without a village still has all lists that the code looks through, only empty.
@@ -9314,7 +9314,7 @@ function updateRozdil(){
  cityActive=active
  if(active&&!rozdil&&!openingRozdil&&Date.now()>cityRetry){
   openingRozdil=true
-  import('./novyi-rozdil/scene.js?v=sv24').then(m=>{townKey=m.thingKey;return m.create({place:plain?placeZone:null,missing:thingMissing,lost:roadLost(m.waysIndex),woods:plain?null:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
+  import('./novyi-rozdil/scene.js?v=sv25').then(m=>{townKey=m.thingKey;return m.create({place:plain?placeZone:null,patches:placePatches.map(p=>p.doc),missing:thingMissing,lost:roadLost(m.waysIndex),woods:plain?null:()=>window.fetch('novyi-rozdil/woods.bin?v=1').then(r=>{if(!r.ok)throw Error('woods.bin '+r.status);return r.arrayBuffer()}),
    get absent(){return townAbsent},lake:townLakeAt,plan:townPlan,moves:()=>townMoves,quarter:schoolQuarter,fullCity:cityRide,roads:village.roads,onWallsReady:box=>{checkCitySpawn=true;clearGroves(box)},houses:village.houses.map((q,i)=>omittedBuildings.has(i)?[[]]:q),editedSchool:()=>!!houseEdit(776),ground:(a,b)=>surface(hx+a,hz+b),buf,free:freeBuffer,
    refresh:()=>{prev=''},draw:(b,n)=>{bind(b);triangles(0,n)}
   })}).then(r=>{rozdil=r}).catch(e=>{console.warn('Новий Розділ',e);cityRetry=Date.now()+30000})
@@ -9895,7 +9895,7 @@ function loadTown(){
  townLoading=true
  const load=f=>window.fetch(f).then(r=>{if(!r.ok)throw Error(r.status);return r.json()})
  // Without the land cover the plan still shows streets and houses.
- Promise.all([load(plain?placeZone.plan+'?v='+placeZone.rev:'novyi-rozdil/minimap.json?v=mm2'),plain?null:load('novyi-rozdil/land.json?v=1').catch(e=>(console.warn('Покрив Нового Роздолу',e),null))]).then(([o,land])=>{
+ Promise.all([load(plain?ZoneMap.url(placeZone,placeZone.plan):'novyi-rozdil/minimap.json?v=mm2'),plain?null:load('novyi-rozdil/land.json?v=1').catch(e=>(console.warn('Покрив Нового Роздолу',e),null))]).then(([o,land])=>{
   townLand=land
   const shape=(p,extra={})=>{
    const line=[];let l=1e9,b=1e9,r=-1e9,t=-1e9
@@ -19582,6 +19582,8 @@ function goPlace(z){
  if(z.frame||plain)url.searchParams.delete('world')
  url.searchParams.set('zone',z.id);url.hash=z.start||''
  if(!z.frame&&!plain)keepSky()
+ // The same place again (a patch was added): only the part after # may differ, and that alone opens nothing.
+ if(url.href.split('#')[0]===window.location.href.split('#')[0]){window.location.hash=url.hash;window.location.reload();return}
  window.location.href=url.href
 }
 function placesSheet(){
@@ -19592,13 +19594,68 @@ function placesSheet(){
   const q=plainName(find?.value.trim()||''),found=zoneList.filter(z=>plainName(z.name).includes(q))
   list.replaceChildren();v.note.textContent=found.length?'':'Такого тут ще немає.'
   for(const z of found.slice(0,40)){
-   const e=cardNode(list,'button',z.name),here=z===placeZone
+   const e=cardNode(list,'button',z.name+(z.own?' · моє':'')),here=z===placeZone
    e.type='button';e.dataset.zone=z.id;e.setAttribute('role','menuitemradio');e.setAttribute('aria-checked',String(here))
    e.onclick=()=>{if(here)return openEyes(false);e.textContent='Відкриваю…';for(const b of list.children)b.disabled=true;goPlace(z)}
   }
  }
  if(find)find.oninput=fill
- v.menu.append(list,v.note);fill()
+ const add=document.createElement('button');add.type='button';add.id='filesOpen';add.textContent='Додати свій джсон ›';add.onclick=filesSheet
+ v.menu.append(list,v.note,add);fill()
+}
+// Settlements and streets from files: what an agent made from somebody's video. They stay in this browser.
+// The file is only data. Its words and numbers are checked in novyi-rozdil/patch.js before anything is kept.
+function filesSheet(){
+ const v=eyesView('Мої джсони',placesSheet),pick=document.createElement('input'),add=document.createElement('button'),list=document.createElement('div')
+ pick.type='file';pick.accept='.json,application/json';pick.hidden=true;pick.id='zoneFile'
+ add.type='button';add.className='main';add.textContent='Вибрати файл';add.onclick=()=>pick.click()
+ const say=text=>{v.note.textContent=text}
+ pick.onchange=async()=>{
+  const file=pick.files[0];pick.value=''
+  if(!file)return
+  if(file.size>40e6)return say('Файл завеликий: більше 40 МБ.')
+  add.disabled=true;say('Читаю…')
+  try{
+   let doc
+   try{doc=JSON.parse(await file.text())}catch{throw Error('Це не джсон.')}
+   const {readPatch,readZone}=await import('./novyi-rozdil/patch.js?v=sv25')
+   if(doc?.format==='hranky.zone'){const o=readZone(doc),id=await ZoneMap.mine.addZone(o);return goPlace({id,frame:o.zone.frame,start:firstStreet(o.patches[0])})}
+   if(doc?.format!=='hranky.patch')throw Error('Потрібен файл зони або патч вулиць.')
+   // The settlement that is open now, or one from the list, or one of one's own.
+   const fits=z=>(z.town||z.id)===doc.zone,to=[placeZone,...zoneList].find(z=>z&&fits(z))
+   if(!to)throw Error('Населеного пункту «'+String(doc.zone).slice(0,40)+'» тут немає. Спершу додайте його файл.')
+   if(to.id==='hranky')throw Error('Патчі для Гранок-Кутів ще не підтримуються.')
+   const clean=readPatch(doc,{id:doc.zone,bounds:to.bounds});await ZoneMap.mine.addPatch(to.id,clean)
+   return goPlace({...to,start:firstStreet(clean)||to.start})
+  }catch(e){add.disabled=false;say(String(e?.message||e).split('\n').slice(0,4).join('\n'))}
+ }
+ v.menu.append(add,pick,v.note,list)
+ const fill=async()=>{
+  const [zones,patches]=await Promise.all([ZoneMap.mine.zones(),ZoneMap.mine.patches()])
+  if(!v.live())return
+  list.replaceChildren();if(!zones.length&&!patches.length)say('Тут буде те, що ви додасте. Файли лишаються в цьому браузері.')
+  const again=()=>goPlace({...placeZone,start:window.location.hash})
+  for(const z of zones){
+   cardNode(list,'h3',z.zone.name)
+   const b=cardNode(list,'button','Прибрати населений пункт');b.type='button'
+   b.onclick=()=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Точно прибрати?';return}v.run(b,async()=>{await ZoneMap.mine.dropZone(z.id);if(placeZone?.id===z.id)return goPlace(zoneList[0]);zoneList.splice(zoneList.findIndex(q=>q.id===z.id),1);await fill()})}
+  }
+  for(const p of patches){
+   cardNode(list,'h3',(zoneList.find(z=>z.id===p.zone)?.name||p.zone)+' · '+p.name)
+   const on=cardNode(list,'button',p.on?'Вимкнути':'Увімкнути'),b=cardNode(list,'button','Прибрати патч');on.type=b.type='button'
+   const after=()=>p.zone===placeZone?.id?again():fill()
+   on.onclick=()=>v.run(on,async()=>{await ZoneMap.mine.put('patches',{...p,on:!p.on});await after()})
+   b.onclick=()=>{if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Точно прибрати?';return}v.run(b,async()=>{await ZoneMap.mine.dropPatch(p.id);await after()})}
+  }
+ }
+ fill().catch(e=>say(worldFault(e)))
+}
+// Where to stand to see a patch: at the start of its street, looking along it.
+function firstStreet(p){
+ const r=p?.streets.find(s=>s.route)?.route
+ if(!r)return ''
+ const [[a,b],[c,d]]=r
+ return '#foot/'+a.toFixed(1)+'/'+b.toFixed(1)+'/'+Math.round((Math.atan2(c-a,d-b)*180/Math.PI+360)%360)+'/0.02'
 }
 window.addEventListener('pageshow',e=>{if(e.persisted)openEyes(false)})
 async function shareWorld(id,name,button,note){

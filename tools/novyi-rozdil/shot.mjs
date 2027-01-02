@@ -8,7 +8,8 @@ import {readFile,open,unlink,stat} from 'node:fs/promises'
 const {chromium}=createRequire('/opt/')('playwright')
 const root=new URL('../../docs',import.meta.url).pathname
 const types={html:'text/html',js:'text/javascript',json:'application/json',css:'text/css',png:'image/png',jpg:'image/jpeg',webp:'image/webp'}
-const [out,...views]=process.argv.slice(2)
+// JSON=zone.json,patch.json puts these files in through the menu of the map first, as a person would. ZONE=stryi opens that settlement.
+const [out,...views]=process.argv.slice(2),files=(process.env.JSON||'').split(',').filter(Boolean)
 if(!views.length)throw Error('usage: shot.mjs out-prefix x/z/az/tilt[@frame] ...')
 // At most two browsers at once on this machine.
 let slot
@@ -32,10 +33,19 @@ try{
  const page=await browser.newPage({viewport:{width:960,height:540}})
  page.on('pageerror',e=>console.log('PAGE ERROR',e.message))
  page.on('console',m=>{if(/Розділ|novyi|SyntaxError|TypeError|ReferenceError/.test(m.text()))console.log(m.type(),m.text().slice(0,300))})
+ const base='http://127.0.0.1:'+server.address().port+'/'+(process.env.MAP||(files.length||process.env.ZONE?'map':'dev/map'))+'/'
+ let query=process.env.ZONE?'?zone='+process.env.ZONE:''
+ for(const f of files){
+  await page.goto(base+query);await page.waitForFunction(()=>document.body.classList.contains('ready'),null,{timeout:60000})
+  await page.click('#eyesNow');await page.click('#placesOpen');await page.click('#filesOpen')
+  const moved=page.waitForEvent('framenavigated',{timeout:20000}).catch(()=>null);await page.setInputFiles('#zoneFile',f)
+  if(!await moved)throw Error(f+': '+await page.textContent('#eyesMenu [role=status]'))
+  await page.waitForTimeout(1000);query=new URL(page.url()).search;await page.goto('about:blank')
+ }
  for(const [i,v] of views.entries()){
   const [at,frame]=v.split('@'),hash='#foot/'+at
   if(i)await page.goto('about:blank')
-  await page.goto('http://127.0.0.1:'+server.address().port+'/'+(process.env.MAP||'dev/map')+'/'+hash,{waitUntil:'load',timeout:60000})
+  await page.goto(base+query+hash,{waitUntil:'load',timeout:60000})
   for(let k=0,ok=0;k<45&&ok<2;k++){
    await page.waitForTimeout(700)
    const c=await page.evaluate(()=>document.querySelector('#credits')?.textContent||'')
