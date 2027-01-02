@@ -1,6 +1,6 @@
 {
  "format": "hranky.zones",
- "version": 3,
+ "version": 4,
  "zones": [
   {
    "id": "hranky",
@@ -107,7 +107,8 @@
      ]
     ]
    ],
-   "edge": 450
+   "edge": 450,
+   "near": "zones/rozdil-edge.json"
   },
   {
    "id": "kyiv",

@@ -181,7 +181,7 @@ function show(i,y,base,carried=false){
 return {sites,init,number,matches,key,jump,hint,route:route(),fields,nameOf,show,dialog,get mode(){return mode},set mode(x){mode=x}}
 })()
 
-// Every house, tree, stream, road, bridge and landmark with its years: history/world.json.
+// Every house, tree, stream, road, bridge and landmark with its years: zones/hranky.json.
 let World=null
 // The address names the world that is seen ("world"), so that a copied link opens the same one. A world
 // that lives only in this browser has no address. Every change of the address below passes here.
@@ -332,7 +332,7 @@ Huts.crossingNote=y=>y&&y<1779?'Для цього періоду розташу�
  y>=1857&&y<1894?'На зніманні 1861–64 видно став. Як саме змінилися русло та мости, невідомо. Рік перемикання моделі не датує робіт.':
  'Два сучасні переходи за свідченням мешканця. Положення другого оцінено за знімком Google Earth. Для проміжних років сучасне русло є орієнтиром.'
 ;(async()=>{
-World=TimeWorld.open(await bundles['history/world.json'])
+World=TimeWorld.open(await bundles.world)
 World.mount(await bundles['history/walks.json'])
 const baseWorld=World
 Huts.openRavine(World.get('stream.kuty').line)
@@ -13541,7 +13541,7 @@ function drawPeople(){
 }
 
 // Trees that someone edited or planted in this browser. Each is an object of the village with the
-// same fields as in history/world.json, so it stands only in its own years.
+// same fields as in zones/hranky.json, so it stands only in its own years.
 const treeYear=()=>epoch?epoch.year:todayStands(displayYear)?displayYear:0
 function treesChanged(){
  World=baseWorld.amend([...treeEdits.values()])

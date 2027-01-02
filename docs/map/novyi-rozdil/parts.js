@@ -1,4 +1,4 @@
-// The name of a building row: its section or landmark, or else its place on the map. world.json keeps an object for each.
+// The name of a building row: its section or landmark, or else its place on the map. zones/rozdil.json keeps an object for each.
 // Gives [name, [x, z]].
 export function partOf([,,,,p,id]){
  let x=0,z=0

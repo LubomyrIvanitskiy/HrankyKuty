@@ -1,4 +1,5 @@
 // Walls, steps and porches of the town as they are felt under the feet, and the years of the town.
+import {bothZones} from '../zone-files.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {hardSteps,wallIn,floorIn} from '../../docs/map/novyi-rozdil/hard.js'
@@ -33,7 +34,7 @@ const run=hardSteps(b,[[0,b.length,['prop','',0,0,[[0,0]]]]],()=>100);let t;whil
 assert.deepEqual([1,5,9,13].map(x=>{const f={};floorIn(t.value,x,1,101,f);return f.laid}),[true,true,false,false])
 globalThis.window??=globalThis
 const code=readFileSync(new URL('../../docs/map/world.js',import.meta.url),'utf8')
-const data=JSON.parse(readFileSync(new URL('../../docs/map/history/world.json',import.meta.url)))
+const data=bothZones()
 const town=data.objects.find(o=>o.id==='rozdil'),set=data.sets.find(s=>s.id==='houses.rozdil')
 assert.equal(town.life[0].from,2009);assert.equal(town.life[0].src,'film');assert.ok(data.sources.film)
 assert.equal(set.parent,'rozdil')

@@ -1,5 +1,5 @@
 // The roads and paths of the town as objects. The map data comes in pieces without names, so a piece belongs to the
-// registered line (roads.rozdil and paths.rozdil in world.json) that it lies on.
+// registered line (roads.rozdil and paths.rozdil in zones/rozdil.json) that it lies on.
 import {walking} from './clearance.js'
 const {min,max,hypot,abs,floor}=Math,SQUARE=32
 // list: [{id,line,walk}]. Returns (class, [a,b]) => id or undefined.
