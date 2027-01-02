@@ -8,8 +8,8 @@
 // are about 20 at 9 s, 58 at 15 s, 122 at 24 s, 139 at 26 s, 265 at 39 s, 337 at 51 s, 366 at 54 s, 406 at 60 s.
 // Estimated: storey heights, sides of the blocks turned away from the road (same rhythm), depth of
 // the sheds and garages, tree positions (3 m), the far half of the pitch.
-import {box,tube,tree,birch,willow,shrub,fence,pole,wires,bins,grassTuft,shade,own} from '../props.js?v=sv22'
-import {rnd,lay,blot,way} from './s07.js?v=sv22'
+import {box,tube,tree,birch,willow,shrub,fence,pole,wires,bins,grassTuft,shade,own} from '../props.js?v=sv24'
+import {rnd,lay,blot,way} from './s07.js?v=sv24'
 const {max,min,hypot,ceil,cos,sin,PI,round,abs}=Math
 const line=[[-714.9,-284.6],[-706.4,-265.43],[-698.45,-242.17],[-690.1,-211.17],[-686.92,-185.2],[-686.12,-142.95],[-686.92,-120.09],[-704.01,-13.89],[-731.44,33.39],[-776.75,84.55],[-793.85,97.73],[-809.35,106.25],[-870.17,146.56],[-918.27,175.62]]
 // s metres along the road, o metres to its right.
